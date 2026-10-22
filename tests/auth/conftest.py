@@ -26,6 +26,8 @@ from sqlalchemy.pool import NullPool
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--database-config", required=True)
+    parser.addoption("--company-evidence-dir", type=Path)
+    parser.addoption("--evidence-export", action="store_true", default=False)
 
 
 @dataclass(repr=False)
@@ -102,6 +104,8 @@ def make_workspace(
     monkeypatch: pytest.MonkeyPatch,
     realm: str,
     tmp_path: Path,
+    *,
+    migration_revision: str = "head",
 ) -> Iterator[AuthWorkspace]:
     configuration = DatabaseTestSettings.model_validate_json(
         Path(pytestconfig.getoption("database_config")).read_text(encoding="utf-8")
@@ -134,7 +138,16 @@ def make_workspace(
         with engine.begin() as connection:
             config = Config("apps/api/alembic.ini")
             config.attributes.update(connection=connection, direction="upgrade")
-            command.upgrade(config, "head")
+            command.upgrade(config, migration_revision)
+        if migration_revision != "head":
+            # Explicit disposable predecessor fixtures only; application readiness
+            # still requires the actual selected predecessor, never an unknown head.
+            from cv_api import companies, positions
+            from cv_foundation import database
+
+            monkeypatch.setattr(database, "SCHEMA_REVISION", migration_revision)
+            monkeypatch.setattr(companies, "SCHEMA_REVISION", migration_revision)
+            monkeypatch.setattr(positions, "SCHEMA_REVISION", migration_revision)
         raw = json.loads(Path("infra/config/test.json").read_text(encoding="utf-8"))
         raw["dependencies"]["database_secret_env"] = "AUTH04_DATABASE"  # noqa: S105
         raw["realm_key"] = "synthetic-auth-" + suffix
@@ -223,3 +236,15 @@ def workspace(
         pytestconfig, monkeypatch, getattr(request, "param", "local"), tmp_path
     ) as value:
         yield value
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    if config.getoption("company_evidence_dir") is not None:
+        raise pytest.UsageError(
+            "LEGACY_EVIDENCE_PATH_RETIRED: use --evidence-export "
+            "within an explicit current-run context"
+        )
+    if config.getoption("evidence_export"):
+        from scripts.verification.storage import Child
+
+        Child.from_environment()

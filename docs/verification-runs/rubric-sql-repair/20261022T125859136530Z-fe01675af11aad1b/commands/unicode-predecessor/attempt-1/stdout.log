@@ -1,0 +1,3 @@
+OWNED_POSTGRESQL_RUNNING: roles ready; this command does not apply migrations
+TEXT_PREDECESSORS_OBSERVED: eight fixtures; source history200, definition history500
+OWNED_DATABASE_STOPPED

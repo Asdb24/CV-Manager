@@ -1,9 +1,11 @@
 import { spawn } from "node:child_process";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { evidenceJson, requireEvidenceContext } from "../scripts/evidence.mjs";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { python, root, projection } from "../scripts/config.mjs";
 
+requireEvidenceContext();
 const results = [];
 for (const profile of ["development", "test"]) {
   const configFile = `infra/config/${profile}.json`;
@@ -121,19 +123,11 @@ for (const profile of ["development", "test"]) {
     }
   }
 }
-await mkdir(".local", { recursive: true });
-await writeFile(
-  ".local/runtime-check-results.json",
-  JSON.stringify(
-    {
-      actualProcesses: results,
-      databaseImplementation: "UNVERIFIED owner 03",
-      documentAndAI: "UNAVAILABLE, no fake processing",
-    },
-    null,
-    2,
-  ) + "\n",
-);
+evidenceJson("runtime-contract-check.json", {
+  actualProcesses: results,
+  databaseImplementation: "UNVERIFIED owner 03",
+  documentAndAI: "UNAVAILABLE, no fake processing",
+});
 console.log(
   "REAL API/WORKER START, UNAVAILABLE READINESS, STRICT PORT AND OWNED STOP: PASS",
 );

@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 17680,
+  "namespace": "commands/admit-main/attempt-1/artifacts/",
+  "project_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "registration": "commands/admit-main/attempt-1/registration.json",
+  "role": "child",
+  "run_relative": "docs/verification-runs/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3",
+  "schema": "cv-evidence/v1",
+  "scratch_relative": ".local/evidence-scratch/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3/admit-main/attempt-1"
+}

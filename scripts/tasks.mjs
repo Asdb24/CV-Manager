@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { python, projection, root } from "./config.mjs";
+import { requireEvidenceContext } from "./evidence.mjs";
 
 const [task, ...args] = process.argv.slice(2);
 function run(command, argv, cwd = root, env = process.env) {
@@ -82,6 +83,7 @@ switch (task) {
       "tests/python",
       "tests/database",
       "tests/auth",
+      "tests/verification",
       "scripts",
     ]);
     run("cargo", [
@@ -103,6 +105,7 @@ switch (task) {
       "tests/python",
       "tests/database",
       "tests/auth",
+      "tests/verification",
       "scripts",
     ]);
     run("cargo", [
@@ -117,25 +120,31 @@ switch (task) {
     break;
   case "typecheck":
     // Explicit isolated test fixture for framework route generation, not runtime fallback.
-    js("next/dist/bin/next", ["typegen"], path.join(root, "apps/web"), {
-      ...process.env,
-      APP_CONFIG_FILE: path.join(root, "infra/config/test.json"),
-      APP_PROFILE: "test",
-    });
+    run(
+      python,
+      ["-B", "-m", "scripts.verification.workspaces", "next", "typegen"],
+      root,
+      {
+        ...process.env,
+        APP_CONFIG_FILE: path.join(root, "infra/config/test.json"),
+        APP_PROFILE: "test",
+      },
+    );
     for (const pkg of [
       "packages/api-client",
       "packages/ui",
       "apps/desktop",
-      "apps/web",
       "tests/ui",
     ])
       js("typescript/bin/tsc", ["-p", path.join(pkg, "tsconfig.json")]);
     run(python, ["-m", "mypy"]);
     break;
   case "test":
-    run(python, ["-m", "pytest"]);
+    requireEvidenceContext();
+    run(python, ["-m", "pytest", "-p", "scripts.evidence_pytest"]);
     run(process.execPath, ["tests/session-state.mjs"]);
     run(process.execPath, ["tests/quality-ci.mjs"]);
+    run(process.execPath, ["tests/presentation.mjs"]);
     run(process.execPath, ["tests/runtime.mjs"]);
     run(process.execPath, ["scripts/clients.mjs", "check"]);
     break;
@@ -174,7 +183,7 @@ switch (task) {
     run(python, ["scripts/database_catalog.py", ...args]);
     break;
   case "infra:check":
-    run(python, ["scripts/infra_check.py"]);
+    run(python, ["-m", "scripts.infra_check"]);
     break;
   case "model:check":
     run(python, ["scripts/model_check.py"]);
@@ -191,10 +200,10 @@ switch (task) {
       path.join(root, "apps/desktop"),
       desktopEnv,
     );
-    js(
-      "next/dist/bin/next",
-      ["build", "--webpack"],
-      path.join(root, "apps/web"),
+    run(
+      python,
+      ["-B", "-m", "scripts.verification.workspaces", "next", "build"],
+      root,
       webEnv,
     );
     mkdirSync(path.join(root, ".local"), { recursive: true });
@@ -222,24 +231,30 @@ switch (task) {
     break;
   case "dev:web": {
     const env = appEnvironment("web");
-    const client = configured("web");
-    js(
-      "next/dist/bin/next",
-      [
-        "dev",
-        "--webpack",
-        "--hostname",
-        client.web_host,
-        "--port",
-        String(client.web_port),
-      ],
-      path.join(root, "apps/web"),
+    run(
+      python,
+      ["-B", "-m", "scripts.verification.workspaces", "next", "dev"],
+      root,
       env,
     );
     break;
   }
   case "verify:ui":
   case "verify:ui:dev":
+    appEnvironment("desktop");
+    run(
+      python,
+      [
+        "-B",
+        "-m",
+        "scripts.verification.workspaces",
+        "browser",
+        ...(task === "verify:ui:dev" ? ["--development"] : []),
+      ],
+      root,
+      appEnvironment("web"),
+    );
+    break;
   case "verify:audit":
     appEnvironment("desktop");
     js(

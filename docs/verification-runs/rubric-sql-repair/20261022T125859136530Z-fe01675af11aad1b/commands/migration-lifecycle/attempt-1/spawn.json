@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-22T13:08:47.010971+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+  "pid": 28568,
+  "root_identity": {
+    "created": "134371481269721675",
+    "pid": 28568,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

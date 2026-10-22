@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0021_auth_hash_admission"
+SCHEMA_REVISION = "0032_rubric_text_readability"
 
 
 class PersistenceError(RuntimeError):
@@ -31,6 +31,30 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "40P01": "RETRY_TRANSACTION",
         "57014": "DATABASE_TIMEOUT",
         "55P03": "DATABASE_BUSY",
+        "P0701": "COMPANY_INPUT_INVALID",
+        "P0702": "COMPANY_ACCESS_DENIED",
+        "P0703": "COMPANY_REVISION_CONFLICT",
+        "P0704": "COMPANY_OWNER_INVALID",
+        "P0705": "COMPANY_IDEMPOTENCY_CONFLICT",
+        "P0707": "COMPANY_CONFIGURATION_INVALID",
+        "P0708": "COMPANY_NOT_FOUND",
+        "P0709": "COMPANY_ARCHIVED",
+        "P0710": "COMPANY_ACTIVE_POSITIONS",
+        "P0901": "POSITION_INPUT_INVALID",
+        "P0903": "POSITION_REVISION_CONFLICT",
+        "P0905": "POSITION_IDEMPOTENCY_CONFLICT",
+        "P0907": "POSITION_CONFIGURATION_INVALID",
+        "P0908": "POSITION_NOT_FOUND",
+        "P0909": "POSITION_ARCHIVED",
+        "P0910": "POSITION_PARENT_NOT_FOUND",
+        "P0911": "POSITION_PARENT_ARCHIVED",
+        "P0912": "JD_LINEAGE_CONFLICT",
+        "P1001": "RUBRIC_INPUT_INVALID",
+        "P1002": "RUBRIC_APPROVAL_INCOMPLETE",
+        "P1003": "RUBRIC_LINEAGE_CONFLICT",
+        "P1004": "RUBRIC_REFERENCE_INVALID",
+        "P1005": "RUBRIC_IDEMPOTENCY_CONFLICT",
+        "P1006": "RUBRIC_ENGINE_UNQUALIFIED",
     }.get(error.sqlstate or "", "DATABASE_UNAVAILABLE")
     return PersistenceError(code)
 
@@ -192,10 +216,15 @@ def database_readiness(component: Literal["api", "worker"], database: Database |
         owner_phase="03",
     )
     capabilities["company"] = Capability(
+        # Anonymous readiness cannot establish a current staff/purpose grant.
         state="unavailable",
-        required_dependencies=["database"],
-        code="COMPANY_API_NOT_IMPLEMENTED",
-        owner_phase="06",
+        required_dependencies=["database", "staff_authentication", "current_purpose"],
+        code=(
+            "COMPANY_API_REQUIRES_CURRENT_AUTHORITY"
+            if available and component == "api"
+            else "COMPANY_DATABASE_OR_API_REQUIRED"
+        ),
+        owner_phase="07",
     )
     return Readiness(
         component=component,

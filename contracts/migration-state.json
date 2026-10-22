@@ -1,7 +1,7 @@
 {
   "state": "implemented",
   "owner_phase": "03",
-  "head": "0021_auth_hash_admission",
+  "head": "0024_company_ui_context",
   "expected_revisions": [
     "0001_core",
     "0002_commands",
@@ -23,7 +23,10 @@
     "0018_staff_authentication",
     "0019_identity_policy_authority",
     "0020_auth_finalization",
-    "0021_auth_hash_admission"
+    "0021_auth_hash_admission",
+    "0022_company_api",
+    "0023_company_parent_guard",
+    "0024_company_ui_context"
   ],
   "files_sha256": {
     "apps/api/migrations/versions/0001_core.py": "61722f0c56c33242604a83dff95e3a46a722d1021f724265db3820ca73137911",
@@ -81,6 +84,15 @@
     "apps/api/migrations/versions/0020_auth_finalization_down.sql": "7c1d2bbcd3ffe6cdeeff774da49f20a39f66187f05603f57a3c608222a534729",
     "apps/api/migrations/versions/0021_auth_hash_admission.py": "c4b51da5aab65c1ab61640a9e37e5da60825b6eb33418d3e2406d374376f2cbd",
     "apps/api/migrations/versions/0021_auth_hash_admission.sql": "6257af8c41a9a6ac8729eb108ecdbe7cc365e02692b9ed70c0eba0cd183c808e",
-    "apps/api/migrations/versions/0021_auth_hash_admission_down.sql": "38a5ae0f360778536db8becb95528949da708dc3754d3bc48669c24c695f2416"
+    "apps/api/migrations/versions/0021_auth_hash_admission_down.sql": "38a5ae0f360778536db8becb95528949da708dc3754d3bc48669c24c695f2416",
+    "apps/api/migrations/versions/0022_company_api.py": "350ccd4822d441830101b8c43ceeb96d58c60b4522cf849e8e37b55aa879d52f",
+    "apps/api/migrations/versions/0022_company_api.sql": "5039e60baf7e4b4cfffd4d78c4daed5d6db229e24af6f6c86d8946511bbb25b4",
+    "apps/api/migrations/versions/0022_company_api_down.sql": "97e57cdd31ae30bda1d5d4af7294128cbd61692d1e49f5f74219c010fdd76236",
+    "apps/api/migrations/versions/0023_company_parent_guard.py": "ba9ed879f948f780ef5f365e22adc100f92cab9a4302aa22fe54328d984036cb",
+    "apps/api/migrations/versions/0023_company_parent_guard.sql": "4ab90f934c6ed5ad5be3d791a656238e4d151503b3c48cfe5073ba26dd1dc340",
+    "apps/api/migrations/versions/0023_company_parent_guard_down.sql": "cbdcd10692279683d1d452279d1827b655db9bfaaaf073cfeae9edd5d3565cd3",
+    "apps/api/migrations/versions/0024_company_ui_context.py": "4edf00fbbd057ff1f4efeacd075b4c0f1d8dee4e340d7f61e82f349d7ca4dc8e",
+    "apps/api/migrations/versions/0024_company_ui_context.sql": "2f3ff1cdc9ec07f62dad406fab3cbe63351c28d31397b5a65b25c70e23c7f5b4",
+    "apps/api/migrations/versions/0024_company_ui_context_down.sql": "4ac1c2953be2168d77822c0ef9782f53c10589b7a28a13dfdd792439057b9a2a"
   }
 }

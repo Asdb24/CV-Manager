@@ -16,15 +16,19 @@ from cv_foundation.settings import DatabaseTestSettings
 from cv_foundation.windows_privacy import protect_directory
 from psycopg import sql
 
+from scripts.verification.core import private_path
+from scripts.verification.storage import Child
+
 
 def main() -> None:
+    evidence_child = Child.from_environment()
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["start", "stop", "status"])
     parser.add_argument("--config", type=Path, required=True)
     args = parser.parse_args()
     settings = DatabaseTestSettings.model_validate_json(args.config.read_text())
-    directory = Path(settings.cluster_directory).resolve()
-    credential_file = Path(settings.credential_file).resolve()
+    directory = private_path(evidence_child.root, Path(settings.cluster_directory))
+    credential_file = private_path(evidence_child.root, Path(settings.credential_file))
     owner = directory.parent
     owner.mkdir(parents=True, exist_ok=True)
     protect_directory(owner)
@@ -176,8 +180,6 @@ def main() -> None:
             ).format(sql.Identifier(settings.database))
         )
         version = connection.execute("SELECT version()").fetchone()
-    evidence = Path("docs/phases/evidence-04")
-    evidence.mkdir(parents=True, exist_ok=True)
     inventory = {
         "server": version[0] if version else None,
         "host": settings.host,
@@ -190,9 +192,7 @@ def main() -> None:
             for name, path in tools.items()
         },
     }
-    (evidence / "postgresql-environment.json").write_text(
-        json.dumps(inventory, indent=2) + "\n", encoding="utf-8"
-    )
+    evidence_child.json("postgresql-environment.json", inventory)
     print("OWNED_POSTGRESQL_RUNNING: roles ready; this command does not apply migrations")
 
 

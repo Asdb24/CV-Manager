@@ -21,6 +21,7 @@ export class MemorySessionState {
   #generation = 0;
   #value: LoginResult | undefined;
   #abort = new AbortController();
+  #listeners = new Set<() => void>();
 
   constructor(context: RealmTransport) {
     const parsed = new URL(context.origin);
@@ -67,6 +68,9 @@ export class MemorySessionState {
     if (!Number.isFinite(expires) || expires <= Date.now() || !result.token)
       return false;
     this.#value = structuredClone(result);
+    this.#listeners.forEach((listener) => {
+      listener();
+    });
     return true;
   }
 
@@ -75,6 +79,16 @@ export class MemorySessionState {
     this.#generation += 1;
     this.#abort.abort();
     this.#abort = new AbortController();
+    this.#listeners.forEach((listener) => {
+      listener();
+    });
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
   }
 
   identity(): SessionIdentity | undefined {
@@ -84,6 +98,25 @@ export class MemorySessionState {
     )
       this.clear();
     return this.#value ? structuredClone(this.#value.identity) : undefined;
+  }
+
+  async logout(): Promise<void> {
+    const proof = this.#value?.token;
+    this.clear();
+    if (!proof) return;
+    // Independent bounded close request survives cancellation of old protected reads.
+    const closing = createClient<paths>({
+      baseUrl: this.context.origin,
+      headers: { Authorization: `Bearer ${proof}` },
+      fetch: (request: Request) =>
+        fetch(request, {
+          credentials: "omit",
+          redirect: "error",
+          cache: "no-store",
+          signal: AbortSignal.timeout(this.context.timeoutMs),
+        }),
+    });
+    await closing.POST("/auth/v1/logout");
   }
 
   client() {
@@ -109,7 +142,7 @@ export class MemorySessionState {
           ]),
         });
         if (!this.isCurrent(ticket)) throw new Error("STALE_SESSION_REPLY");
-        if (response.status === 401) this.clear();
+        if (response.status === 401 || response.status === 403) this.clear();
         return response;
       },
     });

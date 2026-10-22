@@ -1,5 +1,6 @@
 """Real isolated migration lifecycle; production downgrade is never recovery."""
 
+import argparse
 import hashlib
 import json
 from datetime import UTC, datetime
@@ -9,28 +10,38 @@ from typing import Any
 from uuid import uuid4
 
 import psycopg
+from cv_foundation.migration_ledger import current_migrations
 from cv_foundation.settings import DatabaseTestSettings
-from database_migrate import migrate
 from psycopg import sql
 
+from scripts.database_migrate import migrate
+from scripts.phase10_migration_raw import catalog, retain
+from scripts.verification.core import private_path
+from scripts.verification.storage import Child
 
-def snapshot(connection: psycopg.Connection[Any], tables: list[str]) -> dict[str, list[str]]:
+
+def snapshot(
+    connection: psycopg.Connection[Any], tables: list[str], columns: dict[str, list[str]]
+) -> dict[str, list[str]]:
     result: dict[str, list[str]] = {}
     for table in tables:
-        # Compare every pre-existing logical value. The later construction_xid
-        # is new internal sealing metadata, not an old business value.
+        # Compare every column present BEFORE upgrade, including nulls. New additive
+        # columns and construction_xid do not replace any original business value.
         rows = connection.execute(
-            sql.SQL("SELECT (to_jsonb(t)-'construction_xid')::text FROM cv.{} t ORDER BY 1").format(
-                sql.Identifier(table)
-            )
+            sql.SQL(
+                "SELECT (SELECT jsonb_object_agg(key,value) FROM "
+                "jsonb_each(to_jsonb(t)-'construction_xid') WHERE key=ANY(%s))::text "
+                "FROM cv.{} t ORDER BY 1"
+            ).format(sql.Identifier(table)),
+            (columns[table],),
         ).fetchall()
+        # Keep PostgreSQL's exact numeric JSON bytes, without Python float parsing.
         result[table] = [row[0] for row in rows]
     return result
 
 
 def main() -> None:
-    import argparse
-
+    evidence_child = Child.from_environment()
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
     args = parser.parse_args()
@@ -38,7 +49,9 @@ def main() -> None:
     passwords = json.loads(Path(settings.credential_file).read_text())
     suffix = uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
     database_name = "cv_phase03_migration_" + suffix
-    config_file = Path(settings.cluster_directory).parent / "migration-check-config.json"
+    config_file = private_path(
+        evidence_child.root, Path(settings.cluster_directory).parent / "migration-check-config.json"
+    )
     test_settings = settings.model_dump()
     test_settings["database"] = database_name
     config_file.write_text(DatabaseTestSettings.model_validate(test_settings).model_dump_json())
@@ -51,24 +64,40 @@ def main() -> None:
         connect_timeout=settings.connect_timeout_seconds,
         autocommit=True,
     )
-    manifest_path = Path("contracts/migration-state.json")
-    manifest = json.loads(manifest_path.read_text())
+    manifest_path = Path("contracts/migration-state-rubric-sql-text-repair.json")
+    manifest = current_migrations(evidence_child.root)
     results: dict[str, object] = {
         "observed_at": datetime.now(UTC).isoformat(),
         "head": manifest["head"],
         "migration_manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
     }
     created = False
+    events = []
+
+    def observe(action: str) -> None:
+        with psycopg.connect(
+            host=settings.host,
+            port=settings.port,
+            dbname=database_name,
+            user="cv_cluster_admin",
+            password=passwords["cv_cluster_admin"],
+            connect_timeout=settings.connect_timeout_seconds,
+        ) as connection:
+            events.append({"action": action, **catalog(connection)})
+
     try:
         admin.execute(
             sql.SQL("CREATE DATABASE {} OWNER cv_migrator").format(sql.Identifier(database_name))
         )
         created = True
         migrate(config_file, "upgrade", "head")
+        observe("empty-upgrade")
         results["empty_upgrade"] = "PASS"
         migrate(config_file, "downgrade", "base")
+        observe("empty-downgrade")
         results["empty_downgrade"] = "PASS"
         migrate(config_file, "upgrade", "head")
+        observe("empty-reupgrade")
         results["empty_reupgrade"] = "PASS"
         migrate(config_file, "downgrade", "base")
         migrate(config_file, "upgrade", "0004_command_parameters")
@@ -103,10 +132,24 @@ def main() -> None:
                     "SELECT tablename FROM pg_tables WHERE schemaname='cv' ORDER BY tablename"
                 ).fetchall()
             ]
-            before = snapshot(connection, tables)
+            columns = {
+                table: [
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT column_name FROM information_schema.columns "
+                        "WHERE table_schema='cv' AND table_name=%s "
+                        "AND column_name<>'construction_xid' ORDER BY ordinal_position",
+                        (table,),
+                    ).fetchall()
+                ]
+                for table in tables
+            }
+            before = snapshot(connection, tables, columns)
+            results["preserved_columns"] = columns
             results["preserved_table_row_counts"] = {
                 name: len(rows) for name, rows in before.items()
             }
+        observe("populated-before")
         migrate(config_file, "upgrade", "head")
         with psycopg.connect(
             host=settings.host,
@@ -116,7 +159,8 @@ def main() -> None:
             password=passwords["cv_cluster_admin"],
             connect_timeout=settings.connect_timeout_seconds,
         ) as connection:
-            after = snapshot(connection, tables)
+            after = snapshot(connection, tables, columns)
+        observe("populated-after")
         if before != after:
             raise RuntimeError("FORWARD_MIGRATION_DATA_CHANGED")
         results["populated_forward_preservation"] = "PASS"
@@ -131,6 +175,30 @@ def main() -> None:
             results["populated_downgrade_denied"] = "PASS"
         else:
             raise RuntimeError("POPULATED_DOWNGRADE_NOT_DENIED")
+        observe("denied-after")
+        with psycopg.connect(
+            host=settings.host,
+            port=settings.port,
+            dbname=database_name,
+            user="cv_cluster_admin",
+            password=passwords["cv_cluster_admin"],
+            connect_timeout=settings.connect_timeout_seconds,
+        ) as connection:
+            after_denial = snapshot(connection, tables, columns)
+        retain(
+            evidence_child,
+            {
+                "kind": "lifecycle",
+                "events": events,
+                "columns": columns,
+                "before": before,
+                "after": after,
+                "after_denial": after_denial,
+                "denial": {"target": "base", "code": "POPULATED_DOWNGRADE_FORBIDDEN"},
+            },
+        )
+        if before != after_denial:
+            raise RuntimeError("DENIED_DOWNGRADE_CHANGED_DATA")
     finally:
         if created:
             # Exact database created by this invocation; no existing user's database.
@@ -139,9 +207,7 @@ def main() -> None:
             )
         admin.close()
         config_file.unlink(missing_ok=True)
-    Path("docs/phases/evidence-04/migration-lifecycle.json").write_text(
-        json.dumps(results, indent=2) + "\n", encoding="utf-8"
-    )
+    evidence_child.json("migration-lifecycle.json", results)
     print(json.dumps(results))
 
 

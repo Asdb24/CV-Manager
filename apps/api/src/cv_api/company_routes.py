@@ -1,0 +1,101 @@
+"""Staff-only company endpoints; scope is resolved after authentication."""
+
+from typing import Annotated
+from uuid import UUID
+
+from cv_foundation.company_contracts import (
+    CompanyArchive,
+    CompanyCommandResult,
+    CompanyCreate,
+    CompanyErrorRecord,
+    CompanyMetadataQuery,
+    CompanyOwnerPage,
+    CompanyOwnerQuery,
+    CompanyPage,
+    CompanyPurposePage,
+    CompanyQuery,
+    CompanyReadQuery,
+    CompanyRecord,
+    CompanyUpdate,
+)
+from fastapi import APIRouter, Query
+
+from cv_api.auth_routes import OperationKey, StaffProof
+from cv_api.companies import Companies
+
+
+def router(companies: Companies) -> APIRouter:
+    routes = APIRouter(
+        prefix="/staff/v1/companies",
+        tags=["staff"],
+        responses={
+            401: {"model": CompanyErrorRecord},
+            403: {"model": CompanyErrorRecord},
+            404: {"model": CompanyErrorRecord},
+            409: {"model": CompanyErrorRecord},
+            422: {"model": CompanyErrorRecord},
+            503: {"model": CompanyErrorRecord},
+        },
+    )
+
+    @routes.get("", response_model=CompanyPage, operation_id="listCompanies")
+    def page(token: StaffProof, query: Annotated[CompanyQuery, Query()]) -> CompanyPage:
+        return companies.query(token, query)
+
+    @routes.post(
+        "", response_model=CompanyCommandResult, operation_id="createCompany", status_code=201
+    )
+    def create(body: CompanyCreate, token: StaffProof, key: OperationKey) -> CompanyCommandResult:
+        return companies.command("create", token, key, body)
+
+    @routes.get("/{company_id}", response_model=CompanyRecord, operation_id="getCompany")
+    def get(
+        company_id: UUID, token: StaffProof, query: Annotated[CompanyReadQuery, Query()]
+    ) -> CompanyRecord:
+        return companies.get(token, query.purpose_id, company_id)
+
+    @routes.post("/{company_id}", response_model=CompanyCommandResult, operation_id="updateCompany")
+    def update(
+        company_id: UUID, body: CompanyUpdate, token: StaffProof, key: OperationKey
+    ) -> CompanyCommandResult:
+        return companies.command("update", token, key, body, company_id)
+
+    @routes.post(
+        "/{company_id}/archive", response_model=CompanyCommandResult, operation_id="archiveCompany"
+    )
+    def archive(
+        company_id: UUID, body: CompanyArchive, token: StaffProof, key: OperationKey
+    ) -> CompanyCommandResult:
+        return companies.command("archive", token, key, body, company_id)
+
+    return routes
+
+
+def metadata_router(companies: Companies) -> APIRouter:
+    routes = APIRouter(
+        tags=["staff"],
+        responses={
+            401: {"model": CompanyErrorRecord},
+            403: {"model": CompanyErrorRecord},
+            422: {"model": CompanyErrorRecord},
+            503: {"model": CompanyErrorRecord},
+        },
+    )
+
+    @routes.get(
+        "/staff/v1/company-purposes",
+        response_model=CompanyPurposePage,
+        operation_id="companyPurposes",
+    )
+    def purposes(
+        token: StaffProof, query: Annotated[CompanyMetadataQuery, Query()]
+    ) -> CompanyPurposePage:
+        return companies.purposes(token, query.after)
+
+    @routes.get(
+        "/staff/v1/company-owners", response_model=CompanyOwnerPage, operation_id="companyOwners"
+    )
+    def owners(token: StaffProof, query: Annotated[CompanyOwnerQuery, Query()]) -> CompanyOwnerPage:
+        return companies.owners(token, query.purpose_id, query.after)
+
+    return routes

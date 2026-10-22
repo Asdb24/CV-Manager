@@ -1,0 +1,7 @@
+{
+  "attempt": 1,
+  "command": "migration-lifecycle",
+  "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+  "registered_at": "2026-10-22T13:08:46.947070+00:00",
+  "role": "child"
+}

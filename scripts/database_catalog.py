@@ -10,8 +10,11 @@ import psycopg
 from cv_foundation.settings import DatabaseTestSettings
 from psycopg.rows import dict_row
 
+from scripts.verification.storage import Child
+
 
 def main() -> None:
+    evidence_child = Child.from_environment()
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
     args = parser.parse_args()
@@ -64,8 +67,7 @@ def main() -> None:
         for key, query in queries.items():
             catalog[key] = c.execute(query).fetchall()
     serialized = json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
-    evidence = Path("docs/phases/evidence-04/schema-catalog.json")
-    evidence.write_text(serialized, encoding="utf-8")
+    evidence_child.json("schema-catalog.json", catalog)
     lines = [
         "# PostgreSQL data dictionary",
         "",
@@ -101,7 +103,7 @@ def main() -> None:
             if constraint["table_name"] == "cv." + name:
                 lines.append(f"- `{constraint['name']}`: `{constraint['definition']}`")
         lines.append("")
-    Path("docs/database/DATA_DICTIONARY.md").write_text("\n".join(lines), encoding="utf-8")
+    evidence_child.publish("DATA_DICTIONARY.md", "\n".join(lines).encode("utf-8"))
     print("SCHEMA_METADATA_EXPORTED: " + str(catalog["revision"]))
 
 

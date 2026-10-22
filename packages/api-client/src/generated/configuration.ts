@@ -25,6 +25,7 @@ export interface components {
         ClientConfiguration: {
             /** Api Origin */
             api_origin: string;
+            company_ui: components["schemas"]["CompanyUIPolicy"];
             /** Desktop Host */
             desktop_host: string;
             /** Desktop Origin */
@@ -49,6 +50,18 @@ export interface components {
             web_origin: string;
             /** Web Port */
             web_port: number;
+        };
+        /** CompanyUIPolicy */
+        CompanyUIPolicy: {
+            /**
+             * Owner Role
+             * @enum {string}
+             */
+            owner_role: "workspace-admin" | "agency-admin";
+            /** Policy Version */
+            policy_version: string;
+            /** Session Recheck Ms */
+            session_recheck_ms: number;
         };
         /**
          * Profile

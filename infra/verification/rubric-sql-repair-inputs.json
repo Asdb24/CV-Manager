@@ -1,0 +1,34 @@
+{
+  "additive_history": {
+    "path": ".local/rubric-sql-repair-history/20261021T182947633766Z-4d0be7e584eb7531/manifest.json",
+    "sha256": "7ba528d8c3abbf996076bf33dcac201551d6537df6e5f51a630d14357d73b159"
+  },
+  "baseline_settings": ".local/phase09-input-validation-repair/20261018T073123283766Z-0eeda5734f3114de/baseline-settings.json",
+  "baseline_settings_sha256": "83bae813e9c1c8b354ca7ec459ee328c16085069849b028dff5110c0d4ca5f01",
+  "entry": ".local/rubric-sql-repair/20261021T173628152128Z-18354165b575a4bf/entry.json",
+  "entry_sha256": "1de9d165f8b13b5bd537c9c373b8f7388d95ada33a5c6e33da14846a64b06768",
+  "guarded_paths": [
+    "scripts/rubric_sql_before.py",
+    "scripts/rubric_sql_text_before.py",
+    "scripts/rubric_sql_tooling.py",
+    "scripts/rubric_sql_observations.py",
+    "scripts/rubric_sql_acceptance.py",
+    "scripts/rubric_sql_checkpoint.py",
+    "tests/auth/conftest.py",
+    "tests/auth/test_rubric_sql_structure.py",
+    "tests/auth/test_rubric_sql_migration.py",
+    "scripts/database_migration_check.py",
+    "scripts/migration_check.py"
+  ],
+  "owned_changed_paths": [
+    "packages/foundation/src/cv_foundation/database.py",
+    "packages/foundation/src/cv_foundation/migration_ledger.py",
+    "tests/auth/conftest.py",
+    "scripts/migration_check.py",
+    "scripts/database_migration_check.py"
+  ],
+  "source_history": {
+    "path": ".local/rubric-sql-source-history/20261021T183131071659Z-54ac85e8340c5cee/manifest.json",
+    "sha256": "32506ed5a1f9f481873041950d70d7c30ed829361f97617a3ce4367b0ea57ec5"
+  }
+}

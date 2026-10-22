@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "scripts.database_migration_check",
+    "--config",
+    "infra/config/database-rubric-sql-repair-test.json"
+  ]
+}

@@ -1,0 +1,1030 @@
+import { test, expect, type Page, type Locator } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import {
+  evidencePrivatePath,
+  evidenceScratch,
+} from "../../scripts/evidence.mjs";
+
+if (!process.env["APP_CONFIG_FILE"])
+  throw new Error("OWNED_RUBRIC_FIXTURE_REQUIRED");
+const directory = evidencePrivatePath(
+  path.dirname(process.env["APP_CONFIG_FILE"]),
+);
+const fixture = JSON.parse(
+  readFileSync(path.join(directory, "private.json"), "utf8"),
+) as {
+  login: string;
+  password: string;
+  purpose: string;
+  company: { id: string; name: string };
+  api_origin: string;
+  admin_token: string;
+};
+
+test.beforeEach(async ({ request }) => {
+  // Separate synthetic identities avoid coupling cases through the unchanged
+  // per-account login-attempt/session limits. Real login/rights checks still run.
+  fixture.login = "synthetic-rubric-" + randomUUID();
+  const created = await request.post(fixture.api_origin + "/staff/v1/users", {
+    headers: {
+      Authorization: `Bearer ${fixture.admin_token}`,
+      "Idempotency-Key": randomUUID(),
+    },
+    data: {
+      login_name: fixture.login,
+      password: fixture.password,
+      role: "recruiter",
+    },
+  });
+  expect(created.status()).toBe(200);
+  const identity = (await created.json()) as { user_id: string };
+  const granted = await request.post(
+    fixture.api_origin + "/staff/v1/purpose-grants",
+    {
+      headers: {
+        Authorization: `Bearer ${fixture.admin_token}`,
+        "Idempotency-Key": randomUUID(),
+      },
+      data: {
+        user_id: identity.user_id,
+        purpose_id: fixture.purpose,
+        active: true,
+        expected_revision: 0,
+      },
+    },
+  );
+  expect(granted.status()).toBe(200);
+});
+
+test.afterEach(async ({ page }) => {
+  const logout = page.getByRole("button", { name: "Đăng xuất", exact: true });
+  if (await logout.count()) {
+    const closed = page.waitForResponse((reply) =>
+      reply.url().endsWith("/auth/v1/logout"),
+    );
+    await logout.click();
+    expect((await closed).status()).toBe(200);
+  }
+});
+
+test("real keyboard position and attributed JD authoring with saved readback", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+  });
+  await page.goto("/#companies");
+  await page.getByLabel("Tên đăng nhập", { exact: true }).fill(fixture.login);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page
+    .getByLabel("Mục đích được cấp", { exact: true })
+    .selectOption(fixture.purpose);
+  await page
+    .getByRole("link", { name: fixture.company.name, exact: true })
+    .click();
+  const workspace = page.getByRole("region", {
+    name: "Vị trí và tiêu chí đánh giá",
+    exact: true,
+  });
+  await expect(workspace).toBeVisible();
+  const title = "SYNTHETIC QA " + randomUUID();
+  await workspace.getByLabel("Tên vị trí mới", { exact: true }).focus();
+  await page.keyboard.type(title);
+  await workspace
+    .getByRole("button", { name: "Tạo vị trí", exact: true })
+    .focus();
+  await page.keyboard.press("Enter");
+  await workspace.getByRole("button", { name: title, exact: true }).click();
+  await workspace
+    .getByLabel("Nội dung JD", { exact: true })
+    .fill(
+      "SYNTHETIC kiểm thử phần mềm: kế hoạch kiểm thử, phân tích lỗi và bằng chứng thực hành.",
+    );
+  await workspace
+    .getByLabel("Nguồn JD", { exact: true })
+    .fill("SYNTHETIC staff-authored job requirements");
+  await workspace
+    .getByLabel("Ngày tham chiếu cố định", { exact: true })
+    .fill("2026-10-20");
+  const committed = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/jd-versions") &&
+      response.request().method() === "POST",
+  );
+  await workspace
+    .getByRole("button", { name: "Duyệt JD mới", exact: true })
+    .click();
+  const response = await committed;
+  expect(response.status()).toBe(201);
+  const saved = (await response.json()) as {
+    jd: { id: string; status: string; reference_date: string };
+    position: { id: string; readiness: { total_out_of_5: null } };
+  };
+  expect(saved.jd.status).toBe("approved");
+  expect(saved.jd.reference_date).toBe("2026-10-20");
+  expect(saved.position.readiness.total_out_of_5).toBeNull();
+  await workspace.getByText("JD đã lưu và lịch sử", { exact: true }).click();
+  await expect(
+    workspace.getByRole("heading", {
+      name: "JD 1: đã duyệt (đang dùng)",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    workspace.locator("pre").filter({
+      hasText:
+        "SYNTHETIC kiểm thử phần mềm: kế hoạch kiểm thử, phân tích lỗi và bằng chứng thực hành.",
+    }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: evidenceScratch("phase10-position-jd-1280.png"),
+    fullPage: true,
+  });
+  expect(errors).toEqual([]);
+});
+
+for (const job of [
+  {
+    viewport: { width: 1280, height: 800 },
+    name: "SYNTHETIC Quality assurance",
+    jd: "Kiểm thử yêu cầu, thiết kế ca kiểm thử và phân tích lỗi.",
+    criteria: [
+      {
+        key: "test_design",
+        title: "Thiết kế ca kiểm thử",
+        weight: "70.25",
+        description:
+          "Thiết kế ca kiểm thử từ yêu cầu sản phẩm và rủi ro đã ghi nhận.",
+      },
+      {
+        key: "defect_analysis",
+        title: "Phân tích lỗi",
+        weight: "29.75",
+        description:
+          "Phân tích nguyên nhân lỗi bằng log và kịch bản tái hiện có bằng chứng.",
+      },
+    ],
+    boundaries: ["1", "2.25", "3.75", "5"],
+  },
+  {
+    viewport: { width: 1024, height: 768 },
+    name: "SYNTHETIC Accounting",
+    jd: "Đối chiếu sổ cái, bút toán và hồ sơ kiểm soát kế toán.",
+    criteria: [
+      {
+        key: "ledger_review",
+        title: "Rà soát sổ cái",
+        weight: "35.5",
+        description:
+          "Rà soát bút toán và chỉ rõ tài liệu gốc làm căn cứ ghi sổ.",
+      },
+      {
+        key: "reconciliation",
+        title: "Đối chiếu kế toán",
+        weight: "64.5",
+        description:
+          "Đối chiếu chênh lệch số dư, truy nguyên chứng từ và nêu giới hạn bằng chứng.",
+      },
+    ],
+    boundaries: ["1", "2.8", "4.1", "5"],
+  },
+] as const) {
+  test(`staff-authored rubric and policy ${job.name} at ${String(job.viewport.width)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(job.viewport);
+    await page.goto("/#companies");
+    await page.getByLabel("Tên đăng nhập", { exact: true }).fill(fixture.login);
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await page
+      .getByLabel("Mục đích được cấp", { exact: true })
+      .selectOption(fixture.purpose);
+    await page
+      .getByRole("link", { name: fixture.company.name, exact: true })
+      .click();
+    const workspace = page.getByRole("region", {
+      name: "Vị trí và tiêu chí đánh giá",
+      exact: true,
+    });
+    const title = job.name + " " + randomUUID();
+    await workspace.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
+    await workspace
+      .getByRole("button", { name: "Tạo vị trí", exact: true })
+      .click();
+    await workspace.getByRole("button", { name: title, exact: true }).click();
+    await workspace.getByLabel("Nội dung JD", { exact: true }).fill(job.jd);
+    await workspace
+      .getByLabel("Nguồn JD", { exact: true })
+      .fill("SYNTHETIC authored requirement document");
+    const jdResponse = page.waitForResponse(
+      (reply) =>
+        reply.url().endsWith("/jd-versions") &&
+        reply.request().method() === "POST",
+    );
+    await workspace
+      .getByRole("button", { name: "Duyệt JD mới", exact: true })
+      .click();
+    const jdReply = await jdResponse;
+    expect(jdReply.status()).toBe(201);
+    const savedJD = (await jdReply.json()) as { jd: { id: string } };
+    await workspace
+      .getByText("Nguồn năng lực và kiến thức của vị trí", { exact: true })
+      .click();
+    await workspace
+      .getByLabel("Tên nguồn", { exact: true })
+      .fill(job.name + " source");
+    await workspace
+      .getByLabel("Nội dung nguồn", { exact: true })
+      .fill("SYNTHETIC domain reference: " + job.jd);
+    await workspace
+      .getByLabel("Xuất xứ nguồn", { exact: true })
+      .fill("SYNTHETIC staff-owned job evidence requirements");
+    await workspace
+      .getByLabel("Giấy phép / quyền sử dụng", { exact: true })
+      .fill("SYNTHETIC fixture; local test use only");
+    const sourceResponse = page.waitForResponse(
+      (reply) =>
+        reply.url().endsWith("/job-source-versions") &&
+        reply.request().method() === "POST",
+    );
+    const heldSource = await holdActualWrite(page, "**/job-source-versions");
+    await workspace
+      .getByRole("button", { name: "Duyệt nguồn mới", exact: true })
+      .click();
+    await heldSource.ready;
+    try {
+      await remountWhilePending(page, workspace);
+    } finally {
+      heldSource.release();
+    }
+    const sourceReply = await sourceResponse;
+    expect(sourceReply.status()).toBe(201);
+    await expect(
+      workspace.getByRole("button", {
+        name: "Kiểm tra lại thao tác",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await workspace
+      .getByText("Nguồn năng lực và kiến thức của vị trí", { exact: true })
+      .click();
+    await expect(
+      workspace.getByLabel("Tên nguồn", { exact: true }),
+    ).toHaveValue(job.name + " source");
+    await expect(
+      workspace.getByRole("group", {
+        name: "Phiên bản nguồn mới",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await workspace
+      .getByRole("button", { name: "Soạn rubric mới", exact: true })
+      .click();
+    await workspace
+      .getByLabel("Tên bộ tiêu chí", { exact: true })
+      .fill(job.name + " rubric");
+    await workspace
+      .getByLabel("JD được tham chiếu", { exact: true })
+      .selectOption(savedJD.jd.id);
+    await workspace
+      .getByLabel("Định nghĩa thực thi dự kiến", { exact: true })
+      .fill("SYNTHETIC three-role intended profile; UNQUALIFIED");
+    for (const [index, criterion] of job.criteria.entries()) {
+      await workspace
+        .getByRole("button", { name: "Thêm tiêu chí", exact: true })
+        .click();
+      const editor = workspace.locator("fieldset.criterion-author").nth(index);
+      await editor
+        .getByLabel("Mã tiêu chí ổn định", { exact: true })
+        .fill(criterion.key);
+      await editor
+        .getByLabel("Tên tiêu chí", { exact: true })
+        .fill(criterion.title);
+      await editor
+        .getByLabel("Trọng số chính xác", { exact: true })
+        .fill(criterion.weight);
+      await editor
+        .getByLabel("Yêu cầu công việc", { exact: true })
+        .fill(criterion.description);
+      await editor
+        .getByLabel("Bằng chứng và cách xử lý thiếu dữ liệu", { exact: true })
+        .fill(
+          "Cần trích công việc, tài liệu và phần thực hành trực tiếp; thiếu thông tin giữ Unknown.",
+        );
+      await editor
+        .getByRole("checkbox", { name: job.name + " source", exact: false })
+        .check();
+      for (const level of [1, 2, 3, 4, 5])
+        await editor
+          .getByLabel(`Mô tả mức ${String(level)}`, { exact: true })
+          .fill(
+            `${criterion.title}: mức ${String(level)}, minh chứng thực hành và phạm vi trách nhiệm ${String(level)} theo JD.`,
+          );
+    }
+    await workspace
+      .getByLabel("Khi không đạt điều kiện bắt buộc", { exact: true })
+      .selectOption("xem_xet");
+    const intervalEditor = workspace.getByRole("group", {
+      name: "Thêm khoảng khuyến nghị",
+      exact: true,
+    });
+    for (const [index, label] of ["loai", "xem_xet", "tot"].entries()) {
+      const lower = job.boundaries[index],
+        upper = job.boundaries[index + 1];
+      if (lower === undefined || upper === undefined)
+        throw new Error("SYNTHETIC_POLICY_FIXTURE_INCOMPLETE");
+      await intervalEditor
+        .getByLabel("Cận dưới chính xác", { exact: true })
+        .fill(lower);
+      await intervalEditor
+        .getByLabel("Cận trên chính xác", { exact: true })
+        .fill(upper);
+      await intervalEditor
+        .getByLabel("Cận dưới có thuộc khoảng", { exact: true })
+        .selectOption("yes");
+      await intervalEditor
+        .getByLabel("Cận trên có thuộc khoảng", { exact: true })
+        .selectOption(index === 2 ? "yes" : "no");
+      await intervalEditor
+        .getByLabel("Khuyến nghị của khoảng", { exact: true })
+        .selectOption(label);
+      await intervalEditor
+        .getByRole("button", { name: "Thêm khoảng", exact: true })
+        .click();
+    }
+    const draftResponse = page.waitForResponse(
+      (reply) =>
+        reply.url().endsWith("/rubric-definitions") &&
+        reply.request().method() === "POST",
+    );
+    const heldRubric = await holdActualWrite(page, "**/rubric-definitions");
+    await workspace
+      .getByRole("button", { name: "Lưu nháp rubric", exact: true })
+      .click();
+    await heldRubric.ready;
+    try {
+      await remountWhilePending(page, workspace);
+    } finally {
+      heldRubric.release();
+    }
+    const draftReply = await draftResponse;
+    expect(draftReply.status()).toBe(201);
+    const draft = (await draftReply.json()) as {
+      rubric: {
+        id: string;
+        status: string;
+        quality: { weight_total: string; execution_ready: boolean };
+      };
+    };
+    expect(draft.rubric.status).toBe("draft");
+    expect(draft.rubric.quality.weight_total).toBe("100");
+    expect(draft.rubric.quality.execution_ready).toBe(false);
+    await expect(
+      workspace.getByRole("button", {
+        name: "Kiểm tra lại thao tác",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      workspace.getByRole("button", { name: "Áp dụng lại", exact: true }),
+    ).toHaveCount(0);
+    const quality = workspace.getByRole("region", {
+      name: "Kiểm tra chất lượng",
+      exact: true,
+    });
+    await expect(quality.getByRole("checkbox")).toHaveCount(
+      job.criteria.length,
+    );
+    for (const checkbox of await quality.getByRole("checkbox").all())
+      await checkbox.check();
+    const approvedResponse = page.waitForResponse(
+      (reply) =>
+        reply.url().endsWith("/rubric-definitions") &&
+        reply.request().method() === "POST",
+    );
+    await workspace
+      .getByRole("button", { name: "Duyệt rubric mới", exact: true })
+      .click();
+    const approvedReply = await approvedResponse;
+    expect(approvedReply.status()).toBe(201);
+    const approved = (await approvedReply.json()) as {
+      rubric: {
+        previous_id: string;
+        version: number;
+        engine_binding_id: null;
+        execution_state: string;
+        quality: { approval_ready: boolean };
+        definition: {
+          criteria: { key: string; weight: string }[];
+          policy: { intervals: { lower: string; upper: string }[] };
+        };
+      };
+    };
+    expect(approved.rubric.previous_id).toBe(draft.rubric.id);
+    expect(approved.rubric.version).toBe(2);
+    expect(approved.rubric.engine_binding_id).toBeNull();
+    expect(approved.rubric.execution_state).toBe("unqualified");
+    expect(approved.rubric.quality.approval_ready).toBe(true);
+    expect(
+      approved.rubric.definition.criteria.map((criterion) => criterion.weight),
+    ).toEqual(job.criteria.map((criterion) => criterion.weight));
+    expect(approved.rubric.definition.policy.intervals[1]?.lower).toBe(
+      job.boundaries[1],
+    );
+    await workspace
+      .getByText("Rubric đã lưu và lịch sử", { exact: true })
+      .click();
+    await expect(
+      workspace.getByRole("heading", {
+        name: job.name + " rubric, bản 2 (đã duyệt)",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      workspace.getByText(
+        "Đã có cặp JD/rubric được duyệt; chưa đủ điều kiện chấm điểm.",
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await page.screenshot({
+      path: evidenceScratch(`phase10-rubric-${String(job.viewport.width)}.png`),
+      fullPage: true,
+    });
+    await workspace
+      .getByRole("heading", {
+        name: "Vị trí và tiêu chí đánh giá",
+        exact: true,
+      })
+      .scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: evidenceScratch(
+        `phase10-viewport-${String(job.viewport.width)}.png`,
+      ),
+    });
+    const savedPolicy = workspace.getByRole("region", {
+      name: "Chính sách đã lưu của rubric 2",
+      exact: true,
+    });
+    await savedPolicy.scrollIntoViewIfNeeded();
+    await expect(
+      savedPolicy.getByText("Chính sách khuyến nghị đã lưu", { exact: true }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: evidenceScratch(`phase10-policy-${String(job.viewport.width)}.png`),
+    });
+  });
+}
+
+async function openPositionWorkspace(page: Page): Promise<Locator> {
+  await page.goto("/#companies");
+  await page.getByLabel("Tên đăng nhập", { exact: true }).fill(fixture.login);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page
+    .getByLabel("Mục đích được cấp", { exact: true })
+    .selectOption(fixture.purpose);
+  await page
+    .getByRole("link", { name: fixture.company.name, exact: true })
+    .click();
+  const workspace = page.getByRole("region", {
+    name: "Vị trí và tiêu chí đánh giá",
+    exact: true,
+  });
+  await expect(
+    workspace.getByRole("button", { name: "Tạo vị trí", exact: true }),
+  ).toBeEnabled();
+  return workspace;
+}
+
+type SavedPosition = { id: string; title: string; revision: number };
+const positionsURL = `${fixture.api_origin}/staff/v1/companies/${fixture.company.id}/positions`;
+
+async function holdActualWrite(page: Page, target: string) {
+  let held = false;
+  let release: () => void = () => {
+    throw new Error("WRITE_DELAY_NOT_READY");
+  };
+  let observed: () => void = () => {
+    throw new Error("WRITE_OBSERVATION_NOT_READY");
+  };
+  const ready = new Promise<void>((resolve) => {
+    observed = resolve;
+  });
+  const delay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const keys: string[] = [];
+  await page.route(target, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const key = route.request().headers()["idempotency-key"];
+    if (!key) throw new Error("WRITE_KEY_MISSING");
+    keys.push(key);
+    if (held) return route.continue();
+    held = true;
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    observed();
+    await delay;
+    await route.fulfill({ response });
+  });
+  return { ready, release, keys };
+}
+
+async function remountWhilePending(page: Page, workspace: Locator) {
+  await page.getByRole("button", { name: "Về danh sách", exact: true }).click();
+  await expect(workspace).toHaveCount(0);
+  await page
+    .getByRole("link", { name: fixture.company.name, exact: true })
+    .click();
+  await expect(
+    workspace.getByRole("button", {
+      name: "Kiểm tra lại thao tác",
+      exact: true,
+    }),
+  ).toBeVisible();
+}
+
+test("pending CREATE reconciles after remount without retaining a duplicate draft", async ({
+  page,
+}) => {
+  const workspace = await openPositionWorkspace(page);
+  const title = "SYNTHETIC remount create " + randomUUID();
+  const held = await holdActualWrite(page, positionsURL);
+  await workspace.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
+  await workspace
+    .getByRole("button", { name: "Tạo vị trí", exact: true })
+    .click();
+  await held.ready;
+  try {
+    await remountWhilePending(page, workspace);
+    await expect(
+      workspace.getByRole("button", { name: "Tạo vị trí", exact: true }),
+    ).toBeDisabled();
+  } finally {
+    held.release();
+  }
+  await expect(
+    workspace.getByRole("button", {
+      name: "Kiểm tra lại thao tác",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    workspace.getByLabel("Tên vị trí mới", { exact: true }),
+  ).toHaveValue("");
+  await expect(
+    workspace.getByRole("button", { name: title, exact: true }),
+  ).toBeEnabled();
+  await expect(
+    workspace.getByRole("button", { name: "Đọc lại dữ liệu", exact: true }),
+  ).toBeEnabled();
+  // The acknowledgement must survive another immediate remount too.
+  await page.getByRole("button", { name: "Về danh sách", exact: true }).click();
+  await page
+    .getByRole("link", { name: fixture.company.name, exact: true })
+    .click();
+  await expect(
+    workspace.getByLabel("Tên vị trí mới", { exact: true }),
+  ).toHaveValue("");
+  const readback = await page.request.get(positionsURL, {
+    headers: { Authorization: `Bearer ${fixture.admin_token}` },
+    params: { purpose_id: fixture.purpose, q: title },
+  });
+  expect(readback.status()).toBe(200);
+  expect(
+    ((await readback.json()) as { items: SavedPosition[] }).items.filter(
+      (p) => p.title === title,
+    ),
+  ).toHaveLength(1);
+  expect(held.keys).toHaveLength(1);
+  await page.screenshot({
+    path: evidenceScratch("phase10-remount-create.png"),
+  });
+});
+
+test("pending rename reconciles on the remounted detail and preserves unrelated JD text", async ({
+  page,
+}) => {
+  const workspace = await openPositionWorkspace(page);
+  const title = "SYNTHETIC remount rename " + randomUUID();
+  await workspace.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
+  const reply = page.waitForResponse(
+    (r) => r.url() === positionsURL && r.request().method() === "POST",
+  );
+  await workspace
+    .getByRole("button", { name: "Tạo vị trí", exact: true })
+    .click();
+  const created = (await (await reply).json()) as { position: SavedPosition };
+  await workspace.getByRole("button", { name: title, exact: true }).click();
+  const revised = title + " saved";
+  const jdDraft = "SYNTHETIC unrelated JD " + randomUUID();
+  await workspace
+    .getByLabel("Tên vị trí để sửa", { exact: true })
+    .fill(revised);
+  await workspace.getByLabel("Nội dung JD", { exact: true }).fill(jdDraft);
+  const target = positionsURL + "/" + created.position.id;
+  const held = await holdActualWrite(page, target);
+  await workspace.getByRole("button", { name: "Lưu tên", exact: true }).click();
+  await held.ready;
+  try {
+    await remountWhilePending(page, workspace);
+  } finally {
+    held.release();
+  }
+  await expect(
+    workspace.getByRole("button", {
+      name: "Kiểm tra lại thao tác",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    workspace.getByRole("heading", { name: revised, exact: true }),
+  ).toBeVisible();
+  await expect(
+    workspace.getByLabel("Nội dung JD", { exact: true }),
+  ).toHaveValue(jdDraft);
+  await expect(
+    workspace.getByRole("button", { name: "Lưu tên", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    workspace.getByRole("button", { name: "Áp dụng lại", exact: true }),
+  ).toHaveCount(0);
+  const readback = await page.request.get(target, {
+    headers: { Authorization: `Bearer ${fixture.admin_token}` },
+    params: { purpose_id: fixture.purpose },
+  });
+  expect(readback.status()).toBe(200);
+  const saved = (await readback.json()) as SavedPosition;
+  expect(saved.title).toBe(revised);
+  expect(saved.revision).toBe(created.position.revision + 1);
+  expect(held.keys).toHaveLength(1);
+  await page.screenshot({
+    path: evidenceScratch("phase10-remount-rename.png"),
+  });
+});
+
+test("a late committed CREATE after logout cannot revive the previous session command", async ({
+  page,
+}) => {
+  const workspace = await openPositionWorkspace(page);
+  const title = "SYNTHETIC late committed create " + randomUUID();
+  const held = await holdActualWrite(page, positionsURL);
+  await workspace.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
+  await workspace
+    .getByRole("button", { name: "Tạo vị trí", exact: true })
+    .click();
+  await held.ready;
+  try {
+    const closed = page.waitForResponse((r) =>
+      r.url().endsWith("/auth/v1/logout"),
+    );
+    await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    expect((await closed).status()).toBe(200);
+  } finally {
+    held.release();
+  }
+  await expect(workspace).toHaveCount(0);
+  const reopened = await openPositionWorkspace(page);
+  await expect(
+    reopened.getByLabel("Tên vị trí mới", { exact: true }),
+  ).toHaveValue("");
+  await expect(
+    reopened.getByRole("button", {
+      name: "Kiểm tra lại thao tác",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    reopened.getByRole("button", { name: title, exact: true }),
+  ).toBeEnabled();
+  expect(held.keys).toHaveLength(1);
+});
+
+for (const fault of ["offline-before-commit", "drop-after-commit"] as const) {
+  test(`same-key recovery after ${fault} preserves one persisted position`, async ({
+    page,
+  }) => {
+    const workspace = await openPositionWorkspace(page);
+    const title = "SYNTHETIC uncertain " + randomUUID();
+    const keys: string[] = [];
+    let persisted: SavedPosition | undefined;
+    await page.route(positionsURL, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const key = route.request().headers()["idempotency-key"];
+      if (!key) throw new Error("ACTUAL_COMMAND_KEY_MISSING");
+      keys.push(key);
+      if (keys.length === 1) {
+        if (fault === "drop-after-commit") {
+          const response = await route.fetch();
+          expect(response.status()).toBe(201);
+          persisted = ((await response.json()) as { position: SavedPosition })
+            .position;
+        }
+        // Narrow transport failure: no fabricated API body or database result.
+        await route.abort("failed");
+      } else {
+        const response = await route.fetch();
+        const body = (await response.json()) as {
+          position: SavedPosition;
+          replayed: boolean;
+        };
+        expect(response.status()).toBe(201);
+        expect(body.replayed).toBe(fault === "drop-after-commit");
+        if (persisted) expect(body.position).toEqual(persisted);
+        persisted = body.position;
+        await route.fulfill({ response });
+      }
+    });
+    await workspace.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
+    await workspace
+      .getByRole("button", { name: "Tạo vị trí", exact: true })
+      .click();
+    await expect(
+      workspace.getByRole("button", {
+        name: "Kiểm tra lại thao tác",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await remountWhilePending(page, workspace);
+    await expect(
+      workspace.getByRole("button", { name: "Tạo vị trí", exact: true }),
+    ).toBeDisabled();
+    await expect(
+      workspace.getByLabel("Tên vị trí mới", { exact: true }),
+    ).toHaveValue(title);
+    await page.screenshot({ path: evidenceScratch(`phase10-${fault}.png`) });
+    await workspace
+      .getByRole("button", { name: "Kiểm tra lại thao tác", exact: true })
+      .click();
+    await expect(
+      workspace.getByRole("button", { name: title, exact: true }),
+    ).toBeVisible();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+    const actual = await page.request.get(positionsURL, {
+      params: { purpose_id: fixture.purpose },
+      headers: { Authorization: `Bearer ${fixture.admin_token}` },
+    });
+    expect(actual.status()).toBe(200);
+    const pageData = (await actual.json()) as { items: SavedPosition[] };
+    expect(pageData.items.filter((item) => item.title === title)).toEqual([
+      persisted,
+    ]);
+  });
+}
+
+test("real conflict retains unsaved content until reload and deliberate reapplication", async ({
+  page,
+}) => {
+  const workspace = await openPositionWorkspace(page);
+  const title = "SYNTHETIC conflict " + randomUUID();
+  await workspace.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
+  const createdReply = page.waitForResponse(
+    (reply) =>
+      reply.url() === positionsURL && reply.request().method() === "POST",
+  );
+  await workspace
+    .getByRole("button", { name: "Tạo vị trí", exact: true })
+    .click();
+  const created = (await (await createdReply).json()) as {
+    position: SavedPosition;
+  };
+  await workspace.getByRole("button", { name: title, exact: true }).click();
+  const localTitle = "SYNTHETIC local edit " + randomUUID();
+  await workspace
+    .getByLabel("Tên vị trí để sửa", { exact: true })
+    .fill(localTitle);
+  await expect(
+    workspace.getByText("Có nội dung chưa lưu.", { exact: true }),
+  ).toBeVisible();
+  const path = positionsURL + "/" + created.position.id;
+  const external = await page.request.post(path, {
+    headers: {
+      Authorization: `Bearer ${fixture.admin_token}`,
+      "Idempotency-Key": randomUUID(),
+    },
+    data: {
+      purpose_id: fixture.purpose,
+      expected_revision: created.position.revision,
+      title: "SYNTHETIC concurrent edit",
+    },
+  });
+  expect(external.status()).toBe(200);
+  const conflictReply = page.waitForResponse(
+    (reply) => reply.url() === path && reply.request().method() === "POST",
+  );
+  await workspace.getByRole("button", { name: "Lưu tên", exact: true }).click();
+  expect((await conflictReply).status()).toBe(409);
+  await expect(
+    workspace.getByLabel("Tên vị trí để sửa", { exact: true }),
+  ).toHaveValue(localTitle);
+  await workspace
+    .getByRole("button", { name: "Đọc bản mới", exact: true })
+    .click();
+  await expect(
+    workspace.getByRole("heading", {
+      name: "SYNTHETIC concurrent edit",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    workspace.getByLabel("Tên vị trí để sửa", { exact: true }),
+  ).toHaveValue(localTitle);
+  await workspace
+    .getByRole("button", { name: "Áp dụng lại", exact: true })
+    .click();
+  const appliedReply = page.waitForResponse(
+    (reply) => reply.url() === path && reply.request().method() === "POST",
+  );
+  await workspace.getByRole("button", { name: "Lưu tên", exact: true }).click();
+  expect((await appliedReply).status()).toBe(200);
+  await expect(
+    workspace.getByRole("heading", { name: localTitle, exact: true }),
+  ).toBeVisible();
+  const readback = await page.request.get(path, {
+    headers: { Authorization: `Bearer ${fixture.admin_token}` },
+    params: { purpose_id: fixture.purpose },
+  });
+  const saved = (await readback.json()) as SavedPosition;
+  expect(saved.title).toBe(localTitle);
+  expect(saved.revision).toBe(created.position.revision + 2);
+  // Real backend validation on the existing JD DTO keeps the typed form visible.
+  await workspace
+    .getByLabel("Nội dung JD", { exact: true })
+    .fill("SYNTHETIC retained draft");
+  const invalid = page.waitForResponse(
+    (reply) =>
+      reply.url().endsWith("/jd-versions") &&
+      reply.request().method() === "POST",
+  );
+  await workspace
+    .getByRole("button", { name: "Duyệt JD mới", exact: true })
+    .click();
+  expect((await invalid).status()).toBe(422);
+  await expect(
+    workspace.getByLabel("Nội dung JD", { exact: true }),
+  ).toHaveValue("SYNTHETIC retained draft");
+  await page.screenshot({
+    path: evidenceScratch("phase10-conflict-validation.png"),
+  });
+});
+
+test("a late actual read after logout cannot revive protected position content", async ({
+  page,
+}) => {
+  let heldRequest = false;
+  let release: () => void = () => {
+    throw new Error("DELAY_NOT_INSTALLED");
+  };
+  const delay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let observed: () => void = () => {
+    throw new Error("OBSERVATION_NOT_INSTALLED");
+  };
+  const ready = new Promise<void>((resolve) => {
+    observed = resolve;
+  });
+  let finished: () => void = () => {
+    throw new Error("FINISH_NOT_INSTALLED");
+  };
+  const completion = new Promise<void>((resolve) => {
+    finished = resolve;
+  });
+  await page.route(
+    (url) => url.origin + url.pathname === positionsURL,
+    async (route) => {
+      if (route.request().method() !== "GET" || heldRequest)
+        return route.continue();
+      heldRequest = true;
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      observed();
+      await delay;
+      try {
+        await route.fulfill({ response });
+      } finally {
+        finished();
+      }
+    },
+  );
+  // The list read is deliberately held; company navigation remains interactive.
+  await page.goto("/#companies");
+  await page.getByLabel("Tên đăng nhập", { exact: true }).fill(fixture.login);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await page
+    .getByLabel("Mục đích được cấp", { exact: true })
+    .selectOption(fixture.purpose);
+  await page
+    .getByRole("link", { name: fixture.company.name, exact: true })
+    .click();
+  await ready;
+  const loggedOut = page.waitForResponse((reply) =>
+    reply.url().endsWith("/auth/v1/logout"),
+  );
+  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  expect((await loggedOut).status()).toBe(200);
+  release();
+  await completion;
+  await expect(
+    page.getByRole("button", { name: "Đăng nhập", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", {
+      name: "Vị trí và tiêu chí đánh giá",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await page.screenshot({
+    path: evidenceScratch("phase10-stale-read-logout.png"),
+  });
+});
+
+test("temporary authority outage retains a scoped draft and logout discards it", async ({
+  page,
+  context,
+}) => {
+  const workspace = await openPositionWorkspace(page);
+  const title = "SYNTHETIC outage draft " + randomUUID();
+  await workspace.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
+  const response = page.waitForResponse(
+    (reply) =>
+      reply.url() === positionsURL && reply.request().method() === "POST",
+  );
+  await workspace
+    .getByRole("button", { name: "Tạo vị trí", exact: true })
+    .click();
+  const created = (await (await response).json()) as {
+    position: SavedPosition;
+  };
+  await workspace.getByRole("button", { name: title, exact: true }).click();
+  const revised =
+    "SYNTHETIC retained through actual network denial " + randomUUID();
+  await workspace
+    .getByLabel("Tên vị trí để sửa", { exact: true })
+    .fill(revised);
+  const jdDraft = "SYNTHETIC private unsaved JD " + randomUUID();
+  await workspace.getByLabel("Nội dung JD", { exact: true }).fill(jdDraft);
+  await context.setOffline(true);
+  try {
+    await expect(
+      page.getByText("Kết nối gián đoạn", { exact: true }),
+    ).toBeVisible({ timeout: test.info().timeout / 2 });
+    await expect(
+      page.getByRole("region", {
+        name: "Vị trí và tiêu chí đánh giá",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await page.screenshot({
+      path: evidenceScratch("phase10-outage-rights-hidden.png"),
+    });
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect(
+    workspace.getByLabel("Tên vị trí để sửa", { exact: true }),
+  ).toHaveValue(revised, { timeout: test.info().timeout / 2 });
+  await expect(
+    workspace.getByLabel("Nội dung JD", { exact: true }),
+  ).toHaveValue(jdDraft);
+  await expect(
+    workspace.getByText("Có nội dung chưa lưu.", { exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: evidenceScratch("phase10-outage-draft-restored.png"),
+  });
+  const savedReply = page.waitForResponse(
+    (reply) =>
+      reply.url() === positionsURL + "/" + created.position.id &&
+      reply.request().method() === "POST",
+  );
+  await workspace.getByRole("button", { name: "Lưu tên", exact: true }).click();
+  expect((await savedReply).status()).toBe(200);
+  await expect(
+    workspace.getByRole("heading", { name: revised, exact: true }),
+  ).toBeVisible();
+  const closed = page.waitForResponse((reply) =>
+    reply.url().endsWith("/auth/v1/logout"),
+  );
+  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  expect((await closed).status()).toBe(200);
+  const reopened = await openPositionWorkspace(page);
+  await expect(
+    reopened.getByLabel("Tên vị trí mới", { exact: true }),
+  ).toHaveValue("");
+  await reopened.getByRole("button", { name: revised, exact: true }).click();
+  await expect(reopened.getByLabel("Nội dung JD", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(
+    reopened.getByLabel("Tên vị trí để sửa", { exact: true }),
+  ).toHaveValue("");
+});

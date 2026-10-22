@@ -17,7 +17,15 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx==0.28.1", "httpx2==2.13.1", "pytest==9.1.1", "ruff==0.17.0", "mypy==2.4.0"]
+dev = [
+    "httpx==0.28.1",
+    "httpx2==2.13.1",
+    "pytest==9.1.1",
+    "ruff==0.17.0",
+    "mypy==2.4.0",
+    "jsonschema==4.26.0",
+    "types-jsonschema==4.26.0.20261006",
+]
 model-contract = ["onnxruntime==1.31.0", "tokenizers==0.23.3"]
 
 [tool.hatch.build.targets.wheel]
@@ -37,12 +45,16 @@ select = ["E", "F", "I", "UP", "B", "ASYNC", "S"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101"]
 "apps/api/migrations/versions/0003_constraint_repair.py" = ["E501"]
+# These two applied files were frozen before import ordering was checked. Keep
+# only that style exception; all bytes and every other lint rule remain checked.
+"apps/api/migrations/versions/0027_rubric_authoring_validation.py" = ["I001"]
+"apps/api/migrations/versions/0028_rubric_reference_binding.py" = ["I001"]
 
 [tool.ruff.format]
 # Applied bytes are frozen and checked by the migration hash ledger.
-exclude = ["apps/api/migrations/versions/0005_public_advisory.py", "apps/api/migrations/versions/0013_transaction_finalization.py"]
+exclude = ["apps/api/migrations/versions/0005_public_advisory.py", "apps/api/migrations/versions/0013_transaction_finalization.py", "apps/api/migrations/versions/0023_company_parent_guard.py", "apps/api/migrations/versions/0027_rubric_authoring_validation.py", "apps/api/migrations/versions/0028_rubric_reference_binding.py"]
 
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["packages/foundation/src", "apps/api/src", "apps/worker/src", "tests/python", "tests/database", "tests/auth", "scripts/database_cluster.py", "scripts/database_migrate.py", "scripts/database_migration_check.py", "scripts/database_query_evidence.py", "scripts/database_catalog.py", "scripts/database_legacy_precision_check.py"]
+files = ["packages/foundation/src", "apps/api/src", "apps/worker/src", "tests/python", "tests/database", "tests/auth", "scripts/database_cluster.py", "scripts/database_migrate.py", "scripts/database_migration_check.py", "scripts/database_query_evidence.py", "scripts/database_catalog.py", "scripts/database_legacy_precision_check.py", "scripts/verification", "scripts/evidence_pytest.py", "tests/verification"]

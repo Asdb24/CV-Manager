@@ -1,0 +1,9 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "scripts.phase10_ui",
+    "browser"
+  ]
+}

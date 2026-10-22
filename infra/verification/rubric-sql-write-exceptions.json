@@ -1,0 +1,326 @@
+{
+  "call_sites": [
+    {
+      "api": "write_text",
+      "call_sha256": "ded9c9399b87dfad6f86b41264b5d4e3c23177651d5aca1460a8920c5e1f949b",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "cv_foundation.migration_ledger",
+        "cv_foundation.settings",
+        "datetime",
+        "importlib.util",
+        "pathlib",
+        "psycopg",
+        "scripts.database_migrate",
+        "scripts.phase10_migration_raw",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 57,
+      "path": "scripts/database_migration_check.py",
+      "reason": "Existing owned synthetic migration fixture unchanged except selecting the new additive ledger; ignored configuration/raw observations, bounded cleanup and Child publications.",
+      "regression_test": "real migration-lifecycle checkpoint",
+      "source_sha256": "97840a61fde6183c04c686510a3b30da22841c8be15c78e9b677be7316351271"
+    },
+    {
+      "api": "unlink",
+      "call_sha256": "f1570e00f140dffc71e0e214fb21460c8d373880aa14cbecb7a52272197929a0",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "cv_foundation.migration_ledger",
+        "cv_foundation.settings",
+        "datetime",
+        "importlib.util",
+        "pathlib",
+        "psycopg",
+        "scripts.database_migrate",
+        "scripts.phase10_migration_raw",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 209,
+      "path": "scripts/database_migration_check.py",
+      "reason": "Existing owned synthetic migration fixture unchanged except selecting the new additive ledger; ignored configuration/raw observations, bounded cleanup and Child publications.",
+      "regression_test": "real migration-lifecycle checkpoint",
+      "source_sha256": "97840a61fde6183c04c686510a3b30da22841c8be15c78e9b677be7316351271"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "d98b65f39a97b9cd8b9a1c229e87781e2ec26b363a14b30feb7f447d2ffe8277",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "conftest",
+        "cv_api.authentication",
+        "cv_api.positions",
+        "cv_foundation.database",
+        "fastapi.testclient",
+        "psycopg.types.json",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "test_companies",
+        "test_rubrics",
+        "uuid"
+      ],
+      "line": 40,
+      "path": "scripts/rubric_sql_before.py",
+      "reason": "Creates only per-case Child scratch directories; database fixtures own random synthetic databases and drop them in finally; actual runtime commands use authenticated cv_runtime.",
+      "regression_test": "new-head predecessor command with raw observed values",
+      "source_sha256": "de70fe91d28cd12f43cdcd32ccd2d2dc614b3d6a59f02c55c2a7db8eb6cce6b8"
+    },
+    {
+      "api": "open",
+      "call_sha256": "64823e9ef20241ce6f8e747e31a2a896429b4b628ee3969961c3abf78696f902",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.rubric_sql_acceptance",
+        "scripts.rubric_sql_tooling",
+        "scripts.verification.completion",
+        "scripts.verification.core",
+        "scripts.verification.runner",
+        "scripts.verification.storage"
+      ],
+      "line": 57,
+      "path": "scripts/rubric_sql_checkpoint.py",
+      "reason": "Exact exclusive Git index advisory lease blocks metadata refresh and is removed only after byte ownership check; private completion atomic_new; run evidence uses Coordinator adapter. No index content/staging write.",
+      "regression_test": "actual index-lease receipt, source/index preservation and separate completion verifiers",
+      "source_sha256": "bfcd5b840fd2aa03e7d243dfef3f4ae5d136dce8f053f4222c465cae2d34a10d"
+    },
+    {
+      "api": "write",
+      "call_sha256": "fd275579c413d87b9c9dfe3937272881b83f3eebec8a6d09a73011869ca3c9be",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.rubric_sql_acceptance",
+        "scripts.rubric_sql_tooling",
+        "scripts.verification.completion",
+        "scripts.verification.core",
+        "scripts.verification.runner",
+        "scripts.verification.storage"
+      ],
+      "line": 58,
+      "path": "scripts/rubric_sql_checkpoint.py",
+      "reason": "Exact exclusive Git index advisory lease blocks metadata refresh and is removed only after byte ownership check; private completion atomic_new; run evidence uses Coordinator adapter. No index content/staging write.",
+      "regression_test": "actual index-lease receipt, source/index preservation and separate completion verifiers",
+      "source_sha256": "bfcd5b840fd2aa03e7d243dfef3f4ae5d136dce8f053f4222c465cae2d34a10d"
+    },
+    {
+      "api": "write",
+      "call_sha256": "652e5f0f8a843daf52bffd58b56bb9856f11c4b34f3a1637c2e34f5e5be4cfa7",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.rubric_sql_acceptance",
+        "scripts.rubric_sql_tooling",
+        "scripts.verification.completion",
+        "scripts.verification.core",
+        "scripts.verification.runner",
+        "scripts.verification.storage"
+      ],
+      "line": 62,
+      "path": "scripts/rubric_sql_checkpoint.py",
+      "reason": "Exact exclusive Git index advisory lease blocks metadata refresh and is removed only after byte ownership check; private completion atomic_new; run evidence uses Coordinator adapter. No index content/staging write.",
+      "regression_test": "actual index-lease receipt, source/index preservation and separate completion verifiers",
+      "source_sha256": "bfcd5b840fd2aa03e7d243dfef3f4ae5d136dce8f053f4222c465cae2d34a10d"
+    },
+    {
+      "api": "write",
+      "call_sha256": "c01a0ab14b59fdeaa96e921e52be5e6e56f803008fc9bb7c44b882fc3f13c4e4",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.rubric_sql_acceptance",
+        "scripts.rubric_sql_tooling",
+        "scripts.verification.completion",
+        "scripts.verification.core",
+        "scripts.verification.runner",
+        "scripts.verification.storage"
+      ],
+      "line": 148,
+      "path": "scripts/rubric_sql_checkpoint.py",
+      "reason": "Exact exclusive Git index advisory lease blocks metadata refresh and is removed only after byte ownership check; private completion atomic_new; run evidence uses Coordinator adapter. No index content/staging write.",
+      "regression_test": "actual index-lease receipt, source/index preservation and separate completion verifiers",
+      "source_sha256": "bfcd5b840fd2aa03e7d243dfef3f4ae5d136dce8f053f4222c465cae2d34a10d"
+    },
+    {
+      "api": "unlink",
+      "call_sha256": "aeb53461b6aacdedd78c4774fff115eabf325b0986c033035528ccaad2e4681a",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.rubric_sql_acceptance",
+        "scripts.rubric_sql_tooling",
+        "scripts.verification.completion",
+        "scripts.verification.core",
+        "scripts.verification.runner",
+        "scripts.verification.storage"
+      ],
+      "line": 160,
+      "path": "scripts/rubric_sql_checkpoint.py",
+      "reason": "Exact exclusive Git index advisory lease blocks metadata refresh and is removed only after byte ownership check; private completion atomic_new; run evidence uses Coordinator adapter. No index content/staging write.",
+      "regression_test": "actual index-lease receipt, source/index preservation and separate completion verifiers",
+      "source_sha256": "bfcd5b840fd2aa03e7d243dfef3f4ae5d136dce8f053f4222c465cae2d34a10d"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "f32fa3bf8bd728879b5ee78564c0e339658253e810165c3df033c0892f416875",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.verification.completion",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "typing"
+      ],
+      "line": 22,
+      "path": "scripts/rubric_sql_observations.py",
+      "reason": "Canonical ignored run/namespace-bound raw SQL outputs; atomic_new exclusive, readback checked; only Child adapter publishes sanitized hash receipt.",
+      "regression_test": "tests/verification/test_rubric_sql_observations.py plus actual raw receipt readback",
+      "source_sha256": "04fc7e0e6b5006adaad8f73d9a5d5ff400ce6cb9493d5108952da8b84f787105"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "e3620a268a2a4bd6f4e6d7609f0267e14e4f1ba02daa04b593f73867484dd837",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "conftest",
+        "fastapi.testclient",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "test_companies",
+        "test_rubric_sql_structure",
+        "test_rubrics",
+        "uuid"
+      ],
+      "line": 31,
+      "path": "scripts/rubric_sql_text_before.py",
+      "reason": "Per-case Child scratch and explicit frozen0030/0031 disposable databases, real authenticated restricted commands and exact raw observations; no working database migration.",
+      "regression_test": "unicode-predecessor command and actual rollback/readback suites",
+      "source_sha256": "cc03c81e0fd34ce247def00e539163ee40bb487f35d282df72d7baafbfa7e5e3"
+    },
+    {
+      "api": "write_text",
+      "call_sha256": "f9dcba8149fbdffff7a1450a7d3f9430519f43f7ce42194c4c660450b53a7e0a",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/runner.py": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "alembic",
+        "alembic.config",
+        "collections.abc",
+        "contextlib",
+        "cv_api",
+        "cv_api.app",
+        "cv_api.authentication",
+        "cv_foundation",
+        "cv_foundation.auth_contracts",
+        "cv_foundation.settings",
+        "dataclasses",
+        "fastapi.testclient",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts.verification.storage",
+        "sqlalchemy",
+        "sqlalchemy.pool",
+        "typing"
+      ],
+      "line": 172,
+      "path": "tests/auth/conftest.py",
+      "reason": "Existing random owned DB fixture; optional explicit predecessor selection changes no write destinations; temporary server policy stays under pytest tmp_path; finally drops only owned database.",
+      "regression_test": "tests/auth/test_rubric_sql_migration.py",
+      "source_sha256": "03062b0ccc7504c9aaa167e96d53433261da24277ea0737dd8559885de6e9968"
+    }
+  ],
+  "schema": "cv-write-exceptions/v1",
+  "scope": "Exact calls in the bounded changed repair paths; unchanged predecessor tooling is not recertified."
+}

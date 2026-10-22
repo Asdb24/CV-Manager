@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-22T13:10:56.599657+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/generated-clients/attempt-1/artifacts/",
+  "pid": 25160,
+  "root_identity": {
+    "created": "134371482565557124",
+    "pid": 25160,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

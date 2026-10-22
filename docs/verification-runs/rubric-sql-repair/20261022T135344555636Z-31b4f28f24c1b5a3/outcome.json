@@ -1,0 +1,62 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": []
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "admit-main",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "P10-AUD-001"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "P10-AUD-002"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "P10-AUD-003"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "P10-AUD-004"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "SAME_SOURCE_EXECUTION_ADMISSION"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "HISTORY_AND_AUTHORITY"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "EXACT_REVIEW_AND_TOOLING_BINDING"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [],
+  "outcome": "PASS"
+}

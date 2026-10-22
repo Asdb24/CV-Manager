@@ -1,17 +1,17 @@
 """Check the linear revision graph and every frozen migration byte."""
 
 import hashlib
-import json
 from pathlib import Path
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from cv_foundation.migration_ledger import current_migrations
 
 root = Path(__file__).resolve().parents[1]
-manifest = json.loads((root / "contracts/migration-state.json").read_text(encoding="utf-8"))
+manifest = current_migrations(root)
 directory = ScriptDirectory.from_config(Config(str(root / "apps/api/alembic.ini")))
 revisions = list(directory.walk_revisions())
-if manifest["state"] != "implemented" or manifest["owner_phase"] != "03":
+if manifest["state"] != "implemented" or manifest["owner_phase"] != "rubric-sql-repair":
     raise SystemExit("MIGRATION_MANIFEST_INVALID")
 if [r.revision for r in reversed(revisions)] != manifest["expected_revisions"]:
     raise SystemExit("MIGRATION_REVISION_DRIFT")

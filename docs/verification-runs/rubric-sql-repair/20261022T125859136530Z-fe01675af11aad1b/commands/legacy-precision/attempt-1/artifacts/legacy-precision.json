@@ -1,0 +1,10 @@
+{
+  "attempted_head": "0030_rubric_feature_guard",
+  "data": "isolated synthetic only",
+  "legacy_components_preserved": "PASS",
+  "legacy_final_integer_preserved": 13,
+  "legacy_precision_upgrade_denied": "PASS",
+  "legacy_total_preserved": "12.5",
+  "observed_at": "2026-10-22T13:09:17.806037+00:00",
+  "old_revision_preserved": "PASS"
+}

@@ -1,0 +1,18 @@
+OWNED_POSTGRESQL_RUNNING: roles ready; this command does not apply migrations
+
+Running 11 tests using 1 worker
+
+  ok  1 tests\ui\rubric.spec.ts:72:1 › real keyboard position and attributed JD authoring with saved readback (3.1s)
+  ok  2 tests\ui\rubric.spec.ts:197:3 › staff-authored rubric and policy SYNTHETIC Quality assurance at 1280 (6.1s)
+  ok  3 tests\ui\rubric.spec.ts:197:3 › staff-authored rubric and policy SYNTHETIC Accounting at 1024 (6.0s)
+  ok  4 tests\ui\rubric.spec.ts:553:1 › pending CREATE reconciles after remount without retaining a duplicate draft (2.5s)
+  ok  5 tests\ui\rubric.spec.ts:611:1 › pending rename reconciles on the remounted detail and preserves unrelated JD text (2.9s)
+  ok  6 tests\ui\rubric.spec.ts:672:1 › a late committed CREATE after logout cannot revive the previous session command (2.1s)
+  ok  7 tests\ui\rubric.spec.ts:710:3 › same-key recovery after offline-before-commit preserves one persisted position (2.4s)
+  ok  8 tests\ui\rubric.spec.ts:710:3 › same-key recovery after drop-after-commit preserves one persisted position (2.4s)
+  ok  9 tests\ui\rubric.spec.ts:782:1 › real conflict retains unsaved content until reload and deliberate reapplication (2.8s)
+  ok 10 tests\ui\rubric.spec.ts:878:1 › a late actual read after logout cannot revive protected position content (1.3s)
+  ok 11 tests\ui\rubric.spec.ts:950:1 › temporary authority outage retains a scoped draft and logout discards it (4.7s)
+
+  11 passed (38.2s)
+OWNED_DATABASE_STOPPED

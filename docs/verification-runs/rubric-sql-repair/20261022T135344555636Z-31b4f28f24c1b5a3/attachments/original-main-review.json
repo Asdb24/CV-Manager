@@ -1,0 +1,38 @@
+{
+  "actual_response_sha256": "e6f28c30e9c0388ac56796dc45c4e16c23e9358e1b5a89a8513504df5881c957",
+  "confirmed_critical_or_high_open": [],
+  "delivery_plan_sha256": "448b20108b475bc5ceb0e53a1abf476045b9798888be40bde98fe6e934a0f3fa",
+  "delivery_scope": "167 code/prerequisite paths plus unchanged STOP pointer approved; final artifact additions require same-reviewer recheck",
+  "findings_and_responses": [
+    {
+      "disposition": "CLOSED by the sole reviewer on exact source; actual response retained unchanged",
+      "id": "P10-AUD-001",
+      "severity": "P2 / medium"
+    },
+    {
+      "disposition": "CLOSED by the sole reviewer on exact source; actual response retained unchanged",
+      "id": "P10-AUD-002",
+      "severity": "P2 / medium"
+    },
+    {
+      "disposition": "CLOSED by the sole reviewer on exact source; actual response retained unchanged",
+      "id": "P10-AUD-003",
+      "severity": "P2 / medium"
+    },
+    {
+      "disposition": "CLOSED by the sole reviewer on exact source; actual response retained unchanged",
+      "id": "P10-AUD-004",
+      "severity": "P2 / medium"
+    }
+  ],
+  "other_actionable_findings_open": [],
+  "outcome": "CLOSED",
+  "read_only": true,
+  "reviewer_ids": [
+    "01a163be-20e0-7803-b490-9413b0b79aa0"
+  ],
+  "run": "docs/verification-runs/rubric-sql-repair/20261022T125859136530Z-fe01675af11aad1b",
+  "schema": "cv-rubric-sql-review-closure/v1",
+  "scope": "Engineering closure only; no seal or Git delivery claim",
+  "source_digest": "866174b7eac714337d48850cff3f8c7adb3234f7324fb8edaf9574eccc0788bc"
+}

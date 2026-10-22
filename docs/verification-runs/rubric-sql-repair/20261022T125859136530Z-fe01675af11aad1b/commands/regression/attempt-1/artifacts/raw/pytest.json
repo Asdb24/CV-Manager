@@ -1,0 +1,2689 @@
+{
+  "collection": [
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_3]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_4]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_5]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_6]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_7]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_3]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_4]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_5]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_6]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_7]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_8]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_9]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_10]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_11]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_3]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_4]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_5]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_6]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_7]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_8]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_9]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_10]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_3]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_4]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_5]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_6]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_7]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_8]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_3]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_4]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_5]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_6]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_7]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_3]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_4]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_5]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_6]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_3]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_4]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_5]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_3]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_2]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_definition_title_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_definition_title_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_title_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_title_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_description_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_description_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_evidence_text_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_evidence_text_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_anchor_description_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_anchor_description_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_engine_profile_0]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_engine_profile_1]",
+    "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[None]",
+    "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory1]",
+    "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory2]",
+    "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory3]",
+    "tests/auth/test_rubric_sql_structure.py::test_incomplete_typed_draft_and_optional_nulls_remain_readable",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_title_control]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_title_format]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_content_control]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_content_format]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_provenance_control]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_provenance_format]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_license_control]",
+    "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_license_format]",
+    "tests/auth/test_rubric_sql_structure.py::test_allowed_vietnamese_tabs_and_line_feeds_roundtrip",
+    "tests/auth/test_rubric_sql_structure.py::test_database_text_guard_matches_current_python_unicode_contract"
+  ],
+  "collection_id": "0a5a2776715eeff4983899fdd3a4af5973a20327350d58188a7c27992cd509f3",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[key_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_9]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_9]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_9]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_10]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_10]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_10]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_11]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_11]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[warnings_11]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_9]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_9]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_9]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_10]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_10]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[mandatory_10]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[minimum_level_8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[title_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[description_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[evidence_requirement_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[feature_kind_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criterion_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[criteria_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[levels_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_level_7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[anchor_description_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[duration_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[source_ids_6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[engine_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[policy_fail_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[recommendation_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[interval_bool_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[decimal_5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[jd_3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[previous_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[status_2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_definition_title_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_definition_title_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_definition_title_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_definition_title_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_definition_title_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_definition_title_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_title_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_title_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_title_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_title_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_title_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_title_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_criterion_description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_evidence_text_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_evidence_text_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_evidence_text_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_evidence_text_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_evidence_text_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_evidence_text_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_anchor_description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_anchor_description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_anchor_description_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_anchor_description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_anchor_description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_anchor_description_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_engine_profile_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_engine_profile_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_engine_profile_0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_engine_profile_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_engine_profile_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_runtime_write_is_atomic_and_does_not_poison_key[text_engine_profile_1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[None]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[None]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[None]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_valid_mandatory_runtime_controls[mandatory3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_incomplete_typed_draft_and_optional_nulls_remain_readable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_incomplete_typed_draft_and_optional_nulls_remain_readable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_incomplete_typed_draft_and_optional_nulls_remain_readable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_title_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_title_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_title_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_title_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_title_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_title_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_content_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_content_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_content_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_content_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_content_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_content_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_provenance_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_provenance_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_provenance_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_provenance_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_provenance_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_provenance_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_license_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_license_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_license_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_license_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_license_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_invalid_source_text_is_atomic_and_does_not_poison_key[source_license_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_allowed_vietnamese_tabs_and_line_feeds_roundtrip",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_allowed_vietnamese_tabs_and_line_feeds_roundtrip",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_allowed_vietnamese_tabs_and_line_feeds_roundtrip",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_database_text_guard_matches_current_python_unicode_contract",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_database_text_guard_matches_current_python_unicode_contract",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_structure.py::test_database_text_guard_matches_current_python_unicode_contract",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

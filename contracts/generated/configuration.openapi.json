@@ -8,6 +8,9 @@
             "title": "Api Origin",
             "type": "string"
           },
+          "company_ui": {
+            "$ref": "#/components/schemas/CompanyUIPolicy"
+          },
           "desktop_host": {
             "title": "Desktop Host",
             "type": "string"
@@ -79,9 +82,41 @@
           "web_host",
           "web_port",
           "request_timeout_ms",
-          "release_kind"
+          "release_kind",
+          "company_ui"
         ],
         "title": "ClientConfiguration",
+        "type": "object"
+      },
+      "CompanyUIPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "owner_role": {
+            "enum": [
+              "workspace-admin",
+              "agency-admin"
+            ],
+            "title": "Owner Role",
+            "type": "string"
+          },
+          "policy_version": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "session_recheck_ms": {
+            "maximum": 120000.0,
+            "minimum": 100.0,
+            "title": "Session Recheck Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "policy_version",
+          "owner_role",
+          "session_recheck_ms"
+        ],
+        "title": "CompanyUIPolicy",
         "type": "object"
       },
       "Profile": {

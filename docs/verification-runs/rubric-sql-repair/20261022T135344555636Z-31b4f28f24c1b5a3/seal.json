@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 17680,
+  "independent_preseal_verifier_output_sha256": "82de18d11e558f20e083ec81aa289ca5b9e914a621d9eb1214b621120a7e65bd",
+  "manifest_sha256": "474cc0b2979aa59a1c1861528356589e56a0b917bbcbbe86bcbfc395c417f0fc",
+  "outcome": "PASS",
+  "payload_sha256": "433ee38aeeae7376e947595f116de7f3614cf464494946d1425248afb1afe868",
+  "preseal_verifier_output_sha256": "27b921400e7a0f4cf75bdddc94fb0ef446fe69814d3d4b4c8f7b244849b65cf9",
+  "schema": "cv-run-seal/v1",
+  "sealed_at": "2026-10-22T14:27:46.957863+00:00"
+}

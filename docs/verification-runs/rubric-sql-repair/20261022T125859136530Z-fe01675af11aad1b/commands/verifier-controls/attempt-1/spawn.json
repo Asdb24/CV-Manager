@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-22T13:11:24.547326+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/verifier-controls/attempt-1/artifacts/",
+  "pid": 14836,
+  "root_identity": {
+    "created": "134371482845086712",
+    "pid": 14836,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

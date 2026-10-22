@@ -1,0 +1,4 @@
+OWNED_POSTGRESQL_RUNNING: roles ready; this command does not apply migrations
+...........                                                              [100%]
+11 passed in 20.08s
+OWNED_DATABASE_STOPPED

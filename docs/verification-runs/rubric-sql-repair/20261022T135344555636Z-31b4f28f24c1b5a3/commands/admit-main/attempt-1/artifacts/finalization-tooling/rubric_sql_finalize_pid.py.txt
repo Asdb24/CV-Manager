@@ -1,0 +1,78 @@
+"""Strict read-only creation-identity compatibility for retained publisher PIDs."""
+import json,os,subprocess,types,re
+from datetime import datetime,timezone,timedelta
+from scripts.verification.core import EvidenceError,executable,fail
+from scripts.verification.processes import process_identity
+from scripts.verification.verify import verify
+
+def check_cim_time(current):
+    value=current.get('creation_utc')
+    fail('RETAINED_CIM_TIME_INVALID',isinstance(value,str) and bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?Z',value)))
+    try:dt=datetime.fromisoformat(value.replace('Z','+00:00'));delta=dt-datetime(1601,1,1,tzinfo=timezone.utc)
+    except ValueError:raise EvidenceError('RETAINED_CIM_TIME_INVALID') from None
+    ticks=(delta.days*86400+delta.seconds)*10_000_000+delta.microseconds*10
+    fail('RETAINED_CIM_TIME_INVALID',abs(ticks-int(current['created']))<=9)
+
+def cim_query(pid):
+    script="$p=@(Get-CimInstance Win32_Process -Filter 'ProcessId=%d'); $v=$null; if ($p.Count -eq 1 -and $p[0].CreationDate) { $t=$p[0].CreationDate.ToUniversalTime(); $v=@{pid=[int]$p[0].ProcessId;created=$t.ToFileTimeUtc().ToString();creation_utc=$t.ToString('o');name=$p[0].Name;provider='Win32_Process.CreationDate'} }; @{matches=$p.Count;observation=$v} | ConvertTo-Json -Depth 4 -Compress"%pid
+    argv=[executable('pwsh'),'-NoProfile','-NonInteractive','-Command',script]
+    result=subprocess.run(argv,capture_output=True,check=False,timeout=30,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+    fail('RETAINED_CIM_QUERY_FAILED',result.returncode==0 and bool(result.stdout.strip()))
+    return result.stdout.decode('utf-8-sig'),argv
+
+def retained_writer_state(identity, observations, native=process_identity, query=cim_query):
+        pid=identity['pid'];old=int(identity['created'])
+        fail('RETAINED_PID_INVALID',type(pid) is int and 0<pid<2**32 and old>0)
+        try:
+            current=native(pid)
+        except EvidenceError as error:
+            if str(error)!='WRITER_PROCESS_STATE_UNAVAILABLE':raise
+            raw,argv=query(pid)
+            try:envelope=json.loads(raw)
+            except (ValueError,TypeError):raise EvidenceError('RETAINED_CIM_OUTPUT_INVALID') from None
+            fail('RETAINED_CIM_IDENTITY_INVALID',isinstance(envelope,dict) and type(envelope.get('matches')) is int and envelope['matches']==1 and isinstance(envelope.get('observation'),dict))
+            current=envelope['observation'];created=current.get('created')
+            fail('RETAINED_CIM_IDENTITY_INVALID',type(current.get('pid')) is int and current['pid']==pid and current.get('provider')=='Win32_Process.CreationDate' and isinstance(created,str) and bool(re.fullmatch('[0-9]+',created)) and int(created)>0 and isinstance(current.get('creation_utc'),str))
+            check_cim_time(current)
+            # CIM DateTime may round creation timestamps. A conservative full
+            # second exclusion interval is required, never near/equal -> absent.
+            fail('RETAINED_CIM_IDENTITY_AMBIGUOUS',abs(int(current['created'])-old)>10_000_000)
+            observations.append({'original':identity,'resolution':'native-unavailable; distinct authoritative CIM creation','current':current,'native_failure':str(error),'raw_cim_stdout':raw,'cim_argv':argv,'conversion':'CreationDate.ToUniversalTime().ToFileTimeUtc()','identity_verdict':'recorded writer identity no longer occupies PID','minimum_exclusion_ticks':10_000_000,'old_publisher_absent':True})
+            return False
+        running=bool(current and current['created']==identity['created'] and current['running'])
+        observations.append({'original':identity,'resolution':'original native reader','current':current,'old_publisher_absent':not running})
+        return running
+
+def verify_retained(root, name, settings, observations):
+    def writer_state(identity):return retained_writer_state(identity,observations)
+    # No shared module mutation or assertion removal: the exact original verifier
+    # code executes in a separate namespace with this one strict identity reader.
+    namespace=dict(verify.__globals__);namespace['writer_is_running']=writer_state
+    fail('RETAINED_VERIFIER_GLOBALS_CHANGED',namespace.keys()==verify.__globals__.keys() and all(namespace[k] is verify.__globals__[k] for k in namespace if k!='writer_is_running'))
+    reader=types.FunctionType(verify.__code__,namespace,verify.__name__,verify.__defaults__,verify.__closure__)
+    reader.__kwdefaults__=verify.__kwdefaults__
+    fail('RETAINED_VERIFIER_CODE_CHANGED',reader.__code__ is verify.__code__)
+    return reader(root,name,settings,sealed=False,checkpoint=True)
+
+def adapter_controls():
+    identity={'pid':123,'created':'100000000','running':True};rows=[]
+    def deny(_):raise EvidenceError('WRITER_PROCESS_STATE_UNAVAILABLE')
+    def unused(_):raise AssertionError('CIM_MUST_NOT_RUN')
+    def reply(matches=1,created='120000001',pid=123,utc=None):
+        if utc is None:
+            n=int(created) if created.isdecimal() and created else 0;dt=datetime(1601,1,1,tzinfo=timezone.utc)+timedelta(seconds=n//10_000_000)
+            utc=dt.strftime('%Y-%m-%dT%H:%M:%S')+'.'+str(n%10_000_000).zfill(7)+'Z'
+        return json.dumps({'matches':matches,'observation':{'pid':pid,'created':created,'creation_utc':utc,'provider':'Win32_Process.CreationDate'}}),['CONTROL_ONLY']
+    for label,current,expected in [('native_absent',None,False),('native_active',identity,True),('native_finished',{**identity,'running':False},False),('native_reused',{**identity,'created':'999'},False)]:
+        actual=retained_writer_state(identity,[],lambda _,v=current:v,unused);fail('ADAPTER_CONTROL_FAILED',actual is expected);rows.append({'control':label,'observed':actual})
+    actual=retained_writer_state(identity,[],deny,lambda _:reply());fail('ADAPTER_CONTROL_FAILED',actual is False);rows.append({'control':'confirmed_cim_reuse','observed':False})
+    bad=[('same_creation',lambda _:reply(created='100000000'),'RETAINED_CIM_IDENTITY_AMBIGUOUS'),('near_creation',lambda _:reply(created='110000000'),'RETAINED_CIM_IDENTITY_AMBIGUOUS'),('missing',lambda _:reply(matches=0),'RETAINED_CIM_IDENTITY_INVALID'),('multiple',lambda _:reply(matches=2),'RETAINED_CIM_IDENTITY_INVALID'),('malformed',lambda _:('{bad',['CONTROL_ONLY']),'RETAINED_CIM_OUTPUT_INVALID'),('wrong_pid',lambda _:reply(pid=456),'RETAINED_CIM_IDENTITY_INVALID'),('missing_time',lambda _:reply(created=''),'RETAINED_CIM_IDENTITY_INVALID'),('invalid_time',lambda _:reply(created='bad'),'RETAINED_CIM_IDENTITY_INVALID'),('invalid_utc',lambda _:reply(utc='bad'),'RETAINED_CIM_TIME_INVALID'),('mismatched_utc',lambda _:reply(utc='2026-01-01T00:00:00.0000000Z'),'RETAINED_CIM_TIME_INVALID')]
+    for label,query,expected in bad:
+        try:retained_writer_state(identity,[],deny,query)
+        except EvidenceError as error:fail('ADAPTER_CONTROL_WRONG_ERROR',str(error)==expected);rows.append({'control':label,'observed_code':str(error)})
+        else:raise EvidenceError('ADAPTER_CONTROL_DID_NOT_REJECT')
+    def other(_):raise EvidenceError('UNRELATED_ERROR')
+    try:retained_writer_state(identity,[],other,unused)
+    except EvidenceError as error:fail('ADAPTER_CONTROL_WRONG_ERROR',str(error)=='UNRELATED_ERROR');rows.append({'control':'unrelated_native_exception','observed_code':str(error)})
+    else:raise EvidenceError('ADAPTER_CONTROL_DID_NOT_PROPAGATE')
+    return {'scope':'Read-only identity-adapter branch controls with explicit fake providers; not product tests or real-process observations','controls':rows}

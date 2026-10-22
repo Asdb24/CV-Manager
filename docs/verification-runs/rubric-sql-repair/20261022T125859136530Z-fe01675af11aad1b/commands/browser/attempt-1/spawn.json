@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-22T13:09:28.545286+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/browser/attempt-1/artifacts/",
+  "pid": 2664,
+  "root_identity": {
+    "created": "134371481685123647",
+    "pid": 2664,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

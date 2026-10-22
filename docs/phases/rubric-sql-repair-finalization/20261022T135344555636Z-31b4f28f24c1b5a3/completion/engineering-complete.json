@@ -1,0 +1,19 @@
+{
+  "admitted_original_collections": {
+    "backend": 292,
+    "browser": 11,
+    "migration-install": 11,
+    "regression": 141,
+    "verifier-controls": 27
+  },
+  "engineering": "PASS",
+  "fix_decision": "STOP",
+  "git_delivery": "NOT_YET_VERIFIED",
+  "manifest_sha256": "474cc0b2979aa59a1c1861528356589e56a0b917bbcbbe86bcbfc395c417f0fc",
+  "product_tests_executed_here": 0,
+  "readonly_verifier_receipt": ".local/verification/completions/20261022T135344555636Z-31b4f28f24c1b5a3/sealed.json",
+  "readonly_verifier_sha256": "d580dff9eae1fdad24a808962d952bb0480a0170af759f314ae766adfd3896cd",
+  "retained_main": "docs/verification-runs/rubric-sql-repair/20261022T125859136530Z-fe01675af11aad1b",
+  "run": "docs/verification-runs/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3",
+  "seal": "PASS"
+}

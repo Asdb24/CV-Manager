@@ -1,0 +1,37 @@
+{
+  "actual_byte_bindings": {
+    ".local/verification/completions/20261022T135344555636Z-31b4f28f24c1b5a3/main-checks.json": "4a8b9910b7417eefd98961bbbe8d666da60ac6274fc0e3fee7a83c2081f4d001",
+    "docs/verification-runs/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3/main-checkpoint-manifest.json": "392116c8600b83fe5f94b1c38dd8f959197ea6ea058947bff46e698a35dcf1c5"
+  },
+  "admitted_original_collections": {
+    "backend": 292,
+    "browser": 11,
+    "migration-install": 11,
+    "regression": 141,
+    "verifier-controls": 27
+  },
+  "correction_of": {
+    "path": ".local/rubric-sql-final-review/finalization-self-review.json",
+    "reason": "P2 actual-byte reference correction; canonical reserialization digest was incorrectly labeled checkpoint. Original retained unchanged.",
+    "sha256": "6d4c337a0428d77da19d1f4db600a944ac281a1f277dd1096c6e50a670e6ccb8"
+  },
+  "finalization_spec_sha256": "47a6e33609e09185dbd3ba5b9fbae3ff2fa76f2efce007efdd1bcf2ba01827ad",
+  "main_checks_verified": true,
+  "open_actionable_findings": [],
+  "original_main_self_review_sha256": "01109fd3d878b3eec86ae3c58113d045c14883f480a5630056b726be80bf377c",
+  "outcome": "Main self-review complete; same reviewer required before sealing.",
+  "product_tests_executed_here": 0,
+  "read_only_admission_controls": 4,
+  "retained_main": "docs/verification-runs/rubric-sql-repair/20261022T125859136530Z-fe01675af11aad1b",
+  "reviewed": [
+    "Original execution remains unchanged and unsealed; no runtime rerun or old-owner reopening is claimed.",
+    "Exact five tooling inputs/exported code, original verifier code and source866 are pinned. New generic verification stays unmodified; original verifier uses isolated strictly bounded writer identity provider.",
+    "Raw test reports, no-side-effect and migration observations, process completions, source/environment, original review identities, external snapshots and original index baseline recomputed by read-only admission.",
+    "Finalization report correctly qualifies Windows PID reuse, historical losses, unavailable development DB, no fresh native, finite coverage and separate Git STOP.",
+    "No product code changed. Final record/review/seal and exact delivery candidate require same Arendt follow-up; no staging/push yet."
+  ],
+  "run": "docs/verification-runs/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3",
+  "schema": "cv-rubric-sql-finalization-self-review/v1",
+  "separately_labeled_fake_provider_pid_adapter_controls": 16,
+  "source_digest": "866174b7eac714337d48850cff3f8c7adb3234f7324fb8edaf9574eccc0788bc"
+}

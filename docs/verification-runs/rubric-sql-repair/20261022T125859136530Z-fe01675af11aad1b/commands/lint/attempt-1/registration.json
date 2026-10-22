@@ -1,0 +1,7 @@
+{
+  "attempt": 1,
+  "command": "lint",
+  "namespace": "commands/lint/attempt-1/artifacts/",
+  "registered_at": "2026-10-22T13:10:42.886318+00:00",
+  "role": "child"
+}

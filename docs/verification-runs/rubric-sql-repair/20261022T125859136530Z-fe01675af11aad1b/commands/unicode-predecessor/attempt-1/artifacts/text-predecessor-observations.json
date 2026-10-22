@@ -1,0 +1,541 @@
+{
+  "observations": [
+    {
+      "case": "control",
+      "codepoint": 1,
+      "head": "0030_rubric_feature_guard",
+      "history_status": 500,
+      "http_post": 422,
+      "kind": "definition",
+      "persisted": {
+        "calculation": "ordinal-1-5-unknown-v1",
+        "criteria": [
+          {
+            "description": "Thời lượng thực hành có bằng chứng gắn với yêu cầu JD.",
+            "evidence_requirement": "Trích nguồn công việc và thời lượng; thiếu dữ liệu là Unknown.",
+            "feature_kind": "job_requirement",
+            "key": "practice",
+            "levels": [
+              {
+                "description": "Mức 1: yêu cầu minh chứng do tác giả mô tả 1.",
+                "duration": null,
+                "level": 1
+              },
+              {
+                "description": "Mức 2: yêu cầu minh chứng do tác giả mô tả 2.",
+                "duration": null,
+                "level": 2
+              },
+              {
+                "description": "Mức 3: yêu cầu minh chứng do tác giả mô tả 3.",
+                "duration": null,
+                "level": 3
+              },
+              {
+                "description": "Mức 4: yêu cầu minh chứng do tác giả mô tả 4.",
+                "duration": null,
+                "level": 4
+              },
+              {
+                "description": "Mức 5: yêu cầu minh chứng do tác giả mô tả 5.",
+                "duration": null,
+                "level": 5
+              }
+            ],
+            "mandatory": {
+              "kind": "minimum_level",
+              "level": 2
+            },
+            "source_ids": [
+              "5eb5967d-78b9-4030-9301-6303ae411b4d"
+            ],
+            "title": "Kinh nghiệm thực hành",
+            "weight": "100"
+          }
+        ],
+        "declared_engine": {
+          "execution_state": "unqualified",
+          "profile_reference": "SYNTHETIC authored intended profile; UNQUALIFIED",
+          "rating_contract": "ordinal-1-5-unknown-v1"
+        },
+        "jd_id": "33a454db-c5ba-40ac-8ba8-f3b21afd26a8",
+        "policy": {
+          "intervals": [
+            {
+              "lower": "1",
+              "lower_closed": true,
+              "recommendation": "loai",
+              "upper": "2.25",
+              "upper_closed": false
+            },
+            {
+              "lower": "2.25",
+              "lower_closed": true,
+              "recommendation": "xem_xet",
+              "upper": "3.75",
+              "upper_closed": false
+            },
+            {
+              "lower": "3.75",
+              "lower_closed": true,
+              "recommendation": "tot",
+              "upper": "5",
+              "upper_closed": true
+            }
+          ],
+          "mandatory_fail": "loai",
+          "mandatory_unknown": "pending",
+          "missing_policy": "pending",
+          "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval",
+          "weighted_unknown": "pending"
+        },
+        "rounding": "half_up_once_two_decimal_places",
+        "title": "SYNTHETIC\u0001title",
+        "unknown": "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate"
+      },
+      "persisted_status": "approved",
+      "result": {
+        "observed_runtime_role": "cv_runtime",
+        "position_revision": 4,
+        "replayed": false,
+        "result_id": "aaeb0082-d2c7-4c41-88ac-ef55224a4306"
+      },
+      "role": "cv_runtime"
+    },
+    {
+      "case": "format",
+      "codepoint": 8238,
+      "head": "0030_rubric_feature_guard",
+      "history_status": 500,
+      "http_post": 422,
+      "kind": "definition",
+      "persisted": {
+        "calculation": "ordinal-1-5-unknown-v1",
+        "criteria": [
+          {
+            "description": "Thời lượng thực hành có bằng chứng gắn với yêu cầu JD.",
+            "evidence_requirement": "Trích nguồn công việc và thời lượng; thiếu dữ liệu là Unknown.",
+            "feature_kind": "job_requirement",
+            "key": "practice",
+            "levels": [
+              {
+                "description": "Mức 1: yêu cầu minh chứng do tác giả mô tả 1.",
+                "duration": null,
+                "level": 1
+              },
+              {
+                "description": "Mức 2: yêu cầu minh chứng do tác giả mô tả 2.",
+                "duration": null,
+                "level": 2
+              },
+              {
+                "description": "Mức 3: yêu cầu minh chứng do tác giả mô tả 3.",
+                "duration": null,
+                "level": 3
+              },
+              {
+                "description": "Mức 4: yêu cầu minh chứng do tác giả mô tả 4.",
+                "duration": null,
+                "level": 4
+              },
+              {
+                "description": "Mức 5: yêu cầu minh chứng do tác giả mô tả 5.",
+                "duration": null,
+                "level": 5
+              }
+            ],
+            "mandatory": {
+              "kind": "minimum_level",
+              "level": 2
+            },
+            "source_ids": [
+              "b85153d4-8fc4-4bfb-b09c-fca5582bb89f"
+            ],
+            "title": "Kinh nghiệm thực hành",
+            "weight": "100"
+          }
+        ],
+        "declared_engine": {
+          "execution_state": "unqualified",
+          "profile_reference": "SYNTHETIC authored intended profile; UNQUALIFIED",
+          "rating_contract": "ordinal-1-5-unknown-v1"
+        },
+        "jd_id": "bf4af6e7-837a-4f4e-bfae-8b581899a6d5",
+        "policy": {
+          "intervals": [
+            {
+              "lower": "1",
+              "lower_closed": true,
+              "recommendation": "loai",
+              "upper": "2.25",
+              "upper_closed": false
+            },
+            {
+              "lower": "2.25",
+              "lower_closed": true,
+              "recommendation": "xem_xet",
+              "upper": "3.75",
+              "upper_closed": false
+            },
+            {
+              "lower": "3.75",
+              "lower_closed": true,
+              "recommendation": "tot",
+              "upper": "5",
+              "upper_closed": true
+            }
+          ],
+          "mandatory_fail": "loai",
+          "mandatory_unknown": "pending",
+          "missing_policy": "pending",
+          "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval",
+          "weighted_unknown": "pending"
+        },
+        "rounding": "half_up_once_two_decimal_places",
+        "title": "SYNTHETIC‮title",
+        "unknown": "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate"
+      },
+      "persisted_status": "approved",
+      "result": {
+        "observed_runtime_role": "cv_runtime",
+        "position_revision": 4,
+        "replayed": false,
+        "result_id": "74e282c6-078b-4d88-bd7d-4ae3b91e84d6"
+      },
+      "role": "cv_runtime"
+    },
+    {
+      "case": "control",
+      "codepoint": 1,
+      "head": "0030_rubric_feature_guard",
+      "history_status": 200,
+      "http_post": 422,
+      "kind": "source",
+      "persisted": {
+        "approved_by": "06fa14d4-899d-4c64-a705-ce6e6bf4e479",
+        "author_id": "06fa14d4-899d-4c64-a705-ce6e6bf4e479",
+        "content": "SYNTHETIC authored domain requirements; not candidate facts.",
+        "created_at": "2026-10-22T13:00:09.207775+00:00",
+        "definition_digest": "129f35c67694dc12d8b3939045674f4f62c366152099f315f1c46413c0924d26",
+        "id": "d8e8809a-e303-491c-855a-e0cf587231ce",
+        "license": "SYNTHETIC test use only",
+        "position_id": "914894ad-e28f-4fc9-a578-b7f0f3f457af",
+        "previous_id": "2075ca1e-927e-4dba-8226-eb8501055ddc",
+        "provenance": "SYNTHETIC staff author",
+        "status": "approved",
+        "tenant_id": "e0203b2c-5f83-439d-b564-3cc7cec2cbee",
+        "title": "SYNTHETIC\u0001title",
+        "version": 2
+      },
+      "persisted_status": "approved",
+      "result": {
+        "observed_runtime_role": "cv_runtime",
+        "position_revision": 4,
+        "replayed": false,
+        "result_id": "d8e8809a-e303-491c-855a-e0cf587231ce"
+      },
+      "role": "cv_runtime"
+    },
+    {
+      "case": "format",
+      "codepoint": 8238,
+      "head": "0030_rubric_feature_guard",
+      "history_status": 200,
+      "http_post": 422,
+      "kind": "source",
+      "persisted": {
+        "approved_by": "926d8c8b-8ded-473e-aa28-5bd4e7ac1840",
+        "author_id": "926d8c8b-8ded-473e-aa28-5bd4e7ac1840",
+        "content": "SYNTHETIC authored domain requirements; not candidate facts.",
+        "created_at": "2026-10-22T13:00:10.891046+00:00",
+        "definition_digest": "4d9982e94da8ce3d41321ab52aed2a99ddc2446cbf8144e687eead4dfc0113a9",
+        "id": "1336e371-a793-438c-b2ec-be69d5ec962e",
+        "license": "SYNTHETIC test use only",
+        "position_id": "87252a98-d157-49be-93e1-43b51b9b045a",
+        "previous_id": "0aa71abe-06fb-4ef6-a5cd-3f72ecb4206c",
+        "provenance": "SYNTHETIC staff author",
+        "status": "approved",
+        "tenant_id": "d2aeebe7-d5c4-45ff-ac7e-7ae0f086a968",
+        "title": "SYNTHETIC‮title",
+        "version": 2
+      },
+      "persisted_status": "approved",
+      "result": {
+        "observed_runtime_role": "cv_runtime",
+        "position_revision": 4,
+        "replayed": false,
+        "result_id": "1336e371-a793-438c-b2ec-be69d5ec962e"
+      },
+      "role": "cv_runtime"
+    },
+    {
+      "case": "control",
+      "codepoint": 1,
+      "head": "0031_rubric_json_structure",
+      "history_status": 500,
+      "http_post": 422,
+      "kind": "definition",
+      "persisted": {
+        "calculation": "ordinal-1-5-unknown-v1",
+        "criteria": [
+          {
+            "description": "Thời lượng thực hành có bằng chứng gắn với yêu cầu JD.",
+            "evidence_requirement": "Trích nguồn công việc và thời lượng; thiếu dữ liệu là Unknown.",
+            "feature_kind": "job_requirement",
+            "key": "practice",
+            "levels": [
+              {
+                "description": "Mức 1: yêu cầu minh chứng do tác giả mô tả 1.",
+                "duration": null,
+                "level": 1
+              },
+              {
+                "description": "Mức 2: yêu cầu minh chứng do tác giả mô tả 2.",
+                "duration": null,
+                "level": 2
+              },
+              {
+                "description": "Mức 3: yêu cầu minh chứng do tác giả mô tả 3.",
+                "duration": null,
+                "level": 3
+              },
+              {
+                "description": "Mức 4: yêu cầu minh chứng do tác giả mô tả 4.",
+                "duration": null,
+                "level": 4
+              },
+              {
+                "description": "Mức 5: yêu cầu minh chứng do tác giả mô tả 5.",
+                "duration": null,
+                "level": 5
+              }
+            ],
+            "mandatory": {
+              "kind": "minimum_level",
+              "level": 2
+            },
+            "source_ids": [
+              "468599e0-fb5b-4a62-a14c-afb54ead7595"
+            ],
+            "title": "Kinh nghiệm thực hành",
+            "weight": "100"
+          }
+        ],
+        "declared_engine": {
+          "execution_state": "unqualified",
+          "profile_reference": "SYNTHETIC authored intended profile; UNQUALIFIED",
+          "rating_contract": "ordinal-1-5-unknown-v1"
+        },
+        "jd_id": "44abc6ad-ae3c-4f87-82e6-f3ef09dd7ac8",
+        "policy": {
+          "intervals": [
+            {
+              "lower": "1",
+              "lower_closed": true,
+              "recommendation": "loai",
+              "upper": "2.25",
+              "upper_closed": false
+            },
+            {
+              "lower": "2.25",
+              "lower_closed": true,
+              "recommendation": "xem_xet",
+              "upper": "3.75",
+              "upper_closed": false
+            },
+            {
+              "lower": "3.75",
+              "lower_closed": true,
+              "recommendation": "tot",
+              "upper": "5",
+              "upper_closed": true
+            }
+          ],
+          "mandatory_fail": "loai",
+          "mandatory_unknown": "pending",
+          "missing_policy": "pending",
+          "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval",
+          "weighted_unknown": "pending"
+        },
+        "rounding": "half_up_once_two_decimal_places",
+        "title": "SYNTHETIC\u0001title",
+        "unknown": "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate"
+      },
+      "persisted_status": "approved",
+      "result": {
+        "observed_runtime_role": "cv_runtime",
+        "position_revision": 4,
+        "replayed": false,
+        "result_id": "f8ef3ea2-e2e2-41da-b0f2-0c361407b786"
+      },
+      "role": "cv_runtime"
+    },
+    {
+      "case": "format",
+      "codepoint": 8238,
+      "head": "0031_rubric_json_structure",
+      "history_status": 500,
+      "http_post": 422,
+      "kind": "definition",
+      "persisted": {
+        "calculation": "ordinal-1-5-unknown-v1",
+        "criteria": [
+          {
+            "description": "Thời lượng thực hành có bằng chứng gắn với yêu cầu JD.",
+            "evidence_requirement": "Trích nguồn công việc và thời lượng; thiếu dữ liệu là Unknown.",
+            "feature_kind": "job_requirement",
+            "key": "practice",
+            "levels": [
+              {
+                "description": "Mức 1: yêu cầu minh chứng do tác giả mô tả 1.",
+                "duration": null,
+                "level": 1
+              },
+              {
+                "description": "Mức 2: yêu cầu minh chứng do tác giả mô tả 2.",
+                "duration": null,
+                "level": 2
+              },
+              {
+                "description": "Mức 3: yêu cầu minh chứng do tác giả mô tả 3.",
+                "duration": null,
+                "level": 3
+              },
+              {
+                "description": "Mức 4: yêu cầu minh chứng do tác giả mô tả 4.",
+                "duration": null,
+                "level": 4
+              },
+              {
+                "description": "Mức 5: yêu cầu minh chứng do tác giả mô tả 5.",
+                "duration": null,
+                "level": 5
+              }
+            ],
+            "mandatory": {
+              "kind": "minimum_level",
+              "level": 2
+            },
+            "source_ids": [
+              "2e483354-7117-44ae-b919-a2be03069435"
+            ],
+            "title": "Kinh nghiệm thực hành",
+            "weight": "100"
+          }
+        ],
+        "declared_engine": {
+          "execution_state": "unqualified",
+          "profile_reference": "SYNTHETIC authored intended profile; UNQUALIFIED",
+          "rating_contract": "ordinal-1-5-unknown-v1"
+        },
+        "jd_id": "a8edfc41-5ff1-41ea-9554-df2abc943411",
+        "policy": {
+          "intervals": [
+            {
+              "lower": "1",
+              "lower_closed": true,
+              "recommendation": "loai",
+              "upper": "2.25",
+              "upper_closed": false
+            },
+            {
+              "lower": "2.25",
+              "lower_closed": true,
+              "recommendation": "xem_xet",
+              "upper": "3.75",
+              "upper_closed": false
+            },
+            {
+              "lower": "3.75",
+              "lower_closed": true,
+              "recommendation": "tot",
+              "upper": "5",
+              "upper_closed": true
+            }
+          ],
+          "mandatory_fail": "loai",
+          "mandatory_unknown": "pending",
+          "missing_policy": "pending",
+          "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval",
+          "weighted_unknown": "pending"
+        },
+        "rounding": "half_up_once_two_decimal_places",
+        "title": "SYNTHETIC‮title",
+        "unknown": "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate"
+      },
+      "persisted_status": "approved",
+      "result": {
+        "observed_runtime_role": "cv_runtime",
+        "position_revision": 4,
+        "replayed": false,
+        "result_id": "ae0d84db-d74f-470c-85bb-df18f5b15dd9"
+      },
+      "role": "cv_runtime"
+    },
+    {
+      "case": "control",
+      "codepoint": 1,
+      "head": "0031_rubric_json_structure",
+      "history_status": 200,
+      "http_post": 422,
+      "kind": "source",
+      "persisted": {
+        "approved_by": "38ebf6e4-e52f-4808-829d-17151d67e579",
+        "author_id": "38ebf6e4-e52f-4808-829d-17151d67e579",
+        "content": "SYNTHETIC authored domain requirements; not candidate facts.",
+        "created_at": "2026-10-22T13:00:15.643808+00:00",
+        "definition_digest": "a2fc6b2aa6c1cea2d1464c7e5ef71a47e0573d4a1217e93339d4d1ab990aeabf",
+        "id": "ec6e2fa4-ea89-407e-b92b-20a70306dadc",
+        "license": "SYNTHETIC test use only",
+        "position_id": "7003049a-9cc3-4f1d-be20-23c557442086",
+        "previous_id": "a6b9c11b-9307-41b5-b7fc-2bf0e518e765",
+        "provenance": "SYNTHETIC staff author",
+        "status": "approved",
+        "tenant_id": "d9688a97-d896-40c2-abf6-076230017756",
+        "title": "SYNTHETIC\u0001title",
+        "version": 2
+      },
+      "persisted_status": "approved",
+      "result": {
+        "observed_runtime_role": "cv_runtime",
+        "position_revision": 4,
+        "replayed": false,
+        "result_id": "ec6e2fa4-ea89-407e-b92b-20a70306dadc"
+      },
+      "role": "cv_runtime"
+    },
+    {
+      "case": "format",
+      "codepoint": 8238,
+      "head": "0031_rubric_json_structure",
+      "history_status": 200,
+      "http_post": 422,
+      "kind": "source",
+      "persisted": {
+        "approved_by": "48679c26-36cc-44c7-934a-0760f2c34893",
+        "author_id": "48679c26-36cc-44c7-934a-0760f2c34893",
+        "content": "SYNTHETIC authored domain requirements; not candidate facts.",
+        "created_at": "2026-10-22T13:00:17.34935+00:00",
+        "definition_digest": "ed3d34a6d4b971a6185976ddab57fb2f069f5f030bbc57b52d69f1b0293bda65",
+        "id": "e6df4580-2a2f-4bab-8d2e-0a3a6870f96f",
+        "license": "SYNTHETIC test use only",
+        "position_id": "8aea47d3-8f82-4dea-9e96-79a353d625e0",
+        "previous_id": "d99f66ff-e8a8-4966-9a95-f1ba9995f17f",
+        "provenance": "SYNTHETIC staff author",
+        "status": "approved",
+        "tenant_id": "4d52b536-2a16-4e78-8f86-01c1736091bc",
+        "title": "SYNTHETIC‮title",
+        "version": 2
+      },
+      "persisted_status": "approved",
+      "result": {
+        "observed_runtime_role": "cv_runtime",
+        "position_revision": 4,
+        "replayed": false,
+        "result_id": "e6df4580-2a2f-4bab-8d2e-0a3a6870f96f"
+      },
+      "role": "cv_runtime"
+    }
+  ],
+  "synthetic_only": true
+}

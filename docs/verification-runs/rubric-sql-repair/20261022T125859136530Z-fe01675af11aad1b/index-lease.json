@@ -1,0 +1,5 @@
+{
+  "pid": 8096,
+  "purpose": "prevent stat-cache refresh; no staged/index mutation",
+  "sha256": "90e35713cfb5683f963924b081775975c77fe43134b6c716dc88456f4a054e36"
+}

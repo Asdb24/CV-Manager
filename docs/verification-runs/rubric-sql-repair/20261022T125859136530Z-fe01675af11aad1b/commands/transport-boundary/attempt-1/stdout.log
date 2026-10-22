@@ -1,0 +1,18 @@
+✔ generated position DTO retains the actual unavailable null (1.1393ms)
+✔ missing or fabricated score undefined is refused (0.3742ms)
+✔ missing or fabricated score 0 is refused (0.0896ms)
+✔ missing or fabricated score false is refused (0.0686ms)
+✔ missing or fabricated score 0 is refused (0.0906ms)
+✔ missing or fabricated score 4.5 is refused (0.0808ms)
+✔ unqualified rubric requires the server null binding and preserves fields (0.1049ms)
+✔ unqualified binding undefined is refused (0.0928ms)
+✔ unqualified binding synthetic-claimed-qualified-binding is refused (0.6167ms)
+✔ unqualified binding false is refused (0.1516ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7.8425

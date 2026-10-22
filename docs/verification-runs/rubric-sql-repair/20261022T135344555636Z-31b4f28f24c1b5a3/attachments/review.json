@@ -1,0 +1,49 @@
+{
+  "actual_finalization_tool_result_sha256": "4677afc32de8655c4dd370f9952442ab06a2792d7ac6b44c8d20d795e267c175",
+  "actual_response_sha256": "0b822229a17bea79c9ff4bd63fa05b9e202bd028ca6ab0f5255d89c115c10b50",
+  "confirmed_critical_or_high_open": [],
+  "delivery_plan_sha256": "448b20108b475bc5ceb0e53a1abf476045b9798888be40bde98fe6e934a0f3fa",
+  "delivery_scope": "167 code/prerequisite paths plus unchanged STOP pointer approved; final artifact additions require same-reviewer recheck",
+  "finalization_spec_sha256": "47a6e33609e09185dbd3ba5b9fbae3ff2fa76f2efce007efdd1bcf2ba01827ad",
+  "findings_and_responses": [
+    {
+      "disposition": "CLOSED by the sole reviewer on exact source; actual response retained unchanged",
+      "id": "P10-AUD-001",
+      "severity": "P2 / medium"
+    },
+    {
+      "disposition": "CLOSED by the sole reviewer on exact source; actual response retained unchanged",
+      "id": "P10-AUD-002",
+      "severity": "P2 / medium"
+    },
+    {
+      "disposition": "CLOSED by the sole reviewer on exact source; actual response retained unchanged",
+      "id": "P10-AUD-003",
+      "severity": "P2 / medium"
+    },
+    {
+      "disposition": "CLOSED by the sole reviewer on exact source; actual response retained unchanged",
+      "id": "P10-AUD-004",
+      "severity": "P2 / medium"
+    },
+    {
+      "disposition": "CLOSED by the same reviewer: actual artifact paths and byte hashes explicitly bound in self-review v2; incorrect original retained unchanged.",
+      "id": "FINALIZATION_CHECKPOINT_REFERENCE",
+      "severity": "P2 / medium"
+    }
+  ],
+  "main_self_review_sha256": "cb235bd7b92b27c92727fd2c3b28756ecbaee865e929c3a27e5b2d2f9f96b5b2",
+  "original_engineering_review_sha256": "cb0463229e4642f3605b7fbb00d04c1adaba9fb8af088e7b02bc3954399efc17",
+  "other_actionable_findings_open": [],
+  "outcome": "CLOSED",
+  "read_only": true,
+  "report_sha256": "28c7a21336b7bcff00f9049ce8e5d6d685f52a57a10aa3cfc2c6137794e0abe0",
+  "retained_main": "docs/verification-runs/rubric-sql-repair/20261022T125859136530Z-fe01675af11aad1b",
+  "reviewer_ids": [
+    "01a163be-20e0-7803-b490-9413b0b79aa0"
+  ],
+  "run": "docs/verification-runs/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3",
+  "schema": "cv-rubric-sql-finalization-review/v1",
+  "scope": "NEW same-source read-only evidence finalization closure; original engineering closure unchanged, seal/Git not yet certified.",
+  "source_digest": "866174b7eac714337d48850cff3f8c7adb3234f7324fb8edaf9574eccc0788bc"
+}

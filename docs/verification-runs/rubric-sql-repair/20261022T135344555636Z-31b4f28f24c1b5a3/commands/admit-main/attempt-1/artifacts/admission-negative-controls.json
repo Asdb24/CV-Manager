@@ -1,0 +1,21 @@
+{
+  "observations": [
+    {
+      "field": "product_source_digest",
+      "observed_code": "FINALIZATION_SOURCE_CHANGED"
+    },
+    {
+      "field": "retained_inventory_sha256",
+      "observed_code": "FINALIZATION_MAIN_INVENTORY_CHANGED"
+    },
+    {
+      "field": "original_review_sha256",
+      "observed_code": "FINALIZATION_REVIEW_CHANGED"
+    },
+    {
+      "field": "original_response_sha256",
+      "observed_code": "FINALIZATION_ORIGINAL_RESPONSE_CHANGED"
+    }
+  ],
+  "scope": "Four read-only negative admission controls, not rerun product tests"
+}

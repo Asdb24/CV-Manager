@@ -1,0 +1,82 @@
+"""Separately reviewed finalization tooling, outside product source866; read-only admission."""
+import os,sys,json
+from pathlib import Path
+sys.path.insert(0,str(Path.cwd()))
+from scripts.verification.core import read_json,encoded,sha,source,environment,fail,contained,private_path,no_links
+from scripts.verification.verify import verify,inventory
+from scripts.rubric_sql_acceptance import proof
+from rubric_sql_finalize_pid import verify_retained,check_cim_time
+
+def admitted(root, spec, process_observations=None):
+    main_name=spec['retained_main']; main=contained(root,main_name); record=read_json(main/'run.json')
+    fail('FINALIZATION_OLD_RUN_SEALED',not (main/'seal.json').exists())
+    fail('FINALIZATION_SOURCE_CHANGED',source(root)==record['source'] and record['source']['digest']==spec['product_source_digest'])
+    fail('FINALIZATION_ENVIRONMENT_CHANGED',environment('test')==record['environment'])
+    settings=private_path(root,Path(spec['baseline_settings']))
+    for n,h in spec['original_verifier_sources'].items():
+        fail('FINALIZATION_ORIGINAL_VERIFIER_CHANGED',sha(contained(root,n).read_bytes())==h==record['source']['files'][n])
+    process_observations=process_observations if process_observations is not None else []
+    generic=verify_retained(root,main_name,settings,process_observations)
+    actual=proof(root,main_name)
+    files=inventory(main)
+    fail('FINALIZATION_MAIN_INVENTORY_CHANGED',sha(encoded(files))==spec['retained_inventory_sha256'])
+    old_review=private_path(root,Path(spec['original_review']))
+    fail('FINALIZATION_REVIEW_CHANGED',sha(old_review.read_bytes())==spec['original_review_sha256'])
+    review=read_json(old_review)
+    fail('FINALIZATION_ORIGINAL_CLOSURE_INVALID',review['outcome']=='CLOSED' and review['reviewer_ids']==[spec['reviewer_id']] and review['source_digest']==record['source']['digest'] and review['run']==main_name and review['other_actionable_findings_open']==[])
+    response=private_path(root,Path(spec['original_response']))
+    fail('FINALIZATION_ORIGINAL_RESPONSE_CHANGED',sha(response.read_bytes())==spec['original_response_sha256']==review['actual_response_sha256'])
+    for ref in spec['preserved_inputs']:
+        p=private_path(root,Path(ref['path']))
+        fail('FINALIZATION_INPUT_CHANGED',sha(p.read_bytes())==ref['sha256'])
+        value=read_json(p) if p.suffix=='.json' else {}
+        if value.get('schema')=='cv-finalization-entry/v1':
+            outside=Path(value['external']);no_links(outside)
+            fail('FINALIZATION_EXTERNAL_ENTRY_INSIDE_ROOT',not outside.resolve().is_relative_to(root.resolve()))
+            fail('FINALIZATION_EXTERNAL_ENTRY_CHANGED',(outside/'entry.json').read_bytes()==p.read_bytes())
+            for n,v in value['files'].items():
+                fail('FINALIZATION_INTERRUPTED_COPY_CHANGED',sha((outside/'files'/n).read_bytes())==v['sha256'] and sha(contained(root,n).read_bytes())==v['sha256'])
+            for n,h in value['product_source']['files'].items():
+                fail('FINALIZATION_SOURCE_COPY_CHANGED',sha((outside/'source'/n).read_bytes())==h)
+    for ref in spec['private_codes']:
+        p=private_path(root,Path(ref['path']))
+        fail('FINALIZATION_TOOLING_CHANGED',sha(p.read_bytes())==ref['sha256'])
+    return {'schema':'cv-same-source-main-admission/v1','retained_main':main_name,'product_source_digest':record['source']['digest'],'execution_provenance':'Original completed executions, admitted unchanged; no product test rerun or additional successful test total','original_main_left_unsealed':True,'original_coordinator_resumed':False,'current_environment_matches':True,'original_inventory':files,'original_inventory_sha256':sha(encoded(files)),'generic_checkpoint':generic,'raw_owner_proof':actual,'original_review_sha256':spec['original_review_sha256'],'original_response_sha256':spec['original_response_sha256']}
+
+def verify_finalization(root, name, sealed=False):
+    folder=contained(root,name);record=read_json(folder/'run.json');spec=read_json(root/record['requirements_path'])
+    fail('FINALIZATION_WRONG_OWNER',record['owner']=='rubric-sql-repair' and spec['mode']=='read-only-finalization-of-retained-actual-main')
+    result=verify(root,name,root/spec['baseline_settings'],sealed=sealed)
+    expected=admitted(root,spec)
+    actual=read_json(folder/'commands/admit-main/attempt-1/artifacts/retained-main-admission.json')
+    fail('FINALIZATION_ADMISSION_MISMATCH',actual==expected)
+    fail('FINALIZATION_FAKE_TEST_ACCOUNTING',result['accounting']['groups']==[])
+    controls=read_json(folder/'commands/admit-main/attempt-1/artifacts/admission-negative-controls.json')
+    fail('FINALIZATION_NEGATIVE_CONTROLS_MISSING',{v['field'] for v in controls['observations']}=={'product_source_digest','retained_inventory_sha256','original_review_sha256','original_response_sha256'} and len(controls['observations'])==4)
+    states=read_json(folder/'commands/admit-main/attempt-1/artifacts/retained-process-observations.json')
+    expected_ids=set()
+    for p in (root/spec['retained_main']).glob('commands/*/attempt-*/artifacts/.writers/*/start.json'):
+        v=read_json(p)['identity'];expected_ids.add((v['pid'],v['created']))
+    fail('FINALIZATION_WRITER_PROBES_MISSING',{(v['original']['pid'],v['original']['created']) for v in states['observations']}==expected_ids)
+    for v in states['observations']:
+        fail('FINALIZATION_OLD_WRITER_NOT_PROVEN_ABSENT',v['old_publisher_absent'] is True)
+        c=v['current'];o=v['original']
+        if v['resolution']=='original native reader':
+            fail('FINALIZATION_NATIVE_STATE_INVALID',not c or c['created']!=o['created'] or c['running'] is False)
+        else:
+            fail('FINALIZATION_CIM_STATE_INVALID',v['resolution']=='native-unavailable; distinct authoritative CIM creation' and c['provider']=='Win32_Process.CreationDate' and c['pid']==o['pid'] and abs(int(c['created'])-int(o['created']))>10_000_000)
+            check_cim_time(c)
+            envelope=json.loads(v['raw_cim_stdout'])
+            fail('FINALIZATION_CIM_RAW_CHANGED',envelope['matches']==1 and envelope['observation']==c and v['native_failure']=='WRITER_PROCESS_STATE_UNAVAILABLE' and v['identity_verdict']=='recorded writer identity no longer occupies PID')
+    adapter=read_json(folder/'commands/admit-main/attempt-1/artifacts/pid-adapter-controls.json')
+    fail('FINALIZATION_ADAPTER_CONTROLS_MISSING',len(adapter['controls'])==16 and len({x['control'] for x in adapter['controls']})==16)
+    for ref in spec['private_codes']:
+        raw=(root/ref['path']).read_bytes();published=folder/'commands/admit-main/attempt-1/artifacts'/ref['published']
+        fail('FINALIZATION_EXPORTED_TOOL_CHANGED',published.read_bytes()==raw and sha(raw)==ref['sha256'])
+    for n,h in spec['original_verifier_sources'].items():
+        fail('FINALIZATION_EXPORTED_ORIGINAL_VERIFIER_CHANGED',sha((folder/'commands/admit-main/attempt-1/artifacts/original-verifier-sources'/Path(n).name).read_bytes())==h)
+    review=read_json(folder/'attachments/review.json')
+    fail('FINALIZATION_REVIEW_BINDING_INVALID',review['run']==name and review['retained_main']==spec['retained_main'] and review['reviewer_ids']==[spec['reviewer_id']] and review['other_actionable_findings_open']==[] and review['original_engineering_review_sha256']==spec['original_review_sha256'])
+    fail('FINALIZATION_SPEC_NOT_REVIEWED',review['finalization_spec_sha256']==sha((root/record['requirements_path']).read_bytes()))
+    fail('FINALIZATION_ORIGINAL_RESPONSE_COPY_CHANGED',sha((folder/'attachments/review-response-1.md').read_bytes())==spec['original_response_sha256'])
+    return {**result,'engineering_acceptance':'PASS','retained_main':spec['retained_main'],'product_tests_executed_here':0,'admitted_original_collections':expected['raw_owner_proof']['collections'],'admitted_runtime_rejection_cases':expected['raw_owner_proof']['runtime_rejection_cases'],'original_main_left_unsealed':True,'separately_reviewed_private_tooling':spec['private_codes']}

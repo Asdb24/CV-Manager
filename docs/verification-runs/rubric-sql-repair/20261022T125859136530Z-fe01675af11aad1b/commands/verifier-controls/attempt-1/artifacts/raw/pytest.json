@@ -1,0 +1,523 @@
+{
+  "collection": [
+    "tests/verification/test_rubric_sql_observations.py::test_complete_raw_observations_are_accepted_without_pass_flags",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[row]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[missing_attempt]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[http500]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[hidden_history]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[revision]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[pointer]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[error]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[role]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[poisoned_key]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[replay_write]",
+    "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[old_version]",
+    "tests/verification/test_phase10_migration_proof.py::test_private_raw_readers_accept_complete_observations_without_pass_flags",
+    "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[row]",
+    "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[missing_table]",
+    "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[columns]",
+    "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[revision]",
+    "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[downgrade]",
+    "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[exact_total]",
+    "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[integer]",
+    "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[components]",
+    "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[revision]",
+    "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[denial]",
+    "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[missing]",
+    "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[bytes]",
+    "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[binding]",
+    "tests/verification/test_phase10_migration_proof.py::test_private_receipt_uses_the_actual_framework_artifact_namespace"
+  ],
+  "collection_id": "08f310ab89e5823be455832a67e879dd37281e6e236befd061ad2cd289bc3a9c",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_complete_raw_observations_are_accepted_without_pass_flags",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_complete_raw_observations_are_accepted_without_pass_flags",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_complete_raw_observations_are_accepted_without_pass_flags",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[row]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[row]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[row]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[missing_attempt]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[missing_attempt]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[missing_attempt]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[http500]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[http500]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[http500]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[hidden_history]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[hidden_history]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[hidden_history]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[pointer]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[pointer]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[pointer]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[error]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[error]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[error]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[role]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[role]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[role]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[poisoned_key]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[poisoned_key]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[poisoned_key]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[replay_write]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[replay_write]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[replay_write]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[old_version]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[old_version]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[old_version]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_raw_readers_accept_complete_observations_without_pass_flags",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_raw_readers_accept_complete_observations_without_pass_flags",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_raw_readers_accept_complete_observations_without_pass_flags",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[row]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[row]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[row]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[missing_table]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[missing_table]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[missing_table]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[columns]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[columns]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[columns]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[downgrade]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[downgrade]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[downgrade]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[exact_total]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[exact_total]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[exact_total]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[integer]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[integer]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[integer]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[components]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[components]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[components]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[denial]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[denial]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[denial]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[bytes]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[bytes]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[bytes]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[binding]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[binding]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[binding]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_receipt_uses_the_actual_framework_artifact_namespace",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_receipt_uses_the_actual_framework_artifact_namespace",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase10_migration_proof.py::test_private_receipt_uses_the_actual_framework_artifact_namespace",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

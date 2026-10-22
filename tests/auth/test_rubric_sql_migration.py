@@ -1,0 +1,249 @@
+"""Transactional installation/refusal using actual immutable predecessor rows."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from alembic import command as alembic_command
+from alembic.config import Config
+from conftest import AuthWorkspace, make_workspace
+from cv_foundation import database
+from sqlalchemy import URL, create_engine
+from sqlalchemy.pool import NullPool
+from test_companies import company_authority
+from test_rubric_sql_structure import command, snapshot
+from test_rubrics import body, setup_job
+
+from scripts.rubric_sql_observations import retain
+
+PREDECESSOR = "0030_rubric_feature_guard"
+HEAD = "0032_rubric_text_readability"
+
+
+def migrate(w: AuthWorkspace, direction: str, revision: str) -> None:
+    engine = create_engine(
+        URL.create(
+            "postgresql+psycopg",
+            username="cv_migrator",
+            password=w.credentials["cv_migrator"],
+            host=w.configuration.host,
+            port=w.configuration.port,
+            database=w.configuration.database,
+        ),
+        poolclass=NullPool,
+        hide_parameters=True,
+    )
+    try:
+        with engine.begin() as connection:
+            config = Config("apps/api/alembic.ini")
+            config.attributes.update(connection=connection, direction=direction)
+            if direction == "upgrade":
+                alembic_command.upgrade(config, revision)
+            else:
+                alembic_command.downgrade(config, revision)
+    finally:
+        engine.dispose()
+
+
+def catalog(w: AuthWorkspace) -> dict[str, Any]:
+    with w.connect() as db:
+        return {
+            "revision": db.execute("SELECT version_num FROM alembic_version").fetchall(),
+            "functions": db.execute(
+                "SELECT p.oid::regprocedure::text,p.prosrc,p.prosecdef,p.proconfig::text,"
+                "p.proacl::text,r.rolname FROM pg_proc p "
+                "JOIN pg_namespace n ON n.oid=p.pronamespace "
+                "JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname='cv' ORDER BY 1"
+            ).fetchall(),
+            "constraints": db.execute(
+                "SELECT c.conrelid::regclass::text,c.conname,pg_get_constraintdef(c.oid) "
+                "FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace "
+                "WHERE n.nspname='cv' ORDER BY 1,2"
+            ).fetchall(),
+            "roles": db.execute(
+                "SELECT rolname,rolsuper,rolcreaterole,rolcreatedb,rolbypassrls "
+                "FROM pg_roles WHERE rolname LIKE 'cv_%' ORDER BY 1"
+            ).fetchall(),
+            "schema": db.execute(
+                "SELECT nspacl::text FROM pg_namespace WHERE nspname='cv'"
+            ).fetchall(),
+        }
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["valid", "null_key", "mandatory_empty", "mandatory_kind_null", "mandatory_level_missing"],
+)
+def test_populated_forward_or_refused_install_preserves_all_bytes(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: str
+) -> None:
+    with make_workspace(
+        pytestconfig, monkeypatch, "local", tmp_path, migration_revision=PREDECESSOR
+    ) as w:
+        a = company_authority(w)
+        c, p, j, s = setup_job(w, a)
+        data = body(a, p, j, s)
+        data.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
+        criterion = data["definition"]["criteria"][0]
+        if case == "null_key":
+            criterion["key"] = None
+            data["reviewed_warnings"] = [None]
+        elif case == "mandatory_empty":
+            criterion["mandatory"] = {}
+        elif case == "mandatory_kind_null":
+            criterion["mandatory"] = {"kind": None}
+        elif case == "mandatory_level_missing":
+            criterion["mandatory"] = {"kind": "minimum_level"}
+        saved = command(w, a, c, p, data, uuid4())
+        before, before_catalog = snapshot(w), catalog(w)
+        if case != "valid":
+            with pytest.raises(Exception, match="RUBRIC_EXISTING_STRUCTURE_INVALID"):
+                migrate(w, "upgrade", "head")
+            after, after_catalog = snapshot(w), catalog(w)
+            assert after == before and after_catalog == before_catalog
+        else:
+            migrate(w, "upgrade", "head")
+            monkeypatch.setattr(database, "SCHEMA_REVISION", HEAD)
+            from cv_api import companies, positions
+
+            monkeypatch.setattr(companies, "SCHEMA_REVISION", HEAD)
+            monkeypatch.setattr(positions, "SCHEMA_REVISION", HEAD)
+            after, after_catalog = snapshot(w), catalog(w)
+            assert after == before
+            assert after_catalog["revision"] == [(HEAD,)]
+            response = w.client.get(
+                f"/staff/v1/companies/{c}/positions/{p['id']}/rubric-definitions/{saved['result_id']}",
+                headers=a.headers(),
+                params={"purpose_id": a.purpose},
+            )
+            assert response.status_code == 200 and response.json()["status"] == "approved"
+            with pytest.raises(RuntimeError, match="POPULATED_DOWNGRADE_FORBIDDEN"):
+                migrate(w, "downgrade", PREDECESSOR)
+            assert snapshot(w) == after and catalog(w) == after_catalog
+        retain(
+            "migration-" + case,
+            {
+                "case": case,
+                "before": before,
+                "before_catalog": before_catalog,
+                "after": after,
+                "after_catalog": after_catalog,
+                "error": None if case == "valid" else "RUBRIC_EXISTING_STRUCTURE_INVALID",
+                "history_status": response.status_code if case == "valid" else None,
+                "downgrade_refused": case == "valid",
+                "after_denied": snapshot(w),
+                "catalog_after_denied": catalog(w),
+            },
+        )
+
+
+def test_empty_database_can_downgrade_then_upgrade_under_existing_policy(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    with make_workspace(pytestconfig, monkeypatch, "local", tmp_path) as w:
+        before = snapshot(w)
+        migrate(w, "downgrade", PREDECESSOR)
+        old_catalog = catalog(w)
+        after_down = snapshot(w)
+        assert old_catalog["revision"] == [(PREDECESSOR,)] and after_down == before
+        assert not any("rubric_structure_v1" in row[0] for row in old_catalog["functions"])
+        migrate(w, "upgrade", "head")
+        assert catalog(w)["revision"] == [(HEAD,)] and snapshot(w) == before
+        retain(
+            "migration-empty",
+            {
+                "case": "empty",
+                "before": before,
+                "after_down": after_down,
+                "after_up": snapshot(w),
+                "down_revision": old_catalog["revision"],
+                "up_revision": catalog(w)["revision"],
+            },
+        )
+
+
+TEXT_CASES = [
+    "valid_text_predecessor",
+    "text_definition_control",
+    "text_definition_format",
+    "text_source_control",
+    "text_source_format",
+]
+
+
+@pytest.mark.parametrize("case", TEXT_CASES)
+def test_text_predecessor_rows_are_preserved_or_refused(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: str
+) -> None:
+    predecessor = "0031_rubric_json_structure"
+    with make_workspace(
+        pytestconfig, monkeypatch, "local", tmp_path, migration_revision=predecessor
+    ) as w:
+        a = company_authority(w)
+        c, p, j, s = setup_job(w, a)
+        source = case.startswith("text_source_")
+        if source:
+            data = {
+                "purpose_id": a.purpose,
+                "expected_revision": p["revision"],
+                "previous_id": s["id"],
+                "status": "approved",
+                "title": "SYNTHETIC source",
+                "content": s["content"],
+                "provenance": s["provenance"],
+                "license": s["license"],
+            }
+        else:
+            data = body(a, p, j, s)
+            data.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
+        if case != "valid_text_predecessor":
+            text = "SYNTHETIC" + ("\x01" if case.endswith("control") else "\u202e") + "text"
+            if source:
+                data["title"] = text
+            else:
+                data["definition"]["title"] = text
+        saved = command(w, a, c, p, data, uuid4(), kind="source" if source else "definition")
+        before, before_catalog = snapshot(w), catalog(w)
+        error = "RUBRIC_EXISTING_TEXT_INVALID" if source else "RUBRIC_EXISTING_STRUCTURE_INVALID"
+        history_status = None
+        if case == "valid_text_predecessor":
+            migrate(w, "upgrade", "head")
+            from cv_api import companies, positions
+
+            for module in [database, companies, positions]:
+                monkeypatch.setattr(module, "SCHEMA_REVISION", HEAD)
+            after, after_catalog = snapshot(w), catalog(w)
+            assert after == before and after_catalog["revision"] == [(HEAD,)]
+            read = w.client.get(
+                f"/staff/v1/companies/{c}/positions/{p['id']}/rubric-definitions/{saved['result_id']}",
+                headers=a.headers(),
+                params={"purpose_id": a.purpose},
+            )
+            history_status = read.status_code
+            assert history_status == 200
+            with pytest.raises(RuntimeError, match="POPULATED_DOWNGRADE_FORBIDDEN"):
+                migrate(w, "downgrade", predecessor)
+            assert snapshot(w) == after and catalog(w) == after_catalog
+        else:
+            with pytest.raises(Exception, match=error):
+                migrate(w, "upgrade", "head")
+            after, after_catalog = snapshot(w), catalog(w)
+            assert after == before and after_catalog == before_catalog
+        retain(
+            "migration-" + case,
+            {
+                "case": case,
+                "before": before,
+                "before_catalog": before_catalog,
+                "after": after,
+                "after_catalog": after_catalog,
+                "error": None if case == "valid_text_predecessor" else error,
+                "history_status": history_status,
+                "downgrade_refused": case == "valid_text_predecessor",
+                "after_denied": snapshot(w),
+                "catalog_after_denied": catalog(w),
+            },
+        )

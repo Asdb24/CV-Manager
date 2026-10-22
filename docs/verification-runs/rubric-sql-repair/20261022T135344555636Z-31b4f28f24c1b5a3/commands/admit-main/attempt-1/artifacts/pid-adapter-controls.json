@@ -1,0 +1,69 @@
+{
+  "controls": [
+    {
+      "control": "native_absent",
+      "observed": false
+    },
+    {
+      "control": "native_active",
+      "observed": true
+    },
+    {
+      "control": "native_finished",
+      "observed": false
+    },
+    {
+      "control": "native_reused",
+      "observed": false
+    },
+    {
+      "control": "confirmed_cim_reuse",
+      "observed": false
+    },
+    {
+      "control": "same_creation",
+      "observed_code": "RETAINED_CIM_IDENTITY_AMBIGUOUS"
+    },
+    {
+      "control": "near_creation",
+      "observed_code": "RETAINED_CIM_IDENTITY_AMBIGUOUS"
+    },
+    {
+      "control": "missing",
+      "observed_code": "RETAINED_CIM_IDENTITY_INVALID"
+    },
+    {
+      "control": "multiple",
+      "observed_code": "RETAINED_CIM_IDENTITY_INVALID"
+    },
+    {
+      "control": "malformed",
+      "observed_code": "RETAINED_CIM_OUTPUT_INVALID"
+    },
+    {
+      "control": "wrong_pid",
+      "observed_code": "RETAINED_CIM_IDENTITY_INVALID"
+    },
+    {
+      "control": "missing_time",
+      "observed_code": "RETAINED_CIM_IDENTITY_INVALID"
+    },
+    {
+      "control": "invalid_time",
+      "observed_code": "RETAINED_CIM_IDENTITY_INVALID"
+    },
+    {
+      "control": "invalid_utc",
+      "observed_code": "RETAINED_CIM_TIME_INVALID"
+    },
+    {
+      "control": "mismatched_utc",
+      "observed_code": "RETAINED_CIM_TIME_INVALID"
+    },
+    {
+      "control": "unrelated_native_exception",
+      "observed_code": "UNRELATED_ERROR"
+    }
+  ],
+  "scope": "Read-only identity-adapter branch controls with explicit fake providers; not product tests or real-process observations"
+}

@@ -1,0 +1,10 @@
+import sys,json,argparse
+from pathlib import Path
+sys.path.insert(0,str(Path.cwd()))
+from rubric_sql_finalize_common import verify_finalization
+from scripts.verification.core import EvidenceError
+parser=argparse.ArgumentParser();parser.add_argument('--run',required=True);parser.add_argument('--sealed',action='store_true');args=parser.parse_args()
+try:
+ print(json.dumps(verify_finalization(Path.cwd(),args.run,args.sealed),ensure_ascii=False));raise SystemExit(0)
+except (EvidenceError,OSError,KeyError,TypeError,ValueError) as error:
+ print(json.dumps({'verified':False,'code':str(error) if isinstance(error,EvidenceError) else 'FINALIZATION_INPUT_INVALID'}));raise SystemExit(1)

@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "pytest",
+    "-p",
+    "scripts.evidence_pytest",
+    "tests/python",
+    "tests/auth/test_rubrics.py",
+    "tests/auth/test_rubric_integrity.py",
+    "--database-config",
+    "infra/config/database-rubric-sql-repair-test.json",
+    "-q",
+    "--tb=short"
+  ]
+}

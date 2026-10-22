@@ -1,0 +1,20 @@
+{
+  "actual_exit_code": 0,
+  "finished_at": "2026-10-22T14:27:51.243615+00:00",
+  "owned_tree_exited": true,
+  "phase": "postseal",
+  "remaining_owned": [],
+  "root_identity": {
+    "created": "134371528669742276",
+    "pid": 7136,
+    "running": true
+  },
+  "run": "docs/verification-runs/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3",
+  "schema": "cv-actual-verifier-exit/v1",
+  "source_digest": "866174b7eac714337d48850cff3f8c7adb3234f7324fb8edaf9574eccc0788bc",
+  "spawn_sha256": "123c2ef9193b4f6ac8ecbe4ff8d5aea382b4799fadeab378ae3d3c2b837f95a4",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "d580dff9eae1fdad24a808962d952bb0480a0170af759f314ae766adfd3896cd",
+  "terminated_root_exit_code": null,
+  "timeout": false
+}

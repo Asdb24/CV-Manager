@@ -8,7 +8,9 @@
     "./staff": "./src/staff.ts",
     "./local-ai": "./src/local-ai.ts",
     "./configuration": "./src/configuration.ts",
-    "./session": "./src/session.ts"
+    "./session": "./src/session.ts",
+    "./company": "./src/company.ts",
+    "./position": "./src/position.ts"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"

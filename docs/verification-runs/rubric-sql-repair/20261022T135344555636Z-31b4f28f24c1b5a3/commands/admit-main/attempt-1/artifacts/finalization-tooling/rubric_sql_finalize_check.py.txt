@@ -1,0 +1,23 @@
+import sys,json,copy
+from pathlib import Path
+sys.path.insert(0,str(Path.cwd()))
+from scripts.verification.storage import Child
+from scripts.verification.core import read_json,EvidenceError,fail
+from rubric_sql_finalize_common import admitted
+from rubric_sql_finalize_pid import adapter_controls
+child=Child.from_environment();spec=read_json(child.root/read_json(child.folder/'run.json')['requirements_path'])
+for ref in spec['private_codes']:child.publish(ref['published'],(child.root/ref['path']).read_bytes())
+for n in spec['original_verifier_sources']:child.publish('original-verifier-sources/'+Path(n).name,(child.root/n).read_bytes())
+child.json('pid-adapter-controls.json',adapter_controls())
+states=[]
+child.json('retained-main-admission.json',admitted(child.root,spec,states))
+child.json('retained-process-observations.json',{'mode':'Exact original verifier code with isolated strict process-identity provider; original module unchanged','observations':states})
+controls=[]
+for field,code in [('product_source_digest','FINALIZATION_SOURCE_CHANGED'),('retained_inventory_sha256','FINALIZATION_MAIN_INVENTORY_CHANGED'),('original_review_sha256','FINALIZATION_REVIEW_CHANGED'),('original_response_sha256','FINALIZATION_ORIGINAL_RESPONSE_CHANGED')]:
+ altered=copy.deepcopy(spec);altered[field]='0'*64
+ try:admitted(child.root,altered)
+ except EvidenceError as error:
+  fail('FINALIZATION_CONTROL_WRONG_DENIAL',str(error)==code);controls.append({'field':field,'observed_code':str(error)})
+ else:raise EvidenceError('FINALIZATION_CONTROL_DID_NOT_REJECT')
+child.json('admission-negative-controls.json',{'scope':'Four read-only negative admission controls, not rerun product tests','observations':controls})
+print('SAME_SOURCE_ACTUAL_MAIN_ADMITTED: no product tests executed in this command')

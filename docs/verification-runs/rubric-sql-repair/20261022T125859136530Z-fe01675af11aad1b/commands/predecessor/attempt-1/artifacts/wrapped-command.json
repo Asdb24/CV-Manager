@@ -1,0 +1,8 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "scripts.rubric_sql_before"
+  ]
+}

@@ -13,12 +13,15 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 import psycopg
 from cv_foundation.settings import DatabaseTestSettings
 
+from scripts.verification.storage import Child
+
 
 def identity(name: str) -> UUID:
     return uuid5(NAMESPACE_URL, "synthetic-cv-phase03/" + name)
 
 
 def main() -> None:
+    evidence_child = Child.from_environment()
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", required=True, type=Path)
     args = parser.parse_args()
@@ -147,10 +150,7 @@ def main() -> None:
         "queries": measured,
         "limits": "Single local synthetic sample. No production latency or throughput claim.",
     }
-    Path("docs/phases/evidence-04/query-plans.json").write_text(
-        json.dumps(result, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    evidence_child.json("query-plans.json", result)
     print(json.dumps({"counts": counts, "measured_queries": list(measured)}))
 
 

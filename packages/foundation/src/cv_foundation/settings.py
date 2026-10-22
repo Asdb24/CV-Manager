@@ -124,6 +124,7 @@ class Network(ClosedModel):
 
 class Resources(ClosedModel):
     policy_version: str = Field(min_length=1)
+    validation_error_limit: int = Field(gt=0, le=64, strict=True)
     ai_peak_working_set_bytes: int = Field(gt=0, le=1610612736, strict=True)
     ai_threads: int = Field(gt=0, le=64, strict=True)
     ai_batch_size: int = Field(gt=0, le=64, strict=True)
@@ -141,6 +142,33 @@ class Resources(ClosedModel):
     temp_capacity_bytes: int = Field(gt=0, le=10737418240, strict=True)
     public_page_size: int = Field(gt=0, le=200, strict=True)
     public_submission_quota: int = Field(gt=0, le=10000, strict=True)
+    company_name_characters: int = Field(gt=0, le=10000, strict=True)
+    company_location_characters: int = Field(gt=0, le=10000, strict=True)
+    company_email_characters: int = Field(gt=0, le=320, strict=True)
+    company_phone_characters: int = Field(gt=0, le=1000, strict=True)
+    company_page_size: int = Field(gt=0, le=1000, strict=True)
+    company_max_page_size: int = Field(gt=0, le=1000, strict=True)
+    company_search_characters: int = Field(gt=0, le=1000, strict=True)
+    company_duplicate_limit: int = Field(gt=0, le=100, strict=True)
+    position_title_characters: int = Field(gt=0, le=10000, strict=True)
+    jd_content_characters: int = Field(gt=0, le=1000000, strict=True)
+    jd_source_characters: int = Field(gt=0, le=10000, strict=True)
+    position_page_size: int = Field(gt=0, le=1000, strict=True)
+    position_max_page_size: int = Field(gt=0, le=1000, strict=True)
+    position_search_characters: int = Field(gt=0, le=1000, strict=True)
+    rubric_criteria_limit: int = Field(gt=0, le=64, strict=True)
+    rubric_source_limit: int = Field(gt=0, le=128, strict=True)
+    rubric_interval_limit: int = Field(gt=0, le=64, strict=True)
+    rubric_text_characters: int = Field(gt=0, le=100000, strict=True)
+    rubric_decimal_characters: int = Field(ge=3, le=128, strict=True)
+
+    @model_validator(mode="after")
+    def company_bounds(self) -> Resources:
+        if self.company_page_size > self.company_max_page_size:
+            raise ValueError("COMPANY_PAGE_CONFIGURATION_INVALID")
+        if self.position_page_size > self.position_max_page_size:
+            raise ValueError("POSITION_PAGE_CONFIGURATION_INVALID")
+        return self
 
 
 class Dependencies(ClosedModel):
@@ -208,6 +236,12 @@ def origin_parts(value: str) -> tuple[str, str, int]:
     )
 
 
+class CompanyUIPolicy(ClosedModel):
+    policy_version: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    owner_role: Literal["workspace-admin", "agency-admin"]
+    session_recheck_ms: int = Field(ge=100, le=120000, strict=True)
+
+
 class Settings(ClosedModel):
     profile: Profile
     realm: Literal["local", "server"]
@@ -218,6 +252,7 @@ class Settings(ClosedModel):
     resources: Resources
     dependencies: Dependencies
     privacy: PrivacyPolicy
+    company_ui: CompanyUIPolicy
 
     @model_validator(mode="after")
     def validate_authority(self) -> Settings:
@@ -354,6 +389,7 @@ class ClientConfiguration(ClosedModel):
     web_port: int
     request_timeout_ms: int
     release_kind: Literal["installed", "portable"] | None
+    company_ui: CompanyUIPolicy
 
 
 def load_settings(path: Path, profile: Profile, component: Component) -> Settings:
@@ -387,6 +423,7 @@ def client_projection(settings: Settings) -> ClientConfiguration:
         web_port=origin_parts(settings.network.web_origin)[2],
         request_timeout_ms=settings.network.request_timeout_ms,
         release_kind=release,
+        company_ui=settings.company_ui,
     )
 
 

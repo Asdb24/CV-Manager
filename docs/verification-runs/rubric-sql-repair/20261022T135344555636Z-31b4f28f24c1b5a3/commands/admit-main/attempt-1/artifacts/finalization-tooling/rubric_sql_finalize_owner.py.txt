@@ -1,0 +1,31 @@
+import sys,json,os,time
+from pathlib import Path
+sys.path.insert(0,str(Path.cwd()))
+from scripts.verification.storage import Coordinator
+from scripts.verification.core import read_json,encoded,sha,source,fail,private_path
+from scripts.verification.completion import atomic_new
+from scripts.verification.runner import execute,main_checkpoint,close
+from rubric_sql_finalize_common import admitted
+root=Path.cwd();spec_path=Path(sys.argv[1]);spec=read_json(root/spec_path);control=private_path(root,Path(sys.argv[2]))
+assert not control.exists()
+run=Coordinator(root,'rubric-sql-repair',spec['run_id'],'docs/verification-runs',root/spec['baseline_settings'],'test',spec_path.as_posix())
+name=run.folder.relative_to(root).as_posix();print(json.dumps({'allocated_finalization':name,'retained_main':spec['retained_main']}),flush=True)
+lock=root/'.git/index.lock';lease=encoded({'owner':'rubric-sql-finalization','pid':os.getpid(),'run':name})
+with lock.open('xb') as stream:stream.write(lease);stream.flush();os.fsync(stream.fileno())
+try:
+ for command in run.spec['commands']:
+  end=execute(run,command);fail('FINALIZATION_ADMISSION_COMMAND_FAILED',end['exit_code']==0 and end['status']=='completed' and not end['source_drift'])
+ checked=main_checkpoint(run);actual=admitted(root,spec)
+ print(json.dumps({'finalization_main_checks':checked,'admitted_original_collections':actual['raw_owner_proof']['collections'],'product_tests_executed_here':0,'awaiting_same_reviewer_finalization_package':True}),flush=True)
+ deadline=time.monotonic()+run.policy['review_timeout_seconds']
+ while not control.exists():fail('FINALIZATION_REVIEW_TIMEOUT',time.monotonic()<deadline);time.sleep(run.policy['poll_seconds'])
+ selection=read_json(control);path=private_path(root,Path(selection['path']));fail('FINALIZATION_PACKAGE_CHANGED',sha(path.read_bytes())==selection['sha256']);package=read_json(path)
+ fail('FINALIZATION_PACKAGE_BINDING_INVALID',package['run']==name and package['source_digest']==run.source['digest']==source(root)['digest'])
+ attachments={'review.json':encoded(package['review']),'main-self-review.json':encoded(package['main_self_review']),'original-main-review.json':(root/spec['original_review']).read_bytes(),'original-review-tool-result.json':(root/'.local/rubric-sql-final-review/review-tool-result-1.json').read_bytes()}
+ for leaf,value in package['responses'].items():fail('FINALIZATION_RESPONSE_PATH_INVALID',leaf.startswith('review-response-') and '/' not in leaf and '\\' not in leaf);attachments[leaf]=value.encode()
+ result=close(run,package['report'].encode(),attachments=attachments)
+ actual=admitted(root,spec)
+ completed={**result,'engineering':'PASS','retained_main':spec['retained_main'],'product_tests_executed_here':0,'admitted_original_collections':actual['raw_owner_proof']['collections'],'git_delivery':'NOT_YET_VERIFIED','fix_decision':'STOP'}
+ atomic_new(root/'.local/verification/completions'/run.folder.name/'engineering-complete.json',encoded(completed));print(json.dumps(completed),flush=True)
+finally:
+ fail('FINALIZATION_OWN_LEASE_CHANGED',lock.read_bytes()==lease);lock.unlink()

@@ -10,6 +10,8 @@ from cv_api.app import create_app
 from cv_foundation.ai_contract import create_contract_app
 from cv_foundation.settings import Component, Profile, load_settings
 
+from scripts.verification.core import no_links
+
 
 def partition(document: dict[str, Any], tags: set[str]) -> dict[str, Any]:
     result = copy.deepcopy(document)
@@ -51,6 +53,11 @@ def main() -> None:
     parser.add_argument("--profile", required=True, type=Profile)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    no_links(args.output.absolute())
+    selected = args.output.resolve()
+    if selected != root / "contracts/generated" and not selected.is_relative_to(root / ".local"):
+        raise ValueError("CODEGEN_OUTPUT_MUST_BE_GENERATED_SOURCE_OR_PRIVATE_SCRATCH")
     settings = load_settings(args.config, args.profile, Component.API)
     full = create_app(settings).openapi()
     docs = {

@@ -3,6 +3,7 @@
 import argparse
 import json
 from datetime import UTC, datetime
+from decimal import Decimal
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from typing import Any
@@ -10,12 +11,17 @@ from uuid import uuid4
 
 import psycopg
 from cv_foundation.settings import DatabaseTestSettings
-from database_migrate import migrate
 from psycopg import sql
 from sqlalchemy.exc import DBAPIError
 
+from scripts.database_migrate import migrate
+from scripts.phase10_migration_raw import catalog, retain
+from scripts.verification.core import private_path
+from scripts.verification.storage import Child
+
 
 def main() -> None:
+    evidence_child = Child.from_environment()
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
     args = parser.parse_args()
@@ -23,7 +29,9 @@ def main() -> None:
     passwords = json.loads(Path(settings.credential_file).read_text(encoding="utf-8"))
     suffix = uuid4().hex.translate(str.maketrans("0123456789", "ghijklmnop"))
     database = "cv_phase03_precision_" + suffix
-    config_path = Path(settings.cluster_directory).parent / (database + ".json")
+    config_path = private_path(
+        evidence_child.root, Path(settings.cluster_directory).parent / (database + ".json")
+    )
     config = settings.model_copy(update={"database": database})
     config_path.write_text(config.model_dump_json(), encoding="utf-8")
 
@@ -39,6 +47,25 @@ def main() -> None:
         )
 
     created = False
+
+    def observed(evaluation: object) -> dict[str, Any]:
+        with connect(database) as connection:
+            row = connection.execute(
+                "SELECT to_jsonb(e)::text FROM cv.evaluation e WHERE id=%s", (evaluation,)
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("LEGACY_RAW_EVALUATION_MISSING")
+            components = connection.execute(
+                "SELECT to_jsonb(c)::text FROM cv.evaluation_component c "
+                "WHERE evaluation_id=%s ORDER BY criterion_key",
+                (evaluation,),
+            ).fetchall()
+            return {
+                **catalog(connection),
+                "evaluation": row[0],
+                "components": [item[0] for item in components],
+            }
+
     with connect("postgres", autocommit=True) as admin:
         try:
             admin.execute(
@@ -98,11 +125,16 @@ def main() -> None:
                     "mandatory_status='pass' WHERE id=%s",
                     (evaluation,),
                 )
+            before = observed(evaluation)
             try:
                 migrate(config_path, "upgrade", "head")
             except DBAPIError as error:
                 if "LEGACY_ROUNDED_COMPONENT_REQUIRES_EXPLICIT_REPAIR" not in str(error.orig):
                     raise RuntimeError("UNEXPECTED_PRECISION_MIGRATION_FAILURE") from None
+                denial = {
+                    "code": "LEGACY_ROUNDED_COMPONENT_REQUIRES_EXPLICIT_REPAIR",
+                    "sqlstate": getattr(error.orig, "sqlstate", None),
+                }
             else:
                 raise RuntimeError("LEGACY_ROUNDED_HISTORY_WAS_NOT_REJECTED")
             with connect(database) as c:
@@ -113,6 +145,7 @@ def main() -> None:
                 if (
                     revision != ("0010_final_command_authority",)
                     or result is None
+                    or result[0] != Decimal("12.5")
                     or result[1] != 13
                 ):
                     raise RuntimeError("REJECTED_MIGRATION_CHANGED_HISTORY")
@@ -123,11 +156,18 @@ def main() -> None:
                 ).fetchone()
                 if components != (0,):
                     raise RuntimeError("REJECTED_MIGRATION_CHANGED_COMPONENTS")
+            after = observed(evaluation)
+            retain(
+                evidence_child,
+                {"kind": "legacy", "before": before, "after": after, "denial": denial},
+            )
+            if before != after:
+                raise RuntimeError("REJECTED_MIGRATION_CHANGED_RAW_HISTORY")
             evidence = {
                 "observed_at": datetime.now(UTC).isoformat(),
-                "attempted_head": json.loads(Path("contracts/migration-state.json").read_text())[
-                    "head"
-                ],
+                "attempted_head": json.loads(
+                    Path("contracts/migration-state-10-repair-04.json").read_text()
+                )["head"],
                 "legacy_precision_upgrade_denied": "PASS",
                 "old_revision_preserved": "PASS",
                 "legacy_total_preserved": str(result[0]),
@@ -135,10 +175,7 @@ def main() -> None:
                 "legacy_components_preserved": "PASS",
                 "data": "isolated synthetic only",
             }
-            Path("docs/phases/evidence-04/legacy-precision.json").write_text(
-                json.dumps(evidence, indent=2) + "\n",
-                encoding="utf-8",
-            )
+            evidence_child.json("legacy-precision.json", evidence)
             print("LEGACY_PRECISION_UPGRADE_REFUSED_WITH_HISTORY_PRESERVED: PASS")
         finally:
             if created:

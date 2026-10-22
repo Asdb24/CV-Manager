@@ -25,6 +25,14 @@ from starlette.responses import JSONResponse
 from cv_api.auth_boundary import AuthenticationBoundary
 from cv_api.auth_routes import proof, router
 from cv_api.authentication import Authentication, AuthenticationError
+from cv_api.companies import Companies, CompanyError
+from cv_api.company_routes import metadata_router as company_metadata_router
+from cv_api.company_routes import router as company_router
+from cv_api.position_routes import router as position_router
+from cv_api.position_validation import project_validation
+from cv_api.positions import PositionError, Positions
+from cv_api.rubric_routes import router as rubric_router
+from cv_api.rubrics import RubricError, Rubrics
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -52,6 +60,53 @@ def create_app(settings: Settings) -> FastAPI:
         AuthenticationBoundary, settings=settings, max_bytes=authentication.policy.request_max_bytes
     )
     app.include_router(router(authentication))
+    companies = Companies(authentication, settings.resources)
+    app.include_router(company_router(companies))
+    app.include_router(company_metadata_router(companies))
+    app.include_router(position_router(Positions(authentication, settings.resources)))
+    app.include_router(rubric_router(Rubrics(Positions(authentication, settings.resources))))
+
+    @app.exception_handler(RubricError)
+    async def rubric_error(_: Request, exc: RubricError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(PositionError)
+    async def position_error(request: Request, exc: PositionError) -> JSONResponse:
+        operation = getattr(request.scope.get("route"), "operation_id", None)
+        if operation in {
+            "listRubricDefinitions",
+            "getRubricDefinition",
+            "writeRubricDefinition",
+            "listJobSourceVersions",
+            "writeJobSourceVersion",
+        }:
+            return JSONResponse(
+                status_code=exc.status,
+                content={
+                    "code": str(exc),
+                    "message": exc.record.message,
+                    "field": None,
+                    "quality": None,
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(CompanyError)
+    async def company_error(_: Request, exc: CompanyError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.exception_handler(AuthenticationError)
     @app.exception_handler(PersistenceError)
@@ -96,13 +151,37 @@ def create_app(settings: Settings) -> FastAPI:
         )
 
     @app.exception_handler(RequestValidationError)
-    async def safe_validation(_: Request, __: RequestValidationError) -> JSONResponse:
+    async def safe_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+        operation = getattr(request.scope.get("route"), "operation_id", None)
+        if operation in {
+            "listRubricDefinitions",
+            "getRubricDefinition",
+            "writeRubricDefinition",
+            "listJobSourceVersions",
+            "writeJobSourceVersion",
+        }:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "code": "RUBRIC_INPUT_INVALID",
+                    "message": "Kiểm tra trường bắt buộc, kiểu dữ liệu và định dạng số chính xác.",
+                    "field": None,
+                    "quality": None,
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+        projected = project_validation(
+            request.scope.get("route"), exc, settings.resources.validation_error_limit
+        )
         return JSONResponse(
             status_code=422,
-            content={
+            content=projected.model_dump()
+            if projected is not None
+            else {
                 "code": "INPUT_INVALID",
                 "message": "Kiểm tra các trường bắt buộc và định dạng dữ liệu.",
             },
+            headers={"Cache-Control": "no-store"},
         )
 
     @app.get("/live", response_model=Liveness, tags=["system"], operation_id="apiLiveness")

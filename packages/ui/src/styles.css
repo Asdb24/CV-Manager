@@ -1,3 +1,4 @@
+@import "./design.css";
 /* Shared shell tokens extend the official Fluent theme, without replacing its controls. */
 * {
   box-sizing: border-box;
@@ -9,7 +10,7 @@ body {
   --cv-space-page: clamp(20px, 4vw, 56px);
   --cv-radius: 8px;
   min-height: 100dvh;
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: "CV System", "Segoe UI", Arial, sans-serif;
   color: var(--colorNeutralForeground1);
   background: var(--colorNeutralBackground1);
 }
@@ -42,7 +43,7 @@ h2 {
   font-weight: 600;
 }
 p {
-  line-height: 1.65;
+  line-height: var(--cv-body-line);
   color: var(--colorNeutralForeground2);
   max-width: 65ch;
 }
@@ -60,7 +61,7 @@ p {
 }
 .desktop-layout {
   display: grid;
-  grid-template-columns: 224px 1fr;
+  grid-template-columns: 224px minmax(0, 1fr);
   min-height: 100dvh;
 }
 .sidebar {
@@ -81,6 +82,7 @@ p {
   justify-content: flex-start;
 }
 .workspace {
+  min-inline-size: 0;
   padding: 32px var(--cv-space-page);
 }
 .workspace-header {

@@ -1,0 +1,22 @@
+{
+  "namespaces": [
+    "commands/backend/attempt-1",
+    "commands/browser/attempt-1",
+    "commands/format/attempt-1",
+    "commands/generated-clients/attempt-1",
+    "commands/legacy-precision/attempt-1",
+    "commands/lint/attempt-1",
+    "commands/migration-graph/attempt-1",
+    "commands/migration-install/attempt-1",
+    "commands/migration-lifecycle/attempt-1",
+    "commands/predecessor/attempt-1",
+    "commands/preservation-post/attempt-1",
+    "commands/preservation-pre/attempt-1",
+    "commands/regression/attempt-1",
+    "commands/transport-boundary/attempt-1",
+    "commands/types/attempt-1",
+    "commands/unicode-predecessor/attempt-1",
+    "commands/verifier-controls/attempt-1",
+    "commands/write-guard/attempt-1"
+  ]
+}

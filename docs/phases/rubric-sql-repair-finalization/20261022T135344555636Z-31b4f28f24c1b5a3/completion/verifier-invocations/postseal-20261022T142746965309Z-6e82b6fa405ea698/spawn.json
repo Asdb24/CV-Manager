@@ -1,0 +1,14 @@
+{
+  "at": "2026-10-22T14:27:47.015800+00:00",
+  "identity": {
+    "created": "134371528669742276",
+    "pid": 7136,
+    "running": true
+  },
+  "ownership": "windows-job",
+  "phase": "postseal",
+  "release": "after-ownership-before-command",
+  "run": "docs/verification-runs/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3",
+  "schema": "cv-owned-verifier-spawn/v1",
+  "source_digest": "866174b7eac714337d48850cff3f8c7adb3234f7324fb8edaf9574eccc0788bc"
+}

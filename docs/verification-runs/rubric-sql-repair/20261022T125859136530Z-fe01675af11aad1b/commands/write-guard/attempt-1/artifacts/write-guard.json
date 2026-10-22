@@ -1,0 +1,6 @@
+{
+  "exceptions": 11,
+  "guard": "PASS",
+  "scope": "Current Python/Node tooling and tests; exact calls plus source/helper fingerprints, manual call-path review required. No OS-wide write interception.",
+  "syntax_call_sites": 11
+}

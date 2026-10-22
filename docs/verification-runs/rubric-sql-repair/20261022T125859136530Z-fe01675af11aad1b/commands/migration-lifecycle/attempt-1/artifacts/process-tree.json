@@ -1,0 +1,4990 @@
+{
+  "auxiliary_actions": [],
+  "cleanup": "owned tree only; kill-on-close retained; no breakaway",
+  "limit_seconds": 600,
+  "observation_limit": "Samples; processes that exit between samples may be absent. Kernel active count governs completion.",
+  "observations": [
+    {
+      "at": "2026-10-22T13:08:47.025738+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "released",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:47.034374+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:47.143409+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:51.085914+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": null,
+          "in_owned_job": null,
+          "membership": "kernel-owned-job-list",
+          "pid": 10912
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:51.195301+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:53.850988+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481338268113",
+            "pid": 8832,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 8832
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481338344141",
+            "pid": 26612,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8832,
+          "pid": 26612
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:54.291923+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481338268113",
+            "pid": 8832,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 8832
+        },
+        {
+          "identity": {
+            "created": "134371481342243890",
+            "pid": 3492,
+            "running": true
+          },
+          "image": "pg_ctl.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_ctl.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26612,
+          "pid": 3492
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481338344141",
+            "pid": 26612,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8832,
+          "pid": 26612
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:54.403599+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481338268113",
+            "pid": 8832,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 8832
+        },
+        {
+          "identity": {
+            "created": "134371481342243890",
+            "pid": 3492,
+            "running": false
+          },
+          "image_path": null,
+          "image_query_error": 31,
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "pid": 3492
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481338344141",
+            "pid": 26612,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8832,
+          "pid": 26612
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:54.514020+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": null,
+          "in_owned_job": null,
+          "membership": "kernel-owned-job-list",
+          "pid": 8832
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": null,
+          "in_owned_job": null,
+          "membership": "kernel-owned-job-list",
+          "pid": 26612
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:54.624160+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:55.177915+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:55.399374+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481352878335",
+            "pid": 25940,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 25940
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:55.842138+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481358270991",
+            "pid": 6724,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 6724
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:56.175354+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481361391167",
+            "pid": 19616,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 19616
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:56.731067+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481366797650",
+            "pid": 28424,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 28424
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:57.064969+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481369595072",
+            "pid": 6116,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 6116
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:57.287423+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:57.398129+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481373510892",
+            "pid": 27972,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27972
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:57.508739+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481374461905",
+            "pid": 24548,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24548
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:57.841127+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481378108956",
+            "pid": 11520,
+            "running": false
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 11520
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:57.952994+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481379083198",
+            "pid": 7676,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 7676
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:58.063247+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481351165742",
+            "pid": 1868,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 1868
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:58.173528+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481345359677",
+            "pid": 23844,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 23844
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481345443011",
+            "pid": 25080,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23844,
+          "pid": 25080
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:58.283771+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481382729595",
+            "pid": 22284,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 22284
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:58.394053+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481342276770",
+            "pid": 16748,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 16748
+        },
+        {
+          "identity": {
+            "created": "134371481342766588",
+            "pid": 15280,
+            "running": true
+          },
+          "image": "cmd.exe",
+          "image_path": "C:\\Windows\\System32\\cmd.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3492,
+          "pid": 15280
+        },
+        {
+          "identity": {
+            "created": "134371481342911857",
+            "pid": 20744,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15280,
+          "pid": 20744
+        },
+        {
+          "identity": {
+            "created": "134371481343537581",
+            "pid": 24172,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24172
+        },
+        {
+          "identity": {
+            "created": "134371481343574143",
+            "pid": 3012,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 3012
+        },
+        {
+          "identity": {
+            "created": "134371481343607335",
+            "pid": 24780,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 24780
+        },
+        {
+          "identity": {
+            "created": "134371481343643225",
+            "pid": 23144,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 23144
+        },
+        {
+          "identity": {
+            "created": "134371481343682880",
+            "pid": 27992,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 27992
+        },
+        {
+          "identity": {
+            "created": "134371481343943881",
+            "pid": 9468,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 9468
+        },
+        {
+          "identity": {
+            "created": "134371481343988219",
+            "pid": 8352,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 8352
+        },
+        {
+          "identity": {
+            "created": "134371481344027820",
+            "pid": 22068,
+            "running": true
+          },
+          "image": "postgres.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\postgres.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20744,
+          "pid": 22068
+        },
+        {
+          "identity": {
+            "created": "134371481382729595",
+            "pid": 22284,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 22284
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481382814825",
+            "pid": 12072,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 22284,
+          "pid": 12072
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:58.726381+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481382729595",
+            "pid": 22284,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13016,
+          "pid": 22284
+        },
+        {
+          "identity": {
+            "created": "134371481386619347",
+            "pid": 1812,
+            "running": true
+          },
+          "image": "pg_ctl.exe",
+          "image_path": "C:\\Program Files\\PostgreSQL\\18\\bin\\pg_ctl.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 12072,
+          "pid": 1812
+        },
+        {
+          "identity": {
+            "created": "134371481386650698",
+            "pid": 23908,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 1812,
+          "pid": 23908
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        },
+        {
+          "identity": {
+            "created": "134371481382814825",
+            "pid": 12072,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 22284,
+          "pid": 12072
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:08:58.836136+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134371481269721675",
+            "pid": 28568,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8096,
+          "pid": 28568
+        },
+        {
+          "identity": {
+            "created": "134371481270716255",
+            "pid": 26936,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23244,
+          "pid": 26936
+        },
+        {
+          "identity": {
+            "created": "134371481270208873",
+            "pid": 23244,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 28568,
+          "pid": 23244
+        },
+        {
+          "identity": {
+            "created": "134371481270798905",
+            "pid": 13016,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 26936,
+          "pid": 13016
+        }
+      ],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-10-22T13:09:03.371251+00:00",
+      "members": [],
+      "namespace": "commands/migration-lifecycle/attempt-1/artifacts/",
+      "phase": "owned-tree-finished",
+      "root_exit_code": 0
+    }
+  ],
+  "ownership": "windows-job",
+  "root_exit_code": 0,
+  "root_identity": {
+    "created": "134371481269721675",
+    "pid": 28568,
+    "running": true
+  },
+  "schema": "cv-owned-process-observations/v1",
+  "status": "completed",
+  "whole_tree_exited": true
+}

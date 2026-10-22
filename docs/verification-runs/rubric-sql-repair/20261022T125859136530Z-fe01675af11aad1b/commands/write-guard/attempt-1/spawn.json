@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-22T13:11:32.637412+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/write-guard/attempt-1/artifacts/",
+  "pid": 23300,
+  "root_identity": {
+    "created": "134371482926012471",
+    "pid": 23300,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

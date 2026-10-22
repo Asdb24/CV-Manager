@@ -1,0 +1,2085 @@
+{
+  "mode": "Exact original verifier code with isolated strict process-identity provider; original module unchanged",
+  "observations": [
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371476367688252",
+        "pid": 23908,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371476289916120",
+        "pid": 24132,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371476359500785",
+        "pid": 28764,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371476289916120",
+        "pid": 24132,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371476289916120",
+        "pid": 24132,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371476289916120",
+        "pid": 24132,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481759479836",
+        "pid": 7884,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481752853773",
+        "pid": 1832,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481686052452",
+        "pid": 26896,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481686052452",
+        "pid": 26896,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481759479836",
+        "pid": 7884,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481686052452",
+        "pid": 26896,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481686052452",
+        "pid": 26896,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371482713854339",
+        "pid": 8732,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481563105824",
+        "pid": 12416,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481555229699",
+        "pid": 22264,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481488920768",
+        "pid": 4068,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481563105824",
+        "pid": 12416,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481488920768",
+        "pid": 4068,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481488920768",
+        "pid": 4068,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481488920768",
+        "pid": 4068,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480808725312",
+        "pid": 3204,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480808725312",
+        "pid": 3204,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480808725312",
+        "pid": 3204,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480808725312",
+        "pid": 3204,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480875799818",
+        "pid": 22288,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371480883544899",
+        "pid": 23648,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481270798905",
+        "pid": 13016,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481345443011",
+        "pid": 25080,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481270798905",
+        "pid": 13016,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481270798905",
+        "pid": 13016,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481345443011",
+        "pid": 25080,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481270798905",
+        "pid": 13016,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371481338344141",
+        "pid": 26612,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475610122890",
+        "pid": 27768,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475677873540",
+        "pid": 8520,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475610122890",
+        "pid": 27768,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475688217135",
+        "pid": 26868,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475610122890",
+        "pid": 27768,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475610122890",
+        "pid": 27768,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371482996593986",
+        "pid": 23068,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475503654270",
+        "pid": 12184,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477222841843",
+        "pid": 23072,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477155297131",
+        "pid": 11296,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477155297131",
+        "pid": 11296,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477155297131",
+        "pid": 11296,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477155297131",
+        "pid": 11296,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371477229518709",
+        "pid": 3600,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475958549946",
+        "pid": 6136,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475958549946",
+        "pid": 6136,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371476029492191",
+        "pid": 27840,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475958549946",
+        "pid": 6136,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371476036199871",
+        "pid": 25228,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371475958549946",
+        "pid": 6136,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371482846191326",
+        "pid": 4684,
+        "running": true
+      },
+      "resolution": "original native reader"
+    },
+    {
+      "current": null,
+      "old_publisher_absent": true,
+      "original": {
+        "created": "134371482927120819",
+        "pid": 22040,
+        "running": true
+      },
+      "resolution": "original native reader"
+    }
+  ]
+}

@@ -1,0 +1,219 @@
+{
+  "collection": [
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[valid]",
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[null_key]",
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_empty]",
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_kind_null]",
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_level_missing]",
+    "tests/auth/test_rubric_sql_migration.py::test_empty_database_can_downgrade_then_upgrade_under_existing_policy",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[valid_text_predecessor]",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_control]",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_format]",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_control]",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_format]"
+  ],
+  "collection_id": "6042ac9e21d5dd68c11b6acaa692e90e8478e3e5a0a910f8baa3de66cbd1b3f4",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[valid]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[valid]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[valid]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[null_key]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[null_key]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[null_key]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_empty]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_empty]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_empty]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_kind_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_kind_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_kind_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_level_missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_level_missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_level_missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_empty_database_can_downgrade_then_upgrade_under_existing_policy",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_empty_database_can_downgrade_then_upgrade_under_existing_policy",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_empty_database_can_downgrade_then_upgrade_under_existing_policy",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[valid_text_predecessor]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[valid_text_predecessor]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[valid_text_predecessor]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

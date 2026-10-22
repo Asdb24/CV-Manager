@@ -1,0 +1,58 @@
+{
+  "changes": [
+    {
+      "after": "24e12d5dab7f3ae2d1e0b58300b21d0c11f132aa507ab3b0761a2bc132d44c51",
+      "before": "3b6baa5fe116b6bb4fd9eb723212fe96eda4343d17a081dccb16a2f7a8ef4f08",
+      "path": "packages/foundation/src/cv_foundation/database.py"
+    },
+    {
+      "after": "28224531ffd63ee02f14208fd81e653f9f2b0d227c31277ad3940167239de273",
+      "before": "b705855b6d8657d55cf304c2e9ef862d21e80c68b0aecd49a9f14d6df1ca5ae2",
+      "path": "packages/foundation/src/cv_foundation/migration_ledger.py"
+    },
+    {
+      "after": "97840a61fde6183c04c686510a3b30da22841c8be15c78e9b677be7316351271",
+      "before": "11d60336fac402f81bd11c8c0bb0022e0e13522af5df457143f1176a7200241e",
+      "path": "scripts/database_migration_check.py"
+    },
+    {
+      "after": "d2c87dbddb2d8618f12702c49caef71b2e548d7c6a3d5dd9ac31ed16739125d9",
+      "before": "86b75807fcdece4d23f85462d29d58b774d8fcc8ee7ceea6e4527cec17c48287",
+      "path": "scripts/migration_check.py"
+    },
+    {
+      "after": "03062b0ccc7504c9aaa167e96d53433261da24277ea0737dd8559885de6e9968",
+      "before": "3c8beaf8c6c93eb928de994b2378615112282a10bee7798489f62dadbfd1116b",
+      "path": "tests/auth/conftest.py"
+    }
+  ],
+  "closed_records": [
+    {
+      "files_read_back": 497,
+      "interpretation": "closed-record applicability; not current-source runtime acceptance",
+      "manifest_sha256": "6700d81ba6a3d23738159a41dabcec498935030e356b6e5d817bc630cfcd8186",
+      "original_source": "7672d9f5755d235867436c708f963155e213108f7df3d2c0207fcb7cf1e9b1b2",
+      "reviewer_ids": [
+        "01a15e0e-8971-7a93-8084-7daeb6512969"
+      ],
+      "run": "docs/verification-runs/phase-10/20261021T141710194625Z-7b2714d47e497640",
+      "seal_sha256": "a787ad7cda71d7d71e2985be61e8e92dc7aef7933f5ffc20b610d75971c4b235"
+    },
+    {
+      "files_read_back": 43,
+      "interpretation": "closed-record applicability; not current-source runtime acceptance",
+      "manifest_sha256": "c3f85e42c8a1e00d93fdc2c8d7368535a6d5344c7cc3fbbe821497c902b9e3c0",
+      "original_source": "7672d9f5755d235867436c708f963155e213108f7df3d2c0207fcb7cf1e9b1b2",
+      "reviewer_ids": [
+        "01a15f0f-f994-7f22-aa6a-c3eeada090f9"
+      ],
+      "run": "docs/verification-runs/phase10-audit-report/20261021T171618057730Z-3e8b761737ad2b4b",
+      "seal_sha256": "e48b85eb58494992f04cd531c5668dffd993d6635299edd589aaf63eff122802"
+    }
+  ],
+  "entry_sha256": "1de9d165f8b13b5bd537c9c373b8f7388d95ada33a5c6e33da14846a64b06768",
+  "files": 8504,
+  "head": "06cb8b05c4936f72d30edb0637c551c44149686a",
+  "original_lost_bytes_restored": false,
+  "raw_index_sha256": "018aea216594540dd74cf18dfebb75799cb53ec23bcec01dda83654270213d86"
+}

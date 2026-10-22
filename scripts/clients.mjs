@@ -1,3 +1,4 @@
+import { evidenceJson, requireEvidenceContext } from "./evidence.mjs";
 import { spawnSync } from "node:child_process";
 import { readFile, writeFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
@@ -5,6 +6,7 @@ import openapiTS, { astToString } from "openapi-typescript";
 import { python, root } from "./config.mjs";
 
 const action = process.argv[2];
+if (action === "check") requireEvidenceContext();
 if (!["generate", "check"].includes(action))
   throw new Error("GENERATION_ACTION_REQUIRED");
 const artifactArgument = process.argv.indexOf("--artifact-root");
@@ -23,7 +25,8 @@ try {
   const result = spawnSync(
     python,
     [
-      "scripts/export_schema.py",
+      "-m",
+      "scripts.export_schema",
       "--config",
       "infra/config/test.json",
       "--profile",
@@ -107,18 +110,15 @@ try {
         (p) => p.startsWith("/staff") || p.startsWith("/ai"),
       ) ||
       JSON.stringify(publicSchema.components).match(
-        /AdvisoryAttachment|StaffCapabilities|ApprovedInputManifest|database_secret_env/,
+        /AdvisoryAttachment|StaffCapabilities|ApprovedInputManifest|CompanyRecord|CompanyCreate|CompanyUpdate|CompanyPage|CompanyPurpose|CompanyOwner|database_secret_env/,
       )
     )
       throw new Error("PUBLIC_SCHEMA_PRIVATE_LEAK");
-    await writeFile(
-      path.join(scratchRoot, "client-check-results.json"),
-      JSON.stringify(
-        { drift: [], scratchRegeneration: "PASS", negative },
-        null,
-        2,
-      ) + "\n",
-    );
+    evidenceJson("client-check-results.json", {
+      drift: [],
+      scratchRegeneration: "PASS",
+      negative,
+    });
   }
   console.log(
     action === "generate"

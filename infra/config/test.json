@@ -50,7 +50,27 @@
     "temp_expiry_seconds": 900,
     "temp_capacity_bytes": 268435456,
     "public_page_size": 20,
-    "public_submission_quota": 10
+    "public_submission_quota": 10,
+    "company_name_characters": 200,
+    "company_location_characters": 300,
+    "company_email_characters": 254,
+    "company_phone_characters": 64,
+    "company_page_size": 20,
+    "company_max_page_size": 200,
+    "company_search_characters": 120,
+    "company_duplicate_limit": 5,
+    "position_title_characters": 200,
+    "jd_content_characters": 20000,
+    "jd_source_characters": 500,
+    "position_page_size": 20,
+    "position_max_page_size": 200,
+    "position_search_characters": 120,
+    "validation_error_limit": 16,
+    "rubric_criteria_limit": 20,
+    "rubric_source_limit": 32,
+    "rubric_interval_limit": 12,
+    "rubric_text_characters": 4000,
+    "rubric_decimal_characters": 64
   },
   "dependencies": {
     "database_secret_env": null,
@@ -70,5 +90,10 @@
     "retention_policy_version": "synthetic-task-only-v1",
     "erasure_policy_version": "synthetic-erasure-v1"
   },
-  "profile": "test"
+  "profile": "test",
+  "company_ui": {
+    "policy_version": "synthetic-company-ui-v1",
+    "owner_role": "workspace-admin",
+    "session_recheck_ms": 1000
+  }
 }

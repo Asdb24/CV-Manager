@@ -1,0 +1,7 @@
+{
+  "attempt": 1,
+  "command": "migration-install",
+  "namespace": "commands/migration-install/attempt-1/artifacts/",
+  "registered_at": "2026-10-22T13:08:00.755640+00:00",
+  "role": "child"
+}

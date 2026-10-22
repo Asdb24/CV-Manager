@@ -1,0 +1,23 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "scripts.verification.verify",
+    "--root",
+    "<project>/.",
+    "--run",
+    "docs/verification-runs/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3",
+    "--settings",
+    "<project>/.local/phase09-input-validation-repair/20261018T073123283766Z-0eeda5734f3114de/baseline-settings.json",
+    "--checkpoint"
+  ],
+  "cwd": ".",
+  "phase": "main-checks",
+  "run": "docs/verification-runs/rubric-sql-repair/20261022T135344555636Z-31b4f28f24c1b5a3",
+  "schema": "cv-actual-verifier-invocation/v1",
+  "source_digest": "866174b7eac714337d48850cff3f8c7adb3234f7324fb8edaf9574eccc0788bc",
+  "started_at": "2026-10-22T14:17:00.781181+00:00",
+  "streams": "actual captured byte streams; no reconstructed output",
+  "timeout_seconds": 600
+}

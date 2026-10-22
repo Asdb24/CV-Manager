@@ -1,0 +1,145 @@
+{
+  "acceptance": [
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "P10-AUD-001"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "P10-AUD-002"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "P10-AUD-003"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "P10-AUD-004"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "SAME_SOURCE_EXECUTION_ADMISSION"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "HISTORY_AND_AUTHORITY"
+    },
+    {
+      "commands": [
+        "admit-main"
+      ],
+      "id": "EXACT_REVIEW_AND_TOOLING_BINDING"
+    }
+  ],
+  "application_config": "infra/config/test.json",
+  "application_profile": "test",
+  "baseline_settings": ".local/phase09-input-validation-repair/20261018T073123283766Z-0eeda5734f3114de/baseline-settings.json",
+  "commands": [
+    {
+      "argv": [
+        "{python}",
+        "-B",
+        ".local/rubric_sql_finalize_check.py"
+      ],
+      "cwd": ".",
+      "id": "admit-main",
+      "kind": "check",
+      "required_artifacts": [
+        "retained-main-admission.json",
+        "admission-negative-controls.json",
+        "finalization-tooling/rubric_sql_finalize_common.py.txt",
+        "finalization-tooling/rubric_sql_finalize_check.py.txt",
+        "finalization-tooling/rubric_sql_finalize_verify.py.txt",
+        "finalization-tooling/rubric_sql_finalize_owner.py.txt",
+        "retained-process-observations.json",
+        "finalization-tooling/rubric_sql_finalize_pid.py.txt",
+        "pid-adapter-controls.json",
+        "original-verifier-sources/verify.py",
+        "original-verifier-sources/processes.py"
+      ]
+    }
+  ],
+  "independent_verifier": {
+    "argv": [
+      "{python}",
+      "-B",
+      ".local/rubric_sql_finalize_verify.py",
+      "--run",
+      "{run}"
+    ]
+  },
+  "mode": "read-only-finalization-of-retained-actual-main",
+  "original_response": ".local/rubric-sql-final-review/review-response-1.md",
+  "original_response_sha256": "e6f28c30e9c0388ac56796dc45c4e16c23e9358e1b5a89a8513504df5881c957",
+  "original_review": ".local/rubric-sql-final-review/review-closure-main.json",
+  "original_review_sha256": "cb0463229e4642f3605b7fbb00d04c1adaba9fb8af088e7b02bc3954399efc17",
+  "original_verifier_sources": {
+    "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+    "scripts/verification/verify.py": "d7f028431f341a55b09a4650649792f49b9627d7ab456d1be17b07ea81533df2"
+  },
+  "preserved_inputs": [
+    {
+      "path": ".local/rubric-sql-finalization/20261022T135344555636Z-31b4f28f24c1b5a3/entry.json",
+      "sha256": "8d99148a77fbe1e15465be8e648a829e56343aa2cd24bad192010a39c257628d"
+    },
+    {
+      "path": ".local/rubric-sql-final-review/main-self-review-20261022T125859136530Z-fe01675af11aad1b.json",
+      "sha256": "01109fd3d878b3eec86ae3c58113d045c14883f480a5630056b726be80bf377c"
+    },
+    {
+      "path": ".local/rubric-sql-final-review/review-response-2.md",
+      "sha256": "010d9fb0571152b5f1dd47b0e1e0a2914817583a376129e049a5055ef3a4b202"
+    },
+    {
+      "path": ".local/rubric-sql-final-review/review-tool-result-1.json",
+      "sha256": "b03dc2588e6a54c664e96415667cadbea2f15034209fc280bdbc8a8d6d243ccc"
+    }
+  ],
+  "private_codes": [
+    {
+      "path": ".local/rubric_sql_finalize_common.py",
+      "published": "finalization-tooling/rubric_sql_finalize_common.py.txt",
+      "sha256": "7792548390c2663895df9f073f4b37d769d6a74ae3e7ad47c14dbfac45a2c765"
+    },
+    {
+      "path": ".local/rubric_sql_finalize_check.py",
+      "published": "finalization-tooling/rubric_sql_finalize_check.py.txt",
+      "sha256": "a1bc4df2684a86abfe2197038ad436b03a91d97c1693259c109a0054717b205c"
+    },
+    {
+      "path": ".local/rubric_sql_finalize_verify.py",
+      "published": "finalization-tooling/rubric_sql_finalize_verify.py.txt",
+      "sha256": "a1b97d6bbb2aea27eb8d90406755d00a0f83b45051657cae8528ff75b582210f"
+    },
+    {
+      "path": ".local/rubric_sql_finalize_owner.py",
+      "published": "finalization-tooling/rubric_sql_finalize_owner.py.txt",
+      "sha256": "504ac4295fbc3d29d14087647079803ae611a20228d6c8c52662bc07963b99dd"
+    },
+    {
+      "path": ".local/rubric_sql_finalize_pid.py",
+      "published": "finalization-tooling/rubric_sql_finalize_pid.py.txt",
+      "sha256": "0c025ba36e178c34733accfd2fbd523d61a8ba4f07c30b99b02be62261e95189"
+    }
+  ],
+  "product_source_digest": "866174b7eac714337d48850cff3f8c7adb3234f7324fb8edaf9574eccc0788bc",
+  "retained_inventory_sha256": "7cb8566faf7dd38db4b81cab1c73c1fd0757c68272e9d901e0bbd3a614a8c623",
+  "retained_main": "docs/verification-runs/rubric-sql-repair/20261022T125859136530Z-fe01675af11aad1b",
+  "review_required": true,
+  "reviewer_id": "01a163be-20e0-7803-b490-9413b0b79aa0",
+  "run_id": "20261022T135344555636Z-31b4f28f24c1b5a3",
+  "schema": "cv-acceptance/v1",
+  "test_accounting": "Zero product tests execute in this run; completed originals retain their main run/command/framework/test identities and are recomputed from raw reports."
+}
