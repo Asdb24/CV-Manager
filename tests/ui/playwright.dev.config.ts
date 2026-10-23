@@ -1,7 +1,6 @@
+import { evidenceScratch } from "../../scripts/evidence.mjs";
 import { defineConfig } from "@playwright/test";
 import base from "./playwright.config";
-import { root } from "../../scripts/config.mjs";
-import path from "node:path";
 
 if (!Array.isArray(base.webServer))
   throw new Error("REQUIRED_UI_SERVICES_MISSING");
@@ -14,7 +13,7 @@ export default defineConfig({
   projects: [{ name: "development" }],
   reporter: [
     ["list"],
-    ["json", { outputFile: path.join(root, ".local/ui-dev-results.json") }],
+    ["json", { outputFile: evidenceScratch("ui-dev-results.json") }],
   ],
   webServer: base.webServer.map((service, index) =>
     index === 2

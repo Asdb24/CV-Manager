@@ -9,6 +9,9 @@ from pathlib import Path
 
 from cv_foundation.settings import Component, InfrastructureSettings, Profile, load_settings
 
+from scripts.verification.storage import Child
+
+evidence_child = Child.from_environment()
 root = Path(__file__).resolve().parent.parent
 fixtures = json.loads((root / "infra/config/compose.json").read_text(encoding="utf-8"))
 settings = load_settings(root / "infra/config/test.json", Profile.TEST, Component.API)
@@ -43,9 +46,7 @@ for profile in ["development", "test"]:
                 "expected_exit_code": expected,
             }
         )
-(root / ".local").mkdir(exist_ok=True)
-(root / ".local/compose-check-results.json").write_text(
-    json.dumps({"checks": results, "database_runtime": "UNVERIFIED owner 03"}, indent=2) + "\n",
-    encoding="utf-8",
+evidence_child.json(
+    "compose-check-results.json", {"checks": results, "database_runtime": "UNVERIFIED owner 03"}
 )
 print("COMPOSE_VALID_CONFIG_AND_MISSING_SECRET_CHECKS: PASS; DATABASE NOT STARTED")

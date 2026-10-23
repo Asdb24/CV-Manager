@@ -103,4 +103,25 @@ def current_migrations(root: Path) -> dict[str, Any]:
         or any(text["files_sha256"].get(n) != h for n, h in strict["files_sha256"].items())
     ):
         raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
-    return dict(text)
+    current = text
+    prior = root / "contracts/migration-state-rubric-sql-text-repair.json"
+    for filename in [
+        "migration-state-project-audit-jd.json",
+        "migration-state-project-audit-rubric.json",
+        "migration-state-project-audit-utf8.json",
+    ]:
+        path = root / "contracts" / filename
+        following = json.loads(path.read_bytes())
+        if (
+            following.get("base_manifest") != prior.relative_to(root).as_posix()
+            or following.get("base_sha256") != hashlib.sha256(prior.read_bytes()).hexdigest()
+            or following.get("owner_phase") != "project-audit-repair"
+            or following.get("state") != "implemented"
+            or following["expected_revisions"][:-1] != current["expected_revisions"]
+            or any(
+                following["files_sha256"].get(n) != h for n, h in current["files_sha256"].items()
+            )
+        ):
+            raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+        current, prior = following, path
+    return dict(current)

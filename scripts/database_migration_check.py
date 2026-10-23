@@ -64,7 +64,7 @@ def main() -> None:
         connect_timeout=settings.connect_timeout_seconds,
         autocommit=True,
     )
-    manifest_path = Path("contracts/migration-state-rubric-sql-text-repair.json")
+    manifest_path = Path("contracts/migration-state-project-audit-utf8.json")
     manifest = current_migrations(evidence_child.root)
     results: dict[str, object] = {
         "observed_at": datetime.now(UTC).isoformat(),

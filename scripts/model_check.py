@@ -13,6 +13,9 @@ from cv_foundation.ai_harness import validate_manifest
 from cv_foundation.settings import Component, Profile, load_settings
 from tokenizers import Tokenizer
 
+from scripts.verification.storage import Child
+
+evidence_child = Child.from_environment()
 root = Path(__file__).resolve().parent.parent
 manifest_path = root / "contracts/model-manifest.json"
 manifest_bytes = manifest_path.read_bytes()
@@ -113,8 +116,5 @@ result = {
     "product_inference": "UNVERIFIED owner 10",
     "working_set_and_100_cv": "UNVERIFIED owner 18",
 }
-(root / ".local").mkdir(exist_ok=True)
-(root / ".local/model-contract-check.json").write_text(
-    json.dumps(result, indent=2) + "\n", encoding="utf-8"
-)
+evidence_child.json("model-contract-check.json", result)
 print("PINNED_MODEL_INTEGRITY_AND_WINDOWS_CPU_COMPATIBILITY: PASS; PRODUCT INFERENCE UNVERIFIED")

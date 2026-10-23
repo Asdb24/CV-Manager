@@ -49,6 +49,11 @@ select = ["E", "F", "I", "UP", "B", "ASYNC", "S"]
 # only that style exception; all bytes and every other lint rule remain checked.
 "apps/api/migrations/versions/0027_rubric_authoring_validation.py" = ["I001"]
 "apps/api/migrations/versions/0028_rubric_reference_binding.py" = ["I001"]
+# These disposable-installed forward revisions are now byte-frozen too. The only
+# defect is one missing import-group blank line; retain the existing exact-file
+# style-waiver mechanism. SQL, byte ledgers and every other lint rule stay checked.
+"apps/api/migrations/versions/0033_jd_reference_date.py" = ["I001"]
+"apps/api/migrations/versions/0034_rubric_text_identity.py" = ["I001"]
 
 [tool.ruff.format]
 # Applied bytes are frozen and checked by the migration hash ledger.

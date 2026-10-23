@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { projection, root } from "./config.mjs";
+import { projection, root, python } from "./config.mjs";
 const args = process.argv.slice(2);
 const config = args[args.indexOf("--config") + 1];
 const profile = args[args.indexOf("--profile") + 1];
@@ -14,16 +14,9 @@ const env = {
   CV_REQUEST_TIMEOUT_MS: String(client.request_timeout_ms),
 };
 const child = spawn(
-  process.execPath,
-  [
-    path.join(root, "node_modules/next/dist/bin/next"),
-    "start",
-    "--hostname",
-    client.web_host,
-    "--port",
-    String(client.web_port),
-  ],
-  { cwd: path.join(root, "apps/web"), env, stdio: "inherit" },
+  python,
+  ["-B", "-m", "scripts.verification.workspaces", "next", "start"],
+  { cwd: root, env, stdio: "inherit" },
 );
 child.on("exit", (code) => {
   process.exitCode = code ?? 1;

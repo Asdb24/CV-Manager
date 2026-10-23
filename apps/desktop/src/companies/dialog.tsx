@@ -4,10 +4,12 @@ export function CompanyDialog({
   title,
   children,
   onClose,
+  pending,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  pending: boolean;
 }) {
   const id = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -25,7 +27,7 @@ export function CompanyDialog({
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!pending) onClose();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;

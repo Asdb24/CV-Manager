@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0032_rubric_text_readability"
+SCHEMA_REVISION = "0035_rubric_utf8_terms"
 
 
 class PersistenceError(RuntimeError):

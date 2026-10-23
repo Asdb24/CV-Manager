@@ -1,7 +1,7 @@
+import { evidenceScratch } from "../../scripts/evidence.mjs";
 import { defineConfig } from "@playwright/test";
 import { projection, root, python } from "../../scripts/config.mjs";
 import { readFileSync } from "node:fs";
-import path from "node:path";
 
 const configFile = process.env["APP_CONFIG_FILE"];
 const profile = process.env["APP_PROFILE"];
@@ -18,7 +18,7 @@ export default defineConfig({
   workers: 1,
   reporter: [
     ["list"],
-    ["json", { outputFile: path.join(root, ".local/ui-results.json") }],
+    ["json", { outputFile: evidenceScratch("ui-results.json") }],
   ],
   use: { browserName: "chromium", headless: true, deviceScaleFactor: 1 },
   webServer: [
@@ -39,7 +39,10 @@ export default defineConfig({
     {
       command: `node scripts/start_web.mjs --config "${configFile}" --profile ${profile}`,
       cwd: root,
-      url: client.web_origin,
+      // The adapter prints this only after an actual HTTP probe, owned-listener
+      // proof and completed immutable ready publication. URL+wait means OR.
+      wait: { stdout: /CV_NEXT_WORKSPACE_READY [0-9TZ-]+[a-f0-9]+/ },
+      stdout: "pipe",
       reuseExistingServer: false,
       timeout: client.request_timeout_ms * 6,
     },

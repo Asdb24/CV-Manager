@@ -1,3 +1,4 @@
+import { evidenceScratch } from "../../scripts/evidence.mjs";
 import { test, expect } from "@playwright/test";
 import { projection } from "../../scripts/config.mjs";
 import path from "node:path";
@@ -134,7 +135,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         expect(errors).toEqual([]);
         await page.screenshot({
           path: path.join(
-            ".local/screenshots",
+            evidenceScratch("screenshots"),
             `${kind}-${String(width)}x${String(height)}-${colorScheme}.png`,
           ),
           fullPage: true,
@@ -174,13 +175,11 @@ test("desktop discard an old reply after changing selection", async ({
     intercepted = resolve;
   });
   await page.route(`${client.api_origin}/live`, async (route) => {
+    const response = await route.fetch();
+    const body = await response.body();
     intercepted?.();
     await gate;
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ component: "api", alive: true }),
-    });
+    await route.fulfill({ response, body });
   });
   await page.getByRole("button", { name: "Kiểm tra kết nối" }).click();
   await started;

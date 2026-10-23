@@ -1,17 +1,53 @@
-# Hồ sơ tuyển dụng
+# CV Manager
 
-Nền tảng quản lý CV của một đơn vị tuyển dụng: khung Windows Tauri, website công khai Next.js, API/worker và cấu hình có kiểm tra. Phases 01–05 đã PASS trong phạm vi đã kiểm chứng. Roadmap 45 phase và quality CI trên GitHub đã có bằng chứng; Phase 06 là bước tiếp theo khi có prompt riêng. Giao diện hiện chưa hỗ trợ đăng nhập, hồ sơ, điểm đánh giá hoặc nộp CV. Các chức năng này được thực hiện ở đúng phase sở hữu.
+Ứng dụng Windows quản lý CV cho một đơn vị tuyển dụng, dùng Tauri/React, FastAPI và PostgreSQL.
+Môi trường hiện tại dành cho phát triển và dữ liệu tổng hợp; chưa phải bộ cài phát hành.
 
-Đọc [trạng thái hiện tại](docs/STATUS.md), [kiến trúc](docs/architecture/ARCHITECTURE.md), [cấu hình](docs/architecture/CONFIGURATION.md), [luồng dữ liệu](docs/architecture/DATA_FLOW.md) và [cách tái lập kiểm tra](docs/architecture/REPRODUCIBILITY.md), [roadmap 45 phase](docs/architecture/PHASE_ROADMAP.md) và [quality CI](docs/ci/QUALITY_WORKFLOW.md). Đây là môi trường phát triển dùng dữ liệu tổng hợp; chưa phải bộ cài phát hành.
+## Trạng thái hiện hành,23/10/2026
 
-Các lệnh chuẩn gồm `npm run install:frozen`, `npm run client:check` và `npm run test`. Bản dựng bắt buộc chọn tệp cấu hình và profile rõ ràng. Xem tài liệu tái lập trước khi chạy.
+- Phase10 (mốc đã ghi nhận trước lượt sửa này): PASS trong phạm vi authoring và desktop đã ghi nhận.
+- [Sửa SQL22/10](docs/phases/RUBRIC_SQL_REPAIR_STATUS.md): PASS trong phạm vi riêng; bằng chứng cũ được giữ nguyên.
+- [Sửa sáu phát hiện audit23/10](docs/phases/PROJECT_AUDIT_REPAIR_STATUS.md): xem con trỏ này để biết kết quả hiện tại.
+- Company, position, JD và rubric authoring đã có luồng staff. Điểm vẫn null; AI qualification vẫn STOP.
+- Phase11 chỉ được chạy khi có prompt đầy đủ riêng và các điều kiện tiền nhiệm thực sự đạt.
 
-Kiểm tra database synthetic Phase 03 trên môi trường phát triển đã có PostgreSQL 18.6 và dependencies đã khóa:
+Đọc [yêu cầu lượt sửa](docs/verification/project-audit-repair/REQUIREMENTS.md),
+[quy tắc bằng chứng](docs/verification/EVIDENCE_INTEGRITY.md),
+[roadmap](docs/architecture/PHASE_ROADMAP.md) và [ledger](docs/product/ACCEPTANCE_LEDGER.md).
+Các PASS lịch sử không xác nhận release, public intake hay model inference.
+
+## Kiểm chứng trên máy phát triển
+
+Dùng đúng toolchain/dependency đã khóa. Mọi tác vụ ghi kết quả kiểm tra cần context do
+coordinator cấp; không chạy riêng test/client-check rồi coi đó là checkpoint hoàn chỉnh.
+Các wrapper checkpoint cũ đã retire. Lệnh hỗ trợ hiện tại là `scripts/evidence.mjs`,
+với owner, settings, profile, requirements và report được chọn rõ ràng.
+
+Ví dụ cho một lượt `project-audit-repair` đã được cấp quyền, từ Git root:
 
 ```powershell
-node scripts/tasks.mjs database:check --config infra/config/database-test.json
-npm run migration:check -- --config infra/config/database-test.json
-npm run verify:checkpoint -- --database-config infra/config/database-test.json
+$settings = Read-Host 'Đường dẫn settings của baseline riêng đã được phê duyệt cho lượt này'
+$env:APP_CONFIG_FILE = (Resolve-Path 'infra/config/test.json').Path
+$env:APP_PROFILE = 'test'
+node scripts/evidence.mjs baseline-check --root . --settings $settings
+node scripts/evidence.mjs checkpoint --root . --settings $settings --owner project-audit-repair --evidence-root docs/verification-runs --profile test --requirements infra/verification/project-audit-repair.json --report docs/verification/project-audit-repair/REPORT_TEMPLATE.md --await-review
 ```
 
-Lệnh database chỉ quản lý cluster có dấu sở hữu của dự án trong `.local/phase03`; thông tin kết nối, giới hạn và khối lượng dữ liệu nằm trong cấu hình được kiểm tra kiểu. Không dùng các fixture này cho CV thật. Đọc [thiết kế database](docs/database/DATABASE_DESIGN.md) và [bằng chứng Phase 03](docs/phases/PHASE_03_VERIFICATION.md). Các lệnh trên dành cho lập trình viên; chưa phải quy trình cài đặt người dùng cuối.
+Ví dụ này chỉ dành cho worktree/lượt gốc có đúng entry và HEAD đã ghim trong
+`project-audit-repair-inputs.json`; đây không phải lệnh chạy lại từ một clone mới.
+Sau commit hoặc checkout khác, chỉ chọn settings mới là chưa đủ. Cần một lượt replay
+được cấp quyền với bộ entry/inputs/requirements riêng và các đầu vào lịch sử bắt buộc.
+Giữ nguyên dữ liệu của lượt đã đóng; không đưa `.local` lên Git.
+
+Dừng khi baseline-check lỗi. Baseline được gắn với byte lịch sử và trạng thái Git của
+một lượt cụ thể; commit hợp lệ làm Git identity đổi nhưng không tự chứng minh byte cũ hỏng.
+Giữ baseline cũ và ghi rõ chuyển đổi. Chỉ tạo snapshot mới ở vị trí ngoài worktree khi
+owner/lượt mới được cấp quyền, bằng `baseline-create` với settings mới và `--external-root`
+đã được duyệt. Không thay settings cũ hoặc tự refresh sau mismatch. Con trỏ lượt sửa dẫn
+đến report chứa identity/settings/receipts thực tế; không dùng baseline mặc định cũ làm
+mốc hiện hành. `--await-review` yêu cầu main checks/self-review rồi đúng một reviewer;
+không hoàn tất review bằng cách tự điền nhãn PASS.
+
+Database synthetic chỉ được quản lý qua selector được kiểm tra kiểu và cluster có dấu sở hữu.
+Không dùng CV thật, database của người dùng hoặc model download để chạy kiểm chứng này.
+Các lệnh dành cho developer; quy trình Windows zero-setup thuộc phase phát hành riêng.

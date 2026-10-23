@@ -10,7 +10,6 @@ import {
   type CompanyPurpose,
   type CompanyOwner,
   type CompanyFailure,
-  type CompanyCreate,
   type CompanyCommand,
 } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
@@ -18,16 +17,12 @@ import type { DesktopAccess } from "./access";
 import { CompanyDialog } from "./dialog";
 import { CompanyForm, draftOf, type CompanyDraft } from "./form";
 import { PositionWorkspace } from "../positions/workspace";
+import {
+  companyCommands,
+  type PendingCompanyCommand as Pending,
+} from "./commands";
 
 type Editor = { kind: "create" | "edit" | "archive"; base: Company | null };
-type Pending = {
-  kind: Editor["kind"];
-  id: string | null;
-  body: CompanyCreate;
-  revision: number | null;
-  key: string;
-};
-
 export function CompanyWorkspace({
   session,
   access,
@@ -74,6 +69,9 @@ export function CompanyWorkspace({
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const command = useRef<Pending | null>(null);
+  const remembered = companyCommands(session);
+  const currentPurpose = useRef(purpose);
+  currentPurpose.current = purpose;
   const submitting = useRef(false);
   const activeMutation = useRef<string | null>(null);
   const alive = useRef(true);
@@ -248,6 +246,7 @@ export function CompanyWorkspace({
   }, [purpose, blocked, selectedId, query, access, session, repository, scope]);
 
   function closeEditor() {
+    if (submitting.current || pending) return;
     mutations.clear();
     command.current = null;
     submitting.current = false;
@@ -260,6 +259,17 @@ export function CompanyWorkspace({
     header.current?.focus();
   }
   function open(kind: Editor["kind"]) {
+    const previous = remembered.get(purpose);
+    if (previous && session.isCurrent(previous.ticket)) {
+      command.current = previous;
+      setDraft(previous.draft);
+      setEditor({ kind: previous.kind, base: previous.base });
+      setFormError(null);
+      setConflict(null);
+      setUncertain(!previous.active);
+      void submit(false, previous);
+      return;
+    }
     command.current = null;
     setFormError(null);
     setConflict(null);
@@ -268,46 +278,66 @@ export function CompanyWorkspace({
     setDraft(draftOf(kind === "create" ? null : company));
     setEditor({ kind, base: kind === "create" ? null : company });
   }
-  async function submit(reapply = false) {
-    if (!editor || !page || submitting.current || !purpose) return;
-    if (editor.kind !== "archive" && !draft.name.trim()) return;
+  async function submit(reapply = false, recovered?: Pending) {
+    const editing = recovered
+      ? { kind: recovered.kind, base: recovered.base }
+      : editor;
+    if (!editing || !page || submitting.current || !purpose) return;
+    if (!recovered && editing.kind !== "archive" && !draft.name.trim()) return;
     if (conflict && !reapply) return;
-    const choice = reapply && conflict ? { ...editor, base: conflict } : editor;
+    const choice =
+      reapply && conflict ? { ...editing, base: conflict } : editing;
     if (reapply) {
       command.current = null;
       setEditor(choice);
       setConflict(null);
     }
-    const operation = command.current ?? {
-      kind: choice.kind,
-      id: choice.base?.id ?? null,
-      revision: choice.base?.revision ?? null,
-      key: crypto.randomUUID(),
-      body: {
-        purpose_id: purpose,
-        name: draft.name,
-        office_location: draft.office_location.trim()
-          ? draft.office_location
-          : null,
-        contact_email: draft.contact_email.trim() ? draft.contact_email : null,
-        contact_phone: draft.contact_phone.trim() ? draft.contact_phone : null,
-        recruiter_owner_id: draft.recruiter_owner_id || null,
-      },
-    };
+    const operation: Pending = recovered ??
+      command.current ??
+      remembered.get(purpose) ?? {
+        kind: choice.kind,
+        id: choice.base?.id ?? null,
+        revision: choice.base?.revision ?? null,
+        key: crypto.randomUUID(),
+        base: choice.base,
+        draft: structuredClone(draft),
+        ticket: session.ticket(),
+        active: false,
+        completion: null,
+        body: {
+          purpose_id: purpose,
+          name: draft.name,
+          office_location: draft.office_location.trim()
+            ? draft.office_location
+            : null,
+          contact_email: draft.contact_email.trim()
+            ? draft.contact_email
+            : null,
+          contact_phone: draft.contact_phone.trim()
+            ? draft.contact_phone
+            : null,
+          recruiter_owner_id: draft.recruiter_owner_id || null,
+        },
+      };
     command.current = operation;
+    remembered.set(purpose, operation);
     submitting.current = true;
     activeMutation.current = operation.key;
     setPending(true);
     setFormError(null);
-    const ticket = session.ticket();
-    const isCurrent = () => alive.current && session.isCurrent(ticket);
+    const ticket = operation.ticket;
+    const isCurrent = () =>
+      alive.current &&
+      session.isCurrent(ticket) &&
+      currentPurpose.current === operation.body.purpose_id &&
+      command.current === operation;
     try {
-      const result = await mutations.run(
-        companyQueryKey(session, purpose, "mutation", {
-          id: operation.id,
-          kind: operation.kind,
-        }),
-        async (signal) => {
+      if (!operation.completion || (!operation.active && !recovered)) {
+        operation.active = true;
+        // The session transport still bounds time and cancels on logout. Form
+        // disposal must not abort a command whose server outcome may be committed.
+        const signal = new AbortController().signal;
+        operation.completion = (async () => {
           if (operation.kind === "create")
             return repository.create(operation.body, operation.key, signal);
           if (!operation.id || operation.revision === null)
@@ -325,12 +355,25 @@ export function CompanyWorkspace({
             operation.key,
             signal,
           );
-        },
-      );
-      if (!result || !alive.current || !session.isCurrent(ticket)) return;
+        })().then(
+          (value) => {
+            operation.active = false;
+            return { ok: true as const, value };
+          },
+          (error: unknown) => {
+            operation.active = false;
+            return { ok: false as const, error };
+          },
+        );
+      }
+      const outcome = await operation.completion;
+      if (!isCurrent()) return;
+      if (!outcome.ok) throw outcome.error;
+      const result = outcome.value;
+      remembered.delete(purpose);
       confirmed(result, operation.kind);
     } catch (error) {
-      if (!alive.current || !session.isCurrent(ticket)) return;
+      if (!isCurrent()) return;
       const failure = companyFailure(error);
       setFormError(failure.record);
       if (
@@ -338,7 +381,6 @@ export function CompanyWorkspace({
         failure.record.code === "COMPANY_REVISION_CONFLICT" &&
         operation.id
       ) {
-        command.current = null;
         const companyId = operation.id;
         try {
           const current = await mutations.run(
@@ -352,11 +394,23 @@ export function CompanyWorkspace({
         } catch (refreshError) {
           if (isCurrent()) setFormError(companyFailure(refreshError).record);
         }
+        // Keep this command current until its conflict read is applied. The 409
+        // is definitive, so only this exact rejected operation can then be removed.
+        if (command.current === operation) command.current = null;
+        if (remembered.get(purpose) === operation) remembered.delete(purpose);
       } else if (failure.status === 0 || failure.status === 503) {
         setUncertain(true);
-      } else command.current = null;
+      } else {
+        command.current = null;
+        remembered.delete(purpose);
+      }
     } finally {
-      if (alive.current && activeMutation.current === operation.key) {
+      if (
+        alive.current &&
+        session.isCurrent(ticket) &&
+        currentPurpose.current === purpose &&
+        activeMutation.current === operation.key
+      ) {
         activeMutation.current = null;
         submitting.current = false;
         setPending(false);
@@ -465,6 +519,18 @@ export function CompanyWorkspace({
           </Button>
         )}
       </div>
+      {!editor && purpose && remembered.has(purpose) && (
+        <StateNotice kind="info" title="Có thao tác chưa đối soát">
+          Tiếp tục thao tác đã gửi để xác nhận kết quả bằng cùng khóa.
+          <Button
+            onClick={() => {
+              open("create");
+            }}
+          >
+            Tiếp tục thao tác
+          </Button>
+        </StateNotice>
+      )}
       {success && <StateNotice kind="success" title={success} />}
       {suggestions.length > 0 && (
         <StateNotice kind="info" title="Có công ty trùng tên">
@@ -746,6 +812,7 @@ export function CompanyWorkspace({
       )}
       {editor && page && (
         <CompanyDialog
+          pending={pending}
           title={
             editor.kind === "create"
               ? "Thêm công ty"

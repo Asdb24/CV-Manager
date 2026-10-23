@@ -7,6 +7,9 @@ import json
 from ctypes import wintypes
 from pathlib import Path
 
+from scripts.verification.storage import Child
+
+evidence_child = Child.from_environment()
 parser = argparse.ArgumentParser()
 parser.add_argument("--window", type=int, required=True)
 args = parser.parse_args()
@@ -52,6 +55,5 @@ result = {
     ).hexdigest(),
     "method": "Read-only Win32 client rect and DPI, selected HWND from Computer Use",
 }
-file = root / f".local/native-geometry-{int(result['client_logical_pixels'][0])}.json"
-file.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+evidence_child.json("native-geometry.json", result)
 print(json.dumps(result))

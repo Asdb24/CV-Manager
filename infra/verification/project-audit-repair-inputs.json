@@ -1,0 +1,19 @@
+{
+  "schema": "cv-project-audit-repair-inputs/v1",
+  "entry": ".local/project-audit-repair/20261023T025508688446Z-69eb33b614c16bf4/entry.json",
+  "entry_sha256": "b2525a7946c3c21135838dc9af9e300cf4bd9d462c7ab5de8f7e88f6bc31c676",
+  "baseline_settings": ".local/project-audit-repair/20261023T025508688446Z-69eb33b614c16bf4/baseline-settings.json",
+  "owned_changed_paths": [
+    "README.md",
+    "apps/desktop/src/companies/dialog.tsx",
+    "apps/desktop/src/companies/workspace.tsx",
+    "infra/verification/write-exceptions.json",
+    "packages/foundation/src/cv_foundation/database.py",
+    "packages/foundation/src/cv_foundation/migration_ledger.py",
+    "pyproject.toml",
+    "scripts/database_migration_check.py",
+    "scripts/migration_check.py",
+    "tests/auth/test_rubric_sql_migration.py",
+    "tests/ui/rubric.spec.ts"
+  ]
+}

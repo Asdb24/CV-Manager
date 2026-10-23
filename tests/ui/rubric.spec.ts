@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
+  evidenceJson,
   evidencePrivatePath,
   evidenceScratch,
 } from "../../scripts/evidence.mjs";
@@ -22,6 +23,442 @@ const fixture = JSON.parse(
   api_origin: string;
   admin_token: string;
 };
+
+async function companyRepairLogin(page: Page, width = 1280) {
+  await page.setViewportSize({ width, height: width === 1024 ? 768 : 800 });
+  await page.goto("/#companies");
+  await page.getByLabel("Tên đăng nhập", { exact: true }).fill(fixture.login);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
+  const authenticating = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/auth/v1/login") &&
+      response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  const signed = (await (await authenticating).json()) as { token: string };
+  await page
+    .getByLabel("Mục đích được cấp", { exact: true })
+    .selectOption(fixture.purpose);
+  await expect(
+    page.getByRole("button", { name: "Thêm công ty", exact: true }),
+  ).toBeVisible();
+  return signed;
+}
+
+async function matchingCompanies(page: Page, name: string) {
+  const response = await page.request.get(
+    fixture.api_origin + "/staff/v1/companies",
+    {
+      headers: { Authorization: `Bearer ${fixture.admin_token}` },
+      params: { purpose_id: fixture.purpose, q: name },
+    },
+  );
+  expect(response.status()).toBe(200);
+  const data = (await response.json()) as { items: { name: string }[] };
+  evidenceJson(`company-readbacks/${randomUUID()}.json`, {
+    status: response.status(),
+    requested_name: name,
+    body: data,
+  });
+  return data.items.filter((company) => company.name === name).length;
+}
+
+for (const width of [1280, 1024]) {
+  test(`company pending Escape retains its lock and one committed record at ${String(width)}`, async ({
+    page,
+  }) => {
+    await companyRepairLogin(page, width);
+    const name = "SYNTHETIC pending company " + randomUUID();
+    let committed!: () => void;
+    let release!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      committed = resolve;
+    });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const keys: string[] = [];
+    await page.route(
+      fixture.api_origin + "/staff/v1/companies",
+      async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        keys.push(route.request().headers()["idempotency-key"] ?? "");
+        const response = await route.fetch();
+        committed();
+        await held;
+        await route.fulfill({ response });
+      },
+    );
+    try {
+      await page
+        .getByRole("button", { name: "Thêm công ty", exact: true })
+        .click();
+      await page.getByLabel("Tên công ty", { exact: true }).fill(name);
+      await page
+        .getByRole("button", { name: "Lưu công ty", exact: true })
+        .click();
+      await ready;
+      await expect(
+        page.getByRole("button", { name: "Đóng", exact: true }),
+      ).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(
+        page.getByLabel("Tên công ty", { exact: true }),
+      ).toBeDisabled();
+      expect(keys).toHaveLength(1);
+      expect(await matchingCompanies(page, name)).toBe(1);
+      await page.screenshot({
+        path: evidenceScratch(`company-pending-${String(width)}.png`),
+      });
+      release();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(await matchingCompanies(page, name)).toBe(1);
+      evidenceJson(`company-pending-${String(width)}.json`, {
+        viewport: { width, height: width === 1024 ? 768 : 800 },
+        pending_escape_preserved_dialog: true,
+        requests: keys.length,
+        operation_keys: keys,
+      });
+    } finally {
+      release();
+    }
+  });
+}
+
+test("company uncertain close and reopen retries the same committed key", async ({
+  page,
+}) => {
+  await companyRepairLogin(page);
+  const name = "SYNTHETIC uncertain company " + randomUUID();
+  const keys: string[] = [];
+  await page.route(
+    fixture.api_origin + "/staff/v1/companies",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      keys.push(route.request().headers()["idempotency-key"] ?? "");
+      const response = await route.fetch();
+      if (keys.length === 1) await route.abort("failed");
+      else await route.fulfill({ response });
+    },
+  );
+  await page.getByRole("button", { name: "Thêm công ty", exact: true }).click();
+  await page.getByLabel("Tên công ty", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Lưu công ty", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Thử lại thao tác", exact: true }),
+  ).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Thêm công ty", exact: true }).click();
+  await expect(page.getByLabel("Tên công ty", { exact: true })).toHaveValue(
+    name,
+  );
+  await expect(page.getByLabel("Tên công ty", { exact: true })).toBeDisabled();
+  expect(keys).toHaveLength(1);
+  await page
+    .getByRole("button", { name: "Thử lại thao tác", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).not.toBe("");
+  expect(keys[1]).toBe(keys[0]);
+  expect(await matchingCompanies(page, name)).toBe(1);
+  evidenceJson("company-uncertain-reopen.json", {
+    requests: keys.length,
+    operation_keys: keys,
+    same_key: keys[0] === keys[1],
+  });
+});
+
+test("company committed response reconciles after leaving and remounting its view", async ({
+  page,
+}) => {
+  await companyRepairLogin(page);
+  const name = "SYNTHETIC remount company " + randomUUID();
+  let committed!: () => void;
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    committed = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const keys: string[] = [];
+  await page.route(
+    fixture.api_origin + "/staff/v1/companies",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      keys.push(route.request().headers()["idempotency-key"] ?? "");
+      const response = await route.fetch();
+      committed();
+      await held;
+      await route.fulfill({ response });
+    },
+  );
+  try {
+    await page
+      .getByRole("button", { name: "Thêm công ty", exact: true })
+      .click();
+    await page.getByLabel("Tên công ty", { exact: true }).fill(name);
+    await page
+      .getByRole("button", { name: "Lưu công ty", exact: true })
+      .click();
+    await ready;
+    await page.evaluate(() => {
+      window.location.hash = "#overview";
+    });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    release();
+    await page.getByRole("button", { name: "Công ty", exact: true }).click();
+    await page
+      .getByLabel("Mục đích được cấp", { exact: true })
+      .selectOption(fixture.purpose);
+    await page
+      .getByRole("button", { name: "Thêm công ty", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      page.getByText("Đã tạo công ty.", { exact: true }),
+    ).toBeVisible();
+    expect(keys).toHaveLength(1);
+    expect(await matchingCompanies(page, name)).toBe(1);
+    evidenceJson("company-remount.json", {
+      requests: keys.length,
+      operation_keys: keys,
+      restored_completion: true,
+      persisted_companies: 1,
+    });
+  } finally {
+    release();
+  }
+});
+
+test("a late committed company response after session revocation cannot revive its command", async ({
+  page,
+}) => {
+  const signed = await companyRepairLogin(page);
+  const name = "SYNTHETIC revoked company " + randomUUID();
+  let committed!: () => void;
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    committed = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    fixture.api_origin + "/staff/v1/companies",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const response = await route.fetch();
+      committed();
+      await held;
+      try {
+        await route.fulfill({ response });
+      } catch {
+        /* Session cancellation may end this request. */
+      }
+    },
+  );
+  try {
+    await page
+      .getByRole("button", { name: "Thêm công ty", exact: true })
+      .click();
+    await page.getByLabel("Tên công ty", { exact: true }).fill(name);
+    await page
+      .getByRole("button", { name: "Lưu công ty", exact: true })
+      .click();
+    await ready;
+    const revoked = await page.request.post(
+      fixture.api_origin + "/auth/v1/logout",
+      {
+        headers: { Authorization: `Bearer ${signed.token}` },
+      },
+    );
+    expect(revoked.status()).toBe(200);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await expect(
+      page.getByRole("button", { name: "Đăng nhập", exact: true }),
+    ).toBeVisible();
+    release();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByLabel("Tên đăng nhập", { exact: true }).fill(fixture.login);
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
+    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await page
+      .getByLabel("Mục đích được cấp", { exact: true })
+      .selectOption(fixture.purpose);
+    await expect(
+      page.getByText("Có thao tác chưa đối soát", { exact: true }),
+    ).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Thêm công ty", exact: true })
+      .click();
+    await expect(page.getByLabel("Tên công ty", { exact: true })).toHaveValue(
+      "",
+    );
+    await page.getByRole("button", { name: "Đóng", exact: true }).click();
+    expect(await matchingCompanies(page, name)).toBe(1);
+    evidenceJson("company-revoked-session.json", {
+      session_revocation_status: revoked.status(),
+      old_command_absent: true,
+    });
+  } finally {
+    release();
+  }
+});
+
+test("company revision conflict retains the draft and supports deliberate reapplication", async ({
+  page,
+}) => {
+  const signed = await companyRepairLogin(page);
+  const name = "SYNTHETIC company conflict " + randomUUID();
+  const headers = {
+    Authorization: `Bearer ${signed.token}`,
+    "Idempotency-Key": randomUUID(),
+  };
+  const created = await page.request.post(
+    fixture.api_origin + "/staff/v1/companies",
+    { headers, data: { purpose_id: fixture.purpose, name } },
+  );
+  expect(created.status()).toBe(201);
+  const initial = (await created.json()) as {
+    company: { id: string; revision: number };
+  };
+  const url = fixture.api_origin + "/staff/v1/companies/" + initial.company.id;
+  await page.goto("/#companies/" + initial.company.id);
+  await page
+    .getByLabel("Mục đích được cấp", { exact: true })
+    .selectOption(fixture.purpose);
+  await page.getByRole("button", { name: "Sửa công ty", exact: true }).click();
+  const draftName = name + " draft";
+  const serverName = name + " server";
+  await page.getByLabel("Tên công ty", { exact: true }).fill(draftName);
+  let conflictSeen = false;
+  let conflictRead = false;
+  let allowAllReads = false;
+  let releaseReads!: () => void;
+  const heldReads = new Promise<void>((resolve) => {
+    releaseReads = resolve;
+  });
+  const writes: { key: string; revision: number; status: number }[] = [];
+  await page.route(url + "*", async (route) => {
+    if (new URL(route.request().url()).pathname !== new URL(url).pathname)
+      return route.continue();
+    if (route.request().method() === "GET") {
+      // Hold periodic rights reads so they cannot mask a broken command-specific
+      // conflict refresh. The first read after409 is the active catch path.
+      if (!allowAllReads && (!conflictSeen || conflictRead)) await heldReads;
+      else if (!allowAllReads) conflictRead = true;
+      await route.continue();
+      return;
+    }
+    if (route.request().method() !== "POST") return route.continue();
+    if (writes.length === 0) {
+      const concurrent = await page.request.post(url, {
+        headers: {
+          Authorization: `Bearer ${fixture.admin_token}`,
+          "Idempotency-Key": randomUUID(),
+        },
+        data: {
+          purpose_id: fixture.purpose,
+          expected_revision: initial.company.revision,
+          name: serverName,
+        },
+      });
+      expect(concurrent.status()).toBe(200);
+    }
+    const response = await route.fetch();
+    const body = route.request().postDataJSON() as {
+      expected_revision: number;
+    };
+    writes.push({
+      key: route.request().headers()["idempotency-key"] ?? "",
+      revision: body.expected_revision,
+      status: response.status(),
+    });
+    if (response.status() === 409) conflictSeen = true;
+    await route.fulfill({ response });
+  });
+  try {
+    const rejected = page.waitForResponse(
+      (response) =>
+        response.url() === url && response.request().method() === "POST",
+    );
+    const refreshed = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === new URL(url).pathname &&
+        response.request().method() === "GET",
+    );
+    await page
+      .getByRole("button", { name: "Lưu công ty", exact: true })
+      .click();
+    expect((await rejected).status()).toBe(409);
+    const currentResponse = await refreshed;
+    expect(currentResponse.status()).toBe(200);
+    const current = (await currentResponse.json()) as {
+      name: string;
+      revision: number;
+    };
+    expect(current.name).toBe(serverName);
+    expect(current.revision).toBe(initial.company.revision + 1);
+    evidenceJson("company-conflict-observation.json", {
+      writes,
+      current,
+      draft: await page.getByLabel("Tên công ty", { exact: true }).inputValue(),
+    });
+    await expect(
+      page.getByRole("region", { name: "So sánh thay đổi" }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "So sánh thay đổi" })
+        .getByText(serverName, { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Tên công ty", { exact: true })).toHaveValue(
+      draftName,
+    );
+    expect(conflictRead).toBe(true);
+    allowAllReads = true;
+    releaseReads();
+    await page
+      .getByRole("button", { name: "Áp dụng bản sửa của tôi", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const readback = await page.request.get(url, {
+      headers: { Authorization: `Bearer ${fixture.admin_token}` },
+      params: { purpose_id: fixture.purpose },
+    });
+    expect(readback.status()).toBe(200);
+    const stored = (await readback.json()) as {
+      name: string;
+      revision: number;
+    };
+    expect(stored.name).toBe(draftName);
+    expect(stored.revision).toBe(initial.company.revision + 2);
+    expect(writes.map((write) => write.status)).toEqual([409, 200]);
+    expect(writes.map((write) => write.revision)).toEqual([
+      initial.company.revision,
+      initial.company.revision + 1,
+    ]);
+    expect(writes[0]?.key).not.toBe("");
+    expect(writes[1]?.key).not.toBe(writes[0]?.key);
+    evidenceJson("company-revision-conflict.json", {
+      writes,
+      command_specific_conflict_read: conflictRead,
+      readback_status: readback.status(),
+      stored,
+    });
+  } finally {
+    allowAllReads = true;
+    releaseReads();
+    const close = page.getByRole("button", { name: "Đóng", exact: true });
+    if ((await close.count()) && (await close.isEnabled())) await close.click();
+  }
+});
 
 test.beforeEach(async ({ request }) => {
   // Separate synthetic identities avoid coupling cases through the unchanged

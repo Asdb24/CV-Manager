@@ -24,6 +24,9 @@ HEAD = "0032_rubric_text_readability"
 
 
 def migrate(w: AuthWorkspace, direction: str, revision: str) -> None:
+    # This suite preserves the bounded0032 installation contract. Current-head
+    # upgrade/refusal is independently covered by test_project_audit_repair.py.
+    revision = HEAD if revision == "head" else revision
     engine = create_engine(
         URL.create(
             "postgresql+psycopg",

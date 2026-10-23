@@ -1,0 +1,23 @@
+{
+  "at": "2026-10-14T13:44:57.922726+00:00",
+  "affected_file": "docs/phases/evidence-07/company-query-plans.json",
+  "original_sha256": "aa417233194ee41b108f5c0356a4dba865a8acae1a9fa4977d9aa258f2b3a220",
+  "observed_replacement_sha256": "f55c82a630d836e6a6a138c84f6af4b8e82c53996c92a6593f869c6abb468f6b",
+  "cause": "Phase07 test had a fixed evidence-07 output path; Phase08 regression invoked it",
+  "fixed_output_owner": "explicit --company-evidence-dir in each owner checkpoint; tests still run when no artifact output is selected",
+  "original_content_restored": false,
+  "recovery_checked": [
+    "owned local scratch/backups",
+    "Git reachable/unreachable objects",
+    "this thread rollout and persisted tool history"
+  ],
+  "current_runtime_evidence": "Phase08 company-query-plans.json, owned explicit new run",
+  "all_other_prior_phase_evidence": "hash match, except PHASE_INDEX.md intentional current-authority amendment",
+  "gate": "PRESERVATION_EXCEPTION_ACCEPTED: dated verification supplement; original-byte loss remains disclosed",
+  "user_disposition": {
+    "at": "2026-10-14T14:49:00.234392+00:00",
+    "source": "direct user reply in this chat",
+    "answer": "Chấp nhận chứng cứ bổ sung, giữ công khai việc mất bản gốc",
+    "accepted_recovery": "dated actual current verification supplement with permanent disclosure; not original-byte restoration"
+  }
+}

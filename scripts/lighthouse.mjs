@@ -1,14 +1,16 @@
 import lighthouse from "lighthouse";
 import { launch } from "chrome-launcher";
 import { chromium } from "@playwright/test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { evidenceJson, requireEvidenceContext } from "./evidence.mjs";
 import path from "node:path";
-import { projection, root } from "./config.mjs";
+import { projection } from "./config.mjs";
 
+requireEvidenceContext();
 const args = process.argv.slice(2);
 const config = args[args.indexOf("--config") + 1];
 const profile = args[args.indexOf("--profile") + 1];
 const kind = args[args.indexOf("--kind") + 1];
+const preview = args.includes("--preview");
 if (!["desktop", "public"].includes(kind))
   throw new Error("EXPLICIT_AUDIT_COMPONENT_REQUIRED");
 const client = projection(
@@ -29,7 +31,9 @@ const chrome = await launch({
 });
 try {
   const result = await lighthouse(
-    kind === "desktop" ? client.desktop_origin : client.web_origin,
+    kind === "desktop"
+      ? `${client.desktop_origin}${preview ? "/#design-preview" : ""}`
+      : `${client.web_origin}${preview ? "/design-preview" : ""}`,
     {
       port: chrome.port,
       logLevel: "error",
@@ -49,12 +53,7 @@ try {
   );
   if (!result || result.lhr.runtimeError)
     throw new Error("LIGHTHOUSE_RUNTIME_FAILED");
-  const directory = path.join(root, ".local/lighthouse");
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(
-    path.join(directory, `${kind}.json`),
-    JSON.stringify(result.lhr, null, 2),
-  );
+  evidenceJson(`lighthouse-${kind}.json`, result.lhr);
   const failedAccessibility = result.lhr.categories.accessibility.auditRefs
     .filter((ref) => ref.weight > 0 && result.lhr.audits[ref.id].score === 0)
     .map((ref) => ref.id);
@@ -73,10 +72,7 @@ try {
     limits:
       "Developer shell and this host only; not product performance or complete accessibility qualification",
   };
-  writeFileSync(
-    path.join(directory, `${kind}-summary.json`),
-    JSON.stringify(summary, null, 2),
-  );
+  evidenceJson(`lighthouse-${kind}-summary.json`, summary);
   console.log(JSON.stringify(summary));
   if (failedAccessibility.length) process.exitCode = 1;
 } finally {
