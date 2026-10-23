@@ -1,0 +1,283 @@
+{
+  "schema": "cv-project-audit-delivery-summary/v1",
+  "owner": "project-audit-repair",
+  "engineering_run": "docs/verification-runs/project-audit-repair/20261023T104324616778Z-e4af7dc704fcd99c",
+  "source_digest": "d6cc4b103809ae46031c64a74d27016cb6be18db65ac7c3a150308360299a310",
+  "source_commit": "c9077246c653c44ec9a3ffc7aa78dac74b7e68c6",
+  "source_tree": "022997e1e1c6d675db064962a0ea55e6b59ec449",
+  "source_plan_sha256": "2d2f70ef8df173b56863af9eb4d7e97329349fc673f7991e847cf5f29f588f9a",
+  "engineering_seal": {
+    "coordinator_pid": 7176,
+    "independent_preseal_verifier_output_sha256": "9449b9c68c94f10bd0ed7047fb081110a418e55a30d9b140f9992411f140b7e7",
+    "manifest_sha256": "f0715e40689d72d36587db309b310f4e654e3963ebea93dd4494ffda5d9aaef8",
+    "outcome": "PASS",
+    "payload_sha256": "e5b23c04e02cbf1b63c99b4fa87bccd48f028d518ac286c1e848aea34fb9fe09",
+    "preseal_verifier_output_sha256": "acad4d0d5b78b9187fa0101c4f07fb9aba02370027b0694ddc5dc104731e0470",
+    "schema": "cv-run-seal/v1",
+    "sealed_at": "2026-10-23T11:24:14.181943+00:00"
+  },
+  "engineering_report_sha256": "b4042369713f3fc6099f33d2aa6bbf6b4d6ee8af17cf5f2a51e7056508a9bcca",
+  "engineering_manifest_sha256": "f0715e40689d72d36587db309b310f4e654e3963ebea93dd4494ffda5d9aaef8",
+  "main_self_review_finished_at": "2026-10-23T11:17:45.787427+00:00",
+  "formal_review": {
+    "reviewer_id": "01a1681c-35d7-7970-8fc1-4acedf25cd4e",
+    "read_only": true,
+    "started_at": "2026-10-23T11:18:55+00:00",
+    "finished_at": "2026-10-23T11:22:32+00:00",
+    "outcome": "CLOSED",
+    "raw_review_sha256": "09ba0549fc7b8cc8d3240e160e3932149f117e75a90196819c85919abdc004b6"
+  },
+  "commands": [
+    {
+      "command": "preservation-pre",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "format",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "lint",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "types",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "generated-clients",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "transport-boundary",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "tooling-types",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "migration-graph",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "backend",
+      "exit": 0,
+      "source_drift": false,
+      "framework": "pytest",
+      "tests": 328,
+      "attempts": 328
+    },
+    {
+      "command": "audit-regression",
+      "exit": 0,
+      "source_drift": false,
+      "framework": "pytest",
+      "tests": 14,
+      "attempts": 14
+    },
+    {
+      "command": "structure-a",
+      "exit": 0,
+      "source_drift": false,
+      "framework": "pytest",
+      "tests": 71,
+      "attempts": 71
+    },
+    {
+      "command": "structure-b",
+      "exit": 0,
+      "source_drift": false,
+      "framework": "pytest",
+      "tests": 70,
+      "attempts": 70
+    },
+    {
+      "command": "migration-install",
+      "exit": 0,
+      "source_drift": false,
+      "framework": "pytest",
+      "tests": 11,
+      "attempts": 11
+    },
+    {
+      "command": "migration-lifecycle",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "legacy-precision",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "browser",
+      "exit": 0,
+      "source_drift": false,
+      "framework": "playwright",
+      "tests": 17,
+      "attempts": 17
+    },
+    {
+      "command": "verifier-controls",
+      "exit": 0,
+      "source_drift": false,
+      "framework": "pytest",
+      "tests": 51,
+      "attempts": 51
+    },
+    {
+      "command": "write-guard",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "native-1280",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "native-1024",
+      "exit": 0,
+      "source_drift": false
+    },
+    {
+      "command": "preservation-post",
+      "exit": 0,
+      "source_drift": false
+    }
+  ],
+  "separate_verifier_receipts": {
+    "main-checks.json": {
+      "sha256": "a6fa352bf746ebc668e143306a7c00a96f9f13c80668549e2305db3c004684d7",
+      "verified": true,
+      "sealed": null
+    },
+    "preseal.json": {
+      "sha256": "acad4d0d5b78b9187fa0101c4f07fb9aba02370027b0694ddc5dc104731e0470",
+      "verified": true,
+      "sealed": false
+    },
+    "sealed.json": {
+      "sha256": "3079a45a9227f4b90300e7a24470c14a6a1c3ece6ea9f446a0e1ec4a037d0af5",
+      "verified": true,
+      "sealed": true
+    },
+    "independent-preseal.json": {
+      "sha256": "9449b9c68c94f10bd0ed7047fb081110a418e55a30d9b140f9992411f140b7e7",
+      "verified": true,
+      "sealed": false
+    },
+    "independent-postseal.json": {
+      "sha256": "aecc2a8a82a56c318e525ef1141194f703b7441658665326049a82e81fabac9e",
+      "verified": true,
+      "sealed": true
+    },
+    "engineering-complete.json": {
+      "sha256": "3d221b2f0321f6c40bc0543f5720f2249004d7e0c04e0580c40aeab7c159b377",
+      "verified": true,
+      "sealed": null
+    }
+  },
+  "committed_export": {
+    "scope": "Actual pinned Git archive collection only, not a second test execution",
+    "collection_count": 264,
+    "unique_test_ids_sha256": "df8f7aa789081b454cac8ce57dbfc4c1a69a40ade0ea8504a7a6701d09619ffa",
+    "raw_receipt_sha256": "2190ad87978ec415cca5bf591d800a3bd8f03f2cb25852fae82eed32eb2111de",
+    "stdout_sha256": "5dbeb5ab03555debe2cedbd9e4cf483b2d2b074310ebc787ffaaf263bf719c5a",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "project_modules": 44,
+    "isolation": "Python -I -S -B; explicit third-party directories; site/editable initialization disabled; all loaded module file and namespace origins checked",
+    "guard": {
+      "guard": "PASS",
+      "syntax_call_sites": 310,
+      "exceptions": 278,
+      "scope": "Current Python/Node tooling and tests; exact calls plus source/helper fingerprints, manual call-path review required. No OS-wide write interception."
+    }
+  },
+  "preservation": {
+    "receipt_sha256": "7b94749f2b3ee88ca0c3995c684f41f4d1be1112e9fdc88264ed44c6a89b30f9",
+    "entry_files_checked": 7730,
+    "changed_owned_paths": [
+      "README.md",
+      "apps/desktop/src/companies/dialog.tsx",
+      "apps/desktop/src/companies/workspace.tsx",
+      "infra/verification/write-exceptions.json",
+      "packages/foundation/src/cv_foundation/database.py",
+      "packages/foundation/src/cv_foundation/migration_ledger.py",
+      "pyproject.toml",
+      "scripts/database_migration_check.py",
+      "scripts/migration_check.py",
+      "tests/auth/test_rubric_sql_migration.py",
+      "tests/ui/rubric.spec.ts"
+    ],
+    "protected": {
+      "snapshot_id": "20261023T025530195631Z-debfdb1a1f111e8f",
+      "inventory_sha256": "673560a5297f3e60f643986d8a390ff54e9a8af2d093121f605aa77a5a15857f",
+      "files": 657,
+      "unchanged": true,
+      "original07_bytes_restored": false
+    },
+    "original_head": "d8685e16efce626ec2fa8978d9ebc9220084713f",
+    "original_index_sha256": "75f411f1cbed6bfe33a64fb611962395e515d0366f0c1866d02163ffce38a18f",
+    "source_commit_index_sha256": "1c2c3bf0024a83110e3417f97116d67f730e8e16a8a9395fb29d684a98be1a21",
+    "baseline_replaced": false,
+    "original_lost_bytes_restored": false
+  },
+  "evidence_boundary": "The complete sealed cv-evidence/v1 run, raw images, process diagnostics, actual reviewer responses and verifier invocation receipts remain local. This Git summary and its hashes are not a complete published cv-evidence run. Private credentials, SQL row snapshots, database/model/runtime/CV payloads are excluded.",
+  "future_owners": {
+    "Phase11": "NOT_EXECUTED",
+    "AI_qualification": "STOP",
+    "LAT-01": "UNVERIFIED",
+    "LAT-02": "UNVERIFIED",
+    "release_deployment": "NOT_EXECUTED"
+  },
+  "database_scope": "Actual database/API proof uses owned disposable synthetic PostgreSQL. Upgrade and availability qualification of the normal development database and real-data onboarding are NOT_RUN. Forward migrations intentionally refuse malformed existing immutable history; no history rewrite or production-data migration is claimed.",
+  "git_delivery_transition": {
+    "source_commit": "c9077246c653c44ec9a3ffc7aa78dac74b7e68c6",
+    "initial_commit_attempt": "Failed because author identity was unset; no commit created",
+    "approved_staged_index_before_attempt": "961d33baa91accaf05f2dab17bb35646362709d30aac0af7e8bc86271330bb50",
+    "observed_staged_index_after_failed_attempt": "1c2c3bf0024a83110e3417f97116d67f730e8e16a8a9395fb29d684a98be1a21",
+    "cached_diff_sha256": "25480823b46f7684a18bac5440f2acc33302c7c151ed0d97a63f087638a038eb",
+    "same_reviewer_reapproved_after_failure": {
+      "started_at": "2026-10-23T12:35:01+00:00",
+      "finished_at": "2026-10-23T12:35:46+00:00",
+      "response_sha256": "6dcacfecf23814fd376638e6ef34cabf00e8a926bc7dc783c3e991b3dd935cc5"
+    },
+    "identity": "Current authenticated Asdb24 account noreply identity, matching the last three commits; command-only -c, no config change",
+    "baseline_refreshed": false,
+    "disposition_sha256": "3b482b71d78de7a0e0c1727b5db6b935ea42a0e26bfba578ca77c09f882e8475",
+    "original_index_still_archived": true
+  },
+  "concurrent_delivery_support": {
+    "scope": "Two concurrent read-only support agents during final delivery, after explicit updated user request. Separate from the sole formal reviewer; no product edits or formal gate claims.",
+    "agents": [
+      {
+        "name": "Pauli",
+        "id": "01a168c1-79a4-7a52-82a9-42e7bf3db771",
+        "read_only": true,
+        "scope": "Six-finding source/test coverage and exact77 blob inclusion",
+        "outcome": "No additional actionable gap in inspected snapshot",
+        "response_sha256": "917fdadb6969afeb3f0bbab4b7345f29b641df0299cf3de3fb104460353f4db0",
+        "limits": "Support conclusions retain their stated scope; no extra test execution or formal gate decision"
+      },
+      {
+        "name": "Carson",
+        "id": "01a168c1-7a83-7131-ae3a-8a843a4d97e1",
+        "read_only": true,
+        "scope": "Preservation, failed-index disclosure, actual export proof and delivery boundaries",
+        "outcome": "No additional actionable gap in inspected snapshot",
+        "response_sha256": "6c314f5058b145e9d2ed776e07666ab97f672cfdcdabddcde4f884ba891fe0cb",
+        "limits": "Support conclusions retain their stated scope; no extra test execution or formal gate decision"
+      }
+    ]
+  }
+}

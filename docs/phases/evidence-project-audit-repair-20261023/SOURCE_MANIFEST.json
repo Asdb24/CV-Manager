@@ -1,0 +1,471 @@
+{
+  "schema": "cv-project-audit-source-manifest/v1",
+  "source_commit": "c9077246c653c44ec9a3ffc7aa78dac74b7e68c6",
+  "source_tree": "022997e1e1c6d675db064962a0ea55e6b59ec449",
+  "plan_sha256": "2d2f70ef8df173b56863af9eb4d7e97329349fc673f7991e847cf5f29f588f9a",
+  "scope": "77 exact source/fixture blobs at the source commit, including its then-STOP pointer. Later final handoff metadata changes only that pointer and adds three documentation files; business/test/tooling blobs remain identical.",
+  "paths": [
+    {
+      "path": "README.md",
+      "sha256": "a38cca1b163f38ceec506ca2ad2b5da1fe1867ab508e31bfadde192f6e96d2df",
+      "staging": "owned top section only; retain preexisting historical tail unstaged",
+      "reason": "Owned six-finding repair or regression/verification documentation; old Phase10 link rendered as historical text because that pointer is outside this delivery."
+    },
+    {
+      "path": "apps/api/migrations/versions/0033_jd_reference_date.py",
+      "sha256": "a69dc9710c893670b55a8b5d88e9384e43b06a4411b83ab5b7e8fe6e4c2d2ccb",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "apps/api/migrations/versions/0033_jd_reference_date.sql",
+      "sha256": "33e1d864ed9aefe28ac16a7836029061f815b19682d6a3845e296e229031fd64",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "apps/api/migrations/versions/0033_jd_reference_date_down.sql",
+      "sha256": "11a3ba31ccef71e89661945ea3989017433c6e396e96a4f673de80f2abadcbc8",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "apps/api/migrations/versions/0034_rubric_text_identity.py",
+      "sha256": "1898e48674189d8086e5a6a15051650c46419737629209549e75f5b277380b2d",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "apps/api/migrations/versions/0034_rubric_text_identity.sql",
+      "sha256": "0ca1b4c483b921b31f42debc847a65817feef037bf3e2038eb45e38a976d4219",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "apps/api/migrations/versions/0034_rubric_text_identity_down.sql",
+      "sha256": "5a1edfa328fd8af4cc8210d1939315b9d7603af39206432e200fd3f45e6d33b9",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "apps/api/migrations/versions/0035_rubric_utf8_terms.py",
+      "sha256": "a0ecfe07e85e6ba3d508194ae9e13abe98be61c2c328ea0bad9faf6c15647a88",
+      "staging": "exact full file",
+      "reason": "Forward0035 repairs UTF-8 protected-term regression in the applied0034 without modifying frozen bytes; exact additive ledger and empty-only rollback."
+    },
+    {
+      "path": "apps/api/migrations/versions/0035_rubric_utf8_terms.sql",
+      "sha256": "08f847e4cc3c98daf9d2b0e4da4c06be7506422703178f20aca9f7270ff42e18",
+      "staging": "exact full file",
+      "reason": "Forward0035 repairs UTF-8 protected-term regression in the applied0034 without modifying frozen bytes; exact additive ledger and empty-only rollback."
+    },
+    {
+      "path": "apps/api/migrations/versions/0035_rubric_utf8_terms_down.sql",
+      "sha256": "d59cf20f6e8cf810794125768a153fb20c07212181f2d4081865cb52db9f684c",
+      "staging": "exact full file",
+      "reason": "Forward0035 repairs UTF-8 protected-term regression in the applied0034 without modifying frozen bytes; exact additive ledger and empty-only rollback."
+    },
+    {
+      "path": "apps/desktop/src/companies/commands.ts",
+      "sha256": "f4b2a1813a464e6cb9dcc9fa7bce6dd0fedfa71223a34dcf6c6d50bbdad7f838",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "apps/desktop/src/companies/dialog.tsx",
+      "sha256": "6530c6bbd8e1e013b5dd90e41aa5ab73cf4ab6fe4e300da8b7ad9f1e177263c8",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "apps/desktop/src/companies/workspace.tsx",
+      "sha256": "0f84200216d60859959a704d76a6a7ab828644fefd4d0e02705c8ca787e7c45c",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation Includes the reproduced company409 correction and dedicated real-API regression; unchanged writer AST calls are repinned to reviewed source bytes."
+    },
+    {
+      "path": "contracts/migration-state-project-audit-jd.json",
+      "sha256": "5059e79135a196d435c4367bfd3d28a6502dc0ae28f3944ae73a1cbceac612a8",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "contracts/migration-state-project-audit-rubric.json",
+      "sha256": "13b46bc4b53b7fcdfd4cd2ad72afebfca4740ad14682776eea7680d5c823bc83",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "contracts/migration-state-project-audit-utf8.json",
+      "sha256": "ebdf3253f481a9f607b7fd645833ced5f141b359e208d6a6f2f7a163d3824639",
+      "staging": "exact full file",
+      "reason": "Forward0035 repairs UTF-8 protected-term regression in the applied0034 without modifying frozen bytes; exact additive ledger and empty-only rollback."
+    },
+    {
+      "path": "docs/phases/PROJECT_AUDIT_REPAIR_STATUS.md",
+      "sha256": "e95163a36128537cad10f1d9eced76a19e38fba4ddcc9242c87510868328dcd4",
+      "staging": "exact full file",
+      "reason": "Required exact current source: candidate-only global guard mismatch proves HEAD predecessor bytes cannot satisfy the catalog; or current owned STOP pointer."
+    },
+    {
+      "path": "docs/phases/evidence-07/company-query-plans.json",
+      "sha256": "f55c82a630d836e6a6a138c84f6af4b8e82c53996c92a6593f869c6abb468f6b",
+      "staging": "exact full file",
+      "reason": "Support Bacon identified a required explicit test target, synthetic native image fixture, exact historical sandbox input or type-generation workspace policy; original bytes are retained unchanged."
+    },
+    {
+      "path": "docs/phases/evidence-08/predecessor-record-integrity-disposition.json",
+      "sha256": "0bca42b95176503705606fffe0acbdbd1479685d08bfca486ca3ab7cd7fdb656",
+      "staging": "exact full file",
+      "reason": "Support Bacon identified a required explicit test target, synthetic native image fixture, exact historical sandbox input or type-generation workspace policy; original bytes are retained unchanged."
+    },
+    {
+      "path": "docs/verification/project-audit-repair/REPORT_TEMPLATE.md",
+      "sha256": "68c59fc2d383ff29a24c9fe1851f8812c9104407fc78072bcb90286c273f71fa",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "docs/verification/project-audit-repair/REQUIREMENTS.md",
+      "sha256": "aaae04235b1ae63ec9bbb47bbae8bf8298d3fc43a233efea8f563e40d79a8e9e",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation Includes the reproduced company409 correction and dedicated real-API regression; unchanged writer AST calls are repinned to reviewed source bytes. Includes run10 native capture rejection, distinct saved image/context validation and explicit raw-evidence limitations."
+    },
+    {
+      "path": "docs/verification/project-audit-repair/WRITE_REVIEW.md",
+      "sha256": "c373a876bc194c111bc0dca668e0df37413fa39358863861a549c98bae6aff0d",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "infra/config/database-project-audit-repair-test.json",
+      "sha256": "0a140183a6510673c89fd351c7dea8d88a37f1b1673a99e5e5f39e84aafae087",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "infra/verification/prephase10-workspaces.json",
+      "sha256": "bcb1e992e04c404bd46f9c8cf82f637069c4441e559fee8a17c4879d3aa312c8",
+      "staging": "exact full file",
+      "reason": "Support Bacon identified a required explicit test target, synthetic native image fixture, exact historical sandbox input or type-generation workspace policy; original bytes are retained unchanged."
+    },
+    {
+      "path": "infra/verification/project-audit-repair-inputs.json",
+      "sha256": "ed32880b27867329d02ed2c165195020485dadb1a3ecf9684adb66a75f4c8ced",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "infra/verification/project-audit-repair.json",
+      "sha256": "186d150821e33e700422df32becbc62d87fc9711f7bf000e2c4e9330e8d5cdac",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation Includes the reproduced company409 correction and dedicated real-API regression; unchanged writer AST calls are repinned to reviewed source bytes."
+    },
+    {
+      "path": "infra/verification/write-exceptions.json",
+      "sha256": "7f0103e2d03417644557fdca785dff8264499a13cf94752ea0b3e64264b50f60",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation Includes the reproduced company409 correction and dedicated real-API regression; unchanged writer AST calls are repinned to reviewed source bytes."
+    },
+    {
+      "path": "packages/foundation/src/cv_foundation/database.py",
+      "sha256": "1852392f8e4e5bede36150230fc12f5d7a0243587d345cf187d86de772bc104b",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "packages/foundation/src/cv_foundation/migration_ledger.py",
+      "sha256": "239898570694e48df5b7009c753718e90381130fe05a6842206225637c683905",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "328d20332444481b8539366a5ef842ebbf4e1e67484624cfd74ad030db9b6da9",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "scripts/checkpoint.mjs",
+      "sha256": "963e6eeef9bb048d557c20001aea0ec16c62c6ba57cb98ad5743cd95f471d610",
+      "staging": "exact full file",
+      "reason": "Required exact current source: candidate-only global guard mismatch proves HEAD predecessor bytes cannot satisfy the catalog; or current owned STOP pointer."
+    },
+    {
+      "path": "scripts/company-ui-build.mjs",
+      "sha256": "8785e05448f7a7a264b34d3ae442238392b5c83e35cb5e7b798e36688ae4c58a",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "scripts/database_migration_check.py",
+      "sha256": "36201fbd72648e319799c9e6ad187bca13e5f5546596ad5e92d83b007b8691cd",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "scripts/infra_check.py",
+      "sha256": "6249b16bdc183cf76cac9c72ff6af790d3cd49b34c7bde311f53fe953ac8315c",
+      "staging": "exact full file",
+      "reason": "Required exact current source: candidate-only global guard mismatch proves HEAD predecessor bytes cannot satisfy the catalog; or current owned STOP pointer."
+    },
+    {
+      "path": "scripts/inspect_native_geometry.py",
+      "sha256": "c73b4d97c683c18e3f8a63d694079e17ca88891cbc8568c580aec39007926873",
+      "staging": "exact full file",
+      "reason": "Required exact current source: candidate-only global guard mismatch proves HEAD predecessor bytes cannot satisfy the catalog; or current owned STOP pointer."
+    },
+    {
+      "path": "scripts/lighthouse.mjs",
+      "sha256": "60af851425ebd4dc698a28688cc1845277b93f3fb42601bf5d936901a3a43d53",
+      "staging": "exact full file",
+      "reason": "Required exact current source: candidate-only global guard mismatch proves HEAD predecessor bytes cannot satisfy the catalog; or current owned STOP pointer."
+    },
+    {
+      "path": "scripts/migration_check.py",
+      "sha256": "88877475f17ee4640b596e622504cd0c9198f67236ce02c64718540e98ad569f",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "scripts/model_check.py",
+      "sha256": "c1de74e38fa145babacecd9413b587238ef8c0f33f1e70af077ba59bf9b303f4",
+      "staging": "exact full file",
+      "reason": "Required exact current source: candidate-only global guard mismatch proves HEAD predecessor bytes cannot satisfy the catalog; or current owned STOP pointer."
+    },
+    {
+      "path": "scripts/native_ui_geometry.py",
+      "sha256": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "scripts/phase10_delivery.py",
+      "sha256": "ce6564901b3ffd53377bd0b8ec12e0f6eb66a612e322b94a67d231d5863b56b5",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "scripts/position_acceptance.py",
+      "sha256": "bc54c2ab417db5ae0385f3e9616a9262ddc4a2c241412222a7394d3ae54a6770",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "scripts/position_database_acceptance.py",
+      "sha256": "2941e0c8c76ca89670b896e4944df0e28bf84d14e1b807250f4a3446708b940f",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "scripts/project_audit_acceptance.py",
+      "sha256": "483845b80b57f57eea27ca1792ecada6298bb25abd6314d705933e3ad7dea13b",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation Includes run10 native capture rejection, distinct saved image/context validation and explicit raw-evidence limitations."
+    },
+    {
+      "path": "scripts/project_audit_checks.py",
+      "sha256": "876feeeb80dc1329fba02980401410672badc7b5ccf44bf15c0d149dfa47c90e",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "scripts/project_audit_native.py",
+      "sha256": "1264e6cf3f009c6ecba67c060dc53b8c2df36b3eabf66f2f250220ae9799b85f",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "scripts/quality-checkpoint.mjs",
+      "sha256": "963e6eeef9bb048d557c20001aea0ec16c62c6ba57cb98ad5743cd95f471d610",
+      "staging": "exact full file",
+      "reason": "Required exact current source: candidate-only global guard mismatch proves HEAD predecessor bytes cannot satisfy the catalog; or current owned STOP pointer."
+    },
+    {
+      "path": "scripts/start_web.mjs",
+      "sha256": "5c8a784fdf9d69b50926fbbf5890c32ad580fbbea78656c3ee0493f7d8306c0a",
+      "staging": "exact full file",
+      "reason": "Required existing Phase06-10 readiness adapter used by the included Playwright service wait contract."
+    },
+    {
+      "path": "tests/auth/company_ui_environment.py",
+      "sha256": "1829ab11839bb80eab16c55e4349e9e2c5e3acb2201ad32eef332a869abe99b0",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/auth/position_history_fixture.py",
+      "sha256": "5d92f514374a2bf615480f7f3ac5740dba833141331eb60e56d51424800e9ba4",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "tests/auth/test_company_ui_context.py",
+      "sha256": "6798271cb8bfa20bfa6713cc27ccf52a421759d1db7b53b017390e35c0e187fc",
+      "staging": "exact full file",
+      "reason": "Support Bacon identified a required explicit test target, synthetic native image fixture, exact historical sandbox input or type-generation workspace policy; original bytes are retained unchanged."
+    },
+    {
+      "path": "tests/auth/test_project_audit_repair.py",
+      "sha256": "15113b3ab77871c338a064bf0d319e0f34d7ac40bd1df0e32e0d1f9eeb8e27bc",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "tests/auth/test_rubric_sql_migration.py",
+      "sha256": "bc2eaf7b443c955f18f78c33e14f8688d669182f72b48a8f52d7624105963a97",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "tests/fixtures/native-tool-capture.jpg",
+      "sha256": "58e8fb5a87e8559f95e02ba22f07d91cf17d1a10c801b26dea9e0f4a0c811d01",
+      "staging": "exact full file",
+      "reason": "Support Bacon identified a required explicit test target, synthetic native image fixture, exact historical sandbox input or type-generation workspace policy; original bytes are retained unchanged."
+    },
+    {
+      "path": "tests/ui/company.spec.ts",
+      "sha256": "4a4e509bf06b1969e41ebfb619c445c723e2276a9b35aacd61cbfe3f4edf2099",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/contrast.ts",
+      "sha256": "e958defe8d29e0de94451ced4330d70670c45da28f31399ea998333b1a7d7ebc",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/design.spec.ts",
+      "sha256": "e81fc7448669ddfe9e535c33f607b44ccb442cff366eaee41d7303ca389c70ba",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/playwright.audit.config.ts",
+      "sha256": "0737f3f2e24fb418fb56b74be838c7bc294878b2d2447503fcddcfff9beffb76",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/playwright.company-regression.config.ts",
+      "sha256": "690278b53c63ce71d261c3720c5f814f4923e22753829c03324d150a58783ec2",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/playwright.company.config.ts",
+      "sha256": "4e2f8551a1e961bc3d1209a6030b2af16f45e66f425ee8679089672824f4f292",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/playwright.config.ts",
+      "sha256": "3d6be6210625970ca1a1090f7359faf3e76e0ad329c827a9ccd7dac0d13b58e5",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/playwright.design-audit.config.ts",
+      "sha256": "9f8e3e27f0bb96bf0f8cb9f2da2925aaaf912fd935c4b51d0aa3edd6c1f222d7",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/playwright.design-production.config.ts",
+      "sha256": "07f498de284231b3c45f3520ff1a2ad1be7f0e4f128b8532fc1c32ca92278407",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/playwright.design.config.ts",
+      "sha256": "200c5f3940dfdc233c1e02c2c02f876b5be920ab837bccd0ea6892500d9dbe11",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/playwright.dev.config.ts",
+      "sha256": "bdc0fcfda9dc9958ea8475a38ce84578c271dfff56665f998e73cccd98a53f1f",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/ui/rubric.spec.ts",
+      "sha256": "2d6f0aa8d8e15fe4bf0bcdf0482e7312315e673832676b51776b9479dddd9881",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation Includes the reproduced company409 correction and dedicated real-API regression; unchanged writer AST calls are repinned to reviewed source bytes."
+    },
+    {
+      "path": "tests/ui/shell.spec.ts",
+      "sha256": "72eed8a32958ca8e250c2bc336dbaa611e4567f5e937a6281d949283200eae93",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/verification/__init__.py",
+      "sha256": "a4ee410ee31a5f217059f51f26139b1f0116ae17152b2557d41393031b0593d4",
+      "staging": "exact full file",
+      "reason": "Existing verification package identity or dynamically invoked Node-to-Python synthetic child fixture; required by the included verification test package."
+    },
+    {
+      "path": "tests/verification/conftest.py",
+      "sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/verification/test_execution.py",
+      "sha256": "b17ae99cfaadbbf5b5bea1d86bbf31c5ec0aae0d60dcf0d1aee988e532a4c5d1",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/verification/test_guard.py",
+      "sha256": "d92d043314f46461a99348fe572aa6601e7be045252b487773711c0698539335",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/verification/test_policy_and_lifetime.py",
+      "sha256": "4dee5ec3b05f3868cbae9502832bb16e5e5afa3733ba7e7b334494b236a617c4",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/verification/test_prephase10_verifier.py",
+      "sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/verification/test_process_diagnostics.py",
+      "sha256": "7a9a81327afbcf59b6c557fb959af4230268c35f8f66d84f4f56d5869fd281af",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/verification/test_project_audit_guard.py",
+      "sha256": "ca0b1f4859906e0dc9e53b51892f5921b09909e86b9b840d839aa1cbc2a984b3",
+      "staging": "exact full file",
+      "reason": "Owned six-finding repair or regression/verification documentation"
+    },
+    {
+      "path": "tests/verification/test_results.py",
+      "sha256": "7b1e5b952d4a7f3aca0ac71e9b218f52b5585e4dbd82ed06020c063f364d9776",
+      "staging": "exact full file",
+      "reason": "Support Bacon identified a required explicit test target, synthetic native image fixture, exact historical sandbox input or type-generation workspace policy; original bytes are retained unchanged."
+    },
+    {
+      "path": "tests/verification/test_storage.py",
+      "sha256": "c6dc92a8bf32650fcef963d6e0e470d7bcfb364837ec43a44009b2d763098099",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    },
+    {
+      "path": "tests/verification/test_workspaces.py",
+      "sha256": "d1e0e40fadedea489137baf61f17bff1ab9babdfbddcc3c0b236eca567cc46ec",
+      "staging": "exact full file",
+      "reason": "Existing Phase06-10 prerequisite pinned by global catalog or imported by its required harness"
+    }
+  ]
+}
