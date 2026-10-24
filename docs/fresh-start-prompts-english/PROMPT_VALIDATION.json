@@ -1,0 +1,61 @@
+{
+  "revision": "2026-10-24-team-and-delivery-v6",
+  "created_at": "2026-10-24T06:02:27.573756+00:00",
+  "scope": "Documentation-only prompt checks; runtime and product tests NOT_RUN",
+  "current_active_prompts": 38,
+  "future_numbered": 35,
+  "AI_preparations": 2,
+  "pending_database_verifications": 1,
+  "main_checks": {
+    "passed": 651,
+    "failed": 0
+  },
+  "independent_document_validator": {
+    "decision": "AUTOMATED_DOCUMENT_CHECKS_CLEAR_MANUAL_REVIEW_REQUIRED",
+    "errors": [],
+    "active_prompts_inspected": 38,
+    "observations": [
+      {
+        "backup_entries_checked": 63,
+        "protected_files_checked": 17,
+        "boundary": "Only the pointer inventory is covered; this is not a repository-wide evidence or Git transition audit."
+      },
+      {
+        "manifest_hash_entries_checked": 44,
+        "manifest_active_entries_found": 38
+      },
+      {
+        "local_markdown_links_checked": 155
+      }
+    ],
+    "validator_sha256": "8bd00790371841961bdb743f4a7bb4d6e66db447e431821026d4bb98e8250a69"
+  },
+  "validator_mutation_tests": {
+    "case_count": 14,
+    "passed": 14,
+    "failed": 0,
+    "kind": "In-memory documentation-validator tests, not application tests"
+  },
+  "historical_templates_and_reviews_unchanged": 17,
+  "main_body_preservation": "Unchanged nonprotocol business paragraphs checked against before-edit packet; new phase11 operational A/B prerequisite explicitly identified",
+  "source_fingerprint_note": "The old project source digest changes for this authorized documentation update; no historical baseline is refreshed",
+  "runtime_tests_executed": 0,
+  "phase_or_model_gate_created": false,
+  "tester_reviewer_status": "CLOSED_NO_ACTIONABLE_FINDINGS; bounded documentation PASS NO BUG",
+  "delivery_status": "Recorded separately after reviewed commit/push; not established by authoring checks",
+  "backup": "C:\\Users\\DHTT\\.codex\\backups\\prompt-team-update-20261024T054907280595Z",
+  "prior_failed_authoring_attempts_preserved": [
+    "validator-final-pass1.json: schema/wording integration checks refused; corrected, not hidden"
+  ],
+  "raw_checks_private_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\prompt-team-update\\20261024T054907280595Z",
+  "do_not_sum": "Main assertions, independent inventory/link observations and validator mutation cases are different evidence classes.",
+  "reviewer_independent_document_checks": {
+    "passed": 775,
+    "failed": 0,
+    "negative_cases": 14,
+    "negative_cases_passed": 14,
+    "owner_sections_compared": 226,
+    "reviewer_id": "01a16c81-d840-7c33-b91a-3f3a806144ef"
+  },
+  "finalization_metadata_only": true
+}
