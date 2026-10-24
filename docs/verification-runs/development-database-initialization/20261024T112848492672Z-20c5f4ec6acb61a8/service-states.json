@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "prior_original": "stopped",
+  "final_original": "stopped",
+  "owned_clusters": {
+    "original": {
+      "status_exit": 3,
+      "stopped": true,
+      "pid_file_absent": true
+    },
+    "synthetic": {
+      "status_exit": 3,
+      "stopped": true,
+      "pid_file_absent": true
+    }
+  }
+}

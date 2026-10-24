@@ -1,0 +1,18 @@
+{
+  "mode": "EMPTY_BASELINE_INITIALIZATION_AND_SYNTHETIC_UPGRADE",
+  "source_fingerprint": "da093df5f4196f216dc74aabf319e317a2696b06a4668db333cc93b547da3f85",
+  "original_B_decision": "STOP",
+  "original_empty_initialization": true,
+  "original_populated_upgrade": false,
+  "synthetic_cases": 16,
+  "synthetic_failures": 0,
+  "synthetic_skipped": 0,
+  "head": "0035_rubric_utf8_terms",
+  "application_tables": 68,
+  "agency_or_admin_created": false,
+  "AI_qualification": "STOP",
+  "Phase11_executed": false,
+  "full_workspace_restore": false,
+  "engineering_review": "SEE_SEPARATE_REVIEW_RECORD",
+  "private_Git_delivery": "RECORDED_SEPARATELY"
+}

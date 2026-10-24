@@ -1,0 +1,84 @@
+{
+  "status": "PASS",
+  "executed_test_ids": [
+    "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[valid]",
+    "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[jd_infinity]",
+    "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[protected_whitespace]",
+    "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[duplicate_casefold]",
+    "tests/auth/test_project_audit_repair.py::test_protected_term_upgrade_refuses_existing_approved_without_rewriting_history",
+    "tests/auth/test_project_audit_repair.py::test_restricted_jd_dates_reject_atomically_and_leave_keys_usable",
+    "tests/auth/test_project_audit_repair.py::test_boundary_dates_and_explicit_null_roundtrip",
+    "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[protected_whitespace]",
+    "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_casefold]",
+    "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_normalization]",
+    "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[blank_unicode_title]",
+    "tests/auth/test_project_audit_repair.py::test_protected_term_utf8_whitespace_and_normalization_match_python",
+    "tests/auth/test_project_audit_repair.py::test_unicode_identity_matches_pinned_python_on_casefold_whitespace_and_boundaries",
+    "tests/auth/test_rubric_sql_structure.py::test_allowed_vietnamese_tabs_and_line_feeds_roundtrip",
+    "tests/auth/test_companies.py::test_company_foreign_tenant_purpose_and_membership_revocation",
+    "tests/auth/test_companies.py::test_company_interruption_rolls_back_all_related_rows"
+  ],
+  "unique_cases": 16,
+  "passed_calls": 16,
+  "failed": 0,
+  "skipped": 0,
+  "lifecycle_observations": 48,
+  "source_unchanged": true,
+  "independently_recomputed_populated_upgrade_and_refusals": {
+    "valid": {
+      "data_equal": true,
+      "before_revision": [
+        [
+          "0032_rubric_text_readability"
+        ]
+      ],
+      "after_revision": [
+        [
+          "0035_rubric_utf8_terms"
+        ]
+      ]
+    },
+    "jd_infinity": {
+      "data_equal": true,
+      "before_revision": [
+        [
+          "0032_rubric_text_readability"
+        ]
+      ],
+      "after_revision": [
+        [
+          "0032_rubric_text_readability"
+        ]
+      ]
+    },
+    "protected_whitespace": {
+      "data_equal": true,
+      "before_revision": [
+        [
+          "0032_rubric_text_readability"
+        ]
+      ],
+      "after_revision": [
+        [
+          "0032_rubric_text_readability"
+        ]
+      ]
+    },
+    "duplicate_casefold": {
+      "data_equal": true,
+      "before_revision": [
+        [
+          "0032_rubric_text_readability"
+        ]
+      ],
+      "after_revision": [
+        [
+          "0032_rubric_text_readability"
+        ]
+      ]
+    },
+    "0034_protected_term_refusal": {
+      "data_and_catalog_equal": true
+    }
+  }
+}

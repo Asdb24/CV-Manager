@@ -1,0 +1,50 @@
+{
+  "schema": "cv-development-initialization-manifest/v1",
+  "owner": "development-database-initialization",
+  "run_id": "20261024T112848492672Z-20c5f4ec6acb61a8",
+  "operation_run_id": "20261024T111540917890Z",
+  "outcome": "ENGINEERING_PASS_GIT_PENDING",
+  "inputs_sha256": "9962ace18f14638f467343b18cf03471f13a96646c897a6c1a6d0bb56eaf7179",
+  "files": {
+    "main-adjudication.json": {
+      "path": "main-adjudication.json",
+      "size": 3341,
+      "sha256": "e67e8486279258c1ada6edf2d46bf0344c16bc0c267cbd27bc920412411c7f85"
+    },
+    "outcome.json": {
+      "path": "outcome.json",
+      "size": 664,
+      "sha256": "94b33e3f8c1f8ac4b88cb1fbca289c5c8fb80e7bd761f67212325e14ac7878ea"
+    },
+    "report.md": {
+      "path": "report.md",
+      "size": 4890,
+      "sha256": "7fbf2067f188916cf0ed63c5eb72b78d49f90eab3149b63ce6ed0d6d7958454a"
+    },
+    "review.json": {
+      "path": "review.json",
+      "size": 1498,
+      "sha256": "7c6a557228c739aca14bc529e1267bbf931ff614e5e3c5a81870d39f3bff250f"
+    },
+    "service-states.json": {
+      "path": "service-states.json",
+      "size": 331,
+      "sha256": "e906426ce9bcf745f04abfb77ad633101eaf1782769aab2012cd6cbc9ffcba2b"
+    },
+    "source-pin.json": {
+      "path": "source-pin.json",
+      "size": 28719,
+      "sha256": "f25c0d50f7333aa829380acdf4a10dfad05385563fb1f4526047ee07a1b83799"
+    },
+    "synthetic-junit.txt": {
+      "path": "synthetic-junit.txt",
+      "size": 2708,
+      "sha256": "37e976bc9d2007eb6bbfc2fe3f8085b75dd804f7222e03b763e35524784d99d0"
+    }
+  },
+  "excludes": [
+    "manifest.json",
+    "seal.json"
+  ],
+  "preseal_receipt_sha256": "77dc09597013a1de539d478a6628dc489d8f20aff437a1ce0a86c404dc38620d"
+}

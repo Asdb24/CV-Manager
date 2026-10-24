@@ -181,14 +181,15 @@
       ],
       "additional_gate": "Actual clean-checkout A PASS and development database B PASS plus original10/repair checks",
       "next": "PHASE_12_APPLICATION_AND_STAGE_VERTICAL_SLICE.md",
-      "sha256": "c150d6c6ef7438c3eedfddca901fe642ba32b9d00ad07975f76dfca294d75bf2",
-      "words": 5672,
+      "sha256": "b0e11cd5c726a3c9d239e214cac310f61edcaf9ef04b1a65bd8d5939c81a5b52",
+      "words": 5722,
       "active": true,
       "implementation_support_count": 2,
       "total_subagents": 3,
       "delivery_required": true,
       "review_label": "PASS NO BUG only within verified scope",
-      "implementation_helper_count": 2
+      "implementation_helper_count": 2,
+      "entry_amendment": "../verification/DEVELOPMENT_DATABASE_INITIALIZATION_AMENDMENT_2026_10_24.md"
     },
     {
       "phase": 12,
@@ -1026,10 +1027,11 @@
       "gate": "Development database decision",
       "predecessor_gate": "Clean checkout decision: PASS",
       "delivery_required": true,
-      "sha256": "9bee48d993ffb580567a5b6b262027fb2dfac33aafcd1a1b3f680c887648f252",
-      "words": 2593,
+      "sha256": "e02ed4066b53d311dfe2aaf67efdeaac9ccde089927ed2c2e1008530e10bcb63",
+      "words": 2974,
       "implementation_helper_count": 2,
-      "next": "PHASE_11_CANDIDATE_SOURCE_AND_CONSENT.md"
+      "next": "PHASE_11_CANDIDATE_SOURCE_AND_CONSENT.md",
+      "entry_amendment": "../verification/DEVELOPMENT_DATABASE_INITIALIZATION_AMENDMENT_2026_10_24.md"
     }
   ],
   "historical_supplemental_files": [
@@ -1101,5 +1103,13 @@
     "PREP_AI_CANDIDATE_DEVELOPMENT.md",
     "PREP_AI_CANDIDATE_QUALIFICATION.md",
     "../fixes/VERIFY_DEVELOPMENT_DATABASE_UPGRADE.md"
-  ]
+  ],
+  "development_database_amendment": {
+    "date": "2026-10-24",
+    "path": "../verification/DEVELOPMENT_DATABASE_INITIALIZATION_AMENDMENT_2026_10_24.md",
+    "mode": "EMPTY_BASELINE_INITIALIZATION_AND_SYNTHETIC_UPGRADE",
+    "status": "CHECK_LIVE_OPERATIONAL_POINTER",
+    "original_B": "STOP_UNCHANGED",
+    "prior_authoring_validation": "Historical 651-assertion validation remains bound to its original packet; this amendment receives separate current checks/review."
+  }
 }

@@ -19,6 +19,9 @@ Revision: 2026-10-24-team-and-delivery-v6; business contract inherited from2026-
 
 ## Prerequisites and single-phase entry
 
+Read docs/verification/DEVELOPMENT_DATABASE_INITIALIZATION_AMENDMENT_2026_10_24.md. Its explicitly approved empty-baseline alternative supersedes only the populated-original B admission below. Accept B only from the actual reviewed/verified/delivered current operational pointer, with mode EMPTY_BASELINE_INITIALIZATION_AND_SYNTHETIC_UPGRADE and all required axes PASS. The old B STOP remains history and cannot itself satisfy entry. Do not execute the preparation inside Phase11.
+
+
 Read docs/verification/supplemental-clean-checkout-a/STATUS.md and its actual accepted report/receipts, then docs/verification/supplemental-development-database-b/STATUS.md and its accepted backup/restore/rehearsal/upgrade evidence. Entry requires actual Clean checkout decision: PASS and Development database decision: PASS in addition to the ordinary Phase10/repair prerequisites. Missing B proof blocks this Phase11 run; do not absorb database verification or silently treat an unavailable target as accepted. These are bounded operational checks, not AI qualification or later full-product backup38 acceptance.
 
 Read docs/phases/PHASE_10_STATUS.md, PHASE_10_VERIFICATION.md and PHASE_10_REVIEW.md with actual Gate decision: PASS, completed required reviewer and current applicable source/environment evidence. A missing/STOP predecessor blocks this phase; do not repair it by silently absorbing its work. Previous standalone prompt: PHASE_10_RUBRIC_AND_RATING_DEFINITIONS.md.

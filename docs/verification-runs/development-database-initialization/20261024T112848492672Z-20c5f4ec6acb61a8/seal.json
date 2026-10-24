@@ -1,0 +1,7 @@
+{
+  "schema": "cv-development-initialization-seal/v1",
+  "outcome": "ENGINEERING_PASS_GIT_PENDING",
+  "manifest_sha256": "d49b25bc48bef68562cd41039664327752507785dc5e312b2ef1cbf3aab90a79",
+  "at": "2026-10-24T11:43:43.887568+00:00",
+  "scope": "Scoped consistency and reviewed engineering record; Git completion separately required; no cryptographic proof of honest computation"
+}
