@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 21020,
+  "namespace": "commands/native-1024/attempt-1/artifacts/",
+  "project_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "registration": "commands/native-1024/attempt-1/registration.json",
+  "role": "child",
+  "run_relative": "docs/verification-runs/phase-11/20261026T154709890622Z-c61b24f5c7158d20",
+  "schema": "cv-evidence/v1",
+  "scratch_relative": ".local/evidence-scratch/phase-11/20261026T154709890622Z-c61b24f5c7158d20/native-1024/attempt-1"
+}

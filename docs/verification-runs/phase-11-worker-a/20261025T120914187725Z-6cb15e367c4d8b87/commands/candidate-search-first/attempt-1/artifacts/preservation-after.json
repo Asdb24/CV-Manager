@@ -1,0 +1,109 @@
+{
+  "current_source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+  "entry_files": 13208,
+  "external_readback": true,
+  "frozen_migration_files": 107,
+  "historical_baseline": {
+    "files": 657,
+    "inventory_sha256": "918bf4384ac5b9d1beba871d62a6215533b7fedaa455b0e71154c3e38e1e6f71",
+    "original07_bytes_restored": false,
+    "snapshot_id": "20261024T125018852897Z-8472084dcf8247bd",
+    "unchanged": true
+  },
+  "ignored_current_pointers": 13,
+  "losses_restored": false,
+  "migration_head": "0038_candidate_search",
+  "mutations": [
+    {
+      "after": "4f8af9a611e74948cba7dc83f0a961d6003f31d67cd127f188e19893896dd02d",
+      "before": "3c6a956158a2fed2666dec94d5c219cea55676f15da07b7da7276e357cd8d226",
+      "path": "apps/api/src/cv_api/app.py"
+    },
+    {
+      "after": "82faf9bcc9f09d8b8444ba46f04284cdd6c5d13d6e4bc84397a492f06c3d48a6",
+      "before": "1e93970650b3aa52494e5c74f9682f14fa366ebfdfede2b62bf77f2e6322ae66",
+      "path": "apps/api/src/cv_api/authentication.py"
+    },
+    {
+      "after": "8eb22dd5d098fcb369f90e8a562a55435ac865163df2f23a7d2764e8eaeeec99",
+      "before": "1703c08cc18b3b9faf79b3ea5c22944ec63f77582e193d3b2a11633e02e9d79d",
+      "path": "apps/desktop/src/companies/login.tsx"
+    },
+    {
+      "after": "2c05b88d494e56b2080b760ffae4b54067ed939f65ecdd2621ce073b2642fb56",
+      "before": "66571cd52665bb9fd95509e45dc149f31fa579009106e0cd0ac03bb20ac23e91",
+      "path": "apps/desktop/src/main.tsx"
+    },
+    {
+      "after": "18e2b173581ab1221640082ec90e1253ba41db98b11fb92b32cebe29d5567b49",
+      "before": "d96eb3e99f106a0445f41e2d0fa71317ff86cf131a9bbc566e0ff5ce49e4dcdd",
+      "path": "contracts/generated/full.openapi.json"
+    },
+    {
+      "after": "26ed9293012116395b8c2b9d4d608015ca75994f1701f2c3e45b3c799da5d6fa",
+      "before": "744954573ad42006682c404bb743b238be9632915d0ee3f145db17831d531998",
+      "path": "contracts/generated/staff.openapi.json"
+    },
+    {
+      "after": "fc62dfe9e177649fc14f3b4d6d0856e88dc0c55b5f75b9f5eeec39f0f9a0a489",
+      "before": "777e33061b449365ee877e89bcdb597f636a7496954b6bb2bd4f8fdacdabccbe",
+      "path": "docs/DECISIONS.md"
+    },
+    {
+      "after": "91985926570227508cfd2ff1ea4207c99258dbcadd640bd175d79bc3ed1983ec",
+      "before": "1ebe4e97ad2413b8a6b2611ced3bceeeb0166f0f1485d94608ec90a7ba958f4c",
+      "path": "docs/STATUS.md"
+    },
+    {
+      "after": "c0691f58ad7d79f15622f7f313267338122887902879428a45bd8d9a0308ba72",
+      "before": "396f463a1ef32d48d6d78102bbfba026e15a5508ffaddf3fb5fec24009c385a0",
+      "path": "docs/product/ACCEPTANCE_LEDGER.md"
+    },
+    {
+      "after": "5f53f16348f15776c04b8ac9b95d92c4731fa422df089ec30342e68abfb6a0f5",
+      "before": "70bcf7263454eadbb3895f64b14db50e56f876e00c7216f33d3df526216ec723",
+      "path": "infra/config/development.json"
+    },
+    {
+      "after": "e4d749d75f984b5fbf72a1fbb3c9c005047d35698c53c0c0389c73e0e2d37d79",
+      "before": "2fcfbd272628fb396e4d0fac87ca29d46e4fefe6f4ef6fc082bfe72156ff60b2",
+      "path": "infra/config/test.json"
+    },
+    {
+      "after": "35bd94c1936114f1ec992a94b83305f4c578d9792fab29d315d5a27a9ef4fddb",
+      "before": "7f0103e2d03417644557fdca785dff8264499a13cf94752ea0b3e64264b50f60",
+      "path": "infra/verification/write-exceptions.json"
+    },
+    {
+      "after": "cdcc72e0741a7a8077bdbbcda656376a8f1f89f4550e59513985c6ff8b1d3611",
+      "before": "ea0433424378243aa6058d800348fbe34d1cf1ea372c41911a44b81b3a182bcb",
+      "path": "packages/api-client/src/generated/staff.ts"
+    },
+    {
+      "after": "6312b63631944369abf83f8d92146458a0b5a3c66c47d52dbeb3847e3d47c39e",
+      "before": "ae5d7a05467bbd69a22e1cfa9b1b4efed8119760070f3d74d0409c742d2e4226",
+      "path": "packages/foundation/src/cv_foundation/auth_contracts.py"
+    },
+    {
+      "after": "f0c35310a23b49da31aeb0efbe04b0d15323e62af3e03a002ca3f3e56edae323",
+      "before": "1852392f8e4e5bede36150230fc12f5d7a0243587d345cf187d86de772bc104b",
+      "path": "packages/foundation/src/cv_foundation/database.py"
+    },
+    {
+      "after": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+      "before": "239898570694e48df5b7009c753718e90381130fe05a6842206225637c683905",
+      "path": "packages/foundation/src/cv_foundation/migration_ledger.py"
+    },
+    {
+      "after": "bc3dfddf8dd81610708bd99e03726f9dda152b4266898c63e27d716b7fdf9a23",
+      "before": "624e7e66b2f2f3975a0c68a3f41aa7615681a98a16eb51c28e6a80d8808eadcf",
+      "path": "packages/foundation/src/cv_foundation/settings.py"
+    },
+    {
+      "after": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+      "before": "03062b0ccc7504c9aaa167e96d53433261da24277ea0737dd8559885de6e9968",
+      "path": "tests/auth/conftest.py"
+    }
+  ],
+  "raw_index_staged_HEAD_preserved": true
+}

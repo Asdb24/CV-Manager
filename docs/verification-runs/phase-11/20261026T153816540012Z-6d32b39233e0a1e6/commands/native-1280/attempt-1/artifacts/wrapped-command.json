@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "scripts.phase11_ui",
+    "native",
+    "--viewport",
+    "1280x800"
+  ]
+}

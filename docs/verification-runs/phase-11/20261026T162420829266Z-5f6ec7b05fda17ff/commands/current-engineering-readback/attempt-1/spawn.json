@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-26T16:24:29.450301+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/current-engineering-readback/attempt-1/artifacts/",
+  "pid": 20200,
+  "root_identity": {
+    "created": "134375054694137500",
+    "pid": 20200,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

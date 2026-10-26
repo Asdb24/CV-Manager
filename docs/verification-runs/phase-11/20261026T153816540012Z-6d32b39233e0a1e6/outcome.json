@@ -1,0 +1,26 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": []
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "native-1280",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "native-1280"
+      ],
+      "id": "MAIN-NATIVE-1280-DEVELOPMENT"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [],
+  "outcome": "PASS"
+}

@@ -1,0 +1,26 @@
+{
+  "binary_copy": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T153816540012Z-6d32b39233e0a1e6\\native-1280\\inspected-shell.exe",
+  "binary_sha256": "9974daebfaff228967ddf3a3c1c196b9c5726b29d77d63e0a535009c5f3b16fa",
+  "captures": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T153816540012Z-6d32b39233e0a1e6\\native-1280\\native-captures",
+  "configuration": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T153816540012Z-6d32b39233e0a1e6\\native-1280\\settings.json",
+  "configuration_sha256": "51b1b39efda541f391786a994d99eec5f7bddc5afa4a4066b9810de478361bee",
+  "controls": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T153816540012Z-6d32b39233e0a1e6\\native-1280\\native-controls",
+  "fixture": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T153816540012Z-6d32b39233e0a1e6\\native-1280\\native-fixture.json",
+  "overlay_sha256": "b653e126c2aa46f91747993cfbc4c8944e3c4ea8fa7f15d21c5f0443970d9ef4",
+  "run": "docs/verification-runs/phase-11/20261026T153816540012Z-6d32b39233e0a1e6",
+  "scope": "Owned shell observed; native business/geometry proof pending",
+  "shell": {
+    "identity": {
+      "created": "134375027554091317",
+      "pid": 23736,
+      "running": true
+    },
+    "image": "agency-cv-shell.exe",
+    "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+    "in_owned_job": true,
+    "membership": "kernel-owned-job-list",
+    "parent_pid": 5796,
+    "pid": 23736
+  },
+  "viewport_requested": "1280x800"
+}

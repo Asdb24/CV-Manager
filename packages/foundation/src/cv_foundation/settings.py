@@ -161,6 +161,15 @@ class Resources(ClosedModel):
     rubric_interval_limit: int = Field(gt=0, le=64, strict=True)
     rubric_text_characters: int = Field(gt=0, le=100000, strict=True)
     rubric_decimal_characters: int = Field(ge=3, le=128, strict=True)
+    candidate_name_characters: int = Field(gt=0, le=10000, strict=True)
+    candidate_email_characters: int = Field(gt=0, le=320, strict=True)
+    candidate_phone_characters: int = Field(gt=0, le=1000, strict=True)
+    candidate_source_characters: int = Field(gt=0, le=10000, strict=True)
+    candidate_reason_characters: int = Field(gt=0, le=10000, strict=True)
+    candidate_page_size: int = Field(gt=0, le=1000, strict=True)
+    candidate_max_page_size: int = Field(gt=0, le=1000, strict=True)
+    candidate_search_characters: int = Field(gt=0, le=1000, strict=True)
+    candidate_duplicate_limit: int = Field(gt=0, le=100, strict=True)
 
     @model_validator(mode="after")
     def company_bounds(self) -> Resources:
@@ -168,6 +177,11 @@ class Resources(ClosedModel):
             raise ValueError("COMPANY_PAGE_CONFIGURATION_INVALID")
         if self.position_page_size > self.position_max_page_size:
             raise ValueError("POSITION_PAGE_CONFIGURATION_INVALID")
+        if (
+            self.candidate_page_size > self.candidate_max_page_size
+            or self.candidate_duplicate_limit > self.candidate_max_page_size
+        ):
+            raise ValueError("CANDIDATE_PAGE_CONFIGURATION_INVALID")
         return self
 
 

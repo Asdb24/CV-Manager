@@ -168,3 +168,27 @@ These append to the earlier implementation assessment; they do not retroactively
 | ID | Status / owner | Decision and evidence |
 | --- | --- | --- |
 | ADR-062 | VERIFIED / 05 | Actual manual run 38453840035, attempt 1, succeeded at reviewed `e5905a5e603cd9055b5025e77966db9c1dca0997` on the approved codex work branch. Existing main history/default-branch registration, explicit staging/exclusions, local/fresh dev-profile checks and main self-review pass. Two earlier failed runs are preserved. Release/runtime qualification stays UNVERIFIED at owners 34/40/41/42 and the ledger; only separately supplied Phase 06 may follow. |
+
+
+## Phase11 owned decisions, 25 October2026
+
+| ID | State / owner | Decision |
+| --- | --- | --- |
+| ADR-104 | USER-SUPPLIED OWNER CONTRACT / Phase11 | [Owned candidate/source/consent requirements](verification/phase-11/REQUIREMENTS.md) and [API contract](api/CANDIDATES_AND_CONSENT.md) implement person/contact/source assertions, explicit purpose-bound policy groups, attributed corrections and current consent lifecycle. No automatic identity merge, application creation or score is added. Legacy policy payload serialization remains stable when new candidate fields are absent. Final checks/review/verifiers/private delivery are separate mandatory gates. |
+| ADR-105 | USER-ADDED RECOVERY RECORD / Phase11 | [Dated Phase07 recovery](verification/phase-11/recovery-07/RECOVERY_2026_10_25.md) verifies12116 original bytes from the existing Git blob against the frozen manifest, with a new additional artifact. Keep the prior replacement path, ADR083, loss interval and baselines unchanged. External recovery review does not replace Phase11 review or qualify AI/product/off-machine backup. |
+| ADR-106 | DISCLOSED EXACT INDEX RESTORATION / Phase11 | A raw-index mismatch changed only six generated-file cached mtimes, with staged entries and HEAD unchanged. Both copies/diagnosis were retained externally and the exact original index restored. No baseline was refreshed; the failed development probe remains. The refreshing process was not established. This does not claim uninterrupted raw-index preservation. |
+
+## Phase11 source08 reviewer corrections, 25 October2026
+
+| ID | State / owner | Decision |
+| --- | --- | --- |
+| ADR-107 | CONFIRMED OPEN DEFECTS / Phase11 SAME TEAM | The distinct reviewer Curie reproduced P11-R1(P2), displayed-phone search incompatible with stored phone normalization, and P11-R2(P1), stale visible-list contact after consent expiry while another detail is selected. [The exact source08 review packet](phases/PHASE_11_REVIEW_SOURCE08_FINDINGS.json) remains unchanged. SAME Worker A owns a new forward0038 search correction;0036/0037 and old ledgers stay frozen. SAME Worker B owns page/detail authority refresh and browser regressions. Main integrates and verifies before SAME Curie retests. Original development5451 remains untouched, no historical baseline is refreshed and no source08 engineering PASS closes these findings or the phase. |
+
+
+## Preserved historical recovery authority excerpt for Phase11 delivery
+
+Copied verbatim from the existing dated decision; its old scope and loss disclosure remain.
+
+| ID | State / owner | Decision |
+| --- | --- | --- |
+| ADR-083 | USER ACCEPTED RECOVERY / 08 | The user explicitly accepts the dated verification supplement and requires permanent disclosure of lost original07 query-plan JSON. Preserve original hash/manifest, remaining489 dated records, the observed replacement and current08 real plans. This closes the current preservation exception; it does not restore original bytes or rewrite the historical07 gate. Phase08 still requires its current complete main audit. |

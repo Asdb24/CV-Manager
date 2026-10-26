@@ -1,0 +1,153 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "--config",
+      "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11\\20261024T125018852897Z-8472084dcf8247bd\\reviewer\\playwright.review_07.config.mjs"
+    ],
+    "configFile": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11\\20261024T125018852897Z-8472084dcf8247bd\\reviewer\\playwright.review_07.config.mjs",
+    "rootDir": "C:/Users/DHTT/Downloads/Download/do an cn/.local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/DHTT/Downloads/Download/do an cn/.local/evidence-scratch/phase-11-reviewer/20261026T161017903807Z-3e7d06629937d139/independent-browser-09-02/attempt-1/reviewer-browser-output",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "C:/Users/DHTT/Downloads/Download/do an cn/.local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer",
+        "testIgnore": [],
+        "testMatch": [
+          "privacy_rows_07.spec.mjs"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\evidence-scratch\\phase-11-reviewer\\20261026T161017903807Z-3e7d06629937d139\\independent-browser-09-02\\attempt-1\\reviewer-browser-output",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "",
+        "testDir": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11\\20261024T125018852897Z-8472084dcf8247bd\\reviewer",
+        "snapshotDir": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11\\20261024T125018852897Z-8472084dcf8247bd\\reviewer",
+        "testIgnore": [],
+        "testMatch": "privacy_rows_07.spec.mjs",
+        "timeout": 90000,
+        "use": {
+          "browserName": "chromium",
+          "headless": true,
+          "actionTimeout": 10000,
+          "trace": "off",
+          "screenshot": "off",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          }
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\evidence-scratch\\phase-11-reviewer\\20261026T161017903807Z-3e7d06629937d139\\independent-browser-09-02\\attempt-1\\phase11-browser-results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.64.0",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "privacy_rows_07.spec.mjs",
+      "file": "privacy_rows_07.spec.mjs",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "another visible row loses contact when consent expires while a different detail is selected",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 23673,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-10-26T16:11:05.765Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4aaa63d2540297223fbe-524715965bda7b02dc97",
+          "file": "privacy_rows_07.spec.mjs",
+          "line": 7,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-10-26T16:11:04.275Z",
+    "duration": 27950.926,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

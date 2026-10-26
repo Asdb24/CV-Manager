@@ -1,0 +1,137 @@
+{
+  "at": "2026-10-26T16:30:08.889956+00:00",
+  "copies": [
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261025T120914187725Z-6cb15e367c4d8b87/preseal.json",
+      "phase": "preseal",
+      "run": "docs/verification-runs/phase-11-worker-a/20261025T120914187725Z-6cb15e367c4d8b87",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "40f1daf9ce02ebb8c59caec9839347c6ab9b0fa5e2d09138275def1208c0de53"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261025T120914187725Z-6cb15e367c4d8b87/sealed.json",
+      "phase": "sealed",
+      "run": "docs/verification-runs/phase-11-worker-a/20261025T120914187725Z-6cb15e367c4d8b87",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "9a7dc71d92b404430b05f30e9f05fe22614d24caa2c2bf1b3e61a0a2f8ab8434"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261025T121013833362Z-740d2487d8db106e/preseal.json",
+      "phase": "preseal",
+      "run": "docs/verification-runs/phase-11-worker-b/20261025T121013833362Z-740d2487d8db106e",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "a9d20067ae9db7031afbc1de775c9939e9529f5f6535291beb52375da9c8d011"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261025T121013833362Z-740d2487d8db106e/sealed.json",
+      "phase": "sealed",
+      "run": "docs/verification-runs/phase-11-worker-b/20261025T121013833362Z-740d2487d8db106e",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "efd634f4e3ea7c40a059aec5752a8248d816c51c6413e634f6708e8706d34461"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261025T120850823156Z-9f827a8ad6761156/preseal.json",
+      "phase": "preseal",
+      "run": "docs/verification-runs/phase-11/20261025T120850823156Z-9f827a8ad6761156",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "9fd98b1f5d80a1cab166e89aa1df1bfc597f9d8542c4a5f953eb4f2882bc589f"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261025T120850823156Z-9f827a8ad6761156/sealed.json",
+      "phase": "sealed",
+      "run": "docs/verification-runs/phase-11/20261025T120850823156Z-9f827a8ad6761156",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "ba10eef8976929e38238c5bf24b7c89298741e23c50578f6bf0e39f496ff6792"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T153816540012Z-6d32b39233e0a1e6/preseal.json",
+      "phase": "preseal",
+      "run": "docs/verification-runs/phase-11/20261026T153816540012Z-6d32b39233e0a1e6",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "9195e6695e68d077b26a5daf931258c4a807783cf91892e176375fde31075d8c"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T153816540012Z-6d32b39233e0a1e6/sealed.json",
+      "phase": "sealed",
+      "run": "docs/verification-runs/phase-11/20261026T153816540012Z-6d32b39233e0a1e6",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "697d9a39a4b2214f00175472f24e141ddeafa7125bc398bab1948c505a1cf054"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T154709890622Z-c61b24f5c7158d20/preseal.json",
+      "phase": "preseal",
+      "run": "docs/verification-runs/phase-11/20261026T154709890622Z-c61b24f5c7158d20",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "c262f22c3cae1add9dd35ebae2af027beb84c31dc8c2822f4d731f6b21d70e32"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T154709890622Z-c61b24f5c7158d20/sealed.json",
+      "phase": "sealed",
+      "run": "docs/verification-runs/phase-11/20261026T154709890622Z-c61b24f5c7158d20",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "b420ddb70a5924f865953e6c340984c0a16d2fc04832e3e981441a5084b532d8"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T160720329659Z-e5faa9b064486c7c/preseal.json",
+      "phase": "preseal",
+      "run": "docs/verification-runs/phase-11-reviewer/20261026T160720329659Z-e5faa9b064486c7c",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "c7b27d1ae026b8b9b4711e82e628dbd76010c2a483cd1956fa3b00794d5d52b9"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T160720329659Z-e5faa9b064486c7c/sealed.json",
+      "phase": "sealed",
+      "run": "docs/verification-runs/phase-11-reviewer/20261026T160720329659Z-e5faa9b064486c7c",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "dda60f689366a9c5b99b6430430ccf341ebdebe3243cb60a2834d15ffb3e7119"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T161017903807Z-3e7d06629937d139/preseal.json",
+      "phase": "preseal",
+      "run": "docs/verification-runs/phase-11-reviewer/20261026T161017903807Z-3e7d06629937d139",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "b0d2c9f347c667972c9f7d98fc98f95e98c24d282cd7ebcd7ab54beac54abf35"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T161017903807Z-3e7d06629937d139/sealed.json",
+      "phase": "sealed",
+      "run": "docs/verification-runs/phase-11-reviewer/20261026T161017903807Z-3e7d06629937d139",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "3b580789622b76ed2f13519455c251935575dcc1c7b716011a64f1c986f9241d"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T162420829266Z-5f6ec7b05fda17ff/preseal.json",
+      "phase": "preseal",
+      "run": "docs/verification-runs/phase-11/20261026T162420829266Z-5f6ec7b05fda17ff",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "d8d92fdbd2769ca60c98d6936213b996bf60b7ba3739d88d77233cebc446dfa2"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T162420829266Z-5f6ec7b05fda17ff/sealed.json",
+      "phase": "sealed",
+      "run": "docs/verification-runs/phase-11/20261026T162420829266Z-5f6ec7b05fda17ff",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "0d6e034bd28b26961516c646ab24fa162e26cb8b5a2eced6ce3614ae7b9270d1"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T162420829266Z-5f6ec7b05fda17ff/independent-preseal.json",
+      "phase": "independent-preseal",
+      "run": "docs/verification-runs/phase-11/20261026T162420829266Z-5f6ec7b05fda17ff",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "320d4d830116bfb4dba6ebd4d164eb9d1c25772fcebda8e1923276032f88ed15"
+    },
+    {
+      "path": "docs/phases/phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/verification-receipts/20261026T162420829266Z-5f6ec7b05fda17ff/independent-postseal.json",
+      "phase": "independent-postseal",
+      "run": "docs/verification-runs/phase-11/20261026T162420829266Z-5f6ec7b05fda17ff",
+      "scope": "Exact copy of actual external read-only program receipt; no seal modification",
+      "sha256": "2dd347d9fedc0e82d23fa3582b03ad035b59665a4b374cdb80ec1bf2263db405"
+    }
+  ],
+  "engineering_manifest_sha256": "f90d4aca6b3ccf240cddc19cdf3057b8219abac76052baddb8d5e4d5722984c2",
+  "engineering_owner_run": "docs/verification-runs/phase-11/20261026T162420829266Z-5f6ec7b05fda17ff",
+  "implementation_source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+  "limits": "Engineering only; Git delivery and final phase gate remain separate. Baselines were not refreshed.",
+  "private_Git_delivery_complete": false,
+  "schema": "cv-phase11-published-engineering-receipts/v1"
+}

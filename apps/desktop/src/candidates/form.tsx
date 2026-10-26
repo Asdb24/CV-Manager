@@ -1,0 +1,349 @@
+import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  StateNotice,
+} from "@cv/ui";
+import type {
+  Candidate,
+  CandidateCreate,
+  CandidateFailure,
+  CandidateMetadata,
+  CandidatePolicy,
+} from "./client";
+
+export type CandidateDraft = {
+  display_name: string;
+  email: string;
+  phone: string;
+  source_kind: CandidateCreate["source_kind"] | "";
+  source_description: string;
+  source_policy_id: string;
+  consent_policy_id: string;
+  retention_policy_id: string;
+  erasure_policy_id: string;
+  resource_policy_id: string;
+  consent_expires_at: string;
+  consent_confirmed: boolean;
+  synthetic: boolean;
+  correction_reason: string;
+};
+export function candidateDraft(record: Candidate | null): CandidateDraft {
+  const pin = (kind: CandidatePolicy["kind"]) =>
+    record?.policy_pins.find((item) => item.kind === kind)?.id ?? "";
+  return {
+    display_name: record?.display_name ?? "",
+    email: record?.email ?? "",
+    phone: record?.phone ?? "",
+    source_kind: record?.source_kind ?? "",
+    source_description: record?.source_description ?? "",
+    source_policy_id: pin("source"),
+    consent_policy_id: pin("consent"),
+    retention_policy_id: pin("retention"),
+    erasure_policy_id: pin("erasure"),
+    resource_policy_id: pin("resource"),
+    consent_expires_at: record?.consent_expires_at ?? "",
+    consent_confirmed: false,
+    synthetic: false,
+    correction_reason: "",
+  };
+}
+
+export function candidateBody(
+  draft: CandidateDraft,
+  purpose: string,
+): CandidateCreate | null {
+  if (!draft.source_kind || !draft.consent_confirmed || !draft.synthetic)
+    return null;
+  return {
+    purpose_id: purpose,
+    display_name: draft.display_name,
+    email: draft.email === "" ? null : draft.email,
+    phone: draft.phone === "" ? null : draft.phone,
+    source_kind: draft.source_kind,
+    source_description: draft.source_description,
+    source_policy_id: draft.source_policy_id,
+    consent_policy_id: draft.consent_policy_id,
+    retention_policy_id: draft.retention_policy_id,
+    erasure_policy_id: draft.erasure_policy_id,
+    resource_policy_id: draft.resource_policy_id,
+    consent_expires_at: draft.consent_expires_at,
+    consent_confirmed: true,
+    synthetic: true,
+  };
+}
+
+export const policyLabels = {
+  source: "Chính sách nguồn",
+  purpose: "Mục đích tuyển dụng",
+  consent: "Chính sách đồng ý",
+  retention: "Chính sách lưu giữ",
+  erasure: "Chính sách xóa dữ liệu",
+  resource: "Chính sách tài nguyên",
+};
+export const sourceLabels = {
+  staff_entry: "Nhân viên ghi nhận",
+  candidate_provided: "Ứng viên cung cấp",
+  referral: "Được giới thiệu",
+};
+
+export function CandidateForm({
+  draft,
+  onChange,
+  metadata,
+  editing,
+  busy,
+  failure,
+  onSubmit,
+  onClose,
+  onPoliciesMore,
+  policiesPending,
+}: {
+  draft: CandidateDraft;
+  onChange: (draft: CandidateDraft) => void;
+  metadata: CandidateMetadata;
+  editing: boolean;
+  busy: boolean;
+  failure: CandidateFailure | null;
+  onSubmit: () => void;
+  onClose: () => void;
+  onPoliciesMore: () => void;
+  policiesPending: boolean;
+}) {
+  function change<K extends keyof CandidateDraft>(
+    key: K,
+    value: CandidateDraft[K],
+  ) {
+    onChange({ ...draft, [key]: value });
+  }
+  const error = (field: CandidateFailure["field"]) =>
+    failure?.errors?.find((item) => item.field === field)?.message ?? null;
+  const selectedSource = metadata.policies.find(
+    (item) => item.id === draft.source_policy_id,
+  );
+  const kinds = metadata.source_kinds.filter((kind) =>
+    selectedSource?.source_kinds.includes(kind),
+  );
+  const limits = metadata.constraints;
+  return (
+    <form
+      className="candidate-form"
+      aria-label="Thông tin ứng viên"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+      autoComplete="off"
+    >
+      <fieldset disabled={busy}>
+        <legend>Danh tính và liên hệ</legend>
+        <div className="candidate-form-fields">
+          <Field
+            className="candidate-form-wide"
+            label="Họ và tên"
+            required
+            validationState={error("display_name") ? "error" : "none"}
+            validationMessage={error("display_name")}
+          >
+            <Input
+              aria-label="Họ và tên"
+              autoFocus
+              value={draft.display_name}
+              maxLength={limits.name_characters}
+              onChange={(_, data) => {
+                change("display_name", data.value);
+              }}
+            />
+          </Field>
+          <Field
+            label="Email"
+            validationState={error("email") ? "error" : "none"}
+            validationMessage={error("email")}
+          >
+            <Input
+              aria-label="Email"
+              value={draft.email}
+              maxLength={limits.email_characters}
+              onChange={(_, data) => {
+                change("email", data.value);
+              }}
+            />
+          </Field>
+          <Field
+            label="Số điện thoại"
+            hint="Cần ít nhất email hoặc số điện thoại."
+            validationState={error("phone") ? "error" : "none"}
+            validationMessage={error("phone")}
+          >
+            <Input
+              aria-label="Số điện thoại"
+              value={draft.phone}
+              maxLength={limits.phone_characters}
+              onChange={(_, data) => {
+                change("phone", data.value);
+              }}
+            />
+          </Field>
+        </div>
+      </fieldset>
+      <fieldset disabled={busy}>
+        <legend>Nguồn và chính sách áp dụng</legend>
+        {metadata.next_after && (
+          <Button disabled={policiesPending} onClick={onPoliciesMore}>
+            {policiesPending ? "Đang tải chính sách…" : "Chính sách tiếp"}
+          </Button>
+        )}
+        <div className="candidate-form-fields">
+          {(
+            ["source", "consent", "retention", "erasure", "resource"] as const
+          ).map((kind) => {
+            const field = `${kind}_policy_id` as const;
+            const choices = metadata.policies.filter(
+              (item) => item.kind === kind,
+            );
+            const choice = choices.find((item) => item.id === draft[field]);
+            return (
+              <Field
+                key={kind}
+                label={policyLabels[kind]}
+                required
+                validationState={error(field) ? "error" : "none"}
+                validationMessage={error(field)}
+                hint={
+                  choice
+                    ? `${choice.description}. Chủ sở hữu: ${choice.owner_user_id} (${choice.owner_role}). Hết hạn: ${choice.expires_at}.`
+                    : "Chọn chính sách đang được phép sử dụng."
+                }
+              >
+                <Select
+                  aria-label={policyLabels[kind]}
+                  value={draft[field]}
+                  onChange={(_, data) => {
+                    const next = { ...draft, [field]: data.value };
+                    if (kind === "source") next.source_kind = "";
+                    onChange(next);
+                  }}
+                >
+                  <option value="">Chọn chính sách</option>
+                  {choices.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.version} · {item.description}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            );
+          })}
+          <Field
+            label="Loại nguồn"
+            required
+            validationState={error("source_kind") ? "error" : "none"}
+            validationMessage={error("source_kind")}
+          >
+            <Select
+              aria-label="Loại nguồn"
+              value={draft.source_kind}
+              onChange={(_, data) => {
+                const selected = kinds.find((kind) => kind === data.value);
+                change("source_kind", selected ?? "");
+              }}
+            >
+              <option value="">Chọn loại nguồn</option>
+              {kinds.map((kind) => (
+                <option key={kind} value={kind}>
+                  {sourceLabels[kind]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            className="candidate-form-wide"
+            label="Nội dung ghi nhận nguồn"
+            required
+            hint="Đây là lời ghi nhận có nguồn, chưa xác minh độc lập."
+            validationState={error("source_description") ? "error" : "none"}
+            validationMessage={error("source_description")}
+          >
+            <Textarea
+              aria-label="Nội dung ghi nhận nguồn"
+              resize="vertical"
+              value={draft.source_description}
+              maxLength={limits.source_characters}
+              onChange={(_, data) => {
+                change("source_description", data.value);
+              }}
+            />
+          </Field>
+        </div>
+      </fieldset>
+      <fieldset disabled={busy}>
+        <legend>Đồng ý theo mục đích tuyển dụng</legend>
+        <Field
+          label="Đồng ý có hiệu lực đến"
+          required
+          hint="Nhập ngày giờ kèm múi giờ, ví dụ định dạng YYYY-MM-DDTHH:mm:ss+07:00. Thời hạn phải nằm trong chính sách đã chọn."
+          validationState={error("consent_expires_at") ? "error" : "none"}
+          validationMessage={error("consent_expires_at")}
+        >
+          <Input
+            aria-label="Đồng ý có hiệu lực đến"
+            value={draft.consent_expires_at}
+            onChange={(_, data) => {
+              change("consent_expires_at", data.value);
+            }}
+          />
+        </Field>
+        <Checkbox
+          checked={draft.consent_confirmed}
+          label="Tôi ghi nhận sự đồng ý rõ ràng cho mục đích và phiên bản chính sách đã chọn."
+          onChange={(_, data) => {
+            change("consent_confirmed", data.checked === true);
+          }}
+        />
+        <Checkbox
+          checked={draft.synthetic}
+          label="Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra."
+          onChange={(_, data) => {
+            change("synthetic", data.checked === true);
+          }}
+        />
+        {editing && (
+          <Field
+            label="Lý do hiệu chỉnh"
+            required
+            validationState={error("correction_reason") ? "error" : "none"}
+            validationMessage={error("correction_reason")}
+          >
+            <Textarea
+              aria-label="Lý do hiệu chỉnh"
+              resize="vertical"
+              value={draft.correction_reason}
+              maxLength={limits.reason_characters}
+              onChange={(_, data) => {
+                change("correction_reason", data.value);
+              }}
+            />
+          </Field>
+        )}
+      </fieldset>
+      {failure && (
+        <StateNotice kind="error" title={failure.message}>
+          {failure.errors
+            ?.filter((item) => !item.field)
+            .map((item, index) => (
+              <p key={index}>{item.message}</p>
+            ))}
+        </StateNotice>
+      )}
+      <div className="cv-dialog-actions">
+        <Button onClick={onClose}>Đóng</Button>
+        <Button appearance="primary" type="submit" disabled={busy}>
+          {busy ? "Đang lưu…" : "Lưu ứng viên"}
+        </Button>
+      </div>
+    </form>
+  );
+}

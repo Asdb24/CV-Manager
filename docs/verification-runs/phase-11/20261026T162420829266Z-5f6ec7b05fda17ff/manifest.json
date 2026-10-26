@@ -1,0 +1,109 @@
+{
+  "exclusions": [
+    "manifest.json",
+    "seal.json"
+  ],
+  "files": {
+    "attachments/engineering-reader.py": {
+      "sha256": "b66c5a1da4724d91a00def9ba420d0c36bacc227f80b69273a530df3c45ede7e",
+      "size": 6017
+    },
+    "attachments/independent-verifier.py": {
+      "sha256": "701277b87eef791424f95009467087c8606b9d5f088a4b73993922d2cba4be4e",
+      "size": 8532
+    },
+    "attachments/main-readback-source09.json": {
+      "sha256": "69e8dd4ce5a5c0586d098b2a69318aac2a50105d63038604984803488927c71a",
+      "size": 6735
+    },
+    "attachments/main-self-review.md": {
+      "sha256": "2bd64915f7f00151fdc4abc906d8f397d04b88cda9d972e9fcf55ca85c2ccc04",
+      "size": 7197
+    },
+    "attachments/native-observations-reader.py": {
+      "sha256": "e2c155697bd030bf6a17e73586dbdc323dff11045c8cb0926bfccadd3a3b7a48",
+      "size": 4519
+    },
+    "attachments/process-creation-readback.py": {
+      "sha256": "21633050af1d7b0c628cadd2328cacbeb86db589ce95bde14594b5c06f1ad84b",
+      "size": 2598
+    },
+    "attachments/process-observer-checks.json": {
+      "sha256": "b8ff698595ef0d1f739b864aa8ca11ca186aa6e71d3b1147fd83617d46b608e9",
+      "size": 819
+    },
+    "attachments/review.json": {
+      "sha256": "9acc3b55dd90e7fb8ff56c77ec5eecb5bcc9e0bb80f25300d3e55cc622770c6a",
+      "size": 8230
+    },
+    "attachments/reviewer-packet.json": {
+      "sha256": "3bcfe28e99653a2219aa5eada615fbf81809d2c43838268c3d5585aa3094ac8f",
+      "size": 51536
+    },
+    "commands/current-engineering-readback/attempt-1/artifacts/.writers/e976b4da67eca33a0361b201d3329bd4/done.json": {
+      "sha256": "a126b87592375dea1d23b396780e73c366d02a91c148daf8834546cbba6478da",
+      "size": 164
+    },
+    "commands/current-engineering-readback/attempt-1/artifacts/.writers/e976b4da67eca33a0361b201d3329bd4/start.json": {
+      "sha256": "5bec0f7eab7675d9676de553e466cd9b004482f4f1f19bb8b2d6e156eeeab067",
+      "size": 143
+    },
+    "commands/current-engineering-readback/attempt-1/artifacts/engineering-readback.json": {
+      "sha256": "0dc7494fd270ef532ed88abe032a68ea1b35fa1378551968bb2f33c103627900",
+      "size": 8271
+    },
+    "commands/current-engineering-readback/attempt-1/artifacts/process-tree.json": {
+      "sha256": "fcbb76b757854f9714afda1732e82fcc58f24c4c7f778449d7a98888dfdd1f9d",
+      "size": 181341
+    },
+    "commands/current-engineering-readback/attempt-1/child-context.json": {
+      "sha256": "89e307a74543e056898995a14dfb18a5cc8cbfc0c68f20e85eeb94a796623406",
+      "size": 542
+    },
+    "commands/current-engineering-readback/attempt-1/end.json": {
+      "sha256": "aa9f3e2f4def0ed8f95fee2e09a89984fbc612b42d50cc771b76f17d8b4b8163",
+      "size": 82640
+    },
+    "commands/current-engineering-readback/attempt-1/registration.json": {
+      "sha256": "066ae1b3c4588605fe6df01a267749e75167b33f976292fac14b537b1e8ff3c7",
+      "size": 215
+    },
+    "commands/current-engineering-readback/attempt-1/spawn.json": {
+      "sha256": "7331808d4d3ef7c4638f09ef91522d2e6fb7496d0a36a144b31f5dbb5e557da8",
+      "size": 328
+    },
+    "commands/current-engineering-readback/attempt-1/start.json": {
+      "sha256": "c65144f77659d3d8211777027a6346dac5a67809830b1be3f0fa60ce8501c1b5",
+      "size": 82272
+    },
+    "commands/current-engineering-readback/attempt-1/stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    "commands/current-engineering-readback/attempt-1/stdout.log": {
+      "sha256": "8cadae9d3b2c44a043a13bd8879fe9e686a60bfe77f128959bf51f7a1c4f5eb8",
+      "size": 173
+    },
+    "coordinator.json": {
+      "sha256": "d4c2a0a1ab3ba44096a7f0e5ad8ba7b992cffb05a3484f113569c8326bf7c94d",
+      "size": 239
+    },
+    "outcome.json": {
+      "sha256": "60b8d6b480b6c47135edb333cd4385745f3c1434b9dafe59ef6fbcb957fff234",
+      "size": 595
+    },
+    "report.md": {
+      "sha256": "0941db358570ebee6ebb958ddf5e7430c3ff71ec947805e7232b16ee268a3eab",
+      "size": 1700
+    },
+    "run.json": {
+      "sha256": "08938855d767fd80b6118f6231bc9d7d9c986d4a5357a035ee1e3f1feffa2838",
+      "size": 100032
+    },
+    "writers-closed.json": {
+      "sha256": "04b6348b27e93c9dcc56fd8718266f8e82b7501b2e06345ae4bd9eb9c458f664",
+      "size": 80
+    }
+  },
+  "schema": "cv-artifact-manifest/v1"
+}

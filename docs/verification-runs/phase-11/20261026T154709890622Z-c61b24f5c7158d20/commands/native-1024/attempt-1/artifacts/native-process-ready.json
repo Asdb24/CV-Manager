@@ -1,0 +1,26 @@
+{
+  "binary_copy": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T154709890622Z-c61b24f5c7158d20\\native-1024\\inspected-shell.exe",
+  "binary_sha256": "dc6acd5b34332a04dfdb557821fd27aade875f44601333ff04d98ae844aa4de1",
+  "captures": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T154709890622Z-c61b24f5c7158d20\\native-1024\\native-captures",
+  "configuration": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T154709890622Z-c61b24f5c7158d20\\native-1024\\settings.json",
+  "configuration_sha256": "cdc819a38f64b585615ab2f130008572cc84ff1abc0d2d266a377c300f96326f",
+  "controls": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T154709890622Z-c61b24f5c7158d20\\native-1024\\native-controls",
+  "fixture": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11-ui\\20261026T154709890622Z-c61b24f5c7158d20\\native-1024\\native-fixture.json",
+  "overlay_sha256": "a95373085570e9dd61dc0fefc5c71912235f8615cd374884c5a524051d41297f",
+  "run": "docs/verification-runs/phase-11/20261026T154709890622Z-c61b24f5c7158d20",
+  "scope": "Owned shell observed; native business/geometry proof pending",
+  "shell": {
+    "identity": {
+      "created": "134375032878735089",
+      "pid": 18748,
+      "running": true
+    },
+    "image": "agency-cv-shell.exe",
+    "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+    "in_owned_job": true,
+    "membership": "kernel-owned-job-list",
+    "parent_pid": 7176,
+    "pid": 18748
+  },
+  "viewport_requested": "1024x768"
+}

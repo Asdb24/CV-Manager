@@ -267,6 +267,1109 @@
         "title": "BootstrapCreate",
         "type": "object"
       },
+      "CandidateChange": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "edit",
+              "archive",
+              "restore",
+              "withdraw"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "assertion_status": {
+            "const": "staff_assertion",
+            "title": "Assertion Status",
+            "type": "string"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "privacy_epoch": {
+            "format": "uuid",
+            "title": "Privacy Epoch",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/CandidateRecord"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scope_id": {
+            "format": "uuid",
+            "title": "Scope Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "scope_id",
+          "privacy_epoch",
+          "actor_id",
+          "action",
+          "reason",
+          "observed_at",
+          "assertion_status",
+          "record"
+        ],
+        "title": "CandidateChange",
+        "type": "object"
+      },
+      "CandidateConstraints": {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate_limit": {
+            "exclusiveMinimum": 0.0,
+            "title": "Duplicate Limit",
+            "type": "integer"
+          },
+          "email_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Email Characters",
+            "type": "integer"
+          },
+          "max_page_size": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Page Size",
+            "type": "integer"
+          },
+          "name_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Name Characters",
+            "type": "integer"
+          },
+          "page_size": {
+            "exclusiveMinimum": 0.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "phone_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Phone Characters",
+            "type": "integer"
+          },
+          "reason_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Reason Characters",
+            "type": "integer"
+          },
+          "search_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Search Characters",
+            "type": "integer"
+          },
+          "source_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Source Characters",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "name_characters",
+          "email_characters",
+          "phone_characters",
+          "source_characters",
+          "reason_characters",
+          "page_size",
+          "max_page_size",
+          "search_characters",
+          "duplicate_limit"
+        ],
+        "title": "CandidateConstraints",
+        "type": "object"
+      },
+      "CandidateCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "consent_confirmed": {
+            "const": true,
+            "title": "Consent Confirmed",
+            "type": "boolean"
+          },
+          "consent_expires_at": {
+            "format": "date-time",
+            "title": "Consent Expires At",
+            "type": "string"
+          },
+          "consent_policy_id": {
+            "format": "uuid",
+            "title": "Consent Policy Id",
+            "type": "string"
+          },
+          "display_name": {
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "erasure_policy_id": {
+            "format": "uuid",
+            "title": "Erasure Policy Id",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "purpose_id": {
+            "format": "uuid",
+            "title": "Purpose Id",
+            "type": "string"
+          },
+          "resource_policy_id": {
+            "format": "uuid",
+            "title": "Resource Policy Id",
+            "type": "string"
+          },
+          "retention_policy_id": {
+            "format": "uuid",
+            "title": "Retention Policy Id",
+            "type": "string"
+          },
+          "source_description": {
+            "minLength": 1,
+            "title": "Source Description",
+            "type": "string"
+          },
+          "source_kind": {
+            "enum": [
+              "staff_entry",
+              "candidate_provided",
+              "referral"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "source_policy_id": {
+            "format": "uuid",
+            "title": "Source Policy Id",
+            "type": "string"
+          },
+          "synthetic": {
+            "const": true,
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "purpose_id",
+          "display_name",
+          "email",
+          "phone",
+          "source_kind",
+          "source_description",
+          "source_policy_id",
+          "consent_policy_id",
+          "retention_policy_id",
+          "erasure_policy_id",
+          "resource_policy_id",
+          "consent_expires_at",
+          "consent_confirmed",
+          "synthetic"
+        ],
+        "title": "CandidateCreate",
+        "type": "object"
+      },
+      "CandidateDuplicate": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "matched_fields": {
+            "items": {
+              "enum": [
+                "email",
+                "phone"
+              ],
+              "type": "string"
+            },
+            "title": "Matched Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "matched_fields"
+        ],
+        "title": "CandidateDuplicate",
+        "type": "object"
+      },
+      "CandidateDuplicates": {
+        "additionalProperties": false,
+        "properties": {
+          "automatic_merge": {
+            "const": false,
+            "title": "Automatic Merge",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateDuplicate"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "limit",
+          "automatic_merge"
+        ],
+        "title": "CandidateDuplicates",
+        "type": "object"
+      },
+      "CandidateEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "consent_confirmed": {
+            "const": true,
+            "title": "Consent Confirmed",
+            "type": "boolean"
+          },
+          "consent_expires_at": {
+            "format": "date-time",
+            "title": "Consent Expires At",
+            "type": "string"
+          },
+          "consent_policy_id": {
+            "format": "uuid",
+            "title": "Consent Policy Id",
+            "type": "string"
+          },
+          "correction_reason": {
+            "minLength": 1,
+            "title": "Correction Reason",
+            "type": "string"
+          },
+          "display_name": {
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "erasure_policy_id": {
+            "format": "uuid",
+            "title": "Erasure Policy Id",
+            "type": "string"
+          },
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "purpose_id": {
+            "format": "uuid",
+            "title": "Purpose Id",
+            "type": "string"
+          },
+          "resource_policy_id": {
+            "format": "uuid",
+            "title": "Resource Policy Id",
+            "type": "string"
+          },
+          "retention_policy_id": {
+            "format": "uuid",
+            "title": "Retention Policy Id",
+            "type": "string"
+          },
+          "source_description": {
+            "minLength": 1,
+            "title": "Source Description",
+            "type": "string"
+          },
+          "source_kind": {
+            "enum": [
+              "staff_entry",
+              "candidate_provided",
+              "referral"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "source_policy_id": {
+            "format": "uuid",
+            "title": "Source Policy Id",
+            "type": "string"
+          },
+          "synthetic": {
+            "const": true,
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "purpose_id",
+          "display_name",
+          "email",
+          "phone",
+          "source_kind",
+          "source_description",
+          "source_policy_id",
+          "consent_policy_id",
+          "retention_policy_id",
+          "erasure_policy_id",
+          "resource_policy_id",
+          "consent_expires_at",
+          "consent_confirmed",
+          "synthetic",
+          "expected_revision",
+          "correction_reason"
+        ],
+        "title": "CandidateEdit",
+        "type": "object"
+      },
+      "CandidateEligibility": {
+        "additionalProperties": false,
+        "properties": {
+          "actual_erasure": {
+            "const": "later_owner_required",
+            "title": "Actual Erasure",
+            "type": "string"
+          },
+          "can_archive": {
+            "title": "Can Archive",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_request_erasure": {
+            "title": "Can Request Erasure",
+            "type": "boolean"
+          },
+          "can_restore": {
+            "title": "Can Restore",
+            "type": "boolean"
+          },
+          "can_withdraw": {
+            "title": "Can Withdraw",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "can_edit",
+          "can_archive",
+          "can_restore",
+          "can_withdraw",
+          "can_request_erasure",
+          "actual_erasure"
+        ],
+        "title": "CandidateEligibility",
+        "type": "object"
+      },
+      "CandidateErrorRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reload_current_revision",
+                  "retry_same_command"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateFieldError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "enum": [
+                  "purpose_id",
+                  "display_name",
+                  "email",
+                  "phone",
+                  "source_kind",
+                  "source_description",
+                  "source_policy_id",
+                  "consent_policy_id",
+                  "retention_policy_id",
+                  "erasure_policy_id",
+                  "resource_policy_id",
+                  "consent_expires_at",
+                  "consent_confirmed",
+                  "synthetic",
+                  "expected_revision",
+                  "correction_reason",
+                  "reason",
+                  "after",
+                  "q",
+                  "limit",
+                  "include_archived",
+                  "after_revision",
+                  "candidate_id",
+                  "idempotency_key"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "CandidateErrorRecord",
+        "type": "object"
+      },
+      "CandidateFieldError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "FIELD_REQUIRED",
+              "VALUE_INVALID",
+              "TYPE_INVALID",
+              "TIMESTAMP_INVALID",
+              "EXTRA_INPUT_FORBIDDEN",
+              "REQUEST_INVALID"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "enum": [
+                  "purpose_id",
+                  "display_name",
+                  "email",
+                  "phone",
+                  "source_kind",
+                  "source_description",
+                  "source_policy_id",
+                  "consent_policy_id",
+                  "retention_policy_id",
+                  "erasure_policy_id",
+                  "resource_policy_id",
+                  "consent_expires_at",
+                  "consent_confirmed",
+                  "synthetic",
+                  "expected_revision",
+                  "correction_reason",
+                  "reason",
+                  "after",
+                  "q",
+                  "limit",
+                  "include_archived",
+                  "after_revision",
+                  "candidate_id",
+                  "idempotency_key"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "message"
+        ],
+        "title": "CandidateFieldError",
+        "type": "object"
+      },
+      "CandidateGuard": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "purpose_id": {
+            "format": "uuid",
+            "title": "Purpose Id",
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose_id",
+          "expected_revision",
+          "reason"
+        ],
+        "title": "CandidateGuard",
+        "type": "object"
+      },
+      "CandidateHistoryPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateChange"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_after_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After Revision"
+          }
+        },
+        "required": [
+          "items",
+          "next_after_revision",
+          "limit"
+        ],
+        "title": "CandidateHistoryPage",
+        "type": "object"
+      },
+      "CandidateMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "actual_erasure": {
+            "const": "later_owner_required",
+            "title": "Actual Erasure",
+            "type": "string"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/CandidateConstraints"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/CandidatePolicyChoice"
+            },
+            "title": "Policies",
+            "type": "array"
+          },
+          "purposes": {
+            "items": {
+              "$ref": "#/components/schemas/CandidatePurpose"
+            },
+            "title": "Purposes",
+            "type": "array"
+          },
+          "source_kinds": {
+            "items": {
+              "enum": [
+                "staff_entry",
+                "candidate_provided",
+                "referral"
+              ],
+              "type": "string"
+            },
+            "title": "Source Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "purposes",
+          "policies",
+          "next_after",
+          "limit",
+          "constraints",
+          "source_kinds",
+          "actual_erasure"
+        ],
+        "title": "CandidateMetadata",
+        "type": "object"
+      },
+      "CandidatePage": {
+        "additionalProperties": false,
+        "properties": {
+          "constraints": {
+            "$ref": "#/components/schemas/CandidateConstraints"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateRecord"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          }
+        },
+        "required": [
+          "items",
+          "next_after",
+          "limit",
+          "constraints"
+        ],
+        "title": "CandidatePage",
+        "type": "object"
+      },
+      "CandidatePolicyChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "data_classes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Data Classes",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "source",
+              "purpose",
+              "consent",
+              "retention",
+              "erasure",
+              "resource"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner_role": {
+            "title": "Owner Role",
+            "type": "string"
+          },
+          "owner_user_id": {
+            "format": "uuid",
+            "title": "Owner User Id",
+            "type": "string"
+          },
+          "source_kinds": {
+            "items": {
+              "enum": [
+                "staff_entry",
+                "candidate_provided",
+                "referral"
+              ],
+              "type": "string"
+            },
+            "title": "Source Kinds",
+            "type": "array"
+          },
+          "synthetic_only": {
+            "title": "Synthetic Only",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "version",
+          "owner_user_id",
+          "owner_role",
+          "expires_at",
+          "synthetic_only",
+          "description",
+          "source_kinds",
+          "data_classes"
+        ],
+        "title": "CandidatePolicyChoice",
+        "type": "object"
+      },
+      "CandidatePolicyPin": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "source",
+              "purpose",
+              "consent",
+              "retention",
+              "erasure",
+              "resource"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner_role": {
+            "title": "Owner Role",
+            "type": "string"
+          },
+          "owner_user_id": {
+            "format": "uuid",
+            "title": "Owner User Id",
+            "type": "string"
+          },
+          "synthetic_only": {
+            "title": "Synthetic Only",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "version",
+          "owner_user_id",
+          "owner_role",
+          "expires_at",
+          "synthetic_only"
+        ],
+        "title": "CandidatePolicyPin",
+        "type": "object"
+      },
+      "CandidatePurpose": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "expires_at"
+        ],
+        "title": "CandidatePurpose",
+        "type": "object"
+      },
+      "CandidateRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "consent_expires_at": {
+            "format": "date-time",
+            "title": "Consent Expires At",
+            "type": "string"
+          },
+          "consent_status": {
+            "enum": [
+              "active",
+              "expired",
+              "withdrawn"
+            ],
+            "title": "Consent Status",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "eligibility": {
+            "$ref": "#/components/schemas/CandidateEligibility"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "policy_pins": {
+            "items": {
+              "$ref": "#/components/schemas/CandidatePolicyPin"
+            },
+            "title": "Policy Pins",
+            "type": "array"
+          },
+          "privacy_epoch": {
+            "format": "uuid",
+            "title": "Privacy Epoch",
+            "type": "string"
+          },
+          "purpose_id": {
+            "format": "uuid",
+            "title": "Purpose Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scope_id": {
+            "format": "uuid",
+            "title": "Scope Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "null"
+          },
+          "source_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Description"
+          },
+          "source_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "staff_entry",
+                  "candidate_provided",
+                  "referral"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Kind"
+          }
+        },
+        "required": [
+          "id",
+          "scope_id",
+          "purpose_id",
+          "revision",
+          "privacy_epoch",
+          "display_name",
+          "email",
+          "phone",
+          "source_kind",
+          "source_description",
+          "policy_pins",
+          "consent_expires_at",
+          "consent_status",
+          "archived_at",
+          "eligibility",
+          "score"
+        ],
+        "title": "CandidateRecord",
+        "type": "object"
+      },
+      "CandidateResult": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate": {
+            "$ref": "#/components/schemas/CandidateRecord"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "candidate",
+          "replayed"
+        ],
+        "title": "CandidateResult",
+        "type": "object"
+      },
       "Capability": {
         "additionalProperties": false,
         "properties": {
@@ -1852,6 +2955,149 @@
       "PolicyDefinition": {
         "additionalProperties": false,
         "properties": {
+          "candidate_consent_required": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Consent Required"
+          },
+          "candidate_data_classes": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "contact",
+                    "source_assertion",
+                    "consent",
+                    "history"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Data Classes"
+          },
+          "candidate_duplicate_limit": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Duplicate Limit"
+          },
+          "candidate_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Enabled"
+          },
+          "candidate_erasure_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Erasure Allowed"
+          },
+          "candidate_max_page_size": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Max Page Size"
+          },
+          "candidate_purpose_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Purpose Ids"
+          },
+          "candidate_restore_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Restore Allowed"
+          },
+          "candidate_search_characters": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Search Characters"
+          },
+          "candidate_source_kinds": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "staff_entry",
+                    "candidate_provided",
+                    "referral"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 3,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Source Kinds"
+          },
           "clock": {
             "const": "database-utc",
             "title": "Clock",
@@ -4362,6 +5608,1241 @@
           }
         ],
         "summary": "Staff Capabilities",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/candidates": {
+      "get": {
+        "operationId": "listCandidates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "purpose_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Purpose Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "gt": 0,
+                  "le": 2147483647,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidatePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Page",
+        "tags": [
+          "staff"
+        ]
+      },
+      "post": {
+        "operationId": "createCandidate",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/candidates/metadata": {
+      "get": {
+        "operationId": "candidateMetadata",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "purpose_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Purpose Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "gt": 0,
+                  "le": 2147483647,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateMetadata"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Metadata",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/candidates/{candidate_id}": {
+      "get": {
+        "operationId": "getCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "purpose_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Purpose Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get",
+        "tags": [
+          "staff"
+        ]
+      },
+      "post": {
+        "operationId": "editCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/candidates/{candidate_id}/archive": {
+      "post": {
+        "operationId": "archiveCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateGuard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Archive",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/candidates/{candidate_id}/duplicates": {
+      "get": {
+        "operationId": "candidateDuplicates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "purpose_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Purpose Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateDuplicates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Duplicates",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/candidates/{candidate_id}/history": {
+      "get": {
+        "operationId": "candidateHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "purpose_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Purpose Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "gt": 0,
+                  "le": 2147483647,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Revision"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "gt": 0,
+                  "le": 2147483647,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateHistoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/candidates/{candidate_id}/restore": {
+      "post": {
+        "operationId": "restoreCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateGuard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/candidates/{candidate_id}/withdraw": {
+      "post": {
+        "operationId": "withdrawCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateGuard"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Withdraw",
         "tags": [
           "staff"
         ]

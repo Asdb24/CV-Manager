@@ -1,0 +1,11 @@
+{
+  "application_count": 0,
+  "bound_rls_count": 2,
+  "evaluation_count": 0,
+  "normalized_display": true,
+  "old_inner_not_executable": true,
+  "scoped_email_suggestion": true,
+  "scores_null": true,
+  "separate_people": true,
+  "unbound_rls_count": 0
+}

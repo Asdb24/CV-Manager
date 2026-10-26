@@ -43,6 +43,16 @@ def token_digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def policy_command_payload(body: PolicyActivate | PolicyRevoke | PurposeGrant) -> dict[str, Any]:
+    """Keep legacy command identity when a policy extension was not supplied."""
+    payload = body.model_dump(mode="json")
+    if isinstance(body, PolicyActivate):
+        for name in type(body.definition).model_fields:
+            if name.startswith("candidate_") and name not in body.definition.model_fields_set:
+                payload["definition"].pop(name, None)
+    return payload
+
+
 class Passwords:
     def __init__(self, policy: AuthenticationPolicy) -> None:
         self.policy = policy
@@ -291,7 +301,7 @@ class Authentication:
         policy_id: UUID | None = None,
     ) -> dict[str, Any]:
         with self.staff(proof) as tx:
-            payload = body.model_dump(mode="json")
+            payload = policy_command_payload(body)
             if isinstance(body, PolicyActivate):
                 operation = "policy-activate"
             elif isinstance(body, PolicyRevoke):

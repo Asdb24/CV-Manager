@@ -1,0 +1,46 @@
+{
+  "0038_main": {
+    "apps/api/migrations/versions/0038_candidate_search.py": "65daffa97a429ade1d0592da70e00012c3b272adbf50c4d3d5b1dbdd2135e1bb",
+    "apps/api/migrations/versions/0038_candidate_search.sql": "83cf45c100b5d1b8a2edbdd228b701cbdf4a9c57e892420deef8c8500208a55c",
+    "apps/api/migrations/versions/0038_candidate_search_down.sql": "634ec3e9bc7799db7e5f76b4cece64491170b055a71c11dd6cc556dfa56de917"
+  },
+  "authorization": "User TEST/APPLY GO source09; first0038 owned fixtures; 600s; port63221 only",
+  "immutable_base_ledger_sha256": "27383d2b61400cde853609342f8ccc818dbeef85dc1e335c9e5e5560548010b0",
+  "prior_successful_raw_sha256": "5d4c48c26854cb53ceda58e6bd453cc2b699776e6f77c22d57e17368b0200f9b",
+  "private_coordinator_sha256": "69adb90420dbc2c4cdbc1955f4ec29a02f826a774af7f8fd5f29d0a8093d3397",
+  "source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+  "worker_owned": {
+    "apps/api/migrations/versions/0038_candidate_search.py": {
+      "bytes": 456,
+      "sha256": "65daffa97a429ade1d0592da70e00012c3b272adbf50c4d3d5b1dbdd2135e1bb"
+    },
+    "apps/api/migrations/versions/0038_candidate_search.sql": {
+      "bytes": 2905,
+      "sha256": "83cf45c100b5d1b8a2edbdd228b701cbdf4a9c57e892420deef8c8500208a55c"
+    },
+    "apps/api/migrations/versions/0038_candidate_search_down.sql": {
+      "bytes": 2500,
+      "sha256": "634ec3e9bc7799db7e5f76b4cece64491170b055a71c11dd6cc556dfa56de917"
+    },
+    "contracts/migration-state-11-search.json": {
+      "bytes": 15757,
+      "sha256": "8807cba061ec06f5332aa4f6ae4de8ae115df620a948522a6d5b69195173f44b"
+    },
+    "packages/foundation/src/cv_foundation/database.py": {
+      "bytes": 9923,
+      "sha256": "f0c35310a23b49da31aeb0efbe04b0d15323e62af3e03a002ca3f3e56edae323"
+    },
+    "packages/foundation/src/cv_foundation/migration_ledger.py": {
+      "bytes": 8949,
+      "sha256": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f"
+    },
+    "tests/auth/test_candidate_limits_configuration.py": {
+      "bytes": 25798,
+      "sha256": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+    },
+    "tests/auth/test_candidate_search.py": {
+      "bytes": 21893,
+      "sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    }
+  }
+}

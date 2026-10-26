@@ -9,3 +9,20 @@ All 86 existing requirement IDs remain; seven phase-owned amendments add CI/rele
 Only the separately supplied complete `PHASE_06_SHARED_DESIGN_SYSTEM.md` is next permitted. Phase 06 has not started.
 
 Gate decision: PASS
+
+
+## Phase11 candidate/source/consent execution, 25 October2026
+
+The separately supplied Phase11 team-and-delivery-v6 prompt is being executed.
+Its sole current gate is [Phase11 status](phases/PHASE_11_STATUS.md), with the
+[owned ledger](verification/phase-11/REQUIREMENTS.md). Entry verified the actual
+Phase10/repair/A and approved empty-baseline B alternative; their dated records
+remain unchanged. Two assigned implementation workers assist main; a distinct
+tester-reviewer follows integrated acceptance and self-review. No review or
+final phase PASS is established by this execution pointer.
+
+Candidate policy/source/contact/consent revisions and real desktop workflows
+are bounded here. No ratings/models or successor12 run is authorized. The
+user-added [Phase07 exact-byte recovery addendum](verification/phase-11/recovery-07/RECOVERY_2026_10_25.md)
+adds an original-byte copy in a new dated namespace; the old replacement,
+ADR083/loss interval and external baselines are preserved. AI stays STOP.

@@ -25,6 +25,9 @@ from starlette.responses import JSONResponse
 from cv_api.auth_boundary import AuthenticationBoundary
 from cv_api.auth_routes import proof, router
 from cv_api.authentication import Authentication, AuthenticationError
+from cv_api.candidate_routes import router as candidate_router
+from cv_api.candidate_validation import project_validation as candidate_validation
+from cv_api.candidates import CandidateError, Candidates
 from cv_api.companies import Companies, CompanyError
 from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
@@ -65,6 +68,15 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(company_metadata_router(companies))
     app.include_router(position_router(Positions(authentication, settings.resources)))
     app.include_router(rubric_router(Rubrics(Positions(authentication, settings.resources))))
+    app.include_router(candidate_router(Candidates(authentication, settings.resources)))
+
+    @app.exception_handler(CandidateError)
+    async def candidate_error(_: Request, exc: CandidateError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.exception_handler(RubricError)
     async def rubric_error(_: Request, exc: RubricError) -> JSONResponse:
@@ -152,6 +164,15 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def safe_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+        candidate = candidate_validation(
+            request.scope.get("route"), exc, settings.resources.validation_error_limit
+        )
+        if candidate is not None:
+            return JSONResponse(
+                status_code=422,
+                content=candidate.model_dump(),
+                headers={"Cache-Control": "no-store"},
+            )
         operation = getattr(request.scope.get("route"), "operation_id", None)
         if operation in {
             "listRubricDefinitions",

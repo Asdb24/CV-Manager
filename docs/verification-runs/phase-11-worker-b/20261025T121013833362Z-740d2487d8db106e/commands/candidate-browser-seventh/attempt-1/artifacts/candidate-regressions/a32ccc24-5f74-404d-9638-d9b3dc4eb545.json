@@ -1,0 +1,12 @@
+{
+  "kind": "displayed-phone-roundtrip",
+  "width": 1024,
+  "height": 768,
+  "id": "58be75fa-1d75-4af4-a9d2-af9bcc85c23e",
+  "displayed_phone": "+84 (00) 123-457",
+  "canonical_phone": "+8400123457",
+  "email": null,
+  "revision": 1,
+  "same_identity": true,
+  "synthetic": true
+}

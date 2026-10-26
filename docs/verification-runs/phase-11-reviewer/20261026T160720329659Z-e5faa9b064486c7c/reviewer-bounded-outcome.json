@@ -1,0 +1,140 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": [
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 9,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+        "flaky_ids": [],
+        "framework": "pytest",
+        "retry_observations": 0,
+        "suite": "project-pytest",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 9,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 9
+      }
+    ]
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "independent-risk-09-01",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "independent-risk-09-01"
+      ],
+      "id": "REVIEWER-INDEPENDENT-RISK-09-01"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [
+    {
+      "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+      "command": "independent-risk-09-01",
+      "command_attempt": 1,
+      "evidence": "commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[local]"
+    },
+    {
+      "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+      "command": "independent-risk-09-01",
+      "command_attempt": 1,
+      "evidence": "commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[server]"
+    },
+    {
+      "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+      "command": "independent-risk-09-01",
+      "command_attempt": 1,
+      "evidence": "commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_raw_invalid_and_field_boundaries_have_no_side_effects"
+    },
+    {
+      "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+      "command": "independent-risk-09-01",
+      "command_attempt": 1,
+      "evidence": "commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_query_raw_contract_and_anonymous_denials"
+    },
+    {
+      "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+      "command": "independent-risk-09-01",
+      "command_attempt": 1,
+      "evidence": "commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_concurrent_same_key_and_revision_conflict"
+    },
+    {
+      "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+      "command": "independent-risk-09-01",
+      "command_attempt": 1,
+      "evidence": "commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_revocation_and_withdrawal_block_private_history"
+    },
+    {
+      "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+      "command": "independent-risk-09-01",
+      "command_attempt": 1,
+      "evidence": "commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_installed_configuration_and_immutable_revision"
+    },
+    {
+      "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+      "command": "independent-risk-09-01",
+      "command_attempt": 1,
+      "evidence": "commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_realm_person_05.py::test_foreign_realm_session_person_and_tenant_header"
+    },
+    {
+      "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+      "command": "independent-risk-09-01",
+      "command_attempt": 1,
+      "evidence": "commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_contact_search_06.py::test_displayed_phone_and_normalized_phone_find_the_same_person"
+    }
+  ],
+  "outcome": "PASS"
+}

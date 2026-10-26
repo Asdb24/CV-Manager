@@ -1,0 +1,6 @@
+{
+  "private_history_denied": true,
+  "purpose_revocation_read_denied": true,
+  "restore_after_withdraw_denied_atomic": true,
+  "withdrawal_redacts_private_fields": true
+}

@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 23232,
+  "namespace": "commands/independent-risk-09-01/attempt-1/artifacts/",
+  "project_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "registration": "commands/independent-risk-09-01/attempt-1/registration.json",
+  "role": "child",
+  "run_relative": "docs/verification-runs/phase-11-reviewer/20261026T160720329659Z-e5faa9b064486c7c",
+  "schema": "cv-evidence/v1",
+  "scratch_relative": ".local/evidence-scratch/phase-11-reviewer/20261026T160720329659Z-e5faa9b064486c7c/independent-risk-09-01/attempt-1"
+}

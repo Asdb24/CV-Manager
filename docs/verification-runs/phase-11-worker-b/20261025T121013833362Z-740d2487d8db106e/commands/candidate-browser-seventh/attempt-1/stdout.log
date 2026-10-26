@@ -1,0 +1,23 @@
+OWNED_POSTGRESQL_RUNNING: roles ready; this command does not apply migrations
+
+Running 16 tests using 1 worker
+
+  ok  1 tests\ui\candidates.spec.ts:518:1 › real create form keeps source and consent explicit, then supports search and safe empty state (5.3s)
+  ok  2 tests\ui\candidates.spec.ts:604:3 › real candidate read, duplicate review, correction and lifecycle 1280x800 (8.8s)
+  ok  3 tests\ui\candidates.spec.ts:604:3 › real candidate read, duplicate review, correction and lifecycle 1024x768 (8.3s)
+  ok  4 tests\ui\candidates.spec.ts:666:1 › actual committed response loss preserves exact key/body across area disposal and retry (3.7s)
+  ok  5 tests\ui\candidates.spec.ts:738:1 › old actual correction response after navigation cannot revive previous person (4.2s)
+  ok  6 tests\ui\candidates.spec.ts:795:1 › real withdrawal redacts private fields, browser storage remains free of contacts (3.6s)
+  ok  7 tests\ui\candidates.spec.ts:842:1 › actual stale revision refuses the old editor without replacing its correction (4.2s)
+  ok  8 tests\ui\candidates.spec.ts:894:1 › purpose revoked while a real edit is held refuses final write and clears private view (3.7s)
+  ok  9 tests\ui\candidates.spec.ts:1055:3 › displayed and canonical phone search find the same real UI-created person 1280x800 (4.9s)
+  ok 10 tests\ui\candidates.spec.ts:1134:3 › another visible person's expiry refreshes table while preserving the selected editor 1280x800 (24.2s)
+  ok 11 tests\ui\candidates.spec.ts:1194:3 › held real list reply cannot restore another person's expired contact after query replacement 1280x800 (8.4s)
+  ok 12 tests\ui\candidates.spec.ts:1281:3 › list transport outage fails closed even with an actual selected-detail reply held 1280x800 (14.6s)
+  ok 13 tests\ui\candidates.spec.ts:1055:3 › displayed and canonical phone search find the same real UI-created person 1024x768 (5.7s)
+  ok 14 tests\ui\candidates.spec.ts:1134:3 › another visible person's expiry refreshes table while preserving the selected editor 1024x768 (24.3s)
+  ok 15 tests\ui\candidates.spec.ts:1194:3 › held real list reply cannot restore another person's expired contact after query replacement 1024x768 (8.6s)
+  ok 16 tests\ui\candidates.spec.ts:1281:3 › list transport outage fails closed even with an actual selected-detail reply held 1024x768 (14.7s)
+
+  16 passed (2.5m)
+OWNED_DATABASE_STOPPED

@@ -1,0 +1,32 @@
+{
+  "at": "2026-10-26T15:39:29.322576+00:00",
+  "control_id": "3d4ccfc1-9736-4b64-abe2-bf5a8115645f",
+  "geometry": {
+    "client_logical_pixels": [
+      1280.0,
+      800.0
+    ],
+    "client_physical_pixels": [
+      2560,
+      1600
+    ],
+    "display_scale": 2.0,
+    "dpi": 192,
+    "hwnd": 1968714,
+    "method": "Read-only Win32 client rectangle/DPI for own spawned PID and title",
+    "outer_physical_pixels": [
+      2586,
+      1671
+    ],
+    "pid": 23736,
+    "title": "Quản lý hồ sơ tuyển dụng",
+    "visible": true,
+    "windows_version": [
+      "11",
+      "10.0.26100",
+      "SP0",
+      "Multiprocessor Free"
+    ]
+  },
+  "op": "geometry"
+}

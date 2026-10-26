@@ -1,0 +1,26 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": []
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "current-engineering-readback",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "current-engineering-readback"
+      ],
+      "id": "P11-CURRENT-ENGINEERING-AND-SAME-REVIEW"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [],
+  "outcome": "PASS"
+}

@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0035_rubric_utf8_terms"
+SCHEMA_REVISION = "0038_candidate_search"
 
 
 class PersistenceError(RuntimeError):
@@ -55,6 +55,14 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1004": "RUBRIC_REFERENCE_INVALID",
         "P1005": "RUBRIC_IDEMPOTENCY_CONFLICT",
         "P1006": "RUBRIC_ENGINE_UNQUALIFIED",
+        "P1101": "CANDIDATE_INPUT_INVALID",
+        "P1102": "CANDIDATE_ACCESS_DENIED",
+        "P1103": "CANDIDATE_REVISION_CONFLICT",
+        "P1105": "CANDIDATE_IDEMPOTENCY_CONFLICT",
+        "P1107": "CANDIDATE_CONFIGURATION_INVALID",
+        "P1108": "CANDIDATE_NOT_FOUND",
+        "P1109": "CANDIDATE_LIFECYCLE_CONFLICT",
+        "P1110": "CANDIDATE_POLICY_INVALID",
     }.get(error.sqlstate or "", "DATABASE_UNAVAILABLE")
     return PersistenceError(code)
 

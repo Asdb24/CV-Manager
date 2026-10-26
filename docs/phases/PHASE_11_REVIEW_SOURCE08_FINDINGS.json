@@ -1,0 +1,319 @@
+{
+  "all_confirmed_product_findings_open": [
+    "P11-R1",
+    "P11-R2"
+  ],
+  "cleanup": {
+    "api_thread_stopped": true,
+    "creator_handle_terminal_exit": 1,
+    "exit": 1,
+    "exit_preservation_path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/exit-preservation-07.json",
+    "exit_preservation_sha256": "19df14a6cb91a0a918b5550ed46ec3232e4e5d3ab8384c9f3cdf61c56b4df1b7",
+    "last_run": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf",
+    "operator_thread_stopped": true,
+    "original_database_5451_operated": false,
+    "owned_database_port": 63224,
+    "owned_database_stopped": true,
+    "owned_vite_active": false,
+    "owned_vite_members": [],
+    "process_tree_exited": true,
+    "source_at_exit": "986359c8bf782c266e00e8207661238fe3844ef96b962f14660994e767f952d9",
+    "source_drift": false,
+    "status": "completed"
+  },
+  "confirmed_findings": [
+    {
+      "actual": "HTTP200 empty items for displayed phone, HTTP200 own candidate for +8400123456. The candidate remains revision1; no mutation was used to force a failure.",
+      "cause": "candidate_page_v1 applies company_comparison_v1 to term while candidate_normalization.phone_key strips spaces/parentheses/dots/hyphens. They are compared with incompatible forms.",
+      "classification": "CONFIRMED_PRODUCT_DEFECT",
+      "closed": false,
+      "evidence": {
+        "command": "independent-risk-06",
+        "executed_cases": 9,
+        "exit": 1,
+        "failed_cases": 1,
+        "observation": "docs/verification-runs/phase-11-reviewer/20261025T113858401572Z-aa1ecbfbbb309da0/commands/independent-risk-06/attempt-1/artifacts/independent/contact-search-roundtrip.json",
+        "observation_sha256": "42059e2b428b7b577e7c3e15cccabcabb2c78077eeb7cc236e5abac9284eaac2",
+        "passed_cases": 8,
+        "raw": "docs/verification-runs/phase-11-reviewer/20261025T113858401572Z-aa1ecbfbbb309da0/commands/independent-risk-06/attempt-1/artifacts/raw/pytest.json",
+        "raw_sha256": "37246e1069dbb5e24fb6642a9a4e26bc293721c381ba74886133fbdde3dc26a1",
+        "run": "docs/verification-runs/phase-11-reviewer/20261025T113858401572Z-aa1ecbfbbb309da0",
+        "stdout_sha256": "d0bac0ca1da0d3f1efc47b559fc4d1f2631de7dbb16d828ccefb4d47065ff848"
+      },
+      "expected": "The candidate search by contact finds that authorized persisted person for either its displayed or its normalized phone.",
+      "id": "P11-R1",
+      "impact": "Staff copying a displayed phone into the contact search fails to find an existing permitted person and may miss duplicate review. No unauthorized disclosure or merge was observed.",
+      "line": 245,
+      "path": "apps/api/migrations/versions/0036_candidate_consent.sql",
+      "related_lines": [
+        254,
+        471,
+        474
+      ],
+      "repair_owner": "Main coordinates SAME implementation helpers; forward migration required, frozen0036/0037 unchanged. SAME reviewer rechecks corrected source and bounded regression.",
+      "reproduction": {
+        "displayed_phone": "+84 (00) 123-456",
+        "expected": "Both exact displayed contact and canonical contact search find the same currently authorized person.",
+        "normalized_phone": "+8400123456",
+        "person_id": "04c16aa8-e2b1-4797-870a-a8742fb9e37d",
+        "results": [
+          {
+            "ids": [],
+            "query": "+84 (00) 123-456"
+          },
+          {
+            "ids": [
+              "04c16aa8-e2b1-4797-870a-a8742fb9e37d"
+            ],
+            "query": "+8400123456"
+          }
+        ],
+        "revision_unchanged": 1,
+        "synthetic": true
+      },
+      "severity": "P2",
+      "source_digest": "986359c8bf782c266e00e8207661238fe3844ef96b962f14660994e767f952d9",
+      "state": "OPEN",
+      "trigger": "Create a current purpose-authorized candidate with email null and phone +84 (00) 123-456. Search the same phone copied from the returned/displayed record."
+    },
+    {
+      "actual": "After A consent expired, actual GET(A) returned expired/email null, while the table still displayed A email and active-consent label after19 successful B detail refreshes. Final not-toContainText assertion failed; this was not a mocked API or a suspended service.",
+      "cause": "The periodic refresh branch calls only get(selectedId) when detail is selected, and updates page only in the opposite branch. Other visible list rows never refresh.",
+      "classification": "CONFIRMED_PRODUCT_DEFECT",
+      "closed": false,
+      "evidence": {
+        "command": "independent-browser-07",
+        "exit": 1,
+        "failed_browser_cases": 1,
+        "observation": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf/commands/independent-browser-07/attempt-1/artifacts/independent/visible-row-expiry.json",
+        "observation_sha256": "439c73706eeb3363d5da9d989578359a2e11d52b1b74424ca01fe1a5a44e63b7",
+        "raw": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf/commands/independent-browser-07/attempt-1/artifacts/raw/playwright.json",
+        "raw_sha256": "c177ed9cd3f215c9f3135b889040f9b185167ead6c86ee9c59e69cac0682f1aa",
+        "run": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf",
+        "screenshot": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf/commands/independent-browser-07/attempt-1/artifacts/independent/visible-row-expiry.png",
+        "screenshot_sha256": "e4eee96254df821f7788a449683d9df3cb9fb19d489777b0e7b155cab827e6e0",
+        "stdout_sha256": "8d6a4d08d7db0ffe37950b017354f7dc7078ea9a60ff38dc67776fb4544d4e01"
+      },
+      "expected": "All visible list contacts obey current consent. Refresh/redact expired A even while B detail remains selected; retain fresh-authority/stale-response protection.",
+      "id": "P11-R2",
+      "impact": "Private contact from an expired-consent record remains visible beyond expiry while another record is selected. No cross-tenant disclosure or actual real-person data was used.",
+      "line": 234,
+      "observations": {
+        "api_consent_status": "expired",
+        "api_email": null,
+        "checked_at": "2026-10-25T11:44:09.620Z",
+        "expected": "Every visible contact is redacted once current consent expiry is observed; selected detail of another person cannot keep an expired list row private contact visible.",
+        "expired_contact_still_visible": true,
+        "expires_at": "2026-10-25T11:44:06.985Z",
+        "expiring_id": "51928111-115c-4705-aea5-c3439594cc1a",
+        "selected_id": "1fd3f09e-653a-4ed4-8184-cda463c4c5fb",
+        "selected_person_refreshes": 19,
+        "synthetic": true
+      },
+      "path": "apps/desktop/src/candidates/workspace.tsx",
+      "related_lines": [
+        254,
+        264
+      ],
+      "repair_owner": "Main coordinates SAME Worker B; SAME reviewer must recheck repaired source and privacy/stale-response regressions.",
+      "severity": "P1",
+      "source_digest": "986359c8bf782c266e00e8207661238fe3844ef96b962f14660994e767f952d9",
+      "state": "OPEN",
+      "trigger": "Display two permitted candidate rows; select stable person B while person A has a short explicit consent expiry. Leave B selected across A expiry."
+    }
+  ],
+  "confirmed_open_ids": [
+    "P11-R1",
+    "P11-R2"
+  ],
+  "delivery_review": {
+    "changed_blobs": 489,
+    "delivery_approval": false,
+    "diff_path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/proposed-diff-01.json",
+    "diff_sha256": "23466fcbb9735ff4c88c5c0903284bc5f3d23bb42ffadc5d28bc37c6a6616613",
+    "main_exact_credential_scan_reexecuted_by_reviewer": false,
+    "main_secret_receipt_sha256": "62d34c5d3a2b33829a30186bc2a66d62cb6323b3cfc6d01f3ed2e6cdcc2152f8",
+    "new_files_reviewed": 471,
+    "no_undeclared_parent_changes": true,
+    "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+    "parent_files_unchanged": 1696,
+    "proposed_tree_manifest_sha256": "4c5be7e57c4d595e605cbd2f9fc433a0054c11fdf9165450a9d341efd60997e6",
+    "read_only_git": true,
+    "reason": "Exact final closure/seal/clean committed export and final candidate review still pending. Current tree has STOP pointers and is explicitly prospective.",
+    "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+    "schema": "cv-phase11-reviewer-delivery-readback/v1",
+    "secret_review_limit": "Main exact26 task-generated credential value scan receipt inspected; reviewer independently verified every scoped file hash and classified declared file paths. No universal detection claim.",
+    "source_digest": "986359c8bf782c266e00e8207661238fe3844ef96b962f14660994e767f952d9"
+  },
+  "engineering_verifier_draft": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/engineering_verifier_08.py",
+    "reviewed_as": "Draft only; not accepted final verifier because source08 product defects remain and all reviewer runs are unsealed. Never reopen old creators; fresh successful bounded creator may be sealed under explicit delegated permission after corrections.",
+    "sha256": "e0aea7751c981157f5a8e3e8804da1d149897896e08d38e38076fc2feca4b831"
+  },
+  "historical_report_dependency_proposal": {
+    "approval": false,
+    "assessment": "Six exact historical report-only excerpts with explicit scope index can close narrative links; not complete sealed-run exports or current acceptance. Actual augmented candidate/index hashes still need SAME reviewer check.",
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/historical-report-dependency-proposal-01.json"
+  },
+  "independent_runs": [
+    {
+      "command": "independent-risk-02",
+      "end_sha256": "cbd97e9228dc35d4764e98b1d9f3d201615fa003369b8d2273d5c349cc51828e",
+      "failed": 0,
+      "framework": "pytest",
+      "passed": 7,
+      "raw_path": "docs/verification-runs/phase-11-reviewer/20261025T101847260652Z-1759d6cc9638b652/commands/independent-risk-02/attempt-1/artifacts/raw/pytest.json",
+      "raw_sha256": "44986b11052129bfd6034710e805dbe1f8ad0a23dbc585a59d3a004455042745",
+      "run": "docs/verification-runs/phase-11-reviewer/20261025T101847260652Z-1759d6cc9638b652",
+      "sealed": false,
+      "skipped": 0,
+      "unique_executed": 7
+    },
+    {
+      "command": "independent-risk-05",
+      "end_sha256": "4dfa40c460d1ed7ea86a34ef0e07dff3b5fe55e37b9bd83ba9e1a99b73833fd0",
+      "failed": 0,
+      "framework": "pytest",
+      "passed": 1,
+      "raw_path": "docs/verification-runs/phase-11-reviewer/20261025T113529708652Z-9fc4302a471e61a6/commands/independent-risk-05/attempt-1/artifacts/raw/pytest.json",
+      "raw_sha256": "1da6997543773aee4e8b8629b3fe1b75b3f2445fb6897925a2f63ec290a8bd2f",
+      "run": "docs/verification-runs/phase-11-reviewer/20261025T113529708652Z-9fc4302a471e61a6",
+      "sealed": false,
+      "skipped": 0,
+      "unique_executed": 1
+    },
+    {
+      "command": "independent-risk-06",
+      "end_sha256": "6feabba470f57a79bc03324a3d96006590c56e07675422439efba68e9c50ac82",
+      "failed": 1,
+      "framework": "pytest",
+      "passed": 8,
+      "raw_path": "docs/verification-runs/phase-11-reviewer/20261025T113858401572Z-aa1ecbfbbb309da0/commands/independent-risk-06/attempt-1/artifacts/raw/pytest.json",
+      "raw_sha256": "37246e1069dbb5e24fb6642a9a4e26bc293721c381ba74886133fbdde3dc26a1",
+      "repeats_prior_successful_cases": true,
+      "run": "docs/verification-runs/phase-11-reviewer/20261025T113858401572Z-aa1ecbfbbb309da0",
+      "sealed": false,
+      "skipped": 0,
+      "unique_executed": 9
+    },
+    {
+      "command": "independent-browser-07",
+      "end_sha256": "f6b4eb02a92630e46f1ef352289a021722504f268ee5d244cb4f577737be2351",
+      "failed": 1,
+      "framework": "playwright",
+      "passed": 0,
+      "raw_path": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf/commands/independent-browser-07/attempt-1/artifacts/raw/playwright.json",
+      "raw_sha256": "c177ed9cd3f215c9f3135b889040f9b185167ead6c86ee9c59e69cac0682f1aa",
+      "run": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf",
+      "sealed": false,
+      "skipped": 0,
+      "unique_executed": 1
+    }
+  ],
+  "limits": [
+    "No replacement/extra agent or product/Git/index edit by reviewer.",
+    "Original rejected SQL diagnostic remains unexecuted; none of these tests replayed it.",
+    "No sealed independent success claimed; failed/unsealed runs retained.",
+    "No universal correctness, AI qualification, production onboarding or final Phase11/Git PASS.",
+    "SAME Curie must independently retest corrected source and final exact candidate."
+  ],
+  "matrix": [
+    {
+      "evidence": "independent-risk-02 and06; actual SQL/API state",
+      "risk": "Normal local/server candidate persistence, Unicode display, duplicate suggestion without merge/null scores",
+      "status": "TESTED"
+    },
+    {
+      "evidence": "independent-risk-02 and06; atomic state snapshots and safe errors",
+      "risk": "Raw type/null/date/control/unknown fields and HTTP boundary caps",
+      "status": "TESTED"
+    },
+    {
+      "evidence": "independent-risk-05 and06 exact403/404/CLIENT_SCOPE_FORBIDDEN; both actual DBs unchanged",
+      "risk": "Foreign realm session/person, caller tenant override, anonymous reads",
+      "status": "TESTED"
+    },
+    {
+      "evidence": "independent-risk-02 and06 actual persisted readback",
+      "risk": "Concurrent same-key idempotency, changed-body and stale-revision conflicts, attributed history/epoch",
+      "status": "TESTED"
+    },
+    {
+      "evidence": "independent-risk-02 and06",
+      "risk": "Withdrawal and purpose revocation, history/duplicates/restore denials",
+      "status": "TESTED"
+    },
+    {
+      "evidence": "independent-risk-02 and06 actual configuration SQL/readback",
+      "risk": "Installed second configuration, old-definition refusal, immutable prior operational revisions",
+      "status": "TESTED"
+    },
+    {
+      "finding": "P11-R1",
+      "risk": "Displayed contact search roundtrip",
+      "status": "TESTED_FAIL"
+    },
+    {
+      "finding": "P11-R2",
+      "risk": "Visible list row expiry while another detail selected",
+      "status": "TESTED_FAIL"
+    },
+    {
+      "evidence": "evidence-tree-readback-01.json; reviewer inspected actual captures at both sizes, no independent live-native claim",
+      "risk": "Native two sizes/DPI/keyboard/saved correction/conflict/outage",
+      "status": "TESTED_BY_MAIN_INDEPENDENTLY_READ_BACK"
+    },
+    {
+      "evidence": "source07 browser8/8 and sole08delta test fixture; component applicability inspected, no invented new browser execution",
+      "risk": "Committed-response-loss retry, navigation and late replies",
+      "status": "TESTED_BY_WORKER_B_INDEPENDENTLY_READ_BACK"
+    },
+    {
+      "evidence": "source08 SQL55; frozen104 files checked by all preservation wrappers",
+      "risk": "Forward migrations/history/legacy policy identity and normal configuration32",
+      "status": "TESTED_BY_WORKER_A_INDEPENDENTLY_READ_BACK"
+    },
+    {
+      "evidence": "evidence-tree-readback-01.json; blob bytes/GitSHA1/tree/frozen manifest independently recomputed",
+      "risk": "Exact Phase07 recovery, retained replacement/five historical pins",
+      "status": "TESTED_READBACK"
+    },
+    {
+      "reason": "Explicit later owners; no current implementation or qualification claimed",
+      "risk": "No models/actual erasure files/outbox/stages/public intake/release/HTTPS",
+      "status": "NOT_APPLICABLE"
+    },
+    {
+      "reason": "Mandatory remaining work; source08 has confirmed open defects and proposal03 is prospective only",
+      "risk": "Final corrected source, final owner pre/post evidence, exact final delivery tree, committed export/private remote",
+      "status": "UNVERIFIED"
+    }
+  ],
+  "no_more_source08_execution": true,
+  "outcome": "CHANGES REQUIRED",
+  "packet_stage": "Partial source08 implementation review; handoff to SAME A/B for repair, not final closure.",
+  "quiescent": true,
+  "read_only_product": true,
+  "resolved_findings": [],
+  "retained_harness_and_expectation_failures": [
+    {
+      "attempt": "01",
+      "note": "HARNESS_FAILURE_01.md",
+      "result": "pytest exit4 before collection; no product test success"
+    },
+    {
+      "attempt": "03",
+      "note": "ASSERTION_CORRECTION_03.md",
+      "result": "Reviewer expected401; actual declared candidate access-denied403"
+    },
+    {
+      "attempt": "04",
+      "note": "ASSERTION_CORRECTION_04.md",
+      "result": "Reviewer expected200 with tenant override header; actual declared CLIENT_SCOPE_FORBIDDEN403"
+    }
+  ],
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "reviewer_name": "Curie",
+  "schema": "cv-phase11-reviewer-packet/v1",
+  "source_digest": "986359c8bf782c266e00e8207661238fe3844ef96b962f14660994e767f952d9"
+}

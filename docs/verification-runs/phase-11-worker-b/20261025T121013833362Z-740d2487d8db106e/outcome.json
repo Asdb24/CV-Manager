@@ -1,0 +1,226 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": [
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 16,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+        "flaky_ids": [],
+        "framework": "playwright",
+        "retry_observations": 0,
+        "suite": "candidates.spec.ts",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 16,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 16
+      }
+    ]
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "candidate-browser-seventh",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "candidate-browser-seventh"
+      ],
+      "id": "WORKER-B-ACTUAL-CANDIDATE-BROWSER-DEVELOPMENT"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-4b0894609d44a25ade63:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-4b8c593120eefebc8f95:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-5fc60f86a92e807c0c84:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-f8457f756bc236be0b7e:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-f79eda7f297ce22698ff:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-07007e88b451f98ec745:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-776e41eb98e9a49e4164:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-899659b87470d8d82cb8:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-140df61942893dc71aa4:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-c30a5be260f3156f5502:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-36e5c3fadfcf7a7d1101:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-e9a6caf2eadda612162b:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-120de0ef5a78ce39380b:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-5d2f08910cdd87223af6:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-27a372db0a09872c202d:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "4d1e59be5698c28208f6ce3ef8241fc43ffd91b4aa2415a65d033f68bccc7467",
+      "command": "candidate-browser-seventh",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-browser-seventh/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-62f66fcaf93f5011e321:"
+    }
+  ],
+  "outcome": "PASS"
+}

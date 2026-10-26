@@ -1,0 +1,1264 @@
+{
+  "collection": [
+    "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[local]",
+    "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[server]",
+    "tests/auth/test_candidate_search.py::test_literal_name_email_phone_punctuation_and_empty_phone_form",
+    "tests/auth/test_candidate_search.py::test_phone_overlap_does_not_disclose_foreign_tenant_or_ungranted_purpose",
+    "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[withdraw]",
+    "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[purpose]",
+    "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[source]",
+    "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[expiry]",
+    "tests/auth/test_candidate_search.py::test_search_consent_is_rechecked_after_early_constraints",
+    "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[False]",
+    "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[True]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_noop_append_conflict_and_rollback",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[sql_null]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[json_null]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[array]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[missing]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[extra]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_null]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_empty]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_number]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[string]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[boolean]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[null]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[fraction]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[decimal_integer]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[zero]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[negative]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[integer_overflow]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[page_order]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[duplicate_order]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[wrong_instance]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_instance]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[negative_revision]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_revision]",
+    "tests/auth/test_candidate_limits_configuration.py::test_permissions_catalog_and_immutable_configuration",
+    "tests/auth/test_candidate_limits_configuration.py::test_authenticated_definition_and_api_compatibility",
+    "tests/auth/test_candidate_limits_configuration.py::test_installation_lock_and_concurrent_identical_configuration",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_noop_changed_settings_and_committed_readback",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[target]",
+    "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[instance]",
+    "tests/auth/test_candidate_limits_configuration.py::test_down_refuses_configuration_history",
+    "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[False]",
+    "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[True]",
+    "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[local]",
+    "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[server]",
+    "tests/auth/test_candidates.py::test_idempotency_stale_revision_archive_restore_withdraw",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes0]",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes1]",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes2]",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes3]",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes4]",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes5]",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes6]",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes7]",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes8]",
+    "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes9]",
+    "tests/auth/test_candidates.py::test_scope_count_search_detail_and_public_denials",
+    "tests/auth/test_candidates.py::test_concurrent_idempotency_and_revision",
+    "tests/auth/test_candidates.py::test_final_authority_and_rollback_after_early_constraints",
+    "tests/auth/test_candidates.py::test_metadata_search_literal_and_history_pages",
+    "tests/auth/test_candidates.py::test_expired_consent_is_redacted_not_restorable",
+    "tests/auth/test_candidates.py::test_interrupted_transaction_has_no_contact_history_or_receipt_effects",
+    "tests/auth/test_candidates.py::test_source_revocation_and_erasure_scoped_cache_boundary",
+    "tests/auth/test_candidates.py::test_read_consent_expiry_after_early_constraint_check_is_denied",
+    "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[False]",
+    "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[True]"
+  ],
+  "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_literal_name_email_phone_punctuation_and_empty_phone_form",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_literal_name_email_phone_punctuation_and_empty_phone_form",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_literal_name_email_phone_punctuation_and_empty_phone_form",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_overlap_does_not_disclose_foreign_tenant_or_ungranted_purpose",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_overlap_does_not_disclose_foreign_tenant_or_ungranted_purpose",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_overlap_does_not_disclose_foreign_tenant_or_ungranted_purpose",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[withdraw]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[withdraw]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[withdraw]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[purpose]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[purpose]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[purpose]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[expiry]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[expiry]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[expiry]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_search_consent_is_rechecked_after_early_constraints",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_search_consent_is_rechecked_after_early_constraints",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_search_consent_is_rechecked_after_early_constraints",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_noop_append_conflict_and_rollback",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_noop_append_conflict_and_rollback",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_noop_append_conflict_and_rollback",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[sql_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[sql_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[sql_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[json_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[json_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[json_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[array]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[array]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[array]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[extra]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[extra]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[extra]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_empty]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_empty]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_empty]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_number]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_number]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_number]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[string]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[string]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[string]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[boolean]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[boolean]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[boolean]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[fraction]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[fraction]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[fraction]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[decimal_integer]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[decimal_integer]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[decimal_integer]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[zero]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[zero]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[zero]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[negative]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[negative]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[negative]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[integer_overflow]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[integer_overflow]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[integer_overflow]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[page_order]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[page_order]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[page_order]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[duplicate_order]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[duplicate_order]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[duplicate_order]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[wrong_instance]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[wrong_instance]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[wrong_instance]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_instance]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_instance]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_instance]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[negative_revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[negative_revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[negative_revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_revision]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_permissions_catalog_and_immutable_configuration",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_permissions_catalog_and_immutable_configuration",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_permissions_catalog_and_immutable_configuration",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_authenticated_definition_and_api_compatibility",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_authenticated_definition_and_api_compatibility",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_authenticated_definition_and_api_compatibility",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_installation_lock_and_concurrent_identical_configuration",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_installation_lock_and_concurrent_identical_configuration",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_installation_lock_and_concurrent_identical_configuration",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_noop_changed_settings_and_committed_readback",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_noop_changed_settings_and_committed_readback",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_noop_changed_settings_and_committed_readback",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[target]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[target]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[target]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[instance]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[instance]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[instance]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_down_refuses_configuration_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_down_refuses_configuration_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_down_refuses_configuration_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_idempotency_stale_revision_archive_restore_withdraw",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_idempotency_stale_revision_archive_restore_withdraw",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_idempotency_stale_revision_archive_restore_withdraw",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes7]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes9]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes9]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes9]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_scope_count_search_detail_and_public_denials",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_scope_count_search_detail_and_public_denials",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_scope_count_search_detail_and_public_denials",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_concurrent_idempotency_and_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_concurrent_idempotency_and_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_concurrent_idempotency_and_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_final_authority_and_rollback_after_early_constraints",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_final_authority_and_rollback_after_early_constraints",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_final_authority_and_rollback_after_early_constraints",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_metadata_search_literal_and_history_pages",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_metadata_search_literal_and_history_pages",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_metadata_search_literal_and_history_pages",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_expired_consent_is_redacted_not_restorable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_expired_consent_is_redacted_not_restorable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_expired_consent_is_redacted_not_restorable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_interrupted_transaction_has_no_contact_history_or_receipt_effects",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_interrupted_transaction_has_no_contact_history_or_receipt_effects",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_interrupted_transaction_has_no_contact_history_or_receipt_effects",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_source_revocation_and_erasure_scoped_cache_boundary",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_source_revocation_and_erasure_scoped_cache_boundary",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_source_revocation_and_erasure_scoped_cache_boundary",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_read_consent_expiry_after_early_constraint_check_is_denied",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_read_consent_expiry_after_early_constraint_check_is_denied",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidates.py::test_read_consent_expiry_after_early_constraint_check_is_denied",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

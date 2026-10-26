@@ -1,0 +1,13 @@
+{
+  "schema": "cv-verbatim-evidence-attachment-origins/v1",
+  "copies": [
+    {
+      "copy": "docs/verification-runs/phase-11/20261026T162420829266Z-5f6ec7b05fda17ff/attachments/main-self-review.md",
+      "origin": "docs/phases/PHASE_11_MAIN_SELF_REVIEW_SOURCE09.md",
+      "sha256": "2bd64915f7f00151fdc4abc906d8f397d04b88cda9d972e9fcf55ca85c2ccc04",
+      "relative_link_base": "origin",
+      "sealed_copy_changed": false
+    }
+  ],
+  "scope": "Exact quotation retains original document-relative URLs. Navigate the published original; all linked targets are checked at that source base. No sealed bytes or ordinary-link rules change."
+}

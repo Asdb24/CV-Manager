@@ -1,0 +1,11 @@
+{
+  "purpose_id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+  "recruiter_id": "b9986576-6128-43fa-807d-501e45afa9d5",
+  "seed_actor_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+  "seed_candidate_ids": {
+    "expiring": "32aa8c51-bd28-4aea-8f4c-84d4daf0057f",
+    "first": "baae6832-db97-4c9a-b032-75fa8d3bdea0",
+    "second": "761ec966-64c3-4289-b43c-39809b1e9689"
+  },
+  "synthetic_only": true
+}

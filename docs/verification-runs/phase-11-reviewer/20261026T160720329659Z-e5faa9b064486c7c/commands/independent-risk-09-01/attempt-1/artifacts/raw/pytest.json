@@ -1,0 +1,181 @@
+{
+  "collection": [
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[local]",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[server]",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_raw_invalid_and_field_boundaries_have_no_side_effects",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_query_raw_contract_and_anonymous_denials",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_concurrent_same_key_and_revision_conflict",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_revocation_and_withdrawal_block_private_history",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_installed_configuration_and_immutable_revision",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_realm_person_05.py::test_foreign_realm_session_person_and_tenant_header",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_contact_search_06.py::test_displayed_phone_and_normalized_phone_find_the_same_person"
+  ],
+  "collection_id": "8e36cb9c353f11e2211682d34fb607060c9dc409544b7e7d1297f57fb356ccab",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_unicode_collisions_and_private_persistence[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_raw_invalid_and_field_boundaries_have_no_side_effects",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_raw_invalid_and_field_boundaries_have_no_side_effects",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_raw_invalid_and_field_boundaries_have_no_side_effects",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_query_raw_contract_and_anonymous_denials",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_query_raw_contract_and_anonymous_denials",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_query_raw_contract_and_anonymous_denials",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_concurrent_same_key_and_revision_conflict",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_concurrent_same_key_and_revision_conflict",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_concurrent_same_key_and_revision_conflict",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_revocation_and_withdrawal_block_private_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_revocation_and_withdrawal_block_private_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_revocation_and_withdrawal_block_private_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_installed_configuration_and_immutable_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_installed_configuration_and_immutable_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_independent_01.py::test_installed_configuration_and_immutable_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_realm_person_05.py::test_foreign_realm_session_person_and_tenant_header",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_realm_person_05.py::test_foreign_realm_session_person_and_tenant_header",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_realm_person_05.py::test_foreign_realm_session_person_and_tenant_header",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_contact_search_06.py::test_displayed_phone_and_normalized_phone_find_the_same_person",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_contact_search_06.py::test_displayed_phone_and_normalized_phone_find_the_same_person",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/test_contact_search_06.py::test_displayed_phone_and_normalized_phone_find_the_same_person",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

@@ -1,0 +1,8 @@
+OWNED_POSTGRESQL_RUNNING: roles ready; this command does not apply migrations
+
+Running 1 test using 1 worker
+
+  ok 1 .local\phase11\20261024T125018852897Z-8472084dcf8247bd\reviewer\privacy_rows_07.spec.mjs:7:1 › another visible row loses contact when consent expires while a different detail is selected (23.7s)
+
+  1 passed (28.0s)
+OWNED_DATABASE_STOPPED

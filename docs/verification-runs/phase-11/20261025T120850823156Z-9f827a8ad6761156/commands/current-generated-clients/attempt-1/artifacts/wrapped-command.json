@@ -1,0 +1,7 @@
+{
+  "argv": [
+    "node",
+    "scripts/clients.mjs",
+    "check"
+  ]
+}

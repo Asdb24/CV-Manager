@@ -1,0 +1,11 @@
+{
+  "files": {
+    "execute_browser_09_02.py": "98eebfeed106bc6060812a6bdd1efabc6ac7d198600bb1f7bb5bfaab45453c80",
+    "playwright.review_07.config.mjs": "f346e92d225835024e80ec4dc2076ef187414a9a1d3465a306359d4444f901f2",
+    "privacy_rows_07.spec.mjs": "fe18dddbc40ca74694e2c5338547b9987e8e5bf9ccfc5bd3baf35198f2caf0ec",
+    "requirements-09-02.json": "f877eedc9bc316625f8af62cad5b1b0f3603a1370608fcba073b3e07446a6021",
+    "ui_review_07.py": "0e70f4ce69fd1e6f1416a55b489f5ba48dd03ab2515d4285da8805e12899e5e4"
+  },
+  "fixture_host": "scripts/phase11_ui.py unchanged; bounded wrapper substitutes only own test config and own private evidence directory.",
+  "source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+}

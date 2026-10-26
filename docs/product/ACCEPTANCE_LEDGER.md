@@ -123,3 +123,25 @@ Prove the original schema/revision, restricted privileges, tenant/RLS guards, da
 Acceptance has separate required axes: EMPTY_DATABASE_INITIALIZATION, EMPTY_BACKUP_RESTORATION, SYNTHETIC_POPULATED_UPGRADE_AND_REFUSAL, ORIGINAL_RUNTIME_READINESS_AND_RESTRICTIONS, HISTORY_PRESERVATION, SAME_TEAM_REVIEW, INDEPENDENT_EVIDENCE_VERIFICATION and PRIVATE_GIT_DELIVERY. Every axis needs actual owned evidence. No-op, collection-only, skipped or missing results cannot satisfy execution. Database-only recovery does not satisfy full workspace backup38; no populated original-data upgrade or production safety is claimed.
 
 The accepted current operational pointer remains docs/verification/supplemental-development-database-b/STATUS.md and must identify mode EMPTY_BASELINE_INITIALIZATION_AND_SYNTHETIC_UPGRADE, link this amendment and the original STOP, distinguish actual original and synthetic operations, and link final review/verifiers and separate delivery receipts. Publish the pointer only after mandatory acceptance and reviewed Git delivery. Preserve any previous pointer, all historical evidence, applied migration bytes and unrelated work. Until that actual pointer reports Development database decision: PASS with these axes verified, Phase11 stays blocked. Afterward the separately supplied Phase11 may accept this alternative instead of requiring an unavailable historical populated database; ordinary Phase10/A/repair prerequisites still apply. This approval runs no Phase11, AI, Actions or deployment.
+
+
+## Phase11 candidate/source/consent ownership, 25 October2026
+
+The separately supplied Phase11 prompt owns the [candidate ledger](../verification/phase-11/REQUIREMENTS.md)
+and [API contract](../api/CANDIDATES_AND_CONSENT.md). P11-001–017 require actual
+identity/purpose/source/consent, correction/history/epoch, duplicate review,
+operational lifecycle, raw-input/configuration, SQL/HTTP/migration, desktop,
+preservation, same-team review, independent verification and private delivery
+evidence. Their current outcome is solely [Phase11 status](../phases/PHASE_11_STATUS.md).
+These requirements remain IN_PROGRESS/UNVERIFIED until that gate establishes
+completion; development checks and recovered historical bytes do not close it.
+
+Candidate person identity remains separate from application12 and later
+document/intake linking. No automatic merge or score follows complete contacts.
+Candidate source/consent/retention policy activation remains synthetic-only,
+with explicit current owners and no invented legal period. Irreversible full
+derivative erasure and backup38 keep their owners. Historical0–4 records and
+prospective1–5/Unknown definitions are not converted; Phase11 emits null scores.
+Real three-role AI qualification remains STOP with its existing owners.
+The additional Phase07 recovery requirement preserves the old path and loss
+disclosures; it is neither a product gate nor an off-machine backup claim.

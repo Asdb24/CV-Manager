@@ -1,0 +1,679 @@
+{
+  "at": "2026-10-26T15:45:32.414343+00:00",
+  "control_id": "f6f4e680-08c2-4d6c-9588-dad761eefe5b",
+  "op": "readback",
+  "records": {
+    "expiring": {
+      "archived_at": null,
+      "consent_expires_at": "2026-10-26T15:41:06.623516Z",
+      "consent_status": "expired",
+      "display_name": null,
+      "eligibility": {
+        "actual_erasure": "later_owner_required",
+        "can_archive": false,
+        "can_edit": false,
+        "can_request_erasure": true,
+        "can_restore": false,
+        "can_withdraw": false
+      },
+      "email": null,
+      "id": "32aa8c51-bd28-4aea-8f4c-84d4daf0057f",
+      "phone": null,
+      "policy_pins": [
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "b3f1cb26-ac57-4412-b6b2-cb5095145e04",
+          "kind": "consent",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-consent"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "1127b378-ab81-46ac-95b3-df99605c446a",
+          "kind": "erasure",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-erasure"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+          "kind": "purpose",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-purpose"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "85c441f2-6100-4d94-941e-92aee34110b8",
+          "kind": "resource",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-resource"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "c70c76e6-c31d-4fd2-b9e0-4147f967a49a",
+          "kind": "retention",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-retention"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "a1264591-ba0a-4e9f-a65a-259734a4f708",
+          "kind": "source",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-source"
+        }
+      ],
+      "privacy_epoch": "4177184f-28e5-4b9a-83b7-1e3f0ac7f51a",
+      "purpose_id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+      "revision": 1,
+      "scope_id": "4d8c9d30-c061-4484-b5af-777d8fa4646a",
+      "score": null,
+      "source_description": null,
+      "source_kind": null
+    },
+    "first": {
+      "archived_at": null,
+      "consent_expires_at": "2026-10-26T15:54:03.379342Z",
+      "consent_status": "active",
+      "display_name": "SYNTHETIC Windows người một 1280x800",
+      "eligibility": {
+        "actual_erasure": "later_owner_required",
+        "can_archive": true,
+        "can_edit": true,
+        "can_request_erasure": true,
+        "can_restore": false,
+        "can_withdraw": true
+      },
+      "email": "concurrent-6e447680-adcc-4a74-861c-d5509bd30d5b@synthetic.example.invalid",
+      "id": "baae6832-db97-4c9a-b032-75fa8d3bdea0",
+      "phone": null,
+      "policy_pins": [
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "b3f1cb26-ac57-4412-b6b2-cb5095145e04",
+          "kind": "consent",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-consent"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "1127b378-ab81-46ac-95b3-df99605c446a",
+          "kind": "erasure",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-erasure"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+          "kind": "purpose",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-purpose"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "85c441f2-6100-4d94-941e-92aee34110b8",
+          "kind": "resource",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-resource"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "c70c76e6-c31d-4fd2-b9e0-4147f967a49a",
+          "kind": "retention",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-retention"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "a1264591-ba0a-4e9f-a65a-259734a4f708",
+          "kind": "source",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-source"
+        }
+      ],
+      "privacy_epoch": "6d0fdea5-acbb-45e1-a07b-8003cfa2a43f",
+      "purpose_id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+      "revision": 3,
+      "scope_id": "cdc69acd-2ef3-4dc7-a1a0-74cc76a97631",
+      "score": null,
+      "source_description": "Nhân viên nhập hồ sơ tổng hợp mẫu",
+      "source_kind": "staff_entry"
+    },
+    "second": {
+      "archived_at": null,
+      "consent_expires_at": "2026-10-26T15:54:03.379342Z",
+      "consent_status": "active",
+      "display_name": "SYNTHETIC Windows người hai 1280x800",
+      "eligibility": {
+        "actual_erasure": "later_owner_required",
+        "can_archive": true,
+        "can_edit": true,
+        "can_request_erasure": true,
+        "can_restore": false,
+        "can_withdraw": true
+      },
+      "email": "native-3bd84fae-a15c-46fd-aaa1-2d8ac9c22424@synthetic.example.invalid",
+      "id": "761ec966-64c3-4289-b43c-39809b1e9689",
+      "phone": null,
+      "policy_pins": [
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "b3f1cb26-ac57-4412-b6b2-cb5095145e04",
+          "kind": "consent",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-consent"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "1127b378-ab81-46ac-95b3-df99605c446a",
+          "kind": "erasure",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-erasure"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+          "kind": "purpose",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-purpose"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "85c441f2-6100-4d94-941e-92aee34110b8",
+          "kind": "resource",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-resource"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "c70c76e6-c31d-4fd2-b9e0-4147f967a49a",
+          "kind": "retention",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-retention"
+        },
+        {
+          "expires_at": "2026-10-26T16:39:02.834510Z",
+          "id": "a1264591-ba0a-4e9f-a65a-259734a4f708",
+          "kind": "source",
+          "owner_role": "workspace-admin",
+          "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+          "synthetic_only": true,
+          "version": "synthetic-candidate-source"
+        }
+      ],
+      "privacy_epoch": "ed879dd7-06e1-494b-bbb7-d093f97d04d0",
+      "purpose_id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+      "revision": 1,
+      "scope_id": "90655f09-3e03-4518-b68a-70b8cec90611",
+      "score": null,
+      "source_description": "Nhân viên nhập hồ sơ tổng hợp mẫu",
+      "source_kind": "staff_entry"
+    }
+  },
+  "sql_history": [
+    {
+      "action": "create",
+      "actor_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+      "candidate_id": "32aa8c51-bd28-4aea-8f4c-84d4daf0057f",
+      "record": {
+        "archived_at": null,
+        "consent_expires_at": "2026-10-26T15:41:06.623516+00:00",
+        "consent_status": "active",
+        "display_name": "SYNTHETIC Windows hết hạn 1280x800",
+        "eligibility": {
+          "actual_erasure": "later_owner_required",
+          "can_archive": true,
+          "can_edit": true,
+          "can_request_erasure": true,
+          "can_restore": false,
+          "can_withdraw": true
+        },
+        "email": "native-3bd84fae-a15c-46fd-aaa1-2d8ac9c22424@synthetic.example.invalid",
+        "id": "32aa8c51-bd28-4aea-8f4c-84d4daf0057f",
+        "phone": null,
+        "policy_pins": [
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "b3f1cb26-ac57-4412-b6b2-cb5095145e04",
+            "kind": "consent",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-consent"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "1127b378-ab81-46ac-95b3-df99605c446a",
+            "kind": "erasure",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-erasure"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+            "kind": "purpose",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-purpose"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "85c441f2-6100-4d94-941e-92aee34110b8",
+            "kind": "resource",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-resource"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "c70c76e6-c31d-4fd2-b9e0-4147f967a49a",
+            "kind": "retention",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-retention"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "a1264591-ba0a-4e9f-a65a-259734a4f708",
+            "kind": "source",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-source"
+          }
+        ],
+        "privacy_epoch": "4177184f-28e5-4b9a-83b7-1e3f0ac7f51a",
+        "purpose_id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+        "revision": 1,
+        "scope_id": "4d8c9d30-c061-4484-b5af-777d8fa4646a",
+        "score": null,
+        "source_description": "Nhân viên nhập hồ sơ tổng hợp mẫu",
+        "source_kind": "staff_entry"
+      },
+      "revision": 1
+    },
+    {
+      "action": "create",
+      "actor_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+      "candidate_id": "761ec966-64c3-4289-b43c-39809b1e9689",
+      "record": {
+        "archived_at": null,
+        "consent_expires_at": "2026-10-26T15:54:03.379342+00:00",
+        "consent_status": "active",
+        "display_name": "SYNTHETIC Windows người hai 1280x800",
+        "eligibility": {
+          "actual_erasure": "later_owner_required",
+          "can_archive": true,
+          "can_edit": true,
+          "can_request_erasure": true,
+          "can_restore": false,
+          "can_withdraw": true
+        },
+        "email": "native-3bd84fae-a15c-46fd-aaa1-2d8ac9c22424@synthetic.example.invalid",
+        "id": "761ec966-64c3-4289-b43c-39809b1e9689",
+        "phone": null,
+        "policy_pins": [
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "b3f1cb26-ac57-4412-b6b2-cb5095145e04",
+            "kind": "consent",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-consent"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "1127b378-ab81-46ac-95b3-df99605c446a",
+            "kind": "erasure",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-erasure"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+            "kind": "purpose",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-purpose"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "85c441f2-6100-4d94-941e-92aee34110b8",
+            "kind": "resource",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-resource"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "c70c76e6-c31d-4fd2-b9e0-4147f967a49a",
+            "kind": "retention",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-retention"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "a1264591-ba0a-4e9f-a65a-259734a4f708",
+            "kind": "source",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-source"
+          }
+        ],
+        "privacy_epoch": "ed879dd7-06e1-494b-bbb7-d093f97d04d0",
+        "purpose_id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+        "revision": 1,
+        "scope_id": "90655f09-3e03-4518-b68a-70b8cec90611",
+        "score": null,
+        "source_description": "Nhân viên nhập hồ sơ tổng hợp mẫu",
+        "source_kind": "staff_entry"
+      },
+      "revision": 1
+    },
+    {
+      "action": "create",
+      "actor_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+      "candidate_id": "baae6832-db97-4c9a-b032-75fa8d3bdea0",
+      "record": {
+        "archived_at": null,
+        "consent_expires_at": "2026-10-26T15:54:03.379342+00:00",
+        "consent_status": "active",
+        "display_name": "SYNTHETIC Windows người một 1280x800",
+        "eligibility": {
+          "actual_erasure": "later_owner_required",
+          "can_archive": true,
+          "can_edit": true,
+          "can_request_erasure": true,
+          "can_restore": false,
+          "can_withdraw": true
+        },
+        "email": "native-3bd84fae-a15c-46fd-aaa1-2d8ac9c22424@synthetic.example.invalid",
+        "id": "baae6832-db97-4c9a-b032-75fa8d3bdea0",
+        "phone": null,
+        "policy_pins": [
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "b3f1cb26-ac57-4412-b6b2-cb5095145e04",
+            "kind": "consent",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-consent"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "1127b378-ab81-46ac-95b3-df99605c446a",
+            "kind": "erasure",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-erasure"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+            "kind": "purpose",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-purpose"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "85c441f2-6100-4d94-941e-92aee34110b8",
+            "kind": "resource",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-resource"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "c70c76e6-c31d-4fd2-b9e0-4147f967a49a",
+            "kind": "retention",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-retention"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "a1264591-ba0a-4e9f-a65a-259734a4f708",
+            "kind": "source",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-source"
+          }
+        ],
+        "privacy_epoch": "abcc90ec-4a21-4d6c-9984-67f1f619fe5f",
+        "purpose_id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+        "revision": 1,
+        "scope_id": "7503316c-9811-459f-91ef-c92ad0d908d3",
+        "score": null,
+        "source_description": "Nhân viên nhập hồ sơ tổng hợp mẫu",
+        "source_kind": "staff_entry"
+      },
+      "revision": 1
+    },
+    {
+      "action": "edit",
+      "actor_id": "b9986576-6128-43fa-807d-501e45afa9d5",
+      "candidate_id": "baae6832-db97-4c9a-b032-75fa8d3bdea0",
+      "record": {
+        "archived_at": null,
+        "consent_expires_at": "2026-10-26T15:54:03.379342+00:00",
+        "consent_status": "active",
+        "display_name": "SYNTHETIC sửa Windows 1280",
+        "eligibility": {
+          "actual_erasure": "later_owner_required",
+          "can_archive": true,
+          "can_edit": true,
+          "can_request_erasure": false,
+          "can_restore": false,
+          "can_withdraw": true
+        },
+        "email": "native-3bd84fae-a15c-46fd-aaa1-2d8ac9c22424@synthetic.example.invalid",
+        "id": "baae6832-db97-4c9a-b032-75fa8d3bdea0",
+        "phone": "+84 (00) 123-456",
+        "policy_pins": [
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "b3f1cb26-ac57-4412-b6b2-cb5095145e04",
+            "kind": "consent",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-consent"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "1127b378-ab81-46ac-95b3-df99605c446a",
+            "kind": "erasure",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-erasure"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+            "kind": "purpose",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-purpose"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "85c441f2-6100-4d94-941e-92aee34110b8",
+            "kind": "resource",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-resource"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "c70c76e6-c31d-4fd2-b9e0-4147f967a49a",
+            "kind": "retention",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-retention"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "a1264591-ba0a-4e9f-a65a-259734a4f708",
+            "kind": "source",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-source"
+          }
+        ],
+        "privacy_epoch": "2cc7cc38-29d9-41b0-a66f-300648ee86b2",
+        "purpose_id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+        "revision": 2,
+        "scope_id": "93a812dd-479f-4bc9-b53d-1b1e89bc6c65",
+        "score": null,
+        "source_description": "Nhân viên nhập hồ sơ tổng hợp mẫu",
+        "source_kind": "staff_entry"
+      },
+      "revision": 2
+    },
+    {
+      "action": "edit",
+      "actor_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+      "candidate_id": "baae6832-db97-4c9a-b032-75fa8d3bdea0",
+      "record": {
+        "archived_at": null,
+        "consent_expires_at": "2026-10-26T15:54:03.379342+00:00",
+        "consent_status": "active",
+        "display_name": "SYNTHETIC Windows người một 1280x800",
+        "eligibility": {
+          "actual_erasure": "later_owner_required",
+          "can_archive": true,
+          "can_edit": true,
+          "can_request_erasure": true,
+          "can_restore": false,
+          "can_withdraw": true
+        },
+        "email": "concurrent-6e447680-adcc-4a74-861c-d5509bd30d5b@synthetic.example.invalid",
+        "id": "baae6832-db97-4c9a-b032-75fa8d3bdea0",
+        "phone": null,
+        "policy_pins": [
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "b3f1cb26-ac57-4412-b6b2-cb5095145e04",
+            "kind": "consent",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-consent"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "1127b378-ab81-46ac-95b3-df99605c446a",
+            "kind": "erasure",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-erasure"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+            "kind": "purpose",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-purpose"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "85c441f2-6100-4d94-941e-92aee34110b8",
+            "kind": "resource",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-resource"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "c70c76e6-c31d-4fd2-b9e0-4147f967a49a",
+            "kind": "retention",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-retention"
+          },
+          {
+            "expires_at": "2026-10-26T16:39:02.83451+00:00",
+            "id": "a1264591-ba0a-4e9f-a65a-259734a4f708",
+            "kind": "source",
+            "owner_role": "workspace-admin",
+            "owner_user_id": "133f1759-a96d-46f1-8feb-c62e2ad79cbb",
+            "synthetic_only": true,
+            "version": "synthetic-candidate-source"
+          }
+        ],
+        "privacy_epoch": "6d0fdea5-acbb-45e1-a07b-8003cfa2a43f",
+        "purpose_id": "d42d031f-77a3-4296-81d3-fdbb0f2f1451",
+        "revision": 3,
+        "scope_id": "cdc69acd-2ef3-4dc7-a1a0-74cc76a97631",
+        "score": null,
+        "source_description": "Nhân viên nhập hồ sơ tổng hợp mẫu",
+        "source_kind": "staff_entry"
+      },
+      "revision": 3
+    }
+  ]
+}

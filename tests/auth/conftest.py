@@ -16,6 +16,7 @@ from alembic.config import Config
 from cv_api.app import create_app
 from cv_api.authentication import Passwords
 from cv_foundation.auth_contracts import AuthenticationPolicy
+from cv_foundation.candidate_contracts import candidate_constraints
 from cv_foundation.settings import DatabaseTestSettings, Settings
 from fastapi.testclient import TestClient
 from psycopg import sql
@@ -209,6 +210,19 @@ def make_workspace(
             ).fetchone()
             assert row is not None
             instance_id = str(row[0])
+            # This is an explicit operator action in a newly owned synthetic
+            # fixture, never API startup or an original development database.
+            # Historical-schema fixtures retain their actual old capabilities.
+            available = connection.execute(
+                "SELECT to_regprocedure('cv.candidate_configure_limits(uuid,integer,jsonb)')"
+            ).fetchone()
+            assert available is not None
+            if available[0] is not None:
+                installed = connection.execute(
+                    "SELECT cv.candidate_configure_limits(%s,0,%s)",
+                    (instance_id, Jsonb(candidate_constraints(settings.resources).model_dump())),
+                ).fetchone()
+                assert installed == (1,)
         with TestClient(create_app(settings), base_url=settings.network.api_origin) as client:
             yield AuthWorkspace(
                 configuration.model_copy(update={"database": name}),

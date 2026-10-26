@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 16304,
+  "namespace": "commands/candidate-search-first/attempt-1/artifacts/",
+  "project_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "registration": "commands/candidate-search-first/attempt-1/registration.json",
+  "role": "child",
+  "run_relative": "docs/verification-runs/phase-11-worker-a/20261025T120914187725Z-6cb15e367c4d8b87",
+  "schema": "cv-evidence/v1",
+  "scratch_relative": ".local/evidence-scratch/phase-11-worker-a/20261025T120914187725Z-6cb15e367c4d8b87/candidate-search-first/attempt-1"
+}

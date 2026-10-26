@@ -45,40 +45,6 @@
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
       },
       "imports": [],
-      "line": 59,
-      "path": "scripts/clients.mjs",
-      "reason": "Only locked generated schema/type paths on generate, or mkdtemp private probe tree on check; removal verifies own scratch prefix. Summary uses Child.",
-      "regression_test": "tests/quality-ci.mjs",
-      "source_sha256": "b1d9d9a759b3e6cddd302217f1b74fb793494f73d23ff0ed060adc4b718e5b77"
-    },
-    {
-      "api": "writeFile",
-      "call_sha256": "72551061f887693b21d2b9c1039e3053f508cafeb5c7d33c4699271424611de3",
-      "category": "mutable-source",
-      "dependencies": {
-        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [],
-      "line": 60,
-      "path": "scripts/clients.mjs",
-      "reason": "Only locked generated schema/type paths on generate, or mkdtemp private probe tree on check; removal verifies own scratch prefix. Summary uses Child.",
-      "regression_test": "tests/quality-ci.mjs",
-      "source_sha256": "b1d9d9a759b3e6cddd302217f1b74fb793494f73d23ff0ed060adc4b718e5b77"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "03b960a6509bef78a4ff55d25bda40d083a690b828f6844f4e493655041f92f9",
-      "category": "mutable-source",
-      "dependencies": {
-        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [],
       "line": 73,
       "path": "scripts/clients.mjs",
       "reason": "Only locked generated schema/type paths on generate, or mkdtemp private probe tree on check; removal verifies own scratch prefix. Summary uses Child.",
@@ -423,7 +389,7 @@
       "call_sha256": "759262bc6dcec72b1b4b0093e8cad1d283c3cc9ce034a7608d770606a81d98bf",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "239898570694e48df5b7009c753718e90381130fe05a6842206225637c683905",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
@@ -453,7 +419,7 @@
       "call_sha256": "0e7a1c92099b87d12e5c03d57e3c3f5ce14bca7ed09464d643e4ddb8a755c735",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "239898570694e48df5b7009c753718e90381130fe05a6842206225637c683905",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
@@ -483,7 +449,7 @@
       "call_sha256": "ded9c9399b87dfad6f86b41264b5d4e3c23177651d5aca1460a8920c5e1f949b",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "239898570694e48df5b7009c753718e90381130fe05a6842206225637c683905",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
@@ -513,7 +479,7 @@
       "call_sha256": "f1570e00f140dffc71e0e214fb21460c8d373880aa14cbecb7a52272197929a0",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "239898570694e48df5b7009c753718e90381130fe05a6842206225637c683905",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
@@ -1366,6 +1332,759 @@
       "source_sha256": "c9ad40250071cee5f1d7c6650b8716e77f1d760b290a7f808536eb13948dca46"
     },
     {
+      "api": "open",
+      "call_sha256": "6ba9b3d001dbdf01f52f2345c8d5f7ab2e39ad8e342a8a2516faf0dd04f458e9",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 98,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "write",
+      "call_sha256": "27ade1d215b4abd3fdf21ce6240e3dab0df52975b99ddaacb4bde4e85d1158b2",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 99,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "cde5662356be40ac49f0b45b9d95407a9027d77ccfd3f34d6f41237a55dfe377",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 102,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "0288570d6c00b8bcbcb5bffc024215545c41fb9f1a9e625100d56cb945826832",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 103,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "open",
+      "call_sha256": "175235666ee1d5882ddd15de8526273233e4310fecff545000cacdbd2b60eb17",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 104,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "write",
+      "call_sha256": "fd06741d116eb26b81e431391319ca3373ab26b4a9766ee083793ceb8bc9a3db",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 105,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "open",
+      "call_sha256": "46a30c4b94cc1586e0d74ef556b9de4b91d4a447a7eb43903b1e9a129be507e4",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 131,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "open",
+      "call_sha256": "d01a2e88882c8d527eeedb029796918533e38eb0f285fdcc61bf4949f22ce2f4",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 132,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "write",
+      "call_sha256": "77c766f190200963c85cc3e47b8f7e1e88f2c6318125c8638feeb0f887faa7e5",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 155,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "open",
+      "call_sha256": "dfcf6fa1d9dca7527c41eaff9abf0e973b2b372569392ec65291bf53d5787733",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 200,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "write",
+      "call_sha256": "9adc7b55981d44f817aa7062ad716f5a3244bd304d045bd847b9d55e795e066a",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 201,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "open",
+      "call_sha256": "4c9cb569ae664ffc6b40c5aee1c27e4633b0ff088f3b31da37554e292fad1d02",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 202,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "write",
+      "call_sha256": "abc8ec41d8e6fc657b41b0e50c2e81b415e0b1afb627dc7a85647075ee175c89",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/native_ui_geometry.py": "24e3ee2c323b575fdacc5b2821cec9a7d34a43dcda1c4727aa0dcc833f7562c3",
+        "scripts/phase10_native.py": "bb63318b54d0b80d32c831c03cfcf3e51450788cdf8281f46c6701ae37a34a1b",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "pathlib",
+        "scripts.phase10_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "typing",
+        "uuid"
+      ],
+      "line": 203,
+      "path": "scripts/phase11_native.py",
+      "reason": "Exclusive run-owned private overlay/fixture/control/capture directories and logs; fixed owned-process release pipe, no arbitrary command or SQL. Child publishes only declared artifacts; explicit abort cannot imply UI acceptance. Current inspection centers the owned window and publishes configuration/overlay/binary hashes plus synthetic actor IDs; credentials remain private.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "d98b65f39a97b9cd8b9a1c229e87781e2ec26b363a14b30feb7f447d2ffe8277",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 59,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
+      "api": "open",
+      "call_sha256": "58bafa993331c493de7897c58c0210d6447fd17d75af75fe35ddebf7bff4e836",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 103,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
+      "api": "write",
+      "call_sha256": "bfa5afc59f2340adf21f9e98c350fdf168cb5ebf6513c128583462fece2d781d",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 104,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "805ef46ac018d80350e17c2e5b52ca7267d9f99ae177f66375f1775f4ffdf025",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 106,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
+      "api": "open",
+      "call_sha256": "ef06d9cc03edebf4cc963cca4f74baa751ebc5c7f0ebcc3c12f06a31a103e211",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 108,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
+      "api": "write",
+      "call_sha256": "c810426b2cf692e0b5435d8bde1185e606b0828e952ab2a958bbfea8f7633d00",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 109,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
+      "api": "replace",
+      "call_sha256": "b56420cf06c329054fbdbce3b5199a66ba7fe3bc8549bd20349f6934a41b4beb",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 212,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
+      "api": "open",
+      "call_sha256": "ccd2a5e622a5bcb4937671b7bd4e37a055fdae73e999d72d2213a090c29ba57c",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 319,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
+      "api": "open",
+      "call_sha256": "ae72f7ace93c83c7d375f82421a946a864ed644b2147684ab1abf3552d682b8d",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 320,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
+      "api": "write",
+      "call_sha256": "8f2805c0dcf0e091bd1551175174888b75b3745b64cc381337423169144f8b91",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/phase11_native.py": "6eb09d78cececa131faab3327e6f3aa3a33b0a7c281938edf0d899d5bede2bd6",
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api.app",
+        "cv_foundation.settings",
+        "scripts.phase11_native",
+        "scripts.verification.command_process",
+        "scripts.verification.core",
+        "scripts.verification.processes",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 343,
+      "path": "scripts/phase11_ui.py",
+      "reason": "Exclusive validated private synthetic service configuration/fixture/operator directory and scratch logs. Atomic no-replace operator result; replace call changes a filename string, not a file. Fixed owned Vite argv sent through release pipe; no original database writes.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+    },
+    {
       "api": "write_text",
       "call_sha256": "464f109c2dec98589183b198c7de7c1b238e856611b7a6ff9fde48003d437e5c",
       "category": "private-runtime",
@@ -1447,45 +2166,35 @@
         "threading",
         "typing"
       ],
-      "line": 631,
+      "line": 633,
       "path": "scripts/prephase10_tooling.py",
       "reason": "Read-only exact source/run verifier: dirs.remove only prunes the in-memory os.walk list; all prior evidence writes go through Coordinator/Child and the reviewed completion adapter.",
       "regression_test": "tests/verification/test_prephase10_verifier.py",
       "source_sha256": "3a22effff5905872e700d5ff2cda3c3cced2cc2bb9bc82f0ecd881185164d4e8"
     },
     {
-      "api": "remove",
-      "call_sha256": "3690f6ac8c33c832ca7e747e4aee2c66bb923ad630ba18ba6e9be9238b12514d",
-      "category": "adapter-internal",
+      "api": "write",
+      "call_sha256": "24fbcb6ecac11bb9402c05805638c4d8de5c2771b31ca5cd3d0aa694ce28ab60",
+      "category": "disposable-fixture",
       "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+        "scripts/phase10_ui.py": "c9ad40250071cee5f1d7c6650b8716e77f1d760b290a7f808536eb13948dca46"
       },
-      "imports": [
-        "__future__",
-        "collections",
-        "collections.abc",
-        "concurrent.futures",
-        "itertools",
-        "pathlib",
-        "queue",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "scripts.verification.results",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "scripts.verification.verify",
-        "scripts.verification.workspaces",
-        "threading",
-        "typing"
-      ],
-      "line": 633,
-      "path": "scripts/prephase10_tooling.py",
-      "reason": "Read-only exact source/run verifier: dirs.remove only prunes the in-memory os.walk list; all prior evidence writes go through Coordinator/Child and the reviewed completion adapter.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "3a22effff5905872e700d5ff2cda3c3cced2cc2bb9bc82f0ecd881185164d4e8"
+      "path": "scripts/project_audit_native.py",
+      "reason": "Owned synthetic native post-commit hold receipt in the explicit ignored run/command directory; exclusive create, never a historical output.",
+      "regression_test": "tests/ui/rubric.spec.ts company pending/Escape and native raw SQL/HTTP readback; project_audit_acceptance validates captures and geometry.",
+      "source_sha256": "1264e6cf3f009c6ecba67c060dc53b8c2df36b3eabf66f2f250220ae9799b85f"
+    },
+    {
+      "api": "open",
+      "call_sha256": "3181052fdfee278a99cd3316dc852287826acb97b37cd08eac9b2bca4e8e0d87",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase10_ui.py": "c9ad40250071cee5f1d7c6650b8716e77f1d760b290a7f808536eb13948dca46"
+      },
+      "path": "scripts/project_audit_native.py",
+      "reason": "Owned synthetic native post-commit hold receipt in the explicit ignored run/command directory; exclusive create, never a historical output.",
+      "regression_test": "tests/ui/rubric.spec.ts company pending/Escape and native raw SQL/HTTP readback; project_audit_acceptance validates captures and geometry.",
+      "source_sha256": "1264e6cf3f009c6ecba67c060dc53b8c2df36b3eabf66f2f250220ae9799b85f"
     },
     {
       "api": "mkdir",
@@ -2005,33 +2714,6 @@
         "uuid"
       ],
       "line": 23,
-      "path": "scripts/verification/completion.py",
-      "reason": "Exact source-bound external completion context and invocation paths, no-reparse checks, exclusive actual stream files and fsynced metadata. Host assigned to Job before release; stdout/stderr are actual bytes, timeout stops entire Job. One admitted pointer replaces its previous hash only after all checks and durable authorization; commit is last.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51"
-    },
-    {
-      "api": "write",
-      "call_sha256": "9085f467734f1adf8d5092c3aaed185a7d0e1af466a43f6bf79dbd06b6fd9a6f",
-      "category": "adapter-internal",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "collections.abc",
-        "command_process",
-        "core",
-        "pathlib",
-        "processes",
-        "storage",
-        "typing",
-        "uuid"
-      ],
-      "line": 24,
       "path": "scripts/verification/completion.py",
       "reason": "Exact source-bound external completion context and invocation paths, no-reparse checks, exclusive actual stream files and fsynced metadata. Host assigned to Job before release; stdout/stderr are actual bytes, timeout stops entire Job. One admitted pointer replaces its previous hash only after all checks and durable authorization; commit is last.",
       "regression_test": "tests/verification/test_prephase10_verifier.py",
@@ -2770,35 +3452,6 @@
     },
     {
       "api": "write",
-      "call_sha256": "c111c49d34e687b16b34e617ebc672dd4c77eb0447024243cd1ac3d479a17d03",
-      "category": "adapter-internal",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "command_process",
-        "completion",
-        "core",
-        "pathlib",
-        "processes",
-        "results",
-        "storage",
-        "typing",
-        "verify"
-      ],
-      "line": 502,
-      "path": "scripts/verification/runner.py",
-      "reason": "Common exclusive run namespaces and actual external completion receipts; explicit owned process diagnostics and narrowly admitted auxiliary cleanup. Separate verifier actual streams are captured through reviewed owned-Job adapter. No old phase artifact replacement.",
-      "regression_test": "tests/verification/test_process_diagnostics.py",
-      "source_sha256": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc"
-    },
-    {
-      "api": "write",
       "call_sha256": "086539015a1517eaa85d9e515797dad1d2c76418735f45c7d3a782b2b09dcdaa",
       "category": "adapter-internal",
       "dependencies": {
@@ -2850,35 +3503,6 @@
         "verify"
       ],
       "line": 524,
-      "path": "scripts/verification/runner.py",
-      "reason": "Common exclusive run namespaces and actual external completion receipts; explicit owned process diagnostics and narrowly admitted auxiliary cleanup. Separate verifier actual streams are captured through reviewed owned-Job adapter. No old phase artifact replacement.",
-      "regression_test": "tests/verification/test_process_diagnostics.py",
-      "source_sha256": "48ba30b16e9eaf83bd42fa922c19964919e3ab0075d39e697ddb1ad8e582afdc"
-    },
-    {
-      "api": "write",
-      "call_sha256": "c111c49d34e687b16b34e617ebc672dd4c77eb0447024243cd1ac3d479a17d03",
-      "category": "adapter-internal",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "command_process",
-        "completion",
-        "core",
-        "pathlib",
-        "processes",
-        "results",
-        "storage",
-        "typing",
-        "verify"
-      ],
-      "line": 525,
       "path": "scripts/verification/runner.py",
       "reason": "Common exclusive run namespaces and actual external completion receipts; explicit owned process diagnostics and narrowly admitted auxiliary cleanup. Separate verifier actual streams are captured through reviewed owned-Job adapter. No old phase artifact replacement.",
       "regression_test": "tests/verification/test_process_diagnostics.py",
@@ -3459,118 +4083,6 @@
       "source_sha256": "d7f028431f341a55b09a4650649792f49b9627d7ab456d1be17b07ea81533df2"
     },
     {
-      "api": "remove",
-      "call_sha256": "3690f6ac8c33c832ca7e747e4aee2c66bb923ad630ba18ba6e9be9238b12514d",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "command_process",
-        "concurrent.futures",
-        "core",
-        "ctypes",
-        "cv_foundation.settings",
-        "pathlib",
-        "processes",
-        "storage",
-        "typing"
-      ],
-      "line": 69,
-      "path": "scripts/verification/workspaces.py",
-      "reason": "Allocated run/command/attempt physical workspace; exact source/config/lock/policy and worker context. Bounded owned process pool, per-copy source ancestry cache, fresh canonical target/reparse checks and byte/nlink readback. Exclusive copy/admission; only owned generated .next archive moves. No link writes into originals.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "096110614b6de89adf6bdde7f74debde2ac22e920888ca35044724bdd1088570"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "58c379428a4dcb05097164e1e9cd0aa827bbb5a613fe07fceba4b6c0e390d1c9",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "command_process",
-        "concurrent.futures",
-        "core",
-        "ctypes",
-        "cv_foundation.settings",
-        "pathlib",
-        "processes",
-        "storage",
-        "typing"
-      ],
-      "line": 132,
-      "path": "scripts/verification/workspaces.py",
-      "reason": "Allocated run/command/attempt physical workspace; exact source/config/lock/policy and worker context. Bounded owned process pool, per-copy source ancestry cache, fresh canonical target/reparse checks and byte/nlink readback. Exclusive copy/admission; only owned generated .next archive moves. No link writes into originals.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "096110614b6de89adf6bdde7f74debde2ac22e920888ca35044724bdd1088570"
-    },
-    {
-      "api": "open",
-      "call_sha256": "b45f72198138ac049f17d7ed9f3b48a02f547eaaef84e9a6f0bb6f0cfcccb732",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "command_process",
-        "concurrent.futures",
-        "core",
-        "ctypes",
-        "cv_foundation.settings",
-        "pathlib",
-        "processes",
-        "storage",
-        "typing"
-      ],
-      "line": 143,
-      "path": "scripts/verification/workspaces.py",
-      "reason": "Allocated run/command/attempt physical workspace; exact source/config/lock/policy and worker context. Bounded owned process pool, per-copy source ancestry cache, fresh canonical target/reparse checks and byte/nlink readback. Exclusive copy/admission; only owned generated .next archive moves. No link writes into originals.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "096110614b6de89adf6bdde7f74debde2ac22e920888ca35044724bdd1088570"
-    },
-    {
-      "api": "write",
-      "call_sha256": "ac7ded157cc95907fd946e597f00bd804c0e13e7202765033649fc9007fe2fea",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "command_process",
-        "concurrent.futures",
-        "core",
-        "ctypes",
-        "cv_foundation.settings",
-        "pathlib",
-        "processes",
-        "storage",
-        "typing"
-      ],
-      "line": 144,
-      "path": "scripts/verification/workspaces.py",
-      "reason": "Allocated run/command/attempt physical workspace; exact source/config/lock/policy and worker context. Bounded owned process pool, per-copy source ancestry cache, fresh canonical target/reparse checks and byte/nlink readback. Exclusive copy/admission; only owned generated .next archive moves. No link writes into originals.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "096110614b6de89adf6bdde7f74debde2ac22e920888ca35044724bdd1088570"
-    },
-    {
       "api": "mkdir",
       "call_sha256": "58c379428a4dcb05097164e1e9cd0aa827bbb5a613fe07fceba4b6c0e390d1c9",
       "category": "private-runtime",
@@ -3732,63 +4244,7 @@
         "storage",
         "typing"
       ],
-      "line": 449,
-      "path": "scripts/verification/workspaces.py",
-      "reason": "Allocated run/command/attempt physical workspace; exact source/config/lock/policy and worker context. Bounded owned process pool, per-copy source ancestry cache, fresh canonical target/reparse checks and byte/nlink readback. Exclusive copy/admission; only owned generated .next archive moves. No link writes into originals.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "096110614b6de89adf6bdde7f74debde2ac22e920888ca35044724bdd1088570"
-    },
-    {
-      "api": "remove",
-      "call_sha256": "3690f6ac8c33c832ca7e747e4aee2c66bb923ad630ba18ba6e9be9238b12514d",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "command_process",
-        "concurrent.futures",
-        "core",
-        "ctypes",
-        "cv_foundation.settings",
-        "pathlib",
-        "processes",
-        "storage",
-        "typing"
-      ],
       "line": 451,
-      "path": "scripts/verification/workspaces.py",
-      "reason": "Allocated run/command/attempt physical workspace; exact source/config/lock/policy and worker context. Bounded owned process pool, per-copy source ancestry cache, fresh canonical target/reparse checks and byte/nlink readback. Exclusive copy/admission; only owned generated .next archive moves. No link writes into originals.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "096110614b6de89adf6bdde7f74debde2ac22e920888ca35044724bdd1088570"
-    },
-    {
-      "api": "write",
-      "call_sha256": "d91df95ed57cbf75fdd62fc8c2043722e824dc2a5ef88dbc96aa8eb3403193f9",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "command_process",
-        "concurrent.futures",
-        "core",
-        "ctypes",
-        "cv_foundation.settings",
-        "pathlib",
-        "processes",
-        "storage",
-        "typing"
-      ],
-      "line": 630,
       "path": "scripts/verification/workspaces.py",
       "reason": "Allocated run/command/attempt physical workspace; exact source/config/lock/policy and worker context. Bounded owned process pool, per-copy source ancestry cache, fresh canonical target/reparse checks and byte/nlink readback. Exclusive copy/admission; only owned generated .next archive moves. No link writes into originals.",
       "regression_test": "tests/verification/test_workspaces.py",
@@ -3933,6 +4389,90 @@
       "reason": "Allocated run/command/attempt physical workspace; exact source/config/lock/policy and worker context. Bounded owned process pool, per-copy source ancestry cache, fresh canonical target/reparse checks and byte/nlink readback. Exclusive copy/admission; only owned generated .next archive moves. No link writes into originals.",
       "regression_test": "tests/verification/test_workspaces.py",
       "source_sha256": "096110614b6de89adf6bdde7f74debde2ac22e920888ca35044724bdd1088570"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "0df6c9487738bc2b368cbbcd7577dc12dded81cf2b2fbe1fdbd9b4a22c6fa3d6",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "conftest",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 56,
+      "path": "tests/auth/candidate_fixture.py",
+      "reason": "Private run-bound synthetic policy exchanges only, UUID-exclusive files and no authorization headers/tokens. New synthetic records are never claimed as original development history.",
+      "regression_test": "tests/auth/test_candidates.py",
+      "source_sha256": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1"
+    },
+    {
+      "api": "open",
+      "call_sha256": "598b88bc4a05cdbf059329d1461f302c96c7be73776f7035ba4c8c949ee3d8db",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "conftest",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 59,
+      "path": "tests/auth/candidate_fixture.py",
+      "reason": "Private run-bound synthetic policy exchanges only, UUID-exclusive files and no authorization headers/tokens. New synthetic records are never claimed as original development history.",
+      "regression_test": "tests/auth/test_candidates.py",
+      "source_sha256": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1"
+    },
+    {
+      "api": "dump",
+      "call_sha256": "a2419c43bfc6595a4286e0502e66cc2e50bd2540879468788bc3531ff7454f7b",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "1c5c3d8d6a68ff7ec4d56c74a55443e442fc95d720f0926ac7164d972029017e"
+      },
+      "imports": [
+        "__future__",
+        "conftest",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 60,
+      "path": "tests/auth/candidate_fixture.py",
+      "reason": "Private run-bound synthetic policy exchanges only, UUID-exclusive files and no authorization headers/tokens. New synthetic records are never claimed as original development history.",
+      "regression_test": "tests/auth/test_candidates.py",
+      "source_sha256": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1"
     },
     {
       "api": "mkdir",
@@ -4118,9 +4658,12 @@
         "alembic.config",
         "collections.abc",
         "contextlib",
+        "cv_api",
         "cv_api.app",
         "cv_api.authentication",
+        "cv_foundation",
         "cv_foundation.auth_contracts",
+        "cv_foundation.candidate_contracts",
         "cv_foundation.settings",
         "dataclasses",
         "fastapi.testclient",
@@ -4132,11 +4675,11 @@
         "sqlalchemy.pool",
         "typing"
       ],
-      "line": 172,
+      "line": 173,
       "path": "tests/auth/conftest.py",
-      "reason": "Temporary synthetic authentication policy below pytest workspace; legacy output option rejects before fixtures.",
+      "reason": "Temporary synthetic authentication policy below pytest workspace; legacy output option rejects before fixtures. Explicit candidate-limit installation uses the migrator only in a newly owned synthetic fixture; existing filesystem writer is unchanged.",
       "regression_test": "tests/verification/test_guard.py",
-      "source_sha256": "03062b0ccc7504c9aaa167e96d53433261da24277ea0737dd8559885de6e9968"
+      "source_sha256": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570"
     },
     {
       "api": "write_text",
@@ -4164,6 +4707,349 @@
       "reason": "Temporary synthetic settings below pytest tmp_path for actual socket tests, no historical receipt.",
       "regression_test": "tests/verification/test_guard.py",
       "source_sha256": "5a643a4547e03d0dd7f3942bcd83af4efb79275beaf5f4938fb4738ff18388d9"
+    },
+    {
+      "api": "copy",
+      "call_sha256": "4708179ed747429e6c508cc09cce4b3c2e1dd0c206b34043e1a1500a31d29bf4",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_candidate_limits_configuration.py": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api",
+        "cv_api.candidates",
+        "cv_foundation",
+        "cv_foundation.candidate_contracts",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts",
+        "test_candidate_limits_configuration",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 242,
+      "path": "tests/auth/test_candidate_search.py",
+      "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
+      "regression_test": "tests/auth/test_candidate_search.py",
+      "source_sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    },
+    {
+      "api": "copy",
+      "call_sha256": "2f72a187a75898cddc7a42260f843534de874b8c922b5c1f1de2531d89d1edcc",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_candidate_limits_configuration.py": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api",
+        "cv_api.candidates",
+        "cv_foundation",
+        "cv_foundation.candidate_contracts",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts",
+        "test_candidate_limits_configuration",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 243,
+      "path": "tests/auth/test_candidate_search.py",
+      "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
+      "regression_test": "tests/auth/test_candidate_search.py",
+      "source_sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    },
+    {
+      "api": "copy",
+      "call_sha256": "582e7a7c2a8d987fce43813e138e3819ba33ecb2a14ad903b7424b4d1a90f4f5",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_candidate_limits_configuration.py": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api",
+        "cv_api.candidates",
+        "cv_foundation",
+        "cv_foundation.candidate_contracts",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts",
+        "test_candidate_limits_configuration",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 244,
+      "path": "tests/auth/test_candidate_search.py",
+      "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
+      "regression_test": "tests/auth/test_candidate_search.py",
+      "source_sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    },
+    {
+      "api": "copy",
+      "call_sha256": "9a7e7d5c61ef5e9247a7ad6a194cdc7ee39b664d8e9c0a561b4168f2ade8ddf4",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_candidate_limits_configuration.py": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api",
+        "cv_api.candidates",
+        "cv_foundation",
+        "cv_foundation.candidate_contracts",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts",
+        "test_candidate_limits_configuration",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 245,
+      "path": "tests/auth/test_candidate_search.py",
+      "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
+      "regression_test": "tests/auth/test_candidate_search.py",
+      "source_sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    },
+    {
+      "api": "copy",
+      "call_sha256": "5a0dd2a60c9e372383e98ae3fd7d47387a85eec618c6eb6d1f3284fb4d8c6a0f",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_candidate_limits_configuration.py": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api",
+        "cv_api.candidates",
+        "cv_foundation",
+        "cv_foundation.candidate_contracts",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts",
+        "test_candidate_limits_configuration",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 246,
+      "path": "tests/auth/test_candidate_search.py",
+      "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
+      "regression_test": "tests/auth/test_candidate_search.py",
+      "source_sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    },
+    {
+      "api": "copy",
+      "call_sha256": "eeb9d9e9e4f9ac3d5216305142adc68a55d10e906273720c98c55582c5209d29",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_candidate_limits_configuration.py": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api",
+        "cv_api.candidates",
+        "cv_foundation",
+        "cv_foundation.candidate_contracts",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts",
+        "test_candidate_limits_configuration",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 252,
+      "path": "tests/auth/test_candidate_search.py",
+      "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
+      "regression_test": "tests/auth/test_candidate_search.py",
+      "source_sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    },
+    {
+      "api": "copy",
+      "call_sha256": "d62000469dc1a607260928a0003f46b035caa7e981b3ee784079e4b879f9ad3c",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_candidate_limits_configuration.py": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api",
+        "cv_api.candidates",
+        "cv_foundation",
+        "cv_foundation.candidate_contracts",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts",
+        "test_candidate_limits_configuration",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 264,
+      "path": "tests/auth/test_candidate_search.py",
+      "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
+      "regression_test": "tests/auth/test_candidate_search.py",
+      "source_sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    },
+    {
+      "api": "copy",
+      "call_sha256": "c1e26a540108f38775d098675e2757b39c3c5e69b8aea5ca2103bc22e062816d",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_candidate_limits_configuration.py": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api",
+        "cv_api.candidates",
+        "cv_foundation",
+        "cv_foundation.candidate_contracts",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts",
+        "test_candidate_limits_configuration",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 271,
+      "path": "tests/auth/test_candidate_search.py",
+      "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
+      "regression_test": "tests/auth/test_candidate_search.py",
+      "source_sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    },
+    {
+      "api": "copy",
+      "call_sha256": "3458cfc1899bd46bd3c5c9ace791b362ff3315d13c851ef193d8b49d41f042dd",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "3268ad5d511be6ad5b93b80b556042b6147776ed2a0338eaff2ac068367f751f",
+        "tests/auth/candidate_fixture.py": "977b0e594e68b2e47627677489f93abe522d607444a55a600856e4af8cc6d6e1",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_candidate_limits_configuration.py": "a68e6d98a7bf5455e0208224eaf3d878c8aae4afe25012ce1b9d97a8c2106620"
+      },
+      "imports": [
+        "__future__",
+        "candidate_fixture",
+        "conftest",
+        "cv_api",
+        "cv_api.candidates",
+        "cv_foundation",
+        "cv_foundation.candidate_contracts",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts",
+        "test_candidate_limits_configuration",
+        "test_companies",
+        "typing",
+        "uuid"
+      ],
+      "line": 277,
+      "path": "tests/auth/test_candidate_search.py",
+      "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
+      "regression_test": "tests/auth/test_candidate_search.py",
+      "source_sha256": "05f4016c33fea95abcfc7fc64906e13e270253806c18e19132e93218c81264ae"
+    },
+    {
+      "api": "replace",
+      "call_sha256": "cb2e62520e6a38284eda8840eeacee12022f194632b1c09de0e2f85be2c95b43",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/rubric_sql_observations.py": "04fc7e0e6b5006adaad8f73d9a5d5ff400ce6cb9493d5108952da8b84f787105"
+      },
+      "imports": [
+        "__future__",
+        "conftest",
+        "copy",
+        "cv_api",
+        "cv_api.app",
+        "cv_api.authentication",
+        "cv_api.positions",
+        "cv_foundation",
+        "cv_foundation.database",
+        "cv_foundation.rubric_contracts",
+        "fastapi.testclient",
+        "pathlib",
+        "psycopg",
+        "psycopg.types.json",
+        "scripts.rubric_sql_observations",
+        "test_companies",
+        "test_positions",
+        "test_rubric_sql_migration",
+        "test_rubric_sql_structure",
+        "test_rubrics",
+        "typing",
+        "uuid"
+      ],
+      "line": 287,
+      "path": "tests/auth/test_project_audit_repair.py",
+      "reason": "Unicode fixture string.replace substitutes whitespace in an immutable in-memory str; it has no filesystem destination. Real SQL observations use the existing Child-bound retain adapter.",
+      "regression_test": "tests/auth/test_project_audit_repair.py::test_protected_term_utf8_whitespace_and_normalization_match_python",
+      "source_sha256": "15113b3ab77871c338a064bf0d319e0f34d7ac40bd1df0e32e0d1f9eeb8e27bc"
     },
     {
       "api": "write_bytes",
@@ -4355,6 +5241,51 @@
     },
     {
       "api": "writeFileSync",
+      "call_sha256": "91c25ef46fa123cdcf7dba5b1e9dcb0ad937926222a58b96c9486634fbddbd12",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
+        "scripts/phase11_ui.py": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+      },
+      "imports": [],
+      "line": 112,
+      "path": "tests/ui/candidates.spec.ts",
+      "reason": "UUID-exclusive private operator pending file, flushed and atomically linked without overwrite; unlink removes only that own published temporary name. Existing command semantics unchanged. R1/R2 add registered synthetic browser observations; existing direct filesystem writer calls are unchanged.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "df096e87faf51ed508ac09ab38a03da5cc81ca0adaf00a7224fc8c55c03f8a22"
+    },
+    {
+      "api": "unlinkSync",
+      "call_sha256": "4693d920cbd562d014df81787aabc114bc7bf891b5992b2804d97322599fa80f",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
+        "scripts/phase11_ui.py": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+      },
+      "imports": [],
+      "line": 125,
+      "path": "tests/ui/candidates.spec.ts",
+      "reason": "UUID-exclusive private operator pending file, flushed and atomically linked without overwrite; unlink removes only that own published temporary name. Existing command semantics unchanged. R1/R2 add registered synthetic browser observations; existing direct filesystem writer calls are unchanged.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "df096e87faf51ed508ac09ab38a03da5cc81ca0adaf00a7224fc8c55c03f8a22"
+    },
+    {
+      "api": "screenshot",
+      "call_sha256": "a998c469443ca10a0b7dc507028048a2a55ce456bea2fa72e6770496ee5ae524",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
+        "scripts/phase11_ui.py": "c338d02578ed47cfb42c8fc08a70b5963c0c25566c6bef9921e7cd6b1b5eafe1"
+      },
+      "imports": [],
+      "line": 423,
+      "path": "tests/ui/candidates.spec.ts",
+      "reason": "Actual authenticated synthetic page screenshot returned in memory with no output path; bytes published through evidenceBytes under the current Child with a UUID-qualified candidate-layout name. No browser trace, credentials or unrelated page captured. R1/R2 add registered synthetic browser observations; existing direct filesystem writer calls are unchanged.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "df096e87faf51ed508ac09ab38a03da5cc81ca0adaf00a7224fc8c55c03f8a22"
+    },
+    {
+      "api": "writeFileSync",
       "call_sha256": "62b8656ea90a0b423444098b4325372cbf20c8a22623939f81d72de7aa2eeab6",
       "category": "private-runtime",
       "dependencies": {
@@ -4471,6 +5402,36 @@
       "reason": "Explicit framework JSON output is evidenceScratch per registered command, not a historical destination.",
       "regression_test": "tests/verification/test_guard.py",
       "source_sha256": "0737f3f2e24fb418fb56b74be838c7bc294878b2d2447503fcddcfff9beffb76"
+    },
+    {
+      "api": "framework-output",
+      "call_sha256": "e1f49cbfb94b5c174f3440230e1ec655042409f87121dcb14cf2ffe7c4a42471",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/config.mjs": "7694777be754b3dbefed7fa5b34ca5894af3908f0c4b7078bdf97f80c6f52dbb",
+        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc"
+      },
+      "imports": [],
+      "line": 17,
+      "path": "tests/ui/playwright.candidate.config.ts",
+      "reason": "Framework output is bounded to evidenceScratch under current Child context; one worker, private raw report, no browser trace/screenshots exported.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "501333ea88dff5e7af220a9ce0f8d7c109ac10603fbca2dcb2ad312f9dda60cd"
+    },
+    {
+      "api": "framework-output",
+      "call_sha256": "a01ffc939882c17a965bc7f7276d4789b17a9ad511e32a4ff1e1c3bf09f2eeca",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/config.mjs": "7694777be754b3dbefed7fa5b34ca5894af3908f0c4b7078bdf97f80c6f52dbb",
+        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc"
+      },
+      "imports": [],
+      "line": 28,
+      "path": "tests/ui/playwright.candidate.config.ts",
+      "reason": "Framework output is bounded to evidenceScratch under current Child context; one worker, private raw report, no browser trace/screenshots exported.",
+      "regression_test": "tests/ui/candidates.spec.ts",
+      "source_sha256": "501333ea88dff5e7af220a9ce0f8d7c109ac10603fbca2dcb2ad312f9dda60cd"
     },
     {
       "api": "framework-output",
@@ -4881,7 +5842,7 @@
       ],
       "line": 22,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -4906,7 +5867,7 @@
       ],
       "line": 29,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -4931,7 +5892,7 @@
       ],
       "line": 30,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -4956,7 +5917,7 @@
       ],
       "line": 38,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -4981,7 +5942,7 @@
       ],
       "line": 39,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -5006,7 +5967,7 @@
       ],
       "line": 42,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -5031,7 +5992,7 @@
       ],
       "line": 52,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -5056,7 +6017,7 @@
       ],
       "line": 56,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -5081,7 +6042,7 @@
       ],
       "line": 57,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -5106,7 +6067,7 @@
       ],
       "line": 83,
       "path": "tests/verification/conftest.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/conftest.py",
       "source_sha256": "744b65cb1f85aed1998ae310fd7ca83a9b71998659ce44be0aa623b0fe3a1a6f"
     },
@@ -5133,7 +6094,7 @@
       ],
       "line": 52,
       "path": "tests/verification/test_execution.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_execution.py",
       "source_sha256": "b17ae99cfaadbbf5b5bea1d86bbf31c5ec0aae0d60dcf0d1aee988e532a4c5d1"
     },
@@ -5160,7 +6121,7 @@
       ],
       "line": 90,
       "path": "tests/verification/test_execution.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_execution.py",
       "source_sha256": "b17ae99cfaadbbf5b5bea1d86bbf31c5ec0aae0d60dcf0d1aee988e532a4c5d1"
     },
@@ -5187,7 +6148,7 @@
       ],
       "line": 94,
       "path": "tests/verification/test_execution.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_execution.py",
       "source_sha256": "b17ae99cfaadbbf5b5bea1d86bbf31c5ec0aae0d60dcf0d1aee988e532a4c5d1"
     },
@@ -5214,7 +6175,7 @@
       ],
       "line": 98,
       "path": "tests/verification/test_execution.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_execution.py",
       "source_sha256": "b17ae99cfaadbbf5b5bea1d86bbf31c5ec0aae0d60dcf0d1aee988e532a4c5d1"
     },
@@ -5241,7 +6202,7 @@
       ],
       "line": 103,
       "path": "tests/verification/test_execution.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_execution.py",
       "source_sha256": "b17ae99cfaadbbf5b5bea1d86bbf31c5ec0aae0d60dcf0d1aee988e532a4c5d1"
     },
@@ -5268,7 +6229,7 @@
       ],
       "line": 107,
       "path": "tests/verification/test_execution.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_execution.py",
       "source_sha256": "b17ae99cfaadbbf5b5bea1d86bbf31c5ec0aae0d60dcf0d1aee988e532a4c5d1"
     },
@@ -5295,7 +6256,7 @@
       ],
       "line": 110,
       "path": "tests/verification/test_execution.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_execution.py",
       "source_sha256": "b17ae99cfaadbbf5b5bea1d86bbf31c5ec0aae0d60dcf0d1aee988e532a4c5d1"
     },
@@ -5316,7 +6277,7 @@
       ],
       "line": 36,
       "path": "tests/verification/test_guard.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_guard.py",
       "source_sha256": "d92d043314f46461a99348fe572aa6601e7be045252b487773711c0698539335"
     },
@@ -5337,7 +6298,7 @@
       ],
       "line": 59,
       "path": "tests/verification/test_guard.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_guard.py",
       "source_sha256": "d92d043314f46461a99348fe572aa6601e7be045252b487773711c0698539335"
     },
@@ -5358,7 +6319,7 @@
       ],
       "line": 67,
       "path": "tests/verification/test_guard.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_guard.py",
       "source_sha256": "d92d043314f46461a99348fe572aa6601e7be045252b487773711c0698539335"
     },
@@ -5379,7 +6340,7 @@
       ],
       "line": 81,
       "path": "tests/verification/test_guard.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_guard.py",
       "source_sha256": "d92d043314f46461a99348fe572aa6601e7be045252b487773711c0698539335"
     },
@@ -5400,7 +6361,7 @@
       ],
       "line": 101,
       "path": "tests/verification/test_guard.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_guard.py",
       "source_sha256": "d92d043314f46461a99348fe572aa6601e7be045252b487773711c0698539335"
     },
@@ -5421,7 +6382,7 @@
       ],
       "line": 122,
       "path": "tests/verification/test_guard.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_guard.py",
       "source_sha256": "d92d043314f46461a99348fe572aa6601e7be045252b487773711c0698539335"
     },
@@ -5687,6 +6648,534 @@
     },
     {
       "api": "mkdir",
+      "call_sha256": "02e6caebc6b09f6a6a65d2e811ba7846a59b33fb080ded7c897b1b75c3cf2c8d",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 30,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "f32fa3bf8bd728879b5ee78564c0e339658253e810165c3df033c0892f416875",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 43,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "04031096e880c7081876e74a6098cae775ff055fad2fb0da268a7bd7972a41c7",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 58,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "8c9434f21ffc744f6f8f402829fc9bcf2b684df9a7f2d3e59119d0860ee63e95",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 60,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "unlink",
+      "call_sha256": "f91e64d55376b8d382478bc90acb70defb272f55614c86276c3462923b614cae",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 61,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "a60ebc4fd53e71f4b403c1b5853ee5a82abbd48d826d089b57d558f70e730c4d",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 64,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "ea98bcd95f7cabb0a561e79033a1e1605fa68c65a12198a0195caf73dea97f4e",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 65,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "64397b85bf75289273f71ad7d27d3378f810b358a26c4afb3c3944bb04c13558",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 67,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "d4cea07479b82a75c2f9b9861dba1e81cfdd1eba032cfef4cb711c37f249a374",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 89,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "mkdir",
+      "call_sha256": "7bff71907fdb7e4033ce307625684d6f273a45de93ac58f241a84d0140731dde",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 91,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "f18be27e25b39b975b26cbb8c863748a8d0308678549727fe383d7788391090f",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 111,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "551a68d1810d6b52db0eb50fa32137744d3c9e3cde9102fcdb445d4f760948f5",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 112,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "4bc290830d56b214841bc2276b2bde692db9883721e23d2815eb9af3dfec622d",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 113,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "bc605b655587f46cbebb1af6bb7858abc150232e3baa04cf2b78d3599c9d0fbf",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 131,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "fcb04c04e675dac754c89748c4276f421b1d90ceee9cd6779b0cc0160e6a7b6d",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 133,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "05eb16fdc81052bc0088d84bf7fdcdb7ae960baa5e5cfb7093f27d0f31850011",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 154,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "d7b534a3712fa14df199646a2e7b9dcbe5fd75574fcbff0133df366f2d487b0a",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 174,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "e108840534a1ef3e4d21641ef783c6dbecfbf6652f6e89bcbd134e434af241bd",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 181,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "07c17edc836815069a36b4f59529357737a7ae89cf11eff1538b83544bd53533",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 197,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "b2d3bf95cd3dfe87ed866f7ec11abb345430643e6a91cc5e7ef2f56060e34524",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 215,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "069d11a63a92dc284f2440deb201a44bb95989bfc7ec94605c2cbf4eb8934ddc",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 221,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "ecd50e7486d9a073f6f24e6843e26e4d687e692f7fe501b3b74a5cf1ae3cb8b1",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 228,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "37665eb5b85167bc524c554c24b418762b2caae6e3ede50fac78a41d683c8110",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 245,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "write_bytes",
+      "call_sha256": "a8e527e6ba03afc1b5cfd24e7b25feec1d1120280cb9bf6b271cd876685e173c",
+      "category": "disposable-fixture",
+      "dependencies": {
+        "scripts/phase11_tooling.py": "014e0723ce95aab2a068a9c980d698a65445b977be9dceefcec976df345241b1",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [
+        "__future__",
+        "pathlib",
+        "scripts.phase11_tooling",
+        "scripts.verification.core",
+        "typing"
+      ],
+      "line": 246,
+      "path": "tests/verification/test_phase11_preservation.py",
+      "reason": "Writes/deletes only pytest tmp_path synthetic Git repositories and their separate synthetic external mirrors; controls do not edit the actual root, historical evidence, index or frozen migrations.",
+      "regression_test": "tests/verification/test_phase11_preservation.py",
+      "source_sha256": "d8d6f4c22367db8385cfba48b6a84a1c8697ff3834262d12d923b1682316da6f"
+    },
+    {
+      "api": "mkdir",
       "call_sha256": "cc8a1e0c986e90250d94f82bfa19260ceab991a41e71b316afb92bfa23a846f0",
       "category": "disposable-fixture",
       "dependencies": {
@@ -5708,61 +7197,7 @@
       ],
       "line": 32,
       "path": "tests/verification/test_policy_and_lifetime.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
-      "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "4dee5ec3b05f3868cbae9502832bb16e5e5afa3733ba7e7b334494b236a617c4"
-    },
-    {
-      "api": "write_bytes",
-      "call_sha256": "d99726da2761eff858d0b6ab8124fa9d2ec3594cc92a6827bf1256148e0ac59a",
-      "category": "disposable-fixture",
-      "dependencies": {
-        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "collections.abc",
-        "contextlib",
-        "pathlib",
-        "scripts.verification.core",
-        "scripts.verification.processes",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "typing"
-      ],
-      "line": 51,
-      "path": "tests/verification/test_policy_and_lifetime.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
-      "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "4dee5ec3b05f3868cbae9502832bb16e5e5afa3733ba7e7b334494b236a617c4"
-    },
-    {
-      "api": "write_bytes",
-      "call_sha256": "d99726da2761eff858d0b6ab8124fa9d2ec3594cc92a6827bf1256148e0ac59a",
-      "category": "disposable-fixture",
-      "dependencies": {
-        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "802ba73048f8b2dd38ee32c6318e3612c3d81efdac5148cd601cc2f7564cadf8",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "__future__",
-        "collections.abc",
-        "contextlib",
-        "pathlib",
-        "scripts.verification.core",
-        "scripts.verification.processes",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "typing"
-      ],
-      "line": 60,
-      "path": "tests/verification/test_policy_and_lifetime.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_policy_and_lifetime.py",
       "source_sha256": "4dee5ec3b05f3868cbae9502832bb16e5e5afa3733ba7e7b334494b236a617c4"
     },
@@ -5789,7 +7224,7 @@
       ],
       "line": 73,
       "path": "tests/verification/test_policy_and_lifetime.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_policy_and_lifetime.py",
       "source_sha256": "4dee5ec3b05f3868cbae9502832bb16e5e5afa3733ba7e7b334494b236a617c4"
     },
@@ -5853,28 +7288,6 @@
         "scripts.verification.storage",
         "typing"
       ],
-      "line": 231,
-      "path": "tests/verification/test_policy_and_lifetime.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "4dee5ec3b05f3868cbae9502832bb16e5e5afa3733ba7e7b334494b236a617c4"
-    },
-    {
-      "api": "write_bytes",
-      "call_sha256": "227bfcf2040498514f3f33ebbb3b54ba6fd74095ec4e9e695168e2bb5d1da7ef",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "collections.abc",
-        "contextlib",
-        "pathlib",
-        "scripts.verification.core",
-        "scripts.verification.processes",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "typing"
-      ],
       "line": 234,
       "path": "tests/verification/test_policy_and_lifetime.py",
       "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
@@ -5896,26 +7309,6 @@
         "typing"
       ],
       "line": 72,
-      "path": "tests/verification/test_prephase10_verifier.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "76b85a1efb89927cc7c5d0c14ee6896a1b9441631fd02eff675d8e2c139a4b7d",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "typing"
-      ],
-      "line": 74,
       "path": "tests/verification/test_prephase10_verifier.py",
       "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
       "regression_test": "tests/verification/test_prephase10_verifier.py",
@@ -5976,66 +7369,6 @@
         "typing"
       ],
       "line": 139,
-      "path": "tests/verification/test_prephase10_verifier.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "59d5cdb085d0480cd7a140c226b5a8a597322732f13f1e7110cac4d3af361056",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "typing"
-      ],
-      "line": 147,
-      "path": "tests/verification/test_prephase10_verifier.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
-    },
-    {
-      "api": "write_bytes",
-      "call_sha256": "85010c483eea615354eac7764ddcdbedf16e799fc50c2518fcbab9e06f20f70e",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "typing"
-      ],
-      "line": 148,
-      "path": "tests/verification/test_prephase10_verifier.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "ac7f9e0e9aa76e2c24d1c0ec419e66c67181156809eac0553bdf3f20f574665a",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "typing"
-      ],
-      "line": 152,
       "path": "tests/verification/test_prephase10_verifier.py",
       "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
       "regression_test": "tests/verification/test_prephase10_verifier.py",
@@ -6136,46 +7469,6 @@
         "typing"
       ],
       "line": 216,
-      "path": "tests/verification/test_prephase10_verifier.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "ac7f9e0e9aa76e2c24d1c0ec419e66c67181156809eac0553bdf3f20f574665a",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "typing"
-      ],
-      "line": 246,
-      "path": "tests/verification/test_prephase10_verifier.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "59d5cdb085d0480cd7a140c226b5a8a597322732f13f1e7110cac4d3af361056",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "typing"
-      ],
-      "line": 248,
       "path": "tests/verification/test_prephase10_verifier.py",
       "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
       "regression_test": "tests/verification/test_prephase10_verifier.py",
@@ -6423,26 +7716,6 @@
     },
     {
       "api": "write_bytes",
-      "call_sha256": "cf571d00204995544b2b759f00c26ee5e9d52be7d876770c5b0aba706cb59d38",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "typing"
-      ],
-      "line": 339,
-      "path": "tests/verification/test_prephase10_verifier.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
-    },
-    {
-      "api": "write_bytes",
       "call_sha256": "fe141a54584a6e3e5ecbd1f121f3cbbfa7eeca0354b2cc72d2877ddcc8024bbe",
       "category": "disposable-fixture",
       "dependencies": {},
@@ -6456,26 +7729,6 @@
         "typing"
       ],
       "line": 341,
-      "path": "tests/verification/test_prephase10_verifier.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
-    },
-    {
-      "api": "write_bytes",
-      "call_sha256": "cf571d00204995544b2b759f00c26ee5e9d52be7d876770c5b0aba706cb59d38",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "typing"
-      ],
-      "line": 346,
       "path": "tests/verification/test_prephase10_verifier.py",
       "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
       "regression_test": "tests/verification/test_prephase10_verifier.py",
@@ -6498,26 +7751,6 @@
       "line": 348,
       "path": "tests/verification/test_prephase10_verifier.py",
       "reason": "Owned tmp_path/sandbox additions and corrupt metadata only: actual authored/dependency set rejection, spawn/run/source substitutions, retained STOP and no successful seal.",
-      "regression_test": "tests/verification/test_prephase10_verifier.py",
-      "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
-    },
-    {
-      "api": "write_bytes",
-      "call_sha256": "cf571d00204995544b2b759f00c26ee5e9d52be7d876770c5b0aba706cb59d38",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.completion",
-        "scripts.verification.core",
-        "typing"
-      ],
-      "line": 353,
-      "path": "tests/verification/test_prephase10_verifier.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
       "regression_test": "tests/verification/test_prephase10_verifier.py",
       "source_sha256": "490dad008d425b7d0e228dcfb7a1e7b207941ca1eb2e0ce84f24822a5dffc7d7"
     },
@@ -6664,7 +7897,7 @@
       ],
       "line": 46,
       "path": "tests/verification/test_storage.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_storage.py",
       "source_sha256": "c6dc92a8bf32650fcef963d6e0e470d7bcfb364837ec43a44009b2d763098099"
     },
@@ -6688,7 +7921,7 @@
       ],
       "line": 132,
       "path": "tests/verification/test_storage.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_storage.py",
       "source_sha256": "c6dc92a8bf32650fcef963d6e0e470d7bcfb364837ec43a44009b2d763098099"
     },
@@ -6712,7 +7945,7 @@
       ],
       "line": 230,
       "path": "tests/verification/test_storage.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_storage.py",
       "source_sha256": "c6dc92a8bf32650fcef963d6e0e470d7bcfb364837ec43a44009b2d763098099"
     },
@@ -6736,7 +7969,7 @@
       ],
       "line": 239,
       "path": "tests/verification/test_storage.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_storage.py",
       "source_sha256": "c6dc92a8bf32650fcef963d6e0e470d7bcfb364837ec43a44009b2d763098099"
     },
@@ -6760,32 +7993,9 @@
       ],
       "line": 255,
       "path": "tests/verification/test_storage.py",
-      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01\u201308 records. Test source fingerprint pins helper/destination construction.",
+      "reason": "Exact adversarial writes in pytest tmp_path synthetic repository; never real Phase01–08 records. Test source fingerprint pins helper/destination construction.",
       "regression_test": "tests/verification/test_storage.py",
       "source_sha256": "c6dc92a8bf32650fcef963d6e0e470d7bcfb364837ec43a44009b2d763098099"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "f32fa3bf8bd728879b5ee78564c0e339658253e810165c3df033c0892f416875",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "concurrent.futures",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.core",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "scripts.verification.workspaces",
-        "typing"
-      ],
-      "line": 52,
-      "path": "tests/verification/test_workspaces.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "d1e0e40fadedea489137baf61f17bff1ab9babdfbddcc3c0b236eca567cc46ec"
     },
     {
       "api": "write_bytes",
@@ -6996,29 +8206,6 @@
     },
     {
       "api": "write_bytes",
-      "call_sha256": "d99726da2761eff858d0b6ab8124fa9d2ec3594cc92a6827bf1256148e0ac59a",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "concurrent.futures",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.core",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "scripts.verification.workspaces",
-        "typing"
-      ],
-      "line": 211,
-      "path": "tests/verification/test_workspaces.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "d1e0e40fadedea489137baf61f17bff1ab9babdfbddcc3c0b236eca567cc46ec"
-    },
-    {
-      "api": "write_bytes",
       "call_sha256": "7cb4d17f964bd595cd17be59cdb90591e8740a10423093f426cd6ffcc8b80af7",
       "category": "disposable-fixture",
       "dependencies": {},
@@ -7060,75 +8247,6 @@
       "line": 230,
       "path": "tests/verification/test_workspaces.py",
       "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "d1e0e40fadedea489137baf61f17bff1ab9babdfbddcc3c0b236eca567cc46ec"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "7bff71907fdb7e4033ce307625684d6f273a45de93ac58f241a84d0140731dde",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "concurrent.futures",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.core",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "scripts.verification.workspaces",
-        "typing"
-      ],
-      "line": 248,
-      "path": "tests/verification/test_workspaces.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "d1e0e40fadedea489137baf61f17bff1ab9babdfbddcc3c0b236eca567cc46ec"
-    },
-    {
-      "api": "write_bytes",
-      "call_sha256": "fca147f5d8849e56dbe96f4219af08cc7b76378b035072e4f80fd2debe4a5403",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "concurrent.futures",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.core",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "scripts.verification.workspaces",
-        "typing"
-      ],
-      "line": 250,
-      "path": "tests/verification/test_workspaces.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "d1e0e40fadedea489137baf61f17bff1ab9babdfbddcc3c0b236eca567cc46ec"
-    },
-    {
-      "api": "write_bytes",
-      "call_sha256": "e9c766e46aa6be0ca61458b3066c3300261006851bc1951f7edb27556f22d06c",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "concurrent.futures",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.core",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "scripts.verification.workspaces",
-        "typing"
-      ],
-      "line": 254,
-      "path": "tests/verification/test_workspaces.py",
-      "reason": "Explicit pytest-owned synthetic dependency/policy files; real process-pool and inner-junction refusal fixtures. No original application or closed evidence path.",
       "regression_test": "tests/verification/test_workspaces.py",
       "source_sha256": "d1e0e40fadedea489137baf61f17bff1ab9babdfbddcc3c0b236eca567cc46ec"
     },
@@ -7196,29 +8314,6 @@
         "typing"
       ],
       "line": 349,
-      "path": "tests/verification/test_workspaces.py",
-      "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
-      "regression_test": "tests/verification/test_workspaces.py",
-      "source_sha256": "d1e0e40fadedea489137baf61f17bff1ab9babdfbddcc3c0b236eca567cc46ec"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "7bff71907fdb7e4033ce307625684d6f273a45de93ac58f241a84d0140731dde",
-      "category": "disposable-fixture",
-      "dependencies": {},
-      "imports": [
-        "__future__",
-        "concurrent.futures",
-        "pathlib",
-        "scripts.prephase10_tooling",
-        "scripts.verification",
-        "scripts.verification.core",
-        "scripts.verification.runner",
-        "scripts.verification.storage",
-        "scripts.verification.workspaces",
-        "typing"
-      ],
-      "line": 363,
       "path": "tests/verification/test_workspaces.py",
       "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
       "regression_test": "tests/verification/test_workspaces.py",
@@ -7315,67 +8410,6 @@
       "reason": "Owned pytest tmp_path/sandbox fixture only: explicit synthetic file/process corruption, interruption, copy or pointer replacement. Original authored paths and closed phase evidence remain outside fixture scope.",
       "regression_test": "tests/verification/test_workspaces.py",
       "source_sha256": "d1e0e40fadedea489137baf61f17bff1ab9babdfbddcc3c0b236eca567cc46ec"
-    },
-    {
-      "path": "scripts/project_audit_native.py",
-      "api": "open",
-      "call_sha256": "3181052fdfee278a99cd3316dc852287826acb97b37cd08eac9b2bca4e8e0d87",
-      "source_sha256": "1264e6cf3f009c6ecba67c060dc53b8c2df36b3eabf66f2f250220ae9799b85f",
-      "category": "disposable-fixture",
-      "reason": "Owned synthetic native post-commit hold receipt in the explicit ignored run/command directory; exclusive create, never a historical output.",
-      "regression_test": "tests/ui/rubric.spec.ts company pending/Escape and native raw SQL/HTTP readback; project_audit_acceptance validates captures and geometry.",
-      "dependencies": {
-        "scripts/phase10_ui.py": "c9ad40250071cee5f1d7c6650b8716e77f1d760b290a7f808536eb13948dca46"
-      }
-    },
-    {
-      "path": "scripts/project_audit_native.py",
-      "api": "write",
-      "call_sha256": "24fbcb6ecac11bb9402c05805638c4d8de5c2771b31ca5cd3d0aa694ce28ab60",
-      "source_sha256": "1264e6cf3f009c6ecba67c060dc53b8c2df36b3eabf66f2f250220ae9799b85f",
-      "category": "disposable-fixture",
-      "reason": "Owned synthetic native post-commit hold receipt in the explicit ignored run/command directory; exclusive create, never a historical output.",
-      "regression_test": "tests/ui/rubric.spec.ts company pending/Escape and native raw SQL/HTTP readback; project_audit_acceptance validates captures and geometry.",
-      "dependencies": {
-        "scripts/phase10_ui.py": "c9ad40250071cee5f1d7c6650b8716e77f1d760b290a7f808536eb13948dca46"
-      }
-    },
-    {
-      "path": "tests/auth/test_project_audit_repair.py",
-      "api": "replace",
-      "line": 287,
-      "call_sha256": "cb2e62520e6a38284eda8840eeacee12022f194632b1c09de0e2f85be2c95b43",
-      "source_sha256": "15113b3ab77871c338a064bf0d319e0f34d7ac40bd1df0e32e0d1f9eeb8e27bc",
-      "imports": [
-        "__future__",
-        "conftest",
-        "copy",
-        "cv_api",
-        "cv_api.app",
-        "cv_api.authentication",
-        "cv_api.positions",
-        "cv_foundation",
-        "cv_foundation.database",
-        "cv_foundation.rubric_contracts",
-        "fastapi.testclient",
-        "pathlib",
-        "psycopg",
-        "psycopg.types.json",
-        "scripts.rubric_sql_observations",
-        "test_companies",
-        "test_positions",
-        "test_rubric_sql_migration",
-        "test_rubric_sql_structure",
-        "test_rubrics",
-        "typing",
-        "uuid"
-      ],
-      "category": "disposable-fixture",
-      "reason": "Unicode fixture string.replace substitutes whitespace in an immutable in-memory str; it has no filesystem destination. Real SQL observations use the existing Child-bound retain adapter.",
-      "regression_test": "tests/auth/test_project_audit_repair.py::test_protected_term_utf8_whitespace_and_normalization_match_python",
-      "dependencies": {
-        "scripts/rubric_sql_observations.py": "04fc7e0e6b5006adaad8f73d9a5d5ff400ce6cb9493d5108952da8b84f787105"
-      }
     }
   ],
   "review": "Main manual per-call classification for this repair. Exact source/helper hashes; no broad path exception or OS write interception. List.remove false positives remain explicitly classified.",

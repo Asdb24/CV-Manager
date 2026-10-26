@@ -1,0 +1,9 @@
+{
+  "both_person_revisions_unchanged": true,
+  "foreign_person_read_history_duplicate_denials": 3,
+  "foreign_session_read_denials": 4,
+  "person_identity_override_refused": true,
+  "private_values_not_exported": true,
+  "tenant_header_cannot_override_authenticated_realm": true,
+  "two_real_synthetic_database_realms": true
+}

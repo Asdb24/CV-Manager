@@ -1,0 +1,86 @@
+{
+  "AI_qualification": "STOP",
+  "Phase11_gate": "STOP; mandatory work remains",
+  "detached_tree_oid": "6de8c7189a6a8229c6b2195c37cb41cf936e7183",
+  "external_completion_files_verified": 21,
+  "external_proof_inputs": {
+    "COMPLETION-MANIFEST.json": {
+      "bytes": 3492,
+      "sha256": "1496d9fd2291e1d7fba6825e2ba4202f7a9d3c4f4f65681ca115277ae35a06aa"
+    },
+    "COMPLETION-VERIFIED.json": {
+      "bytes": 337,
+      "sha256": "8754a3b21523535a48b6c65a3fb4726a16291da4b196ce57cc875cc7c2f9cffe"
+    },
+    "COMPLETION.json": {
+      "bytes": 1524,
+      "sha256": "51b2ab474fda66af9ffd0b491c43447f19e2e7a028fdee53b45e22427807e234"
+    },
+    "HANDOFF_FOR_PHASE11.md": {
+      "bytes": 2889,
+      "sha256": "b5084bae08763cce6124514d76de11b3ec1acb2045c145e457714ac024a365ae"
+    },
+    "REPORT.md": {
+      "bytes": 4925,
+      "sha256": "8cd0c7bce511ab480f1d85bf76bb846c996e7783811248a589075fe8fb5019ff"
+    },
+    "main/exact-recovery-receipt.json": {
+      "bytes": 1351,
+      "sha256": "0a3c2c4e327cb8b942a10728a81a4b07142a652ae63acd57f39fc9d19d6381a0"
+    },
+    "reviewer/REVIEW-CLOSURE-REC07-R1.md": {
+      "bytes": 2213,
+      "sha256": "ef7b519c4999c2dee8c0e5194c775cbae9a6c1a063004858acf006f6f0af8b59"
+    },
+    "reviewer/independent-results.json": {
+      "bytes": 49249,
+      "sha256": "34e1db94231af3259dfca5f7dd542e3b3b25447b52b9b53b6bee2d25e034a844"
+    },
+    "reviewer/review-closure-REC07-R1.json": {
+      "bytes": 35720,
+      "sha256": "7d7e70f63ca3fc9c39d470230081f877b5d3f463f89120f9e1ee4a8e2050a008"
+    }
+  },
+  "external_recovery_run": "20261024T131109221662Z-0c8ca93a4090d5e1",
+  "external_review": {
+    "counts_separate": {
+      "final_main_readback_checks": 11,
+      "reviewer_correction_checks": 57,
+      "reviewer_independent_checks": 45,
+      "reviewer_rejection_controls": 6,
+      "worker_b_controls": {
+        "positive_synthetic": 1,
+        "rejection": 10
+      },
+      "worker_b_validation": 70
+    },
+    "finding": "REC07-R1 CLOSED",
+    "reviewer": "Turing 01a16e14-3c9b-75d3-a6aa-affd36213778",
+    "scope": "Exact external ORIGINAL Phase07 company-query-plans artifact recovery, declared historical input preservation and truth of supplied recovery/handoff reports",
+    "status": "PASS NO BUG"
+  },
+  "git_blob_oid": "34023dc7c09fe1aecf76cc425c085c551e91fe9e",
+  "historical_baseline_refreshed": false,
+  "historical_loss_interval_retained": true,
+  "historical_manifest": "docs/phases/evidence-07/final-source-evidence-manifest.json",
+  "historical_path": "docs/phases/evidence-07/company-query-plans.json",
+  "historical_path_restored_in_place": false,
+  "off_machine_backup_verified": false,
+  "original_bytes": 12116,
+  "original_sha256": "aa417233194ee41b108f5c0356a4dba865a8acae1a9fa4977d9aa258f2b3a220",
+  "phase11_entry": "20261024T125018852897Z-8472084dcf8247bd",
+  "phase11_review": "PENDING; external recovery review is not Phase11 review",
+  "preserved_historical_inputs": {
+    "docs/phases/evidence-07/company-query-plans.json": "f55c82a630d836e6a6a138c84f6af4b8e82c53996c92a6593f869c6abb468f6b",
+    "docs/phases/evidence-07/final-source-evidence-manifest.json": "79d47ff899c64eef741f5bbd1f462972a9ee91ab3e7537eefb42b523b869e68d",
+    "docs/phases/evidence-08/PREDECESSOR_EVIDENCE_RECOVERY.md": "0d809e9f650d9d334856a5bc63c2608c6872d2cdca13dccfa9b8043263d32bce",
+    "docs/phases/evidence-08/predecessor-record-integrity-disposition.json": "0bca42b95176503705606fffe0acbdbd1479685d08bfca486ca3ab7cd7fdb656",
+    "docs/phases/evidence-08/predecessor-record-integrity-notice.json": "6a8fc4421163e1b13719c8bdafd5bbe884e33d07885e0cf20a4c010b169fd191"
+  },
+  "recorded_at": "2026-10-24T18:22:46.626717+00:00",
+  "recovered_artifact": "company-query-plans.original.json",
+  "retained_replacement_sha256": "f55c82a630d836e6a6a138c84f6af4b8e82c53996c92a6593f869c6abb468f6b",
+  "schema": "cv-phase11-phase07-recovery-integration/v1",
+  "scope": "Exact historical artifact recovered; no SQL re-execution",
+  "uninterrupted_preservation_claimed": false
+}

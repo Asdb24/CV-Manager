@@ -1,0 +1,710 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": [
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 66,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+        "flaky_ids": [],
+        "framework": "pytest",
+        "retry_observations": 0,
+        "suite": "project-pytest",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 66,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 66
+      }
+    ]
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "candidate-search-first",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "candidate-search-first"
+      ],
+      "id": "WORKER-A-P11-R1-SEARCH-AND-CANDIDATE-PRESERVATION-DEVELOPMENT"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[local]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_displayed_phone_roundtrip_multiple_people_and_keyset[server]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_literal_name_email_phone_punctuation_and_empty_phone_form"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_phone_overlap_does_not_disclose_foreign_tenant_or_ungranted_purpose"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[withdraw]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[purpose]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[source]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_phone_search_excludes_withdrawn_expired_or_revoked_scopes[expiry]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_search_consent_is_rechecked_after_early_constraints"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[False]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_search.py::test_0037_to_0038_preserves_history_limits_and_exact_command_replay[True]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_noop_append_conflict_and_rollback"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[sql_null]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[json_null]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[array]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[missing]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[extra]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_null]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_empty]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[version_number]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[string]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[boolean]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[null]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[fraction]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[decimal_integer]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[zero]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[negative]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[integer_overflow]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[page_order]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_rejects_invalid_definition_without_rows[duplicate_order]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[wrong_instance]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_instance]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[negative_revision]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_identity_and_revision_inputs[null_revision]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_permissions_catalog_and_immutable_configuration"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_authenticated_definition_and_api_compatibility"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_installation_lock_and_concurrent_identical_configuration"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_noop_changed_settings_and_committed_readback"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[target]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_operator_cli_refuses_wrong_target_or_instance_before_writes[instance]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_down_refuses_configuration_history"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[False]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_limits_configuration.py::test_forward_configuration_upgrade_preserves_0036_and_requires_installation[True]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[local]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_candidate_persisted_history_contact_collisions_and_no_merge[server]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_idempotency_stale_revision_archive_restore_withdraw"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes0]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes1]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes2]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes3]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes4]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes5]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes6]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes7]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes8]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_input_rejection_is_atomic_and_safe[changes9]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_scope_count_search_detail_and_public_denials"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_concurrent_idempotency_and_revision"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_final_authority_and_rollback_after_early_constraints"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_metadata_search_literal_and_history_pages"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_expired_consent_is_redacted_not_restorable"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_interrupted_transaction_has_no_contact_history_or_receipt_effects"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_source_revocation_and_erasure_scoped_cache_boundary"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidates.py::test_read_consent_expiry_after_early_constraint_check_is_denied"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[False]"
+    },
+    {
+      "collection_id": "dd5c4b932aef5a468d0848a0cbac922015f00417be32f16531aad6a3b790cbfb",
+      "command": "candidate-search-first",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-search-first/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/auth/test_candidate_migration.py::test_candidate_forward_upgrade_preserves_exact_prior_rows[True]"
+    }
+  ],
+  "outcome": "PASS"
+}

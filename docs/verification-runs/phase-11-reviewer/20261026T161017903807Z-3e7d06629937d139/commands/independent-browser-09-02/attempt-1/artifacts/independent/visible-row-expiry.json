@@ -1,0 +1,12 @@
+{
+  "synthetic": true,
+  "expiring_id": "b7248b86-c9e4-4da9-afdc-ad50853599fd",
+  "selected_id": "8e0afa1c-86d8-4e91-b615-d9145f38f277",
+  "expires_at": "2026-10-26T16:11:26.354Z",
+  "checked_at": "2026-10-26T16:11:28.953Z",
+  "api_consent_status": "expired",
+  "api_email": null,
+  "selected_person_refreshes": 20,
+  "expired_contact_still_visible": false,
+  "expected": "Every visible contact is redacted once current consent expiry is observed; selected detail of another person cannot keep an expired list row private contact visible."
+}

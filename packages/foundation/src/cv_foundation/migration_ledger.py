@@ -124,4 +124,43 @@ def current_migrations(root: Path) -> dict[str, Any]:
         ):
             raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
         current, prior = following, path
-    return dict(current)
+    phase11_path = root / "contracts/migration-state-11.json"
+    phase11 = json.loads(phase11_path.read_bytes())
+    if (
+        phase11.get("base_manifest") != prior.relative_to(root).as_posix()
+        or phase11.get("base_sha256") != hashlib.sha256(prior.read_bytes()).hexdigest()
+        or phase11.get("owner_phase") != "11"
+        or phase11.get("state") != "implemented"
+        or phase11["expected_revisions"][:-1] != current["expected_revisions"]
+        or phase11.get("head") != "0036_candidate_consent"
+        or phase11["expected_revisions"][-1] != phase11["head"]
+        or any(phase11["files_sha256"].get(n) != h for n, h in current["files_sha256"].items())
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    limits_path = root / "contracts/migration-state-11-limits.json"
+    limits = json.loads(limits_path.read_bytes())
+    if (
+        limits.get("base_manifest") != phase11_path.relative_to(root).as_posix()
+        or limits.get("base_sha256") != hashlib.sha256(phase11_path.read_bytes()).hexdigest()
+        or limits.get("owner_phase") != "11"
+        or limits.get("state") != "implemented"
+        or limits["expected_revisions"][:-1] != phase11["expected_revisions"]
+        or limits.get("head") != "0037_candidate_limits"
+        or limits["expected_revisions"][-1] != limits["head"]
+        or any(limits["files_sha256"].get(n) != h for n, h in phase11["files_sha256"].items())
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    search_path = root / "contracts/migration-state-11-search.json"
+    search = json.loads(search_path.read_bytes())
+    if (
+        search.get("base_manifest") != limits_path.relative_to(root).as_posix()
+        or search.get("base_sha256") != hashlib.sha256(limits_path.read_bytes()).hexdigest()
+        or search.get("owner_phase") != "11"
+        or search.get("state") != "implemented"
+        or search["expected_revisions"][:-1] != limits["expected_revisions"]
+        or search.get("head") != "0038_candidate_search"
+        or search["expected_revisions"][-1] != search["head"]
+        or any(search["files_sha256"].get(n) != h for n, h in limits["files_sha256"].items())
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    return dict(search)

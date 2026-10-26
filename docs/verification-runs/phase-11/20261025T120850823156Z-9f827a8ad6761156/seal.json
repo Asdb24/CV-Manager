@@ -1,0 +1,9 @@
+{
+  "coordinator_pid": 8072,
+  "manifest_sha256": "0a489bd435c07e74123d9b73e93ff067447e5a22f314a2c2681b72eeb32955e2",
+  "outcome": "PASS",
+  "payload_sha256": "15d8fdeaa2d5a35aa2fb288cd49046059cdfa5c4ec1d29d05a3a28104bc8cc12",
+  "preseal_verifier_output_sha256": "9fd98b1f5d80a1cab166e89aa1df1bfc597f9d8542c4a5f953eb4f2882bc589f",
+  "schema": "cv-run-seal/v1",
+  "sealed_at": "2026-10-25T12:11:49.853373+00:00"
+}

@@ -1,0 +1,98 @@
+{
+  "api_events": [],
+  "api_thread_stopped": true,
+  "observations": [
+    {
+      "at": "2026-10-26T16:11:00.761008+00:00",
+      "identity": {
+        "created": "134375046607225057",
+        "pid": 23868,
+        "running": true
+      },
+      "phase": "bound-before-release"
+    },
+    {
+      "at": "2026-10-26T16:11:03.141856+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134375046607225057",
+            "pid": 23868,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15888,
+          "pid": 23868
+        },
+        {
+          "identity": {
+            "created": "134375046607632080",
+            "pid": 15332,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23868,
+          "pid": 15332
+        },
+        {
+          "identity": {
+            "created": "134375046607836699",
+            "pid": 22760,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23868,
+          "pid": 22760
+        },
+        {
+          "identity": {
+            "created": "134375046608631548",
+            "pid": 12932,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 22760,
+          "pid": 12932
+        },
+        {
+          "identity": {
+            "created": "134375046612469756",
+            "pid": 12964,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 12932,
+          "pid": 12964
+        }
+      ],
+      "phase": "real-http-ready"
+    },
+    {
+      "active": false,
+      "at": "2026-10-26T16:11:32.301403+00:00",
+      "members": [],
+      "phase": "stopped"
+    }
+  ],
+  "operator": [],
+  "operator_error_types": [],
+  "operator_thread_stopped": true,
+  "original_database_used": false,
+  "seconds": 31.948835099999997,
+  "synthetic_only": true
+}

@@ -5,16 +5,18 @@ import type { DesktopAccess, AccessSnapshot } from "./access";
 export function CompanyLogin({
   access,
   snapshot,
+  heading = "Công ty",
 }: {
   access: DesktopAccess;
   snapshot: AccessSnapshot;
+  heading?: string;
 }) {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   return (
     <section className="company-login">
       <div className="content-heading">
-        <h1>Công ty</h1>
+        <h1>{heading}</h1>
         <p>Đăng nhập để làm việc trong cơ quan hiện tại.</p>
       </div>
       {snapshot.state === "connecting" && (

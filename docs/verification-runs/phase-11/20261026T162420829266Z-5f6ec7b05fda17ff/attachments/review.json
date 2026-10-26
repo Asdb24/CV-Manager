@@ -1,0 +1,135 @@
+{
+  "reviewer_ids": [
+    "01a1728b-2604-7f12-bd08-3c642127146c"
+  ],
+  "read_only": true,
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+  "confirmed_critical_or_high_open": [],
+  "all_confirmed_product_findings_open": [],
+  "outcome": "CLOSED",
+  "original_packet_sha256": "3bcfe28e99653a2219aa5eada615fbf81809d2c43838268c3d5585aa3094ac8f",
+  "independent_run_names": [
+    "docs/verification-runs/phase-11-reviewer/20261026T160720329659Z-e5faa9b064486c7c",
+    "docs/verification-runs/phase-11-reviewer/20261026T161017903807Z-3e7d06629937d139"
+  ],
+  "findings_and_responses": [
+    {
+      "classification": "CONFIRMED_PRODUCT_DEFECT",
+      "closed": true,
+      "closure_actual": {
+        "displayed_phone": "+84 (00) 123-456",
+        "expected": "Both exact displayed contact and canonical contact search find the same currently authorized person.",
+        "normalized_phone": "+8400123456",
+        "person_id": "1a19e7b5-5a9e-4fc8-a231-a885ef999640",
+        "results": [
+          {
+            "ids": [
+              "1a19e7b5-5a9e-4fc8-a231-a885ef999640"
+            ],
+            "query": "+84 (00) 123-456"
+          },
+          {
+            "ids": [
+              "1a19e7b5-5a9e-4fc8-a231-a885ef999640"
+            ],
+            "query": "+8400123456"
+          }
+        ],
+        "revision_unchanged": 1,
+        "synthetic": true
+      },
+      "closure_raw_path": "docs/verification-runs/phase-11-reviewer/20261026T160720329659Z-e5faa9b064486c7c/commands/independent-risk-09-01/attempt-1/artifacts/raw/pytest.json",
+      "closure_raw_sha256": "f730db3dcc82c38827c98c2daeacf8e0073c86de7c197268d1b602166d281d1f",
+      "closure_run": "docs/verification-runs/phase-11-reviewer/20261026T160720329659Z-e5faa9b064486c7c",
+      "closure_source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+      "closure_test_assertion_unchanged": true,
+      "expected": "The candidate search by contact finds that authorized persisted person for either its displayed or its normalized phone.",
+      "id": "P11-R1",
+      "impact": "Staff copying a displayed phone into the contact search fails to find an existing permitted person and may miss duplicate review. No unauthorized disclosure or merge was observed.",
+      "line": 245,
+      "original_actual": "HTTP200 empty items for displayed phone, HTTP200 own candidate for +8400123456. The candidate remains revision1; no mutation was used to force a failure.",
+      "original_evidence": {
+        "command": "independent-risk-06",
+        "executed_cases": 9,
+        "exit": 1,
+        "failed_cases": 1,
+        "observation": "docs/verification-runs/phase-11-reviewer/20261025T113858401572Z-aa1ecbfbbb309da0/commands/independent-risk-06/attempt-1/artifacts/independent/contact-search-roundtrip.json",
+        "observation_sha256": "42059e2b428b7b577e7c3e15cccabcabb2c78077eeb7cc236e5abac9284eaac2",
+        "passed_cases": 8,
+        "raw": "docs/verification-runs/phase-11-reviewer/20261025T113858401572Z-aa1ecbfbbb309da0/commands/independent-risk-06/attempt-1/artifacts/raw/pytest.json",
+        "raw_sha256": "37246e1069dbb5e24fb6642a9a4e26bc293721c381ba74886133fbdde3dc26a1",
+        "run": "docs/verification-runs/phase-11-reviewer/20261025T113858401572Z-aa1ecbfbbb309da0",
+        "stdout_sha256": "d0bac0ca1da0d3f1efc47b559fc4d1f2631de7dbb16d828ccefb4d47065ff848"
+      },
+      "original_finding": {
+        "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/FINDING_P11_R1_01.json",
+        "sha256": "d0c3d555656a4fc37cac8a924f9ead285d8b07a4995efb408187ad2b140ebace"
+      },
+      "original_source": "986359c8bf782c266e00e8207661238fe3844ef96b962f14660994e767f952d9",
+      "path": "apps/api/migrations/versions/0036_candidate_consent.sql",
+      "related_lines": [
+        254,
+        471,
+        474
+      ],
+      "repair": "Forward0038 query normalization; frozen0036/0037 unchanged.",
+      "severity": "P2",
+      "state": "CLOSED",
+      "trigger": "Create a current purpose-authorized candidate with email null and phone +84 (00) 123-456. Search the same phone copied from the returned/displayed record."
+    },
+    {
+      "classification": "CONFIRMED_PRODUCT_DEFECT",
+      "closed": true,
+      "closure_actual": {
+        "api_consent_status": "expired",
+        "api_email": null,
+        "checked_at": "2026-10-26T16:11:28.953Z",
+        "expected": "Every visible contact is redacted once current consent expiry is observed; selected detail of another person cannot keep an expired list row private contact visible.",
+        "expired_contact_still_visible": false,
+        "expires_at": "2026-10-26T16:11:26.354Z",
+        "expiring_id": "b7248b86-c9e4-4da9-afdc-ad50853599fd",
+        "selected_id": "8e0afa1c-86d8-4e91-b615-d9145f38f277",
+        "selected_person_refreshes": 20,
+        "synthetic": true
+      },
+      "closure_raw_path": "docs/verification-runs/phase-11-reviewer/20261026T161017903807Z-3e7d06629937d139/commands/independent-browser-09-02/attempt-1/artifacts/raw/playwright.json",
+      "closure_raw_sha256": "fff8a4746c74a3053cc43de75db70064d5f5a7b5a337a06436d1535daacccf38",
+      "closure_run": "docs/verification-runs/phase-11-reviewer/20261026T161017903807Z-3e7d06629937d139",
+      "closure_source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+      "closure_test_assertion_unchanged": true,
+      "expected": "All visible list contacts obey current consent. Refresh/redact expired A even while B detail remains selected; retain fresh-authority/stale-response protection.",
+      "id": "P11-R2",
+      "impact": "Private contact from an expired-consent record remains visible beyond expiry while another record is selected. No cross-tenant disclosure or actual real-person data was used.",
+      "line": 234,
+      "original_actual": "After A consent expired, actual GET(A) returned expired/email null, while the table still displayed A email and active-consent label after19 successful B detail refreshes. Final not-toContainText assertion failed; this was not a mocked API or a suspended service.",
+      "original_evidence": {
+        "command": "independent-browser-07",
+        "exit": 1,
+        "failed_browser_cases": 1,
+        "observation": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf/commands/independent-browser-07/attempt-1/artifacts/independent/visible-row-expiry.json",
+        "observation_sha256": "439c73706eeb3363d5da9d989578359a2e11d52b1b74424ca01fe1a5a44e63b7",
+        "raw": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf/commands/independent-browser-07/attempt-1/artifacts/raw/playwright.json",
+        "raw_sha256": "c177ed9cd3f215c9f3135b889040f9b185167ead6c86ee9c59e69cac0682f1aa",
+        "run": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf",
+        "screenshot": "docs/verification-runs/phase-11-reviewer/20261025T114245150452Z-ff341eb69b4f05cf/commands/independent-browser-07/attempt-1/artifacts/independent/visible-row-expiry.png",
+        "screenshot_sha256": "e4eee96254df821f7788a449683d9df3cb9fb19d489777b0e7b155cab827e6e0",
+        "stdout_sha256": "8d6a4d08d7db0ffe37950b017354f7dc7078ea9a60ff38dc67776fb4544d4e01"
+      },
+      "original_finding": {
+        "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/FINDING_P11_R2_01.json",
+        "sha256": "f747d9cb24b7e529a51d6f4d9b0f56a58499966b27ad9b61c5238b9f6709efa6"
+      },
+      "original_source": "986359c8bf782c266e00e8207661238fe3844ef96b962f14660994e767f952d9",
+      "path": "apps/desktop/src/candidates/workspace.tsx",
+      "related_lines": [
+        254,
+        264
+      ],
+      "repair": "Refresh page and selected detail under the same current-authority/cancellation lane; preserve foreground and retained-command protection.",
+      "severity": "P1",
+      "state": "CLOSED",
+      "trigger": "Display two permitted candidate rows; select stable person B while person A has a short explicit consent expiry. Leave B selected across A expiry."
+    }
+  ],
+  "scope": "Exact reviewer packet engineering closure; final reviewed Git delivery remains separate"
+}

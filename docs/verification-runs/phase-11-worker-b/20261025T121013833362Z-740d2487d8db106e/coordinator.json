@@ -1,0 +1,8 @@
+{
+  "close_policy": "creator-process-only; no lock recovery",
+  "created_at": "2026-10-25T12:10:21.867076+00:00",
+  "owner": "phase-11-worker-b",
+  "pid": 23808,
+  "run_id": "20261025T121013833362Z-740d2487d8db106e",
+  "schema": "cv-evidence/v1"
+}

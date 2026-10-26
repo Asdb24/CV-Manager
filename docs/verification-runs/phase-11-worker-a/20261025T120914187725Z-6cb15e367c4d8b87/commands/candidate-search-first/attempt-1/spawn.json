@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-25T12:09:30.507420+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/candidate-search-first/attempt-1/artifacts/",
+  "pid": 19764,
+  "root_identity": {
+    "created": "134374037704536545",
+    "pid": 19764,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

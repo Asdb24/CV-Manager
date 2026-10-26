@@ -1,0 +1,90 @@
+{
+  "kind": "held-list-after-replacement",
+  "width": 1280,
+  "height": 800,
+  "selected_id": "64edf5d1-3192-466a-9b44-9f8f24cbfe00",
+  "expired_id": "e3994cb4-8fe0-4451-b8d0-aa01a6533b40",
+  "held_actual_active_contact": true,
+  "cancelled_transport": false,
+  "api": {
+    "id": "e3994cb4-8fe0-4451-b8d0-aa01a6533b40",
+    "scope_id": "7bf1d2af-59e3-4534-b3dc-1c5f9b061d0e",
+    "purpose_id": "f892d0af-0c3a-4c3b-b8ab-bdc6178e49b1",
+    "revision": 1,
+    "privacy_epoch": "a5d896f1-f20d-4363-b587-140494086f13",
+    "display_name": null,
+    "email": null,
+    "phone": null,
+    "source_kind": null,
+    "source_description": null,
+    "policy_pins": [
+      {
+        "id": "1dc0b3d3-40b3-42a9-91f7-8786c501082b",
+        "kind": "consent",
+        "version": "synthetic-candidate-consent",
+        "owner_user_id": "e7a2ff5b-3d11-4e3e-9601-c111f90082c1",
+        "owner_role": "workspace-admin",
+        "expires_at": "2026-10-25T13:11:31.839141Z",
+        "synthetic_only": true
+      },
+      {
+        "id": "525f8003-9e24-447d-986c-fdbbb1a86d79",
+        "kind": "erasure",
+        "version": "synthetic-candidate-erasure",
+        "owner_user_id": "e7a2ff5b-3d11-4e3e-9601-c111f90082c1",
+        "owner_role": "workspace-admin",
+        "expires_at": "2026-10-25T13:11:31.839141Z",
+        "synthetic_only": true
+      },
+      {
+        "id": "f892d0af-0c3a-4c3b-b8ab-bdc6178e49b1",
+        "kind": "purpose",
+        "version": "synthetic-candidate-purpose",
+        "owner_user_id": "e7a2ff5b-3d11-4e3e-9601-c111f90082c1",
+        "owner_role": "workspace-admin",
+        "expires_at": "2026-10-25T13:11:31.839141Z",
+        "synthetic_only": true
+      },
+      {
+        "id": "37501b91-f0ff-42e4-b31d-b207eacaf567",
+        "kind": "resource",
+        "version": "synthetic-candidate-resource",
+        "owner_user_id": "e7a2ff5b-3d11-4e3e-9601-c111f90082c1",
+        "owner_role": "workspace-admin",
+        "expires_at": "2026-10-25T13:11:31.839141Z",
+        "synthetic_only": true
+      },
+      {
+        "id": "07a65949-ca09-4f71-a337-2514644c050f",
+        "kind": "retention",
+        "version": "synthetic-candidate-retention",
+        "owner_user_id": "e7a2ff5b-3d11-4e3e-9601-c111f90082c1",
+        "owner_role": "workspace-admin",
+        "expires_at": "2026-10-25T13:11:31.839141Z",
+        "synthetic_only": true
+      },
+      {
+        "id": "d2280f60-b5b3-4844-af81-4236c670990e",
+        "kind": "source",
+        "version": "synthetic-candidate-source",
+        "owner_user_id": "e7a2ff5b-3d11-4e3e-9601-c111f90082c1",
+        "owner_role": "workspace-admin",
+        "expires_at": "2026-10-25T13:11:31.839141Z",
+        "synthetic_only": true
+      }
+    ],
+    "consent_expires_at": "2026-10-25T12:13:02.205000Z",
+    "consent_status": "expired",
+    "archived_at": null,
+    "eligibility": {
+      "can_edit": false,
+      "can_archive": false,
+      "can_restore": false,
+      "can_withdraw": false,
+      "can_request_erasure": true,
+      "actual_erasure": "later_owner_required"
+    },
+    "score": null
+  },
+  "synthetic": true
+}

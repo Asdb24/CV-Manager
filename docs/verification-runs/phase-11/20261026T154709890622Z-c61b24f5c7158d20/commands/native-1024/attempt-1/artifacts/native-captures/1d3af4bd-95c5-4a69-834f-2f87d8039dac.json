@@ -1,0 +1,27 @@
+{
+  "action": "other-row-expiry-selected-detail",
+  "at": "2026-10-26T15:50:32.836Z",
+  "image_file": "1d3af4bd-95c5-4a69-834f-2f87d8039dac.jpg",
+  "image_sha256": "b6b0ecb01464fcc508eb87303547584cd90dda9c870568446453a407bd4f70f9",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134375032878735089",
+        "pid": 18748,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 7176,
+      "pid": 18748
+    }
+  ],
+  "screenshot_id": "screenshot-0",
+  "window": {
+    "app": "OpenAI.Codex_2p2nqsd0c76g0!App",
+    "id": 1116488,
+    "title": "Quản lý hồ sơ tuyển dụng"
+  }
+}

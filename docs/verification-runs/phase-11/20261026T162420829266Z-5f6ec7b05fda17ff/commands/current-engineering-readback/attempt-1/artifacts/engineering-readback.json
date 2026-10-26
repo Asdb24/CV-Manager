@@ -1,0 +1,225 @@
+{
+  "entry_files": 13208,
+  "final_seal_or_delivery_verified": false,
+  "foundation_tests": 411,
+  "frozen_migrations": 107,
+  "limits": "Native expiry captures show an already redacted other row, not a native timed transition; actual transition and held-response coverage belongs to the separate browser16 run. No universal accessibility, original populated-data upgrade, AI or release claim.",
+  "main_engineering_observations_verified": true,
+  "node_command_tests": 7,
+  "nonui_receipt_sha256": "7bc323d19544b6336d4de36ac11e02b81a2bc3be373d39f58173fa1755596982",
+  "observations": [
+    {
+      "manifest_sha256": "5e2698861c20ba70d45fe736d84635272ca38faa9ab22684741bc4e4c6c02d6a",
+      "run": "docs/verification-runs/phase-11-worker-a/20261025T120914187725Z-6cb15e367c4d8b87",
+      "skipped": 0,
+      "source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+      "unique_executed": 66
+    },
+    {
+      "manifest_sha256": "64ca15cbae2a27487c61ff7df11a0961bc1c6e011d0649fbc18645357dd51c81",
+      "run": "docs/verification-runs/phase-11-worker-b/20261025T121013833362Z-740d2487d8db106e",
+      "skipped": 0,
+      "source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+      "unique_executed": 16
+    },
+    {
+      "manifest_sha256": "e1395f4b6c3d0701e2bf0c1df2b99fb16a2caa352909f418f883198c9ebbf519",
+      "native": {
+        "capture_actions": [
+          "actual-api-outage-private-clear",
+          "actual-api-resume-authority-recheck",
+          "canonical-phone-search",
+          "escape-focus-return",
+          "formatted-phone-search",
+          "native-saved-correction",
+          "other-row-expiry-selected-detail",
+          "stale-lifecycle-refused"
+        ],
+        "captures": 8,
+        "display_scale": 2.0,
+        "dpi": 192,
+        "exact_recruiter_revision": 2,
+        "logical_pixels": [
+          1280,
+          800
+        ],
+        "owned_cleanup": true,
+        "readbacks": 3,
+        "revisions": [
+          1,
+          2,
+          3
+        ],
+        "run": "docs/verification-runs/phase-11/20261026T153816540012Z-6d32b39233e0a1e6",
+        "scope": "Normal native edit/history/conflict/outage plus declared phone search and visible-row expiry captures, byte/readback consistency only; visual contents require actual inspection; not universal accessibility, full Phase11 review, denied SQL verification or Git delivery",
+        "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+        "unavailable_score": null,
+        "unchanged_prior_history": true,
+        "verified": true
+      },
+      "run": "docs/verification-runs/phase-11/20261026T153816540012Z-6d32b39233e0a1e6",
+      "source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+    },
+    {
+      "manifest_sha256": "60e82326df7272e7892f559be9b0b1382fde4f718aae202540a2d52d94eb52b0",
+      "native": {
+        "capture_actions": [
+          "actual-api-outage-private-clear",
+          "actual-api-resume-authority-recheck",
+          "canonical-phone-search",
+          "escape-focus-return",
+          "formatted-phone-search",
+          "native-saved-correction",
+          "other-row-expiry-selected-detail",
+          "stale-lifecycle-refused"
+        ],
+        "captures": 8,
+        "display_scale": 2.0,
+        "dpi": 192,
+        "exact_recruiter_revision": 2,
+        "logical_pixels": [
+          1024,
+          768
+        ],
+        "owned_cleanup": true,
+        "readbacks": 3,
+        "revisions": [
+          1,
+          2,
+          3
+        ],
+        "run": "docs/verification-runs/phase-11/20261026T154709890622Z-c61b24f5c7158d20",
+        "scope": "Normal native edit/history/conflict/outage plus declared phone search and visible-row expiry captures, byte/readback consistency only; visual contents require actual inspection; not universal accessibility, full Phase11 review, denied SQL verification or Git delivery",
+        "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+        "unavailable_score": null,
+        "unchanged_prior_history": true,
+        "verified": true
+      },
+      "run": "docs/verification-runs/phase-11/20261026T154709890622Z-c61b24f5c7158d20",
+      "source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+    },
+    {
+      "actual_client_regeneration_and_stale_controls": 8,
+      "manifest_sha256": "0a489bd435c07e74123d9b73e93ff067447e5a22f314a2c2681b72eeb32955e2",
+      "run": "docs/verification-runs/phase-11/20261025T120850823156Z-9f827a8ad6761156",
+      "source": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+    }
+  ],
+  "original_database_operated": false,
+  "process_creation_readbacks": [
+    {
+      "expected": {
+        "created": "134374037706420766",
+        "pid": 15088,
+        "running": true
+      },
+      "method": "Actual read-only Win32_Process creation time after limited-query denial",
+      "observed": {
+        "created_filetime": "134374876145507950",
+        "name": "svchost.exe",
+        "pid": 15088
+      },
+      "old_identity_disproved": true,
+      "process_modified": false
+    },
+    {
+      "expected": {
+        "created": "134374037706420766",
+        "pid": 15088,
+        "running": true
+      },
+      "method": "Actual read-only Win32_Process creation time after limited-query denial",
+      "observed": {
+        "created_filetime": "134374876145507950",
+        "name": "svchost.exe",
+        "pid": 15088
+      },
+      "old_identity_disproved": true,
+      "process_modified": false
+    },
+    {
+      "expected": {
+        "created": "134374037706420766",
+        "pid": 15088,
+        "running": true
+      },
+      "method": "Actual read-only Win32_Process creation time after limited-query denial",
+      "observed": {
+        "created_filetime": "134374876145507950",
+        "name": "svchost.exe",
+        "pid": 15088
+      },
+      "old_identity_disproved": true,
+      "process_modified": false
+    },
+    {
+      "expected": {
+        "created": "134374037706420766",
+        "pid": 15088,
+        "running": true
+      },
+      "method": "Actual read-only Win32_Process creation time after limited-query denial",
+      "observed": {
+        "created_filetime": "134374876145507950",
+        "name": "svchost.exe",
+        "pid": 15088
+      },
+      "old_identity_disproved": true,
+      "process_modified": false
+    },
+    {
+      "expected": {
+        "created": "134374037706420766",
+        "pid": 15088,
+        "running": true
+      },
+      "method": "Actual read-only Win32_Process creation time after limited-query denial",
+      "observed": {
+        "created_filetime": "134374876145507950",
+        "name": "svchost.exe",
+        "pid": 15088
+      },
+      "old_identity_disproved": true,
+      "process_modified": false
+    },
+    {
+      "expected": {
+        "created": "134374037706420766",
+        "pid": 15088,
+        "running": true
+      },
+      "method": "Actual read-only Win32_Process creation time after limited-query denial",
+      "observed": {
+        "created_filetime": "134374876145507950",
+        "name": "svchost.exe",
+        "pid": 15088
+      },
+      "old_identity_disproved": true,
+      "process_modified": false
+    },
+    {
+      "expected": {
+        "created": "134374039128518657",
+        "pid": 20248,
+        "running": true
+      },
+      "method": "Actual read-only Win32_Process creation time after limited-query denial",
+      "observed": {
+        "created_filetime": "134374922056329770",
+        "name": "FvContainer.System.exe",
+        "pid": 20248
+      },
+      "old_identity_disproved": true,
+      "process_modified": false
+    }
+  ],
+  "process_observer": "Private explicit CIM creation-time adapter; generic observer failure retained",
+  "protected_files": 657,
+  "reader_sha256": "b66c5a1da4724d91a00def9ba420d0c36bacc227f80b69273a530df3c45ede7e",
+  "recovery_bytes": 12116,
+  "reviewer_invoked_for_source09": false,
+  "schema": "cv-phase11-main-engineering-readback/v1",
+  "scope": "Read-only current engineering evidence; review and final owner seal not verified in this mode",
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+  "verified": true
+}

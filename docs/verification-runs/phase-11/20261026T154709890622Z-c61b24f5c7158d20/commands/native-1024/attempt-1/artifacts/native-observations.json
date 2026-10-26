@@ -1,0 +1,15 @@
+{
+  "business_gate": "NOT_DECIDED; workflow/review/verifiers required",
+  "captures": [
+    "1d3af4bd-95c5-4a69-834f-2f87d8039dac",
+    "3c9871cc-fef0-44de-8096-1a1f28ddff8e",
+    "865d4948-483b-47dc-ad8e-98355e5bb1ad",
+    "94066355-37ca-4d98-abf9-e2faf361153f",
+    "99300d70-a3c7-49c4-a9fd-a65e02fd4839",
+    "ae0015f2-9ef4-4e7b-9582-7bb4f9415ceb",
+    "d5caf2e7-90b2-4456-b70c-34e87530d88d",
+    "d904b27e-b295-44ea-a968-11bf0983ce55"
+  ],
+  "inspection_finish_requested": true,
+  "viewport_requested": "1024x768"
+}

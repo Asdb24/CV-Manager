@@ -1,0 +1,22 @@
+{
+  "displayed_phone": "+84 (00) 123-456",
+  "expected": "Both exact displayed contact and canonical contact search find the same currently authorized person.",
+  "normalized_phone": "+8400123456",
+  "person_id": "1a19e7b5-5a9e-4fc8-a231-a885ef999640",
+  "results": [
+    {
+      "ids": [
+        "1a19e7b5-5a9e-4fc8-a231-a885ef999640"
+      ],
+      "query": "+84 (00) 123-456"
+    },
+    {
+      "ids": [
+        "1a19e7b5-5a9e-4fc8-a231-a885ef999640"
+      ],
+      "query": "+8400123456"
+    }
+  ],
+  "revision_unchanged": 1,
+  "synthetic": true
+}

@@ -1,0 +1,7 @@
+{
+  "all_denials_atomic": true,
+  "exact_name_cap_persisted": true,
+  "invalid_body_cases": 14,
+  "one_over_http_fields": 4,
+  "safe_error_marker_absent": true
+}

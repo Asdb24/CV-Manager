@@ -1,0 +1,61 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": [
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 1,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "f3b13ff4ad1d72c4d84ddeb6f0248bea0b10dc3f25461b3325105d7b421654fb",
+        "flaky_ids": [],
+        "framework": "playwright",
+        "retry_observations": 0,
+        "suite": "privacy_rows_07.spec.mjs",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 1,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 1
+      }
+    ]
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "independent-browser-09-02",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "independent-browser-09-02"
+      ],
+      "id": "REVIEWER-VISIBLE-ROW-EXPIRY"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [
+    {
+      "attempt": 1,
+      "collection_id": "f3b13ff4ad1d72c4d84ddeb6f0248bea0b10dc3f25461b3325105d7b421654fb",
+      "command": "independent-browser-09-02",
+      "command_attempt": 1,
+      "evidence": "commands/independent-browser-09-02/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "privacy_rows_07.spec.mjs",
+      "test_id": "4aaa63d2540297223fbe-524715965bda7b02dc97:"
+    }
+  ],
+  "outcome": "PASS"
+}

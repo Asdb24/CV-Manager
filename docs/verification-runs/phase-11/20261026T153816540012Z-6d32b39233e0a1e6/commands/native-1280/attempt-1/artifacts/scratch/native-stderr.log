@@ -1,0 +1,4 @@
+     Running DevCommand (`cargo  run --locked --no-default-features --color always --`)
+[1m[92m   Compiling[0m agency-cv-shell v0.1.0 (C:\Users\DHTT\Downloads\Download\do an cn\apps\desktop\src-tauri)
+[1m[96m    Building[0m [=======================> ] 337/339: agency-…[1m[96m    Building[0m [=======================> ] 338/339: agency-…                                                            [1m[92m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 8.14s
+[1m[92m     Running[0m `target\debug\agency-cv-shell.exe`

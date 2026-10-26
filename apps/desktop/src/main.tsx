@@ -1,10 +1,21 @@
-import { lazy, Suspense, StrictMode, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  StrictMode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { Button, UIProvider, StatusMessage } from "@cv/ui";
 import { staffClient } from "@cv/api-client/staff";
 import "@cv/ui/styles.css";
 import { CompanyArea } from "./companies";
 import { DesktopAccess } from "./companies/access";
+import { CandidateArea } from "./candidates";
+import { candidateAdapter } from "./candidate-adapter";
 
 const configuration = __CLIENT_CONFIGURATION__;
 const access = new DesktopAccess(configuration);
@@ -22,6 +33,38 @@ function companyRoute(): string | null {
     return null;
   }
 }
+function candidateRoute(): string | null {
+  if (!window.location.hash.startsWith("#candidates/")) return null;
+  try {
+    return decodeURIComponent(
+      window.location.hash.slice("#candidates/".length),
+    );
+  } catch {
+    return null;
+  }
+}
+function CandidateSection({
+  selectedId,
+  onSelect,
+}: {
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+}) {
+  const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
+  const session = access.session;
+  const client = useMemo(
+    () => candidateAdapter(session),
+    [session, snapshot.identity?.session_id],
+  );
+  return (
+    <CandidateArea
+      access={access}
+      client={client}
+      selectedId={selectedId}
+      onSelect={onSelect}
+    />
+  );
+}
 const DesignPreview = lazy(async () => {
   const module = await import("@cv/ui/preview");
   return { default: module.DesignPreview };
@@ -33,16 +76,19 @@ const client = staffClient(
 
 function Shell() {
   const [page, setPage] = useState<
-    "overview" | "connection" | "design" | "companies"
+    "overview" | "connection" | "design" | "companies" | "candidates"
   >(() =>
     ["development", "test"].includes(configuration.profile) &&
     window.location.hash === "#design-preview"
       ? "design"
       : window.location.hash.startsWith("#companies")
         ? "companies"
-        : "overview",
+        : window.location.hash.startsWith("#candidates")
+          ? "candidates"
+          : "overview",
   );
   const [companyId, setCompanyId] = useState<string | null>(companyRoute);
+  const [candidateId, setCandidateId] = useState<string | null>(candidateRoute);
   const [state, setState] = useState<
     "idle" | "loading" | "responded" | "error"
   >("idle");
@@ -56,18 +102,15 @@ function Shell() {
     },
     [],
   );
-  function select(next: "overview" | "connection" | "design" | "companies") {
+  function select(
+    next: "overview" | "connection" | "design" | "companies" | "candidates",
+  ) {
     pending.current?.abort();
     pending.current = null;
     setState("idle");
     setMessage("Chưa kiểm tra kết nối. Chọn Công ty để đăng nhập.");
     setPage(next);
-    window.location.hash =
-      next === "companies"
-        ? "companies"
-        : next === "design"
-          ? "design-preview"
-          : next;
+    window.location.hash = next === "design" ? "design-preview" : next;
   }
   useEffect(() => {
     const change = () => {
@@ -75,6 +118,9 @@ function Shell() {
       if (hash.startsWith("#companies")) {
         setPage("companies");
         setCompanyId(companyRoute());
+      } else if (hash.startsWith("#candidates")) {
+        setPage("candidates");
+        setCandidateId(candidateRoute());
       } else if (hash === "#overview" || hash === "#connection") {
         setPage(hash === "#overview" ? "overview" : "connection");
       }
@@ -127,6 +173,14 @@ function Shell() {
           >
             Công ty
           </Button>
+          <Button
+            appearance={page === "candidates" ? "primary" : "subtle"}
+            onClick={() => {
+              select("candidates");
+            }}
+          >
+            Ứng viên
+          </Button>
           {["development", "test"].includes(configuration.profile) && (
             <Button
               appearance={page === "design" ? "primary" : "subtle"}
@@ -159,7 +213,9 @@ function Shell() {
               ? "Mẫu thiết kế"
               : page === "companies"
                 ? "Quản lý công ty"
-                : "Bản khung giao diện"}
+                : page === "candidates"
+                  ? "Ứng viên và nguồn tuyển dụng"
+                  : "Bản khung giao diện"}
           </span>
         </header>
         {page === "companies" ? (
@@ -171,6 +227,16 @@ function Shell() {
               window.location.hash = id
                 ? `companies/${encodeURIComponent(id)}`
                 : "companies";
+            }}
+          />
+        ) : page === "candidates" ? (
+          <CandidateSection
+            selectedId={candidateId}
+            onSelect={(id) => {
+              setCandidateId(id);
+              window.location.hash = id
+                ? `candidates/${encodeURIComponent(id)}`
+                : "candidates";
             }}
           />
         ) : page === "design" ? (

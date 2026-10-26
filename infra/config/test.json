@@ -70,7 +70,16 @@
     "rubric_source_limit": 32,
     "rubric_interval_limit": 12,
     "rubric_text_characters": 4000,
-    "rubric_decimal_characters": 64
+    "rubric_decimal_characters": 64,
+    "candidate_name_characters": 200,
+    "candidate_email_characters": 254,
+    "candidate_phone_characters": 64,
+    "candidate_source_characters": 2000,
+    "candidate_reason_characters": 1000,
+    "candidate_page_size": 20,
+    "candidate_max_page_size": 200,
+    "candidate_search_characters": 120,
+    "candidate_duplicate_limit": 5
   },
   "dependencies": {
     "database_secret_env": null,

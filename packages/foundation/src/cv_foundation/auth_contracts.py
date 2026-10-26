@@ -135,6 +135,27 @@ class PolicyDefinition(ClosedModel):
     public_submission_quota: int | None = Field(default=None, gt=0, le=10000, strict=True)
     max_pdf_bytes: int | None = Field(default=None, gt=0, le=1073741824, strict=True)
     contact_max_characters: int | None = Field(default=None, gt=0, le=2000, strict=True)
+    candidate_enabled: bool | None = Field(default=None, strict=True)
+    candidate_purpose_ids: list[UUID] | None = Field(default=None, min_length=1)
+    candidate_source_kinds: (
+        list[Literal["staff_entry", "candidate_provided", "referral"]] | None
+    ) = Field(default=None, min_length=1, max_length=3)
+    candidate_consent_required: Literal[True] | None = None
+    candidate_restore_allowed: bool | None = Field(default=None, strict=True)
+    candidate_data_classes: (
+        list[Literal["contact", "source_assertion", "consent", "history"]] | None
+    ) = Field(default=None, min_length=4, max_length=4)
+    candidate_erasure_allowed: bool | None = Field(default=None, strict=True)
+    candidate_max_page_size: int | None = Field(default=None, gt=0, le=1000, strict=True)
+    candidate_duplicate_limit: int | None = Field(default=None, gt=0, le=100, strict=True)
+    candidate_search_characters: int | None = Field(default=None, gt=0, le=1000, strict=True)
+
+    @field_validator("candidate_consent_required", mode="before")
+    @classmethod
+    def explicit_candidate_consent(cls, value: object) -> object:
+        if value is not None and value is not True:
+            raise ValueError("CANDIDATE_POLICY_EXPLICIT_CONSENT_REQUIRED")
+        return value
 
 
 class PolicyActivate(ClosedModel):
@@ -158,6 +179,46 @@ class PolicyActivate(ClosedModel):
             )
         ):
             raise ValueError("RESOURCE_LIMITS_REQUIRED")
+        candidate_fields = {
+            "purpose": {"candidate_enabled"},
+            "source": {"candidate_purpose_ids", "candidate_source_kinds"},
+            "consent": {"candidate_purpose_ids", "candidate_consent_required"},
+            "retention": {
+                "candidate_purpose_ids",
+                "candidate_restore_allowed",
+                "candidate_data_classes",
+            },
+            "erasure": {"candidate_purpose_ids", "candidate_erasure_allowed"},
+            "resource": {
+                "candidate_purpose_ids",
+                "candidate_max_page_size",
+                "candidate_duplicate_limit",
+                "candidate_search_characters",
+            },
+        }
+        fields = self.definition.model_fields_set & set().union(*candidate_fields.values())
+        if fields:
+            required = candidate_fields[self.kind]
+            if fields != required or any(getattr(self.definition, name) is None for name in fields):
+                raise ValueError("CANDIDATE_POLICY_DEFINITION_INCOMPLETE")
+            purpose_ids = self.definition.candidate_purpose_ids
+            sources = self.definition.candidate_source_kinds
+            classes = self.definition.candidate_data_classes
+            if any(
+                value is not None and len(set(value)) != len(value)
+                for value in (purpose_ids, sources, classes)
+            ):
+                raise ValueError("CANDIDATE_POLICY_DUPLICATE_VALUE")
+            if self.kind == "consent" and self.definition.candidate_consent_required is not True:
+                raise ValueError("CANDIDATE_POLICY_CONSENT_REQUIRED")
+            if (
+                self.kind == "resource"
+                and self.definition.candidate_duplicate_limit is not None
+                and self.definition.candidate_max_page_size is not None
+                and self.definition.candidate_duplicate_limit
+                > self.definition.candidate_max_page_size
+            ):
+                raise ValueError("CANDIDATE_POLICY_LIMITS_INCOMPATIBLE")
         return self
 
 

@@ -1,0 +1,7 @@
+{
+  "changed_body_conflict_atomic": true,
+  "new_epoch": true,
+  "old_history_unchanged": true,
+  "parallel_same_key_single_person": true,
+  "stale_revision_conflict_atomic": true
+}

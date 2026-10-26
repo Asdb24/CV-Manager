@@ -1,0 +1,24 @@
+{
+  "actual_reused_pid_disproved": {
+    "expected": {
+      "created": "134374037706420766",
+      "pid": 15088,
+      "running": true
+    },
+    "method": "Actual read-only Win32_Process creation time after limited-query denial",
+    "observed": {
+      "created_filetime": "134374876145507950",
+      "name": "svchost.exe",
+      "pid": 15088
+    },
+    "old_identity_disproved": true,
+    "process_modified": false
+  },
+  "ambiguous_identity_refused": true,
+  "at": "2026-10-26T16:01:19.360845+00:00",
+  "current_writer_detected": true,
+  "process_modified": false,
+  "reader_sha256": "21633050af1d7b0c628cadd2328cacbeb86db589ce95bde14594b5c06f1ad84b",
+  "schema": "cv-phase11-process-observer-checks/v1",
+  "scope": "Bounded read-only observer supplement, not a product-source change or universal process check"
+}
