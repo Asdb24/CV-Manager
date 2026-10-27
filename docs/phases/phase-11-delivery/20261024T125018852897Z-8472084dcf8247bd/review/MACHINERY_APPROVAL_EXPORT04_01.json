@@ -1,0 +1,98 @@
+{
+  "at": "2026-10-26T17:12:31.935474+00:00",
+  "candidate_commit": "e19575eb0292508d1508ca769f679b85afea1644",
+  "committed_export_results_accepted": false,
+  "delivery_approved": true,
+  "exact_diff": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/export04-exact-private-path-diff-01.patch",
+    "sha256": "419c1ee2405846e829694ac12fc6c82365791ceb6b3fda6c0bdbef713a963562"
+  },
+  "exact_programs": [
+    {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_04.py",
+      "sha256": "c938f78a531288e979ca629d764472946664799b89f532819c328b51ba6017f3"
+    },
+    {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_07.py",
+      "sha256": "bf8dc632bb05a04e5f6c4381150ad943a5ca8e6fc8aa96e4cff11f59d2c4907d"
+    }
+  ],
+  "execution_approved": true,
+  "expected_git_tree": "2636c3e8fe1c199494cf598f1843495c46e8b925",
+  "failure_classification": {
+    "actual": "Start1/stop0, no product tests/raw/seal;2375 committed/679 scoped blobs checked first; input pin and original preservation passed.",
+    "actual_execution_after_correction": "UNVERIFIED",
+    "cause_limit": "260-character failing path and PANIC support path-sensitivity inference. No successful fresh initdb is claimed yet.",
+    "correction": "New run-bound owner directory is absent and resolves inside exact current entryrun; DB sibling paths/receipt updated. Old code/proof remains unchanged.",
+    "expected": "Fresh exclusive short run-owned physical fixture directory, same operator/profile/limits; original databases untouched; actual new execution required.",
+    "failed_run": "docs/verification-runs/phase-11/20261026T170435400350Z-d30e03efeb86f512",
+    "id": "P11-D4",
+    "line": 75,
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_06.py",
+    "product_defect": false,
+    "retained_files_sha256": {
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t170435400350z-d30e03efeb86f512/export/.local/phase03/phaseeleven_committed_export/main/initdb.log": "4b0e016b46c7ca174a20e879a77598852e2530c5fe4cfe361ce0cd27d912f4ca",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t170435400350z-d30e03efeb86f512/original-preservation-after.json": "8490c237d78547a71350c2f371ed1ae125ca144bdb682322fee830648c0ddec0",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t170435400350z-d30e03efeb86f512/original-preservation-before.json": "8490c237d78547a71350c2f371ed1ae125ca144bdb682322fee830648c0ddec0",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t170435400350z-d30e03efeb86f512/receipt.json": "d3c834ba71794c768c4abffe6543044a0bd066991e5cc5f250b128bb79a50f7b",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t170435400350z-d30e03efeb86f512/start.stderr": "bd8cbf9244b9d73470fc29a5ee580b84db7cbf502f659f5ff4cf6799271ec229",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t170435400350z-d30e03efeb86f512/stop.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t170435400350z-d30e03efeb86f512/stop.stdout": "c05fa8d222ec1c4db42f361ffc8f9686c8828b9be3f51d8175079ee4b59ab7fc",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-requirements-20261026T170435400350Z-d30e03efeb86f512.json": "2ab1956defc7b9d2bad40f7a574fd593d059801f0d3b37b491da21fd48bbdf23",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_03.py": "c2c93aa95f599857137ef54eacf08e211727c9a8fa5e801a92cacdd1b1e8c9a5",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_06.py": "0f9100b33187b27a55fe827abe10746f924b9d9e7aaece9941b2346d8f534976",
+      "docs/verification-runs/phase-11/20261026T170435400350Z-d30e03efeb86f512/commands/committed-export/attempt-1/artifacts/committed-export-receipt.json": "d3c834ba71794c768c4abffe6543044a0bd066991e5cc5f250b128bb79a50f7b",
+      "docs/verification-runs/phase-11/20261026T170435400350Z-d30e03efeb86f512/commands/committed-export/attempt-1/end.json": "bebbab09fcee788afe5a6a7d59efee1731168a73e31ec99ee7c9789166afb8f5",
+      "docs/verification-runs/phase-11/20261026T170435400350Z-d30e03efeb86f512/failure.json": "7eb9956652ca9c8c60c8653477c3f914113b7b2b3a7037158df83448c6307731",
+      "docs/verification-runs/phase-11/20261026T170435400350Z-d30e03efeb86f512/run.json": "03bc5280ad242e4c2bee1752faaee2ea5d17e2bde44bdb5d400679b55980263d"
+    },
+    "severity": "P3",
+    "state": "CLOSED_FOR_PRIVATE_DRAFT_CORRECTION",
+    "trigger": "Too-deep code-export-relative PG fixture path; bootstrap PANIC occurred before tests.",
+    "type": "PRIVATE_FIXTURE_PATH_BOOTSTRAP_FAILURE"
+  },
+  "final_phase_gate": "STOP_PENDING_ACTUAL_COMMITTED_EXPORT_SAME_REVIEW_AND_PRIVATE_GIT_DELIVERY",
+  "final_pointer_followup_approved": false,
+  "mandatory_remaining_conditions": [
+    "Use a NEW run/nonce; exact owner path must be absent and under the approved entryrun. No reuse/move/delete of prior fixtures or original5451; no broader ownership/path/budget/dependency permission.",
+    "Use exact pinned executor04, runner07, unchanged verifier02/clean child05/operator inputs and approved commit/tree/manifest. Preserve failed launch01 and bootstrap03 attempts unchanged and unsealed.",
+    "Actual PG start/test/stop, exact66 candidate identities plus affected cases, isolated imports and full raw lifecycle equivalence must pass; require generic and independent pre/post receipts. No no-op/skip/collection substitute.",
+    "SAME Curie reads actual terminal raw/seal/cleanup/original preservation before any ordinary private push. Remote account/privacy/branch/SHA and final separately reviewed pointer delivery remain mandatory."
+  ],
+  "original_candidate_approval": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/DELIVERY_APPROVAL_CANDIDATE07_01.json",
+    "sha256": "0e1ccd9ec1506a9e4bfd5e8ae2259555bae879ac942f2b6034caa26174e26131"
+  },
+  "outcome": "PASS NO BUG",
+  "parent_commit": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+  "preservation": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/export04-preservation-01.json",
+    "sha256": "04274af1c7bc0de2bf454ecd78b261afc7a72d36ec5e380a5f617a6da6cb1de3"
+  },
+  "previous_execution_supplement": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/MACHINERY_APPROVAL_EXPORT03_01.json",
+    "sha256": "6749eca5d5c1e6125c763a25250274942a9cf34d9e884bac144ef5795544be9c"
+  },
+  "private_push_approved": false,
+  "proposed_tree_manifest_sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6",
+  "read_only_product": true,
+  "readback": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/export04-path-correction-readback-01.json",
+    "sha256": "068c0ffe1566981fdab328d59d91f5467480145eadec8c4295e7f08778bcfa84"
+  },
+  "reviewed_machinery_sha256": {
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/clean_export_child_05.py": "d1acaeaab39521c6548f51c135f952f810df9d3556f9a3e5a10a6432e158a69b",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/commit_reviewed_candidate_01.py": "a6a3430294e1656f89eb98c3cd111aa6a55d11a4db03afcd8314f612e84ce6c6",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed_export_verifier_02.py": "ca680b81593147fc91be9c0ae90b8a939f73d4939357f72ca1f48edfe332ea67",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_04.py": "c938f78a531288e979ca629d764472946664799b89f532819c328b51ba6017f3",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/fixture-slots/main-database.json": "782a01c0e18b83394f40a68ef4a5f3adfa7c76965dc11e079dcc2ba7458b6cd3",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_07.py": "bf8dc632bb05a04e5f6c4381150ad943a5ca8e6fc8aa96e4cff11f59d2c4907d"
+  },
+  "reviewer_git_db_product_mutations": false,
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "reviewer_name": "Curie",
+  "same_reviewer": true,
+  "schema": "cv-phase11-private-machinery-supplement-approval/v1",
+  "scope": "Fresh committed export on SAME approved commit with exact executor04/runner07 only. Physical DB/credentials use a new absent short directory in the exact entryrun-owned fixture namespace; exported code/imports remain the committed tree. No old fixture is moved, removed or reused.",
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+}

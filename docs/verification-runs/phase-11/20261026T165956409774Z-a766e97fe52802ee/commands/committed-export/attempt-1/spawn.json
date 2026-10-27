@@ -1,0 +1,12 @@
+{
+  "at": "2026-10-26T17:00:09.797547+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/committed-export/attempt-1/artifacts/",
+  "pid": 17292,
+  "root_identity": {
+    "created": "134375076097498501",
+    "pid": 17292,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

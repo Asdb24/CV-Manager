@@ -1,0 +1,115 @@
+{
+  "actual_configuration_readback": {
+    "actual_committed_export_model_sha256": "bc3dfddf8dd81610708bd99e03726f9dda152b4266898c63e27d716b7fdf9a23",
+    "both_outside_path_fields_rejected": true,
+    "database_service_started": false,
+    "exit": 0,
+    "export_files_written": false,
+    "logical_checkpoint_path_characters": 222,
+    "main_prior_readback": {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/export08-path-config-readback-01.json",
+      "sha256": "9d5712f8f272303477d5e2dfc3169c7174e99355603211bb57468324f4a389bc"
+    },
+    "new_path_accepted": true,
+    "reviewer_program": {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/validate_export08_config_01.py",
+      "sha256": "f97667a615bc906cc8b0c219104f9d24a72a97370132189b726e1c713cf5c5ba"
+    },
+    "stderr": {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/export08-actual-model-validation-01.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/export08-actual-model-validation-01.stdout",
+      "sha256": "a12c8f9174cae0b848c27a720eef140615b17b48899b0deaf388471f52c9fcc5"
+    }
+  },
+  "at": "2026-10-26T17:23:02.056011+00:00",
+  "candidate_commit": "e19575eb0292508d1508ca769f679b85afea1644",
+  "committed_export_results_accepted": false,
+  "delivery_approved": true,
+  "exact_diff": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/export05-08-exact-private-diff-01.patch",
+    "sha256": "b6d3397478263bc6b38c9b15e8bcf4abc938ae1349baf093a561ba8411f6064b"
+  },
+  "exact_programs": [
+    {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_05.py",
+      "sha256": "ffc58729e0a46e113e709c84ce61313ef729620e36981ee214a90e24bb7df0d7"
+    },
+    {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_08.py",
+      "sha256": "850503f0f119e7f5fd15f995a8ce883d1e86e23cab55f6df079e162e6ea1b4af"
+    }
+  ],
+  "execution_approved": true,
+  "expected_git_tree": "2636c3e8fe1c199494cf598f1843495c46e8b925",
+  "failure_classification": {
+    "actual": "Start1 and stop1 both validation refusal before DB/service/tests. No cleanup success, raw PASS or seal exists; original preservation and blob/input identity passed.",
+    "actual_new_DB_test_execution": "UNVERIFIED",
+    "correction": "runner08 changes only owner/suffix/containment/receipt text; executor05 only runner/self references. Actual isolated committed model accepts exact derived config and rejects both outside fields.",
+    "expected": "Short fixture stays in a new per-run export-owned .local/phase03 subtree; unchanged model accepts it and still rejects outside paths.",
+    "failed_run": "docs/verification-runs/phase-11/20261026T171249441572Z-ff45fcce44596a9a",
+    "id": "P11-D5",
+    "line": 74,
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_07.py",
+    "product_defect": false,
+    "retained_files_sha256": {
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t171249441572z-ff45fcce44596a9a/original-preservation-after.json": "8490c237d78547a71350c2f371ed1ae125ca144bdb682322fee830648c0ddec0",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t171249441572z-ff45fcce44596a9a/original-preservation-before.json": "8490c237d78547a71350c2f371ed1ae125ca144bdb682322fee830648c0ddec0",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t171249441572z-ff45fcce44596a9a/receipt.json": "bf004c4f7f7dfc8a27b430dda92a95dff4afc066266a7bb856da85cd372a733c",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t171249441572z-ff45fcce44596a9a/start.stderr": "e97d82188ee437b597a2667987acb5bff4f9d00b08236fd11c66172be3491e55",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t171249441572z-ff45fcce44596a9a/stop.stderr": "e97d82188ee437b597a2667987acb5bff4f9d00b08236fd11c66172be3491e55",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-requirements-20261026T171249441572Z-ff45fcce44596a9a.json": "5f1fe43ba1514311e1a8dab09e3d189fa9e06e553bc3405e893cd9da15abecf8",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_04.py": "c938f78a531288e979ca629d764472946664799b89f532819c328b51ba6017f3",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_07.py": "bf8dc632bb05a04e5f6c4381150ad943a5ca8e6fc8aa96e4cff11f59d2c4907d",
+      "docs/verification-runs/phase-11/20261026T171249441572Z-ff45fcce44596a9a/commands/committed-export/attempt-1/end.json": "47118a9c1eddcdaea0576786d9a7db6e8b8b22a36133a78d07515e4ecb5c76c6",
+      "docs/verification-runs/phase-11/20261026T171249441572Z-ff45fcce44596a9a/failure.json": "7eb9956652ca9c8c60c8653477c3f914113b7b2b3a7037158df83448c6307731",
+      "docs/verification-runs/phase-11/20261026T171249441572Z-ff45fcce44596a9a/run.json": "99673a8f7ed1961cce7b20b83e2528789936463b347dc9aed2f2681c31dd7f9a"
+    },
+    "reviewer_disclosure": "Previous narrow04/07 approval missed the CWD-bound owned_paths rule. It never established successful execution; its bytes and failure stay intact.",
+    "severity": "P3",
+    "state": "CLOSED_FOR_PRIVATE_DRAFT_CORRECTION",
+    "trigger": "runner07 selected an external physical fixture, but actual exported DatabaseTestSettings.owned_paths requires current exported CWD/.local/phase03.",
+    "type": "PRIVATE_HARNESS_FIXTURE_OWNERSHIP_MISMATCH"
+  },
+  "final_phase_gate": "STOP_PENDING_ACTUAL_COMMITTED_EXPORT_SAME_REVIEW_AND_PRIVATE_GIT_DELIVERY",
+  "final_pointer_followup_approved": false,
+  "mandatory_remaining_conditions": [
+    "Use a fresh run/attempt/code-export tree with absent .local/phase03/x. No reusing old failed trees, original/old fixtures, path validator bypass, settings/source change, model/dependency/budget increase or destructive recovery.",
+    "Use exact pinned executor05/runner08, unchanged verifier02/clean child05/operator inputs and SAME commit/tree/manifest. Preserve all three failed export attempts unchanged and unsealed.",
+    "Actual PG start/test/stop, exact66 candidate identities plus affected cases, isolated imports, committed blob identity and exact raw/isolated full lifecycles must pass with four actual generic/independent pre/post receipts.",
+    "SAME Curie must inspect actual terminal results, owned service/DB cleanup and original preservation before ordinary private push. Final remote privacy/account/branch/SHA and separately reviewed pointer follow-up remain required."
+  ],
+  "original_candidate_approval": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/DELIVERY_APPROVAL_CANDIDATE07_01.json",
+    "sha256": "0e1ccd9ec1506a9e4bfd5e8ae2259555bae879ac942f2b6034caa26174e26131"
+  },
+  "outcome": "PASS NO BUG",
+  "parent_commit": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+  "preservation": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/export05-08-preservation-01.json",
+    "sha256": "1d1b5794d85d94141aa2adac553bb7d5c279c24dbe92b8393fc107926ee5aaf7"
+  },
+  "previous_private_approval_retained": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/MACHINERY_APPROVAL_EXPORT04_01.json",
+    "sha256": "8f044782538aa84e5d5bd55dd49dcb18a213d641bce769ef26fe9c00c5773a04"
+  },
+  "private_push_approved": false,
+  "proposed_tree_manifest_sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6",
+  "read_only_product": true,
+  "reviewed_machinery_sha256": {
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/clean_export_child_05.py": "d1acaeaab39521c6548f51c135f952f810df9d3556f9a3e5a10a6432e158a69b",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/commit_reviewed_candidate_01.py": "a6a3430294e1656f89eb98c3cd111aa6a55d11a4db03afcd8314f612e84ce6c6",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed_export_verifier_02.py": "ca680b81593147fc91be9c0ae90b8a939f73d4939357f72ca1f48edfe332ea67",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_05.py": "ffc58729e0a46e113e709c84ce61313ef729620e36981ee214a90e24bb7df0d7",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/fixture-slots/main-database.json": "782a01c0e18b83394f40a68ef4a5f3adfa7c76965dc11e079dcc2ba7458b6cd3",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_08.py": "850503f0f119e7f5fd15f995a8ce883d1e86e23cab55f6df079e162e6ea1b4af"
+  },
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "reviewer_name": "Curie",
+  "same_reviewer": true,
+  "schema": "cv-phase11-private-machinery-supplement-approval/v1",
+  "scope": "One NEW committed-export run on SAME commit with exact executor05/runner08. Use only NEW tree-owned .local/phase03/x/{pg,credentials.json}; no validator override or previous fixture reuse. This supersedes04/07 only for future execution, without rewriting old approvals/failures.",
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+}

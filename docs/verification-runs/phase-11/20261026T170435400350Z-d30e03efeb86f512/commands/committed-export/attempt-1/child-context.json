@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 17348,
+  "namespace": "commands/committed-export/attempt-1/artifacts/",
+  "project_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "registration": "commands/committed-export/attempt-1/registration.json",
+  "role": "child",
+  "run_relative": "docs/verification-runs/phase-11/20261026T170435400350Z-d30e03efeb86f512",
+  "schema": "cv-evidence/v1",
+  "scratch_relative": ".local/evidence-scratch/phase-11/20261026T170435400350Z-d30e03efeb86f512/committed-export/attempt-1"
+}

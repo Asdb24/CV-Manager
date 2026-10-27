@@ -1,0 +1,28 @@
+{
+  "commands": [
+    {
+      "exit": 1,
+      "mode": "start"
+    },
+    {
+      "exit": 0,
+      "mode": "stop"
+    }
+  ],
+  "commit": "e19575eb0292508d1508ca769f679b85afea1644",
+  "committed_tree_claimed": true,
+  "configuration_sha256": "80a1cda1f75ba5b9a917be11f3ec6a5f2c7b068e37705d315ae9549e6ea420c7",
+  "exit": 1,
+  "exported_blobs_checked": 2375,
+  "finished_at": "2026-10-26T17:06:25.572152+00:00",
+  "git_tree": "2636c3e8fe1c199494cf598f1843495c46e8b925",
+  "operator_configuration_input_sha256": "782a01c0e18b83394f40a68ef4a5f3adfa7c76965dc11e079dcc2ba7458b6cd3",
+  "operator_target": "New explicit synthetic export cluster; never original development5451",
+  "original_database_operated": false,
+  "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+  "port": 63223,
+  "schema": "cv-phase11-committed-export-execution/v1",
+  "scoped_blobs_checked": 679,
+  "started_at": "2026-10-26T17:05:40.908476+00:00",
+  "tree_manifest_sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6"
+}

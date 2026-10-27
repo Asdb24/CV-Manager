@@ -1,0 +1,108 @@
+{
+  "approval_scope": "Exact candidate07 contents and minimum prerequisite closure for an unreferenced candidate commit using a fresh private index, followed by the reviewed bounded committed-export execution. This is not approval of actual export results, private push or final phase completion.",
+  "at": "2026-10-26T16:55:37.772149+00:00",
+  "committed_export_results_accepted": false,
+  "confirmed_delivery_machinery_findings_open": [],
+  "confirmed_product_findings_open": [],
+  "delivery_approved": true,
+  "disclosures": [
+    "The one unchanged sealed main-self-review quotation retains original-document relative URL semantics. Its copy/origin SHA and nine target paths were independently checked; canonical original is the navigation target. Ordinary URLs resolve directly. No renderer automatic re-basing or anchor guarantee.",
+    "Conservative inherited raw-reader scope/final_seal_or_delivery_verified=false labels remain unchanged; actual --run verified/sealed/engineering_review_verified/reviewer_independent_execution_verified fields and exact raw evidence establish engineering-only closure.",
+    "Historical report-only excerpts remain explicitly incomplete raw exports and retain their dated meanings. Conservative pending text in historical-boundary descriptions does not replace current engineering outcome/pointers.",
+    "Known-value secret scan is bounded, not universal secret detection. All16 current native captures were actually visually inspected during product review; no new independent native session here.",
+    "No product retest, original5451 operation, model, Phase12, rejected diagnostic, extra agent, Git object/index/ref mutation or sealed creator reopening by reviewer."
+  ],
+  "engineering_manifest_sha256": "f90d4aca6b3ccf240cddc19cdf3057b8219abac76052baddb8d5e4d5722984c2",
+  "engineering_owner_run": "docs/verification-runs/phase-11/20261026T162420829266Z-5f6ec7b05fda17ff",
+  "exact_diff": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/proposed-diff-source09-07.json",
+    "sha256": "b9080e5cc08b55dcd49ef8af624e89df0d425c9b5168caa0a4291cae0c0e8651"
+  },
+  "exact_readback": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/candidate07-readback-source09-01.json",
+    "sha256": "74ecff45c761b9765569f6cb7a68f9611b6f50f1a2c162ebecdeb2053841d42f"
+  },
+  "expected_git_tree": "2636c3e8fe1c199494cf598f1843495c46e8b925",
+  "final_phase_gate": "STOP_PENDING_ACTUAL_COMMITTED_EXPORT_SAME_REVIEW_AND_PRIVATE_GIT_DELIVERY",
+  "final_pointer_followup_approved": false,
+  "independently_checked": {
+    "candidate_files_rehashed": 679,
+    "exact_known_generated_secret_values_scanned": 68,
+    "external_program_receipt_copies_byte_identical": 18,
+    "final_owner_private_pins": 33,
+    "full_current_source09_run_folders_byte_identical": 8,
+    "local_file_urls_resolved": 182,
+    "normative_projection": "Parent plus exactly three owned suffix projections; ADR083 exact provenance excerpt only. No142-path preentry dirty snapshot approval.",
+    "original_base_quotation_urls_checked": 9,
+    "pure_machinery_controls": 20,
+    "secret_hits": 0,
+    "secret_scan": {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/proposal07-independent-scan-01.json",
+      "sha256": "ab22e00e599fa53eca5472cd333327673f1e4555cfa354621474c7a738a53624"
+    },
+    "sha_bound_original_base_quotation_contexts": 1,
+    "write_guard": "Actual candidate parser guard PASS376 syntax observations/342 exception keys; inherited manual source/helper review remains required."
+  },
+  "machinery_findings": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/DELIVERY_MACHINERY_FINDINGS_SOURCE09_01.json",
+    "sha256": "cdf2bd8ef2238fb135cdcd961fe854bdcfc13507f5b9d51bc7cfd80a40df8dfc"
+  },
+  "machinery_recheck": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/delivery-machinery-recheck-source09-02.json",
+    "sha256": "c0da1fa8d684dc3047094b575686f979fb90bf52477c4a231882f6de308867ca"
+  },
+  "mandatory_remaining_conditions": [
+    "Actual committed-export execution must include the exact66 approved candidate case identities plus selected affected foundation/preservation cases; no skips, collection-only proof, minimum-count substitute or workspace import leakage.",
+    "Actual Git blob/tree identity, isolated/raw complete lifecycles, operator input pin, owned process/DB cleanup and before/after original index/history/baseline must pass and be read back by SAME Curie.",
+    "Do not push before SAME Curie reads and accepts the actual committed-export results. Then ordinary PRIVATE push requires fresh origin/account/privacy/ancestry/branch checks and exact remote SHA readback; no force/merge/dispatch/release/deployment.",
+    "After first verified private push, prepare the exact documentation/pointer/report-only follow-up diff and delivery receipts for SAME reviewer approval before its follow-up commit/push. No final phase PASS before mandatory remote delivery and final pointers actually complete.",
+    "Any changed candidate content, parent, reviewed private program or operator input requires explicit SAME-reviewer assessment before relying on this approval; preserve original drafts, failures, seals and external baselines."
+  ],
+  "manifest": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/delivery-plan-07/proposed-tree-manifest.json",
+    "sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6"
+  },
+  "outcome": "PASS NO BUG",
+  "owner_closure": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/owner-closure-source09-01.json",
+    "sha256": "8c3262cee468e68417967db6039821234b22f324df25c6a35f5b1243d9a09c69"
+  },
+  "parent_commit": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+  "permitted_next_actions": [
+    "Main revalidates exact manifest/program hashes and uses commit_reviewed_candidate_01.py with fresh private index; original HEAD/index/staged entries and unrelated files remain preserved.",
+    "Main verifies resulting commit parent and full tree equal the approved parent and expected_git_tree before executing any committed export.",
+    "Main executes only the reviewed execute_committed_export_02.py/run_committed_export_06.py/clean_export_child_05.py/committed_export_verifier_02.py flow in a new owned synthetic63223 export cluster, existing600-second command/1800-second review budgets, with actual four generic/independent pre/post receipts."
+  ],
+  "preservation_readback": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/candidate07-approval-preservation-01.json",
+    "sha256": "375bb55c39990fc4a7ed612709540a0ec4db5387370e22b80e87cb24fa46a9ee"
+  },
+  "private_push_approved": false,
+  "proposed_diff_sha256": "b9080e5cc08b55dcd49ef8af624e89df0d425c9b5168caa0a4291cae0c0e8651",
+  "proposed_tree_manifest_sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6",
+  "quiescent": true,
+  "read_only_product": true,
+  "resolved_delivery_findings": [
+    "P11-D1",
+    "P11-D2"
+  ],
+  "reviewed_machinery_sha256": {
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/clean_export_child_05.py": "d1acaeaab39521c6548f51c135f952f810df9d3556f9a3e5a10a6432e158a69b",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/commit_reviewed_candidate_01.py": "a6a3430294e1656f89eb98c3cd111aa6a55d11a4db03afcd8314f612e84ce6c6",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed_export_verifier_02.py": "ca680b81593147fc91be9c0ae90b8a939f73d4939357f72ca1f48edfe332ea67",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_02.py": "84803376c2ddda7c2654eebec9a453a58a6c5c1ac1dc0fa77e0f30bb892af698",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/fixture-slots/main-database.json": "782a01c0e18b83394f40a68ef4a5f3adfa7c76965dc11e079dcc2ba7458b6cd3",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_06.py": "0f9100b33187b27a55fe827abe10746f924b9d9e7aaece9941b2346d8f534976"
+  },
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "reviewer_name": "Curie",
+  "same_reviewer": true,
+  "schema": "cv-phase11-exact-delivery-approval/v1",
+  "scoped_bytes": 60347823,
+  "scoped_files": 679,
+  "source09_product_packet": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/REVIEW_PACKET_SOURCE09_01.json",
+    "sha256": "3bcfe28e99653a2219aa5eada615fbf81809d2c43838268c3d5585aa3094ac8f"
+  },
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+}

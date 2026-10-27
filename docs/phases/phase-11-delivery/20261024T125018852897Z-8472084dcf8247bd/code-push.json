@@ -1,0 +1,65 @@
+{
+  "HEAD_index_transition": "Only the separately approved delivery branch ref; original checkout HEAD/index/staged tuples remain unchanged",
+  "approval_sha256": "fd0a0fe1a9cbb45e9e2a1f138e373f55fed4a52201d2a8aeeac0fdd663fd6168",
+  "branch": "codex/candidate-source-consent",
+  "commit": "e19575eb0292508d1508ca769f679b85afea1644",
+  "commit_url": "https://github.com/Asdb24/CV-Manager/commit/e19575eb0292508d1508ca769f679b85afea1644",
+  "dispatch_merge_release_deployment": false,
+  "effective_remote_urls": {
+    "fetch": [
+      "https://github.com/Asdb24/CV-Manager.git"
+    ],
+    "push": [
+      "https://github.com/Asdb24/CV-Manager.git"
+    ]
+  },
+  "expected_remote_before": "",
+  "finished_at": "2026-10-27T00:56:31.913577+00:00",
+  "force": false,
+  "identity_private_after": {
+    "account": {
+      "id": 92921533,
+      "login": "Asdb24"
+    },
+    "repository": {
+      "full_name": "Asdb24/CV-Manager",
+      "permissions": {
+        "admin": true,
+        "maintain": true,
+        "pull": true,
+        "push": true,
+        "triage": true
+      },
+      "private": true,
+      "visibility": "private"
+    }
+  },
+  "identity_private_before": {
+    "account": {
+      "id": 92921533,
+      "login": "Asdb24"
+    },
+    "repository": {
+      "full_name": "Asdb24/CV-Manager",
+      "permissions": {
+        "admin": true,
+        "maintain": true,
+        "pull": true,
+        "push": true,
+        "triage": true
+      },
+      "private": true,
+      "visibility": "private"
+    }
+  },
+  "original_HEAD_index_staged_preserved": true,
+  "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+  "push_attempted": true,
+  "push_exit": 0,
+  "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+  "remote_before": "",
+  "remote_mirror": false,
+  "schema": "cv-phase11-private-delivery/v1",
+  "started_at": "2026-10-27T00:55:37.381823+00:00",
+  "verified": true
+}

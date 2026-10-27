@@ -1,0 +1,127 @@
+{
+  "actual_committed_export_accepted": true,
+  "actual_receipt": {
+    "path": "docs/verification-runs/phase-11/20261026T172316634331Z-cc9dc94f6d5e06f8/commands/committed-export/attempt-1/artifacts/committed-export-receipt.json",
+    "sha256": "ec8c233a2adb938888b315eb1a598641b7b2551def4ce8cda6ef3ede85ebccb3"
+  },
+  "actual_tests": {
+    "call": 459,
+    "candidate_exact_ids": 66,
+    "failed": 0,
+    "retries": 0,
+    "selected_foundation_preservation_ids": 393,
+    "setup": 459,
+    "skipped": 0,
+    "teardown": 459,
+    "unique_passed": 459
+  },
+  "at": "2026-10-26T17:39:33.597824+00:00",
+  "branch": "codex/candidate-source-consent",
+  "candidate_commit": "e19575eb0292508d1508ca769f679b85afea1644",
+  "command_end": {
+    "path": "docs/verification-runs/phase-11/20261026T172316634331Z-cc9dc94f6d5e06f8/commands/committed-export/attempt-1/end.json",
+    "sha256": "39c438b30a2c6014ddc748a23d88e32e2cd6bdc1c27b1d3d4d2c1f47d8364e7b"
+  },
+  "committed_blobs_verified": 2375,
+  "committed_export_results_accepted": true,
+  "confirmed_product_findings_open": [],
+  "expected_git_tree": "2636c3e8fe1c199494cf598f1843495c46e8b925",
+  "external_pre_post_receipts": [
+    {
+      "path": ".local/verification/completions/20261026T172316634331Z-cc9dc94f6d5e06f8/preseal.json",
+      "sha256": "295fd94525c8ae00db94dc4e3ca161efcff3913f78eebe0586d97f3ab0b55dff"
+    },
+    {
+      "path": ".local/verification/completions/20261026T172316634331Z-cc9dc94f6d5e06f8/sealed.json",
+      "sha256": "84971c431009abdef435fbf822a1f8987503ae2fd64fdad1ad6683a6591a13ad"
+    },
+    {
+      "path": ".local/verification/completions/20261026T172316634331Z-cc9dc94f6d5e06f8/independent-preseal.json",
+      "sha256": "ef1bc162c96ead72ab255a7735321d726612d8d01fde49e188aa219fef67ef78"
+    },
+    {
+      "path": ".local/verification/completions/20261026T172316634331Z-cc9dc94f6d5e06f8/independent-postseal.json",
+      "sha256": "942e5a86c0d67b778e4c15bad687ebbcd465683e18ec8042cdc1bda566006472"
+    }
+  ],
+  "final_phase_gate": "STOP_PENDING_REVIEWED_PRIVATE_PUSH_AND_FINAL_POINTER_DELIVERY",
+  "independent_reader_reexecution": {
+    "exit": 0,
+    "program": {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed_export_verifier_02.py",
+      "sha256": "ca680b81593147fc91be9c0ae90b8a939f73d4939357f72ca1f48edfe332ea67"
+    },
+    "stderr": {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/committed-export-independent-readback-01.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "stdout": {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/committed-export-independent-readback-01.stdout",
+      "sha256": "942e5a86c0d67b778e4c15bad687ebbcd465683e18ec8042cdc1bda566006472"
+    }
+  },
+  "isolated_lifecycles": {
+    "path": "docs/verification-runs/phase-11/20261026T172316634331Z-cc9dc94f6d5e06f8/commands/committed-export/attempt-1/artifacts/isolated-imports-and-test-lifecycles.json",
+    "sha256": "45fbe74d1a275887b5b0a424421799586d7ae0422c73fdd488b0fe9f45812a3d"
+  },
+  "open_push_findings": [
+    "P11-D6",
+    "P11-D7",
+    "P11-D8"
+  ],
+  "operator_input_sha256": "782a01c0e18b83394f40a68ef4a5f3adfa7c76965dc11e079dcc2ba7458b6cd3",
+  "outcome": "PASS NO BUG",
+  "owned_database": {
+    "directory": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11\\20261024T125018852897Z-8472084dcf8247bd\\main\\committed-export-20261026t172316634331z-cc9dc94f6d5e06f8\\export\\.local\\phase03\\x",
+    "listener_after": false,
+    "original5451_operated": false,
+    "port": 63223,
+    "start": 0,
+    "stop": 0,
+    "test": 0
+  },
+  "preservation": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/committed-export-preservation-review-01.json",
+    "sha256": "47c809ab62f61a47a52f31d3fdd176fcf285dee9a7031401a7a77c6bdba7d3ef"
+  },
+  "private_push_approved": false,
+  "project_imports_verified": 49,
+  "proposed_tree_manifest_sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6",
+  "push_draft": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/push_scoped_delivery_01.py",
+    "sha256": "b1473f914b79012b07087a828cbb8cf1de6dec5b2ca3f855b19720890ed5f716"
+  },
+  "push_findings": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/PUSH_MACHINERY_FINDINGS_SOURCE09_01.json",
+    "sha256": "021fbc9f0e69d67e6b050fac845fda3b712c3e7bccd2613c4003dc7bcaa5fcf8"
+  },
+  "push_machinery_outcome": "REVIEW STOP",
+  "raw": {
+    "path": "docs/verification-runs/phase-11/20261026T172316634331Z-cc9dc94f6d5e06f8/commands/committed-export/attempt-1/artifacts/raw/pytest.json",
+    "sha256": "8f5ecd28638ad2d48dbee06f601b94983fcdf0bab9c17eb4c5e0da660ab53519"
+  },
+  "read_only_product": true,
+  "remaining": "SAME reviewer must close versioned push machinery findings before separate actual private-push approval. Then verify ordinary private delivery branch/SHA/account/privacy and separately review final documentation/report-only pointer diff.",
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "reviewer_name": "Curie",
+  "run": "docs/verification-runs/phase-11/20261026T172316634331Z-cc9dc94f6d5e06f8",
+  "run_manifest_sha256": "3dc5da9c4bc1bc154bdf4dbca450fed3f2369f49762e94eddf08f3e209b5ca67",
+  "run_spec": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-requirements-20261026T172316634331Z-cc9dc94f6d5e06f8.json",
+    "sha256": "59a55019eb4e464f62835a1d32bff6f3ac0772e0cce730a4fda2f19d8a1bf790"
+  },
+  "schema": "cv-phase11-same-reviewer-actual-export-acceptance/v1",
+  "scope": "Actual exact-commit export test acceptance only; no new product test or sealed creator reopening. Does not claim unrelated full Phase10 verification collection, release, AI or final phase completion.",
+  "scoped_blobs_verified": 679,
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+  "warning_retained": {
+    "count": 1,
+    "module": "anyio",
+    "stdout": {
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-20261026t172316634331z-cc9dc94f6d5e06f8/test.stdout",
+      "sha256": "07a639301cfcf02047cf44227cb5e6fe2118f78ff740739c07a3b415310c2e0f"
+    },
+    "suppressed_or_counted_as_skip": false,
+    "type": "PytestAssertRewriteWarning"
+  }
+}

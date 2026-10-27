@@ -1,0 +1,112 @@
+{
+  "at": "2026-10-26T17:04:07.177278+00:00",
+  "candidate_commit": "e19575eb0292508d1508ca769f679b85afea1644",
+  "committed_export_results_accepted": false,
+  "delivery_approved": true,
+  "exact_diff": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/export03-exact-two-line-diff-01.patch",
+    "sha256": "fc9a33db67e7993836c80017993817708d81bee3df3a1f6b081f44beb056e72c"
+  },
+  "exact_program": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_03.py",
+    "sha256": "c2c93aa95f599857137ef54eacf08e211727c9a8fa5e801a92cacdd1b1e8c9a5"
+  },
+  "execution_approved": true,
+  "expected_git_tree": "2636c3e8fe1c199494cf598f1843495c46e8b925",
+  "failure_classification": {
+    "actual": "Original command exited1 at runner06 line25 before folder/export/DB creation; missing raw report caused separate outcome failure. No product case ran and no acceptance was established.",
+    "actual_execution_after_correction": "UNVERIFIED; fresh run required. Failed creator is not reopened or sealed.",
+    "correction": "Version03 changes exactly its own pinned filename and runid.lower() in --attempt; pure positive/negative path-expression cases passed.",
+    "expected": "Preserve authoritative runid, lower only the private attempt path segment; keep strict runner contract.",
+    "id": "P11-D3",
+    "line": 41,
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_02.py",
+    "product_defect": false,
+    "retained_failed_run": "docs/verification-runs/phase-11/20261026T165956409774Z-a766e97fe52802ee",
+    "retained_files_sha256": {
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed-export-requirements-20261026T165956409774Z-a766e97fe52802ee.json": "d9f0e5eeb03e8bb319b75379244739980c31754e44e976ce5055933ab92fbfbf",
+      ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_02.py": "84803376c2ddda7c2654eebec9a453a58a6c5c1ac1dc0fa77e0f30bb892af698",
+      "docs/verification-runs/phase-11/20261026T165956409774Z-a766e97fe52802ee/commands/committed-export/attempt-1/end.json": "a783e1f44ff60ee7e4d7c33eb57311b232938860d915f9ac31aacc9d19bdc6cc",
+      "docs/verification-runs/phase-11/20261026T165956409774Z-a766e97fe52802ee/commands/committed-export/attempt-1/stderr.log": "e54a0013226e2eb3f64ab584be880d6e5a39995b68f860a5bcac21a60f48ad1e",
+      "docs/verification-runs/phase-11/20261026T165956409774Z-a766e97fe52802ee/failure.json": "7eb9956652ca9c8c60c8653477c3f914113b7b2b3a7037158df83448c6307731",
+      "docs/verification-runs/phase-11/20261026T165956409774Z-a766e97fe52802ee/run.json": "42010664f858da9fd9bd5836fae8d7e8febe023992707c4003dfed9ec68d9dc4"
+    },
+    "severity": "P3",
+    "state": "CLOSED_FOR_PRIVATE_DRAFT_CORRECTION",
+    "trigger": "new_run_id contains uppercaseT/Z but runner06 admits only lowercase alphanumeric/hyphen attempt path segments.",
+    "type": "PRIVATE_HARNESS_ARGUMENT_FORMAT"
+  },
+  "final_phase_gate": "STOP_PENDING_ACTUAL_COMMITTED_EXPORT_SAME_REVIEW_AND_PRIVATE_GIT_DELIVERY",
+  "final_pointer_followup_approved": false,
+  "outcome": "PASS NO BUG WITHIN_EXACT_PRIVATE_CORRECTION_SCOPE",
+  "parent_commit": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+  "preservation": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/export03-preservation-01.json",
+    "sha256": "9443b8b2b9c7ba73aec26c50a0b9afe4275b1e61523bb8ae8dfb986b4d6fe950"
+  },
+  "private_push_approved": false,
+  "proposed_tree_manifest_sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6",
+  "pure_expression_controls": [
+    {
+      "attempt": "committed-export-20261026t165956409774z-a766e97fe52802ee",
+      "authoritative_runid_unchanged": true,
+      "expected_accepts": true,
+      "runid": "20261026T165956409774Z-a766e97fe52802ee",
+      "runner_regex_accepts": true
+    },
+    {
+      "attempt": "committed-export-20261027t000000000000z-0123456789abcdef",
+      "authoritative_runid_unchanged": true,
+      "expected_accepts": true,
+      "runid": "20261027T000000000000Z-0123456789abcdef",
+      "runner_regex_accepts": true
+    },
+    {
+      "attempt": "committed-export-20261026t165956409774z-a766e97fe52802ee",
+      "authoritative_runid_unchanged": true,
+      "expected_accepts": true,
+      "runid": "20261026t165956409774z-a766e97fe52802ee",
+      "runner_regex_accepts": true
+    },
+    {
+      "attempt": "committed-export-20261026t165956409774z-../../outside",
+      "authoritative_runid_unchanged": true,
+      "expected_accepts": false,
+      "runid": "20261026T165956409774Z-../../outside",
+      "runner_regex_accepts": false
+    },
+    {
+      "attempt": "committed-export-20261026t165956409774z-has space",
+      "authoritative_runid_unchanged": true,
+      "expected_accepts": false,
+      "runid": "20261026T165956409774Z-has space",
+      "runner_regex_accepts": false
+    }
+  ],
+  "read_only_product": true,
+  "reviewed_machinery_sha256": {
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/clean_export_child_05.py": "d1acaeaab39521c6548f51c135f952f810df9d3556f9a3e5a10a6432e158a69b",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/commit_reviewed_candidate_01.py": "a6a3430294e1656f89eb98c3cd111aa6a55d11a4db03afcd8314f612e84ce6c6",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed_export_verifier_02.py": "ca680b81593147fc91be9c0ae90b8a939f73d4939357f72ca1f48edfe332ea67",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_03.py": "c2c93aa95f599857137ef54eacf08e211727c9a8fa5e801a92cacdd1b1e8c9a5",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/fixture-slots/main-database.json": "782a01c0e18b83394f40a68ef4a5f3adfa7c76965dc11e079dcc2ba7458b6cd3",
+    ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_06.py": "0f9100b33187b27a55fe827abe10746f924b9d9e7aaece9941b2346d8f534976"
+  },
+  "reviewer_git_db_product_mutations": false,
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "reviewer_name": "Curie",
+  "same_reviewer": true,
+  "schema": "cv-phase11-private-machinery-supplement-approval/v1",
+  "scope": "Use execute_committed_export_03.py instead of02 for one fresh owned committed-export run on the SAME approved commit. Only own pinned filename and lowercase private attempt path segment change. All original candidate07 approval limits remain.",
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81",
+  "supplements": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/DELIVERY_APPROVAL_CANDIDATE07_01.json",
+    "sha256": "0e1ccd9ec1506a9e4bfd5e8ae2259555bae879ac942f2b6034caa26174e26131"
+  },
+  "unchanged_obligations": [
+    "Pin exact new program, operator configuration, approval/manifest and all reviewed runner/verifier inputs; retain actual authoritative runid and earlier failure bytes.",
+    "Run actual isolated committed export with exact66 candidate identities and selected affected cases; require raw and isolated full lifecycles, committed blob/import identity, real owned63223 cleanup and four actual generic/independent pre/post receipts.",
+    "SAME Curie reads back actual terminal results, commit/tree/source bindings, service cleanup and original preservation before any ordinary private push.",
+    "Private origin/account/privacy/ancestry/branch/exact remote SHA and separately reviewed final documentation/pointer follow-up remain mandatory. No final phase PASS before actual delivery."
+  ]
+}

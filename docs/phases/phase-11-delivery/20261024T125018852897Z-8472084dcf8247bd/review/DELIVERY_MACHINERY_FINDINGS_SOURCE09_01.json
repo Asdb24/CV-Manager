@@ -1,0 +1,74 @@
+{
+  "all_confirmed_open": [],
+  "assessment": "Both original private draft gaps retained and closed by SAME reviewer on new versioned private corrections. No old evidence/program rewrite.",
+  "at": "2026-10-26T16:55:37.771380+00:00",
+  "engineering_owner_closure_verified": true,
+  "findings": [
+    {
+      "actual_recheck": "Original pinned configuration accepted; changed bytes, missing pin and mismatched declared path refused by exact runtime checks.",
+      "classification": "PRIVATE_DELIVERY_VERIFICATION_GAP",
+      "closed": true,
+      "closure_limit": "Versioned unexecuted draft correction verified by source and pure controls; actual committed-export run remains required.",
+      "correction_evidence": {
+        "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/delivery-machinery-recheck-source09-02.json",
+        "sha256": "c0da1fa8d684dc3047094b575686f979fb90bf52477c4a231882f6de308867ca"
+      },
+      "expected": "Pin the exact operator input and check that hash before runtime use; independently bind the exported receipt to the same pin.",
+      "id": "P11-D1",
+      "impact": "The claimed exact private-input closure could drift in operator configuration without a runtime comparison to the approved pinned input.",
+      "line": 28,
+      "original_actual": "Original eight-path pin list omitted the configuration; exporter only recorded a derived configuration checksum. Exact pin-list expression evaluated by reviewer confirms the omission.",
+      "original_evidence": {
+        "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/delivery-machinery-negatives-source09-01.json",
+        "sha256": "5182cb37b196093f3a99e375a927f88a6abf92ecdf318fe19f0e403901e1f240"
+      },
+      "original_program_sha256": "86da3f7c2ef3d48e7bb22d367fe34922822e0408f240833b80cf448d10cd4f96",
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/execute_committed_export_01.py",
+      "product_defect": false,
+      "related_line": 65,
+      "related_path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/run_committed_export_05.py",
+      "resolution": "execute_committed_export_02 explicitly pins/declares operator_configuration_input; run_committed_export_06 compares the actual input hash before use and records it; verifier02 independently compares the receipt pin.",
+      "severity": "P2",
+      "state": "CLOSED",
+      "trigger": "Export reads fixture-slots/main-database.json, but initial spec private_input_sha256 omits that actual operator input."
+    },
+    {
+      "actual_recheck": "Valid full lifecycle and reordered-equivalent controls accepted; incomplete/duplicate phases, unknown ids/phases, duplicate/empty collections, failed/skipped setup and raw disagreement refused.",
+      "classification": "PRIVATE_DELIVERY_VERIFICATION_GAP",
+      "closed": true,
+      "closure_limit": "Pure versioned validation checks only, no DB/service or completed export claim.",
+      "correction_evidence": {
+        "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/delivery-machinery-recheck-source09-02.json",
+        "sha256": "c0da1fa8d684dc3047094b575686f979fb90bf52477c4a231882f6de308867ca"
+      },
+      "expected": "Require a unique nonempty collection, known ids/phases, exactly one setup/call/teardown per id and exact id/phase/outcome equivalence to independently validated raw lifecycles.",
+      "id": "P11-D2",
+      "impact": "The initial verifier did not establish its stated independent full-lifecycle cross-check, although the primary raw normalizer still validated raw test lifecycles.",
+      "line": 38,
+      "original_actual": "Reviewer exercised the original pure report-validation statements: missing all isolated setup/teardown and duplicate isolated setup were accepted. This is not a claim that a full executed export or full verifier passed malformed evidence.",
+      "original_evidence": {
+        "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/delivery-machinery-negatives-source09-01.json",
+        "sha256": "5182cb37b196093f3a99e375a927f88a6abf92ecdf318fe19f0e403901e1f240"
+      },
+      "original_program_sha256": "da7cdd9f44d5417c4444ab33283b1c9bd7da6311aba1cad9967b9532ef0386d2",
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/committed_export_verifier_01.py",
+      "product_defect": false,
+      "related_lines": [
+        39,
+        40,
+        43,
+        44,
+        45
+      ],
+      "resolution": "committed_export_verifier_02 validates exact per-id phases and the full isolated/raw lifecycle multiset.",
+      "severity": "P2",
+      "state": "CLOSED",
+      "trigger": "Isolated auxiliary lifecycle report omits setup/teardown or includes duplicate setup while preserving passing call identities against a complete raw pytest report."
+    }
+  ],
+  "product_review_outcome_unchanged": "PASS NO BUG",
+  "product_source_read_only": true,
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "schema": "cv-phase11-reviewer-delivery-findings/v1",
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+}

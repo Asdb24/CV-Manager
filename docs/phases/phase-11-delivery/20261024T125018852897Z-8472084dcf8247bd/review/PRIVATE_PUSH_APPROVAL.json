@@ -1,0 +1,89 @@
+{
+  "accepted_actual_results": {
+    "anyio_rewrite_warning_retained": true,
+    "committed_blobs": 2375,
+    "exact_candidate_ids": 66,
+    "failed": 0,
+    "generic_independent_pre_post_receipts": 4,
+    "owned_PG63223_start_test_stop": [
+      0,
+      0,
+      0
+    ],
+    "passed": 459,
+    "project_imports": 49,
+    "raw_isolated_complete_lifecycles_match": true,
+    "scoped_blobs": 679,
+    "skipped": 0
+  },
+  "accepted_export": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/ACTUAL_EXPORT_ACCEPTANCE_SOURCE09_01.json",
+    "sha256": "04112e3e38327898125c17f305c08421dd92e03b25b9fd8336413822a43f0413"
+  },
+  "accepted_export_manifest_sha256": "3dc5da9c4bc1bc154bdf4dbca450fed3f2369f49762e94eddf08f3e209b5ca67",
+  "accepted_export_run": "docs/verification-runs/phase-11/20261026T172316634331Z-cc9dc94f6d5e06f8",
+  "actual_private_push_executed_or_verified_by_this_approval": false,
+  "approval_assembly_failure_retained": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/private-push-approval-assembly-failure-01.json",
+    "sha256": "4663a79125a99e47ec9417e3dc89dd64a24d6cc84e184d4c4b79b1d4501757b3"
+  },
+  "at": "2026-10-27T00:53:55.198459+00:00",
+  "branch": "codex/candidate-source-consent",
+  "candidate_commit": "e19575eb0292508d1508ca769f679b85afea1644",
+  "candidate_contents_approval": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/DELIVERY_APPROVAL_CANDIDATE07_01.json",
+    "sha256": "0e1ccd9ec1506a9e4bfd5e8ae2259555bae879ac942f2b6034caa26174e26131"
+  },
+  "committed_export_results_accepted": true,
+  "confirmed_product_findings_open": [],
+  "confirmed_push_findings_open": [],
+  "delivery_manifest": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/delivery-plan-07/proposed-tree-manifest.json",
+    "sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6"
+  },
+  "execution_conditions": [
+    "Immediately revalidate this approval and exact push02/commit/tree/manifest identities. Push no other commit or branch under this approval.",
+    "Main must freshly verify actual gh account Asdb24/id92921533, exact Asdb24/CV-Manager PRIVATE visibility and push permission, and all effective fetch/push URLs as the exact singleton https://github.com/Asdb24/CV-Manager.git. This approval does not assert those live remote facts.",
+    "Use expected-remote empty for initial branch creation (or identify the same exact candidate after uncertain prior completion); refuse unexpected local/remote state. Recheck parent, author/committer and ancestry. Keep mirror disabled/refused, --no-follow-tags and the sole exact branch refspec; no force, tag publication, merge, dispatch, release or deployment.",
+    "Preserve original checkout HEAD/raw index/staged entries, unrelated work and external baseline before/after. Only the separately approved delivery branch ref may transition; never refresh a historical baseline or engineering seal.",
+    "After an attempted push, independently read actual remote branch SHA and fresh private identity even after timeout/transport/nonzero exit. Preserve partial output/errors. Unknown readback stays UNKNOWN/STOP; no automatic retry or rollback. Delivery is verified only when the actual remote equals the approved commit and fresh identity/private checks succeed."
+  ],
+  "expected_git_tree": "2636c3e8fe1c199494cf598f1843495c46e8b925",
+  "final_documentation_followup_approved": false,
+  "final_phase_gate": "STOP_PENDING_ACTUAL_PRIVATE_DELIVERY_AND_SEPARATELY_REVIEWED_FINAL_POINTER_FOLLOWUP",
+  "fresh_consistency": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/private-push-fresh-consistency-source09-01.json",
+    "sha256": "d4a647be2537c91c29760023b33339934c381952b5337adbfd8e7cccafe24414"
+  },
+  "history_limit": "Existing source08 failures, earlier three failed export starts, push01 findings and conservative older push_approved:false snapshots remain unchanged. This separate approval resolves only the current push axis using actual accepted export and completed SAME-reviewer push02 recheck.",
+  "mandatory_followup": [
+    "Retain actual push receipt, fresh metadata/URL arrays, exact remote branch/SHA and preservation readbacks for SAME Curie final result review.",
+    "After first verified push, prepare the exact documentation/report/pointer-only follow-up diff and receipts. SAME reviewer must separately approve that concrete diff before its follow-up commit/push. This approval authorizes no future documentation commit or different SHA.",
+    "Final Phase11 gate remains STOP until required actual private delivery and separately reviewed final pointer/report delivery are complete. No Phase12, AI qualification or final release is established here."
+  ],
+  "outcome": "PASS NO BUG",
+  "parent_commit": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+  "private_push_approved": true,
+  "proposed_tree_manifest_sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6",
+  "push_machinery_recheck": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/PUSH02_RECHECK_SOURCE09_01.json",
+    "sha256": "1d0f1189c442fc7d5d22a423516b3052a73d578e44a9494a8e08fdf8fb96b2fe"
+  },
+  "push_program": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/push_scoped_delivery_02.py",
+    "sha256": "d36ed924974ff04eeeeb5fc5ab5d1402688e64c84aa10d8a5deb9052d084e79f"
+  },
+  "push_program_sha256": "d36ed924974ff04eeeeb5fc5ab5d1402688e64c84aa10d8a5deb9052d084e79f",
+  "read_only_product": true,
+  "resolved_push_findings": [
+    "P11-D6",
+    "P11-D7",
+    "P11-D8"
+  ],
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "reviewer_name": "Curie",
+  "same_reviewer": true,
+  "schema": "cv-phase11-same-reviewer-private-push-approval/v1",
+  "scope": "Only the first ordinary PRIVATE delivery of the exact already accepted candidate commit to the exact branch using pinned push02. Main owns and executes Git/ref changes. Reviewer executes no push or live metadata call.",
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+}

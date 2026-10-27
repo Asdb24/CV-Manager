@@ -1,0 +1,39 @@
+{
+  "calls": 459,
+  "collected": 459,
+  "commands": [
+    {
+      "exit": 0,
+      "mode": "start"
+    },
+    {
+      "exit": 0,
+      "mode": "test"
+    },
+    {
+      "exit": 0,
+      "mode": "stop"
+    }
+  ],
+  "commit": "e19575eb0292508d1508ca769f679b85afea1644",
+  "committed_tree_claimed": true,
+  "configuration_sha256": "ef159e7d8f5a35af6628365449551f40003f12ef10c0ca8a6f61a39d03e38519",
+  "database_owner_directory": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\phase11\\20261024T125018852897Z-8472084dcf8247bd\\main\\committed-export-20261026t172316634331z-cc9dc94f6d5e06f8\\export\\.local\\phase03\\x",
+  "exit": 0,
+  "exported_blobs_checked": 2375,
+  "finished_at": "2026-10-26T17:33:20.626243+00:00",
+  "git_tree": "2636c3e8fe1c199494cf598f1843495c46e8b925",
+  "isolated_imports": 49,
+  "isolated_report_sha256": "45fbe74d1a275887b5b0a424421799586d7ae0422c73fdd488b0fe9f45812a3d",
+  "operator_configuration_input_sha256": "782a01c0e18b83394f40a68ef4a5f3adfa7c76965dc11e079dcc2ba7458b6cd3",
+  "operator_target": "New short synthetic cluster inside exact export-owned .local/phase03; never original5451",
+  "original_database_operated": false,
+  "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+  "passed": 459,
+  "port": 63223,
+  "schema": "cv-phase11-committed-export-execution/v1",
+  "scoped_blobs_checked": 679,
+  "skipped": 0,
+  "started_at": "2026-10-26T17:26:05.549509+00:00",
+  "tree_manifest_sha256": "350610a488b340e0ddba6e57c2c0c0efb3ac72e3c775d3e29ad73ed521cf31c6"
+}

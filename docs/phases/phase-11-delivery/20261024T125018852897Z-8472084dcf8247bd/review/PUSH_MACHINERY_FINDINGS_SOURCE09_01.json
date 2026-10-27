@@ -1,0 +1,77 @@
+{
+  "actual_export_result_accepted": false,
+  "at": "2026-10-26T17:30:24.917068+00:00",
+  "confirmed_product_findings_open": [],
+  "draft_sha256": "b1473f914b79012b07087a828cbb8cf1de6dec5b2ca3f855b19720890ed5f716",
+  "evidence": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/push-draft01-negatives-source09-01.json",
+    "sha256": "706591284fb6de2757aff8f1459a76d34638646d7376542d4a873f11deaa2100"
+  },
+  "findings": [
+    {
+      "actual": "Draft reads get-url without --all. Actual read-only Git probe returns the approved URL alone, while --all reveals the extra synthetic destination. Named origin push can fan out to every pushurl.",
+      "expected": "Enumerate all effective fetch/push destinations and refuse any set other than exactly the one approved private URL before changing refs or attempting push.",
+      "fix": "Use --all for both fetch and push URL sets, enforce exact singleton destination and retain it in receipt. Keep ordinary non-force semantics.",
+      "id": "P11-D6",
+      "impact": "The private-only destination gate can accept a configuration that sends the candidate to an unapproved repository.",
+      "line": 69,
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/push_scoped_delivery_01.py",
+      "product_defect": false,
+      "reproduction": {
+        "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/push-draft01-negatives-source09-01.json",
+        "sha256": "706591284fb6de2757aff8f1459a76d34638646d7376542d4a873f11deaa2100"
+      },
+      "severity": "P2",
+      "state": "OPEN",
+      "trigger": "origin has the approved first pushurl and an additional destination."
+    },
+    {
+      "actual": "The exact push argv lacks --no-follow-tags or an explicit false override. Official Git semantics enable additional annotated tag updates from that configuration even with a branch refspec.",
+      "expected": "The delivery command can update only the explicitly approved branch ref.",
+      "fix": "Explicitly disable follow-tags for this push, keep exact refspec and verify observed remote branch. Preserve all existing local tags.",
+      "id": "P11-D7",
+      "impact": "The claimed branch-only publication boundary depends on ambient config and can publish unreviewed tag refs.",
+      "limits": "Source/config semantics confirmed against official documentation; no actual tag or remote push was created.",
+      "line": 87,
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/push_scoped_delivery_01.py",
+      "product_defect": false,
+      "reproduction": {
+        "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/push-draft01-negatives-source09-01.json",
+        "sha256": "706591284fb6de2757aff8f1459a76d34638646d7376542d4a873f11deaa2100"
+      },
+      "severity": "P2",
+      "state": "OPEN",
+      "trigger": "push.followTags=true and a reachable annotated tag missing from the remote."
+    },
+    {
+      "actual": "Exact AST flow with a TimeoutExpired seam performs only pre-push remote/identity readback and exits to outer exception; remote_after and post identity are absent. Nonzero returned-exit response-loss control does read back correctly.",
+      "expected": "Always attempt actual remote SHA and private identity readback after any attempted push, including timeout/transport exception, without automatic retry/rollback. Unknown readback must remain unknown/STOP.",
+      "fix": "Wrap the push attempt separately and put independent post-push remote/identity readback attempts in a finally path; retain push exception/output and explicit unknowns.",
+      "id": "P11-D8",
+      "impact": "Failure recovery does not meet the stated always-read-remote contract and leaves an avoidable uncertainty after potential remote commit. It does fail closed rather than falsely report success.",
+      "line": 87,
+      "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/push_scoped_delivery_01.py",
+      "product_defect": false,
+      "related_lines": [
+        92,
+        93,
+        97
+      ],
+      "reproduction": {
+        "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/push-draft01-negatives-source09-01.json",
+        "sha256": "706591284fb6de2757aff8f1459a76d34638646d7376542d4a873f11deaa2100"
+      },
+      "severity": "P3",
+      "state": "OPEN",
+      "trigger": "subprocess.run raises TimeoutExpired during an uncertain push response."
+    }
+  ],
+  "outcome": "REVIEW STOP",
+  "private_push_approved": false,
+  "read_only_product": true,
+  "remaining": "SAME reviewer rechecks versioned private corrections and actual terminal committed-export evidence before any push approval.",
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "schema": "cv-phase11-reviewer-push-machinery-findings/v1",
+  "scope": "Unexecuted private push draft only; source09 product/engineering acceptance and candidate07 content approval unchanged.",
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+}

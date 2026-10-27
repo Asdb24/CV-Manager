@@ -1,62 +1,13 @@
-# Phase11 — current engineering verification
+# Phase11 — final bounded verification outcome,27 October2026
 
-Source09: `d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81`.
-The [final engineering owner](../verification-runs/phase-11/20261026T162420829266Z-5f6ec7b05fda17ff/report.md)
-completed after main/B/A acceptance, [main self-review](PHASE_11_MAIN_SELF_REVIEW_SOURCE09.md)
-and [SAME reviewer closure](PHASE_11_REVIEW_SOURCE09_CLOSURE.json).
-Manifest: `f90d4aca6b3ccf240cddc19cdf3057b8219abac76052baddb8d5e4d5722984c2`.
+Implementation source09: `d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81`. Tested code commit: `e19575eb0292508d1508ca769f679b85afea1644`.
 
-Generic pre/post and distinct independent pre/post programs actually completed.
-The [18 exact external receipt copies](phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/engineering-verification-receipts.json)
-cover the current main/helper/reviewer runs and four final owner outputs. These
-copies are outside sealed engineering records; no seal or baseline was refreshed.
-The final spec pins33 private program, test, raw receipt and review inputs.
+Engineering generic/distinct independent pre/post verification completed on source09; actual committed-export459 cases passed with0skips,66exactcandidateIDs,49projectimports and2375committedblobs. Both owned native sizes and real SQL/API/browser evidence retain their exact limits. Four actual export verifier outputs and the initial private code push are in the linked report. The single anyio assertion-rewrite warning and all three failed starts remain disclosed.
 
-| Execution | Actual result |
-| --- | --- |
-| Restricted SQL/API/configuration/migrations | 66 passed / 0 skipped, source09 |
-| Actual API/PostgreSQL browser | 16 passed / 0 skipped or retries, both sizes |
-| Main selected foundation/preservation/guard | 411 passed |
-| Node command lifecycle | 7 passed / 0 skipped |
-| Types/lint/format | All8 declared checks exited0; mypy76 source files |
-| Generated clients | Actual regeneration, drift0,8 stale controls rejected |
-| Native Tauri | Both required sizes, DPI192/200%,8 captures and3 readbacks each |
-| SAME reviewer independent | 9 SQL/API plus1 browser passed; separate suites |
+[Final report](phase-11-delivery/20261024T125018852897Z-8472084dcf8247bd/REPORT.md) links the accepted engineering, exact product review, committed-export and actual initial private delivery evidence. Historical pending pointers remain in the parent commit and dated checkpoints; this current pointer does not rewrite their bytes or outcomes.
 
-Framework setup/call/teardown reports, identities, source/environment and owned
-cleanup were recomputed from raw files. Native readbacks establish immutable
-attributed revisions1–2–3 and no4, not merely a screenshot or successful exit.
-The expired native row was already expired when observed; browser16 and the
-independent browser case own actual timed-expiry transition evidence. Browser
-response-loss/late-response tests are not claimed as native transport tests.
+Final documentation activation requires SAME reviewer approval of this exact follow-up file set and ordinary private delivery/readback of its tree. Main keeps the workspace operational pointer STOP until then; the final external delivery receipt binds that actual follow-up SHA. The receipt is outside sealed engineering records and outside its own committed artifact to avoid self-reference.
 
-Preservation covers13208 entry files,657 historical files,107 frozen migration
-files and the exact raw index/staged/HEAD. Current main root remains HEAD
-`a01f42f117073cfacbddb22fd10b81a719e29f61`; future candidate delivery uses a
-separate index and branch. Actual new0038 is forward-only; all prior applied
-bytes and histories are unchanged. Original development5451 was not operated.
+PASS NO BUG is limited to the declared final source, verified matrix and known closed findings. AI qualification remains STOP; original populated-data upgrade, future stages/files/intake/outbox/erasure, release/offline/HTTPS and universal correctness/accessibility remain unverified or later-owned. Original5451, prior losses, external baseline and original checkoutHEAD/index/staged entries are preserved. No successor or deployment executes here.
 
-The old generic reader failure on protected reused PIDs remains failed. The
-reviewed, pinned private CIM supplement only disproves an old creation identity
-with actual readback; unavailable/ambiguous state cannot count as stopped. Its
-main and independent negative checks are retained. It changes no process or
-product source. Final owner receipts include that explicit observer disclosure.
-
-Raw-reader label clarification: the independent program retains inherited
-main-observation fields `scope` and `final_seal_or_delivery_verified=false`.
-Those conservative labels are not the mode result. For actual owner verification,
-use its run/source binding, `verified`, `sealed`, `engineering_review_verified`
-and `reviewer_independent_execution_verified`, plus raw outcomes and the separate
-review packet. Pre/post owner mode verifies review and engineering seal; Git
-remains outside that program. No raw receipt or program was edited to change a
-label after execution.
-
-Earlier source08 defects/failed source09 attempts and the rejected unexecuted SQL
-diagnostic retain their meanings. Exact Phase07 recovery preserves the original
-loss interval and replacement. No AI, original populated upgrade, universal
-accessibility/correctness or later-owner functionality is accepted here.
-
-Engineering verification decision: PASS
-Private Git delivery: UNVERIFIED
-
-Gate decision: STOP
+Gate decision: PASS

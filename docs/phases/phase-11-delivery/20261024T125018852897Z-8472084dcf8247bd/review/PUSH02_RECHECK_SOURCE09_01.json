@@ -1,0 +1,2072 @@
+{
+  "actual_export_acceptance_required": true,
+  "all_controls_passed": true,
+  "at": "2026-10-26T17:41:40.859092+00:00",
+  "draft": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/push_scoped_delivery_02.py",
+    "sha256": "d36ed924974ff04eeeeb5fc5ab5d1402688e64c84aa10d8a5deb9052d084e79f"
+  },
+  "flow_controls": [
+    {
+      "case": "normal",
+      "expected_verified": true,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "dc051017db77479b31b4885ac87f2bfcdd6cb9685f525e1586f7f8f18fb4894f",
+        "push.stdout": "4f06bbbfde1023d29adbb6eb2aefc16f261fcdb3cd64dba2e41019a27776f89b",
+        "receipt.json": "03435cc5c56adb36d8495e46d1ef4a693614fab4071dbdb4fe927f7508b46a86"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "commit_url": "https://github.com/Asdb24/CV-Manager/commit/e19575eb0292508d1508ca769f679b85afea1644",
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exit": 0,
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": true
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": true
+    },
+    {
+      "case": "nonzero_response_remote_confirmed",
+      "expected_verified": true,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "dc051017db77479b31b4885ac87f2bfcdd6cb9685f525e1586f7f8f18fb4894f",
+        "push.stdout": "4f06bbbfde1023d29adbb6eb2aefc16f261fcdb3cd64dba2e41019a27776f89b",
+        "receipt.json": "ed249745d147e0d39c49754b1977b097df36eb77258f88e8e902a6cf6b340d8e"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "commit_url": "https://github.com/Asdb24/CV-Manager/commit/e19575eb0292508d1508ca769f679b85afea1644",
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exit": 1,
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": true
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": true
+    },
+    {
+      "case": "timeout_remote_confirmed",
+      "expected_verified": true,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "673ee92cd293fe611a4d2be5db3d56077a3adce49522d76e698a76d3523af96c",
+        "push.stdout": "4a550587be99b1e7e6fd81394c45c3ecf37978d462d34f88276b655e1f0ca41d",
+        "receipt.json": "e29881d2d0ae35c8a2b6550a33f8c8e950eb4589e600bc4d9d2ca7fb74f74845"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "commit_url": "https://github.com/Asdb24/CV-Manager/commit/e19575eb0292508d1508ca769f679b85afea1644",
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exception": "Command '['push', '--porcelain', '--no-follow-tags', 'origin', 'refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent']' timed out after 120 seconds",
+        "push_exception_type": "TimeoutExpired",
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": true
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": true
+    },
+    {
+      "case": "transport_exception_remote_confirmed",
+      "expected_verified": true,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "push.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "receipt.json": "f0729dea6875744e76d1a65612cbe38861c90ba36ea48f30052b312499252eff"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "commit_url": "https://github.com/Asdb24/CV-Manager/commit/e19575eb0292508d1508ca769f679b85afea1644",
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exception": "SYNTHETIC_TRANSPORT_ERROR",
+        "push_exception_type": "OSError",
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": true
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": true
+    },
+    {
+      "case": "timeout_remote_unknown",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "673ee92cd293fe611a4d2be5db3d56077a3adce49522d76e698a76d3523af96c",
+        "push.stdout": "4a550587be99b1e7e6fd81394c45c3ecf37978d462d34f88276b655e1f0ca41d",
+        "receipt.json": "a41f05a60de0a77f74ee29ca777db893de063fdbf0fce41e7bc271416fdc6250"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "REMOTE_DELIVERY_NOT_CONFIRMED",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exception": "Command '['push', '--porcelain', '--no-follow-tags', 'origin', 'refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent']' timed out after 120 seconds",
+        "push_exception_type": "TimeoutExpired",
+        "remote_after": null,
+        "remote_after_error": "SYNTHETIC_REMOTE_READBACK_UNAVAILABLE",
+        "remote_after_error_type": "RuntimeError",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": false
+    },
+    {
+      "case": "timeout_identity_unknown",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "673ee92cd293fe611a4d2be5db3d56077a3adce49522d76e698a76d3523af96c",
+        "push.stdout": "4a550587be99b1e7e6fd81394c45c3ecf37978d462d34f88276b655e1f0ca41d",
+        "receipt.json": "b315512ff8112d8278d325864ace3a9b2db009550185eb5a348a03a0d97dabba"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "PRIVATE_IDENTITY_AFTER_UNKNOWN",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": null,
+        "identity_private_after_error": "SYNTHETIC_IDENTITY_UNAVAILABLE",
+        "identity_private_after_error_type": "RuntimeError",
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exception": "Command '['push', '--porcelain', '--no-follow-tags', 'origin', 'refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent']' timed out after 120 seconds",
+        "push_exception_type": "TimeoutExpired",
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": false
+    },
+    {
+      "case": "timeout_both_unknown",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "673ee92cd293fe611a4d2be5db3d56077a3adce49522d76e698a76d3523af96c",
+        "push.stdout": "4a550587be99b1e7e6fd81394c45c3ecf37978d462d34f88276b655e1f0ca41d",
+        "receipt.json": "ee42e23794bee22462a9b0cc9fd4aeb7d6888f99de6ea766d748de2434e105c2"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "REMOTE_DELIVERY_NOT_CONFIRMED",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": null,
+        "identity_private_after_error": "SYNTHETIC_IDENTITY_UNAVAILABLE",
+        "identity_private_after_error_type": "RuntimeError",
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exception": "Command '['push', '--porcelain', '--no-follow-tags', 'origin', 'refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent']' timed out after 120 seconds",
+        "push_exception_type": "TimeoutExpired",
+        "remote_after": null,
+        "remote_after_error": "SYNTHETIC_REMOTE_READBACK_UNAVAILABLE",
+        "remote_after_error_type": "RuntimeError",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": false
+    },
+    {
+      "case": "remote_after_wrong_commit",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "dc051017db77479b31b4885ac87f2bfcdd6cb9685f525e1586f7f8f18fb4894f",
+        "push.stdout": "4f06bbbfde1023d29adbb6eb2aefc16f261fcdb3cd64dba2e41019a27776f89b",
+        "receipt.json": "804c87e56d06ed5a22ca321a6bffc2a126fdec1ec1fcd80780c3c166996d944b"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "REMOTE_DELIVERY_NOT_CONFIRMED",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exit": 0,
+        "remote_after": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": false
+    },
+    {
+      "case": "identity_after_unknown",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "dc051017db77479b31b4885ac87f2bfcdd6cb9685f525e1586f7f8f18fb4894f",
+        "push.stdout": "4f06bbbfde1023d29adbb6eb2aefc16f261fcdb3cd64dba2e41019a27776f89b",
+        "receipt.json": "613e816687a7e870328596fc5e8f348fc250d32ad71e671b70b27484a422770a"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "PRIVATE_IDENTITY_AFTER_UNKNOWN",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": null,
+        "identity_private_after_error": "SYNTHETIC_IDENTITY_UNAVAILABLE",
+        "identity_private_after_error_type": "RuntimeError",
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exit": 0,
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": false
+    },
+    {
+      "case": "extra_push_destination",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ]
+      ],
+      "identity_readbacks": 0,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "20c59a616ecfb0f256345c7a0f5704a0f46bfa55a9a5bc9572f6ae2f6aa7d27a"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "UNAPPROVED_REMOTE_DESTINATION_SET",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "original_HEAD_index_staged_preserved": true,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 0,
+      "verified": false
+    },
+    {
+      "case": "extra_fetch_destination",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ]
+      ],
+      "identity_readbacks": 0,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "72d5be911e4fd2ea545ad007f5f2215d9d1f806097d67875bdd6f6245eb6529a"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {},
+        "error": "UNAPPROVED_REMOTE_DESTINATION_SET",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "original_HEAD_index_staged_preserved": true,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 0,
+      "verified": false
+    },
+    {
+      "case": "empty_push_destinations",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ]
+      ],
+      "identity_readbacks": 0,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "20c59a616ecfb0f256345c7a0f5704a0f46bfa55a9a5bc9572f6ae2f6aa7d27a"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "UNAPPROVED_REMOTE_DESTINATION_SET",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "original_HEAD_index_staged_preserved": true,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 0,
+      "verified": false
+    },
+    {
+      "case": "duplicate_push_destination",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ]
+      ],
+      "identity_readbacks": 0,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "20c59a616ecfb0f256345c7a0f5704a0f46bfa55a9a5bc9572f6ae2f6aa7d27a"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "UNAPPROVED_REMOTE_DESTINATION_SET",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "original_HEAD_index_staged_preserved": true,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 0,
+      "verified": false
+    },
+    {
+      "case": "mirror_true",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ]
+      ],
+      "identity_readbacks": 0,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "b5b102c806f1470bf5f45d599ee7fe7a5998501618113217f5632a2e2ca58771"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "MIRROR_PUSH_FORBIDDEN",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "original_HEAD_index_staged_preserved": true,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 0,
+      "verified": false
+    },
+    {
+      "case": "mirror_invalid",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ]
+      ],
+      "identity_readbacks": 0,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "b5b102c806f1470bf5f45d599ee7fe7a5998501618113217f5632a2e2ca58771"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "MIRROR_PUSH_FORBIDDEN",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "original_HEAD_index_staged_preserved": true,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 0,
+      "verified": false
+    },
+    {
+      "case": "mirror_explicit_false",
+      "expected_verified": true,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "dc051017db77479b31b4885ac87f2bfcdd6cb9685f525e1586f7f8f18fb4894f",
+        "push.stdout": "4f06bbbfde1023d29adbb6eb2aefc16f261fcdb3cd64dba2e41019a27776f89b",
+        "receipt.json": "03435cc5c56adb36d8495e46d1ef4a693614fab4071dbdb4fe927f7508b46a86"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "commit_url": "https://github.com/Asdb24/CV-Manager/commit/e19575eb0292508d1508ca769f679b85afea1644",
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exit": 0,
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": true
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": true
+    },
+    {
+      "case": "unexpected_remote_before",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ]
+      ],
+      "identity_readbacks": 1,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "9b5ad359a273de0010a869693e2fd19cb9c59b865b9610a55b135c447f781ef5"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "UNEXPECTED_REMOTE_BRANCH",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "remote_before": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 1,
+      "verified": false
+    },
+    {
+      "case": "unexpected_local_before",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 1,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "eca93e0c0a1b0d4fb502730645d55de65ea9e57f01f008bf251ba3307676aa6a"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "UNEXPECTED_LOCAL_BRANCH",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 1,
+      "verified": false
+    },
+    {
+      "case": "bad_author",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ]
+      ],
+      "identity_readbacks": 1,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "f9571f733193409d558b6c01daab31cf74213f74aa52d9254ccf288882575451"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 1,
+      "verified": false
+    },
+    {
+      "case": "bad_pre_identity",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ]
+      ],
+      "identity_readbacks": 1,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "03a8deadefaf94450d0443a017e97382484e66aa70fec8786a23ee70b1fd3622"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "SYNTHETIC_BAD_PRE_IDENTITY",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "original_HEAD_index_staged_preserved": true,
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 0,
+      "verified": false
+    },
+    {
+      "case": "expected_old_fastforward",
+      "expected_verified": true,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "dc051017db77479b31b4885ac87f2bfcdd6cb9685f525e1586f7f8f18fb4894f",
+        "push.stdout": "4f06bbbfde1023d29adbb6eb2aefc16f261fcdb3cd64dba2e41019a27776f89b",
+        "receipt.json": "71d954187f01fc3ade5dde140a738148e27bcbf99427a7d5e87ab95c58b59cbc"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "commit_url": "https://github.com/Asdb24/CV-Manager/commit/e19575eb0292508d1508ca769f679b85afea1644",
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exit": 0,
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "remote_mirror": false,
+        "verified": true
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": true
+    },
+    {
+      "case": "already_delivered_idempotent",
+      "expected_verified": true,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "push.stderr": "dc051017db77479b31b4885ac87f2bfcdd6cb9685f525e1586f7f8f18fb4894f",
+        "push.stdout": "4f06bbbfde1023d29adbb6eb2aefc16f261fcdb3cd64dba2e41019a27776f89b",
+        "receipt.json": "037449095d713ba7118a091cfb6c653767cb7cb5060846a30cded49551ab6bf6"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "commit_url": "https://github.com/Asdb24/CV-Manager/commit/e19575eb0292508d1508ca769f679b85afea1644",
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "push_attempted": true,
+        "push_exit": 0,
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_mirror": false,
+        "verified": true
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 2,
+      "verified": true
+    },
+    {
+      "case": "ancestry_failure",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ]
+      ],
+      "identity_readbacks": 1,
+      "memory_file_sha256": {
+        "preservation-after.json": "93d7fee32e77d7655ac7c89f06acc4731f80c9d67044bf9de1ba14de56ce94a7",
+        "receipt.json": "cef13153222ca416fac13e0eedfe5b1d4af87effa1f4383b99fbfdaf41453cec"
+      },
+      "push_calls": 0,
+      "receipt": {
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "error": "SYNTHETIC_NOT_ANCESTOR",
+        "error_type": "AssertionError",
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": true,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 0,
+      "remote_readbacks": 1,
+      "verified": false
+    },
+    {
+      "case": "preservation_failure_after_known_push",
+      "expected_verified": false,
+      "git_argv": [
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "origin"
+        ],
+        [
+          "remote",
+          "get-url",
+          "--all",
+          "--push",
+          "origin"
+        ],
+        [
+          "config",
+          "--get",
+          "--bool",
+          "remote.origin.mirror"
+        ],
+        [
+          "rev-parse",
+          "e19575eb0292508d1508ca769f679b85afea1644^"
+        ],
+        [
+          "merge-base",
+          "--is-ancestor",
+          "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show",
+          "-s",
+          "--format=%an%n%ae%n%cn%n%ce",
+          "e19575eb0292508d1508ca769f679b85afea1644"
+        ],
+        [
+          "show-ref",
+          "--verify",
+          "--hash",
+          "refs/heads/codex/candidate-source-consent"
+        ],
+        [
+          "update-ref",
+          "refs/heads/codex/candidate-source-consent",
+          "e19575eb0292508d1508ca769f679b85afea1644",
+          "0000000000000000000000000000000000000000"
+        ],
+        [
+          "push",
+          "--porcelain",
+          "--no-follow-tags",
+          "origin",
+          "refs/heads/codex/candidate-source-consent:refs/heads/codex/candidate-source-consent"
+        ]
+      ],
+      "identity_readbacks": 2,
+      "memory_file_sha256": {
+        "push.stderr": "dc051017db77479b31b4885ac87f2bfcdd6cb9685f525e1586f7f8f18fb4894f",
+        "push.stdout": "4f06bbbfde1023d29adbb6eb2aefc16f261fcdb3cd64dba2e41019a27776f89b",
+        "receipt.json": "0398b3caef6cd8d73e75d511b6d0aa41c6fa1192314ec9aa5afefa1e00387f9c"
+      },
+      "push_calls": 1,
+      "receipt": {
+        "commit_url": "https://github.com/Asdb24/CV-Manager/commit/e19575eb0292508d1508ca769f679b85afea1644",
+        "effective_remote_urls": {
+          "fetch": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ],
+          "push": [
+            "https://github.com/Asdb24/CV-Manager.git"
+          ]
+        },
+        "finished_at": "SYNTHETIC_TIME",
+        "identity_private_after": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "identity_private_before": {
+          "account": {
+            "id": 92921533,
+            "login": "Asdb24"
+          },
+          "repository": {
+            "full_name": "Asdb24/CV-Manager",
+            "private": true
+          }
+        },
+        "original_HEAD_index_staged_preserved": false,
+        "parent": "53fde988a5f05fa4139b0a15f790b52f9f43db9b",
+        "preservation_error": "SYNTHETIC_INDEX_DRIFT",
+        "preservation_error_type": "RuntimeError",
+        "push_attempted": true,
+        "push_exit": 0,
+        "remote_after": "e19575eb0292508d1508ca769f679b85afea1644",
+        "remote_before": "",
+        "remote_mirror": false,
+        "verified": false
+      },
+      "ref_update_calls": 1,
+      "remote_readbacks": 2,
+      "verified": false
+    }
+  ],
+  "initial_findings_retained": {
+    "path": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/PUSH_MACHINERY_FINDINGS_SOURCE09_01.json",
+    "sha256": "021fbc9f0e69d67e6b050fac845fda3b712c3e7bccd2613c4003dc7bcaa5fcf8"
+  },
+  "limits": "Fresh actual gh identity/private repo/origin/remote/author/ancestry and original preservation must pass when main executes; ordinary remote push and final pointer delivery still not performed.",
+  "metadata_controls": [
+    {
+      "accepted": true,
+      "case": "correct_metadata",
+      "expected_accepted": true
+    },
+    {
+      "accepted": false,
+      "case": "wrong_account",
+      "expected_accepted": false
+    },
+    {
+      "accepted": false,
+      "case": "public_repository",
+      "expected_accepted": false
+    },
+    {
+      "accepted": false,
+      "case": "missing_push_permission",
+      "expected_accepted": false
+    }
+  ],
+  "outcome": "PASS NO BUG",
+  "private_push_approved": false,
+  "resolved_findings": [
+    "P11-D6",
+    "P11-D7",
+    "P11-D8"
+  ],
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "schema": "cv-phase11-reviewer-push02-recheck/v1",
+  "scope": "Exact private push02 source/AST control-flow recheck. All Git/push/API/ref/write/preservation operations in controls are in-memory stubs; no actual network/ref/index/config/product/DB mutation or remote delivery claim.",
+  "source_digest": "d8318d4404b0e223df7c951531722489d142e21b499207c462de11b66d5f1c81"
+}
