@@ -170,6 +170,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Access */
+        get: operations["staffAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/candidates": {
         parameters: {
             query?: never;
@@ -519,23 +536,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/staff/v1/company-purposes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Purposes */
-        get: operations["companyPurposes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/staff/v1/policies": {
         parameters: {
             query?: never;
@@ -565,23 +565,6 @@ export interface paths {
         put?: never;
         /** Revoke Policy */
         post: operations["revokePolicy"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/staff/v1/purpose-grants": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Grant */
-        post: operations["grantPurpose"];
         delete?: never;
         options?: never;
         head?: never;
@@ -824,11 +807,6 @@ export interface components {
             /** Phone */
             phone: string | null;
             /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
-            /**
              * Resource Policy Id
              * Format: uuid
              */
@@ -913,11 +891,6 @@ export interface components {
             /** Phone */
             phone: string | null;
             /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
-            /**
              * Resource Policy Id
              * Format: uuid
              */
@@ -972,7 +945,7 @@ export interface components {
             /** Errors */
             errors?: components["schemas"]["CandidateFieldError"][];
             /** Field */
-            field?: ("purpose_id" | "display_name" | "email" | "phone" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
+            field?: ("display_name" | "email" | "phone" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
             /** Message */
             message: string;
         };
@@ -984,7 +957,7 @@ export interface components {
              */
             code: "FIELD_REQUIRED" | "VALUE_INVALID" | "TYPE_INVALID" | "TIMESTAMP_INVALID" | "EXTRA_INPUT_FORBIDDEN" | "REQUEST_INVALID";
             /** Field */
-            field: ("purpose_id" | "display_name" | "email" | "phone" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
+            field: ("display_name" | "email" | "phone" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
             /** Message */
             message: string;
         };
@@ -992,11 +965,6 @@ export interface components {
         CandidateGuard: {
             /** Expected Revision */
             expected_revision: number;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
             /** Reason */
             reason: string;
         };
@@ -1023,8 +991,6 @@ export interface components {
             next_after: string | null;
             /** Policies */
             policies: components["schemas"]["CandidatePolicyChoice"][];
-            /** Purposes */
-            purposes: components["schemas"]["CandidatePurpose"][];
             /** Source Kinds */
             source_kinds: ("staff_entry" | "candidate_provided" | "referral")[];
         };
@@ -1058,7 +1024,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "source" | "purpose" | "consent" | "retention" | "erasure" | "resource";
+            kind: "source" | "consent" | "retention" | "erasure" | "resource";
             /** Owner Role */
             owner_role: string;
             /**
@@ -1089,7 +1055,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "source" | "purpose" | "consent" | "retention" | "erasure" | "resource";
+            kind: "source" | "consent" | "retention" | "erasure" | "resource";
             /** Owner Role */
             owner_role: string;
             /**
@@ -1099,21 +1065,6 @@ export interface components {
             owner_user_id: string;
             /** Synthetic Only */
             synthetic_only: boolean;
-            /** Version */
-            version: string;
-        };
-        /** CandidatePurpose */
-        CandidatePurpose: {
-            /**
-             * Expires At
-             * Format: date-time
-             */
-            expires_at: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
             /** Version */
             version: string;
         };
@@ -1150,11 +1101,6 @@ export interface components {
              * Format: uuid
              */
             privacy_epoch: string;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
             /** Revision */
             revision: number;
             /**
@@ -1193,11 +1139,6 @@ export interface components {
         CompanyArchive: {
             /** Expected Revision */
             expected_revision: number;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
         };
         /** CompanyCommandResult */
         CompanyCommandResult: {
@@ -1228,7 +1169,10 @@ export interface components {
             /** Version */
             version: string;
         };
-        /** CompanyCreate */
+        /**
+         * CompanyCreate
+         * @description Values authorized by the current server account, with no selected purpose.
+         */
         CompanyCreate: {
             /** Contact Email */
             contact_email?: string | null;
@@ -1238,11 +1182,6 @@ export interface components {
             name: string;
             /** Office Location */
             office_location?: string | null;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
             /** Recruiter Owner Id */
             recruiter_owner_id?: string | null;
         };
@@ -1310,32 +1249,6 @@ export interface components {
             /** Next After */
             next_after: string | null;
         };
-        /** CompanyPurpose */
-        CompanyPurpose: {
-            /**
-             * Expires At
-             * Format: date-time
-             */
-            expires_at: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Version */
-            version: string;
-        };
-        /** CompanyPurposePage */
-        CompanyPurposePage: {
-            /** Items */
-            items: components["schemas"]["CompanyPurpose"][];
-            /** Limit */
-            limit: number;
-            /** Max Items */
-            max_items: number;
-            /** Next After */
-            next_after: string | null;
-        };
         /** CompanyRecord */
         CompanyRecord: {
             /** Archived At */
@@ -1370,11 +1283,6 @@ export interface components {
             name: string;
             /** Office Location */
             office_location?: string | null;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
             /** Recruiter Owner Id */
             recruiter_owner_id?: string | null;
         };
@@ -1474,23 +1382,6 @@ export interface components {
             /** Start */
             start: number;
         };
-        /** GrantRecord */
-        GrantRecord: {
-            /** Active */
-            active: boolean;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
-            /** Revision */
-            revision: number;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1539,11 +1430,6 @@ export interface components {
             expected_revision: number;
             /** Previous Jd Id */
             previous_jd_id: string | null;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
             /** Reference Date */
             reference_date: string | null;
             /** Source */
@@ -1603,6 +1489,57 @@ export interface components {
             status: ("draft" | "approved") | null;
             /** Version */
             version: number;
+        };
+        /**
+         * LegacyPolicyDefinition
+         * @description Read-only historical definition; these fields confer no current authority.
+         */
+        LegacyPolicyDefinition: {
+            /** Candidate Consent Required */
+            candidate_consent_required?: true | null;
+            /** Candidate Data Classes */
+            candidate_data_classes?: ("contact" | "source_assertion" | "consent" | "history")[] | null;
+            /** Candidate Duplicate Limit */
+            candidate_duplicate_limit?: number | null;
+            /** Candidate Enabled */
+            candidate_enabled?: boolean | null;
+            /** Candidate Erasure Allowed */
+            candidate_erasure_allowed?: boolean | null;
+            /** Candidate Max Page Size */
+            candidate_max_page_size?: number | null;
+            /** Candidate Purpose Ids */
+            candidate_purpose_ids?: string[] | null;
+            /** Candidate Restore Allowed */
+            candidate_restore_allowed?: boolean | null;
+            /** Candidate Search Characters */
+            candidate_search_characters?: number | null;
+            /** Candidate Source Kinds */
+            candidate_source_kinds?: ("staff_entry" | "candidate_provided" | "referral")[] | null;
+            /**
+             * Clock
+             * @constant
+             */
+            clock: "database-utc";
+            /** Contact Max Characters */
+            contact_max_characters?: number | null;
+            /** Description */
+            description: string;
+            /** Max Pdf Bytes */
+            max_pdf_bytes?: number | null;
+            /**
+             * Production Approval
+             * @constant
+             */
+            production_approval: false;
+            /** Public Submission Quota */
+            public_submission_quota?: number | null;
+            /** Retention Seconds */
+            retention_seconds?: number | null;
+            /**
+             * Synthetic Only
+             * @constant
+             */
+            synthetic_only: true;
         };
         /** LevelAnchor */
         LevelAnchor: {
@@ -1665,7 +1602,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "source" | "purpose" | "consent" | "retention" | "erasure" | "resource";
+            kind: "source" | "consent" | "retention" | "erasure" | "resource";
             /** Version */
             version: string;
         };
@@ -1677,14 +1614,15 @@ export interface components {
             candidate_data_classes?: ("contact" | "source_assertion" | "consent" | "history")[] | null;
             /** Candidate Duplicate Limit */
             candidate_duplicate_limit?: number | null;
-            /** Candidate Enabled */
-            candidate_enabled?: boolean | null;
             /** Candidate Erasure Allowed */
             candidate_erasure_allowed?: boolean | null;
             /** Candidate Max Page Size */
             candidate_max_page_size?: number | null;
-            /** Candidate Purpose Ids */
-            candidate_purpose_ids?: string[] | null;
+            /**
+             * Candidate Policy Format
+             * @constant
+             */
+            candidate_policy_format: "candidate-role-v2";
             /** Candidate Restore Allowed */
             candidate_restore_allowed?: boolean | null;
             /** Candidate Search Characters */
@@ -1735,7 +1673,8 @@ export interface components {
         };
         /** PolicyRecord */
         PolicyRecord: {
-            definition: components["schemas"]["PolicyDefinition"];
+            /** Definition */
+            definition: components["schemas"]["PolicyDefinition"] | components["schemas"]["LegacyPolicyDefinition"];
             /**
              * Expires At
              * Format: date-time
@@ -1784,11 +1723,6 @@ export interface components {
         };
         /** PositionCreate */
         PositionCreate: {
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
             /** Title */
             title: string;
         };
@@ -1796,11 +1730,6 @@ export interface components {
         PositionEdit: {
             /** Expected Revision */
             expected_revision: number;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
             /** Title */
             title: string;
         };
@@ -1825,7 +1754,7 @@ export interface components {
              */
             code: "DATE_FORMAT_INVALID" | "FIELD_REQUIRED" | "VALUE_INVALID" | "TYPE_INVALID" | "EXTRA_INPUT_FORBIDDEN" | "REQUEST_INVALID";
             /** Field */
-            field: ("purpose_id" | "title" | "expected_revision" | "content" | "source" | "status" | "reference_date" | "previous_jd_id" | "after" | "q" | "limit" | "include_archived" | "after_version" | "company_id" | "position_id" | "jd_id" | "idempotency_key") | null;
+            field: ("title" | "expected_revision" | "content" | "source" | "status" | "reference_date" | "previous_jd_id" | "after" | "q" | "limit" | "include_archived" | "after_version" | "company_id" | "position_id" | "jd_id" | "idempotency_key") | null;
             /** Message */
             message: string;
         };
@@ -1833,11 +1762,6 @@ export interface components {
         PositionGuard: {
             /** Expected Revision */
             expected_revision: number;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
         };
         /** PositionPage */
         PositionPage: {
@@ -1906,23 +1830,6 @@ export interface components {
             position: components["schemas"]["PositionRecord"];
             /** Replayed */
             replayed: boolean;
-        };
-        /** PurposeGrant */
-        PurposeGrant: {
-            /** Active */
-            active: boolean;
-            /** Expected Revision */
-            expected_revision: number;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
         };
         /** QualityIssue */
         QualityIssue: {
@@ -2123,11 +2030,6 @@ export interface components {
             expected_revision: number;
             /** Previous Id */
             previous_id: string | null;
-            /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
             /** Reviewed Warnings */
             reviewed_warnings: string[];
             /**
@@ -2226,17 +2128,38 @@ export interface components {
             /** Provenance */
             provenance: string;
             /**
-             * Purpose Id
-             * Format: uuid
-             */
-            purpose_id: string;
-            /**
              * Status
              * @enum {string}
              */
             status: "draft" | "approved";
             /** Title */
             title: string;
+        };
+        /** StaffAccess */
+        StaffAccess: {
+            /** Assignable Roles */
+            assignable_roles: components["schemas"]["StaffRoleChoice"][];
+            constraints: components["schemas"]["StaffAccessConstraints"];
+            identity: components["schemas"]["StaffIdentity"];
+            /** Permissions */
+            permissions: ("staff.manage" | "company.read" | "company.write" | "position.read" | "position.write" | "candidate.read" | "candidate.write")[];
+        };
+        /** StaffAccessConstraints */
+        StaffAccessConstraints: {
+            /** Login Max Characters */
+            login_max_characters: number;
+            /** Login Min Characters */
+            login_min_characters: number;
+            /** Login Pattern */
+            login_pattern: string;
+            /** Page Size */
+            page_size: number;
+            /** Password Max Characters */
+            password_max_characters: number;
+            /** Password Min Characters */
+            password_min_characters: number;
+            /** Staff Limit */
+            staff_limit: number;
         };
         /** StaffCapabilities */
         StaffCapabilities: {
@@ -2319,6 +2242,16 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** StaffRoleChoice */
+        StaffRoleChoice: {
+            /** Label */
+            label: string;
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "admin" | "recruiter";
         };
         /** StaffUpdate */
         StaffUpdate: {
@@ -2820,13 +2753,59 @@ export interface operations {
             };
         };
     };
+    staffAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccess"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
     listCandidates: {
         parameters: {
-            query: {
+            query?: {
                 after?: string | null;
                 include_archived?: boolean;
                 limit?: number | null;
-                purpose_id: string;
                 q?: string | null;
             };
             header?: never;
@@ -2982,9 +2961,7 @@ export interface operations {
     };
     getCandidate: {
         parameters: {
-            query: {
-                purpose_id: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 candidate_id: string;
@@ -3224,9 +3201,7 @@ export interface operations {
     };
     candidateDuplicates: {
         parameters: {
-            query: {
-                purpose_id: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 candidate_id: string;
@@ -3302,10 +3277,9 @@ export interface operations {
     };
     candidateHistory: {
         parameters: {
-            query: {
+            query?: {
                 after_revision?: number | null;
                 limit?: number | null;
-                purpose_id: string;
             };
             header?: never;
             path: {
@@ -3549,7 +3523,6 @@ export interface operations {
             query?: {
                 after?: string | null;
                 limit?: number | null;
-                purpose_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -3624,11 +3597,10 @@ export interface operations {
     };
     listCompanies: {
         parameters: {
-            query: {
+            query?: {
                 after?: string | null;
                 include_archived?: boolean;
                 limit?: number | null;
-                purpose_id: string;
                 q?: string | null;
             };
             header?: never;
@@ -3784,9 +3756,7 @@ export interface operations {
     };
     getCompany: {
         parameters: {
-            query: {
-                purpose_id: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 company_id: string;
@@ -4026,11 +3996,10 @@ export interface operations {
     };
     listPositions: {
         parameters: {
-            query: {
+            query?: {
                 after?: string | null;
                 include_archived?: boolean;
                 limit?: number | null;
-                purpose_id: string;
                 q?: string | null;
             };
             header?: never;
@@ -4190,9 +4159,7 @@ export interface operations {
     };
     getPosition: {
         parameters: {
-            query: {
-                purpose_id: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 company_id: string;
@@ -4435,10 +4402,9 @@ export interface operations {
     };
     listJDVersions: {
         parameters: {
-            query: {
+            query?: {
                 after_version?: number | null;
                 limit?: number | null;
-                purpose_id: string;
             };
             header?: never;
             path: {
@@ -4599,9 +4565,7 @@ export interface operations {
     };
     getJDVersion: {
         parameters: {
-            query: {
-                purpose_id: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 company_id: string;
@@ -4679,10 +4643,9 @@ export interface operations {
     };
     listJobSourceVersions: {
         parameters: {
-            query: {
+            query?: {
                 after_version?: number | null;
                 limit?: number | null;
-                purpose_id: string;
             };
             header?: never;
             path: {
@@ -4843,10 +4806,9 @@ export interface operations {
     };
     listRubricDefinitions: {
         parameters: {
-            query: {
+            query?: {
                 after_version?: number | null;
                 limit?: number | null;
-                purpose_id: string;
             };
             header?: never;
             path: {
@@ -5007,9 +4969,7 @@ export interface operations {
     };
     getRubricDefinition: {
         parameters: {
-            query: {
-                purpose_id: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 company_id: string;
@@ -5087,65 +5047,6 @@ export interface operations {
     };
     companyOwners: {
         parameters: {
-            query: {
-                after?: string | null;
-                purpose_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanyOwnerPage"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanyErrorRecord"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanyErrorRecord"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanyErrorRecord"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanyErrorRecord"];
-                };
-            };
-        };
-    };
-    companyPurposes: {
-        parameters: {
             query?: {
                 after?: string | null;
             };
@@ -5161,7 +5062,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CompanyPurposePage"];
+                    "application/json": components["schemas"]["CompanyOwnerPage"];
                 };
             };
             /** @description Unauthorized */
@@ -5346,68 +5247,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Confirmed"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafeError"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafeError"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafeError"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    grantPurpose: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PurposeGrant"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GrantRecord"];
                 };
             };
             /** @description Unauthorized */

@@ -1,0 +1,318 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "<USER_HOME>\\Downloads\\Download\\do an cn\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "--config",
+      "tests/ui/playwright.accounts.config.ts"
+    ],
+    "configFile": "<USER_HOME>\\Downloads\\Download\\do an cn\\tests\\ui\\playwright.accounts.config.ts",
+    "rootDir": "<WORKSPACE>/tests/ui",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "<WORKSPACE>/.local/evidence-scratch/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/accounts-live-ui/attempt-1/accounts-output",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "<WORKSPACE>/tests/ui",
+        "testIgnore": [],
+        "testMatch": [
+          "staff-accounts.spec.ts"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "<USER_HOME>\\Downloads\\Download\\do an cn\\.local\\evidence-scratch\\ui-role-access-20261101\\20261103T115849826705Z-6ecaebf025526ce1\\accounts-live-ui\\attempt-1\\accounts-output",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "",
+        "testDir": "<USER_HOME>\\Downloads\\Download\\do an cn\\tests\\ui",
+        "snapshotDir": "<USER_HOME>\\Downloads\\Download\\do an cn\\tests\\ui",
+        "testIgnore": [],
+        "testMatch": "staff-accounts.spec.ts",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://127.0.0.1:60309",
+          "browserName": "chromium",
+          "headless": true,
+          "trace": "off"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "<USER_HOME>\\Downloads\\Download\\do an cn\\.local\\evidence-scratch\\ui-role-access-20261101\\20261103T115849826705Z-6ecaebf025526ce1\\accounts-live-ui\\attempt-1\\accounts-results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.64.0",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "staff-accounts.spec.ts",
+      "file": "staff-accounts.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "actual admin creates an employee without purpose and preserves pending Escape 1280",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 11767,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:59:16.440Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5415f4d39b89a23d33df-c413e0250656df20fbba",
+          "file": "staff-accounts.spec.ts",
+          "line": 161,
+          "column": 3
+        },
+        {
+          "title": "actual admin creates an employee without purpose and preserves pending Escape 1024",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7751,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:59:28.431Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5415f4d39b89a23d33df-6d812d89cf13d9ec769b",
+          "file": "staff-accounts.spec.ts",
+          "line": 161,
+          "column": 3
+        },
+        {
+          "title": "employee settings does not request the staff directory 1280",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4395,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:59:36.202Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5415f4d39b89a23d33df-109898e1969b7578996d",
+          "file": "staff-accounts.spec.ts",
+          "line": 296,
+          "column": 3
+        },
+        {
+          "title": "employee settings does not request the staff directory 1024",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3719,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:59:40.618Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5415f4d39b89a23d33df-ddfe1514ad70d70e4b31",
+          "file": "staff-accounts.spec.ts",
+          "line": 296,
+          "column": 3
+        },
+        {
+          "title": "controlled second-page conflict keeps draft and reads current revision inside dialog 1280",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4371,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:59:44.354Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5415f4d39b89a23d33df-1b33e2ba9bf4e4cee5bf",
+          "file": "staff-accounts.spec.ts",
+          "line": 338,
+          "column": 3
+        },
+        {
+          "title": "controlled second-page conflict keeps draft and reads current revision inside dialog 1024",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3984,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:59:48.744Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5415f4d39b89a23d33df-385f5ce867f3414ea69f",
+          "file": "staff-accounts.spec.ts",
+          "line": 338,
+          "column": 3
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-03T11:59:13.288Z",
+    "duration": 39593.278999999995,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

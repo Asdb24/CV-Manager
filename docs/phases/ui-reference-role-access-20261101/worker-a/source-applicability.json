@@ -1,0 +1,112 @@
+{
+  "schema": "worker-a-source-applicability/v1",
+  "applicable_source": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+  "basis_definitions": {
+    "TARGET_ACTUAL": "The corrected exact node ID executed at applicable_source; actual setup/call/teardown all pass.",
+    "UNCHANGED_TEST_FILE": "Original actual pass retained with original source/raw hash; exact test file bytes unchanged and relevant implementation/config/migration closure pins checked. See source transitions and limits.",
+    "UNCHANGED_NON_TARGET_AST": "Other rubric tests and decorators match exact function AST; other module statements unchanged. Added Rubrics import resolves unchanged app module already in app closure. Only serialization test changed and was rerun."
+  },
+  "actual_provenance_counts": {
+    "20261102T175728319395Z-81a778094ec5c68a": 50,
+    "20261102T180724399952Z-04c30c49695ba458": 229,
+    "20261103T015126160883Z-3b9917e25d552c2a": 1
+  },
+  "source_transitions": [
+    {
+      "original_run": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "changed_files_to_current": [
+        "apps/web/next.config.mjs",
+        "tests/auth/role_business_matrix_fixture.py",
+        "tests/auth/test_company_ui_context.py",
+        "tests/auth/test_rubric_integrity.py"
+      ]
+    },
+    {
+      "original_run": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "changed_files_to_current": [
+        "tests/auth/role_business_matrix_fixture.py",
+        "tests/auth/test_rubric_integrity.py"
+      ]
+    },
+    {
+      "original_run": "docs/verification-runs/ui-role-access-20261101/20261103T015126160883Z-3b9917e25d552c2a",
+      "source": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+      "changed_files_to_current": []
+    }
+  ],
+  "all_other_top_level_definitions_unchanged": true,
+  "other_module_statements_unchanged": true,
+  "changed_function": [
+    "test_session_revocation_waits_for_rubric_commit_then_denies_read_replay_and_write"
+  ],
+  "rubric_import_delta": {
+    "added": [
+      "ImportFrom(module='cv_api.rubrics', names=[alias(name='Rubrics')], level=0)"
+    ],
+    "removed": []
+  },
+  "local_python_closure_pins": {
+    "apps/api/src/cv_api/__init__.py": "0a80151f858176c59b28d203ff7c0a59dbd26cbf4792d626cde8193d6b563c8e",
+    "apps/api/src/cv_api/app.py": "4f8af9a611e74948cba7dc83f0a961d6003f31d67cd127f188e19893896dd02d",
+    "apps/api/src/cv_api/auth_boundary.py": "7f43d1e86460aea99a16a37884dc407c36fc65fb3fd2a916756ca871f6b5ef6a",
+    "apps/api/src/cv_api/auth_routes.py": "abb43363af59b727f0617dc0c00308d53f6961bbdb03ae2e3797315ed71d9717",
+    "apps/api/src/cv_api/authentication.py": "5bc6dab7cbe898f1aea43bb0ff3f6bb76ca2c6f36982882c5f892bd664738b3f",
+    "apps/api/src/cv_api/candidate_routes.py": "8aee62964001fad199294cd08b9ed34ae124c210638e647cb6ad9f92f2998c04",
+    "apps/api/src/cv_api/candidate_validation.py": "ccaceb508c4704171a69ae0712e646889a785020556e6e0269c9958e344c55fd",
+    "apps/api/src/cv_api/candidates.py": "cdc57d1e2af81db50ded5c10e31d8bb8ad35ca39f68a404071a76e23dd3fb94a",
+    "apps/api/src/cv_api/companies.py": "7300f5d0a134302e4a0eba795023f7f6624ebb4e54e32a237d56d7d7cb128d36",
+    "apps/api/src/cv_api/company_routes.py": "360204f88d4092ccde5a34ef15c9684115831ef16fa4006793b94edcf3eeece2",
+    "apps/api/src/cv_api/operator.py": "37204cef513246321baa07bb17cd696e36e8a9321a5b13fdf9eef93a5e5bc320",
+    "apps/api/src/cv_api/position_routes.py": "22698f34c4373f0ddf2037b4f9add2bf1f16b33a74dad6102a0862bc36522f91",
+    "apps/api/src/cv_api/position_validation.py": "6101bd8ca3f70e3041962d59c4ea22cf5a1aca978167e29b7c568696382f0d40",
+    "apps/api/src/cv_api/positions.py": "7d50e6d4a73a1e38a642e1e40ad0da6bf649b45543813af9c57f3b031128bfb7",
+    "apps/api/src/cv_api/rubric_routes.py": "6861a982bf1f186d136df0bd02e4ab376dfcc353ad287548e3dc68b2eae7e40d",
+    "apps/api/src/cv_api/rubrics.py": "f6442f43f0f00b6fafd8b9d8684f3ac16eb8fd05cdc96a6368e9855a7fca330b",
+    "packages/foundation/src/cv_foundation/__init__.py": "b6cd154493e186990d794abe9fc8902a57da1dc503d09e40d9b5ff6f1fdb1825",
+    "packages/foundation/src/cv_foundation/auth_contracts.py": "b907407bd7bf5bf22bc6882064da3093716cf787abd4449e2d862d9450049daa",
+    "packages/foundation/src/cv_foundation/candidate_contracts.py": "6bcafe45261e1db253a0a8788b1a4cd12a6b5fa7069847ee2f19e6348008b59c",
+    "packages/foundation/src/cv_foundation/company_contracts.py": "b414156363aa2f5d0c1964e8118ff2db6af579666440e3559d5feb620e387fc8",
+    "packages/foundation/src/cv_foundation/contracts.py": "f8a3411cc58eb5cc7c139e23f112c6f586eaeb693e954a5d6244d5323294e76e",
+    "packages/foundation/src/cv_foundation/database.py": "ab2eddd956ba8db02a9fc6227b54dbba0a4f4e0465ccaabce4dd20abcbdb1946",
+    "packages/foundation/src/cv_foundation/position_contracts.py": "4c986a62137287ce23b7b39915ee82d42402f5e109917e1f96a95e899be78793",
+    "packages/foundation/src/cv_foundation/rubric_contracts.py": "24eb8078cab23e9b6de419679f9d3292dc19aeec077e220aa808c042b4733b70",
+    "packages/foundation/src/cv_foundation/settings.py": "bc3dfddf8dd81610708bd99e03726f9dda152b4266898c63e27d716b7fdf9a23",
+    "packages/foundation/src/cv_foundation/staff_access_contracts.py": "a81d26d9a26c0b67b0aec2dc43005e1e114a8269064b2bb572ce98583eac875f",
+    "scripts/rubric_sql_observations.py": "04fc7e0e6b5006adaad8f73d9a5d5ff400ce6cb9493d5108952da8b84f787105",
+    "scripts/verification/completion.py": "04fb9b0402e486b616048ec43904bf65b63e83d0bbc7f9d7bb3dca4ea5c6fc51",
+    "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+    "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+    "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+    "tests/auth/position_history_fixture.py": "5d92f514374a2bf615480f7f3ac5740dba833141331eb60e56d51424800e9ba4",
+    "tests/auth/test_acceptance.py": "5a643a4547e03d0dd7f3942bcd83af4efb79275beaf5f4938fb4738ff18388d9",
+    "tests/auth/test_boundaries.py": "fc774be314653189bf636fde55247487ab6d172c8c2d42f0490a10df73e7ca35",
+    "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819",
+    "tests/auth/test_company_acceptance.py": "d78ea7438944840293a9e35bcd2db3b92ba77f1887e56bc02da19046c883fcd6",
+    "tests/auth/test_company_ui_context.py": "72b33f49868a10312d8f86346473538480d741784a7cfa818c4dac6ae6d28699",
+    "tests/auth/test_identity.py": "0faf46406366ae4c6e9b3fb4e5130cd359bd56d51b5138ae5ca109e6777d555a",
+    "tests/auth/test_policy_finalization.py": "d196d9601108598b7f87b24c53a0c720a89eb9a63824145bc58f52feae43ed40",
+    "tests/auth/test_position_validation_repair.py": "e98c99ac24341882697d2a5a458bbe439f551e35bca07688ad10e6488dc5523d",
+    "tests/auth/test_positions.py": "01a58ae4ec77f8829959a0a851f51d59d2805486f536e022dbfc2f118a0e31ef",
+    "tests/auth/test_project_audit_repair.py": "faca411357a5b3ad83d797bc76549bb4f6d9d4be3b91cfa842ea187479642aeb",
+    "tests/auth/test_review_repairs.py": "e3f888c89a9644f4bacd13a4866eb4e0491b01d5df96ed54bc73deb8ce9d6974",
+    "tests/auth/test_rubric_integrity.py": "1840823c33673ea49d79912b983d82992956cafc92882c6a3c5d46b7896ab612",
+    "tests/auth/test_rubric_sql_migration.py": "076987aea7c1c1ab505d84c42ca61f60d10b3f28c478fe779f90687bbc9e13f1",
+    "tests/auth/test_rubric_sql_structure.py": "827b32f306f253e8595fe777c3438310a7b79dab8b83d66ed932813cb9c3cb9e",
+    "tests/auth/test_rubrics.py": "0484776ffc6e262838295e3052dbb0f7a8b74b49e1656f31a796ee0148fad7eb"
+  },
+  "matrix_fixture_in_closure": false,
+  "qualification": "Original 50-case reuse from source29616 was explicitly MAIN authorized and pinned in continuation/reused-50.json; now all279 earlier passes retain their actual original sources/raw hashes. No earlier records rewritten. Next config is outside Python business closure; company context correction case was actually rerun at e646; rubric untouched cases matched exact AST. B matrix fixture outside local closure. All other source pins unchanged.",
+  "limitations": [
+    "Static literal local import closure; dynamic fixture/module loading reviewed separately through source pins and current conftest. Not universal runtime import tracing.",
+    "Applicability is scoped to source a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27. Later package/task build-command changes are MAIN-owned and are not automatically certified by this bundle.",
+    "Original 50-case reuse from source29616 was explicitly MAIN-authorized. Not all280 were rerun together. No full UI, public runtime, model, release, final review or phase gate claim."
+  ],
+  "original_closure_receipt": {
+    "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+    "repository_relative_path": ".local/ui-reference-20261101/worker-a/rubric-serialization-repair-20261103-01/targeted-run/dependency-closure-readback.json",
+    "sha256": "4ed96afae6b3a61c46b0c817e5a97751b1ca9fd735833b156d449b3b060c1bf3",
+    "bytes": 15821
+  }
+}

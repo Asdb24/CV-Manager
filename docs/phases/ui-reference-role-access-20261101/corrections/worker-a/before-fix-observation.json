@@ -1,0 +1,18 @@
+{
+  "original": {
+    "availability": "LOCAL_CONTEXT_ONLY",
+    "path": ".local/ui-reference-20261101/additional-audit/duplicate-probe-result.json",
+    "sha256": "9b1916f7ec8d0f44aebaafc9b860a63ca72e4530e38aefd41884c4f576d0c4a1",
+    "bytes": 1068
+  },
+  "id": "DUPLICATE_WITHDRAWAL_REFRESH",
+  "observed_bug": true,
+  "expected_current_duplicates": {
+    "items": [],
+    "limit": 10,
+    "automatic_merge": false
+  },
+  "rendered_after_successful_focus_refresh": "Liên hệ có thể trùng\n\nChỉ gợi ý hồ sơ được phép xem trong cơ quan hiện tại. Mỗi người vẫn là một hồ sơ riêng; không tự gộp danh tính.\n\nSYNTHETIC Withdrawn duplicate name\n\nTrùng email\n\nXem hồ sơ để rà soát",
+  "js_errors": [],
+  "transform": "Selected existing auditor fields; omitted call trace. Synthetic transport reproduction, not DB/API proof."
+}

@@ -4,7 +4,7 @@ import type { MemorySessionState } from "./session";
 export type Company = components["schemas"]["CompanyRecord"];
 export type CompanyPage = components["schemas"]["CompanyPage"];
 export type CompanyOwner = components["schemas"]["CompanyOwner"];
-export type CompanyPurpose = components["schemas"]["CompanyPurpose"];
+export type StaffAccess = components["schemas"]["StaffAccess"];
 export type CompanyCreate = components["schemas"]["CompanyCreate"];
 export type CompanyUpdate = components["schemas"]["CompanyUpdate"];
 export type CompanyArchive = components["schemas"]["CompanyArchive"];
@@ -12,14 +12,9 @@ export type CompanyCommand = components["schemas"]["CompanyCommandResult"];
 export type CompanyFailure = components["schemas"]["CompanyErrorRecord"];
 
 /** Central key includes authority as well as realm. No durable company cache. */
-export function companyQueryKey(
-  session: MemorySessionState,
-  purpose: string | null,
-  operation: string,
-  parameters: Readonly<Record<string, string | boolean | null>>,
-): string {
+export function staffAuthorityKey(session: MemorySessionState): string | null {
   const identity = session.identity();
-  if (!identity) throw new Error("SESSION_REQUIRED");
+  if (!identity) return null;
   return JSON.stringify([
     session.context.realmKey,
     session.context.mode,
@@ -27,7 +22,64 @@ export function companyQueryKey(
     session.context.instanceId,
     identity.tenant_id,
     identity.user_id,
-    purpose,
+    identity.session_id,
+    session.ticket().generation,
+    identity.role,
+  ]);
+}
+
+export function staffAccessMatches(
+  session: MemorySessionState,
+  value: StaffAccess,
+): boolean {
+  const identity = session.identity();
+  const fields = [
+    "instance_id",
+    "tenant_id",
+    "user_id",
+    "session_id",
+    "role",
+    "login_name",
+    "expires_at",
+  ] as const;
+  return (
+    !!identity &&
+    fields.every((field) => identity[field] === value.identity[field])
+  );
+}
+
+export async function readStaffAccess(
+  session: MemorySessionState,
+  signal: AbortSignal,
+): Promise<StaffAccess> {
+  const authority = staffAuthorityKey(session);
+  const ticket = session.ticket();
+  if (!authority) throw new Error("SESSION_REQUIRED");
+  const result = await session.client().GET("/staff/v1/access", { signal });
+  if (
+    signal.aborted ||
+    !session.isCurrent(ticket) ||
+    authority !== staffAuthorityKey(session)
+  )
+    throw new DOMException("AUTHORITY_CHANGED", "AbortError");
+  if (!result.response.ok || !result.data)
+    throw new Error("STAFF_ACCESS_UNAVAILABLE");
+  if (!staffAccessMatches(session, result.data)) {
+    session.clear();
+    throw new DOMException("AUTHORITY_CHANGED", "AbortError");
+  }
+  return result.data;
+}
+
+export function companyQueryKey(
+  session: MemorySessionState,
+  operation: string,
+  parameters: Readonly<Record<string, string | boolean | null>>,
+): string {
+  const authority = staffAuthorityKey(session);
+  if (!authority) throw new Error("SESSION_REQUIRED");
+  return JSON.stringify([
+    authority,
     operation,
     Object.entries(parameters).sort(([a], [b]) => a.localeCompare(b)),
   ]);
@@ -103,24 +155,15 @@ export class CompanyRepository {
     return result.data;
   }
 
-  async purposes(after: string | null, signal: AbortSignal) {
+  async owners(after: string | null, signal: AbortSignal) {
     return this.#unwrap(
-      await this.session.client().GET("/staff/v1/company-purposes", {
+      await this.session.client().GET("/staff/v1/company-owners", {
         signal,
         params: { query: after ? { after } : {} },
       }),
     );
   }
-  async owners(purpose: string, after: string | null, signal: AbortSignal) {
-    return this.#unwrap(
-      await this.session.client().GET("/staff/v1/company-owners", {
-        signal,
-        params: { query: { purpose_id: purpose, ...(after ? { after } : {}) } },
-      }),
-    );
-  }
   async list(
-    purpose: string,
     q: string,
     archived: boolean,
     after: string | null,
@@ -131,7 +174,6 @@ export class CompanyRepository {
         signal,
         params: {
           query: {
-            purpose_id: purpose,
             q,
             include_archived: archived,
             ...(after ? { after } : {}),
@@ -140,11 +182,11 @@ export class CompanyRepository {
       }),
     );
   }
-  async get(purpose: string, id: string, signal: AbortSignal) {
+  async get(id: string, signal: AbortSignal) {
     return this.#unwrap(
       await this.session.client().GET("/staff/v1/companies/{company_id}", {
         signal,
-        params: { path: { company_id: id }, query: { purpose_id: purpose } },
+        params: { path: { company_id: id } },
       }),
     );
   }

@@ -1,0 +1,106 @@
+{
+  "schema": "worker-a-component-regression-projection/v1",
+  "scope": "Actual React components rendered in Chromium using isolated synthetic transport; no real HTTP API/PostgreSQL/native validation",
+  "original_raw_report": {
+    "availability": "LOCAL_CONTEXT_ONLY",
+    "path": ".local/ui-reference-20261101/worker-a/correction-stale-duplicates-20261103/attempt-20261103T115851028Z/raw-playwright.json",
+    "sha256": "5c73c6da4b8d2961f776af554f4bf3bb12c973ffd9a8802e7da9fc88f46dc03d",
+    "bytes": 9901
+  },
+  "transform": "Kept exact test IDs/title/file/line and result status/retry/duration/startTime/error count plus suite stats. Omitted config absolute paths, empty output/error/attachment arrays and runner metadata. Original raw retained privately.",
+  "stats": {
+    "startTime": "2026-11-03T11:58:52.224Z",
+    "duration": 3401.812,
+    "expected": 6,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "errors": [],
+  "results": [
+    {
+      "test_id": "6a0b3e97e9f006fa2544-77e767ca327e58303b0d",
+      "file": "candidate-duplicate-refresh.spec.ts",
+      "line": 48,
+      "title": "duplicate empty refresh removes private suggestions and preserves an unsaved draft",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 541,
+      "start_time": "2026-11-03T11:58:52.862Z",
+      "browser_errors": 0
+    },
+    {
+      "test_id": "6a0b3e97e9f006fa2544-255d1d063f6514e52cb5",
+      "file": "candidate-duplicate-refresh.spec.ts",
+      "line": 48,
+      "title": "duplicate failed refresh removes private suggestions and preserves an unsaved draft",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 431,
+      "start_time": "2026-11-03T11:58:53.532Z",
+      "browser_errors": 0
+    },
+    {
+      "test_id": "6a0b3e97e9f006fa2544-86683b028b4f10b7986c",
+      "file": "candidate-duplicate-refresh.spec.ts",
+      "line": 83,
+      "title": "selected-person withdrawal removes suggestions and closes the private editor",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 403,
+      "start_time": "2026-11-03T11:58:53.978Z",
+      "browser_errors": 0
+    },
+    {
+      "test_id": "6a0b3e97e9f006fa2544-52efa5f19dd867e1958d",
+      "file": "candidate-duplicate-refresh.spec.ts",
+      "line": 107,
+      "title": "late duplicate reply cannot revive a previous selection scope",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 363,
+      "start_time": "2026-11-03T11:58:54.392Z",
+      "browser_errors": 0
+    },
+    {
+      "test_id": "6a0b3e97e9f006fa2544-86591491fac9f2290977",
+      "file": "candidate-duplicate-refresh.spec.ts",
+      "line": 107,
+      "title": "late duplicate reply cannot revive a previous session scope",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 361,
+      "start_time": "2026-11-03T11:58:54.764Z",
+      "browser_errors": 0
+    },
+    {
+      "test_id": "6a0b3e97e9f006fa2544-d730e3512240b1db90db",
+      "file": "candidate-duplicate-refresh.spec.ts",
+      "line": 147,
+      "title": "duplicate authority denial clears private views and the editor",
+      "status": "passed",
+      "retry": 0,
+      "duration_ms": 408,
+      "start_time": "2026-11-03T11:58:55.136Z",
+      "browser_errors": 0
+    }
+  ],
+  "source_files_sha256": {
+    "apps/desktop/src/candidates/workspace.tsx": "5e08041b9c346a794b6a054c136037e457c6a562b6abbcd286bf50f44da22a5d",
+    "tests/ui/candidate-duplicate-refresh.fixture.tsx": "1e6a6a6f8eec160ee6fb7e2c61c98812f3ada0526dd6668fdd84da9629a4b680",
+    "tests/ui/candidate-duplicate-refresh.spec.ts": "5407813281f40b1440b402edc61c65960c422ba13baa754ad7835ed895cf4753"
+  },
+  "run_terminal": {
+    "exit_code": 0,
+    "checked_files_unchanged_during_run": true,
+    "database_started": false,
+    "listening_service_started": false,
+    "original280_manifest_preserved": true
+  },
+  "original_end": {
+    "availability": "LOCAL_CONTEXT_ONLY",
+    "path": ".local/ui-reference-20261101/worker-a/correction-stale-duplicates-20261103/attempt-20261103T115851028Z/end.json",
+    "sha256": "5036da275b7ac773b9959878eda5c9109c095745350a4c9ea0033553cda70d41",
+    "bytes": 819
+  }
+}

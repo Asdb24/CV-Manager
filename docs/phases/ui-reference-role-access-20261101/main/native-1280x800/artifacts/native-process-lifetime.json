@@ -1,0 +1,22 @@
+{
+  "captures": 6,
+  "observations": [
+    {
+      "at": "2026-11-01T14:48:07.578233+00:00",
+      "phase": "bound-before-release",
+      "root": {
+        "created": "134380180875395653",
+        "pid": 18744,
+        "running": true
+      }
+    },
+    {
+      "active": false,
+      "at": "2026-11-01T14:53:01.473370+00:00",
+      "members": [],
+      "phase": "stopped"
+    }
+  ],
+  "seconds": 293.9562704,
+  "synthetic_only": true
+}

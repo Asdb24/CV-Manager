@@ -1,0 +1,7 @@
+{
+  "cluster": ".local/phase03/ui-role-access-20261101/main/postgres",
+  "original_development_database_used": false,
+  "port": 65225,
+  "stopped": true,
+  "synthetic_only": true
+}

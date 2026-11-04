@@ -25,6 +25,8 @@
     "migration:check": "node scripts/tasks.mjs migration:check",
     "infra:check": "node scripts/tasks.mjs infra:check",
     "build": "node scripts/tasks.mjs build",
+    "build:desktop": "node scripts/tasks.mjs build:desktop",
+    "build:web": "node scripts/tasks.mjs build:web",
     "dev:desktop": "node scripts/tasks.mjs dev:desktop",
     "dev:web": "node scripts/tasks.mjs dev:web",
     "verify:ui": "node scripts/tasks.mjs verify:ui",
@@ -33,7 +35,11 @@
     "model:fetch": "node scripts/fetch_model.mjs",
     "model:check": "node scripts/tasks.mjs model:check",
     "licenses:record": "node scripts/tasks.mjs licenses:record",
-    "verify:checkpoint": "node scripts/checkpoint.mjs"
+    "verify:checkpoint": "node scripts/checkpoint.mjs",
+    "ui:reference:desktop": "vite --config scripts/reference-host/vite.config.ts --mode desktop",
+    "ui:reference:web": "vite --config scripts/reference-host/vite.config.ts --mode website",
+    "ui:reference:build:desktop": "vite build --config scripts/reference-host/vite.config.ts --mode desktop",
+    "ui:reference:build:web": "vite build --config scripts/reference-host/vite.config.ts --mode website"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",

@@ -1,0 +1,2465 @@
+{
+  "schema": "ui-evidence-copy/v1",
+  "source_policy": "New owner-path copies, originals immutable; no claim of new execution",
+  "privacy": "Synthetic records only. No private fixtures, authentication secrets, database/backup/model/runtime payloads copied.",
+  "files": [
+    {
+      "path": "comparison/actual/software/login.png",
+      "sha256": "2e9e485dd7767a18593da83d376a5c9d1a70a7e92da2b2cff82bb044c593b2e0",
+      "bytes": 136693,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/login.png",
+      "original_sha256": "2e9e485dd7767a18593da83d376a5c9d1a70a7e92da2b2cff82bb044c593b2e0",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/login.png",
+      "sha256": "2e9e485dd7767a18593da83d376a5c9d1a70a7e92da2b2cff82bb044c593b2e0",
+      "bytes": 136693,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/login.png",
+      "original_sha256": "2e9e485dd7767a18593da83d376a5c9d1a70a7e92da2b2cff82bb044c593b2e0",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/login.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/login.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/overview.png",
+      "sha256": "d4fbb3d9addc0f88f77122628df3fcbcac1c0ecbf9aad23c2278137eb90ed2e4",
+      "bytes": 134266,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/overview.png",
+      "original_sha256": "d4fbb3d9addc0f88f77122628df3fcbcac1c0ecbf9aad23c2278137eb90ed2e4",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/overview.png",
+      "sha256": "d4fbb3d9addc0f88f77122628df3fcbcac1c0ecbf9aad23c2278137eb90ed2e4",
+      "bytes": 134266,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/overview.png",
+      "original_sha256": "d4fbb3d9addc0f88f77122628df3fcbcac1c0ecbf9aad23c2278137eb90ed2e4",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/overview.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/overview.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/candidates.png",
+      "sha256": "62da76712a0c8669d70f7026cca72f90b10841da135634c107800d579982e955",
+      "bytes": 116121,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/candidates.png",
+      "original_sha256": "62da76712a0c8669d70f7026cca72f90b10841da135634c107800d579982e955",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/candidates.png",
+      "sha256": "62da76712a0c8669d70f7026cca72f90b10841da135634c107800d579982e955",
+      "bytes": 116121,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/candidates.png",
+      "original_sha256": "62da76712a0c8669d70f7026cca72f90b10841da135634c107800d579982e955",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/candidates.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/candidates.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/profile.png",
+      "sha256": "ca9387512f93e2fa01e669a2462bff0689b81ad98497fa6e452d293a0bc437f5",
+      "bytes": 110153,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/profile.png",
+      "original_sha256": "ca9387512f93e2fa01e669a2462bff0689b81ad98497fa6e452d293a0bc437f5",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/profile.png",
+      "sha256": "ca9387512f93e2fa01e669a2462bff0689b81ad98497fa6e452d293a0bc437f5",
+      "bytes": 110153,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/profile.png",
+      "original_sha256": "ca9387512f93e2fa01e669a2462bff0689b81ad98497fa6e452d293a0bc437f5",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/profile.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/profile.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/positions.png",
+      "sha256": "36f73d2de625b253e14e91b74120fee1d1f80eed3e6fa98af7aa8dc6eafbcfe7",
+      "bytes": 170837,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/positions.png",
+      "original_sha256": "36f73d2de625b253e14e91b74120fee1d1f80eed3e6fa98af7aa8dc6eafbcfe7",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/positions.png",
+      "sha256": "36f73d2de625b253e14e91b74120fee1d1f80eed3e6fa98af7aa8dc6eafbcfe7",
+      "bytes": 170837,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/positions.png",
+      "original_sha256": "36f73d2de625b253e14e91b74120fee1d1f80eed3e6fa98af7aa8dc6eafbcfe7",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/positions.png",
+      "sha256": "f72173bd53b86c419728eeada8bfec8e8a33736f4a0bc519bb35a9b50e48db10",
+      "bytes": 44700,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/positions.png",
+      "original_sha256": "f72173bd53b86c419728eeada8bfec8e8a33736f4a0bc519bb35a9b50e48db10",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/companies.png",
+      "sha256": "eeb06f4c43e3d5070a854c5a7b18e0975be1fdc705c611e2ae1b2333465925fc",
+      "bytes": 81500,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/companies.png",
+      "original_sha256": "eeb06f4c43e3d5070a854c5a7b18e0975be1fdc705c611e2ae1b2333465925fc",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/companies.png",
+      "sha256": "eeb06f4c43e3d5070a854c5a7b18e0975be1fdc705c611e2ae1b2333465925fc",
+      "bytes": 81500,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/companies.png",
+      "original_sha256": "eeb06f4c43e3d5070a854c5a7b18e0975be1fdc705c611e2ae1b2333465925fc",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/companies.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/companies.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/review.png",
+      "sha256": "dc90a67228ce445d3e03841ec2f27c1648136043e47b83c30ae7679c5b1d224a",
+      "bytes": 166294,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/review.png",
+      "original_sha256": "dc90a67228ce445d3e03841ec2f27c1648136043e47b83c30ae7679c5b1d224a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/review.png",
+      "sha256": "dc90a67228ce445d3e03841ec2f27c1648136043e47b83c30ae7679c5b1d224a",
+      "bytes": 166294,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/review.png",
+      "original_sha256": "dc90a67228ce445d3e03841ec2f27c1648136043e47b83c30ae7679c5b1d224a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/review.png",
+      "sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "bytes": 42411,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/review.png",
+      "original_sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/compare.png",
+      "sha256": "e1aa1e59b2c92fe6d30c91c040090b8ad250c4fdb7fe32cd3c4b2dd6b7500a15",
+      "bytes": 137784,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/compare.png",
+      "original_sha256": "e1aa1e59b2c92fe6d30c91c040090b8ad250c4fdb7fe32cd3c4b2dd6b7500a15",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/compare.png",
+      "sha256": "e1aa1e59b2c92fe6d30c91c040090b8ad250c4fdb7fe32cd3c4b2dd6b7500a15",
+      "bytes": 137784,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/compare.png",
+      "original_sha256": "e1aa1e59b2c92fe6d30c91c040090b8ad250c4fdb7fe32cd3c4b2dd6b7500a15",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/compare.png",
+      "sha256": "5518b4961a1db6d671fd792753a9b1029d378e8367abacccf72896905b593a21",
+      "bytes": 46246,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/compare.png",
+      "original_sha256": "5518b4961a1db6d671fd792753a9b1029d378e8367abacccf72896905b593a21",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/reports.png",
+      "sha256": "2b206052c6db50d0d8ae506f7295bfb8e1943dd6fb5949739a9c6513e64f25e3",
+      "bytes": 131267,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/reports.png",
+      "original_sha256": "2b206052c6db50d0d8ae506f7295bfb8e1943dd6fb5949739a9c6513e64f25e3",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/reports.png",
+      "sha256": "2b206052c6db50d0d8ae506f7295bfb8e1943dd6fb5949739a9c6513e64f25e3",
+      "bytes": 131267,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/reports.png",
+      "original_sha256": "2b206052c6db50d0d8ae506f7295bfb8e1943dd6fb5949739a9c6513e64f25e3",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/reports.png",
+      "sha256": "78cacfb9249ef69e24f84713b4dc69c9f0e3bad006144f96d012e5665dbf1bcb",
+      "bytes": 35282,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/reports.png",
+      "original_sha256": "78cacfb9249ef69e24f84713b4dc69c9f0e3bad006144f96d012e5665dbf1bcb",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/settings.png",
+      "sha256": "ab075b6cedc9ca132323e07c4845ccc7267b9a2ff97724732667925d16d92acd",
+      "bytes": 75935,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/settings.png",
+      "original_sha256": "ab075b6cedc9ca132323e07c4845ccc7267b9a2ff97724732667925d16d92acd",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/settings.png",
+      "sha256": "ab075b6cedc9ca132323e07c4845ccc7267b9a2ff97724732667925d16d92acd",
+      "bytes": 75935,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/settings.png",
+      "original_sha256": "ab075b6cedc9ca132323e07c4845ccc7267b9a2ff97724732667925d16d92acd",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/settings.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/settings.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/login-local.png",
+      "sha256": "66928021921230886da55c1845cd6fe01d0b4fcd48e4a08ede3def90b94bebac",
+      "bytes": 136456,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/login-local.png",
+      "original_sha256": "66928021921230886da55c1845cd6fe01d0b4fcd48e4a08ede3def90b94bebac",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/login-local.png",
+      "sha256": "66928021921230886da55c1845cd6fe01d0b4fcd48e4a08ede3def90b94bebac",
+      "bytes": 136456,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/login-local.png",
+      "original_sha256": "66928021921230886da55c1845cd6fe01d0b4fcd48e4a08ede3def90b94bebac",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/login-local.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/login-local.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/login-visible-password.png",
+      "sha256": "06ea987b6031248dd538ecf5eb2a55379b686273d9d557941a19aa6f70aede4a",
+      "bytes": 137681,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/login-visible-password.png",
+      "original_sha256": "06ea987b6031248dd538ecf5eb2a55379b686273d9d557941a19aa6f70aede4a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/login-visible-password.png",
+      "sha256": "06ea987b6031248dd538ecf5eb2a55379b686273d9d557941a19aa6f70aede4a",
+      "bytes": 137681,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/login-visible-password.png",
+      "original_sha256": "06ea987b6031248dd538ecf5eb2a55379b686273d9d557941a19aa6f70aede4a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/login-visible-password.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/login-visible-password.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/candidates-empty.png",
+      "sha256": "ee1ca91d27a6bd1e0f16640dc893cfd6cb287664882abcc02a342e89763ca142",
+      "bytes": 67115,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/candidates-empty.png",
+      "original_sha256": "ee1ca91d27a6bd1e0f16640dc893cfd6cb287664882abcc02a342e89763ca142",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/candidates-empty.png",
+      "sha256": "ee1ca91d27a6bd1e0f16640dc893cfd6cb287664882abcc02a342e89763ca142",
+      "bytes": 67115,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/candidates-empty.png",
+      "original_sha256": "ee1ca91d27a6bd1e0f16640dc893cfd6cb287664882abcc02a342e89763ca142",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/candidates-empty.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/candidates-empty.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/review-questions.png",
+      "sha256": "afb6218269827132ae8ac850e3c3636648fd500a549ae0db573cfabf0e91d6af",
+      "bytes": 144120,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/review-questions.png",
+      "original_sha256": "afb6218269827132ae8ac850e3c3636648fd500a549ae0db573cfabf0e91d6af",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/review-questions.png",
+      "sha256": "afb6218269827132ae8ac850e3c3636648fd500a549ae0db573cfabf0e91d6af",
+      "bytes": 144120,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/review-questions.png",
+      "original_sha256": "afb6218269827132ae8ac850e3c3636648fd500a549ae0db573cfabf0e91d6af",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/review-questions.png",
+      "sha256": "c8767afafb98898bd787dc4c1eec558693fe9a81ef04dcc504fb22f68b5ceb6e",
+      "bytes": 41132,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/review-questions.png",
+      "original_sha256": "c8767afafb98898bd787dc4c1eec558693fe9a81ef04dcc504fb22f68b5ceb6e",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/review-history.png",
+      "sha256": "25d81f61d86363066c46f1321df4b987a254d775ec1b049f0fd59e8688be6155",
+      "bytes": 137782,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/review-history.png",
+      "original_sha256": "25d81f61d86363066c46f1321df4b987a254d775ec1b049f0fd59e8688be6155",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/review-history.png",
+      "sha256": "25d81f61d86363066c46f1321df4b987a254d775ec1b049f0fd59e8688be6155",
+      "bytes": 137782,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/review-history.png",
+      "original_sha256": "25d81f61d86363066c46f1321df4b987a254d775ec1b049f0fd59e8688be6155",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/review-history.png",
+      "sha256": "c8767afafb98898bd787dc4c1eec558693fe9a81ef04dcc504fb22f68b5ceb6e",
+      "bytes": 41132,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/review-history.png",
+      "original_sha256": "c8767afafb98898bd787dc4c1eec558693fe9a81ef04dcc504fb22f68b5ceb6e",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/review-typescript.png",
+      "sha256": "67f1fd04c643cc24641e00a437b0a739090d18a0b1134f7caac1c169abd26bcb",
+      "bytes": 166859,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/review-typescript.png",
+      "original_sha256": "67f1fd04c643cc24641e00a437b0a739090d18a0b1134f7caac1c169abd26bcb",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/review-typescript.png",
+      "sha256": "67f1fd04c643cc24641e00a437b0a739090d18a0b1134f7caac1c169abd26bcb",
+      "bytes": 166859,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/review-typescript.png",
+      "original_sha256": "67f1fd04c643cc24641e00a437b0a739090d18a0b1134f7caac1c169abd26bcb",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/review-typescript.png",
+      "sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "bytes": 42411,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/review-typescript.png",
+      "original_sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/dialog-edit.png",
+      "sha256": "161710431156e23e2ee47095162e3d5cc6d5cbef33cdc505d35208a3b4df80d5",
+      "bytes": 268072,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/dialog-edit.png",
+      "original_sha256": "161710431156e23e2ee47095162e3d5cc6d5cbef33cdc505d35208a3b4df80d5",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/dialog-edit.png",
+      "sha256": "161710431156e23e2ee47095162e3d5cc6d5cbef33cdc505d35208a3b4df80d5",
+      "bytes": 268072,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/dialog-edit.png",
+      "original_sha256": "161710431156e23e2ee47095162e3d5cc6d5cbef33cdc505d35208a3b4df80d5",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/dialog-edit.png",
+      "sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "bytes": 42411,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/dialog-edit.png",
+      "original_sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/dialog-revision.png",
+      "sha256": "d60d13fec620b327ef463fe8ddfff38b12b3f0b31a21ffe0cb9a0047ead35ece",
+      "bytes": 246587,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/dialog-revision.png",
+      "original_sha256": "d60d13fec620b327ef463fe8ddfff38b12b3f0b31a21ffe0cb9a0047ead35ece",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/dialog-revision.png",
+      "sha256": "d60d13fec620b327ef463fe8ddfff38b12b3f0b31a21ffe0cb9a0047ead35ece",
+      "bytes": 246587,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/dialog-revision.png",
+      "original_sha256": "d60d13fec620b327ef463fe8ddfff38b12b3f0b31a21ffe0cb9a0047ead35ece",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/dialog-revision.png",
+      "sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "bytes": 42411,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/dialog-revision.png",
+      "original_sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/review-approved.png",
+      "sha256": "2343606424b2d457495b3fa69177cfe80e6a0d6f63129021be19d93ad5b311a7",
+      "bytes": 168729,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/review-approved.png",
+      "original_sha256": "2343606424b2d457495b3fa69177cfe80e6a0d6f63129021be19d93ad5b311a7",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/review-approved.png",
+      "sha256": "91bb13f01310d29427c517f47f2cd2abbc0f0b4d1682dd73551cf91f08aa72d2",
+      "bytes": 169224,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/review-approved.png",
+      "original_sha256": "91bb13f01310d29427c517f47f2cd2abbc0f0b4d1682dd73551cf91f08aa72d2",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/review-approved.png",
+      "sha256": "afac5c6789eb3458651dfb81905b9b7ebcdcb6b8115d74892f397988f90e3b1c",
+      "bytes": 42437,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/review-approved.png",
+      "original_sha256": "afac5c6789eb3458651dfb81905b9b7ebcdcb6b8115d74892f397988f90e3b1c",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/review-incomplete.png",
+      "sha256": "9d9ae3c2577d0a6d64091805f54a3ded3a713fa282a1c11402de63f85eeeb889",
+      "bytes": 168598,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/review-incomplete.png",
+      "original_sha256": "9d9ae3c2577d0a6d64091805f54a3ded3a713fa282a1c11402de63f85eeeb889",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/review-incomplete.png",
+      "sha256": "32da08d868487102400f46b17ab84c2b41b23879e3c08a4b8089aa8e9a107545",
+      "bytes": 169095,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/review-incomplete.png",
+      "original_sha256": "32da08d868487102400f46b17ab84c2b41b23879e3c08a4b8089aa8e9a107545",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/review-incomplete.png",
+      "sha256": "afac5c6789eb3458651dfb81905b9b7ebcdcb6b8115d74892f397988f90e3b1c",
+      "bytes": 42437,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/review-incomplete.png",
+      "original_sha256": "afac5c6789eb3458651dfb81905b9b7ebcdcb6b8115d74892f397988f90e3b1c",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/review-keyboard-focus.png",
+      "sha256": "5715e29ff1f0bc3c1765bab87f4f02c0d9373dc09c43a9b60ddb2c7eedc040da",
+      "bytes": 145237,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/review-keyboard-focus.png",
+      "original_sha256": "5715e29ff1f0bc3c1765bab87f4f02c0d9373dc09c43a9b60ddb2c7eedc040da",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/review-keyboard-focus.png",
+      "sha256": "19e0c69b37698c547da97a24b73d9afca0f8edc029445e4e47b1efd55213e672",
+      "bytes": 145099,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/review-keyboard-focus.png",
+      "original_sha256": "19e0c69b37698c547da97a24b73d9afca0f8edc029445e4e47b1efd55213e672",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/review-keyboard-focus.png",
+      "sha256": "63cb3f2a6f9b531e90e7aa37ddfed7d18102c9f04c821bb33a19aa3baac99dee",
+      "bytes": 41169,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/review-keyboard-focus.png",
+      "original_sha256": "63cb3f2a6f9b531e90e7aa37ddfed7d18102c9f04c821bb33a19aa3baac99dee",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/settings-admin.png",
+      "sha256": "f14d4316381bc021f4a6b0b65cf4fed97be44f64c5bbf9df71dd9b4ae1ff15e2",
+      "bytes": 78720,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/settings-admin.png",
+      "original_sha256": "f14d4316381bc021f4a6b0b65cf4fed97be44f64c5bbf9df71dd9b4ae1ff15e2",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/settings-admin.png",
+      "sha256": "f14d4316381bc021f4a6b0b65cf4fed97be44f64c5bbf9df71dd9b4ae1ff15e2",
+      "bytes": 78720,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/settings-admin.png",
+      "original_sha256": "f14d4316381bc021f4a6b0b65cf4fed97be44f64c5bbf9df71dd9b4ae1ff15e2",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/settings-admin.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/settings-admin.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/dialog-assign.png",
+      "sha256": "dba81fc14b29d504316bba50182ab69da47f9c86ffb7bf3e368fec1d89e79333",
+      "bytes": 202559,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/dialog-assign.png",
+      "original_sha256": "dba81fc14b29d504316bba50182ab69da47f9c86ffb7bf3e368fec1d89e79333",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/dialog-assign.png",
+      "sha256": "dba81fc14b29d504316bba50182ab69da47f9c86ffb7bf3e368fec1d89e79333",
+      "bytes": 202559,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/dialog-assign.png",
+      "original_sha256": "dba81fc14b29d504316bba50182ab69da47f9c86ffb7bf3e368fec1d89e79333",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/dialog-assign.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/dialog-assign.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/review-offline-expired.png",
+      "sha256": "393b45cc85e835765b4a755b053f95b6952e8501824a873ad9b97ccb139286e4",
+      "bytes": 85686,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/review-offline-expired.png",
+      "original_sha256": "393b45cc85e835765b4a755b053f95b6952e8501824a873ad9b97ccb139286e4",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/review-offline-expired.png",
+      "sha256": "393b45cc85e835765b4a755b053f95b6952e8501824a873ad9b97ccb139286e4",
+      "bytes": 85686,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/review-offline-expired.png",
+      "original_sha256": "393b45cc85e835765b4a755b053f95b6952e8501824a873ad9b97ccb139286e4",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/review-offline-expired.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/review-offline-expired.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/review-offline-valid.png",
+      "sha256": "89a062ddd0bc2a28f4db62449763f9139109ece9cef3c3e8c073d51f3d8e0129",
+      "bytes": 167633,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/review-offline-valid.png",
+      "original_sha256": "89a062ddd0bc2a28f4db62449763f9139109ece9cef3c3e8c073d51f3d8e0129",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/review-offline-valid.png",
+      "sha256": "89a062ddd0bc2a28f4db62449763f9139109ece9cef3c3e8c073d51f3d8e0129",
+      "bytes": 167633,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/review-offline-valid.png",
+      "original_sha256": "89a062ddd0bc2a28f4db62449763f9139109ece9cef3c3e8c073d51f3d8e0129",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/review-offline-valid.png",
+      "sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "bytes": 42411,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/review-offline-valid.png",
+      "original_sha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/positions-criteria.png",
+      "sha256": "03638f6794790e508fc96274135aee6542347b88bdf50adba40a2a3dbe43b938",
+      "bytes": 166863,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/positions-criteria.png",
+      "original_sha256": "03638f6794790e508fc96274135aee6542347b88bdf50adba40a2a3dbe43b938",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/positions-criteria.png",
+      "sha256": "03638f6794790e508fc96274135aee6542347b88bdf50adba40a2a3dbe43b938",
+      "bytes": 166863,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/positions-criteria.png",
+      "original_sha256": "03638f6794790e508fc96274135aee6542347b88bdf50adba40a2a3dbe43b938",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/positions-criteria.png",
+      "sha256": "6b4dc3e85a926c6ea7bd54bf526dbc8a224c8a82d8589bc5e1cfbd218eb868f9",
+      "bytes": 43685,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/positions-criteria.png",
+      "original_sha256": "6b4dc3e85a926c6ea7bd54bf526dbc8a224c8a82d8589bc5e1cfbd218eb868f9",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/positions-applicants.png",
+      "sha256": "3a9d4be6666abaaefe342094c48d311a8fca6b5e4eb61cc381844ef56464a1a7",
+      "bytes": 161680,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/positions-applicants.png",
+      "original_sha256": "3a9d4be6666abaaefe342094c48d311a8fca6b5e4eb61cc381844ef56464a1a7",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/positions-applicants.png",
+      "sha256": "3a9d4be6666abaaefe342094c48d311a8fca6b5e4eb61cc381844ef56464a1a7",
+      "bytes": 161680,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/positions-applicants.png",
+      "original_sha256": "3a9d4be6666abaaefe342094c48d311a8fca6b5e4eb61cc381844ef56464a1a7",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/positions-applicants.png",
+      "sha256": "ee3a64aa514afc43175a8bf51e8ec180c33cb3038976c5a9a07884d9e6e6a3e9",
+      "bytes": 43843,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/positions-applicants.png",
+      "original_sha256": "ee3a64aa514afc43175a8bf51e8ec180c33cb3038976c5a9a07884d9e6e6a3e9",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/positions-backend.png",
+      "sha256": "c3a8cd9e31626727821186e974f5c08e240e80c5fc17fb9fc134a34e12ec0ce1",
+      "bytes": 169129,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/positions-backend.png",
+      "original_sha256": "c3a8cd9e31626727821186e974f5c08e240e80c5fc17fb9fc134a34e12ec0ce1",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/positions-backend.png",
+      "sha256": "c3a8cd9e31626727821186e974f5c08e240e80c5fc17fb9fc134a34e12ec0ce1",
+      "bytes": 169129,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/positions-backend.png",
+      "original_sha256": "c3a8cd9e31626727821186e974f5c08e240e80c5fc17fb9fc134a34e12ec0ce1",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/positions-backend.png",
+      "sha256": "f72173bd53b86c419728eeada8bfec8e8a33736f4a0bc519bb35a9b50e48db10",
+      "bytes": 44700,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/positions-backend.png",
+      "original_sha256": "f72173bd53b86c419728eeada8bfec8e8a33736f4a0bc519bb35a9b50e48db10",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/positions-backend-criteria.png",
+      "sha256": "03a164b2712faff6f4c7798c0257ba7bc30f8192498e91090a9adf23a479c675",
+      "bytes": 167083,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/positions-backend-criteria.png",
+      "original_sha256": "03a164b2712faff6f4c7798c0257ba7bc30f8192498e91090a9adf23a479c675",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/positions-backend-criteria.png",
+      "sha256": "03a164b2712faff6f4c7798c0257ba7bc30f8192498e91090a9adf23a479c675",
+      "bytes": 167083,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/positions-backend-criteria.png",
+      "original_sha256": "03a164b2712faff6f4c7798c0257ba7bc30f8192498e91090a9adf23a479c675",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/positions-backend-criteria.png",
+      "sha256": "fd39dc8d45b2d2625a39d4250c7625bf40793046f4ceae967cfdda56c2424c98",
+      "bytes": 40790,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/positions-backend-criteria.png",
+      "original_sha256": "fd39dc8d45b2d2625a39d4250c7625bf40793046f4ceae967cfdda56c2424c98",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/positions-backend-applicants.png",
+      "sha256": "f885c3efccd388406d41a46d9c2683791c5b6a9e27608a39bfad80fe4d4f81e2",
+      "bytes": 145063,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/positions-backend-applicants.png",
+      "original_sha256": "f885c3efccd388406d41a46d9c2683791c5b6a9e27608a39bfad80fe4d4f81e2",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/positions-backend-applicants.png",
+      "sha256": "f885c3efccd388406d41a46d9c2683791c5b6a9e27608a39bfad80fe4d4f81e2",
+      "bytes": 145063,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/positions-backend-applicants.png",
+      "original_sha256": "f885c3efccd388406d41a46d9c2683791c5b6a9e27608a39bfad80fe4d4f81e2",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/positions-backend-applicants.png",
+      "sha256": "29e37f5ef8b1be6fb0bd90c09040a2ae17dcd9b9efa542578f9d745992acc2d1",
+      "bytes": 36557,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/positions-backend-applicants.png",
+      "original_sha256": "29e37f5ef8b1be6fb0bd90c09040a2ae17dcd9b9efa542578f9d745992acc2d1",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/positions-qa.png",
+      "sha256": "e8c237d9a59502aa61b635572d43b01244a2ad1f437017561051e728de59b8d8",
+      "bytes": 167824,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/positions-qa.png",
+      "original_sha256": "e8c237d9a59502aa61b635572d43b01244a2ad1f437017561051e728de59b8d8",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/positions-qa.png",
+      "sha256": "e8c237d9a59502aa61b635572d43b01244a2ad1f437017561051e728de59b8d8",
+      "bytes": 167824,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/positions-qa.png",
+      "original_sha256": "e8c237d9a59502aa61b635572d43b01244a2ad1f437017561051e728de59b8d8",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/positions-qa.png",
+      "sha256": "f72173bd53b86c419728eeada8bfec8e8a33736f4a0bc519bb35a9b50e48db10",
+      "bytes": 44700,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/positions-qa.png",
+      "original_sha256": "f72173bd53b86c419728eeada8bfec8e8a33736f4a0bc519bb35a9b50e48db10",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/positions-empty.png",
+      "sha256": "57727b57861ebce68c6279ab7bcc096e9d4a28a5e10d6637782e5d920bc9266e",
+      "bytes": 71796,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/positions-empty.png",
+      "original_sha256": "57727b57861ebce68c6279ab7bcc096e9d4a28a5e10d6637782e5d920bc9266e",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/positions-empty.png",
+      "sha256": "57727b57861ebce68c6279ab7bcc096e9d4a28a5e10d6637782e5d920bc9266e",
+      "bytes": 71796,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/positions-empty.png",
+      "original_sha256": "57727b57861ebce68c6279ab7bcc096e9d4a28a5e10d6637782e5d920bc9266e",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/positions-empty.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/positions-empty.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/compare-three.png",
+      "sha256": "864c637dbf91cb94c3ead59e4e7c59eb558a7b92616501182509fcd213ebfcf6",
+      "bytes": 141206,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/compare-three.png",
+      "original_sha256": "864c637dbf91cb94c3ead59e4e7c59eb558a7b92616501182509fcd213ebfcf6",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/compare-three.png",
+      "sha256": "864c637dbf91cb94c3ead59e4e7c59eb558a7b92616501182509fcd213ebfcf6",
+      "bytes": 141206,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/compare-three.png",
+      "original_sha256": "864c637dbf91cb94c3ead59e4e7c59eb558a7b92616501182509fcd213ebfcf6",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/compare-three.png",
+      "sha256": "5518b4961a1db6d671fd792753a9b1029d378e8367abacccf72896905b593a21",
+      "bytes": 46246,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/compare-three.png",
+      "original_sha256": "5518b4961a1db6d671fd792753a9b1029d378e8367abacccf72896905b593a21",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/compare-differences.png",
+      "sha256": "b0e5c9ccc56a104b819e9fb05b98fdb990b0263dba47fea71404812fc1f81b80",
+      "bytes": 129613,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/compare-differences.png",
+      "original_sha256": "b0e5c9ccc56a104b819e9fb05b98fdb990b0263dba47fea71404812fc1f81b80",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/compare-differences.png",
+      "sha256": "b0e5c9ccc56a104b819e9fb05b98fdb990b0263dba47fea71404812fc1f81b80",
+      "bytes": 129613,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/compare-differences.png",
+      "original_sha256": "b0e5c9ccc56a104b819e9fb05b98fdb990b0263dba47fea71404812fc1f81b80",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/compare-differences.png",
+      "sha256": "acf0f24532388c37fcc4fcfe61ae713ee1b4a7c99a33ae3c24f6ca30137aabbf",
+      "bytes": 40601,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/compare-differences.png",
+      "original_sha256": "acf0f24532388c37fcc4fcfe61ae713ee1b4a7c99a33ae3c24f6ca30137aabbf",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/compare-one.png",
+      "sha256": "5aefc5a15220b8bf6388a5f5695f746d478678075ec759ad1e90a0c0c381ac40",
+      "bytes": 137061,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/compare-one.png",
+      "original_sha256": "5aefc5a15220b8bf6388a5f5695f746d478678075ec759ad1e90a0c0c381ac40",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/compare-one.png",
+      "sha256": "5aefc5a15220b8bf6388a5f5695f746d478678075ec759ad1e90a0c0c381ac40",
+      "bytes": 137061,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/compare-one.png",
+      "original_sha256": "5aefc5a15220b8bf6388a5f5695f746d478678075ec759ad1e90a0c0c381ac40",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/compare-one.png",
+      "sha256": "ee32794a660ef34a30816a4a30a2a85ae96447acbfca5e1317315f611119a5e6",
+      "bytes": 48725,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/compare-one.png",
+      "original_sha256": "ee32794a660ef34a30816a4a30a2a85ae96447acbfca5e1317315f611119a5e6",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software/compare-empty.png",
+      "sha256": "3483dbeee269b24e688c5d4ca6348dd03653257e54240cf8c65f28ef83a155f7",
+      "bytes": 85612,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software/compare-empty.png",
+      "original_sha256": "3483dbeee269b24e688c5d4ca6348dd03653257e54240cf8c65f28ef83a155f7",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software/compare-empty.png",
+      "sha256": "3483dbeee269b24e688c5d4ca6348dd03653257e54240cf8c65f28ef83a155f7",
+      "bytes": 85612,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software/compare-empty.png",
+      "original_sha256": "3483dbeee269b24e688c5d4ca6348dd03653257e54240cf8c65f28ef83a155f7",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software/compare-empty.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software/compare-empty.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/jobs.png",
+      "sha256": "a4e618385cff5c32f0ef6bc67911abffa72deedfb520422047e29d832642df87",
+      "bytes": 239600,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/jobs.png",
+      "original_sha256": "a4e618385cff5c32f0ef6bc67911abffa72deedfb520422047e29d832642df87",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/jobs.png",
+      "sha256": "a4e618385cff5c32f0ef6bc67911abffa72deedfb520422047e29d832642df87",
+      "bytes": 239600,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/jobs.png",
+      "original_sha256": "a4e618385cff5c32f0ef6bc67911abffa72deedfb520422047e29d832642df87",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/jobs.png",
+      "sha256": "640c56e5ab318827adebc04d95b5eaa78a487981cd1984d8f2d6a1a518ab1e16",
+      "bytes": 52058,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/jobs.png",
+      "original_sha256": "640c56e5ab318827adebc04d95b5eaa78a487981cd1984d8f2d6a1a518ab1e16",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/apply.png",
+      "sha256": "cc92b6e4c8f2c36443fa0ed43857239327f650066315bd232817969402df2eb3",
+      "bytes": 110912,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/apply.png",
+      "original_sha256": "cc92b6e4c8f2c36443fa0ed43857239327f650066315bd232817969402df2eb3",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/apply.png",
+      "sha256": "cc92b6e4c8f2c36443fa0ed43857239327f650066315bd232817969402df2eb3",
+      "bytes": 110912,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/apply.png",
+      "original_sha256": "cc92b6e4c8f2c36443fa0ed43857239327f650066315bd232817969402df2eb3",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/apply.png",
+      "sha256": "9258084e6f3fc2a255e0a8c709b5350c6fc3d3798e4013ee9001a77a811ee4ed",
+      "bytes": 38913,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/apply.png",
+      "original_sha256": "9258084e6f3fc2a255e0a8c709b5350c6fc3d3798e4013ee9001a77a811ee4ed",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/receipt.png",
+      "sha256": "ef3fa3aafc07cc6a3a39806ecc116fd0b8ba4886b063b218570f572d6e82306d",
+      "bytes": 59914,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/receipt.png",
+      "original_sha256": "ef3fa3aafc07cc6a3a39806ecc116fd0b8ba4886b063b218570f572d6e82306d",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/receipt.png",
+      "sha256": "ef3fa3aafc07cc6a3a39806ecc116fd0b8ba4886b063b218570f572d6e82306d",
+      "bytes": 59914,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/receipt.png",
+      "original_sha256": "ef3fa3aafc07cc6a3a39806ecc116fd0b8ba4886b063b218570f572d6e82306d",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/receipt.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/receipt.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/tracking.png",
+      "sha256": "09d644cedf6c999e86a13fd964a185095a59156dc9faf32530b14ddc0ac39bee",
+      "bytes": 64043,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/tracking.png",
+      "original_sha256": "09d644cedf6c999e86a13fd964a185095a59156dc9faf32530b14ddc0ac39bee",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/tracking.png",
+      "sha256": "09d644cedf6c999e86a13fd964a185095a59156dc9faf32530b14ddc0ac39bee",
+      "bytes": 64043,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/tracking.png",
+      "original_sha256": "09d644cedf6c999e86a13fd964a185095a59156dc9faf32530b14ddc0ac39bee",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/tracking.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/tracking.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/jobs-backend.png",
+      "sha256": "e09a53959d8907877b85f50ae05c65f303f6339242e61f13ffb54157fe248e30",
+      "bytes": 239486,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/jobs-backend.png",
+      "original_sha256": "e09a53959d8907877b85f50ae05c65f303f6339242e61f13ffb54157fe248e30",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/jobs-backend.png",
+      "sha256": "e09a53959d8907877b85f50ae05c65f303f6339242e61f13ffb54157fe248e30",
+      "bytes": 239486,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/jobs-backend.png",
+      "original_sha256": "e09a53959d8907877b85f50ae05c65f303f6339242e61f13ffb54157fe248e30",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/jobs-backend.png",
+      "sha256": "640c56e5ab318827adebc04d95b5eaa78a487981cd1984d8f2d6a1a518ab1e16",
+      "bytes": 52058,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/jobs-backend.png",
+      "original_sha256": "640c56e5ab318827adebc04d95b5eaa78a487981cd1984d8f2d6a1a518ab1e16",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/jobs-qa.png",
+      "sha256": "515b64f7fdc21a90c15fd75f85b6d3d06abf4f181087021fd50cce34be0d2893",
+      "bytes": 240654,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/jobs-qa.png",
+      "original_sha256": "515b64f7fdc21a90c15fd75f85b6d3d06abf4f181087021fd50cce34be0d2893",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/jobs-qa.png",
+      "sha256": "515b64f7fdc21a90c15fd75f85b6d3d06abf4f181087021fd50cce34be0d2893",
+      "bytes": 240654,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/jobs-qa.png",
+      "original_sha256": "515b64f7fdc21a90c15fd75f85b6d3d06abf4f181087021fd50cce34be0d2893",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/jobs-qa.png",
+      "sha256": "640c56e5ab318827adebc04d95b5eaa78a487981cd1984d8f2d6a1a518ab1e16",
+      "bytes": 52058,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/jobs-qa.png",
+      "original_sha256": "640c56e5ab318827adebc04d95b5eaa78a487981cd1984d8f2d6a1a518ab1e16",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/apply-general.png",
+      "sha256": "f8f7955713d2e6d9d4a940797d94c624c1ca3af33b21328e7ea5a2e1bdd23f4a",
+      "bytes": 107307,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/apply-general.png",
+      "original_sha256": "f8f7955713d2e6d9d4a940797d94c624c1ca3af33b21328e7ea5a2e1bdd23f4a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/apply-general.png",
+      "sha256": "f8f7955713d2e6d9d4a940797d94c624c1ca3af33b21328e7ea5a2e1bdd23f4a",
+      "bytes": 107307,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/apply-general.png",
+      "original_sha256": "f8f7955713d2e6d9d4a940797d94c624c1ca3af33b21328e7ea5a2e1bdd23f4a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/apply-general.png",
+      "sha256": "9258084e6f3fc2a255e0a8c709b5350c6fc3d3798e4013ee9001a77a811ee4ed",
+      "bytes": 38913,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/apply-general.png",
+      "original_sha256": "9258084e6f3fc2a255e0a8c709b5350c6fc3d3798e4013ee9001a77a811ee4ed",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/jobs-empty.png",
+      "sha256": "1a61b7a3f8356744f5c9e8fbcb853a58b6cb43198491971dcb6693e7a23ce4e4",
+      "bytes": 220429,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/jobs-empty.png",
+      "original_sha256": "1a61b7a3f8356744f5c9e8fbcb853a58b6cb43198491971dcb6693e7a23ce4e4",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/jobs-empty.png",
+      "sha256": "1a61b7a3f8356744f5c9e8fbcb853a58b6cb43198491971dcb6693e7a23ce4e4",
+      "bytes": 220429,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/jobs-empty.png",
+      "original_sha256": "1a61b7a3f8356744f5c9e8fbcb853a58b6cb43198491971dcb6693e7a23ce4e4",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/jobs-empty.png",
+      "sha256": "07d4f62a705bd4970e3bf993d3519601ee6c9b72fb814341a5833c907cc3b403",
+      "bytes": 48601,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/jobs-empty.png",
+      "original_sha256": "07d4f62a705bd4970e3bf993d3519601ee6c9b72fb814341a5833c907cc3b403",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/tracking-error.png",
+      "sha256": "eca87a106dadc631bf1b01e9e6a53eeced703b240ec3092fa468621169d073b1",
+      "bytes": 63786,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/tracking-error.png",
+      "original_sha256": "eca87a106dadc631bf1b01e9e6a53eeced703b240ec3092fa468621169d073b1",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/tracking-error.png",
+      "sha256": "eca87a106dadc631bf1b01e9e6a53eeced703b240ec3092fa468621169d073b1",
+      "bytes": 63786,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/tracking-error.png",
+      "original_sha256": "eca87a106dadc631bf1b01e9e6a53eeced703b240ec3092fa468621169d073b1",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/tracking-error.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/tracking-error.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/tracking-result.png",
+      "sha256": "71e23e75eae3db0b6dc2a343069e0b3c09049f9ee59e1b36b2d8ef7a42f8786a",
+      "bytes": 72342,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/tracking-result.png",
+      "original_sha256": "71e23e75eae3db0b6dc2a343069e0b3c09049f9ee59e1b36b2d8ef7a42f8786a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/tracking-result.png",
+      "sha256": "b4e33b649aee63952c135fca14669abdf22491b1536e507018dd86a21fc8f7e3",
+      "bytes": 72345,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/tracking-result.png",
+      "original_sha256": "b4e33b649aee63952c135fca14669abdf22491b1536e507018dd86a21fc8f7e3",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/tracking-result.png",
+      "sha256": "eaff9a47c58a13a7345be0f4488bf43f189106af5b43f0b3ca76d05b3839a3d9",
+      "bytes": 31934,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/tracking-result.png",
+      "original_sha256": "eaff9a47c58a13a7345be0f4488bf43f189106af5b43f0b3ca76d05b3839a3d9",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/apply-filled.png",
+      "sha256": "3315ce92fa0edaa724377a05ffec1159f6357a6cce3a0bcf003af751e138b7d4",
+      "bytes": 110562,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/apply-filled.png",
+      "original_sha256": "3315ce92fa0edaa724377a05ffec1159f6357a6cce3a0bcf003af751e138b7d4",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/apply-filled.png",
+      "sha256": "3315ce92fa0edaa724377a05ffec1159f6357a6cce3a0bcf003af751e138b7d4",
+      "bytes": 110562,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/apply-filled.png",
+      "original_sha256": "3315ce92fa0edaa724377a05ffec1159f6357a6cce3a0bcf003af751e138b7d4",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/apply-filled.png",
+      "sha256": "9258084e6f3fc2a255e0a8c709b5350c6fc3d3798e4013ee9001a77a811ee4ed",
+      "bytes": 38913,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/apply-filled.png",
+      "original_sha256": "9258084e6f3fc2a255e0a8c709b5350c6fc3d3798e4013ee9001a77a811ee4ed",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website/receipt-after-application.png",
+      "sha256": "5404555ce65c02b341e8ae7c27f403d37fd11c10fe3d5ba9408e69cfa826fe74",
+      "bytes": 60918,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website/receipt-after-application.png",
+      "original_sha256": "5404555ce65c02b341e8ae7c27f403d37fd11c10fe3d5ba9408e69cfa826fe74",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website/receipt-after-application.png",
+      "sha256": "5404555ce65c02b341e8ae7c27f403d37fd11c10fe3d5ba9408e69cfa826fe74",
+      "bytes": 60918,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website/receipt-after-application.png",
+      "original_sha256": "5404555ce65c02b341e8ae7c27f403d37fd11c10fe3d5ba9408e69cfa826fe74",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website/receipt-after-application.png",
+      "sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "bytes": 31896,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website/receipt-after-application.png",
+      "original_sha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/login.png",
+      "sha256": "cd989b9794b281ae14a2089caa24efaa630a0f60cecab89a5af76184bf2f0d76",
+      "bytes": 83259,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/login.png",
+      "original_sha256": "cd989b9794b281ae14a2089caa24efaa630a0f60cecab89a5af76184bf2f0d76",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/login.png",
+      "sha256": "cd989b9794b281ae14a2089caa24efaa630a0f60cecab89a5af76184bf2f0d76",
+      "bytes": 83259,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/login.png",
+      "original_sha256": "cd989b9794b281ae14a2089caa24efaa630a0f60cecab89a5af76184bf2f0d76",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/login.png",
+      "sha256": "f76e13e141bb03746877189314acc171f350af8e2c0d1ce8c5489f9a46878349",
+      "bytes": 14370,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/login.png",
+      "original_sha256": "f76e13e141bb03746877189314acc171f350af8e2c0d1ce8c5489f9a46878349",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/overview.png",
+      "sha256": "f0b85e15b04e810330646756b02c32e65f6af6137b23e058e4f1c8237b2cfa9b",
+      "bytes": 90292,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/overview.png",
+      "original_sha256": "f0b85e15b04e810330646756b02c32e65f6af6137b23e058e4f1c8237b2cfa9b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/overview.png",
+      "sha256": "f0b85e15b04e810330646756b02c32e65f6af6137b23e058e4f1c8237b2cfa9b",
+      "bytes": 90292,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/overview.png",
+      "original_sha256": "f0b85e15b04e810330646756b02c32e65f6af6137b23e058e4f1c8237b2cfa9b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/overview.png",
+      "sha256": "c2187e0393a779392f5f8c4254d5e1c5d7a6d2b69e3ebefd8e1fdd828b328563",
+      "bytes": 16352,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/overview.png",
+      "original_sha256": "c2187e0393a779392f5f8c4254d5e1c5d7a6d2b69e3ebefd8e1fdd828b328563",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/candidates.png",
+      "sha256": "6337fad1b7c9c8bc278e7adc20163d019f5e7fb5a864098100eae242eb71801b",
+      "bytes": 79362,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/candidates.png",
+      "original_sha256": "6337fad1b7c9c8bc278e7adc20163d019f5e7fb5a864098100eae242eb71801b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/candidates.png",
+      "sha256": "6337fad1b7c9c8bc278e7adc20163d019f5e7fb5a864098100eae242eb71801b",
+      "bytes": 79362,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/candidates.png",
+      "original_sha256": "6337fad1b7c9c8bc278e7adc20163d019f5e7fb5a864098100eae242eb71801b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/candidates.png",
+      "sha256": "3896405499f885c28fb1b30eb836392d7af9660667812652eeaca3844be8b1f3",
+      "bytes": 15190,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/candidates.png",
+      "original_sha256": "3896405499f885c28fb1b30eb836392d7af9660667812652eeaca3844be8b1f3",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/profile.png",
+      "sha256": "a11139cf62f61cc3dca89617029055389093d78f57d116c3923e032bd55add4b",
+      "bytes": 90138,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/profile.png",
+      "original_sha256": "a11139cf62f61cc3dca89617029055389093d78f57d116c3923e032bd55add4b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/profile.png",
+      "sha256": "a11139cf62f61cc3dca89617029055389093d78f57d116c3923e032bd55add4b",
+      "bytes": 90138,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/profile.png",
+      "original_sha256": "a11139cf62f61cc3dca89617029055389093d78f57d116c3923e032bd55add4b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/profile.png",
+      "sha256": "a1b168cf7d66eaa93a42e405a1004032336a08bbc2dce76a205d7edaf647aa67",
+      "bytes": 20005,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/profile.png",
+      "original_sha256": "a1b168cf7d66eaa93a42e405a1004032336a08bbc2dce76a205d7edaf647aa67",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/positions.png",
+      "sha256": "caa19a92a8e7467a3f600b0e16a6d87275c387aaa193f8210dcc1b36a65d765a",
+      "bytes": 135444,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/positions.png",
+      "original_sha256": "caa19a92a8e7467a3f600b0e16a6d87275c387aaa193f8210dcc1b36a65d765a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/positions.png",
+      "sha256": "caa19a92a8e7467a3f600b0e16a6d87275c387aaa193f8210dcc1b36a65d765a",
+      "bytes": 135444,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/positions.png",
+      "original_sha256": "caa19a92a8e7467a3f600b0e16a6d87275c387aaa193f8210dcc1b36a65d765a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/positions.png",
+      "sha256": "07742545ea7592d481d97997b1362c1f0f1713e9d43c7178bad1be913dadc2a7",
+      "bytes": 27390,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/positions.png",
+      "original_sha256": "07742545ea7592d481d97997b1362c1f0f1713e9d43c7178bad1be913dadc2a7",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/companies.png",
+      "sha256": "a253d5e23506d7e0e086b5c337eb7338db601f32565f5db7b2adcbb51e2ac778",
+      "bytes": 59771,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/companies.png",
+      "original_sha256": "a253d5e23506d7e0e086b5c337eb7338db601f32565f5db7b2adcbb51e2ac778",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/companies.png",
+      "sha256": "a253d5e23506d7e0e086b5c337eb7338db601f32565f5db7b2adcbb51e2ac778",
+      "bytes": 59771,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/companies.png",
+      "original_sha256": "a253d5e23506d7e0e086b5c337eb7338db601f32565f5db7b2adcbb51e2ac778",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/companies.png",
+      "sha256": "50961f5b67b53e302d46623eb6db5b5c04ff2a53cc0e0aaf5d87cc4551c0add6",
+      "bytes": 14959,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/companies.png",
+      "original_sha256": "50961f5b67b53e302d46623eb6db5b5c04ff2a53cc0e0aaf5d87cc4551c0add6",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/review.png",
+      "sha256": "e413869b6f81b54ebc90474a3f45dd863542bc856eb37d93fd8c27152eadfc48",
+      "bytes": 142094,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/review.png",
+      "original_sha256": "e413869b6f81b54ebc90474a3f45dd863542bc856eb37d93fd8c27152eadfc48",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/review.png",
+      "sha256": "e413869b6f81b54ebc90474a3f45dd863542bc856eb37d93fd8c27152eadfc48",
+      "bytes": 142094,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/review.png",
+      "original_sha256": "e413869b6f81b54ebc90474a3f45dd863542bc856eb37d93fd8c27152eadfc48",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/review.png",
+      "sha256": "3c016ab59163c233a40f8997419d54d0e641250583879dafe27e6bd1bbb49882",
+      "bytes": 30498,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/review.png",
+      "original_sha256": "3c016ab59163c233a40f8997419d54d0e641250583879dafe27e6bd1bbb49882",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/compare.png",
+      "sha256": "f78d400b9fc581eafc0bb69904f17fad52141b2679264b4db34abf8656bf300b",
+      "bytes": 109427,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/compare.png",
+      "original_sha256": "f78d400b9fc581eafc0bb69904f17fad52141b2679264b4db34abf8656bf300b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/compare.png",
+      "sha256": "f78d400b9fc581eafc0bb69904f17fad52141b2679264b4db34abf8656bf300b",
+      "bytes": 109427,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/compare.png",
+      "original_sha256": "f78d400b9fc581eafc0bb69904f17fad52141b2679264b4db34abf8656bf300b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/compare.png",
+      "sha256": "2f468669a6db9e323d20e13f9a39f4028f0adbdbabd028e3a39e881c3bded701",
+      "bytes": 22930,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/compare.png",
+      "original_sha256": "2f468669a6db9e323d20e13f9a39f4028f0adbdbabd028e3a39e881c3bded701",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/reports.png",
+      "sha256": "6723a42a5f66137976ac80973adeab0469bcf3430adf74557d4ed2ca8b73158e",
+      "bytes": 94490,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/reports.png",
+      "original_sha256": "6723a42a5f66137976ac80973adeab0469bcf3430adf74557d4ed2ca8b73158e",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/reports.png",
+      "sha256": "6723a42a5f66137976ac80973adeab0469bcf3430adf74557d4ed2ca8b73158e",
+      "bytes": 94490,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/reports.png",
+      "original_sha256": "6723a42a5f66137976ac80973adeab0469bcf3430adf74557d4ed2ca8b73158e",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/reports.png",
+      "sha256": "5cec4e8d6680f31524bc2d961c93fecc115c4fec5b4591545c41ce7905c53b98",
+      "bytes": 17048,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/reports.png",
+      "original_sha256": "5cec4e8d6680f31524bc2d961c93fecc115c4fec5b4591545c41ce7905c53b98",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/settings.png",
+      "sha256": "488ed3297951a4c099081b78939df8bc56fff26f36f434ecc41d6c571c8b2184",
+      "bytes": 53232,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/settings.png",
+      "original_sha256": "488ed3297951a4c099081b78939df8bc56fff26f36f434ecc41d6c571c8b2184",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/settings.png",
+      "sha256": "488ed3297951a4c099081b78939df8bc56fff26f36f434ecc41d6c571c8b2184",
+      "bytes": 53232,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/settings.png",
+      "original_sha256": "488ed3297951a4c099081b78939df8bc56fff26f36f434ecc41d6c571c8b2184",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/settings.png",
+      "sha256": "204be056fc4092c2922dde4d9e87515398f039664586cfca65ce23ed3dc607e7",
+      "bytes": 12076,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/settings.png",
+      "original_sha256": "204be056fc4092c2922dde4d9e87515398f039664586cfca65ce23ed3dc607e7",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website-mobile/jobs.png",
+      "sha256": "5767918e45d8eac18d49ad0cfd93badd9289811af667fa7db111e5de2c2b01f6",
+      "bytes": 171565,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website-mobile/jobs.png",
+      "original_sha256": "5767918e45d8eac18d49ad0cfd93badd9289811af667fa7db111e5de2c2b01f6",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website-mobile/jobs.png",
+      "sha256": "5767918e45d8eac18d49ad0cfd93badd9289811af667fa7db111e5de2c2b01f6",
+      "bytes": 171565,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website-mobile/jobs.png",
+      "original_sha256": "5767918e45d8eac18d49ad0cfd93badd9289811af667fa7db111e5de2c2b01f6",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website-mobile/jobs.png",
+      "sha256": "355f88b11a23db80484d88215894520279aed1f9efe26f90e95802a71cbb25f1",
+      "bytes": 30142,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website-mobile/jobs.png",
+      "original_sha256": "355f88b11a23db80484d88215894520279aed1f9efe26f90e95802a71cbb25f1",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website-mobile/apply.png",
+      "sha256": "d40d6d346c8fe828e7c3f296f6304686d6c92527ffcacc680df5cc659249251a",
+      "bytes": 99431,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website-mobile/apply.png",
+      "original_sha256": "d40d6d346c8fe828e7c3f296f6304686d6c92527ffcacc680df5cc659249251a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website-mobile/apply.png",
+      "sha256": "d40d6d346c8fe828e7c3f296f6304686d6c92527ffcacc680df5cc659249251a",
+      "bytes": 99431,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website-mobile/apply.png",
+      "original_sha256": "d40d6d346c8fe828e7c3f296f6304686d6c92527ffcacc680df5cc659249251a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website-mobile/apply.png",
+      "sha256": "97cf582616ec142254c9e1b1fd94730ffe34a844eced544c2405a9068cc0cd15",
+      "bytes": 20559,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website-mobile/apply.png",
+      "original_sha256": "97cf582616ec142254c9e1b1fd94730ffe34a844eced544c2405a9068cc0cd15",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website-mobile/receipt.png",
+      "sha256": "561571fbc45055d116e1c8397be34b31d90cbe1d5548b9d051a2c62367df42fb",
+      "bytes": 51892,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website-mobile/receipt.png",
+      "original_sha256": "561571fbc45055d116e1c8397be34b31d90cbe1d5548b9d051a2c62367df42fb",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website-mobile/receipt.png",
+      "sha256": "561571fbc45055d116e1c8397be34b31d90cbe1d5548b9d051a2c62367df42fb",
+      "bytes": 51892,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website-mobile/receipt.png",
+      "original_sha256": "561571fbc45055d116e1c8397be34b31d90cbe1d5548b9d051a2c62367df42fb",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website-mobile/receipt.png",
+      "sha256": "cc287911c4be3e668fd7cd62967400a77118c28019c866f5ad94826aa3fe5378",
+      "bytes": 13150,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website-mobile/receipt.png",
+      "original_sha256": "cc287911c4be3e668fd7cd62967400a77118c28019c866f5ad94826aa3fe5378",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/website-mobile/tracking.png",
+      "sha256": "bc818d7b0b6b463b624d2c2757e2c7c1d2badcbb867ab8b7b3821aadac91dc57",
+      "bytes": 53081,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/website-mobile/tracking.png",
+      "original_sha256": "bc818d7b0b6b463b624d2c2757e2c7c1d2badcbb867ab8b7b3821aadac91dc57",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/website-mobile/tracking.png",
+      "sha256": "bc818d7b0b6b463b624d2c2757e2c7c1d2badcbb867ab8b7b3821aadac91dc57",
+      "bytes": 53081,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/website-mobile/tracking.png",
+      "original_sha256": "bc818d7b0b6b463b624d2c2757e2c7c1d2badcbb867ab8b7b3821aadac91dc57",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/website-mobile/tracking.png",
+      "sha256": "e82734496b4c4d8333d5fe4f2bee7dab9f87404434d7ce3472660835220c49f8",
+      "bytes": 12019,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/website-mobile/tracking.png",
+      "original_sha256": "e82734496b4c4d8333d5fe4f2bee7dab9f87404434d7ce3472660835220c49f8",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/positions-criteria.png",
+      "sha256": "2082ed4889d5072bf6c8230263aba13ca848a1d5732f4d24fc3a2b5f5bb7f0a2",
+      "bytes": 131562,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/positions-criteria.png",
+      "original_sha256": "2082ed4889d5072bf6c8230263aba13ca848a1d5732f4d24fc3a2b5f5bb7f0a2",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/positions-criteria.png",
+      "sha256": "2082ed4889d5072bf6c8230263aba13ca848a1d5732f4d24fc3a2b5f5bb7f0a2",
+      "bytes": 131562,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/positions-criteria.png",
+      "original_sha256": "2082ed4889d5072bf6c8230263aba13ca848a1d5732f4d24fc3a2b5f5bb7f0a2",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/positions-criteria.png",
+      "sha256": "af19563152d9eca097f34238fb07968f16e2439d071c0c135b5bacfd45128585",
+      "bytes": 26922,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/positions-criteria.png",
+      "original_sha256": "af19563152d9eca097f34238fb07968f16e2439d071c0c135b5bacfd45128585",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/actual/software-mobile/compare-three.png",
+      "sha256": "817fadf562b78026195d75ed34876467acb7950b5d4ae45f4bb8c9c9c9cce80d",
+      "bytes": 109771,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/actual/software-mobile/compare-three.png",
+      "original_sha256": "817fadf562b78026195d75ed34876467acb7950b5d4ae45f4bb8c9c9c9cce80d",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/expected/software-mobile/compare-three.png",
+      "sha256": "817fadf562b78026195d75ed34876467acb7950b5d4ae45f4bb8c9c9c9cce80d",
+      "bytes": 109771,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/expected/software-mobile/compare-three.png",
+      "original_sha256": "817fadf562b78026195d75ed34876467acb7950b5d4ae45f4bb8c9c9c9cce80d",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/diff/software-mobile/compare-three.png",
+      "sha256": "2f468669a6db9e323d20e13f9a39f4028f0adbdbabd028e3a39e881c3bded701",
+      "bytes": 22930,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/diff/software-mobile/compare-three.png",
+      "original_sha256": "2f468669a6db9e323d20e13f9a39f4028f0adbdbabd028e3a39e881c3bded701",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/report.projection.json",
+      "sha256": "ceff5fff241e035356f0ce39a2259eeaf5ac00580761793590199b1a8ee5fc71",
+      "bytes": 176913,
+      "original_local_context": ".local/ui-reference-20261031/capture-05/report.json",
+      "original_sha256": "2e2b8efb4bf0f08e3a6c6df5c131660c9f1137aafa783a0a0eebaa519fe3afbf",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "comparison/CAPTURE05_HANDOFF.md",
+      "sha256": "e0e4c0786d47930c79c271250f96d6fe6c9c4f9f20716c022eb44401891db45b",
+      "bytes": 7603,
+      "original_local_context": ".local/ui-reference-20261031/worker-b/capture05/HANDOFF.md",
+      "original_sha256": "e0e4c0786d47930c79c271250f96d6fe6c9c4f9f20716c022eb44401891db45b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "comparison/analysis-readback.json",
+      "sha256": "215698b5c04ddd0ccd804b37bb15b77fdab47bff4e531b14e2a730d704677445",
+      "bytes": 44407,
+      "original_local_context": ".local/ui-reference-20261031/worker-b/capture05/analysis-readback.json",
+      "original_sha256": "0281687a9f3d8e55f237031b57d423775610345c60db3a726ca2aca5a3467839",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "comparison/cleanup-readback.json",
+      "sha256": "34a402fe9b4729ef1195b8af870e2ac25414be9b9965fe498ae0e2a8cf1a858b",
+      "bytes": 338,
+      "original_local_context": ".local/ui-reference-20261031/worker-b/capture05/cleanup-readback.json",
+      "original_sha256": "dd3e887aa30a998d6b7a3a06764223381ad23194d77f0a60fe3007958877e090",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "comparison/owned-cleanup.json",
+      "sha256": "3d9fb57ac2cf426816dcdc8ee6d16a41d2557dedc2432d0618387c337b0cfea6",
+      "bytes": 2707,
+      "original_local_context": ".local/ui-reference-20261031/worker-b/capture05/owned-cleanup.json",
+      "original_sha256": "3589243c964cb64dad618186b7259096ecad7aa87cdfbc4ad70a551d77e087db",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "comparison/slice-before.json",
+      "sha256": "daa4bf6416bf7727de4f157653cefbd0b825e9c472918d3e6dd4986ae9770bf2",
+      "bytes": 14788,
+      "original_local_context": ".local/ui-reference-20261031/worker-b/capture05/slice-before.json",
+      "original_sha256": "8f406ac243ee149dd87b91d7c30e5a84a29b6ea9170f4b4bb1a36e2e477f194b",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "comparison/slice-after.json",
+      "sha256": "8c448ead5c37ba09dc357750f78fdcfd651f15ed5725cfa26bf35db10028f0e8",
+      "bytes": 14788,
+      "original_local_context": ".local/ui-reference-20261031/worker-b/capture05/slice-after.json",
+      "original_sha256": "1c261968289eb5820240e5ba465760e96102da89e5dcc01dea06aac1ce13a309",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "comparison/current-source-closure.json",
+      "sha256": "7b16cf4111e9496076ee8db6b57d958da6f53e47e481492d95c146d83de596a6",
+      "bytes": 961,
+      "original_local_context": ".local/ui-reference-20261101/main/reference-slice-current-03.json",
+      "original_sha256": "a2b2ec90a0e9e3c87fc3c8dba4ae0723ff39a78fcf9767f60727983d956b4204",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/development-result.json",
+      "sha256": "fbaeb90970389396824827667c31842e503a3eb1421f40006c67cd27e21ecb3c",
+      "bytes": 564,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/development-result.json",
+      "original_sha256": "fbaeb90970389396824827667c31842e503a3eb1421f40006c67cd27e21ecb3c",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/end.json",
+      "sha256": "b389b3da2b3d5fdb53132150021c83adfbae8eef23504011572cdbf9c727e0c9",
+      "bytes": 98151,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/end.json",
+      "original_sha256": "b389b3da2b3d5fdb53132150021c83adfbae8eef23504011572cdbf9c727e0c9",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-apply-1024.json",
+      "sha256": "f1cf2b1666a3a7f695bd627fe998635ccf6602a9ff248638a830814616dc1a58",
+      "bytes": 1481,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-apply-1024.json",
+      "original_sha256": "f1cf2b1666a3a7f695bd627fe998635ccf6602a9ff248638a830814616dc1a58",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-apply-1440.json",
+      "sha256": "7832ac387c8e7ae742e14284efa19ff1abe08dabe2cfecc6f0d52750fd656a55",
+      "bytes": 1481,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-apply-1440.json",
+      "original_sha256": "7832ac387c8e7ae742e14284efa19ff1abe08dabe2cfecc6f0d52750fd656a55",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-apply-320.json",
+      "sha256": "80e83d73b67c189f3b0b203020ea134593ec231f01d575a46503d271c75b1b19",
+      "bytes": 1479,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-apply-320.json",
+      "original_sha256": "80e83d73b67c189f3b0b203020ea134593ec231f01d575a46503d271c75b1b19",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-apply-390.json",
+      "sha256": "1c3377166651f99d4a0e055e8d12e6b7312a1787f49810a4bb9e91ca0bf357ec",
+      "bytes": 1479,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-apply-390.json",
+      "original_sha256": "1c3377166651f99d4a0e055e8d12e6b7312a1787f49810a4bb9e91ca0bf357ec",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-jobs-1024.json",
+      "sha256": "f824e56553cb5c10f28bdfc99554c50616ef3cbeb8e3bd97c70bb53545e733ba",
+      "bytes": 1505,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-jobs-1024.json",
+      "original_sha256": "f824e56553cb5c10f28bdfc99554c50616ef3cbeb8e3bd97c70bb53545e733ba",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-jobs-1440.json",
+      "sha256": "e0ceae0209f54caf048eaff3ea5e3fb0b5da3ff01465ccd2ead05bc1603217bc",
+      "bytes": 1505,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-jobs-1440.json",
+      "original_sha256": "e0ceae0209f54caf048eaff3ea5e3fb0b5da3ff01465ccd2ead05bc1603217bc",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-jobs-320.json",
+      "sha256": "b061f76e50d5ea6db1352c75448e79719c3843a8f931ed22c999db78bda46460",
+      "bytes": 1503,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-jobs-320.json",
+      "original_sha256": "b061f76e50d5ea6db1352c75448e79719c3843a8f931ed22c999db78bda46460",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-jobs-390.json",
+      "sha256": "49ed6c1de334bde43f85711c6bfc4534194dac50cc7c57e89b9e09cfef581cd8",
+      "bytes": 1503,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-jobs-390.json",
+      "original_sha256": "49ed6c1de334bde43f85711c6bfc4534194dac50cc7c57e89b9e09cfef581cd8",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-receipt-1024.json",
+      "sha256": "f1cf2b1666a3a7f695bd627fe998635ccf6602a9ff248638a830814616dc1a58",
+      "bytes": 1481,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-receipt-1024.json",
+      "original_sha256": "f1cf2b1666a3a7f695bd627fe998635ccf6602a9ff248638a830814616dc1a58",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-receipt-1440.json",
+      "sha256": "7832ac387c8e7ae742e14284efa19ff1abe08dabe2cfecc6f0d52750fd656a55",
+      "bytes": 1481,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-receipt-1440.json",
+      "original_sha256": "7832ac387c8e7ae742e14284efa19ff1abe08dabe2cfecc6f0d52750fd656a55",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-receipt-320.json",
+      "sha256": "80e83d73b67c189f3b0b203020ea134593ec231f01d575a46503d271c75b1b19",
+      "bytes": 1479,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-receipt-320.json",
+      "original_sha256": "80e83d73b67c189f3b0b203020ea134593ec231f01d575a46503d271c75b1b19",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-receipt-390.json",
+      "sha256": "1c3377166651f99d4a0e055e8d12e6b7312a1787f49810a4bb9e91ca0bf357ec",
+      "bytes": 1479,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-receipt-390.json",
+      "original_sha256": "1c3377166651f99d4a0e055e8d12e6b7312a1787f49810a4bb9e91ca0bf357ec",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-runtime-cleanup.json",
+      "sha256": "c8052bd7dbd10eac5909f5c7f0084ed92417d3efb4da832d1da735950226d8e7",
+      "bytes": 2020,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-runtime-cleanup.json",
+      "original_sha256": "c8052bd7dbd10eac5909f5c7f0084ed92417d3efb4da832d1da735950226d8e7",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-tracking-1024.json",
+      "sha256": "f1cf2b1666a3a7f695bd627fe998635ccf6602a9ff248638a830814616dc1a58",
+      "bytes": 1481,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-tracking-1024.json",
+      "original_sha256": "f1cf2b1666a3a7f695bd627fe998635ccf6602a9ff248638a830814616dc1a58",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-tracking-1440.json",
+      "sha256": "7832ac387c8e7ae742e14284efa19ff1abe08dabe2cfecc6f0d52750fd656a55",
+      "bytes": 1481,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-tracking-1440.json",
+      "original_sha256": "7832ac387c8e7ae742e14284efa19ff1abe08dabe2cfecc6f0d52750fd656a55",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-tracking-320.json",
+      "sha256": "80e83d73b67c189f3b0b203020ea134593ec231f01d575a46503d271c75b1b19",
+      "bytes": 1479,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-tracking-320.json",
+      "original_sha256": "80e83d73b67c189f3b0b203020ea134593ec231f01d575a46503d271c75b1b19",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/public-font-tracking-390.json",
+      "sha256": "1c3377166651f99d4a0e055e8d12e6b7312a1787f49810a4bb9e91ca0bf357ec",
+      "bytes": 1479,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/public-font-tracking-390.json",
+      "original_sha256": "1c3377166651f99d4a0e055e8d12e6b7312a1787f49810a4bb9e91ca0bf357ec",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/raw/playwright.json",
+      "sha256": "2e2d9ca19eee6246710acf91cbb328fe501a46c140418b24bc39f53e41b1db7a",
+      "bytes": 20115,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/raw/playwright.json",
+      "original_sha256": "bc3bfbe3a83d39b317a04a6807e4d9431744e50a2489e1e4c1246a1a752c86e0",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-apply-1024.png",
+      "sha256": "d3fac9e025ec96ac9260a1bd2c74b48dd842d34b786a420b5609234f9322fe37",
+      "bytes": 72941,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-apply-1024.png",
+      "original_sha256": "d3fac9e025ec96ac9260a1bd2c74b48dd842d34b786a420b5609234f9322fe37",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-apply-1440.png",
+      "sha256": "1a57601607e432fa8b03527bb34a652ec3f8bec583200f944ffb4a4e2cc6b47b",
+      "bytes": 76097,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-apply-1440.png",
+      "original_sha256": "1a57601607e432fa8b03527bb34a652ec3f8bec583200f944ffb4a4e2cc6b47b",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-apply-320.png",
+      "sha256": "8249693c90c67ec84b1b6c082feecacfae0b19ce6c103ca027960283af763405",
+      "bytes": 65491,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-apply-320.png",
+      "original_sha256": "8249693c90c67ec84b1b6c082feecacfae0b19ce6c103ca027960283af763405",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-apply-390.png",
+      "sha256": "03be0892338ec66c72c21ec9d1471e71179c66d7b9a03a1fc8968456db3f9aa9",
+      "bytes": 65368,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-apply-390.png",
+      "original_sha256": "03be0892338ec66c72c21ec9d1471e71179c66d7b9a03a1fc8968456db3f9aa9",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-jobs-1024.png",
+      "sha256": "7a2b65557414d994c9e45ebaf890ea1ad015b8a2e0c512b28209ae84a357d174",
+      "bytes": 109418,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-jobs-1024.png",
+      "original_sha256": "7a2b65557414d994c9e45ebaf890ea1ad015b8a2e0c512b28209ae84a357d174",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-jobs-1440.png",
+      "sha256": "856a733a91ed96af54dbf21bf9fae116d2ee77d19c261cac77d3a7062ae4a20c",
+      "bytes": 137113,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-jobs-1440.png",
+      "original_sha256": "856a733a91ed96af54dbf21bf9fae116d2ee77d19c261cac77d3a7062ae4a20c",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-jobs-320.png",
+      "sha256": "80ff95a776edc5f75288acab3dcf466c5c0944d8e2ca7d3908d2b289e6307cad",
+      "bytes": 77933,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-jobs-320.png",
+      "original_sha256": "80ff95a776edc5f75288acab3dcf466c5c0944d8e2ca7d3908d2b289e6307cad",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-jobs-390.png",
+      "sha256": "0df344676b88f3138c2b67a24e98cbf4fb8ee60a76da7564319ac22dc2bee4a1",
+      "bytes": 77467,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-jobs-390.png",
+      "original_sha256": "0df344676b88f3138c2b67a24e98cbf4fb8ee60a76da7564319ac22dc2bee4a1",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-receipt-1024.png",
+      "sha256": "559ac09234ab6f8995fa8b0236e37f2d67a9b9bfdf18201bfa5def5ef0698390",
+      "bytes": 42064,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-receipt-1024.png",
+      "original_sha256": "559ac09234ab6f8995fa8b0236e37f2d67a9b9bfdf18201bfa5def5ef0698390",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-receipt-1440.png",
+      "sha256": "084a6dee1817f96d0cb39be0984f84a8822f743b4370c00638a5813ebdd8357a",
+      "bytes": 44875,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-receipt-1440.png",
+      "original_sha256": "084a6dee1817f96d0cb39be0984f84a8822f743b4370c00638a5813ebdd8357a",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-receipt-320.png",
+      "sha256": "12ff7ee7445fdda0c382adc31c679bfcbffabb5de7d9823091a16cdd996502f0",
+      "bytes": 35699,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-receipt-320.png",
+      "original_sha256": "12ff7ee7445fdda0c382adc31c679bfcbffabb5de7d9823091a16cdd996502f0",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-receipt-390.png",
+      "sha256": "e7ff0c06fbe990e5e0cd08f514b2187cd9f67412d5e8a9fb634c6cfc73a19f53",
+      "bytes": 36253,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-receipt-390.png",
+      "original_sha256": "e7ff0c06fbe990e5e0cd08f514b2187cd9f67412d5e8a9fb634c6cfc73a19f53",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-tracking-1024.png",
+      "sha256": "66d55d3e231de0cfb50e3a6344ff7b6184a8a1edb47c97ec9813a5e1f0107314",
+      "bytes": 50813,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-tracking-1024.png",
+      "original_sha256": "66d55d3e231de0cfb50e3a6344ff7b6184a8a1edb47c97ec9813a5e1f0107314",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-tracking-1440.png",
+      "sha256": "56dc1db4cf7d1582ff744b552ea38f633cd5171f0d0bda196ff20d2efa084f78",
+      "bytes": 53097,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-tracking-1440.png",
+      "original_sha256": "56dc1db4cf7d1582ff744b552ea38f633cd5171f0d0bda196ff20d2efa084f78",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-tracking-320.png",
+      "sha256": "600715ce61ce3f7c5da9934a7b9d5eb9f85aaed014012f5b5bc33f3387480e76",
+      "bytes": 42085,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-tracking-320.png",
+      "original_sha256": "600715ce61ce3f7c5da9934a7b9d5eb9f85aaed014012f5b5bc33f3387480e76",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "public-runtime/artifacts/scratch/public-font-tracking-390.png",
+      "sha256": "2675a5140130e6796ab13f0eef40219bd5b337ab40fcd0d21174e4f8b786d210",
+      "bytes": 42407,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T080526642692Z-961159b20cb2b198/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-tracking-390.png",
+      "original_sha256": "2675a5140130e6796ab13f0eef40219bd5b337ab40fcd0d21174e4f8b786d210",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "accounts/development-result.json",
+      "sha256": "0daff15192e96ff9e281eb20e33df986577b6806990bab861745a564d851df6f",
+      "bytes": 550,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/development-result.json",
+      "original_sha256": "0daff15192e96ff9e281eb20e33df986577b6806990bab861745a564d851df6f",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/end.json",
+      "sha256": "1b53f305f1bc232f6a18f1dfc3fbd521ec4a9169b49d1a1319191f475f464694",
+      "bytes": 98141,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/end.json",
+      "original_sha256": "1b53f305f1bc232f6a18f1dfc3fbd521ec4a9169b49d1a1319191f475f464694",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-axe-admin-settings-1024.json",
+      "sha256": "4c90d21ed433c64a1ef45b404c99ad414459f508aaa5babd055a5f43692fda0e",
+      "bytes": 913,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-axe-admin-settings-1024.json",
+      "original_sha256": "4c90d21ed433c64a1ef45b404c99ad414459f508aaa5babd055a5f43692fda0e",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-axe-admin-settings-1280.json",
+      "sha256": "2fdf6de0ef72da66a33735c6d9f912793f5d64f2dbb9008f2bc47d6936a62142",
+      "bytes": 913,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-axe-admin-settings-1280.json",
+      "original_sha256": "2fdf6de0ef72da66a33735c6d9f912793f5d64f2dbb9008f2bc47d6936a62142",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-axe-create-dialog-1024.json",
+      "sha256": "bf0d8ed92b0e2d5d16ce8edb5247db4a868e5ac44eba0680707cfab89814b54c",
+      "bytes": 775,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-axe-create-dialog-1024.json",
+      "original_sha256": "bf0d8ed92b0e2d5d16ce8edb5247db4a868e5ac44eba0680707cfab89814b54c",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-axe-create-dialog-1280.json",
+      "sha256": "c6d3ed050e7ff55a4df871fbcc375e9fea6d136c91792d3b87d80a3e2c68002e",
+      "bytes": 775,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-axe-create-dialog-1280.json",
+      "original_sha256": "c6d3ed050e7ff55a4df871fbcc375e9fea6d136c91792d3b87d80a3e2c68002e",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-axe-employee-settings-1024.json",
+      "sha256": "7958656c1e9c7cd7f97d912564f6afa9d6ac1e96b467716df4d2d0216d739905",
+      "bytes": 796,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-axe-employee-settings-1024.json",
+      "original_sha256": "7958656c1e9c7cd7f97d912564f6afa9d6ac1e96b467716df4d2d0216d739905",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-axe-employee-settings-1280.json",
+      "sha256": "a38600f5752a08ecd1b933bd28f42c5c144cfdeeebb7423875b70d01e119f1b7",
+      "bytes": 796,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-axe-employee-settings-1280.json",
+      "original_sha256": "a38600f5752a08ecd1b933bd28f42c5c144cfdeeebb7423875b70d01e119f1b7",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-create-1024.json",
+      "sha256": "e497afe405f8ebf70b284b42b8437a424de1393a5a893320f2d602fb1ff0e209",
+      "bytes": 201,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-create-1024.json",
+      "original_sha256": "e497afe405f8ebf70b284b42b8437a424de1393a5a893320f2d602fb1ff0e209",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-create-1280.json",
+      "sha256": "c9eb3995e5456abc8543eac122c44b072ea4969568785a7b941d5a131d92f512",
+      "bytes": 201,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-create-1280.json",
+      "original_sha256": "c9eb3995e5456abc8543eac122c44b072ea4969568785a7b941d5a131d92f512",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-dialog-keyboard-1024.json",
+      "sha256": "7461d3e1fb36e8fde2667a0176b6f41ad6bd4266009cf37515ae936f96b81779",
+      "bytes": 229,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-dialog-keyboard-1024.json",
+      "original_sha256": "7461d3e1fb36e8fde2667a0176b6f41ad6bd4266009cf37515ae936f96b81779",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-dialog-keyboard-1280.json",
+      "sha256": "7461d3e1fb36e8fde2667a0176b6f41ad6bd4266009cf37515ae936f96b81779",
+      "bytes": 229,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-dialog-keyboard-1280.json",
+      "original_sha256": "7461d3e1fb36e8fde2667a0176b6f41ad6bd4266009cf37515ae936f96b81779",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-employee-denied-1024.json",
+      "sha256": "c298cdcf878aa6924d97738b57d50b24ec687a61b715c5bea4e3e053426a4834",
+      "bytes": 75,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-employee-denied-1024.json",
+      "original_sha256": "c298cdcf878aa6924d97738b57d50b24ec687a61b715c5bea4e3e053426a4834",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-employee-denied-1280.json",
+      "sha256": "3afb984665a892ef6bcda78665e1b0409006ecb14252c68e2f7a2c17cbf728f1",
+      "bytes": 75,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-employee-denied-1280.json",
+      "original_sha256": "3afb984665a892ef6bcda78665e1b0409006ecb14252c68e2f7a2c17cbf728f1",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-focus-admin-opener-1024.json",
+      "sha256": "8a068c43157dba8a4346ccc3881cf09d3f1211df5f86ccfc2255d357dfed6184",
+      "bytes": 349,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-focus-admin-opener-1024.json",
+      "original_sha256": "8a068c43157dba8a4346ccc3881cf09d3f1211df5f86ccfc2255d357dfed6184",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-focus-admin-opener-1280.json",
+      "sha256": "8a068c43157dba8a4346ccc3881cf09d3f1211df5f86ccfc2255d357dfed6184",
+      "bytes": 349,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-focus-admin-opener-1280.json",
+      "original_sha256": "8a068c43157dba8a4346ccc3881cf09d3f1211df5f86ccfc2255d357dfed6184",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-focus-employee-recheck-1024.json",
+      "sha256": "8a068c43157dba8a4346ccc3881cf09d3f1211df5f86ccfc2255d357dfed6184",
+      "bytes": 349,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-focus-employee-recheck-1024.json",
+      "original_sha256": "8a068c43157dba8a4346ccc3881cf09d3f1211df5f86ccfc2255d357dfed6184",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-focus-employee-recheck-1280.json",
+      "sha256": "8a068c43157dba8a4346ccc3881cf09d3f1211df5f86ccfc2255d357dfed6184",
+      "bytes": 349,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-focus-employee-recheck-1280.json",
+      "original_sha256": "8a068c43157dba8a4346ccc3881cf09d3f1211df5f86ccfc2255d357dfed6184",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-layout-admin-settings-1024.json",
+      "sha256": "6b2c17cc1df8c8954eadf2cb83e658768e913a63efe577b7adc4d0a88f281e78",
+      "bytes": 88,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-layout-admin-settings-1024.json",
+      "original_sha256": "6b2c17cc1df8c8954eadf2cb83e658768e913a63efe577b7adc4d0a88f281e78",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-layout-admin-settings-1280.json",
+      "sha256": "01e66ab9714a1e91fd08cd13025b0a1a9ef310cdcabbfa673d2caba7d1f09be5",
+      "bytes": 88,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-layout-admin-settings-1280.json",
+      "original_sha256": "01e66ab9714a1e91fd08cd13025b0a1a9ef310cdcabbfa673d2caba7d1f09be5",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-layout-create-dialog-1024.json",
+      "sha256": "54d771f873983c0aa931b0c3cc15fb99fdb6417ce71bb3187bfba2c00e626e6a",
+      "bytes": 210,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-layout-create-dialog-1024.json",
+      "original_sha256": "54d771f873983c0aa931b0c3cc15fb99fdb6417ce71bb3187bfba2c00e626e6a",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-layout-create-dialog-1280.json",
+      "sha256": "01131c3dab8772e978af89bfd852a7b721d094ceb6b1ebbdc81ff8a39738b46c",
+      "bytes": 210,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-layout-create-dialog-1280.json",
+      "original_sha256": "01131c3dab8772e978af89bfd852a7b721d094ceb6b1ebbdc81ff8a39738b46c",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-layout-employee-settings-1024.json",
+      "sha256": "6b2c17cc1df8c8954eadf2cb83e658768e913a63efe577b7adc4d0a88f281e78",
+      "bytes": 88,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-layout-employee-settings-1024.json",
+      "original_sha256": "6b2c17cc1df8c8954eadf2cb83e658768e913a63efe577b7adc4d0a88f281e78",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-layout-employee-settings-1280.json",
+      "sha256": "01e66ab9714a1e91fd08cd13025b0a1a9ef310cdcabbfa673d2caba7d1f09be5",
+      "bytes": 88,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-layout-employee-settings-1280.json",
+      "original_sha256": "01e66ab9714a1e91fd08cd13025b0a1a9ef310cdcabbfa673d2caba7d1f09be5",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/accounts-service-cleanup.json",
+      "sha256": "b6072eaba8739b4693c57af22ea74cc9a51360485a7b7f90b335aacb905c4910",
+      "bytes": 209,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/accounts-service-cleanup.json",
+      "original_sha256": "b6072eaba8739b4693c57af22ea74cc9a51360485a7b7f90b335aacb905c4910",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/raw/playwright.json",
+      "sha256": "df920c123579d60a5ca2e4033cc39d3f928bc547ba0613790ff9d2540f4ea913",
+      "bytes": 7197,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/raw/playwright.json",
+      "original_sha256": "e5f04d52dc619e277b82e378f30f7a9a00177567d3aff420c63aa5f54374011d",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "accounts/artifacts/scratch/accounts-employee-1024.png",
+      "sha256": "7aa6aef37069449bdd5721618521aa521a27d80ebb8e276c6d571309f1d97a4f",
+      "bytes": 65809,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/scratch/accounts-employee-1024.png",
+      "original_sha256": "7aa6aef37069449bdd5721618521aa521a27d80ebb8e276c6d571309f1d97a4f",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "accounts/artifacts/scratch/accounts-employee-1280.png",
+      "sha256": "ab984101572a5a117ada91a5fca143a5721a9bc67aeba74819bfdaa37c9d7aad",
+      "bytes": 75460,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/scratch/accounts-employee-1280.png",
+      "original_sha256": "ab984101572a5a117ada91a5fca143a5721a9bc67aeba74819bfdaa37c9d7aad",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "accounts/artifacts/scratch/accounts-pending-1024.png",
+      "sha256": "d2332d9ee4ef386c93e91e5bf99caf26a2eeed18cf50652debfd7710d4fa18ed",
+      "bytes": 67597,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/scratch/accounts-pending-1024.png",
+      "original_sha256": "d2332d9ee4ef386c93e91e5bf99caf26a2eeed18cf50652debfd7710d4fa18ed",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "accounts/artifacts/scratch/accounts-pending-1280.png",
+      "sha256": "287432d0f548f88e74eab9732531f4aec489b8986d00f1016ade13925870ff3d",
+      "bytes": 75774,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T175619828100Z-d5665ebeb2ef27d8/commands/accounts-live-ui/attempt-1/artifacts/scratch/accounts-pending-1280.png",
+      "original_sha256": "287432d0f548f88e74eab9732531f4aec489b8986d00f1016ade13925870ff3d",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1280x800/development-result.json",
+      "sha256": "d80062d2364e4dbc59215424596675301903d0f2e05bc9f0cddaeafdaa8bc767",
+      "bytes": 560,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/development-result.json",
+      "original_sha256": "d80062d2364e4dbc59215424596675301903d0f2e05bc9f0cddaeafdaa8bc767",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/end.json",
+      "sha256": "05b2e2aa809e61b5a3965e3850b2d18cb5c3174d3013eb917bffe3570102a85d",
+      "bytes": 97457,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/end.json",
+      "original_sha256": "05b2e2aa809e61b5a3965e3850b2d18cb5c3174d3013eb917bffe3570102a85d",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/0e65c6f5-a092-4221-ba5e-7051e8103d3b.jpg",
+      "sha256": "c94a8b123da8e119e2f49b6fdba0133ff97e143b3b925641da89beadc8d404c2",
+      "bytes": 86262,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/0e65c6f5-a092-4221-ba5e-7051e8103d3b.jpg",
+      "original_sha256": "c94a8b123da8e119e2f49b6fdba0133ff97e143b3b925641da89beadc8d404c2",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/0e65c6f5-a092-4221-ba5e-7051e8103d3b.json",
+      "sha256": "0d6c7151f6fbef0cce249d3d551ce8c9fa45cf3f80c6403cf5159e38d36e106a",
+      "bytes": 740,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/0e65c6f5-a092-4221-ba5e-7051e8103d3b.json",
+      "original_sha256": "a950f355d6c4c2e37d93f03c868451e2ce8aeb37a63d281e875cf2c2cc79ca1b",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/85f695c2-5b44-40ea-a6f3-ba422825504e.jpg",
+      "sha256": "83ac647563af69c4a19be06c0b8edb05ff6f6aaeffee8441647eeb55fa1550b1",
+      "bytes": 146895,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/85f695c2-5b44-40ea-a6f3-ba422825504e.jpg",
+      "original_sha256": "83ac647563af69c4a19be06c0b8edb05ff6f6aaeffee8441647eeb55fa1550b1",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/85f695c2-5b44-40ea-a6f3-ba422825504e.json",
+      "sha256": "7c16bc0be4faeafcd06f9e2334e9535c91e75efbf4047b9bdbef6355e8b28b6b",
+      "bytes": 788,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/85f695c2-5b44-40ea-a6f3-ba422825504e.json",
+      "original_sha256": "a8178f1c132ad51fe038087f488d0ba0d5783528b47b65b6a03e6e81be042607",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/95d503e7-2044-4853-b83e-816e57891b37.jpg",
+      "sha256": "4d13f3856315a7801c2fcafe682f7ffc852ab8e35717dc7f89d42347e0246f16",
+      "bytes": 115502,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/95d503e7-2044-4853-b83e-816e57891b37.jpg",
+      "original_sha256": "4d13f3856315a7801c2fcafe682f7ffc852ab8e35717dc7f89d42347e0246f16",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/95d503e7-2044-4853-b83e-816e57891b37.json",
+      "sha256": "071190e6730b8f03b0647f9effff1468bbfbd9952165ebd46047cbd977c8e577",
+      "bytes": 760,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/95d503e7-2044-4853-b83e-816e57891b37.json",
+      "original_sha256": "273a8ab27bc67e1d58acbd7c22a710f610a5df111faa08e124695b2d3beca4d5",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/ddde971f-dadc-4c77-a2b0-509815488553.jpg",
+      "sha256": "8d9310f3840410a6027ce275a2bc9f07b56d5cfeff7672c608e8d4ac45adc349",
+      "bytes": 100327,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/ddde971f-dadc-4c77-a2b0-509815488553.jpg",
+      "original_sha256": "8d9310f3840410a6027ce275a2bc9f07b56d5cfeff7672c608e8d4ac45adc349",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/ddde971f-dadc-4c77-a2b0-509815488553.json",
+      "sha256": "9dabc6f2fdeb936a4efa8f6b07eb2fd9515de7bb67a92c57acc3de11771ac5a8",
+      "bytes": 799,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/ddde971f-dadc-4c77-a2b0-509815488553.json",
+      "original_sha256": "9307f270d9dba6a435b909e9ad0684b14b277088bff1924b33b9fcd693458010",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/ed4a2c2f-e386-468a-ae67-d25feb79c4a0.jpg",
+      "sha256": "d3b1676b47fe0f11c30955b0dc63fe1e306ebd83e26796c6e3b4db5311475270",
+      "bytes": 90726,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/ed4a2c2f-e386-468a-ae67-d25feb79c4a0.jpg",
+      "original_sha256": "d3b1676b47fe0f11c30955b0dc63fe1e306ebd83e26796c6e3b4db5311475270",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/ed4a2c2f-e386-468a-ae67-d25feb79c4a0.json",
+      "sha256": "0fffe8e77c1ed4d54d949ec9f800a31fae42ff4d93d8f0cdad387a98f7eae4eb",
+      "bytes": 798,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/ed4a2c2f-e386-468a-ae67-d25feb79c4a0.json",
+      "original_sha256": "48e6dd267e582f2bbf4e243d5ed0a5c8d64f9c3d000d847f0ce984f10cff9a7a",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/fc77ba0c-4a31-42cb-bdfe-1fefe0ffc565.jpg",
+      "sha256": "4ee48b4ac5813b98abf07d429f0b85c1c54b71677197ee3e1d14d78c3779ecfd",
+      "bytes": 94407,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/fc77ba0c-4a31-42cb-bdfe-1fefe0ffc565.jpg",
+      "original_sha256": "4ee48b4ac5813b98abf07d429f0b85c1c54b71677197ee3e1d14d78c3779ecfd",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-captures/fc77ba0c-4a31-42cb-bdfe-1fefe0ffc565.json",
+      "sha256": "916d54dd832fb31e55735d0ba2d945ea1c145bdf59c8bd5e5f4810240c1e94ce",
+      "bytes": 782,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-captures/fc77ba0c-4a31-42cb-bdfe-1fefe0ffc565.json",
+      "original_sha256": "26914a4654a596b0a138e5584b9b811243435cdee0d8d9a50d9fa326dc8780b6",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-controls/23c0a2ab-356e-4729-85b6-dc6cf2747a4f.json",
+      "sha256": "188bd37c57221e20f4588700a00409b32437bea2a848fd6be7304f4f0f0b67d7",
+      "bytes": 121,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-controls/23c0a2ab-356e-4729-85b6-dc6cf2747a4f.json",
+      "original_sha256": "188bd37c57221e20f4588700a00409b32437bea2a848fd6be7304f4f0f0b67d7",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-controls/2eed5398-4498-472a-969a-396967d8ccd8.json",
+      "sha256": "c3a67cefc3214e90aef68edcb93ecd14ba75581940a21dd263a1f40fa6058a00",
+      "bytes": 20991,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-controls/2eed5398-4498-472a-969a-396967d8ccd8.json",
+      "original_sha256": "c3a67cefc3214e90aef68edcb93ecd14ba75581940a21dd263a1f40fa6058a00",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-controls/7ac21fd7-d0c7-4d6e-81ec-b13df6508c79.json",
+      "sha256": "5a4cd6a8e88892fb540251ab8839e62e441dd28befc17766ddc79c37c1bcd1b6",
+      "bytes": 671,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-controls/7ac21fd7-d0c7-4d6e-81ec-b13df6508c79.json",
+      "original_sha256": "5a4cd6a8e88892fb540251ab8839e62e441dd28befc17766ddc79c37c1bcd1b6",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-observations.json",
+      "sha256": "420a074716fb7041420bb19e4c60d920e164c2e3c3b5f3f2ebb3aa510196a630",
+      "bytes": 432,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-observations.json",
+      "original_sha256": "420a074716fb7041420bb19e4c60d920e164c2e3c3b5f3f2ebb3aa510196a630",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/native-process-lifetime.json",
+      "sha256": "f00e1d71ffa829ba59ea9c4cbea53bb6c24b6783e665875f9f9b18adc0484e59",
+      "bytes": 437,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/native-process-lifetime.json",
+      "original_sha256": "f00e1d71ffa829ba59ea9c4cbea53bb6c24b6783e665875f9f9b18adc0484e59",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/role-owned-cleanup.json",
+      "sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+      "bytes": 181,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/role-owned-cleanup.json",
+      "original_sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1280x800/artifacts/ui-service-lifetime.json",
+      "sha256": "5598a65cca633dd6ac87138e777a97573c8af01da75350d1f0f9b8511fc33f4b",
+      "bytes": 2951,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144754789915Z-897e02ae50937924/commands/role-native-1280x800/attempt-1/artifacts/ui-service-lifetime.json",
+      "original_sha256": "5fccea4899df22f57b325688ebaec639ef379698c5c8e40609a1ce6cff9ba8b7",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/development-result.json",
+      "sha256": "5f9a1d9cfe613a02acbd4df3dc48d5a93ed8e05cf3a8fea37481b81be4a51d51",
+      "bytes": 560,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/development-result.json",
+      "original_sha256": "5f9a1d9cfe613a02acbd4df3dc48d5a93ed8e05cf3a8fea37481b81be4a51d51",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/end.json",
+      "sha256": "7a7117999ddfd50eb0b22482dbdbdd3e83f2688b3cc1daaa127f3ee05229f09e",
+      "bytes": 97456,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/end.json",
+      "original_sha256": "7a7117999ddfd50eb0b22482dbdbdd3e83f2688b3cc1daaa127f3ee05229f09e",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-captures/394fdb13-a54f-4a99-a274-4a47acc2b475.jpg",
+      "sha256": "84a71db1adc78f7fa75432d7baa280605aa500ed99aa30e47751006d2c5d8b54",
+      "bytes": 103145,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-captures/394fdb13-a54f-4a99-a274-4a47acc2b475.jpg",
+      "original_sha256": "84a71db1adc78f7fa75432d7baa280605aa500ed99aa30e47751006d2c5d8b54",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-captures/394fdb13-a54f-4a99-a274-4a47acc2b475.json",
+      "sha256": "8aad9d2568904ec1547f43aa909444fc51dbe42c460e50d8eb60b0ab176e20f5",
+      "bytes": 742,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-captures/394fdb13-a54f-4a99-a274-4a47acc2b475.json",
+      "original_sha256": "ab2f74c2b632fe45df0a30f1c7b3da0ca4a93fcee97e651728b1d51d6a01666f",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-captures/61b22eb5-e560-4226-82e1-04ee232f0b66.jpg",
+      "sha256": "970c7d309ed7f1ab5cccb2fab41c7d276adc888292d12517772fef55582aad09",
+      "bytes": 81093,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-captures/61b22eb5-e560-4226-82e1-04ee232f0b66.jpg",
+      "original_sha256": "970c7d309ed7f1ab5cccb2fab41c7d276adc888292d12517772fef55582aad09",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-captures/61b22eb5-e560-4226-82e1-04ee232f0b66.json",
+      "sha256": "a2b090308248b3e5cd57ba3e828c3f3af213057ddb44664649bf6468831c053c",
+      "bytes": 719,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-captures/61b22eb5-e560-4226-82e1-04ee232f0b66.json",
+      "original_sha256": "6f86fce3bb4de695cf6136494e72251d4cd267c68ce76b8f9c8157f6f633efe6",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-captures/7a2a420f-3994-45a4-a7af-c545b96d5468.jpg",
+      "sha256": "787765fe0c560bf827aecdc3f28f91c16f13a7fc91ee51972b543e22dbc718b3",
+      "bytes": 123964,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-captures/7a2a420f-3994-45a4-a7af-c545b96d5468.jpg",
+      "original_sha256": "787765fe0c560bf827aecdc3f28f91c16f13a7fc91ee51972b543e22dbc718b3",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-captures/7a2a420f-3994-45a4-a7af-c545b96d5468.json",
+      "sha256": "5e3e8039017cbb668f165362f3276e0c8ec74576fae268b91da1e6eeb39d33b5",
+      "bytes": 712,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-captures/7a2a420f-3994-45a4-a7af-c545b96d5468.json",
+      "original_sha256": "74b7e39a7b6fffc7aa6f7f0831e6c6f58caf4d7dc34768b98bc53891f249a130",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-captures/f5b8c02a-9dcb-4e5b-8cc1-dfd9ee36b660.jpg",
+      "sha256": "94d9a1f9bf09823d03285bf583edaa91534d8f271f25b52491b470d7ff9ecf22",
+      "bytes": 78256,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-captures/f5b8c02a-9dcb-4e5b-8cc1-dfd9ee36b660.jpg",
+      "original_sha256": "94d9a1f9bf09823d03285bf583edaa91534d8f271f25b52491b470d7ff9ecf22",
+      "transforms": "NONE: exact original bytes"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-captures/f5b8c02a-9dcb-4e5b-8cc1-dfd9ee36b660.json",
+      "sha256": "9069a09543a7f645c4e3263bfe3f830c8513ac3362e824de6fb63a108547b216",
+      "bytes": 720,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-captures/f5b8c02a-9dcb-4e5b-8cc1-dfd9ee36b660.json",
+      "original_sha256": "18fc685bc780d934d191899fea17ca72be70fff15d8b4bfc3c6ef3f34f8dfef9",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-controls/83d9e0fc-891a-42a0-875a-40c9f81ad29a.json",
+      "sha256": "6dc55ff4d82ad43ffe9f183157b56a705fe3ce8e8fd6b9a519b4291c9fb96379",
+      "bytes": 671,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-controls/83d9e0fc-891a-42a0-875a-40c9f81ad29a.json",
+      "original_sha256": "6dc55ff4d82ad43ffe9f183157b56a705fe3ce8e8fd6b9a519b4291c9fb96379",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-controls/a137edc8-3450-446d-bc97-e4f543fdc8f2.json",
+      "sha256": "6de0ca199409a45ac4de48c98301282a1c9cbec87fd5c1b3646e656ff788e0f6",
+      "bytes": 121,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-controls/a137edc8-3450-446d-bc97-e4f543fdc8f2.json",
+      "original_sha256": "6de0ca199409a45ac4de48c98301282a1c9cbec87fd5c1b3646e656ff788e0f6",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-controls/dbc20a89-86c9-4398-b5a0-8412e621843f.json",
+      "sha256": "4c2bbe9f517f68e1cb2b9ff59278cf8d6c08b4062305f602c0078ac9e959d2c8",
+      "bytes": 20991,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-controls/dbc20a89-86c9-4398-b5a0-8412e621843f.json",
+      "original_sha256": "4c2bbe9f517f68e1cb2b9ff59278cf8d6c08b4062305f602c0078ac9e959d2c8",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-observations.json",
+      "sha256": "f49ac4dfdfc848b5d968b9dfb9fab694d7bcfdfbe064d773de1443d9694bdde1",
+      "bytes": 344,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-observations.json",
+      "original_sha256": "f49ac4dfdfc848b5d968b9dfb9fab694d7bcfdfbe064d773de1443d9694bdde1",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/native-process-lifetime.json",
+      "sha256": "91c5b1edf3a0831b3aaa714ab8c5fdd25b6ce15d522b279a989809fda65d9ee5",
+      "bytes": 442,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/native-process-lifetime.json",
+      "original_sha256": "91c5b1edf3a0831b3aaa714ab8c5fdd25b6ce15d522b279a989809fda65d9ee5",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/role-owned-cleanup.json",
+      "sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+      "bytes": 181,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/role-owned-cleanup.json",
+      "original_sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "native-1024x768/artifacts/ui-service-lifetime.json",
+      "sha256": "4eae56dc38796c892d638f399dbb7b890d2cf5f36b9132af49d014e905b3daf7",
+      "bytes": 2954,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T053058668437Z-729b43da2a9d5da1/commands/role-native-1024x768/attempt-1/artifacts/ui-service-lifetime.json",
+      "original_sha256": "d4981489bb164830a9282a02c74d21294dc622ccf8550477b5e953a1bf2a9a6d",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "build-desktop/development-result.json",
+      "sha256": "6caeaf3b30b563bc18319151d20ef08235bcf277ab08065919093d619fae31ae",
+      "bytes": 563,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T082059877939Z-acfe7cfe836a6878/development-result.json",
+      "original_sha256": "6caeaf3b30b563bc18319151d20ef08235bcf277ab08065919093d619fae31ae",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "build-desktop/end.json",
+      "sha256": "61bd9636cfa957c7dfb3691242b6199568f6230a2d0ae2206581d44cbaddba15",
+      "bytes": 98579,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T082059877939Z-acfe7cfe836a6878/commands/split-desktop-build/attempt-1/end.json",
+      "original_sha256": "61bd9636cfa957c7dfb3691242b6199568f6230a2d0ae2206581d44cbaddba15",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    },
+    {
+      "path": "build-desktop/artifacts/split-build-readback.json",
+      "sha256": "829d07a8bb7006007642867a98757cb043299d7706024676bec485c3049df50e",
+      "bytes": 765,
+      "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T082059877939Z-acfe7cfe836a6878/commands/split-desktop-build/attempt-1/artifacts/split-build-readback.json",
+      "original_sha256": "829d07a8bb7006007642867a98757cb043299d7706024676bec485c3049df50e",
+      "transforms": "JSON reserialization and absolute workspace/user-home prefix replacement only"
+    }
+  ],
+  "count": 307,
+  "bytes": 21932866
+}

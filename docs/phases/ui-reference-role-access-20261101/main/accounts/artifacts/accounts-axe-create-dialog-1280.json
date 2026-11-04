@@ -1,0 +1,33 @@
+{
+  "phase": "create-dialog-1280",
+  "axe_version": "4.14.0",
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22aa"
+  ],
+  "violations": [],
+  "incomplete": [],
+  "passed_rule_ids": [
+    "aria-allowed-attr",
+    "aria-conditional-attr",
+    "aria-hidden-body",
+    "aria-hidden-focus",
+    "aria-prohibited-attr",
+    "aria-valid-attr-value",
+    "aria-valid-attr",
+    "autocomplete-valid",
+    "button-name",
+    "color-contrast",
+    "duplicate-id-aria",
+    "form-field-multiple-labels",
+    "label",
+    "meta-viewport",
+    "nested-interactive",
+    "select-name",
+    "target-size"
+  ],
+  "scope": "Automated tagged rules on this actual rendered state; incomplete findings require manual assessment; no full WCAG conformance claim"
+}

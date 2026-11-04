@@ -11,16 +11,20 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-from candidate_fixture import CandidateFixture, candidate_fixture
+from candidate_fixture import (
+    CandidateFixture,
+    candidate_fixture,
+    legacy_candidate_command,
+    legacy_candidate_fixture,
+)
 from conftest import AuthWorkspace, make_workspace
 from cv_api import candidates, companies, positions
 from cv_api.candidates import CandidateError
 from cv_foundation import database
-from cv_foundation.candidate_contracts import CandidateCreate, candidate_constraints
+from cv_foundation.candidate_contracts import candidate_constraints
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from test_candidate_limits_configuration import advance, business, service
-from test_companies import grant
 
 from scripts import phase11_configure_limits as limits_operator
 
@@ -67,7 +71,6 @@ def http_page(
         PREFIX,
         headers=fixture.authority.headers(),
         params={
-            "purpose_id": fixture.authority.purpose,
             "q": term,
             "limit": limit,
             "include_archived": "true" if archived else "false",
@@ -85,7 +88,6 @@ def sql_page(
     *,
     after: str | None = None,
     limit: int = 1,
-    purpose: str | None = None,
     archived: bool = False,
 ) -> dict[str, Any]:
     with workspace.connect("cv_runtime") as connection:
@@ -93,9 +95,8 @@ def sql_page(
             "SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, fixture.authority.token)
         )
         row = connection.execute(
-            "SELECT cv.candidate_page_v1(%s,%s,%s,%s,%s,%s)",
+            "SELECT cv.candidate_page_v2(%s,%s,%s,%s,%s)",
             (
-                purpose or fixture.authority.purpose,
                 after,
                 term,
                 archived,
@@ -160,7 +161,6 @@ def test_displayed_phone_roundtrip_multiple_people_and_keyset(
         duplicate = workspace.client.get(
             PREFIX + "/" + first["id"] + "/duplicates",
             headers=fixture.authority.headers(),
-            params={"purpose_id": fixture.authority.purpose},
         )
         assert duplicate.status_code == 200
         assert [item["id"] for item in duplicate.json()["items"]] == [second["id"]]
@@ -170,12 +170,11 @@ def test_displayed_phone_roundtrip_multiple_people_and_keyset(
         assert len(before["candidate"]) == 2
         assert before["application"] == before["evaluation"] == []
         assert {item["phone_key"] for item in before["candidate_normalization"]} == {CANONICAL}
-        assert {item["revision"] for item in before["candidate_context"]} == {1}
+        assert {item["revision"] for item in before["candidate_profile_v2"]} == {1}
         archived_response = workspace.client.post(
             PREFIX + "/" + first["id"] + "/archive",
             headers=fixture.authority.headers(),
             json={
-                "purpose_id": fixture.authority.purpose,
                 "expected_revision": 1,
                 "reason": "Synthetic operational removal",
             },
@@ -242,7 +241,6 @@ def foreign_phone_overlap(
         copy("staff_user", {"tenant_id": foreign}, "tenant_id=%s", local)
         copy("membership", {"tenant_id": foreign}, "tenant_id=%s", local)
         copy("policy_version", {"tenant_id": foreign}, "tenant_id=%s", local)
-        copy("purpose_grant", {"tenant_id": foreign}, "tenant_id=%s", local)
         copy(
             "candidate",
             {"tenant_id": foreign, "id": person},
@@ -275,59 +273,40 @@ def foreign_phone_overlap(
                 scoped,
             )
         copy(
-            "candidate_context",
-            {"tenant_id": foreign, "scope_id": scope, "candidate_id": person},
-            "tenant_id=%s AND scope_id=%s",
+            "candidate_profile_v2",
+            {"tenant_id": foreign, "current_scope_id": scope, "candidate_id": person},
+            "tenant_id=%s AND current_scope_id=%s",
             scoped,
         )
     return person
 
 
-def test_phone_overlap_does_not_disclose_foreign_tenant_or_ungranted_purpose(
+def test_phone_overlap_does_not_disclose_foreign_tenant_or_accept_retired_authority(
     workspace: AuthWorkspace,
 ) -> None:
     fixture = candidate_fixture(workspace)
     authority = fixture.authority
     own = create(workspace, fixture, email=None, phone=PHONE)
     foreign = foreign_phone_overlap(workspace, fixture, own)
-    other_purpose = str(uuid4())
-    with workspace.connect() as connection:
-        connection.execute(
-            "INSERT INTO cv.policy_version SELECT tenant_id,%s,'purpose',%s,"
-            "owner_user_id,owner_role,synthetic_only,activated_at,expires_at,definition "
-            "FROM cv.policy_version WHERE tenant_id=%s AND id=%s",
-            (
-                other_purpose,
-                "synthetic-search-denied-" + other_purpose,
-                authority.tenant,
-                authority.purpose,
-            ),
-        )
     before = snapshot(workspace)
-    matches(workspace, fixture, PHONE, [own["id"]])
-    matches(workspace, fixture, CANONICAL, [own["id"]])
-    for purpose in (authority.purpose, other_purpose):
+    for term in (PHONE, CANONICAL):
+        matches(workspace, fixture, term, [own["id"]])
+        assert workspace.client.get(PREFIX, params={"q": term}).status_code == 401
         assert (
-            workspace.client.get(PREFIX, params={"purpose_id": purpose, "q": PHONE}).status_code
-            == 401
+            workspace.client.get(
+                PREFIX, headers=authority.headers(), params={"purpose_id": str(uuid4()), "q": term}
+            ).status_code
+            == 422
+        )
+        assert (
+            workspace.client.get(
+                PREFIX, headers=authority.headers(), params={"tenant_id": str(uuid4()), "q": term}
+            ).status_code
+            == 422
         )
     assert (
-        workspace.client.get(
-            PREFIX + "/" + foreign,
-            headers=authority.headers(),
-            params={"purpose_id": authority.purpose},
-        ).status_code
-        == 404
+        workspace.client.get(PREFIX + "/" + foreign, headers=authority.headers()).status_code == 404
     )
-    assert (
-        workspace.client.get(
-            PREFIX, headers=authority.headers(), params={"purpose_id": other_purpose, "q": PHONE}
-        ).status_code
-        == 403
-    )
-    with pytest.raises(psycopg.Error) as denied:
-        sql_page(workspace, fixture, PHONE, purpose=other_purpose)
-    assert denied.value.sqlstate == "P0702"
     with workspace.connect("cv_runtime") as connection:
         connection.execute("SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, authority.token))
         assert connection.execute(
@@ -338,46 +317,13 @@ def test_phone_overlap_does_not_disclose_foreign_tenant_or_ungranted_purpose(
     with workspace.connect("cv_public") as connection:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute(
-                "SELECT cv.candidate_page_v1(%s,NULL,%s,false,1,%s)",
-                (
-                    authority.purpose,
-                    PHONE,
-                    Jsonb(candidate_constraints(workspace.settings.resources).model_dump()),
-                ),
+                "SELECT cv.candidate_page_v2(NULL,%s,false,1,%s)",
+                (PHONE, Jsonb(candidate_constraints(workspace.settings.resources).model_dump())),
             )
     assert snapshot(workspace) == before
 
-    # A separately admitted purpose with a live explicit resource policy still
-    # cannot find a person's contact from the original purpose.
-    grant(workspace, authority.token, authority.user, other_purpose)
-    with workspace.connect() as connection:
-        resource = connection.execute(
-            "SELECT definition,expires_at FROM cv.policy_version WHERE tenant_id=%s AND id=%s",
-            (authority.tenant, fixture.body["resource_policy_id"]),
-        ).fetchone()
-        assert resource is not None
-    activated = workspace.client.post(
-        "/staff/v1/policies",
-        headers=authority.headers(),
-        json={
-            "kind": "resource",
-            "version": "synthetic-search-resource-" + other_purpose,
-            "expires_at": resource[1].isoformat(),
-            "definition": {**resource[0], "candidate_purpose_ids": [other_purpose]},
-        },
-    )
-    assert activated.status_code == 200
-    granted_before = snapshot(workspace)
-    authorized_empty = workspace.client.get(
-        PREFIX, headers=authority.headers(), params={"purpose_id": other_purpose, "q": PHONE}
-    )
-    assert authorized_empty.status_code == 200 and authorized_empty.json()["items"] == []
-    assert sql_page(workspace, fixture, PHONE, purpose=other_purpose)["items"] == []
-    matches(workspace, fixture, PHONE, [own["id"]])
-    assert snapshot(workspace) == granted_before
 
-
-@pytest.mark.parametrize("revocation", ["withdraw", "purpose", "source", "expiry"])
+@pytest.mark.parametrize("revocation", ["withdraw", "account", "source", "expiry"])
 def test_phone_search_excludes_withdrawn_expired_or_revoked_scopes(
     workspace: AuthWorkspace, revocation: str
 ) -> None:
@@ -397,18 +343,16 @@ def test_phone_search_excludes_withdrawn_expired_or_revoked_scopes(
             PREFIX + "/" + person["id"] + "/withdraw",
             headers=authority.headers(),
             json={
-                "purpose_id": authority.purpose,
                 "expected_revision": 1,
                 "reason": "Synthetic withdrawal",
             },
         )
         assert withdrawn.status_code == 200
-    elif revocation == "purpose":
+    elif revocation == "account":
         with workspace.connect() as connection:
             connection.execute(
-                "UPDATE cv.purpose_grant SET active=false "
-                "WHERE (tenant_id,user_id,purpose_id)=(%s,%s,%s)",
-                (authority.tenant, authority.user, authority.purpose),
+                "UPDATE cv.membership SET active=false WHERE (tenant_id,user_id)=(%s,%s)",
+                (authority.tenant, authority.user),
             )
     elif revocation == "source":
         with workspace.connect() as connection:
@@ -429,18 +373,18 @@ def test_phone_search_excludes_withdrawn_expired_or_revoked_scopes(
             )
     before = snapshot(workspace)
     for term in (PHONE, CANONICAL):
-        if revocation == "purpose":
+        if revocation == "account":
             assert (
                 workspace.client.get(
                     PREFIX,
                     headers=authority.headers(),
-                    params={"purpose_id": authority.purpose, "q": term},
+                    params={"q": term},
                 ).status_code
                 == 403
             )
             with pytest.raises(psycopg.Error) as denied:
                 sql_page(workspace, fixture, term)
-            assert denied.value.sqlstate == "P0702"
+            assert denied.value.sqlstate == "42501"
         else:
             matches(workspace, fixture, term, [])
     assert snapshot(workspace) == before
@@ -460,8 +404,8 @@ def test_search_consent_is_rechecked_after_early_constraints(workspace: AuthWork
     with pytest.raises(CandidateError) as denied:
         with api.transaction(fixture.authority.token) as tx:
             row = tx.execute(
-                "SELECT cv.candidate_page_v1(%s,NULL,%s,false,1,%s)",
-                (fixture.authority.purpose, PHONE, Jsonb(api.constraints.model_dump())),
+                "SELECT cv.candidate_page_v2(NULL,%s,false,1,%s)",
+                (PHONE, Jsonb(api.constraints.model_dump())),
             ).fetchone()
             assert row is not None and len(row[0]["items"]) == 1
             tx.validate_constraints()
@@ -488,14 +432,12 @@ def test_0037_to_0038_preserves_history_limits_and_exact_command_replay(
     ) as workspace:
         for module in (database, candidates, companies, positions, limits_operator):
             monkeypatch.setattr(module, "SCHEMA_REVISION", PREDECESSOR)
-        fixture = candidate_fixture(workspace) if populated else None
-        dto, person, key = None, None, uuid4()
+        fixture = legacy_candidate_fixture(workspace) if populated else None
+        payload, person, key = None, None, uuid4()
         if fixture is not None:
-            dto = CandidateCreate.model_validate({**fixture.body, "email": None, "phone": PHONE})
-            original = service(workspace, workspace.settings.resources).command(
-                "create", fixture.authority.token, key, dto
-            )
-            person = original.candidate
+            payload = {**fixture.body, "email": None, "phone": PHONE}
+            original = legacy_candidate_command(workspace, fixture, "create", str(key), payload)
+            person = original["candidate"]
         before = snapshot(workspace)
         assert bool(before["candidate"]) is populated
         with workspace.connect() as connection:
@@ -524,14 +466,30 @@ def test_0037_to_0038_preserves_history_limits_and_exact_command_replay(
             )
         for module in (database, candidates, companies, positions, limits_operator):
             monkeypatch.setattr(module, "SCHEMA_REVISION", HEAD)
-        if fixture is not None and dto is not None and person is not None:
-            replay = service(workspace, workspace.settings.resources).command(
-                "create", fixture.authority.token, key, dto
-            )
-            assert replay.replayed and replay.candidate == person
+        if fixture is not None and payload is not None and person is not None:
+            replay = legacy_candidate_command(workspace, fixture, "create", str(key), payload)
+            assert replay["replayed"] and replay["candidate"] == person
             for term in (PHONE, CANONICAL):
-                matches(workspace, fixture, term, [str(person.id)])
+                with workspace.connect("cv_runtime") as connection:
+                    connection.execute(
+                        "SELECT cv.auth_bind(%s,%s)",
+                        (workspace.instance_id, fixture.authority.token),
+                    )
+                    row = connection.execute(
+                        "SELECT cv.candidate_page_v1(%s,NULL,%s,false,1,%s)",
+                        (
+                            fixture.authority.purpose,
+                            term,
+                            Jsonb(candidate_constraints(workspace.settings.resources).model_dump()),
+                        ),
+                    ).fetchone()
+                    assert row is not None and [item["id"] for item in row[0]["items"]] == [
+                        person["id"]
+                    ]
+                    connection.execute("SET CONSTRAINTS ALL IMMEDIATE")
+                    connection.execute("SELECT cv.auth_validate_transaction()")
             assert snapshot(workspace) == before
+
     assert ledger_path.read_bytes() == ledger_bytes
     for name, digest in frozen.items():
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest

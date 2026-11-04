@@ -1,0 +1,27 @@
+{
+  "schema": "worker-b-publication-privacy-check/v1",
+  "checked_at": "2026-11-03T11:28:57.624518+00:00",
+  "result": "PASS_WITH_EXPLICIT_BOUNDED_METHOD",
+  "method": [
+    "Exact cv-pytest/v1 raw root/report keys and nodeid prefix allowlist; no captured payload/stdout fields",
+    "Exact synthetic policy definitions/diff/value/provenance comparisons and six-null-default field set",
+    "Private-key/DSN/bearer/JWT value scan and credential/contact-value key scan",
+    "One exact non-secret authorization prose field validated rather than globally ignored",
+    "All80 unique nodeids bind to actual passed call records, prior2 failed calls still present",
+    "All original selected inputs rehashed against provenance; all seven copied raw hashes identical",
+    "README links and all raw paths resolve; manifest verification covers every other packet file"
+  ],
+  "safe_raw_byte_copies": 7,
+  "final_unique_cases": 80,
+  "retained_failed_observations": 2,
+  "missing_case_or_raw_paths": 0,
+  "forbidden_secret_or_contact_value_hits": 0,
+  "validated_safe_prose_field_count": 1,
+  "source_local_context_only": true,
+  "policy_observations": 6,
+  "private_fixture_DB_runtime_model_credential_contact_or_CV_content_included": false,
+  "old_orphan_cleanup_refusal_disclosed_and_not_called_clean": true,
+  "protected10_readback_matches": true,
+  "publication_scope": "Evidence document transformations only; no tests, DB, ports, services or Git actions",
+  "limits": "Pattern/schema checks are bounded and do not establish universal secret detection, a reviewer decision or a final gate."
+}

@@ -1,0 +1,23 @@
+{
+  "action": "Native candidate edit dialog initial name focus; source/consent/retention/erasure policy fields retained; no purpose selector",
+  "at": "2026-11-01T14:49:57.414Z",
+  "image_file": "85f695c2-5b44-40ea-a6f3-ba422825504e.jpg",
+  "image_sha256": "83ac647563af69c4a19be06c0b8edb05ff6f6aaeffee8441647eeb55fa1550b1",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134380180954469112",
+        "pid": 20528,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 23572,
+      "pid": 20528
+    }
+  ],
+  "screenshot_id": "single-region",
+  "window": 788442
+}

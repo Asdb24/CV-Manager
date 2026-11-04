@@ -1,0 +1,22 @@
+[
+  {
+    "name": "module-origin",
+    "exit_code": 0,
+    "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+  },
+  {
+    "name": "auth-collection",
+    "exit_code": 0,
+    "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+  },
+  {
+    "name": "python-unit",
+    "exit_code": 0,
+    "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+  },
+  {
+    "name": "guard",
+    "exit_code": 0,
+    "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+  }
+]

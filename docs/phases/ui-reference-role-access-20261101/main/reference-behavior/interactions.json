@@ -1,0 +1,909 @@
+{
+  "schema": "ui-reference-interactions/v1",
+  "at": "2026-10-31T06:01:23.286Z",
+  "checks": [
+    {
+      "name": "public search, filter and selected job",
+      "pass": true
+    },
+    {
+      "name": "required, local PDF, consent, receipt download, lookup reset",
+      "pass": true,
+      "evidence": {
+        "filename": "bien-nhan-mau.txt",
+        "uploadClaim": false
+      }
+    },
+    {
+      "name": "general application keeps no position",
+      "pass": true
+    },
+    {
+      "name": "sample login, password visibility, overview candidate and dialog focus",
+      "pass": true
+    },
+    {
+      "name": "review tabs arrows, wrap, Home End and hover geometry",
+      "pass": true,
+      "evidence": {
+        "background": "rgba(0, 0, 0, 0)",
+        "radius": "0px",
+        "buttons": [
+          {
+            "height": 48,
+            "outline": "3px"
+          },
+          {
+            "height": 48,
+            "outline": "3px"
+          },
+          {
+            "height": 48,
+            "outline": "3px"
+          }
+        ]
+      }
+    },
+    {
+      "name": "position tabs, null scoring and person context",
+      "pass": true
+    },
+    {
+      "name": "comparison selected criterion and zero selection",
+      "pass": true
+    },
+    {
+      "name": "CSV download contains BOM and six fixtures",
+      "pass": true,
+      "evidence": {
+        "filename": "bao-cao-du-lieu-mau.csv",
+        "rows": 6,
+        "bom": true
+      }
+    },
+    {
+      "name": "desktop/login width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/overview width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/candidates width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/profile width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/review width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/positions width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/companies width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/compare width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/reports width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/settings width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/jobs width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/apply width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/receipt width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/tracking width 1440: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/login width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/overview width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/candidates width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/profile width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/review width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/positions width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/companies width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/compare width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/reports width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/settings width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/jobs width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/apply width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/receipt width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/tracking width 1024: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 1024,
+        "scrollWidth": 1024,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/login width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/overview width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/candidates width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/profile width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/review width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/positions width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/companies width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/compare width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/reports width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/settings width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/jobs width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/apply width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/receipt width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/tracking width 390: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "scrollWidth": 390,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/login width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/overview width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/candidates width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/profile width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/review width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/positions width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/companies width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/compare width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/reports width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "desktop/settings width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/jobs width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/apply width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/receipt width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    },
+    {
+      "name": "website/tracking width 320: overflow and axe",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scrollWidth": 320,
+        "font": "Inter, sans-serif"
+      }
+    }
+  ],
+  "errors": [],
+  "audits": [
+    {
+      "surface": "desktop",
+      "route": "login",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "overview",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "candidates",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "profile",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "review",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "positions",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "companies",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "compare",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "reports",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "settings",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "jobs",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "apply",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "receipt",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "tracking",
+      "width": 1440,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "login",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "overview",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "candidates",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "profile",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "review",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "positions",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "companies",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "compare",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "reports",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "settings",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "jobs",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "apply",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "receipt",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "tracking",
+      "width": 1024,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "login",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "overview",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "candidates",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "profile",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "review",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "positions",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "companies",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "compare",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "reports",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "settings",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "jobs",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "apply",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "receipt",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "tracking",
+      "width": 390,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "login",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "overview",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "candidates",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "profile",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "review",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "positions",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "companies",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "compare",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "reports",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "desktop",
+      "route": "settings",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "jobs",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "apply",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "receipt",
+      "width": 320,
+      "violations": []
+    },
+    {
+      "surface": "website",
+      "route": "tracking",
+      "width": 320,
+      "violations": []
+    }
+  ],
+  "pass": true
+}

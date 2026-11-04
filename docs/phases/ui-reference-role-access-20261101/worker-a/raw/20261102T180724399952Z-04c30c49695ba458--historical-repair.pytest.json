@@ -1,0 +1,485 @@
+{
+  "collection": [
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[valid]",
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[null_key]",
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_empty]",
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_kind_null]",
+    "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_level_missing]",
+    "tests/auth/test_rubric_sql_migration.py::test_empty_database_can_downgrade_then_upgrade_under_existing_policy",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[valid_text_predecessor]",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_control]",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_format]",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_control]",
+    "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_format]",
+    "tests/auth/test_project_audit_repair.py::test_restricted_jd_dates_reject_atomically_and_leave_keys_usable",
+    "tests/auth/test_project_audit_repair.py::test_boundary_dates_and_explicit_null_roundtrip",
+    "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[protected_whitespace]",
+    "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_casefold]",
+    "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_normalization]",
+    "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[blank_unicode_title]",
+    "tests/auth/test_project_audit_repair.py::test_protected_term_utf8_whitespace_and_normalization_match_python",
+    "tests/auth/test_project_audit_repair.py::test_protected_term_upgrade_refuses_existing_approved_without_rewriting_history",
+    "tests/auth/test_project_audit_repair.py::test_unicode_identity_matches_pinned_python_on_casefold_whitespace_and_boundaries",
+    "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[jd_infinity]",
+    "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[protected_whitespace]",
+    "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[duplicate_casefold]",
+    "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[valid]",
+    "tests/auth/test_project_audit_repair.py::test_new_empty_migration_downgrade_and_upgrade"
+  ],
+  "collection_id": "3e0a46e99a4beb952143138cb817130108ec25ce278dc0ced785eb38e840cb5f",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[valid]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[valid]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[valid]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[null_key]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[null_key]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[null_key]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_empty]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_empty]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_empty]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_kind_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_kind_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_kind_null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_level_missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_level_missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_populated_forward_or_refused_install_preserves_all_bytes[mandatory_level_missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_empty_database_can_downgrade_then_upgrade_under_existing_policy",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_empty_database_can_downgrade_then_upgrade_under_existing_policy",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_empty_database_can_downgrade_then_upgrade_under_existing_policy",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[valid_text_predecessor]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[valid_text_predecessor]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[valid_text_predecessor]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_definition_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_control]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_sql_migration.py::test_text_predecessor_rows_are_preserved_or_refused[text_source_format]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_restricted_jd_dates_reject_atomically_and_leave_keys_usable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_restricted_jd_dates_reject_atomically_and_leave_keys_usable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_restricted_jd_dates_reject_atomically_and_leave_keys_usable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_boundary_dates_and_explicit_null_roundtrip",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_boundary_dates_and_explicit_null_roundtrip",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_boundary_dates_and_explicit_null_roundtrip",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[protected_whitespace]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[protected_whitespace]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[protected_whitespace]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_casefold]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_casefold]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_casefold]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_normalization]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_normalization]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[duplicate_normalization]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[blank_unicode_title]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[blank_unicode_title]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_quality_parity_at_actual_command_and_draft_readback[blank_unicode_title]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_protected_term_utf8_whitespace_and_normalization_match_python",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_protected_term_utf8_whitespace_and_normalization_match_python",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_protected_term_utf8_whitespace_and_normalization_match_python",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_protected_term_upgrade_refuses_existing_approved_without_rewriting_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_protected_term_upgrade_refuses_existing_approved_without_rewriting_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_protected_term_upgrade_refuses_existing_approved_without_rewriting_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_unicode_identity_matches_pinned_python_on_casefold_whitespace_and_boundaries",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_unicode_identity_matches_pinned_python_on_casefold_whitespace_and_boundaries",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_unicode_identity_matches_pinned_python_on_casefold_whitespace_and_boundaries",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[jd_infinity]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[jd_infinity]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[jd_infinity]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[protected_whitespace]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[protected_whitespace]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[protected_whitespace]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[duplicate_casefold]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[duplicate_casefold]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[duplicate_casefold]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[valid]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[valid]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_predecessor_failure_and_transactional_install_refusal_or_preservation[valid]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_new_empty_migration_downgrade_and_upgrade",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_new_empty_migration_downgrade_and_upgrade",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_project_audit_repair.py::test_new_empty_migration_downgrade_and_upgrade",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

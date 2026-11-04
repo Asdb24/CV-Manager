@@ -44,7 +44,7 @@ class CompanyValues(ClosedModel):
 
 
 class CompanyCreate(CompanyValues):
-    purpose_id: UUID
+    """Values authorized by the current server account, with no selected purpose."""
 
 
 class CompanyUpdate(CompanyCreate):
@@ -52,7 +52,6 @@ class CompanyUpdate(CompanyCreate):
 
 
 class CompanyArchive(ClosedModel):
-    purpose_id: UUID
     expected_revision: int = Field(gt=0, le=2147483647, strict=True)
 
 
@@ -88,7 +87,6 @@ class CompanyPage(ClosedModel):
 
 
 class CompanyQuery(ClosedModel):
-    purpose_id: UUID
     after: UUID | None = None
     q: DisplayText | None = None
     limit: int | None = Field(default=None, gt=0, le=1000)
@@ -96,7 +94,7 @@ class CompanyQuery(ClosedModel):
 
 
 class CompanyReadQuery(ClosedModel):
-    purpose_id: UUID
+    """Closed empty query rejects obsolete authority fields."""
 
 
 class CompanyDuplicate(ClosedModel):
@@ -150,7 +148,7 @@ class CompanyMetadataQuery(ClosedModel):
 
 
 class CompanyOwnerQuery(CompanyMetadataQuery):
-    purpose_id: UUID
+    """Same-agency staff directory cursor, authorized by current role."""
 
 
 def validate_values(body: CompanyValues, resources: Resources) -> None:

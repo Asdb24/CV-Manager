@@ -1,0 +1,27 @@
+{
+  "binary_copy": "<WORKSPACE>\\.local\\role-access-ui\\20261104T020844407785Z-7cb0da3f8764939a\\role-native-normal-use\\attempt-1\\inspected-shell.exe",
+  "binary_sha256": "0690d51b470af72103ed68f6c258532bd92357bc0ec666fe52554f51da48fe50",
+  "captures": "<WORKSPACE>\\.local\\role-access-ui\\20261104T020844407785Z-7cb0da3f8764939a\\role-native-normal-use\\attempt-1\\native-captures",
+  "configuration": "<WORKSPACE>\\.local\\role-access-ui\\20261104T020844407785Z-7cb0da3f8764939a\\role-native-normal-use\\attempt-1\\settings.json",
+  "configuration_sha256": "cf9fbc2619b1e691e40ef274e442d188bfb6d2f1889456eda007dbedd80d530f",
+  "controls": "<WORKSPACE>\\.local\\role-access-ui\\20261104T020844407785Z-7cb0da3f8764939a\\role-native-normal-use\\attempt-1\\native-controls",
+  "fixture": "<WORKSPACE>\\.local\\role-access-ui\\20261104T020844407785Z-7cb0da3f8764939a\\role-native-normal-use\\attempt-1\\native-fixture.json",
+  "initial_restore_size": "1280x800",
+  "overlay_sha256": "8c1f6664f38ff62d8a9614e7c814e331651b68265aecc4284bb6f1ded1f0c932",
+  "run": "docs/verification-runs/ui-role-access-20261101/20261104T020844407785Z-7cb0da3f8764939a",
+  "scope": "Owned shell observed; native business/geometry proof pending",
+  "shell": {
+    "identity": {
+      "created": "134382317546398819",
+      "pid": 24712,
+      "running": true
+    },
+    "image": "agency-cv-shell.exe",
+    "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+    "in_owned_job": true,
+    "membership": "kernel-owned-job-list",
+    "parent_pid": 24060,
+    "pid": 24712
+  },
+  "window_mode_requested": "maximized"
+}

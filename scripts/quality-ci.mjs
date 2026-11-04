@@ -146,19 +146,59 @@ export function validateQuality(manifest, workflowText) {
     ),
   );
   assert(install.includes("cargo fetch --locked"));
-  const assets = job.steps.find(
-    (step) => step.name === "Prepare existing desktop assets for Rust checks",
+  const baselineStep = job.steps.findIndex(
+    (step) => step.name === "Create external historical baseline",
   );
-  assert.equal(assets["working-directory"], "apps/desktop");
-  assert.equal(assets.run, "node ../../node_modules/vite/bin/vite.js build");
-  assert.deepEqual(assets.env, {
+  const checkpointStep = job.steps.findIndex(
+    (step) => step.name === "Run immutable quality checkpoint",
+  );
+  assert(
+    baselineStep > 0 && checkpointStep > baselineStep,
+    "BASELINE_MUST_PRECEDE_HARNESS",
+  );
+  assert.equal(
+    job.steps[baselineStep].env.BASELINE_ROOT,
+    "${{ runner.temp }}/cv-manager-evidence-baselines",
+  );
+  assert.equal(
+    job.steps[baselineStep].run,
+    'node scripts/evidence.mjs baseline-create --root . --settings .local/verification/baseline-settings.json --external-root "$env:BASELINE_ROOT"',
+  );
+  assert.equal(
+    job.steps[checkpointStep].run,
+    "node scripts/evidence.mjs checkpoint --root . --settings .local/verification/baseline-settings.json --owner ci-quality --evidence-root docs/verification-runs --profile tooling-test --requirements infra/verification/quality.json --report docs/verification/QUALITY_REPORT_TEMPLATE.md",
+  );
+  assert.deepEqual(job.steps[checkpointStep].env, {
     APP_CONFIG_FILE: "${{ github.workspace }}/infra/config/test.json",
     APP_PROFILE: "test",
   });
+  const evidenceQuality = JSON.parse(
+    readFileSync(path.join(root, "infra/verification/quality.json"), "utf8"),
+  );
   for (const task of manifest.quality_tasks)
     assert(
-      job.steps.some((step) => step.run === `node scripts/tasks.mjs ${task}`),
+      evidenceQuality.commands.some(
+        (command) =>
+          JSON.stringify(command.argv) ===
+          JSON.stringify(["node", "scripts/tasks.mjs", task]),
+      ),
     );
+  for (const id of [
+    "evidence-unit-and-process",
+    "bypass-guard",
+    "historical-preservation",
+    "workflow-contract",
+  ])
+    assert(evidenceQuality.commands.some((command) => command.id === id));
+  const assets = evidenceQuality.commands.find(
+    (command) => command.id === "desktop-assets",
+  );
+  assert.equal(assets.cwd, "apps/desktop");
+  assert.deepEqual(assets.argv, [
+    "node",
+    "../../node_modules/vite/bin/vite.js",
+    "build",
+  ]);
   return {
     valid: true,
     repository: approved,

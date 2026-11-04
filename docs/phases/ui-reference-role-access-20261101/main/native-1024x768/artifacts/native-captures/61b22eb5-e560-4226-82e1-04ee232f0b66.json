@@ -1,0 +1,23 @@
+{
+  "action": "Escape1024 closed dialog; opener focus visually recorded",
+  "at": "2026-11-02T05:32:41.285Z",
+  "image_file": "61b22eb5-e560-4226-82e1-04ee232f0b66.jpg",
+  "image_sha256": "970c7d309ed7f1ab5cccb2fab41c7d276adc888292d12517772fef55582aad09",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134380710903515310",
+        "pid": 25268,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 24008,
+      "pid": 25268
+    }
+  ],
+  "screenshot_id": "single-region",
+  "window": 526298
+}

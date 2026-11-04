@@ -1,0 +1,114 @@
+[
+  {
+    "path": "candidate-sql-67/development-result.json",
+    "sha256": "7a21811f412c2f20d7d80f9fc27498866e9b77a19b3fb8242161885535a57407",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T172133338139Z-4b3ecf37294e42e0/development-result.json",
+    "original_sha256": "7a21811f412c2f20d7d80f9fc27498866e9b77a19b3fb8242161885535a57407",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "candidate-sql-67/end.json",
+    "sha256": "f2d88d541926de446da5220537ac2c9eb0db48485602257171d8fc9f4345bd6f",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T172133338139Z-4b3ecf37294e42e0/commands/candidate-current-67-raw/attempt-1/end.json",
+    "original_sha256": "f2d88d541926de446da5220537ac2c9eb0db48485602257171d8fc9f4345bd6f",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "candidate-sql-67/raw/pytest.json",
+    "sha256": "fe2437d6cbc00170a797bc941a73a17f4f1e534d368d563596cfc88ace92e1b9",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T172133338139Z-4b3ecf37294e42e0/commands/candidate-current-67-raw/attempt-1/artifacts/raw/pytest.json",
+    "original_sha256": "fe2437d6cbc00170a797bc941a73a17f4f1e534d368d563596cfc88ace92e1b9",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "candidate-sql-67/role-owned-cleanup.json",
+    "sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T172133338139Z-4b3ecf37294e42e0/commands/candidate-current-67-raw/attempt-1/artifacts/role-owned-cleanup.json",
+    "original_sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "company-browser-7/development-result.json",
+    "sha256": "2362f6cacbf05f110672e404ef699080f87169d33644926639c427741285aeeb",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T055506258082Z-03ebaa57106dcc72/development-result.json",
+    "original_sha256": "2362f6cacbf05f110672e404ef699080f87169d33644926639c427741285aeeb",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "company-browser-7/end.json",
+    "sha256": "3e2fddc3b2bd99ea36658f05cc8be12b24559ea8db9844abc5035da69d1e0354",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T055506258082Z-03ebaa57106dcc72/commands/role-company-ui/attempt-1/end.json",
+    "original_sha256": "3e2fddc3b2bd99ea36658f05cc8be12b24559ea8db9844abc5035da69d1e0354",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "company-browser-7/raw/playwright.json",
+    "sha256": "25d20df12254620923361ce9934e30b1d652c1d4e5fac60e3a70936f19008525",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T055506258082Z-03ebaa57106dcc72/commands/role-company-ui/attempt-1/artifacts/raw/playwright.json",
+    "original_sha256": "f67811f6db28ccb5cf0a407bbb7965cd4ba36be7150fe28e509ef841366a2122",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "company-browser-7/role-owned-cleanup.json",
+    "sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T055506258082Z-03ebaa57106dcc72/commands/role-company-ui/attempt-1/artifacts/role-owned-cleanup.json",
+    "original_sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "authoring-browser-19/development-result.json",
+    "sha256": "c9c82e86557fd174e071996aa75bfd413f6586ad86fd7df0cb42de4bf18b0a6a",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T055653869069Z-aa43fd1a878c3bbd/development-result.json",
+    "original_sha256": "c9c82e86557fd174e071996aa75bfd413f6586ad86fd7df0cb42de4bf18b0a6a",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "authoring-browser-19/end.json",
+    "sha256": "b5d3ba72de96652de438e1a85d819f1405757abbfd6fdec4106a82d8d8e03447",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T055653869069Z-aa43fd1a878c3bbd/commands/role-authoring-ui/attempt-1/end.json",
+    "original_sha256": "b5d3ba72de96652de438e1a85d819f1405757abbfd6fdec4106a82d8d8e03447",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "authoring-browser-19/raw/playwright.json",
+    "sha256": "dc94ddb462150fee946eb77d2b493594b0b51a2ec60b5ec0741a34a7b5351a6a",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T055653869069Z-aa43fd1a878c3bbd/commands/role-authoring-ui/attempt-1/artifacts/raw/playwright.json",
+    "original_sha256": "874904b8dcc86111445d9b42aa9ebb151b1e79b6083b7049301152ad2162784a",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "authoring-browser-19/role-owned-cleanup.json",
+    "sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261102T055653869069Z-aa43fd1a878c3bbd/commands/role-authoring-ui/attempt-1/artifacts/role-owned-cleanup.json",
+    "original_sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "candidate-browser-18/development-result.json",
+    "sha256": "31b7c3d2efe340caba0149cbbcef4baa8df19617e32dd9553d5f5974bb7671fe",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144509902462Z-7f0f6ba42b812b72/development-result.json",
+    "original_sha256": "31b7c3d2efe340caba0149cbbcef4baa8df19617e32dd9553d5f5974bb7671fe",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "candidate-browser-18/end.json",
+    "sha256": "7a83360214a624b57b0c8072c8486bbc14b1e5a0a34872a0f6cccc048e15c568",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144509902462Z-7f0f6ba42b812b72/commands/role-business-ui/attempt-1/end.json",
+    "original_sha256": "7a83360214a624b57b0c8072c8486bbc14b1e5a0a34872a0f6cccc048e15c568",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "candidate-browser-18/raw/playwright.json",
+    "sha256": "f7bc7dd642d3732440e222c83142a87f52d80bc975275f66b28d0de355997a71",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144509902462Z-7f0f6ba42b812b72/commands/role-business-ui/attempt-1/artifacts/raw/playwright.json",
+    "original_sha256": "1a19b375fe974039684d28af63ae0ea19c9ff9734ae9872d2a14ad9971f3b07b",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "candidate-browser-18/role-owned-cleanup.json",
+    "sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261101T144509902462Z-7f0f6ba42b812b72/commands/role-business-ui/attempt-1/artifacts/role-owned-cleanup.json",
+    "original_sha256": "80b87b832cd1b58fe7b74f6b79b7db983fcfc005f446c3a1a1852024a6d25777",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise original UTF8 text retained"
+  }
+]

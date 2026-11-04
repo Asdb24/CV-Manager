@@ -1,0 +1,183 @@
+{
+  "schema": "cv-additional-ui-audit/v1",
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "created_at": "2026-11-03T11:49:54.359034+00:00",
+  "role": "Exactly one additional user-requested read-only auditor, distinct from SAME Curie tester-reviewer; no agents invoked",
+  "scope": "Full active 31 October staff/public reference integration and 1 November purpose-free authenticated account-role goal; source/artifact audit plus two focused synthetic component reproductions, not a complete runtime test rerun",
+  "source_digest": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+  "candidate_manifest": ".local/ui-reference-20261101/main/CANDIDATE_REVIEW_03.json",
+  "candidate_manifest_sha256": "29ff8aeb6f0cea34c3e54cfdaab590cfa636163a93fdfd634a3525bfd8e7fd32",
+  "candidate_diff_sha256": "84f7580518a71da436fa4bf06fca0d317233f09579384aa76bb1fea40853b903",
+  "candidate_tree": "dc9d61371039ee08c9649aa38b744b3f77e7faec",
+  "candidate_parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+  "candidate_paths": 607,
+  "audit_status": "CHANGES_REQUIRED",
+  "phase_or_delivery_gate": "NOT_ASSESSED_OR_GRANTED",
+  "findings": [
+    {
+      "id": "UIAUD-001",
+      "severity": "HIGH",
+      "priority": "P1",
+      "status": "OPEN",
+      "title": "A withdrawn duplicate remains visible after a successful authority refresh",
+      "file": "apps/desktop/src/candidates/workspace.tsx",
+      "start_line": 276,
+      "end_line": 283,
+      "evidence_case": "DUPLICATE_WITHDRAWAL_REFRESH",
+      "trigger": "Open candidate A with a duplicate suggestion B, then withdraw B while A stays active; focus the window or allow the periodic authority refresh.",
+      "observed": "The actual component refreshed staff access, list and selected A. The table redacted B, and the current duplicate source returned no matches, but the duplicate section retained B display_name and its matching-contact indicator. No JavaScript error occurred.",
+      "cause": "The refresh path only replaces list/detail. It neither refreshes duplicates nor clears them unless the SELECTED record loses consent. A different suggested person losing consent therefore leaves the old private suggestion indefinitely visible.",
+      "impact": "Private candidate identity/contact-match information remains displayed after withdrawal, even after successful revalidation. This violates the role amendment privacy/redaction obligation.",
+      "requested_fix": "Revalidate or invalidate all displayed duplicate suggestions on authority/privacy refresh, including when the selected person remains active; suppress late duplicate replies after withdrawal or selection changes. Preserve unrelated valid drafts.",
+      "verification_scope": "Reproduced with the real React CandidateWorkspace and actual helper code, headless Chromium and isolated synthetic CandidateClient/metadata responses. No real SQL/API or production withdrawal was executed by this auditor.",
+      "evidence": [
+        "evidence/component-probe-results.json",
+        "evidence/duplicate-after-withdrawal.png"
+      ]
+    },
+    {
+      "id": "UIAUD-002",
+      "severity": "MEDIUM",
+      "priority": "P2",
+      "status": "OPEN",
+      "title": "Account conflict recovery cannot reach a target beyond the first staff page",
+      "file": "apps/desktop/src/accounts/workspace.tsx",
+      "start_line": 711,
+      "end_line": 719,
+      "related_locations": [
+        "apps/desktop/src/accounts/workspace.tsx:134-141",
+        "apps/desktop/src/accounts/workspace.tsx:377-380",
+        "apps/desktop/src/accounts/workspace.tsx:530-540",
+        "apps/desktop/src/accounts/dialog.tsx:19"
+      ],
+      "evidence_case": "SECOND_PAGE_STAFF_CONFLICT",
+      "trigger": "Load a later staff page, edit one of its users, receive REVISION_CONFLICT, then choose Doc ban hien tai in the modal.",
+      "observed": "With actual server-metadata page_size=1 and a second-page target, the component replaced accumulated rows with page one. The target latest revision disappeared, Dung phien ban hien tai was absent, and Save remained disabled. The outside Load more button could not be activated because the native showModal dialog made the outer document inert.",
+      "cause": "The recovery action always calls loadUsers(access) without a cursor, but latest is searched only in rows. The recovery text asks the user to paginate while pagination is outside the modal.",
+      "impact": "The advertised recovery preserving the draft cannot finish for later-page accounts. The administrator must close and reopen the edit, losing the drafted role/activity changes.",
+      "requested_fix": "Provide an in-modal, bounded way to obtain the exact target current revision across pages, preserving the draft and normal revision/authority checks. Do not rely on outside modal controls.",
+      "verification_scope": "Reproduced in the actual React StaffAccounts/AccountCommands/AccountDialog with synthetic paginated responses and a synthetic 409; native modal pointer blocking was exercised in headless Chromium. No real account was changed.",
+      "evidence": [
+        "evidence/component-probe-results.json",
+        "evidence/account-second-page-conflict.png"
+      ]
+    },
+    {
+      "id": "UIAUD-003",
+      "severity": "MEDIUM",
+      "priority": "P2",
+      "status": "OPEN",
+      "title": "The Windows native application icon still uses the retired paper mark",
+      "file": "apps/desktop/src-tauri/tauri.conf.json",
+      "start_line": 21,
+      "end_line": 21,
+      "related_locations": [
+        "apps/desktop/src-tauri/build.rs:2",
+        "apps/desktop/src-tauri/icons/icon.ico",
+        "apps/desktop/src-tauri/icons/128x128.png"
+      ],
+      "trigger": "Build the current native Windows shell using its existing tauri_build::build() configuration.",
+      "observed": "Both the existing native ICO and 128px PNG visibly contain the paper logo. The config supplies no replacement native icon, build.rs uses default tauri_build::build(), and none of the 607 candidate overlay paths updates native icon assets. Headers/favicon do use Vanh mo.",
+      "cause": "Only browser/public brand assets were integrated. The locked tauri-build 2.7.2 source resolves the Windows resource icon to icons/icon.ico when neither WindowsAttributes nor bundle.icon overrides it (src/lib.rs lines 798-810, 860-864). This behavior also applies to the current debug/no-bundle build.",
+      "impact": "The actual Windows application retains a logo explicitly prohibited by the supplied 31 October locked branding decision, despite the selected Vanh mo mark elsewhere.",
+      "requested_fix": "Use the approved supplied Vanh mo vector for the current Windows ICO/native icon set and verify the debug application resource/window icon. This requires no installer, release, model, or new logo design.",
+      "verification_scope": "Static current build/config and locked local Tauri source inspection, native ICO lossless decoding and visual inspection. This auditor did not rebuild or launch a native binary.",
+      "evidence": [
+        "evidence/native-icon-decoded.png",
+        "evidence/additional-check-results.json"
+      ]
+    }
+  ],
+  "unresolved": [
+    "UIAUD-001",
+    "UIAUD-002",
+    "UIAUD-003"
+  ],
+  "checks": [
+    {
+      "id": "AUTHORITY_AND_FULL_GOAL_READ",
+      "result": "COMPLETED",
+      "detail": "Read complete supplied 483-line handoff, current AGENTS/user overrides, role amendment, main self-review and README/REQUIREMENTS/VERIFICATION/HARDCODE_REVIEW. Only shadcn-ui design skill read."
+    },
+    {
+      "id": "SOURCE_AND_GIT_PRESERVATION",
+      "result": "PASS",
+      "detail": "Exact source digest, shared HEAD, raw index, staged entries and all index debug bytes matched before/after; every Git subprocess used GIT_OPTIONAL_LOCKS=0.",
+      "before": {
+        "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+        "utc": "2026-11-03T11:40:05.848950+00:00",
+        "source_digest": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+        "source_expected": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+        "manifest_sha256": "29ff8aeb6f0cea34c3e54cfdaab590cfa636163a93fdfd634a3525bfd8e7fd32",
+        "diff_sha256": "84f7580518a71da436fa4bf06fca0d317233f09579384aa76bb1fea40853b903",
+        "candidate_file_count": 607,
+        "candidate_integrity_issues": [],
+        "candidate_internal_markdown_broken_links": [],
+        "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+        "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155",
+        "candidate_parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+        "no_database_service_or_product_mutation": true
+      },
+      "after": {
+        "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+        "utc": "2026-11-03T11:47:57.202093+00:00",
+        "source_digest": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+        "source_expected": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+        "manifest_sha256": "29ff8aeb6f0cea34c3e54cfdaab590cfa636163a93fdfd634a3525bfd8e7fd32",
+        "diff_sha256": "84f7580518a71da436fa4bf06fca0d317233f09579384aa76bb1fea40853b903",
+        "candidate_file_count": 607,
+        "candidate_integrity_issues": [],
+        "candidate_internal_markdown_broken_links": [],
+        "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+        "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155",
+        "candidate_parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+        "no_database_service_or_product_mutation": true
+      }
+    },
+    {
+      "id": "607_FILE_CANDIDATE_CLOSURE",
+      "result": "PASS",
+      "detail": "All manifest paths/bytes/SHA256 matched export; every nonprojection matched current workspace. Actual private tree diff has exactly the same 607 paths, every Git blob matches exported bytes, no extra/missing tree paths, no broken packet Markdown links."
+    },
+    {
+      "id": "REPRESENTATIVE_VISUAL_INSPECTION",
+      "result": "COMPLETED",
+      "detail": "Opened actual reference overview, positions criteria, mobile apply, existing native PNG and decoded native ICO. Read full 64-state report/anomaly handoff and current-source closure; no fresh pixel capture or 64-exact claim."
+    },
+    {
+      "id": "ACTUAL_COMPONENT_REPRODUCTIONS",
+      "result": "TWO_DEFECTS_REPRODUCED",
+      "detail": "Actual React components compiled with installed locked Vite/React/Playwright only, all bundle/cache/screenshots under owned scratch. All browser requests intercepted; no API/DB/network service or port. Final 04 script exits0 with both observations and zero page errors. This is successful defect reproduction, not product PASS."
+    },
+    {
+      "id": "NATIVE_ICON_SOURCE_INSPECTION",
+      "result": "REQUIREMENT_MISS_CONFIRMED",
+      "detail": "Default Windows icon path traced through current config/build.rs and locked tauri-build 2.7.2 source; inspected existing retired paper native assets."
+    },
+    {
+      "id": "PUBLIC_360x800_ADDENDUM",
+      "result": "EVIDENCE_REVIEW_ACCEPTED_WITH_DECLARED_LIMITS",
+      "detail": "Read actual new production run 20261103T114033084255Z-c1c8a9e5105a9f98: exact same source, 4 expected/0 unexpected/0 skipped/0 flaky, exit0/no source drift/tree exited; all 12 provenance hashes match. Each route is exactly360x800 with Inter Vietnamese, no overflow/JS/axe violations. Jobs contrast incomplete remains. Auditor reviewed this producer evidence and did not rerun it; 16+4 dated observations are not one fresh20-case run. This additive bundle is outside the held607-file tree and requires inclusion/review in the final delivery candidate."
+    }
+  ],
+  "preserved_limits": [
+    "A280 is279 retained passes plus1 targeted; B80 is78 plus2. These are producer evidence reconciliation, not fresh whole-suite reruns by this auditor.",
+    "Capture64 has60exact/4different with unwaived replay anomalies and1px variability. No pixel tolerance waiver or universal accessibility certification.",
+    "Future-owned live API views remain unavailable with null scores; fixture workflow completion is not live publication/intake/evaluation/AI proof.",
+    "This audit does not duplicate Curie SQL/runtime-negative matrix, certify every source line, issue PASS NO BUG, or replace independent pre/post-seal evidence verification.",
+    "Old reports and historical failures are dated evidence. Corrections require affected new checks/current checkpoint and new exact candidate review; no old report is overwritten or retroactively revoked.",
+    "No final seal, commit/push, remote delivery, Actions, release, AI/model/reference execution or deployment was performed or authorized by this audit."
+  ],
+  "auditor_harness_attempts": [
+    "Attempt01 failed before mounting due to browser process.env replacement missing; no product claim.",
+    "Attempt02 was stopped by auditor after unbounded wait; only owned scratch browser. No shared service operated.",
+    "Attempt03 reproduced duplicate issue but account submit could not run crypto.randomUUID in about:blank insecure context. Attempt04 uses intercepted synthetic HTTPS document, bounds waits, and completes both cases.",
+    "Additional-check script first lacked Pillow in project venv; system Python with existing Pillow performed read-only image inspection. JSON saved successfully; terminal print encountered Windows encoding. Saved JSON was subsequently read back. No dependency installed."
+  ],
+  "owned_cleanup": "Successful probe browser closed in finally; readback found no additional-audit node or playwright Chromium profile process. No shared DB/service was used.",
+  "recheck": "Keep this SAME auditor UUID. Main and SAME helpers own fixes; recheck these stable finding IDs against newly supplied held source/candidate and actual affected evidence."
+}

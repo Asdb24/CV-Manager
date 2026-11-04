@@ -1,0 +1,772 @@
+{
+  "schema": "worker-b-publishable-reconciliation/v1",
+  "scope": "DEVELOPMENT_ONLY; same Worker B; no final gate, reviewer, universal correctness or delivery acceptance claim",
+  "final_unique_counts": {
+    "passed": 80,
+    "failed": 0,
+    "skipped": 0
+  },
+  "selected_completed_observations": {
+    "total": 82,
+    "passed": 80,
+    "failed": 2
+  },
+  "count_rule": "Exact nodeid reconciliation across declared dated components, not framework-wide aggregation or a single-source80 run. Earlier failed observations remain failed.",
+  "component_authorization": "Main explicitly accepted prior78 plus corrected2; no broad80 rerun requested.",
+  "groups": [
+    {
+      "group": "upgrade-refusal",
+      "actual_counts": {
+        "passed": 18
+      },
+      "source_digest": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "run_id": "20261102T180040485727Z-a808cd65af4e10f1",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "source_id": "source-03",
+      "command_exit": 0
+    },
+    {
+      "group": "legacy-reconciliation",
+      "actual_counts": {
+        "passed": 4
+      },
+      "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "run_id": "20261102T180558608953Z-6a599c075f65c767",
+      "raw_bundle_path": "raw/02-legacy-reconciliation.json",
+      "raw_sha256": "9d89e728e5e1e660d38af50486763db3f3ebc3ef12ad5e759a944e2fc734a0a3",
+      "source_id": "source-06",
+      "command_exit": 0
+    },
+    {
+      "group": "current-rights-replay",
+      "actual_counts": {
+        "passed": 12
+      },
+      "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "run_id": "20261102T180558608953Z-6a599c075f65c767",
+      "raw_bundle_path": "raw/03-current-rights-replay.json",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "source_id": "source-09",
+      "command_exit": 0
+    },
+    {
+      "group": "privacy-lifecycle-erasure",
+      "actual_counts": {
+        "passed": 16,
+        "failed": 2
+      },
+      "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "run_id": "20261102T180558608953Z-6a599c075f65c767",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "source_id": "source-12",
+      "command_exit": 1
+    },
+    {
+      "group": "final-commit-clocks",
+      "actual_counts": {
+        "passed": 14
+      },
+      "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "run_id": "20261102T180558608953Z-6a599c075f65c767",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "source_id": "source-15",
+      "command_exit": 0
+    },
+    {
+      "group": "public-capability-finalization",
+      "actual_counts": {
+        "passed": 14
+      },
+      "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "run_id": "20261102T180558608953Z-6a599c075f65c767",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "source_id": "source-18",
+      "command_exit": 0
+    },
+    {
+      "group": "healthy-resource-targets",
+      "actual_counts": {
+        "passed": 2
+      },
+      "source_digest": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+      "run_id": "20261103T015204068223Z-96194d13f17dfd12",
+      "raw_bundle_path": "raw/07-healthy-resource-targets.json",
+      "raw_sha256": "14cda664e9d9059a96075987d586f322bea8c7279662b05d1f6ae30da0178366",
+      "source_id": "source-21",
+      "command_exit": 0
+    }
+  ],
+  "all80_final_case_bindings": [
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_archive_restore_withdrawal_preserves_provenance[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_archive_restore_withdrawal_preserves_provenance[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_current_authority_cutoff_denies_business[local-disabled]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_current_authority_cutoff_denies_business[local-logout]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_current_authority_cutoff_denies_business[local-membership_inactive]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_current_authority_cutoff_denies_business[server-disabled]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_current_authority_cutoff_denies_business[server-logout]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_current_authority_cutoff_denies_business[server-membership_inactive]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_current_replay_conflict_and_concurrent_correction[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_current_replay_conflict_and_concurrent_correction[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[local-consent]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[local-erasure]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[local-resource]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[local-retention]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[local-source]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[server-consent]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[server-erasure]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[server-resource]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[server-retention]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_each_privacy_policy_revocation_denies_private_projection[server-source]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_erasure_purges_only_authorized_scope_derivations[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_erasure_purges_only_authorized_scope_derivations[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_expired_consent_redacts_all_surfaces[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_expired_consent_redacts_all_surfaces[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-consent]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-policy]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-session]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-consent]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-policy]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-session]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-consent]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-policy]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-session]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-consent]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-policy]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-session]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_foreign_agency_candidate_and_pins_are_denied[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_foreign_agency_candidate_and_pins_are_denied[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "legacy-reconciliation",
+      "raw_sha256": "9d89e728e5e1e660d38af50486763db3f3ebc3ef12ad5e759a944e2fc734a0a3",
+      "raw_bundle_path": "raw/02-legacy-reconciliation.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "legacy-reconciliation",
+      "raw_sha256": "9d89e728e5e1e660d38af50486763db3f3ebc3ef12ad5e759a944e2fc734a0a3",
+      "raw_bundle_path": "raw/02-legacy-reconciliation.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "legacy-reconciliation",
+      "raw_sha256": "9d89e728e5e1e660d38af50486763db3f3ebc3ef12ad5e759a944e2fc734a0a3",
+      "raw_bundle_path": "raw/02-legacy-reconciliation.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "legacy-reconciliation",
+      "raw_sha256": "9d89e728e5e1e660d38af50486763db3f3ebc3ef12ad5e759a944e2fc734a0a3",
+      "raw_bundle_path": "raw/02-legacy-reconciliation.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "final-commit-clocks",
+      "raw_sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "raw_bundle_path": "raw/05-final-commit-clocks.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_final_expiry_rolls_back_intake[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_final_expiry_rolls_back_intake[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_intake_is_capability_scoped_and_never_merges[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_intake_is_capability_scoped_and_never_merges[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_mismatched_or_closed_authority_is_denied[local-consent]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_mismatched_or_closed_authority_is_denied[local-policy]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_mismatched_or_closed_authority_is_denied[local-snapshot]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_mismatched_or_closed_authority_is_denied[local-withdrawn]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_mismatched_or_closed_authority_is_denied[server-consent]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_mismatched_or_closed_authority_is_denied[server-policy]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_mismatched_or_closed_authority_is_denied[server-snapshot]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_mismatched_or_closed_authority_is_denied[server-withdrawn]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_review_requires_finalized_file_and_explicit_link[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_public_review_requires_finalized_file_and_explicit_link[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "public-capability-finalization",
+      "raw_sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "raw_bundle_path": "raw/06-public-capability-finalization.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[local]",
+      "status": "passed",
+      "source": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+      "group": "healthy-resource-targets",
+      "raw_sha256": "14cda664e9d9059a96075987d586f322bea8c7279662b05d1f6ae30da0178366",
+      "raw_bundle_path": "raw/07-healthy-resource-targets.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[server]",
+      "status": "passed",
+      "source": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+      "group": "healthy-resource-targets",
+      "raw_sha256": "14cda664e9d9059a96075987d586f322bea8c7279662b05d1f6ae30da0178366",
+      "raw_bundle_path": "raw/07-healthy-resource-targets.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_staff_management_and_retired_sql_acl[local]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_staff_management_and_retired_sql_acl[server]",
+      "status": "passed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "current-rights-replay",
+      "raw_sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "raw_bundle_path": "raw/03-current-rights-replay.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_populated_exact_history_and_states[active-local]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_populated_exact_history_and_states[active-server]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_populated_exact_history_and_states[archived-local]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_populated_exact_history_and_states[archived-server]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_populated_exact_history_and_states[expired-local]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_populated_exact_history_and_states[expired-server]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_populated_exact_history_and_states[withdrawn-local]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_populated_exact_history_and_states[withdrawn-server]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_invalid_profile_exact_rollback[missing_assertion-local]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_invalid_profile_exact_rollback[missing_assertion-server]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_invalid_profile_exact_rollback[private_without_context-local]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_invalid_profile_exact_rollback[private_without_context-server]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_invalid_profile_exact_rollback[revision_mismatch-local]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_invalid_profile_exact_rollback[revision_mismatch-server]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_multiple_contexts_exact_rollback[False-local]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_multiple_contexts_exact_rollback[False-server]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_multiple_contexts_exact_rollback[True-local]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_upgrade_refuses_multiple_contexts_exact_rollback[True-server]",
+      "status": "passed",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "group": "upgrade-refusal",
+      "raw_sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "raw_bundle_path": "raw/01-upgrade-refusal.json"
+    }
+  ],
+  "retained_failed_observations": [
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[local]",
+      "status": "failed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    },
+    {
+      "test_id": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[server]",
+      "status": "failed",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "group": "privacy-lifecycle-erasure",
+      "raw_sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "raw_bundle_path": "raw/04-privacy-lifecycle-erasure.json"
+    }
+  ],
+  "original_failure": "Helper compared PolicyRecord definition with an omitted-default raw request before revocation; exact typed projection corrected in helper only. Original two observations remain failed.",
+  "single_current_source_80_run_claim": false,
+  "source_id": "source-01",
+  "supporting_bundle_paths": [
+    "APPLICABILITY_AND_PRESERVATION.json",
+    "POLICY_DIFF.json",
+    "TERMINAL_LIFECYCLES.json",
+    "OLD_CLEANUP_REFUSAL.json"
+  ]
+}

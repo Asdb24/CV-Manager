@@ -1,0 +1,523 @@
+{
+  "collection": [
+    "tests/auth/test_identity.py::test_bootstrap_login_logout_and_argon2",
+    "tests/auth/test_identity.py::test_bootstrap_race_and_no_reentry",
+    "tests/auth/test_identity.py::test_wrong_absent_forged_and_attempt_limits",
+    "tests/auth/test_identity.py::test_staff_administration_and_idempotency",
+    "tests/auth/test_identity.py::test_expiry_revocation_and_public_isolation",
+    "tests/auth/test_boundaries.py::test_server_operator_tls_and_origin_boundary[server]",
+    "tests/auth/test_boundaries.py::test_current_policy_activation_revocation_and_retired_purpose_grants",
+    "tests/auth/test_boundaries.py::test_instance_mixup_and_damaged_bootstrap",
+    "tests/auth/test_boundaries.py::test_session_cap_and_same_connection_context_isolation",
+    "tests/auth/test_boundaries.py::test_final_expiry_rolls_back_staff_write",
+    "tests/auth/test_acceptance.py::test_separate_server_and_workspace_reject_credentials_and_proofs",
+    "tests/auth/test_acceptance.py::test_bootstrap_invalid_authority_cannot_create_account[False]",
+    "tests/auth/test_acceptance.py::test_bootstrap_invalid_authority_cannot_create_account[True]",
+    "tests/auth/test_acceptance.py::test_attempts_are_shared_across_instances_and_restart",
+    "tests/auth/test_acceptance.py::test_self_escalation_foreign_scope_and_public_database_grants",
+    "tests/auth/test_acceptance.py::test_real_operator_entrypoint_and_http_socket",
+    "tests/auth/test_review_repairs.py::test_rejected_login_reservations_skip_argon2",
+    "tests/auth/test_review_repairs.py::test_global_rejections_leave_current_staff_session_usable",
+    "tests/auth/test_review_repairs.py::test_bootstrap_rechecks_expiry_after_actual_hash",
+    "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[forged]",
+    "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[expired]",
+    "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[foreign]",
+    "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[closed]",
+    "tests/auth/test_review_repairs.py::test_invalid_unicode_passwords_have_safe_validation_errors[\\ud800]",
+    "tests/auth/test_review_repairs.py::test_invalid_unicode_passwords_have_safe_validation_errors[\\udfff]",
+    "tests/auth/test_review_repairs.py::test_valid_vietnamese_and_unicode_password_remains_accepted",
+    "tests/auth/test_policy_finalization.py::test_policy_expiring_before_commit_rolls_back"
+  ],
+  "collection_id": "79cfc6f17f3665c0c46a77da508c63a8e7520faa5c1d1ccc1e01b3bd4dbb297f",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_identity.py::test_bootstrap_login_logout_and_argon2",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_bootstrap_login_logout_and_argon2",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_bootstrap_login_logout_and_argon2",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_bootstrap_race_and_no_reentry",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_bootstrap_race_and_no_reentry",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_bootstrap_race_and_no_reentry",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_wrong_absent_forged_and_attempt_limits",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_wrong_absent_forged_and_attempt_limits",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_wrong_absent_forged_and_attempt_limits",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_staff_administration_and_idempotency",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_staff_administration_and_idempotency",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_staff_administration_and_idempotency",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_expiry_revocation_and_public_isolation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_expiry_revocation_and_public_isolation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_identity.py::test_expiry_revocation_and_public_isolation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_server_operator_tls_and_origin_boundary[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_server_operator_tls_and_origin_boundary[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_server_operator_tls_and_origin_boundary[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_current_policy_activation_revocation_and_retired_purpose_grants",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_current_policy_activation_revocation_and_retired_purpose_grants",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_current_policy_activation_revocation_and_retired_purpose_grants",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_instance_mixup_and_damaged_bootstrap",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_instance_mixup_and_damaged_bootstrap",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_instance_mixup_and_damaged_bootstrap",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_session_cap_and_same_connection_context_isolation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_session_cap_and_same_connection_context_isolation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_session_cap_and_same_connection_context_isolation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_final_expiry_rolls_back_staff_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_final_expiry_rolls_back_staff_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_boundaries.py::test_final_expiry_rolls_back_staff_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_separate_server_and_workspace_reject_credentials_and_proofs",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_separate_server_and_workspace_reject_credentials_and_proofs",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_separate_server_and_workspace_reject_credentials_and_proofs",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_bootstrap_invalid_authority_cannot_create_account[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_bootstrap_invalid_authority_cannot_create_account[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_bootstrap_invalid_authority_cannot_create_account[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_bootstrap_invalid_authority_cannot_create_account[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_bootstrap_invalid_authority_cannot_create_account[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_bootstrap_invalid_authority_cannot_create_account[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_attempts_are_shared_across_instances_and_restart",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_attempts_are_shared_across_instances_and_restart",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_attempts_are_shared_across_instances_and_restart",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_self_escalation_foreign_scope_and_public_database_grants",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_self_escalation_foreign_scope_and_public_database_grants",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_self_escalation_foreign_scope_and_public_database_grants",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_real_operator_entrypoint_and_http_socket",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_real_operator_entrypoint_and_http_socket",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_acceptance.py::test_real_operator_entrypoint_and_http_socket",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_rejected_login_reservations_skip_argon2",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_rejected_login_reservations_skip_argon2",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_rejected_login_reservations_skip_argon2",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_global_rejections_leave_current_staff_session_usable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_global_rejections_leave_current_staff_session_usable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_global_rejections_leave_current_staff_session_usable",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_rechecks_expiry_after_actual_hash",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_rechecks_expiry_after_actual_hash",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_rechecks_expiry_after_actual_hash",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[forged]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[forged]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[forged]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[expired]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[expired]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[expired]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[foreign]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[foreign]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[foreign]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[closed]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[closed]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_bootstrap_denial_precedes_password_hash[closed]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_invalid_unicode_passwords_have_safe_validation_errors[\\ud800]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_invalid_unicode_passwords_have_safe_validation_errors[\\ud800]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_invalid_unicode_passwords_have_safe_validation_errors[\\ud800]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_invalid_unicode_passwords_have_safe_validation_errors[\\udfff]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_invalid_unicode_passwords_have_safe_validation_errors[\\udfff]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_invalid_unicode_passwords_have_safe_validation_errors[\\udfff]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_valid_vietnamese_and_unicode_password_remains_accepted",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_valid_vietnamese_and_unicode_password_remains_accepted",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_review_repairs.py::test_valid_vietnamese_and_unicode_password_remains_accepted",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_policy_finalization.py::test_policy_expiring_before_commit_rolls_back",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_policy_finalization.py::test_policy_expiring_before_commit_rolls_back",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_policy_finalization.py::test_policy_expiring_before_commit_rolls_back",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

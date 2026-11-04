@@ -16,7 +16,6 @@ from cv_foundation.company_contracts import (
     CompanyErrorRecord,
     CompanyOwnerPage,
     CompanyPage,
-    CompanyPurposePage,
     CompanyQuery,
     CompanyRecord,
     CompanyUpdate,
@@ -64,6 +63,13 @@ class CompanyError(RuntimeError):
 
 def persistence_error(error: PersistenceError) -> CompanyError:
     code = str(error)
+    if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
+        return CompanyError(
+            code,
+            409,
+            "Thao tác cũ cần được đối soát trước khi gửi lại.",
+            action="reconcile_previous_command",
+        )
     if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED"}:
         return CompanyError(
             "COMPANY_ACCESS_DENIED",
@@ -122,31 +128,11 @@ class Companies:
         self.authentication = authentication
         self.resources = resources
 
-    def purposes(self, proof: str, after: UUID | None) -> CompanyPurposePage:
-        try:
-            with self.authentication.staff(proof) as tx:
-                if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
-                    raise CompanyError(
-                        "DATABASE_MIGRATIONS_REQUIRED", 503, "Cần hoàn tất migration."
-                    )
-                row = tx.execute(
-                    "SELECT cv.company_purposes_v1(%s,%s)",
-                    (after, self.resources.company_page_size),
-                ).fetchone()
-                if row is None:
-                    raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa đọc được quyền hiện tại.")
-                result = CompanyPurposePage.model_validate(
-                    {**row[0], "max_items": self.resources.company_max_page_size}
-                )
-            return result
-        except PersistenceError as error:
-            raise persistence_error(error) from None
-
-    def owners(self, proof: str, purpose: UUID, after: UUID | None) -> CompanyOwnerPage:
-        with self.transaction(proof, purpose) as (tx, _):
+    def owners(self, proof: str, after: UUID | None) -> CompanyOwnerPage:
+        with self.transaction(proof) as (tx, _):
             row = tx.execute(
-                "SELECT cv.company_owners_v1(%s,%s,%s)",
-                (purpose, after, self.resources.company_page_size),
+                "SELECT cv.company_owners_v2(%s,%s)",
+                (after, self.resources.company_page_size),
             ).fetchone()
             if row is None:
                 raise CompanyError(
@@ -158,7 +144,7 @@ class Companies:
         return result
 
     @contextmanager
-    def transaction(self, proof: str, purpose: UUID) -> Iterator[tuple[Transaction, UUID]]:
+    def transaction(self, proof: str) -> Iterator[tuple[Transaction, UUID]]:
         try:
             with self.authentication.staff(proof) as tx:
                 revision = tx.execute("SELECT cv.database_ready()").fetchone()
@@ -168,7 +154,7 @@ class Companies:
                         503,
                         "Cần hoàn tất migration trước khi dùng API công ty.",
                     )
-                row = tx.execute("SELECT cv.company_authorize(%s)", (purpose,)).fetchone()
+                row = tx.execute("SELECT cv.company_authorize_v2()").fetchone()
                 if row is None:
                     raise CompanyError("COMPANY_ACCESS_DENIED", 403, "Quyền truy cập không hợp lệ.")
                 tenant = UUID(row[0]["tenant_id"])
@@ -190,8 +176,8 @@ class Companies:
             duplicate_limit=r.company_duplicate_limit,
         )
 
-    def get(self, proof: str, purpose: UUID, company: UUID) -> CompanyRecord:
-        with self.transaction(proof, purpose) as (tx, tenant):
+    def get(self, proof: str, company: UUID) -> CompanyRecord:
+        with self.transaction(proof) as (tx, tenant):
             row = tx.execute(
                 "SELECT cv.company_record_json(c) FROM cv.company c "
                 "WHERE (c.tenant_id,c.id)=(%s,%s)",
@@ -214,7 +200,7 @@ class Companies:
             raise CompanyError(
                 "COMPANY_INPUT_INVALID", 422, "Từ khóa vượt giới hạn cấu hình.", field="q"
             )
-        with self.transaction(proof, query.purpose_id) as (tx, tenant):
+        with self.transaction(proof) as (tx, tenant):
             parameters: list[Any] = [tenant, query.after, query.after]
             search = query.q is not None and query.q != ""
             if search:
@@ -267,7 +253,7 @@ class Companies:
                     field=str(error),
                     action="correct_field",
                 ) from None
-        payload = body.model_dump(mode="json", exclude={"purpose_id", "expected_revision"})
+        payload = body.model_dump(mode="json", exclude={"expected_revision"})
         expected = (
             body.expected_revision if isinstance(body, (CompanyUpdate, CompanyArchive)) else None
         )
@@ -279,10 +265,10 @@ class Companies:
                 "company_phone_characters",
             }
         )
-        with self.transaction(proof, body.purpose_id) as (tx, tenant):
+        with self.transaction(proof) as (tx, tenant):
             row = tx.execute(
-                "SELECT cv.company_write_v1(%s,%s,%s,%s,%s,%s,%s)",
-                (op, company, expected, body.purpose_id, key, Jsonb(payload), Jsonb(bounds)),
+                "SELECT cv.company_write_v2(%s,%s,%s,%s,%s,%s)",
+                (op, company, expected, key, Jsonb(payload), Jsonb(bounds)),
             ).fetchone()
             if row is None:
                 raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa hoàn tất thao tác công ty.")

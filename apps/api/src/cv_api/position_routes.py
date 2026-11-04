@@ -52,7 +52,7 @@ def router(positions: Positions) -> APIRouter:
         token: StaffProof,
         query: Annotated[PositionRead, Query()],
     ) -> PositionRecord:
-        return positions.get(token, query.purpose_id, company_id, position_id)
+        return positions.get(token, company_id, position_id)
 
     @routes.post("/{position_id}", response_model=PositionResult, operation_id="editPosition")
     def edit(
@@ -95,7 +95,7 @@ def router(positions: Positions) -> APIRouter:
         token: StaffProof,
         query: Annotated[PositionRead, Query()],
     ) -> JDRecord:
-        return positions.jd(token, query.purpose_id, company_id, position_id, jd_id)
+        return positions.jd(token, company_id, position_id, jd_id)
 
     @routes.post(
         "/{position_id}/jd-versions",

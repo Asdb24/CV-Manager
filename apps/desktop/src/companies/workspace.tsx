@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Field, Input, Select, Checkbox, StateNotice } from "@cv/ui";
+import { Button, Field, Input, Checkbox, StateNotice } from "@cv/ui";
 import {
   CompanyRepository,
   CompanyRequestScope,
@@ -7,7 +7,10 @@ import {
   companyFailure,
   type Company,
   type CompanyPage,
-  type CompanyPurpose,
+  staffAuthorityKey,
+  staffAccessMatches,
+  readStaffAccess,
+  type StaffAccess,
   type CompanyOwner,
   type CompanyFailure,
   type CompanyCommand,
@@ -17,8 +20,11 @@ import type { DesktopAccess } from "./access";
 import { CompanyDialog } from "./dialog";
 import { CompanyForm, draftOf, type CompanyDraft } from "./form";
 import { PositionWorkspace } from "../positions/workspace";
+import "./reference-layout.css";
 import {
   companyCommands,
+  pendingCompanyCommand,
+  newCompanyCommand,
   type PendingCompanyCommand as Pending,
 } from "./commands";
 
@@ -29,21 +35,29 @@ export function CompanyWorkspace({
   selectedId,
   onSelect,
   blocked,
+  presentation = "companies",
 }: {
   session: MemorySessionState;
   access: DesktopAccess;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   blocked: boolean;
+  presentation?: "companies" | "positions";
 }) {
+  const HeadingTag = presentation === "positions" ? "h2" : "h1";
   const repository = useRef(new CompanyRepository(session)).current;
   const scope = useRef(new CompanyRequestScope()).current;
   const metadata = useRef(new CompanyRequestScope()).current;
   const mutations = useRef(new CompanyRequestScope()).current;
-  const [purposes, setPurposes] = useState<CompanyPurpose[]>([]);
-  const [purposeAfter, setPurposeAfter] = useState<string | null>(null);
-  const [purposeLimit, setPurposeLimit] = useState(0);
-  const [purpose, setPurpose] = useState("");
+  const [roleAccess, setRoleAccess] = useState<StaffAccess | null>(null);
+  const [accessLoading, setAccessLoading] = useState(true);
+  const authority = staffAuthorityKey(session);
+  const canRead =
+    !blocked &&
+    !!roleAccess &&
+    staffAccessMatches(session, roleAccess) &&
+    roleAccess.permissions.includes("company.read");
+  const canWrite = canRead && roleAccess.permissions.includes("company.write");
   const [owners, setOwners] = useState<CompanyOwner[]>([]);
   const [ownerAfter, setOwnerAfter] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -70,8 +84,12 @@ export function CompanyWorkspace({
   const [uncertain, setUncertain] = useState(false);
   const command = useRef<Pending | null>(null);
   const remembered = companyCommands(session);
-  const currentPurpose = useRef(purpose);
-  currentPurpose.current = purpose;
+  const currentAuthority = useRef(authority);
+  currentAuthority.current = authority;
+  const currentSelected = useRef(selectedId);
+  currentSelected.current = selectedId;
+  const writeAllowed = useRef(canWrite);
+  writeAllowed.current = canWrite;
   const submitting = useRef(false);
   const activeMutation = useRef<string | null>(null);
   const alive = useRef(true);
@@ -101,44 +119,50 @@ export function CompanyWorkspace({
       setSuggestions([]);
     }
     setConflict(null);
-  }, [selectedId, purpose, mutations]);
+  }, [selectedId, authority, mutations]);
 
-  const loadPurposes = useCallback(
-    async (after: string | null = null) => {
-      if (blocked) return;
-      setLoading(true);
-      setFailure(null);
-      try {
-        const value = await metadata.run(
-          companyQueryKey(session, null, "purposes", { after }),
-          (signal) => repository.purposes(after, signal),
-        );
-        if (!value || !alive.current) return;
-        setPurposes((previous) =>
-          (after ? [...previous, ...value.items] : value.items).slice(
-            0,
-            value.max_items,
-          ),
-        );
-        setPurposeLimit(value.max_items);
-        setPurposeAfter(value.next_after);
-        setLoading(false);
-      } catch (error) {
-        if (alive.current) {
-          setFailure(companyFailure(error).record);
-          setLoading(false);
-        }
+  const loadAccess = useCallback(async () => {
+    metadata.clear();
+    if (blocked) {
+      setRoleAccess(null);
+      setAccessLoading(false);
+      return;
+    }
+    setAccessLoading(true);
+    try {
+      const value = await metadata.run(
+        companyQueryKey(session, "access", {}),
+        (signal) => readStaffAccess(session, signal),
+      );
+      if (!value || !alive.current) return;
+      setRoleAccess(value);
+      if (!value.permissions.includes("company.write")) {
+        remembered.clear();
+        setEditor(null);
+        setDraft(draftOf(null));
+        command.current = null;
       }
-    },
-    [blocked, metadata, session, repository],
-  );
+    } catch (error) {
+      if (alive.current) {
+        setRoleAccess(null);
+        setPage(null);
+        setCompany(null);
+        setOwners([]);
+        setEditor(null);
+        setDraft(draftOf(null));
+        setFailure(companyFailure(error).record);
+      }
+    } finally {
+      if (alive.current) setAccessLoading(false);
+    }
+  }, [blocked, metadata, session, remembered]);
   useEffect(() => {
-    void loadPurposes();
-  }, [loadPurposes]);
+    void loadAccess();
+  }, [loadAccess]);
 
   const load = useCallback(async () => {
     scope.clear();
-    if (!purpose || blocked) {
+    if (!canRead) {
       setPage(null);
       setCompany(null);
       return;
@@ -149,7 +173,7 @@ export function CompanyWorkspace({
     setCompany(null);
     const ticket = session.ticket();
     try {
-      const key = companyQueryKey(session, purpose, "view", {
+      const key = companyQueryKey(session, "view", {
         selectedId,
         q: query.q,
         after: query.after,
@@ -157,38 +181,51 @@ export function CompanyWorkspace({
       });
       const result = await scope.run(key, async (signal) => {
         const [list, roster, detail] = await Promise.all([
-          repository.list(
-            purpose,
-            query.q,
-            query.archived,
-            query.after,
-            signal,
-          ),
-          repository.owners(purpose, null, signal),
+          repository.list(query.q, query.archived, query.after, signal),
+          repository.owners(null, signal),
           selectedId
-            ? repository.get(purpose, selectedId, signal)
+            ? repository.get(selectedId, signal)
             : Promise.resolve(null),
         ]);
         return { list, roster, detail };
       });
-      if (!result || !alive.current || !session.isCurrent(ticket)) return;
+      if (
+        !result ||
+        !alive.current ||
+        !session.isCurrent(ticket) ||
+        authority !== staffAuthorityKey(session)
+      )
+        return;
       setPage(result.list);
       setOwners(result.roster.items);
       setOwnerAfter(result.roster.next_after);
       setCompany(result.detail);
       setLoading(false);
     } catch (error) {
-      if (alive.current && session.isCurrent(ticket)) {
+      if (
+        alive.current &&
+        session.isCurrent(ticket) &&
+        authority === staffAuthorityKey(session)
+      ) {
         setFailure(companyFailure(error).record);
         setLoading(false);
       }
     }
-  }, [purpose, blocked, selectedId, query, scope, session, repository]);
+  }, [
+    canRead,
+    authority,
+    blocked,
+    selectedId,
+    query,
+    scope,
+    session,
+    repository,
+  ]);
   useEffect(() => {
     void load();
   }, [load]);
   useEffect(() => {
-    if (!purpose || blocked) return;
+    if (!canRead) return;
     let cancelled = false;
     const isCancelled = () => cancelled;
     let validating = false;
@@ -197,20 +234,38 @@ export function CompanyWorkspace({
       validating = true;
       const ticket = session.ticket();
       try {
+        const verified = await readStaffAccess(
+          session,
+          new AbortController().signal,
+        );
+        if (isCancelled() || !session.isCurrent(ticket)) return;
+        setRoleAccess(verified);
+        if (!verified.permissions.includes("company.write")) {
+          remembered.clear();
+          setEditor(null);
+          setDraft(draftOf(null));
+          command.current = null;
+        }
+        if (!verified.permissions.includes("company.read")) {
+          setPage(null);
+          setCompany(null);
+          setOwners([]);
+          return;
+        }
         const value = await scope.run<Company | CompanyPage>(
-          companyQueryKey(session, purpose, "rights", { selectedId }),
+          companyQueryKey(session, "rights", { selectedId }),
           (signal) =>
             selectedId
-              ? repository.get(purpose, selectedId, signal)
-              : repository.list(
-                  purpose,
-                  query.q,
-                  query.archived,
-                  query.after,
-                  signal,
-                ),
+              ? repository.get(selectedId, signal)
+              : repository.list(query.q, query.archived, query.after, signal),
         );
-        if (isCancelled() || !value || !session.isCurrent(ticket)) return;
+        if (
+          isCancelled() ||
+          !value ||
+          !session.isCurrent(ticket) ||
+          authority !== staffAuthorityKey(session)
+        )
+          return;
         if ("id" in value) {
           setCompany(value);
           const editing = editorRef.current;
@@ -226,6 +281,10 @@ export function CompanyWorkspace({
           setFailure(companyFailure(error).record);
           setPage(null);
           setCompany(null);
+          setRoleAccess(null);
+          setOwners([]);
+          setEditor(null);
+          setDraft(draftOf(null));
         }
       } finally {
         validating = false;
@@ -243,7 +302,18 @@ export function CompanyWorkspace({
       clearInterval(timer);
       window.removeEventListener("focus", focus);
     };
-  }, [purpose, blocked, selectedId, query, access, session, repository, scope]);
+  }, [
+    canRead,
+    authority,
+    blocked,
+    selectedId,
+    query,
+    access,
+    session,
+    repository,
+    scope,
+    remembered,
+  ]);
 
   function closeEditor() {
     if (submitting.current || pending) return;
@@ -259,7 +329,13 @@ export function CompanyWorkspace({
     header.current?.focus();
   }
   function open(kind: Editor["kind"]) {
-    const previous = remembered.get(purpose);
+    if (!canWrite) return;
+    const previous =
+      kind === "create"
+        ? [...remembered.values()].find((operation) => operation.id === null)
+        : company
+          ? remembered.get(company.id)
+          : undefined;
     if (previous && session.isCurrent(previous.ticket)) {
       command.current = previous;
       setDraft(previous.draft);
@@ -282,7 +358,7 @@ export function CompanyWorkspace({
     const editing = recovered
       ? { kind: recovered.kind, base: recovered.base }
       : editor;
-    if (!editing || !page || submitting.current || !purpose) return;
+    if (!editing || !page || submitting.current || !canWrite) return;
     if (!recovered && editing.kind !== "archive" && !draft.name.trim()) return;
     if (conflict && !reapply) return;
     const choice =
@@ -292,35 +368,18 @@ export function CompanyWorkspace({
       setEditor(choice);
       setConflict(null);
     }
-    const operation: Pending = recovered ??
+    const operation: Pending =
+      recovered ??
       command.current ??
-      remembered.get(purpose) ?? {
-        kind: choice.kind,
-        id: choice.base?.id ?? null,
-        revision: choice.base?.revision ?? null,
-        key: crypto.randomUUID(),
-        base: choice.base,
-        draft: structuredClone(draft),
-        ticket: session.ticket(),
-        active: false,
-        completion: null,
-        body: {
-          purpose_id: purpose,
-          name: draft.name,
-          office_location: draft.office_location.trim()
-            ? draft.office_location
-            : null,
-          contact_email: draft.contact_email.trim()
-            ? draft.contact_email
-            : null,
-          contact_phone: draft.contact_phone.trim()
-            ? draft.contact_phone
-            : null,
-          recruiter_owner_id: draft.recruiter_owner_id || null,
-        },
-      };
+      (choice.base
+        ? remembered.get(choice.base.id)
+        : [...remembered.values()].find(
+            (operation) => operation.id === null,
+          )) ??
+      newCompanyCommand(session, choice.kind, choice.base, draft);
+    const expectedSelected = selectedId;
     command.current = operation;
-    remembered.set(purpose, operation);
+    remembered.set(operation.target, operation);
     submitting.current = true;
     activeMutation.current = operation.key;
     setPending(true);
@@ -329,7 +388,9 @@ export function CompanyWorkspace({
     const isCurrent = () =>
       alive.current &&
       session.isCurrent(ticket) &&
-      currentPurpose.current === operation.body.purpose_id &&
+      currentAuthority.current === operation.scope &&
+      currentSelected.current === expectedSelected &&
+      writeAllowed.current &&
       command.current === operation;
     try {
       if (!operation.completion || (!operation.active && !recovered)) {
@@ -345,7 +406,7 @@ export function CompanyWorkspace({
           if (operation.kind === "archive")
             return repository.archive(
               operation.id,
-              { purpose_id: purpose, expected_revision: operation.revision },
+              { expected_revision: operation.revision },
               operation.key,
               signal,
             );
@@ -370,7 +431,7 @@ export function CompanyWorkspace({
       if (!isCurrent()) return;
       if (!outcome.ok) throw outcome.error;
       const result = outcome.value;
-      remembered.delete(purpose);
+      remembered.delete(operation.target);
       confirmed(result, operation.kind);
     } catch (error) {
       if (!isCurrent()) return;
@@ -384,8 +445,8 @@ export function CompanyWorkspace({
         const companyId = operation.id;
         try {
           const current = await mutations.run(
-            companyQueryKey(session, purpose, "conflict", { id: operation.id }),
-            (signal) => repository.get(purpose, companyId, signal),
+            companyQueryKey(session, "conflict", { id: operation.id }),
+            (signal) => repository.get(companyId, signal),
           );
           if (current && isCurrent()) {
             setConflict(current);
@@ -397,18 +458,20 @@ export function CompanyWorkspace({
         // Keep this command current until its conflict read is applied. The 409
         // is definitive, so only this exact rejected operation can then be removed.
         if (command.current === operation) command.current = null;
-        if (remembered.get(purpose) === operation) remembered.delete(purpose);
+        if (remembered.get(operation.target) === operation)
+          remembered.delete(operation.target);
       } else if (failure.status === 0 || failure.status === 503) {
         setUncertain(true);
       } else {
         command.current = null;
-        remembered.delete(purpose);
+        remembered.delete(operation.target);
       }
     } finally {
       if (
         alive.current &&
         session.isCurrent(ticket) &&
-        currentPurpose.current === purpose &&
+        currentAuthority.current === operation.scope &&
+        currentSelected.current === expectedSelected &&
         activeMutation.current === operation.key
       ) {
         activeMutation.current = null;
@@ -436,14 +499,25 @@ export function CompanyWorkspace({
     else setQuery((previous) => ({ ...previous, serial: previous.serial + 1 }));
   }
   async function moreOwners() {
-    if (!ownerAfter || !page || owners.length >= page.constraints.max_page_size)
+    if (
+      !canWrite ||
+      !ownerAfter ||
+      !page ||
+      owners.length >= page.constraints.max_page_size
+    )
       return;
     try {
       const result = await scope.run(
-        companyQueryKey(session, purpose, "owners", { after: ownerAfter }),
-        (signal) => repository.owners(purpose, ownerAfter, signal),
+        companyQueryKey(session, "owners", { after: ownerAfter }),
+        (signal) => repository.owners(ownerAfter, signal),
       );
-      if (result && alive.current) {
+      if (
+        result &&
+        alive.current &&
+        currentAuthority.current === authority &&
+        authority === staffAuthorityKey(session) &&
+        writeAllowed.current
+      ) {
         setOwners((previous) =>
           [...previous, ...result.items].slice(
             0,
@@ -453,7 +527,12 @@ export function CompanyWorkspace({
         setOwnerAfter(result.next_after);
       }
     } catch (error) {
-      if (alive.current) setFailure(companyFailure(error).record);
+      if (
+        alive.current &&
+        currentAuthority.current === authority &&
+        authority === staffAuthorityKey(session)
+      )
+        setFailure(companyFailure(error).record);
     }
   }
 
@@ -474,12 +553,16 @@ export function CompanyWorkspace({
     <div className="company-workspace">
       <section className="company-heading">
         <div>
-          <h1 ref={header} tabIndex={-1}>
-            {selectedId ? "Chi tiết công ty" : "Công ty"}
-          </h1>
+          <HeadingTag ref={header} tabIndex={-1}>
+            {presentation === "positions"
+              ? "Chọn công ty"
+              : selectedId
+                ? "Chi tiết công ty"
+                : "Công ty"}
+          </HeadingTag>
           <p>Thông tin khách hàng và người phụ trách trong cơ quan hiện tại.</p>
         </div>
-        {page && !selectedId && (
+        {page && !selectedId && canWrite && (
           <Button
             appearance="primary"
             onClick={() => {
@@ -490,41 +573,15 @@ export function CompanyWorkspace({
           </Button>
         )}
       </section>
-      <div className="company-scope">
-        <Field label="Mục đích được cấp" className="cv-field">
-          <Select
-            aria-label="Mục đích được cấp"
-            value={purpose}
-            onChange={(_, data) => {
-              if (purpose && purpose !== data.value) onSelect(null);
-              setPurpose(data.value);
-              setQuery({ q: "", archived: false, after: null, serial: 0 });
-            }}
-          >
-            <option value="">Chọn mục đích để làm việc</option>
-            {purposes.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.version}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {purposeAfter && purposes.length < purposeLimit && (
-          <Button
-            onClick={() => {
-              void loadPurposes(purposeAfter);
-            }}
-          >
-            Thêm mục đích
-          </Button>
-        )}
-      </div>
-      {!editor && purpose && remembered.has(purpose) && (
+      {!editor && canWrite && remembered.size > 0 && (
         <StateNotice kind="info" title="Có thao tác chưa đối soát">
           Tiếp tục thao tác đã gửi để xác nhận kết quả bằng cùng khóa.
           <Button
             onClick={() => {
-              open("create");
+              const previous = pendingCompanyCommand(session);
+              if (previous?.id && previous.id !== selectedId)
+                onSelect(previous.id);
+              else open(previous?.kind ?? "create");
             }}
           >
             Tiếp tục thao tác
@@ -553,6 +610,7 @@ export function CompanyWorkspace({
         >
           <Button
             onClick={() => {
+              void loadAccess();
               void load();
             }}
           >
@@ -560,23 +618,24 @@ export function CompanyWorkspace({
           </Button>
         </StateNotice>
       )}
-      {!purpose ? (
-        loading ? (
-          <StateNotice kind="loading" title="Đang đọc quyền hiện tại…" />
-        ) : (
-          <StateNotice
-            kind="empty"
-            title={
-              purposes.length
-                ? "Chọn mục đích đã được cấp"
-                : "Chưa có mục đích được cấp"
-            }
+      {!canRead ? (
+        <StateNotice
+          kind={accessLoading ? "loading" : "denied"}
+          title={
+            accessLoading
+              ? "Đang đọc quyền hiện tại…"
+              : "Chưa có quyền xem công ty"
+          }
+        >
+          <Button
+            disabled={accessLoading}
+            onClick={() => {
+              void loadAccess();
+            }}
           >
-            {purposes.length
-              ? "Danh sách công ty sẽ tải sau khi bạn chọn."
-              : "Liên hệ quản trị viên để được cấp quyền làm việc."}
-          </StateNotice>
-        )
+            Kiểm tra lại quyền
+          </Button>
+        </StateNotice>
       ) : (
         <>
           {selectedId ? (
@@ -588,79 +647,106 @@ export function CompanyWorkspace({
               >
                 Về danh sách
               </Button>
-              {company && (
-                <article
-                  className="company-detail"
-                  aria-label="Thông tin công ty đã lưu"
-                >
-                  <div className="company-detail-heading">
-                    <h2>{company.name}</h2>
-                    <span className="company-state">
-                      {company.archived_at ? "Đã lưu trữ" : "Đang hoạt động"}
-                    </span>
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>Văn phòng / địa điểm</dt>
-                      <dd>{company.office_location ?? "Chưa có"}</dd>
+              {company && presentation === "companies" && (
+                <div className="live-company-summary">
+                  <article
+                    className="company-detail"
+                    aria-label="Thông tin công ty đã lưu"
+                  >
+                    <div className="company-detail-heading">
+                      <h2>{company.name}</h2>
+                      <span className="company-state">
+                        {company.archived_at ? "Đã lưu trữ" : "Đang hoạt động"}
+                      </span>
                     </div>
-                    <div>
-                      <dt>Email liên hệ</dt>
-                      <dd>{company.contact_email ?? "Chưa có"}</dd>
-                    </div>
-                    <div>
-                      <dt>Điện thoại liên hệ</dt>
-                      <dd>{company.contact_phone ?? "Chưa có"}</dd>
-                    </div>
-                    <div>
-                      <dt>Nhân viên phụ trách</dt>
-                      <dd>
-                        {owners.find(
-                          (owner) => owner.id === company.recruiter_owner_id,
-                        )?.login_name ??
-                          (company.recruiter_owner_id
-                            ? "Người phụ trách đã ghi nhận"
-                            : "Chưa có")}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Phiên bản hiện tại</dt>
-                      <dd>{company.revision}</dd>
-                    </div>
-                  </dl>
-                  {company.archived_at ? (
-                    <StateNotice kind="info" title="Bản ghi đã lưu trữ">
-                      Liên kết chi tiết vẫn đọc được khi bạn có quyền. Lưu trữ
-                      không xóa lịch sử.
-                    </StateNotice>
-                  ) : (
-                    <div className="company-actions">
-                      <Button
-                        appearance="primary"
-                        onClick={() => {
-                          open("edit");
-                        }}
-                      >
-                        Sửa công ty
-                      </Button>
-                      <Button
-                        onClick={() => {
-                          open("archive");
-                        }}
-                      >
-                        Lưu trữ công ty
-                      </Button>
-                    </div>
-                  )}
-                </article>
+                    <dl>
+                      <div>
+                        <dt>Văn phòng / địa điểm</dt>
+                        <dd>{company.office_location ?? "Chưa có"}</dd>
+                      </div>
+                      <div>
+                        <dt>Email liên hệ</dt>
+                        <dd>{company.contact_email ?? "Chưa có"}</dd>
+                      </div>
+                      <div>
+                        <dt>Điện thoại liên hệ</dt>
+                        <dd>{company.contact_phone ?? "Chưa có"}</dd>
+                      </div>
+                      <div>
+                        <dt>Nhân viên phụ trách</dt>
+                        <dd>
+                          {owners.find(
+                            (owner) => owner.id === company.recruiter_owner_id,
+                          )?.login_name ??
+                            (company.recruiter_owner_id
+                              ? "Người phụ trách đã ghi nhận"
+                              : "Chưa có")}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Phiên bản hiện tại</dt>
+                        <dd>{company.revision}</dd>
+                      </div>
+                    </dl>
+                    {company.archived_at ? (
+                      <StateNotice kind="info" title="Bản ghi đã lưu trữ">
+                        Liên kết chi tiết vẫn đọc được khi bạn có quyền. Lưu trữ
+                        không xóa lịch sử.
+                      </StateNotice>
+                    ) : (
+                      <div className="company-actions">
+                        <Button
+                          appearance="primary"
+                          disabled={!canWrite}
+                          onClick={() => {
+                            open("edit");
+                          }}
+                        >
+                          Sửa công ty
+                        </Button>
+                        <Button
+                          disabled={!canWrite}
+                          onClick={() => {
+                            open("archive");
+                          }}
+                        >
+                          Lưu trữ công ty
+                        </Button>
+                      </div>
+                    )}
+                  </article>
+                  <section
+                    className="paper-panel"
+                    aria-label="Nhu cầu tuyển dụng"
+                  >
+                    <h2>Nhu cầu tuyển dụng</h2>
+                    <p>
+                      Đọc vị trí, mô tả công việc và bộ tiêu chí trong phạm vi
+                      công ty này.
+                    </p>
+                    <a href={`#positions/${encodeURIComponent(company.id)}`}>
+                      Xem vị trí tuyển dụng
+                    </a>
+                    <p className="detail-muted">
+                      Dữ liệu chỉ hiển thị sau khi máy chủ xác nhận quyền. Không
+                      suy ra số lượng tuyển hoặc số hồ sơ từ danh sách công ty.
+                    </p>
+                  </section>
+                </div>
               )}
-              {company && purpose && (
+              {company && presentation === "positions" && (
+                <p className="detail-overline">Công ty: {company.name}</p>
+              )}
+              {company && (
                 <PositionWorkspace
-                  key={purpose + "/" + company.id}
+                  key={JSON.stringify([authority, company.id])}
                   session={session}
-                  purpose={purpose}
+                  access={roleAccess}
                   companyId={company.id}
                   archived={company.archived_at !== null}
+                  appearance={
+                    presentation === "positions" ? "reference" : "authoring"
+                  }
                 />
               )}
             </>
@@ -810,7 +896,7 @@ export function CompanyWorkspace({
           )}
         </>
       )}
-      {editor && page && (
+      {editor && page && canWrite && (
         <CompanyDialog
           pending={pending}
           title={

@@ -73,7 +73,6 @@ def post(client: TestClient, payload: object) -> Response:
 
 def body(value: object = None) -> dict[str, object]:
     return {
-        "purpose_id": str(uuid4()),
         "expected_revision": 1,
         "content": "SYNTHETIC authored requirements",
         "source": "SYNTHETIC staff",
@@ -195,7 +194,7 @@ def test_deterministic_error_order_and_effective_cap(limit: int) -> None:
     [
         ({"status": "unexpected"}, "status", "VALUE_INVALID"),
         ({"expected_revision": 1.5}, "expected_revision", "TYPE_INVALID"),
-        ({"purpose_id": "bad"}, "purpose_id", "VALUE_INVALID"),
+        ({"previous_jd_id": "bad"}, "previous_jd_id", "VALUE_INVALID"),
         ({"content": " "}, "content", "VALUE_INVALID"),
         ({"source": " "}, "source", "VALUE_INVALID"),
     ],

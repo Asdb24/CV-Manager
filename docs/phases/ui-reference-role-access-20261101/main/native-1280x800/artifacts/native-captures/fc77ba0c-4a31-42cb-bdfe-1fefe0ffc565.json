@@ -1,0 +1,23 @@
+{
+  "action": "Native position search keyboard Tab/Enter retained SYNTHETIC query and visible search button focus after actual request",
+  "at": "2026-11-01T14:52:10.012Z",
+  "image_file": "fc77ba0c-4a31-42cb-bdfe-1fefe0ffc565.jpg",
+  "image_sha256": "4ee48b4ac5813b98abf07d429f0b85c1c54b71677197ee3e1d14d78c3779ecfd",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134380180954469112",
+        "pid": 20528,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 23572,
+      "pid": 20528
+    }
+  ],
+  "screenshot_id": "single-region",
+  "window": 788442
+}

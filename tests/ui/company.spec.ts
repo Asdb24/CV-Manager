@@ -19,7 +19,6 @@ const fixture = JSON.parse(
   recruiter_login: string;
   password: string;
   token: string;
-  purpose: string;
   api_origin: string;
   recruiter: string;
 };
@@ -41,17 +40,6 @@ test.beforeEach(async () => {
   });
   expect(created.status).toBe(200);
   fixture.recruiter = ((await created.json()) as { user_id: string }).user_id;
-  const granted = await fetch(`${fixture.api_origin}/staff/v1/purpose-grants`, {
-    method: "POST",
-    headers: { ...headers, "Idempotency-Key": randomUUID() },
-    body: JSON.stringify({
-      user_id: fixture.recruiter,
-      purpose_id: fixture.purpose,
-      expected_revision: 0,
-      active: true,
-    }),
-  });
-  expect(granted.status).toBe(200);
 });
 async function operator(action: string, values: Record<string, string> = {}) {
   const id = randomUUID();
@@ -85,9 +73,6 @@ async function login(page: Page) {
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   const authResponse = await authenticated;
   expect(authResponse.status(), "actual login HTTP status").toBe(200);
-  await page
-    .getByLabel("Mục đích được cấp", { exact: true })
-    .selectOption(fixture.purpose);
   await expect(
     page.getByRole("button", { name: "Thêm công ty", exact: true }),
   ).toBeVisible();
@@ -114,7 +99,7 @@ async function apiCreate(name: string) {
       "Content-Type": "application/json",
       "Idempotency-Key": randomUUID(),
     },
-    body: JSON.stringify({ name, purpose_id: fixture.purpose }),
+    body: JSON.stringify({ name }),
   });
   expect(response.status).toBe(201);
   return ((await response.json()) as CompanyCommand).company;
@@ -243,9 +228,6 @@ for (const [width, height] of [
       await page
         .getByRole("button", { name: "Đăng nhập", exact: true })
         .click();
-      await page
-        .getByLabel("Mục đích được cấp", { exact: true })
-        .selectOption(fixture.purpose);
       await expect(page.getByRole("article")).toContainText(name);
       await expect(page.getByRole("article")).toContainText("Đã lưu trữ");
       expect(
@@ -276,9 +258,6 @@ test("real dependencies: archive guard, duplicate pending, lost committed reply 
   try {
     await login(page);
     await page.goto(`/#companies/${record.id}`);
-    await page
-      .getByLabel("Mục đích được cấp", { exact: true })
-      .selectOption(fixture.purpose);
     await expect(page.getByRole("article")).toContainText(record.name);
     await operator("position-lock", { company_id: record.id });
     await page
@@ -362,7 +341,7 @@ test("real dependencies: archive guard, duplicate pending, lost committed reply 
   }
 });
 
-test("connection loss and actual purpose revocation clear protected data", async ({
+test("connection loss and actual account revocation clear protected data", async ({
   page,
 }) => {
   try {
@@ -377,14 +356,14 @@ test("connection loss and actual purpose revocation clear protected data", async
       .getByRole("button", { name: "Kiểm tra lại", exact: true })
       .click();
     await expect(page.getByRole("table")).toBeVisible();
-    await operator("revoke");
+    await operator("account-disable");
     await expect(
       page.getByRole("button", { name: "Đăng nhập", exact: true }),
     ).toBeVisible();
     await expect(page.getByRole("table")).toHaveCount(0);
     await expect(page.getByRole("article")).toHaveCount(0);
   } finally {
-    await operator("grant");
+    await operator("account-enable");
     await operator("api-start");
     await close(page);
   }

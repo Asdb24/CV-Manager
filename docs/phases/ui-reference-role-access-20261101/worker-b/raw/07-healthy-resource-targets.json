@@ -1,0 +1,48 @@
+{
+  "collection": [
+    "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[local]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[server]"
+  ],
+  "collection_id": "4a63e2ebeca1f8c128db1bfd1aac1d8dc394f07bc0e570edb06d7366b8234760",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

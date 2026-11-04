@@ -1,0 +1,15 @@
+{
+  "before": {
+    "outline": "oklab(0.556511 -0.0340008 -0.240588 / 0.5) none 3px",
+    "shadow": "none",
+    "border": "rgb(243, 244, 246)"
+  },
+  "after": {
+    "focus_visible": true,
+    "outline": "rgb(0, 62, 184) solid 3px",
+    "outline_width": 3,
+    "outline_style": "solid",
+    "shadow": "none",
+    "border": "rgb(243, 244, 246)"
+  }
+}

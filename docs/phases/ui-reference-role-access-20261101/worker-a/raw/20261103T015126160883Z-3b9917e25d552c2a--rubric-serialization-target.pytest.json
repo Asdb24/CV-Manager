@@ -1,0 +1,29 @@
+{
+  "collection": [
+    "tests/auth/test_rubric_integrity.py::test_session_revocation_waits_for_rubric_commit_then_denies_read_replay_and_write"
+  ],
+  "collection_id": "1729b178ad9b8e09f7e026d26c5a98fca7cfef10d7e12e714be94f323e25a4c6",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_session_revocation_waits_for_rubric_commit_then_denies_read_replay_and_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_session_revocation_waits_for_rubric_commit_then_denies_read_replay_and_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_session_revocation_waits_for_rubric_commit_then_denies_read_replay_and_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

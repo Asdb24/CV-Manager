@@ -10,11 +10,13 @@ export function CandidateArea({
   client,
   selectedId,
   onSelect,
+  showIdentity = true,
 }: {
   access: DesktopAccess;
   client: CandidateClient;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  showIdentity?: boolean;
 }) {
   const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
   useEffect(() => {
@@ -26,22 +28,24 @@ export function CandidateArea({
     );
   return (
     <>
-      <div className="candidate-identity">
-        <span>{snapshot.identity.login_name}</span>
-        <span>
-          {snapshot.identity.role === "admin"
-            ? "Quản trị viên"
-            : "Nhân viên tuyển dụng"}
-        </span>
-        <Button
-          appearance="subtle"
-          onClick={() => {
-            void access.logout();
-          }}
-        >
-          Đăng xuất
-        </Button>
-      </div>
+      {showIdentity && (
+        <div className="candidate-identity">
+          <span>{snapshot.identity.login_name}</span>
+          <span>
+            {snapshot.identity.role === "admin"
+              ? "Quản trị viên"
+              : "Nhân viên tuyển dụng"}
+          </span>
+          <Button
+            appearance="subtle"
+            onClick={() => {
+              void access.logout();
+            }}
+          >
+            Đăng xuất
+          </Button>
+        </div>
+      )}
       <CandidateWorkspace
         session={access.session}
         access={access}

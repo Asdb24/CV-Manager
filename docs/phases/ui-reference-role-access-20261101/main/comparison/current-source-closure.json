@@ -1,0 +1,20 @@
+{
+  "at": "2026-11-03T11:18:52.866149+00:00",
+  "files_checked": 84,
+  "changed": [
+    {
+      "path": "apps/web/next.config.mjs",
+      "before": "d764342b16a6c3af18b45462cb1b4fc69358306e388d970b82572de3c255bd25",
+      "current": "7f490835fe60f6a5c60c7bc6f0ebd3526395e8dd2aefdd264c841d0b8467dda7"
+    },
+    {
+      "path": "package.json",
+      "before": "342879731d1138c09558c5f469a848ea9c9ca31bc17ad7e53dc92232cba83c9e",
+      "current": "abade558f5281d0debb20ce6bc3d34e4ef4605d6b65ef9406ff3c84bd6d0f484"
+    }
+  ],
+  "unchanged_count": 82,
+  "scope": "Dated capture05 closure hash readback, not a new pixel test",
+  "changes": "Narrow Next package-font URL aliases and independent product build task aliases. Shared reference CSS/assets/views/reference-host config and capture producer unchanged.",
+  "current_font_runtime": "20261103T080526642692Z-961159b20cb2b198: actual16production Next cases passed; four jobs color-contrast incomplete retained."
+}

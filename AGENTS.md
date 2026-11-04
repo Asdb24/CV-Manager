@@ -94,3 +94,23 @@ Prove the original schema/revision, restricted privileges, tenant/RLS guards, da
 Acceptance has separate required axes: EMPTY_DATABASE_INITIALIZATION, EMPTY_BACKUP_RESTORATION, SYNTHETIC_POPULATED_UPGRADE_AND_REFUSAL, ORIGINAL_RUNTIME_READINESS_AND_RESTRICTIONS, HISTORY_PRESERVATION, SAME_TEAM_REVIEW, INDEPENDENT_EVIDENCE_VERIFICATION and PRIVATE_GIT_DELIVERY. Every axis needs actual owned evidence. No-op, collection-only, skipped or missing results cannot satisfy execution. Database-only recovery does not satisfy full workspace backup38; no populated original-data upgrade or production safety is claimed.
 
 The accepted current operational pointer remains docs/verification/supplemental-development-database-b/STATUS.md and must identify mode EMPTY_BASELINE_INITIALIZATION_AND_SYNTHETIC_UPGRADE, link this amendment and the original STOP, distinguish actual original and synthetic operations, and link final review/verifiers and separate delivery receipts. Publish the pointer only after mandatory acceptance and reviewed Git delivery. Preserve any previous pointer, all historical evidence, applied migration bytes and unrelated work. Until that actual pointer reports Development database decision: PASS with these axes verified, Phase11 stays blocked. Afterward the separately supplied Phase11 may accept this alternative instead of requiring an unavailable historical populated database; ordinary Phase10/A/repair prerequisites still apply. This approval runs no Phase11, AI, Actions or deployment.
+
+
+## User-requested role access amendment — 2026-11-01
+
+The active UI integration goal now explicitly removes the staff “Mục đích sử dụng”
+feature in favor of current authenticated agency/account roles. Apply the
+[owned amendment](docs/product/STAFF_ROLE_ACCESS_AMENDMENT_2026_11_01.md).
+This supersedes staff-selected-purpose and per-user purpose-grant requirements;
+it does not remove consent, source/privacy policies, agency/realm isolation,
+immutable history, final transaction checks or model STOPs. Admin/management
+provisions employee accounts through server-authorized operations. No hardcoded
+account, identifier, default purpose or administrative fallback is permitted.
+Use new forward migrations and preserve historical evidence. The full supplied
+31 October UI goal and SAME-team/reviewer/private-delivery requirements remain.
+Implementation is IN_PROGRESS; this amendment creates no runtime or phase PASS.
+
+
+## UI integration execution clarifications — 2026-11-03
+
+For this UI integration the user explicitly selects only shadcn-ui as the design skill. This supersedes other design-skill requirements for this goal only. The user additionally requests exactly one read-only audit sub-agent after implementation/checks, in addition to the SAME tester-reviewer. Historical reviews remain unchanged. Preserve separate existing staff/public hosts and the full 31 October reference scope. No successor phase, AI qualification, release, Actions, merge or deployment is granted.

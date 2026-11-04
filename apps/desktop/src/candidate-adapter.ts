@@ -1,3 +1,4 @@
+import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   CandidateRequestError,
@@ -48,10 +49,17 @@ export function candidateAdapter(
   session: MemorySessionState | undefined,
 ): CandidateClient {
   const ticket = session?.ticket();
+  const authority = session ? staffAuthorityKey(session) : null;
   async function execute<T>(
     send: (wire: Wire) => Promise<WireResult<T>>,
   ): Promise<T> {
-    if (!session || !ticket || !session.isCurrent(ticket))
+    if (
+      !session ||
+      !ticket ||
+      !session.isCurrent(ticket) ||
+      !authority ||
+      authority !== staffAuthorityKey(session)
+    )
       throw new DOMException("SESSION_CHANGED", "AbortError");
     if (!session.identity())
       throw new CandidateRequestError(401, {
@@ -62,7 +70,7 @@ export function candidateAdapter(
         errors: [],
       });
     const result = await send(session.client());
-    if (!session.isCurrent(ticket))
+    if (!session.isCurrent(ticket) || authority !== staffAuthorityKey(session))
       throw new DOMException("SESSION_CHANGED", "AbortError");
     if (result.response.ok && result.data !== undefined) return result.data;
     throw new CandidateRequestError(result.response.status, {
@@ -76,25 +84,23 @@ export function candidateAdapter(
     });
   }
   return {
-    metadata: (purpose, after, signal) =>
+    metadata: (after, signal) =>
       execute((wire) =>
         wire.GET("/staff/v1/candidates/metadata", {
           signal,
           params: {
             query: {
-              ...(purpose === null ? {} : { purpose_id: purpose }),
               ...(after === null ? {} : { after }),
             },
           },
         }),
       ),
-    list: (purpose, query, archived, after, signal) =>
+    list: (query, archived, after, signal) =>
       execute((wire) =>
         wire.GET("/staff/v1/candidates", {
           signal,
           params: {
             query: {
-              purpose_id: purpose,
               ...(query ? { q: query } : {}),
               include_archived: archived,
               ...(after === null ? {} : { after }),
@@ -102,24 +108,22 @@ export function candidateAdapter(
           },
         }),
       ).then((page) => ({ ...page, items: page.items.map(checkedCandidate) })),
-    get: (purpose, id, signal) =>
+    get: (id, signal) =>
       execute((wire) =>
         wire.GET("/staff/v1/candidates/{candidate_id}", {
           signal,
           params: {
             path: { candidate_id: id },
-            query: { purpose_id: purpose },
           },
         }),
       ).then(checkedCandidate),
-    history: (purpose, id, after, signal) =>
+    history: (id, after, signal) =>
       execute((wire) =>
         wire.GET("/staff/v1/candidates/{candidate_id}/history", {
           signal,
           params: {
             path: { candidate_id: id },
             query: {
-              purpose_id: purpose,
               ...(after === null ? {} : { after_revision: after }),
             },
           },
@@ -131,13 +135,12 @@ export function candidateAdapter(
           record: checkedCandidate(item.record),
         })),
       })),
-    duplicates: (purpose, id, signal) =>
+    duplicates: (id, signal) =>
       execute((wire) =>
         wire.GET("/staff/v1/candidates/{candidate_id}/duplicates", {
           signal,
           params: {
             path: { candidate_id: id },
-            query: { purpose_id: purpose },
           },
         }),
       ),

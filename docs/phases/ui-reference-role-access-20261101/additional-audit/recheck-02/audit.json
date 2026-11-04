@@ -1,0 +1,158 @@
+{
+  "schema": "cv-additional-ui-audit-final/v1",
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "auditor_role": "SAME additional read-only auditor explicitly requested by user; distinct from Curie. No new/replacement agent or agent invocation.",
+  "created_at": "2026-11-04T02:33:41.641594+00:00",
+  "audit_outcome": "PASS",
+  "audit_status": "CLOSED_BOUNDED_SCOPE",
+  "decision": "No known unresolved confirmed actionable defect remains within this additional full-goal audit and its exact current source/candidate/evidence scope.",
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "candidate_manifest_path": ".local/ui-reference-20261101/main/CANDIDATE_REVIEW_05.json",
+  "candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "candidate_diff_sha256": "22c03b2bd8cbbcdc23c7ec8a251fb2a67caf06c9a62c73b446f7a9b9e03df194",
+  "candidate_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+  "candidate_parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+  "candidate_changed_paths": 779,
+  "candidate_decision": "APPROVED_EXACT_779_PATH_MANIFEST_AND_TREE_ONLY",
+  "metadata_addendum_decision": "APPROVED_EXACT_EIGHT_METADATA_FILES_ONLY",
+  "metadata_addendum_folder": "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104",
+  "metadata_addendum_path_to_sha256": {
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/LIMITS.md": "9790e8d387deadca580c5a4c8576cefe22f328ee6557f9a7925b91e2f7fd577c",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/MAIN_SELF_REVIEW.md": "151418b5502e4b32f6766e74a27ebd9913bcd8723736d593e27c17ddb399b246",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/PROVENANCE.json": "6104b63bfc9da9dec300e7a9d2c70ee7b15e987faaf0024f26ce481920cd0122",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/candidate-closure-readback.json": "e4291183a3f21b33591407bac44eb085261382f0d22f7004ec70e7257db068f8",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/candidate-tree.json": "7a4ab245344cac32da6bffc68e869ac3d87512bed0f8a7f724ad1db2e3e221b3",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/index-incident03-restoration.json": "7244c1ddc0d0ccda3b3be5f42cbb55e7dae93a6085e49892013e3bc34ee8d84e",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/main-checkpoint-outcome.json": "be182a65588b3a6cc7a8d8d71c2205d10f058b511c4c13af4ab4491b15ef0cff",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/main-checks-verifier.json": "651c30afac1dc7d13dc4c40e2f172eea67bb82402323b643dad71c058c6381f9"
+  },
+  "metadata_addendum_manifest_sha256": "943826997206eaa107a164d893da3efd7eb694bc002f2bf87bb1806aa8b2091b",
+  "metadata_addendum_hash_algorithm": "sha256(UTF-8 json.dumps(path_to_sha256, ensure_ascii=False, sort_keys=True, indent=2) + newline)",
+  "future_unknown_bytes_approved": false,
+  "findings": [
+    {
+      "id": "UIAUD-001",
+      "original_severity": "HIGH",
+      "status": "CLOSED_FIXED",
+      "reason": "Actual CandidateWorkspace synthetic-transport recheck removes revoked duplicate projections and preserves valid drafts on suggestion transport failure. Source bytes match the independently rechecked bafa source across the native-only delta.",
+      "evidence": "../recheck-01/evidence/attempt-02/component-afterfix-results.json"
+    },
+    {
+      "id": "UIAUD-002",
+      "original_severity": "MEDIUM",
+      "status": "CLOSED_FIXED",
+      "reason": "Actual StaffAccounts modal keyboard pagination recovers a later-page target, retains draft role, explicitly adopts revision2 and submits a new synthetic operation key. Source bytes unchanged after independent recheck.",
+      "evidence": "../recheck-01/evidence/attempt-02/component-afterfix-results.json"
+    },
+    {
+      "id": "UIAUD-003",
+      "original_severity": "MEDIUM",
+      "status": "CLOSED_FIXED",
+      "reason": "Exact approved Vanh mo SVG, new ICO/PNG, explicit inactive-bundle icon paths, original paper ICO preserved, successful fresh build and actual titlebar screenshots. Independent EXE data-resource read confirms embedded icon images exactly match the new approved ICO.",
+      "evidence": "evidence/native-brand-verification.json"
+    }
+  ],
+  "new_findings": [],
+  "unresolved": [],
+  "verified_scope": [
+    "Complete supplied31October handoff and1November role amendment; fourteen reference views/64states and visible/prototype-vs-live boundaries; same existing Tauri/Vite and separate Next host.",
+    "Current authenticated admin/recruiter metadata, provisioning, purpose-free staff DTOs/routes and generated client separation; no hidden default-purpose/account/admin substitute confirmed in reviewed active code.",
+    "Privacy, history, revision, idempotency, authority-currentness and null/unavailable-score paths reviewed; actual SQL/API matrix remains separately producer-owned/Curie scope.",
+    "Reference branding/tokens/fonts/cascade and exact-comparison evidence, responsive/accessibility limits, Windows workflow producer evidence, corrections, delivery artifact/dependency closure and incident disclosure."
+  ],
+  "actual_independent_checks": [
+    {
+      "id": "REACT_COMPONENT_RECHECK",
+      "result": "PASS",
+      "actual_cases": 6,
+      "scope": "Real React/Chromium with isolated synthetic transports only; no DB/API/port. Original two findings and duplicate transport-failure draft preservation at1280/1024."
+    },
+    {
+      "id": "ASGI_READINESS_RECHECK",
+      "result": "PASS",
+      "actual_cases": 13,
+      "scope": "Actual in-process FastAPI TestClient, no configured DB; anonymous readiness/authority-negative scope, not live business DB."
+    },
+    {
+      "id": "NATIVE_BRAND",
+      "result": "PASS",
+      "scope": "32producer copies rehashed,8captures verified, selected titlebar/Escape focus/save photos visually opened; actual readback revision2/employee actor/history1,2/null score and stopped process/API/cluster inspected. Auditor started no services or DB."
+    },
+    {
+      "id": "PE_NATIVE_ICON_RESOURCE",
+      "result": "PASS",
+      "scope": "Read private preserved actual native EXE as DATAFILE/IMAGE_RESOURCE only, no process/code execution; embedded icon group images exactly equal new ICO image bytes."
+    },
+    {
+      "id": "CANDIDATE05_EXACT_TREE",
+      "result": "PASS",
+      "scope": "779manifest sizes/SHA256/export/workspace comparisons and Git blob comparisons;779exact diff paths, no extra/missing paths or broken packet Markdown links, actual corrected native config included."
+    },
+    {
+      "id": "EXACT_METADATA08",
+      "result": "PASS",
+      "scope": "All8files pinned,6copy-provenance rows verified to originals;42main-checkpoint manifest files rehashed. Separate verifier main_checks_verified=true,398actual current unit passes. Creator absent record remains an unsealed dated checkpoint."
+    },
+    {
+      "id": "INDEX03_AND_BASELINE",
+      "result": "PASS_WITH_CAUSE_UNASSIGNED",
+      "scope": "Saved original/observed index variants, staged entries,-vflags/all1634debug flags independently compared; current index byte-equal original.657external baseline files verified unchanged; no baseline refresh or auditor restoration."
+    }
+  ],
+  "native_verification_summary": {
+    "source_delta_map_paths": 4,
+    "png_explicitly_pinned": true,
+    "native_process_binary_sha256": "0690d51b470af72103ed68f6c258532bd92357bc0ec666fe52554f51da48fe50",
+    "native_build_run": "20261104T020811093875Z-786d3f8d3c96381b",
+    "native_workflow_run": "20261104T020844407785Z-7cb0da3f8764939a",
+    "score": null,
+    "history_revisions": [
+      1,
+      2
+    ],
+    "same_employee_edit_actor": true,
+    "window_use": "Actual maximized native employee workflow; geometry/DPI retained only as technical evidence.",
+    "release_or_installer_qualification": false
+  },
+  "index03_disclosure": {
+    "original_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "observed_index_sha256": "523695837fff63265642aab4f2f7d6f9956b9293d1decfe17e9f842ba1907119",
+    "cause": "UNASSIGNED",
+    "staged_entries_flags_equal": true,
+    "debug_flag_count": 1634,
+    "current_index_original_bytes": true,
+    "main_atomic_restoration_record_retained": true,
+    "copied_boolean_correction": "Before-restoration false is preserved; restoration supplement corrects it. Auditor verified observed03raw equals retained observed02raw. No inference about caller.",
+    "auditor_did_not_restore_or_mutate_index": true,
+    "baseline": {
+      "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+      "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+      "files": 657,
+      "unchanged": true,
+      "original07_bytes_restored": false
+    }
+  },
+  "engineering_and_delivery_limits": [
+    "This additional audit PASS is separate from SAME Curie tester-reviewer status and all exact phase/seal/delivery gates. It does not imitate or replace Curie.",
+    "Only exact candidate05 and the8explicit metadata hashes are approved; no future edited audit/manifest/seal/status/delivery byte is implicitly approved. Final assembly must preserve this identity and receive owning verification.",
+    "Main398unit and453auth-collection results on export04 were read as actual producer receipts, not rerun by auditor.05is precisely the one additional config path. Collection does not equal SQL execution.",
+    "A280=279retained+1targeted; B80=78+2. Original SQL/API/privacy matrix proof is bounded to those runs and source applicability; no new whole-matrix claim.",
+    "Capture64remains60exact/4different with unwaived replay anomalies and1px variability. No100percent pixel claim.",
+    "Public production16plus360four are separate dated observations; jobs contrast incomplete remains5observations. No whole-product AA/AAA/screen-reader certification.",
+    "Live future-owned evaluation/comparison/report/public publication/intake/tracking APIs remain unavailable/null. Labelled fixture flows do not establish real server acceptance or model scoring.",
+    "Actual new maximized native workflow PASS is bounded to employee login/search/edit/Escape/focus/save and readback. It does not certify every administrator/race/keyboard state or every display setting.",
+    "Original native timeouts, interrupted creators, first brand build source drift, generation console encoding failure and other failed evidence remain FAIL/retained; no historical overwrite or retroactive PASS.",
+    "No final seal, pre/post-seal receipt, commit/push, remote delivery, merge, Actions, release, paid action, deployment or AI/model/reference qualification is performed or decided by this auditor."
+  ],
+  "phase_gate_decision": "NOT_GRANTED_BY_ADDITIONAL_AUDIT",
+  "delivery_decision": "PENDING_MAIN_PRIVATE_GIT_AND_REQUIRED_FINAL_VERIFICATION",
+  "preservation_final_readback": {
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+    "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155"
+  },
+  "original_reports_preserved": true,
+  "auditor_writes": "Only new exclusive files under the two authorized additional-audit folders; product/source/tests/Git/DB/services read-only."
+}

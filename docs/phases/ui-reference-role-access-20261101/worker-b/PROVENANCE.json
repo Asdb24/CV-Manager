@@ -1,0 +1,235 @@
+{
+  "schema": "worker-b-publishable-provenance/v1",
+  "all_original_paths_are": "LOCAL_CONTEXT_ONLY identifiers, not internal links or promises that those files are included in delivery",
+  "inputs": [
+    {
+      "id": "source-01",
+      "path": ".local/ui-reference-20261101/worker-b/BUSINESS0040_MATRIX_RECONCILIATION_01.json",
+      "sha256": "4799d5cbe218d1ade6ab0a297c890425f405c70cf29e0bd63fc941dec4d1d20e",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Accepted private reconciliation; selected fields and exact case/source bindings projected"
+    },
+    {
+      "id": "source-02",
+      "path": ".local/ui-reference-20261101/worker-b/BUSINESS0040_MATRIX_FREEZE_03.json",
+      "sha256": "cb01f9789548a4f6bd82b88725d8540e64a8cdfdd18e9195086cfb103ad58fe7",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Helper change scope, typed assertions and immutable10-file pins"
+    },
+    {
+      "id": "source-03",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180040485727Z-a808cd65af4e10f1/commands/worker-b-v2-upgrade-refusal/attempt-1/artifacts/raw/pytest.json",
+      "sha256": "a05be7235bc9d1a02dbfb4ea92bfd4a8d6050431e183e42ab9be7f66e3d1f767",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Byte-identical cv-pytest/v1 collection and setup/call/teardown lifecycle; no stdout or payloads"
+    },
+    {
+      "id": "source-04",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180040485727Z-a808cd65af4e10f1/commands/worker-b-v2-upgrade-refusal/attempt-1/end.json",
+      "sha256": "2376caf8233ebfa32d07d17ec89a25fa7f58711bb0b2c243e16893b6a9ecfffc",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: command status/timestamps/source/no-drift/process-tree exit; omit full inventory and process data"
+    },
+    {
+      "id": "source-05",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180040485727Z-a808cd65af4e10f1/commands/worker-b-v2-upgrade-refusal/attempt-1/artifacts/role-owned-cleanup.json",
+      "sha256": "ee4ce27c4b8bccfb7c2a05e598c58c9da99ec3aaf09312ccc6a8d641f27b6f7e",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: new synthetic cluster alias, stop/readiness status and remaining temporary DB count; omit physical paths"
+    },
+    {
+      "id": "source-06",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-legacy-reconciliation/attempt-1/artifacts/raw/pytest.json",
+      "sha256": "9d89e728e5e1e660d38af50486763db3f3ebc3ef12ad5e759a944e2fc734a0a3",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Byte-identical cv-pytest/v1 collection and setup/call/teardown lifecycle; no stdout or payloads"
+    },
+    {
+      "id": "source-07",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-legacy-reconciliation/attempt-1/end.json",
+      "sha256": "8b4179c4f57ced229478a33c5a4beb16ebe7b0275b262f9e82e110fc2d020947",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: command status/timestamps/source/no-drift/process-tree exit; omit full inventory and process data"
+    },
+    {
+      "id": "source-08",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-legacy-reconciliation/attempt-1/artifacts/role-owned-cleanup.json",
+      "sha256": "ee4ce27c4b8bccfb7c2a05e598c58c9da99ec3aaf09312ccc6a8d641f27b6f7e",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: new synthetic cluster alias, stop/readiness status and remaining temporary DB count; omit physical paths"
+    },
+    {
+      "id": "source-09",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-current-rights-replay/attempt-1/artifacts/raw/pytest.json",
+      "sha256": "0881d2aef7118d1eb030871d7205eaf1b1853e0d23ed6ddc7c4726d82b891c3a",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Byte-identical cv-pytest/v1 collection and setup/call/teardown lifecycle; no stdout or payloads"
+    },
+    {
+      "id": "source-10",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-current-rights-replay/attempt-1/end.json",
+      "sha256": "c9a4f822777d04a02c3ceac3d46cba936f06caf8511cf3e6c8971ca0e56a1a0e",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: command status/timestamps/source/no-drift/process-tree exit; omit full inventory and process data"
+    },
+    {
+      "id": "source-11",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-current-rights-replay/attempt-1/artifacts/role-owned-cleanup.json",
+      "sha256": "ee4ce27c4b8bccfb7c2a05e598c58c9da99ec3aaf09312ccc6a8d641f27b6f7e",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: new synthetic cluster alias, stop/readiness status and remaining temporary DB count; omit physical paths"
+    },
+    {
+      "id": "source-12",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-privacy-lifecycle-erasure/attempt-1/artifacts/raw/pytest.json",
+      "sha256": "5262a4e507c8d7d6d39c550e05347861f9a06149ce11b6d702271c88a02dbb53",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Byte-identical cv-pytest/v1 collection and setup/call/teardown lifecycle; no stdout or payloads"
+    },
+    {
+      "id": "source-13",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-privacy-lifecycle-erasure/attempt-1/end.json",
+      "sha256": "311d25d05816e600fd599bb43cefcdbb2c9258a4317e427fc414ce8eed3b8c9f",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: command status/timestamps/source/no-drift/process-tree exit; omit full inventory and process data"
+    },
+    {
+      "id": "source-14",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-privacy-lifecycle-erasure/attempt-1/artifacts/role-owned-cleanup.json",
+      "sha256": "fafd5a8315b181d415079124ae4166be03c2bbc66bb57e3c6ca37050f0b59354",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: new synthetic cluster alias, stop/readiness status and remaining temporary DB count; omit physical paths"
+    },
+    {
+      "id": "source-15",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-final-commit-clocks/attempt-1/artifacts/raw/pytest.json",
+      "sha256": "22ef109e5e5a3fdf20f1cf408cd47c6c86cf27c914e196514b54a570181d28a8",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Byte-identical cv-pytest/v1 collection and setup/call/teardown lifecycle; no stdout or payloads"
+    },
+    {
+      "id": "source-16",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-final-commit-clocks/attempt-1/end.json",
+      "sha256": "238773ce1fac16844fc26d0c79b91fe473615aa10647cc526a9056ade4a3061c",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: command status/timestamps/source/no-drift/process-tree exit; omit full inventory and process data"
+    },
+    {
+      "id": "source-17",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-final-commit-clocks/attempt-1/artifacts/role-owned-cleanup.json",
+      "sha256": "ee4ce27c4b8bccfb7c2a05e598c58c9da99ec3aaf09312ccc6a8d641f27b6f7e",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: new synthetic cluster alias, stop/readiness status and remaining temporary DB count; omit physical paths"
+    },
+    {
+      "id": "source-18",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-public-capability-finalization/attempt-1/artifacts/raw/pytest.json",
+      "sha256": "6e61b132a3cbe047c4521cb45e9160510694871f9e8e73d2363c1c3940d85aac",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Byte-identical cv-pytest/v1 collection and setup/call/teardown lifecycle; no stdout or payloads"
+    },
+    {
+      "id": "source-19",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-public-capability-finalization/attempt-1/end.json",
+      "sha256": "8a01f0631b76acb6363e7587d5977c6d4c5dea330771b691cb31cce3c8ba2d4f",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: command status/timestamps/source/no-drift/process-tree exit; omit full inventory and process data"
+    },
+    {
+      "id": "source-20",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261102T180558608953Z-6a599c075f65c767/commands/worker-b-v2-public-capability-finalization/attempt-1/artifacts/role-owned-cleanup.json",
+      "sha256": "ee4ce27c4b8bccfb7c2a05e598c58c9da99ec3aaf09312ccc6a8d641f27b6f7e",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: new synthetic cluster alias, stop/readiness status and remaining temporary DB count; omit physical paths"
+    },
+    {
+      "id": "source-21",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261103T015204068223Z-96194d13f17dfd12/commands/worker-b-healthy-resource-two-targets/attempt-1/artifacts/raw/pytest.json",
+      "sha256": "14cda664e9d9059a96075987d586f322bea8c7279662b05d1f6ae30da0178366",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Byte-identical cv-pytest/v1 collection and setup/call/teardown lifecycle; no stdout or payloads"
+    },
+    {
+      "id": "source-22",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261103T015204068223Z-96194d13f17dfd12/commands/worker-b-healthy-resource-two-targets/attempt-1/end.json",
+      "sha256": "5c3aafa9b9109a0812ab68e7b3ec6ea147ecc669810d319ad378831b6aad2fea",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: command status/timestamps/source/no-drift/process-tree exit; omit full inventory and process data"
+    },
+    {
+      "id": "source-23",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261103T015204068223Z-96194d13f17dfd12/commands/worker-b-healthy-resource-two-targets/attempt-1/artifacts/role-owned-cleanup.json",
+      "sha256": "ee4ce27c4b8bccfb7c2a05e598c58c9da99ec3aaf09312ccc6a8d641f27b6f7e",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Projection: new synthetic cluster alias, stop/readiness status and remaining temporary DB count; omit physical paths"
+    },
+    {
+      "id": "source-24",
+      "path": ".local/ui-reference-20261101/worker-b/BUSINESS0040_ACTUAL_POLICY_DIFF_01.json",
+      "sha256": "12f21bb4f1d85b5e9b4150c68334de4d3a98249105178447b327274b2b1caa3f",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Select exact safe policy definitions/diffs/hashes and provenance booleans; remove generated policy/candidate UUIDs"
+    },
+    {
+      "id": "source-25",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261103T015204068223Z-96194d13f17dfd12/commands/worker-b-healthy-resource-two-targets/attempt-1/stdout.log",
+      "sha256": "06123a57fddfa203eddd04ebd109f6d1c119d1db801eb4d19bbf05eb79d05b00",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Immutable runtime stdout source; only the six validated synthetic policy observations projected; entire stdout omitted"
+    },
+    {
+      "id": "source-26",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261103T015204068223Z-96194d13f17dfd12/development-preservation-before.json",
+      "sha256": "6b2e698c06ff59d40bf32aa4ae8efea4272b5cfe714b562a0152c120e3d9c724",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Before preservation original; full source path map omitted from publication"
+    },
+    {
+      "id": "source-27",
+      "path": "docs/verification-runs/ui-role-access-20261101/20261103T015204068223Z-96194d13f17dfd12/development-preservation-after.json",
+      "sha256": "6b2e698c06ff59d40bf32aa4ae8efea4272b5cfe714b562a0152c120e3d9c724",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "After preservation original; exact equality with before asserted in actual run"
+    },
+    {
+      "id": "source-28",
+      "path": ".local/ui-reference-20261101/main/index-stat-refresh-incident-02/restoration.json",
+      "sha256": "8aa62d03ba96d05ed2763d8ec94df909321fdbb7c9c1fbd13d434260122465e1",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Main-owned exact-index restoration record; source issue cause remains UNASSIGNED; not a B mutation"
+    },
+    {
+      "id": "source-29",
+      "path": ".local/ui-reference-20261101/worker-b/BUSINESS0040_CLEANUP_REFUSAL_01.json",
+      "sha256": "5f8fb916ce56ca851d66c7164e9cb766ff5e52367cf70ce43e4a67c936abfdd7",
+      "availability": "LOCAL_CONTEXT_ONLY; original not bundled or guaranteed delivered",
+      "purpose": "Original failed guarded cleanup; projection retains refusal/no-deletion/stopped and SQLSTATE, omits physical cluster path/target DB name"
+    }
+  ],
+  "transforms": [
+    {
+      "bundle_path": "raw/",
+      "method": "Seven exact byte copies, original SHA identical; strict cv-pytest/v1 schema allows only collection IDs, test IDs and lifecycle outcomes; no captured values/stdout/fixtures."
+    },
+    {
+      "bundle_path": "RECONCILIATION.json",
+      "method": "Selected accepted accounting and all80 exact ID/source/raw-hash bindings; original raw paths replaced by bundled paths; two original failures retained."
+    },
+    {
+      "bundle_path": "POLICY_DIFF.json",
+      "method": "Exact safe policy event projection; drop four generated-UUID field names only, retain six null defaults/full definitions/hashes and identity match booleans."
+    },
+    {
+      "bundle_path": "TERMINAL_LIFECYCLES.json",
+      "method": "Whitelist seven command ends and cleanups; physical cluster path replaced by explicit alias, full source/process inventory omitted."
+    },
+    {
+      "bundle_path": "APPLICABILITY_AND_PRESERVATION.json",
+      "method": "Exact saved hash transitions, AST scope result,10 protected pins and run preservation; private originals identified by source IDs."
+    },
+    {
+      "bundle_path": "OLD_CLEANUP_REFUSAL.json",
+      "method": "Whitelist refusal facts; omit physical directory and disposable database name; do not reinterpret as cleanup success."
+    }
+  ]
+}

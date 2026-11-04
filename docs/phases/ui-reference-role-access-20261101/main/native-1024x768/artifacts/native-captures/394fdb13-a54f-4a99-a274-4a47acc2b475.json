@@ -1,0 +1,23 @@
+{
+  "action": "Actual employee login1024 and overview; scores unavailable; no selected purpose",
+  "at": "2026-11-02T05:32:08.863Z",
+  "image_file": "394fdb13-a54f-4a99-a274-4a47acc2b475.jpg",
+  "image_sha256": "84a71db1adc78f7fa75432d7baa280605aa500ed99aa30e47751006d2c5d8b54",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134380710903515310",
+        "pid": 25268,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 24008,
+      "pid": 25268
+    }
+  ],
+  "screenshot_id": "single-region",
+  "window": 526298
+}

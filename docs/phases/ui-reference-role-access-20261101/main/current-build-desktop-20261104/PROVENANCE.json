@@ -1,0 +1,23 @@
+[
+  {
+    "path": "development-result.json",
+    "sha256": "6caeaf3b30b563bc18319151d20ef08235bcf277ab08065919093d619fae31ae",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T015028645932Z-d299139a622182c5/development-result.json",
+    "original_sha256": "6caeaf3b30b563bc18319151d20ef08235bcf277ab08065919093d619fae31ae",
+    "transforms": "Absolute user/workspace prefixes only"
+  },
+  {
+    "path": "end.json",
+    "sha256": "828d19183aae6832a4b88a25747c8adba79807ba07b0df6c56f5df0d1982788a",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T015028645932Z-d299139a622182c5/commands/split-desktop-build/attempt-1/end.json",
+    "original_sha256": "828d19183aae6832a4b88a25747c8adba79807ba07b0df6c56f5df0d1982788a",
+    "transforms": "Absolute user/workspace prefixes only"
+  },
+  {
+    "path": "readback.json",
+    "sha256": "c982d8d5d5c10c0b6e29a31689d0f4367cc1a41e44bf7acbc52ceec53630fee2",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T015028645932Z-d299139a622182c5/commands/split-desktop-build/attempt-1/artifacts/split-build-readback.json",
+    "original_sha256": "c982d8d5d5c10c0b6e29a31689d0f4367cc1a41e44bf7acbc52ceec53630fee2",
+    "transforms": "Absolute user/workspace prefixes only"
+  }
+]

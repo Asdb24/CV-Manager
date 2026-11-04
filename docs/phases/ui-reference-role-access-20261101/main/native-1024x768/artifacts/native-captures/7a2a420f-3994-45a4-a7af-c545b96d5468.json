@@ -1,0 +1,23 @@
+{
+  "action": "Native1024 edit dialog open; initial focus visual",
+  "at": "2026-11-02T05:32:30.309Z",
+  "image_file": "7a2a420f-3994-45a4-a7af-c545b96d5468.jpg",
+  "image_sha256": "787765fe0c560bf827aecdc3f28f91c16f13a7fc91ee51972b543e22dbc718b3",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134380710903515310",
+        "pid": 25268,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 24008,
+      "pid": 25268
+    }
+  ],
+  "screenshot_id": "single-region",
+  "window": 526298
+}

@@ -1,0 +1,18 @@
+{"initialization_errors":[]}
+{"candidate_mount_errors":[],"body":"Hồ sơ ứng viên\n\nQuản lý hồ sơ cá nhân, nguồn và sự đồng ý đã ghi nhận.\n\nDanh sách ứng viênThêm ứng viên\nsp\nSYNTHETIC Stable selected person\n\nMã hồ sơ: synthetic-stable\n\nTrong danh sách\nThông tin hồ sơ\nEmail\nsynthetic-stable@synthetic.example.invalid\nSố điện thoại\nKhông hiển thị\nLoại nguồn\nNhân viên ghi nhận\nGhi nhận nguồn\nSYNTHETIC source assertion\nTheo dõi xử lý\nPhiên bản hồ sơ\n1\nĐồng ý tuyển dụng\nĐang có hiệu lực\nCó hiệu lực đến\n2099-01-01T00:00:00Z\nĐánh giá theo vị trí\nChưa khả dụng · Điểm chưa xác định\nNgười phụ trách tuyển dụng\nChưa có dữ liệu phân công\nMở bàn đánh giá\nSửa ứng viênGỡ khỏi danh sáchKhôi phục vận hànhRút lại đồng ý\n\nGỡ khỏi danh sách giữ nguyên lịch sử. Khôi phục vận hành cần đồng ý và chính sách còn hiệu lực. Xóa dữ liệu riêng tư là thao tác riêng ở phạm vi triển khai sau. Hồ sơ chưa đáp ứng điều kiện yêu cầu xóa theo chính sách hiện tại.\n\nNguồn và phiên bản chính sách\n\nNhân viên ghi nhận và chịu trách nhiệm về hiệu chỉnh. Nội dung chưa được xác minh độc lập.\n\nLiên hệ có thể trùng\n\nChỉ gợi ý hồ sơ được phép xem trong cơ quan hiện tại. Mỗi người vẫn là một hồ sơ riêng; không tự gộp danh tính.\n\nSYNTHETIC Withdrawn duplicate name\n\nTrùng email\n\nXem hồ sơ để rà soát\nLịch sử nguồn và hiệu chỉnh\nTìm theo tên hoặc liên hệ\nGồm hồ sơ đã gỡ\nTìm\nỨng viên trong phạm vi quyền hiện tại\nỨng viên\tLiên hệ\tĐồng ý\tThao tác\nSYNTHETIC Stable selected personTrong danh sách\tsynthetic-stable@synthetic.example.invalidKhông hiển thị\tĐang có hiệu lực\tXem\nSYNTHETIC Withdrawn duplicate nameTrong danh sách\tsynthetic-duplicate@synthetic.example.invalidKhông hiển thị\tĐang có hiệu lực\tXem\nHiển thị 2 hồ sơ trong trang nàyVề trang đầuTrang tiếp","calls":[{"method":"GET","path":"/staff/v1/access","after":null},{"method":"list","withdrawn":false},{"method":"get"},{"method":"history"},{"method":"duplicates","withdrawn":false}]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 5000ms exceeded.
+Call log:
+  - waiting for getByRole('dialog', { name: 'Sửa tài khoản synthetic-second-page', exact: true }).getByRole('button', { name: 'Đọc bản hiện tại', exact: true }) to be visible
+
+    at C:\Users\DHTT\Downloads\Download\do an cn\.local\ui-reference-20261101\additional-audit\run-component-probe.mjs:54:79 {
+  log: [
+    "  - waiting for getByRole('dialog', { name: 'Sửa tài khoản synthetic-second-page', exact: true }).getByRole('button', { name: 'Đọc bản hiện tại', exact: true }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.8.2

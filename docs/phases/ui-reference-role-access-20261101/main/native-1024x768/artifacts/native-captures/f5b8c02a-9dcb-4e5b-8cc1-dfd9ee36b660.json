@@ -1,0 +1,23 @@
+{
+  "action": "Native1024 keyboard correction save; actual success state",
+  "at": "2026-11-02T05:33:11.578Z",
+  "image_file": "f5b8c02a-9dcb-4e5b-8cc1-dfd9ee36b660.jpg",
+  "image_sha256": "94d9a1f9bf09823d03285bf583edaa91534d8f271f25b52491b470d7ff9ecf22",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134380710903515310",
+        "pid": 25268,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 24008,
+      "pid": 25268
+    }
+  ],
+  "screenshot_id": "single-region",
+  "window": 526298
+}

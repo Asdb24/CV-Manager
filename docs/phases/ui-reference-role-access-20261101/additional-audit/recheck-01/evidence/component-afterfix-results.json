@@ -1,0 +1,68 @@
+{
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "source_digest": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801",
+  "scope": "Actual React components with isolated synthetic in-memory transports. No DB, API, listening service or product writes.",
+  "cases": [
+    {
+      "kind": "withdrawn-duplicate",
+      "width": 1280,
+      "status": "passed",
+      "current_duplicates_empty": true,
+      "old_private_name_absent": true,
+      "list_redacted": true,
+      "draft_preserved": true,
+      "javascript_errors": [],
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": false
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "history"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": false,
+          "failDuplicates": false
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": true
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": true,
+          "failDuplicates": false
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": true,
+          "failDuplicates": false
+        }
+      ]
+    },
+    {
+      "kind": "duplicate-transport-failure",
+      "width": 1280,
+      "status": "running"
+    }
+  ],
+  "browser_closed": true,
+  "failure": "page.waitForFunction: Timeout 5000ms exceeded.\n    at C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-reference-20261101\\additional-audit\\recheck-01\\run-afterfix.mjs:42:20"
+}

@@ -1,0 +1,86 @@
+[
+  {
+    "path": "development-result.json",
+    "sha256": "fbaeb90970389396824827667c31842e503a3eb1421f40006c67cd27e21ecb3c",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/development-result.json",
+    "original_sha256": "fbaeb90970389396824827667c31842e503a3eb1421f40006c67cd27e21ecb3c",
+    "transforms": "Absolute workspace/user-home prefixes replaced only"
+  },
+  {
+    "path": "end.json",
+    "sha256": "b0f819473c3261a8e32f340844676dcebda199d3e8b85e87d5741fd0a70b4b8b",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/end.json",
+    "original_sha256": "b0f819473c3261a8e32f340844676dcebda199d3e8b85e87d5741fd0a70b4b8b",
+    "transforms": "Absolute workspace/user-home prefixes replaced only"
+  },
+  {
+    "path": "raw/playwright.json",
+    "sha256": "93a8e987dade62c3e8f326ba954a373782329243671c95e8795fe2d153a51726",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/raw/playwright.json",
+    "original_sha256": "3f7ef5c416c586aa596e2ef43281c7112a2cc92b45936fbc0cbc14bb716afe09",
+    "transforms": "Absolute workspace/user-home prefixes replaced only"
+  },
+  {
+    "path": "cleanup.json",
+    "sha256": "a4dd5d1ec9da3e3db5f07ebbccb958df36c72e84f634dce29cc508555e79c3c5",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/public-font-runtime-cleanup.json",
+    "original_sha256": "a4dd5d1ec9da3e3db5f07ebbccb958df36c72e84f634dce29cc508555e79c3c5",
+    "transforms": "Absolute workspace/user-home prefixes replaced only"
+  },
+  {
+    "path": "public-font-jobs-360.json",
+    "sha256": "a1c33643352b94b3428bbe3de384b87714b9206b49a12439d36f982df9ef2be2",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/public-font-jobs-360.json",
+    "original_sha256": "a1c33643352b94b3428bbe3de384b87714b9206b49a12439d36f982df9ef2be2",
+    "transforms": "Absolute workspace/user-home prefixes replaced only"
+  },
+  {
+    "path": "public-font-jobs-360.png",
+    "sha256": "be5908aedea545e45be317c9b2951ad612586279e7cbc42fbf838f37b0924544",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-jobs-360.png",
+    "original_sha256": "be5908aedea545e45be317c9b2951ad612586279e7cbc42fbf838f37b0924544",
+    "transforms": "NONE exact original image"
+  },
+  {
+    "path": "public-font-apply-360.json",
+    "sha256": "bb29e7372792dedfeb9c57efbc179c1a726ae1cc0f07aba278e3a1ef3237b5e8",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/public-font-apply-360.json",
+    "original_sha256": "bb29e7372792dedfeb9c57efbc179c1a726ae1cc0f07aba278e3a1ef3237b5e8",
+    "transforms": "Absolute workspace/user-home prefixes replaced only"
+  },
+  {
+    "path": "public-font-apply-360.png",
+    "sha256": "134a852e3b38124751119885598ae174b7d03e0cf62c9496d4ad1ce41b68f244",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-apply-360.png",
+    "original_sha256": "134a852e3b38124751119885598ae174b7d03e0cf62c9496d4ad1ce41b68f244",
+    "transforms": "NONE exact original image"
+  },
+  {
+    "path": "public-font-receipt-360.json",
+    "sha256": "bb29e7372792dedfeb9c57efbc179c1a726ae1cc0f07aba278e3a1ef3237b5e8",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/public-font-receipt-360.json",
+    "original_sha256": "bb29e7372792dedfeb9c57efbc179c1a726ae1cc0f07aba278e3a1ef3237b5e8",
+    "transforms": "Absolute workspace/user-home prefixes replaced only"
+  },
+  {
+    "path": "public-font-receipt-360.png",
+    "sha256": "14b834ada864772499e824e8b11cfdd9954abaaa309bbc89060e87a948a92b97",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-receipt-360.png",
+    "original_sha256": "14b834ada864772499e824e8b11cfdd9954abaaa309bbc89060e87a948a92b97",
+    "transforms": "NONE exact original image"
+  },
+  {
+    "path": "public-font-tracking-360.json",
+    "sha256": "bb29e7372792dedfeb9c57efbc179c1a726ae1cc0f07aba278e3a1ef3237b5e8",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/public-font-tracking-360.json",
+    "original_sha256": "bb29e7372792dedfeb9c57efbc179c1a726ae1cc0f07aba278e3a1ef3237b5e8",
+    "transforms": "Absolute workspace/user-home prefixes replaced only"
+  },
+  {
+    "path": "public-font-tracking-360.png",
+    "sha256": "2f6a4ba5759cd104d7942bcda583d9f26cbe3d8ffe18f298e280f5d0a271b164",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/commands/public-font-runtime/attempt-1/artifacts/scratch/public-font-tracking-360.png",
+    "original_sha256": "2f6a4ba5759cd104d7942bcda583d9f26cbe3d8ffe18f298e280f5d0a271b164",
+    "transforms": "NONE exact original image"
+  }
+]

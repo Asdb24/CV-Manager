@@ -1,0 +1,23 @@
+{
+  "action": "Native keyboard save completed; same first candidate now revision2 and corrected synthetic email; requested independent API/SQL readback",
+  "at": "2026-11-01T14:51:15.744Z",
+  "image_file": "ddde971f-dadc-4c77-a2b0-509815488553.jpg",
+  "image_sha256": "8d9310f3840410a6027ce275a2bc9f07b56d5cfeff7672c608e8d4ac45adc349",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134380180954469112",
+        "pid": 20528,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 23572,
+      "pid": 20528
+    }
+  ],
+  "screenshot_id": "single-region",
+  "window": 788442
+}

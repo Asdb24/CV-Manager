@@ -1,0 +1,23 @@
+{
+  "schema": "worker-a-publishable-privacy-check/v1",
+  "result": "PASS_BOUNDED_EXPORT_CHECK",
+  "checks": {
+    "raw_files": 11,
+    "exact_raw_byte_copies": true,
+    "strict_lifecycle_schema_only": true,
+    "selected280_all_three_phases_pass": true,
+    "sensitive_pattern_violations": 0,
+    "markdown_links_resolve_within_bundle": true,
+    "credentials_config_fixtures_logs_xml_process_diagnostics_payloads_excluded": true
+  },
+  "scan_rules": [
+    "bearer_value",
+    "private_key",
+    "credential_uri",
+    "jwt_value",
+    "secret_assignment",
+    "absolute_user_path"
+  ],
+  "projection_policy": "Allowlisted scalar summaries only; original hashes and LOCAL_CONTEXT_ONLY paths preserved. No raw logs or XML copied. Raw lifecycle JSON was copied byte-for-byte only after strict key/value/node-ID validation.",
+  "limits": "Bounded structural and pattern checks, not universal secret-detection certification. No external scanning, services or data transmission."
+}

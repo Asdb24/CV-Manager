@@ -1,0 +1,17 @@
+{
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "utc": "2026-11-03T11:40:05.848950+00:00",
+  "source_digest": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+  "source_expected": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+  "manifest_sha256": "29ff8aeb6f0cea34c3e54cfdaab590cfa636163a93fdfd634a3525bfd8e7fd32",
+  "diff_sha256": "84f7580518a71da436fa4bf06fca0d317233f09579384aa76bb1fea40853b903",
+  "candidate_file_count": 607,
+  "candidate_integrity_issues": [],
+  "candidate_internal_markdown_broken_links": [],
+  "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+  "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+  "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155",
+  "candidate_parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+  "no_database_service_or_product_mutation": true
+}

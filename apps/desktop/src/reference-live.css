@@ -1,0 +1,544 @@
+/* Live controllers keep their existing DOM and authorization behavior.
+   Load after the supplied reference cascade and legacy workflow styles. */
+.live-workspace {
+  --cv-text: var(--foreground);
+  --cv-muted: var(--readable-muted);
+  --cv-surface: var(--card);
+  --cv-surface-secondary: var(--muted);
+  --cv-border: var(--border);
+  --cv-brand: var(--action-background);
+  --cv-danger: var(--destructive);
+  --cv-radius: var(--radius-control);
+  --cv-body-size: 0.875rem;
+  --cv-body-line: 1.65;
+  --fontFamilyBase: var(--font-sans);
+  --colorNeutralForeground1: var(--foreground);
+  --colorNeutralForeground2: var(--readable-muted);
+  --colorNeutralForeground3: var(--readable-muted);
+  --colorNeutralBackground1: var(--card);
+  --colorNeutralBackground2: var(--muted);
+  --colorNeutralStroke1: var(--control-border);
+  --colorNeutralStroke2: var(--border);
+  --colorBrandBackground: var(--action-background);
+  --colorBrandBackgroundHover: var(--action-hover);
+  --colorBrandBackgroundPressed: var(--action-hover);
+  --colorBrandForeground1: var(--action-background);
+  --colorBrandStroke1: var(--focus-color);
+  --colorCompoundBrandStroke: var(--action-background);
+  --colorCompoundBrandForeground1: var(--action-background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* Reference Login composition; the realm card is configured, not a switch. */
+.live-workspace .company-login {
+  min-width: 0;
+}
+.live-workspace .company-login-form {
+  display: block;
+  width: 100%;
+}
+.live-workspace .company-login-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.live-workspace .company-login-brand > svg {
+  flex-shrink: 0;
+  color: var(--action-background);
+}
+.live-workspace .company-login .signin-field > label {
+  display: block;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+.live-workspace .configured-realm {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.live-workspace .configured-realm-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.live-workspace .configured-realm-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 12px;
+  border-radius: var(--radius-inset);
+  background: var(--accent);
+}
+.live-workspace .configured-realm-card > span {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.live-workspace .configured-realm-card > svg {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--action-background);
+}
+.live-workspace .configured-realm-card small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.live-workspace .signin-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.live-workspace .signin-message > svg {
+  flex: 0 0 20px;
+}
+.live-workspace .signin-connection-error {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.live-workspace .company-login [role="alert"] {
+  overflow-wrap: anywhere;
+}
+
+/* Shared density, reading scale and controls for the real workflows. */
+.live-workspace
+  :is(.company-workspace, .candidate-workspace, .position-workspace) {
+  min-inline-size: 0;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+.live-workspace :is(.company-workspace, .candidate-workspace) {
+  gap: 24px;
+}
+.live-workspace :is(.company-identity, .candidate-identity) {
+  gap: 12px;
+  margin-block-end: 24px;
+  font-size: 0.8125rem;
+  color: var(--readable-muted);
+}
+.live-workspace :is(.company-heading, .candidate-heading) {
+  gap: 20px;
+  padding-block: 24px 8px;
+}
+.live-workspace :is(.company-heading, .candidate-heading) h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.live-workspace :is(.company-heading, .candidate-heading) p {
+  margin-block: 12px 0;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--readable-muted);
+}
+.live-workspace :is(.company-scope, .candidate-scope) {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.live-workspace :is(.company-search, .candidate-search) {
+  gap: 16px;
+}
+.live-workspace
+  :is(
+    .company-workspace,
+    .candidate-workspace,
+    .company-identity,
+    .candidate-identity
+  )
+  .fui-Button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: var(--radius-control);
+  font: 500 0.875rem/1.5 var(--font-sans);
+  white-space: normal;
+}
+.live-workspace :is(.company-workspace, .candidate-workspace) .fui-Field {
+  min-width: 0;
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  .fui-Field__label {
+  margin-block-end: 8px;
+  font: 600 1rem/1.6 var(--font-sans);
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  :is(.fui-Field__hint, .fui-Field__validationMessage) {
+  font: 400 0.875rem/1.65 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  .fui-Field__validationMessage {
+  font-size: 1rem;
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  :is(.fui-Input, .fui-Textarea) {
+  min-width: 0;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  font: 400 1rem/1.6 var(--font-sans);
+}
+.live-workspace :is(.company-workspace, .candidate-workspace) .fui-Input {
+  min-height: 48px;
+  padding-inline: 14px;
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  :is(.fui-Input, .fui-Textarea)::after {
+  display: none;
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  :is(.fui-Input input, .fui-Textarea textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.live-workspace :is(.company-workspace, .candidate-workspace) .fui-Textarea {
+  padding: 12px 14px;
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  :is(.fui-Input, .fui-Textarea):focus-within {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  :is(.fui-Input input, .fui-Textarea textarea):focus-visible {
+  outline: none !important;
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  .fui-Select__select {
+  min-height: 48px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  padding-inline: 14px 36px;
+  background: var(--card);
+  color: var(--foreground);
+  font: 400 1rem/1.6 var(--font-sans);
+}
+.live-workspace :is(.company-workspace, .candidate-workspace) .fui-Select,
+.live-workspace :is(.candidate-form, .cv-field) button[role="combobox"] {
+  font-size: 1rem;
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  :is(.fui-Input, .fui-Textarea):has(:disabled) {
+  background: var(--muted);
+  color: var(--readable-muted);
+}
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  :is(.fui-Input, .fui-Textarea):has([aria-invalid="true"]) {
+  border-color: var(--destructive);
+}
+
+/* The reference's separated table rows preserve all real record columns. */
+.live-workspace :is(.company-table-wrap, .candidate-table-wrap) {
+  min-width: 0;
+  border-radius: var(--radius-inset);
+  overflow-x: auto;
+}
+.live-workspace :is(.company-table, .candidate-table, table.position-list) {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.live-workspace :is(.company-table, .candidate-table, table.position-list) th {
+  padding: 13px 18px;
+  border: 0;
+  background: var(--muted);
+  color: var(--readable-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: start;
+}
+.live-workspace :is(.company-table, .candidate-table, table.position-list) td {
+  padding: 16px 18px;
+  border: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.live-workspace
+  :is(.company-table, .candidate-table, table.position-list)
+  tbody
+  tr:nth-child(odd) {
+  background: var(--sidebar);
+}
+.live-workspace
+  :is(.company-table, .candidate-table, table.position-list)
+  tbody
+  tr:has([aria-current="page"]) {
+  background: var(--accent);
+}
+.live-workspace
+  :is(.company-table, .candidate-table, table.position-list)
+  :is(th, td):first-child {
+  border-radius: 12px 0 0 12px;
+}
+.live-workspace
+  :is(.company-table, .candidate-table, table.position-list)
+  :is(th, td):last-child {
+  border-radius: 0 12px 12px 0;
+}
+.live-workspace
+  :is(.company-table, .candidate-table)
+  :is(a, td:first-child button) {
+  color: var(--action-background);
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.live-workspace :is(.company-table, .candidate-table) td span {
+  margin-block-start: 4px;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--readable-muted);
+}
+.live-workspace
+  :is(.company-pagination, .candidate-pagination, .cv-table-caption) {
+  gap: 12px;
+  font-size: 0.8125rem;
+  color: var(--readable-muted);
+}
+
+/* Reading panels, histories and conflict receipts remain fully visible. */
+.live-workspace :is(.company-detail, .candidate-detail) {
+  gap: 24px;
+  padding: 28px;
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: var(--card);
+  box-shadow: var(--elevation-panel) !important;
+}
+.live-workspace :is(.company-detail-heading, .candidate-detail-heading) {
+  gap: 16px;
+  align-items: baseline;
+}
+.live-workspace :is(.company-detail-heading, .candidate-detail-heading) h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.3;
+}
+.live-workspace :is(.company-detail dl, .candidate-facts) > div {
+  grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  padding-block: 8px;
+}
+.live-workspace :is(.company-detail dd, .candidate-facts dd) {
+  line-height: 1.7;
+}
+.live-workspace :is(.company-state, .cv-status-label) {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--muted);
+  color: var(--readable-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: normal;
+}
+.live-workspace .candidate-detail > section {
+  min-width: 0;
+  padding-block-start: 24px;
+  border-block-start: 1px solid var(--border);
+}
+.live-workspace :is(.candidate-history, .candidate-policy-list) {
+  gap: 20px;
+}
+.live-workspace .candidate-history li {
+  padding-inline-start: 20px;
+  border-color: var(--border);
+}
+.live-workspace :is(.company-conflict, .candidate-conflict, .cv-notice) {
+  border: 0;
+  border-radius: var(--radius-inset);
+  padding: 20px;
+  background: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.live-workspace .cv-notice > svg {
+  flex-shrink: 0;
+}
+.live-workspace .cv-notice :is(p, ul) {
+  margin-block: 8px 0;
+}
+.live-workspace .cv-notice-detail > .fui-Button {
+  margin-block-start: 12px;
+}
+.live-workspace :is(.cv-notice-error, .cv-notice-denied, .cv-notice-conflict) {
+  border-inline-start: 3px solid currentColor;
+}
+.live-workspace .cv-muted {
+  color: var(--readable-muted);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+/* Native modal behavior and focus trapping stay with the existing controllers. */
+.live-workspace .cv-dialog {
+  border: 0;
+  padding: 28px;
+  border-radius: var(--radius-surface);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--elevation-feature) !important;
+  font: 400 0.875rem/1.65 var(--font-sans);
+}
+.live-workspace .cv-dialog::backdrop {
+  background: color-mix(in srgb, var(--foreground) 25%, transparent);
+}
+.live-workspace .cv-dialog > h2 {
+  margin-block: 0 24px;
+  font-size: 24px;
+  line-height: 1.3;
+}
+.live-workspace
+  :is(.company-form-fields, .candidate-form-fields, .position-fields) {
+  gap: 20px;
+}
+.live-workspace .cv-dialog-actions {
+  gap: 12px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.live-workspace .company-dialog .cv-dialog-actions {
+  background: var(--card);
+}
+.live-workspace .position-workspace {
+  padding-block-start: 28px;
+  margin-block-start: 28px;
+  border-color: var(--border);
+}
+.live-workspace .position-workspace h2 {
+  font-size: 24px;
+  line-height: 1.3;
+}
+.live-workspace .position-workspace fieldset {
+  padding: 24px;
+  margin-block: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-inset);
+  background: var(--card);
+}
+.live-workspace .position-workspace legend {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.live-workspace .position-workspace summary {
+  padding-block: 16px;
+  color: var(--action-background);
+  font-weight: 600;
+  cursor: pointer;
+}
+.live-workspace .position-saved {
+  padding-block: 20px;
+  border-block-end: 1px solid var(--border);
+}
+.live-workspace .position-saved pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+  .live-workspace
+    :is(.company-table, .candidate-table, table.position-list)
+    tbody
+    tr:hover {
+    background: var(--accent);
+  }
+}
+@media (max-width: 767px) {
+  .live-workspace
+    :is(
+      .company-search,
+      .candidate-search,
+      .company-form-fields,
+      .candidate-form-fields,
+      .position-fields,
+      .company-detail dl > div,
+      .candidate-facts > div
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-workspace
+    :is(
+      .company-detail,
+      .candidate-detail,
+      .cv-dialog,
+      .position-workspace fieldset
+    ) {
+    padding: 20px;
+  }
+  .live-workspace :is(.company-heading, .candidate-heading) {
+    align-items: flex-start;
+    padding-block-start: 20px;
+  }
+  .live-workspace :is(.company-heading, .candidate-heading) h1 {
+    font-size: 29px;
+  }
+  .live-workspace :is(.company-table, .candidate-table) :is(th, td) {
+    padding-inline: 14px;
+  }
+  .live-workspace .company-login-brand {
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-workspace .pending-spinner {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .live-workspace
+    :is(
+      .configured-realm-card,
+      .company-detail,
+      .candidate-detail,
+      .cv-dialog,
+      .cv-notice,
+      .company-conflict,
+      .candidate-conflict
+    ) {
+    outline: 1px solid CanvasText;
+  }
+  .live-workspace .configured-realm-card {
+    outline: 2px solid Highlight;
+  }
+  .live-workspace
+    :is(.company-workspace, .candidate-workspace)
+    :is(.fui-Input, .fui-Textarea):focus-within {
+    outline-color: Highlight;
+  }
+}

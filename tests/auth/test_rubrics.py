@@ -10,7 +10,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 from conftest import AuthWorkspace
-from test_companies import Authority
+from test_companies import RoleAuthority
 from test_companies import create as create_company
 from test_positions import create as create_position
 from test_positions import jd_body, prefix
@@ -19,7 +19,7 @@ pytest_plugins = ["test_companies"]
 
 
 def setup_job(
-    w: AuthWorkspace, a: Authority
+    w: AuthWorkspace, a: RoleAuthority
 ) -> tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]:
     company = create_company(w, a, "SYNTHETIC rubric company")["id"]
     position = create_position(w, a, company)
@@ -33,7 +33,6 @@ def setup_job(
         path + "/job-source-versions",
         headers=a.headers(),
         json={
-            "purpose_id": a.purpose,
             "expected_revision": position["revision"],
             "previous_id": None,
             "title": "SYNTHETIC competency source",
@@ -49,8 +48,15 @@ def setup_job(
 
 
 def body(
-    a: Authority, p: dict[str, Any], jd: dict[str, Any], source: dict[str, Any]
+    a: RoleAuthority, p: dict[str, Any], jd: dict[str, Any], source: dict[str, Any]
 ) -> dict[str, Any]:
+    return definition_body(p, jd, source)
+
+
+def definition_body(
+    p: dict[str, Any], jd: dict[str, Any], source: dict[str, Any]
+) -> dict[str, Any]:
+    """Pure authoring values; no authentication input or authority conversion."""
     # Reuse an explicit synthetic authoring fixture, not generated production defaults.
     import importlib.util
     from pathlib import Path
@@ -62,7 +68,6 @@ def body(
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return {
-        "purpose_id": a.purpose,
         "expected_revision": p["revision"],
         "previous_id": None,
         "status": "draft",
@@ -85,7 +90,7 @@ def counts(w: AuthWorkspace) -> tuple[int, int, int, int]:
 
 @pytest.mark.parametrize("workspace", ["local", "server"], indirect=True)
 def test_real_draft_approval_replay_immutability(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     company, p, j, s = setup_job(w, a)
@@ -119,15 +124,8 @@ def test_real_draft_approval_replay_immutability(
     assert record["quality"]["execution_ready"] is False
     assert record["definition"]["criteria"][0]["levels"][0]["level"] == 1
     assert record["definition"]["criteria"][0]["levels"][-1]["level"] == 5
-    assert (
-        w.client.get(
-            path + "/" + draft["id"], headers=a.headers(), params={"purpose_id": a.purpose}
-        ).json()
-        == draft
-    )
-    page = w.client.get(
-        path, headers=a.headers(), params={"purpose_id": a.purpose, "limit": 1}
-    ).json()
+    assert w.client.get(path + "/" + draft["id"], headers=a.headers(), params={}).json() == draft
+    page = w.client.get(path, headers=a.headers(), params={"limit": 1}).json()
     assert page["items"] == [draft] and page["next_after_version"] == 1
     assert counts(w) == (2, 2, 3, 2)
     with w.connect() as db:
@@ -151,7 +149,7 @@ def test_real_draft_approval_replay_immutability(
     ],
 )
 def test_failed_approval_has_no_partial_state(
-    workspace: AuthWorkspace, authority: Authority, failure: str
+    workspace: AuthWorkspace, authority: RoleAuthority, failure: str
 ) -> None:
     w, a = workspace, authority
     company, p, j, s = setup_job(w, a)
@@ -181,14 +179,12 @@ def test_failed_approval_has_no_partial_state(
     )
     assert response.status_code == 422, response.json().get("code")
     assert counts(w) == before
-    current = w.client.get(
-        prefix(company) + "/" + p["id"], headers=a.headers(), params={"purpose_id": a.purpose}
-    ).json()
+    current = w.client.get(prefix(company) + "/" + p["id"], headers=a.headers(), params={}).json()
     assert current["revision"] == p["revision"] and current["readiness"]["total_out_of_5"] is None
 
 
 def test_concurrent_same_revision_commits_once(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     company, p, j, s = setup_job(w, a)
@@ -204,10 +200,10 @@ def test_concurrent_same_revision_commits_once(
 
 
 @pytest.mark.parametrize(
-    "failure", ["anonymous", "foreign_job", "wrong_purpose", "missing_purpose"]
+    "failure", ["anonymous", "foreign_job", "retired_purpose_input", "revoked_session"]
 )
 def test_current_scope_denials_leave_no_rubric(
-    workspace: AuthWorkspace, authority: Authority, failure: str
+    workspace: AuthWorkspace, authority: RoleAuthority, failure: str
 ) -> None:
     w, a = workspace, authority
     company, p, j, s = setup_job(w, a)
@@ -217,10 +213,11 @@ def test_current_scope_denials_leave_no_rubric(
         headers = {}
     if failure == "foreign_job":
         p = {**p, "id": str(uuid4())}
-    if failure == "wrong_purpose":
+    if failure == "retired_purpose_input":
         data["purpose_id"] = str(uuid4())
-    if failure == "missing_purpose":
-        data.pop("purpose_id")
+    if failure == "revoked_session":
+        response = w.client.post("/auth/v1/logout", headers=a.headers())
+        assert response.status_code == 200
     response = w.client.post(
         prefix(company) + "/" + p["id"] + "/rubric-definitions", headers=headers, json=data
     )

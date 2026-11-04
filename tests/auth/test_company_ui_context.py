@@ -1,7 +1,6 @@
 """Read-only metadata needed by the real recruiter company form."""
 
 import secrets
-from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -10,17 +9,17 @@ from cv_api.app import create_app
 from cv_foundation.settings import Settings
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from test_companies import Authority, grant
+from test_companies import RoleAuthority, disable_staff
 
 pytest_plugins = ["test_companies"]
 
 
 def test_metadata_authentication_tenant_and_closed_query(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
-    for route in ["/staff/v1/company-purposes", "/staff/v1/company-owners"]:
-        assert workspace.client.get(route, params={"purpose_id": a.purpose}).status_code in {
+    for route in ["/staff/v1/access", "/staff/v1/company-owners"]:
+        assert workspace.client.get(route).status_code in {
             401,
             403,
         }
@@ -41,12 +40,9 @@ def test_metadata_authentication_tenant_and_closed_query(
     roster = workspace.client.get(
         "/staff/v1/company-owners",
         headers={**a.headers(), "X-Tenant-ID": str(foreign)},
-        params={"purpose_id": a.purpose},
     )
     assert roster.status_code == 403
-    roster = workspace.client.get(
-        "/staff/v1/company-owners", headers=a.headers(), params={"purpose_id": a.purpose}
-    )
+    roster = workspace.client.get("/staff/v1/company-owners", headers=a.headers())
     assert roster.status_code == 200
     assert {item["id"] for item in roster.json()["items"]} == {a.user}
     assert roster.json()["max_items"] == workspace.settings.resources.company_max_page_size
@@ -54,29 +50,30 @@ def test_metadata_authentication_tenant_and_closed_query(
         workspace.client.get(
             "/staff/v1/company-owners", headers=a.headers(), params={"purpose_id": str(uuid4())}
         ).status_code
-        == 403
+        == 422
     )
     assert (
         workspace.client.get(
-            "/staff/v1/company-purposes", headers=a.headers(), params={"after": "malformed"}
+            "/staff/v1/company-owners", headers=a.headers(), params={"after": "malformed"}
         ).status_code
         == 422
     )
     assert (
         workspace.client.get(
-            "/staff/v1/company-purposes", headers=a.headers(), params={"tenant_id": str(foreign)}
+            "/staff/v1/company-owners", headers=a.headers(), params={"tenant_id": str(foreign)}
         ).status_code
         == 422
     )
 
 
-def test_own_purposes_recruiter_owners_and_revocation(
-    workspace: AuthWorkspace, authority: Authority
+def test_role_access_recruiter_owners_and_account_revocation(
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
-    before = workspace.client.get("/staff/v1/company-purposes", headers=a.headers())
+    before = workspace.client.get("/staff/v1/access", headers=a.headers())
     assert before.status_code == 200
-    assert [item["id"] for item in before.json()["items"]] == [a.purpose]
+    assert before.json()["identity"]["user_id"] == a.user
+    assert "staff.manage" in before.json()["permissions"]
     password = secrets.token_urlsafe(32)
     created = workspace.client.post(
         "/staff/v1/users",
@@ -86,61 +83,69 @@ def test_own_purposes_recruiter_owners_and_revocation(
     assert created.status_code == 200
     user = created.json()["user_id"]
     logged = workspace.login("synthetic-ui-recruiter", password)
-    r = Authority(logged["token"], a.purpose, a.tenant, user)
-    assert (
-        workspace.client.get("/staff/v1/company-purposes", headers=r.headers()).json()["items"]
-        == []
-    )
-    denied = workspace.client.get(
-        "/staff/v1/company-owners", headers=r.headers(), params={"purpose_id": a.purpose}
-    )
-    assert denied.status_code == 403
-    grant(workspace, a.token, user, a.purpose)
-    purposes = workspace.client.get("/staff/v1/company-purposes", headers=r.headers())
-    assert purposes.status_code == 200 and len(purposes.json()["items"]) == 1
-    owners = workspace.client.get(
-        "/staff/v1/company-owners", headers=r.headers(), params={"purpose_id": a.purpose}
-    )
+    r = RoleAuthority(logged["token"], a.tenant, user)
+    access = workspace.client.get("/staff/v1/access", headers=r.headers())
+    assert access.status_code == 200 and access.json()["identity"] == logged["identity"]
+    assert "company.read" in access.json()["permissions"]
+    assert "staff.manage" not in access.json()["permissions"]
+    forbidden = workspace.client.get("/staff/v1/users", headers=r.headers())
+    assert forbidden.status_code == 401 and forbidden.json()["code"] == "ACCESS_DENIED"
+    assert set(forbidden.json()) == {"code", "message"}
+    assert {part.strip().lower() for part in forbidden.headers["cache-control"].split(",")} == {
+        "no-store"
+    }
+    assert r.token not in forbidden.text
+    # Authorization denial must leave the valid employee session usable.
+    session = workspace.client.get("/auth/v1/session", headers=r.headers())
+    assert session.status_code == 200 and session.json() == logged["identity"]
+    current_access = workspace.client.get("/staff/v1/access", headers=r.headers())
+    assert current_access.status_code == 200
+    assert current_access.json()["identity"] == logged["identity"]
+    owners = workspace.client.get("/staff/v1/company-owners", headers=r.headers())
     assert owners.status_code == 200
     assert {item["id"] for item in owners.json()["items"]} == {a.user, user}
     assert set(owners.json()["items"][0]) == {"id", "login_name", "role"}
+    # Employee access needs no old purpose policy or per-user grant.
     with workspace.connect() as connection:
-        connection.execute(
-            "UPDATE cv.purpose_grant SET active=false WHERE (tenant_id,user_id)=(%s,%s)",
-            (a.tenant, user),
-        )
-    assert (
-        workspace.client.get("/staff/v1/company-purposes", headers=r.headers()).json()["items"]
-        == []
-    )
-    denied = workspace.client.get(
-        "/staff/v1/company-owners", headers=r.headers(), params={"purpose_id": a.purpose}
-    )
-    assert denied.status_code == 403
+        assert connection.execute(
+            "SELECT count(*) FROM cv.policy_version WHERE kind='purpose'"
+        ).fetchone() == (0,)
+        assert connection.execute("SELECT count(*) FROM cv.purpose_grant").fetchone() == (0,)
+    disable_staff(workspace, a, user)
+    for route in ["/auth/v1/session", "/staff/v1/access", "/staff/v1/users"]:
+        disabled = workspace.client.get(route, headers=r.headers())
+        assert disabled.status_code == 401 and disabled.json()["code"] == "ACCESS_DENIED"
+        assert set(disabled.json()) == {"code", "message"}
+        assert {part.strip().lower() for part in disabled.headers["cache-control"].split(",")} == {
+            "no-store"
+        }
+        assert r.token not in disabled.text
+    denied_owners = workspace.client.get("/staff/v1/company-owners", headers=r.headers())
+    assert denied_owners.status_code == 403
+    assert denied_owners.json()["code"] == "COMPANY_ACCESS_DENIED"
+    remaining = workspace.client.get("/staff/v1/company-owners", headers=a.headers())
+    assert remaining.status_code == 200 and {item["id"] for item in remaining.json()["items"]} == {
+        a.user
+    }
 
 
 def test_metadata_bound_pagination_and_two_settings(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
+    expected = {a.user}
     for suffix in ["a", "b"]:
-        activated = workspace.client.post(
-            "/staff/v1/policies",
+        created = workspace.client.post(
+            "/staff/v1/users",
             headers=a.headers(),
             json={
-                "kind": "purpose",
-                "version": "synthetic-ui-" + suffix,
-                "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
-                "definition": {
-                    "synthetic_only": True,
-                    "production_approval": False,
-                    "clock": "database-utc",
-                    "description": "SYNTHETIC UI metadata",
-                },
+                "login_name": "synthetic-ui-page-" + suffix,
+                "role": "recruiter",
+                "password": secrets.token_urlsafe(32),
             },
         )
-        assert activated.status_code == 200
-        grant(workspace, a.token, a.user, activated.json()["policy_id"])
+        assert created.status_code == 200
+        expected.add(created.json()["user_id"])
     raw = workspace.settings.model_dump(mode="json")
     for interval in [1000, 2000]:
         variant = {**raw, "company_ui": {**raw["company_ui"], "session_recheck_ms": interval}}
@@ -153,7 +158,7 @@ def test_metadata_bound_pagination_and_two_settings(
     with pytest.raises(ValidationError):
         Settings.model_validate(missing)
     assert (
-        len(workspace.client.get("/staff/v1/company-purposes", headers=a.headers()).json()["items"])
+        len(workspace.client.get("/staff/v1/company-owners", headers=a.headers()).json()["items"])
         == 3
     )
     raw["resources"]["company_page_size"] = 1
@@ -163,7 +168,7 @@ def test_metadata_bound_pagination_and_two_settings(
         after = None
         while True:
             response = client.get(
-                "/staff/v1/company-purposes",
+                "/staff/v1/company-owners",
                 headers=a.headers(),
                 params={"after": after} if after else {},
             )
@@ -173,3 +178,4 @@ def test_metadata_bound_pagination_and_two_settings(
             if not after:
                 break
         assert len(seen) == len(set(seen)) == 3
+        assert set(seen) == expected and seen == sorted(seen)

@@ -55,6 +55,8 @@ class CandidateError(RuntimeError):
 
 def persistence_error(error: PersistenceError) -> CandidateError:
     code = str(error)
+    if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
+        return CandidateError(code, 409, "Thao tác cũ cần được đối soát trước khi gửi lại.")
     if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED", "CANDIDATE_ACCESS_DENIED"}:
         return CandidateError("CANDIDATE_ACCESS_DENIED", 403, "Quyền hoặc đồng ý đã hết hiệu lực.")
     if code == "CANDIDATE_NOT_FOUND":
@@ -133,9 +135,8 @@ class Candidates:
         with self.transaction(proof) as tx:
             result = self.value(
                 tx,
-                "SELECT cv.candidate_page_v1(%s,%s,%s,%s,%s,%s)",
+                "SELECT cv.candidate_page_v2(%s,%s,%s,%s,%s)",
                 (
-                    query.purpose_id,
                     query.after,
                     query.q,
                     query.include_archived,
@@ -146,10 +147,10 @@ class Candidates:
             page = CandidatePage.model_validate(result)
         return page
 
-    def get(self, proof: str, purpose: UUID, candidate: UUID) -> CandidateRecord:
+    def get(self, proof: str, candidate: UUID) -> CandidateRecord:
         with self.transaction(proof) as tx:
             result = CandidateRecord.model_validate(
-                self.value(tx, "SELECT cv.candidate_get_v1(%s,%s)", (purpose, candidate))
+                self.value(tx, "SELECT cv.candidate_get_v2(%s)", (candidate,))
             )
         return result
 
@@ -161,19 +162,19 @@ class Candidates:
             result = CandidateHistoryPage.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.candidate_history_v1(%s,%s,%s,%s)",
-                    (query.purpose_id, candidate, query.after_revision, limit),
+                    "SELECT cv.candidate_history_v2(%s,%s,%s)",
+                    (candidate, query.after_revision, limit),
                 )
             )
         return result
 
-    def duplicates(self, proof: str, purpose: UUID, candidate: UUID) -> CandidateDuplicates:
+    def duplicates(self, proof: str, candidate: UUID) -> CandidateDuplicates:
         with self.transaction(proof) as tx:
             result = CandidateDuplicates.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.candidate_duplicates_v1(%s,%s,%s)",
-                    (purpose, candidate, self.constraints.duplicate_limit),
+                    "SELECT cv.candidate_duplicates_v2(%s,%s)",
+                    (candidate, self.constraints.duplicate_limit),
                 )
             )
         return result
@@ -183,8 +184,8 @@ class Candidates:
         with self.transaction(proof) as tx:
             value = self.value(
                 tx,
-                "SELECT cv.candidate_metadata_v1(%s,%s,%s)",
-                (query.purpose_id, query.after, limit),
+                "SELECT cv.candidate_metadata_v2(%s,%s)",
+                (query.after, limit),
             )
             result = CandidateMetadata.model_validate(
                 {
@@ -216,17 +217,16 @@ class Candidates:
                 raise CandidateError(
                     "CANDIDATE_INPUT_INVALID", 422, "Kiểm tra giới hạn trường.", name
                 )
-        payload = body.model_dump(mode="json", exclude={"purpose_id", "expected_revision"})
+        payload = body.model_dump(mode="json", exclude={"expected_revision"})
         with self.transaction(proof) as tx:
             result = CandidateResult.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.candidate_write_v1(%s,%s,%s,%s,%s,%s,%s)",
+                    "SELECT cv.candidate_write_v2(%s,%s,%s,%s,%s,%s)",
                     (
                         op,
                         candidate,
                         getattr(body, "expected_revision", None),
-                        body.purpose_id,
                         key,
                         Jsonb(payload),
                         Jsonb(bounds),

@@ -70,7 +70,7 @@ QueryBoolean = Annotated[bool, BeforeValidator(query_boolean)]
 
 
 class CandidateRead(ClosedModel):
-    purpose_id: UUID
+    """Current account and record determine access; no selected purpose."""
 
 
 class CandidateQuery(CandidateRead):
@@ -86,7 +86,6 @@ class CandidateHistoryQuery(CandidateRead):
 
 
 class CandidateMetadataQuery(ClosedModel):
-    purpose_id: UUID | None = None
     after: UUID | None = None
     limit: QueryInteger | None = None
 
@@ -141,7 +140,7 @@ class CandidateGuard(CandidateRead):
 
 class CandidatePolicyPin(ClosedModel):
     id: UUID
-    kind: Literal["source", "purpose", "consent", "retention", "erasure", "resource"]
+    kind: Literal["source", "consent", "retention", "erasure", "resource"]
     version: str
     owner_user_id: UUID
     owner_role: str
@@ -167,7 +166,6 @@ class CandidateEligibility(ClosedModel):
 class CandidateRecord(ClosedModel):
     id: UUID
     scope_id: UUID
-    purpose_id: UUID
     revision: int
     privacy_epoch: UUID
     display_name: str | None
@@ -267,7 +265,6 @@ class CandidatePurpose(ClosedModel):
 
 
 class CandidateMetadata(ClosedModel):
-    purposes: list[CandidatePurpose]
     policies: list[CandidatePolicyChoice]
     next_after: UUID | None
     limit: int
@@ -277,7 +274,6 @@ class CandidateMetadata(ClosedModel):
 
 
 CandidateField = Literal[
-    "purpose_id",
     "display_name",
     "email",
     "phone",

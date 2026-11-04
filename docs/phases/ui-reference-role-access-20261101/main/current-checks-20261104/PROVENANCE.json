@@ -1,0 +1,191 @@
+[
+  {
+    "path": "corrected-python398/end.json",
+    "sha256": "5e33149023ede7a4b45d8db070076165fe00ed847bd065b9aa191ea59b1a2b37",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T120552114683Z-65a748e78eee897c/commands/corrected-python398/attempt-1/end.json",
+    "original_sha256": "5e33149023ede7a4b45d8db070076165fe00ed847bd065b9aa191ea59b1a2b37",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-python398/raw/pytest.json",
+    "sha256": "4de8d485c89ebf731921739a730d03e700ac2be71250446e17102e3fcbbfdd3d",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T120552114683Z-65a748e78eee897c/commands/corrected-python398/attempt-1/artifacts/raw/pytest.json",
+    "original_sha256": "4de8d485c89ebf731921739a730d03e700ac2be71250446e17102e3fcbbfdd3d",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-python398/stdout.log",
+    "sha256": "4a07d8162ad65070d4fe39c2d7a83c4b4d042a3ab910f90a4f5616e325ffd8e5",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T120552114683Z-65a748e78eee897c/commands/corrected-python398/attempt-1/stdout.log",
+    "original_sha256": "4a07d8162ad65070d4fe39c2d7a83c4b4d042a3ab910f90a4f5616e325ffd8e5",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-mypy/end.json",
+    "sha256": "d6f7f8e7b7a859545cd7dc43b851ccacf4a3b5808a0b46efaccbcf160323b2ab",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-mypy/attempt-1/end.json",
+    "original_sha256": "d6f7f8e7b7a859545cd7dc43b851ccacf4a3b5808a0b46efaccbcf160323b2ab",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-mypy/stdout.log",
+    "sha256": "0a7657a1e6db5dd158e670d1f7fbf1e56b052fdcce17dcb77abf0d10673019cf",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-mypy/attempt-1/stdout.log",
+    "original_sha256": "0a7657a1e6db5dd158e670d1f7fbf1e56b052fdcce17dcb77abf0d10673019cf",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-mypy/stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-mypy/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-desktop-types/end.json",
+    "sha256": "9c66337a8ca186f4631a697e1b6f33291d272ca5e1a9ce8428c97bc006501854",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-desktop-types/attempt-1/end.json",
+    "original_sha256": "9c66337a8ca186f4631a697e1b6f33291d272ca5e1a9ce8428c97bc006501854",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-desktop-types/stdout.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-desktop-types/attempt-1/stdout.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-desktop-types/stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-desktop-types/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-ui-test-types/end.json",
+    "sha256": "5825bc6862a1cdd6d372d994b21ef55939ea9fed2d84067fcd400047d692d18f",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-ui-test-types/attempt-1/end.json",
+    "original_sha256": "5825bc6862a1cdd6d372d994b21ef55939ea9fed2d84067fcd400047d692d18f",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-ui-test-types/stdout.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-ui-test-types/attempt-1/stdout.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-ui-test-types/stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-ui-test-types/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-eslint/end.json",
+    "sha256": "b1c49ab2348ad7a42d30804b47b6b164f3fcacd4c1a9ffde987d7af1b994ed2a",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-eslint/attempt-1/end.json",
+    "original_sha256": "b1c49ab2348ad7a42d30804b47b6b164f3fcacd4c1a9ffde987d7af1b994ed2a",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-eslint/stdout.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-eslint/attempt-1/stdout.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-eslint/stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-eslint/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-write-guard/end.json",
+    "sha256": "fc1bcf512a0520de708acbc7aa5e570f1160faeffbb040e47c8e630e55bfa668",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-write-guard/attempt-1/end.json",
+    "original_sha256": "fc1bcf512a0520de708acbc7aa5e570f1160faeffbb040e47c8e630e55bfa668",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-write-guard/stdout.log",
+    "sha256": "b9c2756a51e80743b869762138d89fdf3b3b9b438b31fcbeb566552b71f7a817",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-write-guard/attempt-1/stdout.log",
+    "original_sha256": "b9c2756a51e80743b869762138d89fdf3b3b9b438b31fcbeb566552b71f7a817",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-write-guard/stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014754467793Z-0e3127b130c8f241/commands/corrected-write-guard/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-source-ruff/end.json",
+    "sha256": "bd935b68ad61fd7357073f07e5dd38ea2b95b02457faeebdf1aa7e22990c697e",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014944649388Z-9b41b47e8099a6b1/commands/corrected-source-ruff/attempt-1/end.json",
+    "original_sha256": "bd935b68ad61fd7357073f07e5dd38ea2b95b02457faeebdf1aa7e22990c697e",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-source-ruff/stdout.log",
+    "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014944649388Z-9b41b47e8099a6b1/commands/corrected-source-ruff/attempt-1/stdout.log",
+    "original_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-source-ruff/stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014944649388Z-9b41b47e8099a6b1/commands/corrected-source-ruff/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-source-format/end.json",
+    "sha256": "4bf3bb8dff13a3e1514a941a951f4fa9f6fc06ceb40902a9fc43f54c22d3c09b",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014944649388Z-9b41b47e8099a6b1/commands/corrected-source-format/attempt-1/end.json",
+    "original_sha256": "4bf3bb8dff13a3e1514a941a951f4fa9f6fc06ceb40902a9fc43f54c22d3c09b",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-source-format/stdout.log",
+    "sha256": "28616f479dcc341db5ca0e9b2e4e2cf2bb23f4ebb35f5645b22473a745a92f14",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014944649388Z-9b41b47e8099a6b1/commands/corrected-source-format/attempt-1/stdout.log",
+    "original_sha256": "28616f479dcc341db5ca0e9b2e4e2cf2bb23f4ebb35f5645b22473a745a92f14",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-source-format/stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014944649388Z-9b41b47e8099a6b1/commands/corrected-source-format/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-ui-format/end.json",
+    "sha256": "87568188d0866e42dc57869e28b3d5bfe23b1d28469e55207a1058f94b2bbaff",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014944649388Z-9b41b47e8099a6b1/commands/corrected-ui-format/attempt-1/end.json",
+    "original_sha256": "87568188d0866e42dc57869e28b3d5bfe23b1d28469e55207a1058f94b2bbaff",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-ui-format/stdout.log",
+    "sha256": "17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014944649388Z-9b41b47e8099a6b1/commands/corrected-ui-format/attempt-1/stdout.log",
+    "original_sha256": "17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  },
+  {
+    "path": "corrected-ui-format/stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T014944649388Z-9b41b47e8099a6b1/commands/corrected-ui-format/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Absolute user/workspace prefixes replaced; otherwise UTF8 text retained"
+  }
+]

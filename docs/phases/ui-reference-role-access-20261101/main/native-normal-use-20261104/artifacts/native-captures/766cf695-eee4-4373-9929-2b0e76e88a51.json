@@ -1,0 +1,27 @@
+{
+  "action": "Authenticated employee overview maximized; role supplied by server and no purpose selector",
+  "at": "2026-11-04T02:10:48.687Z",
+  "image_file": "766cf695-eee4-4373-9929-2b0e76e88a51.jpg",
+  "image_sha256": "1f3bfdd19e22a5f5eab3ffad3d699cffcd6da422ff2547165ec19dafa33bedcb",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134382317546398819",
+        "pid": 24712,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 24060,
+      "pid": 24712
+    }
+  ],
+  "screenshot_id": "screenshot-1",
+  "window": {
+    "app": "process:<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+    "id": 919352,
+    "title": "Quản lý hồ sơ tuyển dụng"
+  }
+}

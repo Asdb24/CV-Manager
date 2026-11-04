@@ -191,34 +191,42 @@ switch (task) {
   case "licenses:record":
     run(python, ["scripts/licenses.py"]);
     break;
-  case "build": {
-    const desktopEnv = appEnvironment("desktop");
-    const webEnv = appEnvironment("web");
-    js(
-      "vite/bin/vite.js",
-      ["build"],
-      path.join(root, "apps/desktop"),
-      desktopEnv,
-    );
-    run(
-      python,
-      ["-B", "-m", "scripts.verification.workspaces", "next", "build"],
-      root,
-      webEnv,
-    );
-    mkdirSync(path.join(root, ".local"), { recursive: true });
-    const base = JSON.parse(
-      readFileSync(path.join(root, "apps/desktop/src-tauri/tauri.conf.json")),
-    );
-    base.app.security.csp += `; connect-src 'self' ${JSON.parse(desktopEnv.CV_CLIENT_CONFIG).api_origin}`;
-    const overlay = path.join(root, ".local/tauri.build.json");
-    writeFileSync(overlay, JSON.stringify(base));
-    js(
-      "@tauri-apps/cli/tauri.js",
-      ["build", "--debug", "--no-bundle", "--config", overlay],
-      path.join(root, "apps/desktop"),
-      desktopEnv,
-    );
+  case "build":
+  case "build:desktop":
+  case "build:web": {
+    const desktopEnv = task === "build:web" ? null : appEnvironment("desktop");
+    const webEnv = task === "build:desktop" ? null : appEnvironment("web");
+    if (desktopEnv) {
+      js(
+        "vite/bin/vite.js",
+        ["build"],
+        path.join(root, "apps/desktop"),
+        desktopEnv,
+      );
+    }
+    if (webEnv) {
+      run(
+        python,
+        ["-B", "-m", "scripts.verification.workspaces", "next", "build"],
+        root,
+        webEnv,
+      );
+    }
+    if (desktopEnv) {
+      mkdirSync(path.join(root, ".local"), { recursive: true });
+      const base = JSON.parse(
+        readFileSync(path.join(root, "apps/desktop/src-tauri/tauri.conf.json")),
+      );
+      base.app.security.csp += `; connect-src 'self' ${JSON.parse(desktopEnv.CV_CLIENT_CONFIG).api_origin}`;
+      const overlay = path.join(root, ".local/tauri.build.json");
+      writeFileSync(overlay, JSON.stringify(base));
+      js(
+        "@tauri-apps/cli/tauri.js",
+        ["build", "--debug", "--no-bundle", "--config", overlay],
+        path.join(root, "apps/desktop"),
+        desktopEnv,
+      );
+    }
     break;
   }
   case "dev:desktop":

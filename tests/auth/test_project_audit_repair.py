@@ -11,22 +11,28 @@ from uuid import UUID, uuid4
 import pytest
 from conftest import AuthWorkspace, make_workspace
 from cv_api import companies, positions
-from cv_api.app import create_app
 from cv_api.authentication import Authentication
 from cv_api.positions import PositionError, Positions
 from cv_foundation import database
 from cv_foundation.database import configured_database
+from cv_foundation.position_contracts import JDRecord
 from cv_foundation.rubric_contracts import RubricDefinition, quality, text_identity
-from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.types.json import Jsonb
-from test_companies import Authority, company_authority
+from test_companies import RoleAuthority, company_authority, historical_transaction
 from test_companies import create as company_create
 from test_positions import create as position_create
 from test_positions import jd_body, prefix
-from test_rubric_sql_migration import catalog, migrate
+from test_rubric_sql_migration import (
+    catalog,
+    legacy_position_command,
+    legacy_rubric_command,
+    legacy_rubric_read,
+    legacy_setup_job,
+    migrate,
+)
 from test_rubric_sql_structure import command as rubric_command
-from test_rubrics import body, setup_job
+from test_rubrics import body, definition_body, setup_job
 
 from scripts.rubric_sql_observations import retain
 
@@ -51,33 +57,39 @@ TABLES = [
 
 def rows(w: AuthWorkspace) -> dict[str, Any]:
     with w.connect() as connection:
+        tables = TABLES + (
+            ["command_result_v2"]
+            if connection.execute("SELECT to_regclass('cv.command_result_v2')").fetchone()
+            != (None,)
+            else []
+        )
         return {
             table: connection.execute(
                 sql.SQL("SELECT to_jsonb(t)::text FROM cv.{} t ORDER BY 1").format(
                     sql.Identifier(table)
                 )
             ).fetchall()
-            for table in TABLES
+            for table in tables
         }
 
 
 def jd_command(
-    w: AuthWorkspace, a: Authority, c: str, p: dict[str, Any], value: Any, key: UUID
+    w: AuthWorkspace, a: RoleAuthority, c: str, p: dict[str, Any], value: Any, key: UUID
 ) -> dict[str, Any]:
     service = Positions(
         Authentication(configured_database(w.settings), w.settings), w.settings.resources
     )
     data = jd_body(a, p, status="approved", reference_date=value)
-    payload = {k: v for k, v in data.items() if k not in {"purpose_id", "expected_revision"}}
-    with service.transaction(a.token, UUID(a.purpose)) as (tx, _):
+    payload = {k: v for k, v in data.items() if k != "expected_revision"}
+    with service.transaction(a.token) as (tx, _):
         assert tx.execute("SELECT current_user").fetchone() == ("cv_runtime",)
         bounds = {
             k: getattr(w.settings.resources, k)
             for k in ["position_title_characters", "jd_content_characters", "jd_source_characters"]
         }
         result = tx.execute(
-            "SELECT cv.position_write_v1(%s,%s,%s,%s,%s,%s,%s,%s)",
-            ("jd", c, p["id"], p["revision"], a.purpose, key, Jsonb(payload), Jsonb(bounds)),
+            "SELECT cv.position_write_v2(%s,%s,%s,%s,%s,%s,%s)",
+            ("jd", c, p["id"], p["revision"], key, Jsonb(payload), Jsonb(bounds)),
         ).fetchone()
         assert result is not None
         return dict(result[0])
@@ -108,7 +120,7 @@ INVALID_DATES = [
 
 
 def test_restricted_jd_dates_reject_atomically_and_leave_keys_usable(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC date contract")["id"]
@@ -126,7 +138,7 @@ def test_restricted_jd_dates_reject_atomically_and_leave_keys_usable(
             with pytest.raises(PositionError, match="POSITION_INPUT_INVALID"):
                 jd_command(w, a, c, p, value, key)
             assert rows(w) == before
-            history = w.client.get(endpoint, headers=a.headers(), params={"purpose_id": a.purpose})
+            history = w.client.get(endpoint, headers=a.headers(), params={})
             assert history.status_code == 200 and history.json()["items"] == []
             rejected.append(
                 {"rows": rows(w), "history": history.json(), "status": history.status_code}
@@ -150,7 +162,7 @@ def test_restricted_jd_dates_reject_atomically_and_leave_keys_usable(
 
 
 def test_boundary_dates_and_explicit_null_roundtrip(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC valid date contract")["id"]
@@ -160,7 +172,7 @@ def test_boundary_dates_and_explicit_null_roundtrip(
         response = w.client.get(
             prefix(c) + "/" + p["id"] + "/jd-versions",
             headers=a.headers(),
-            params={"purpose_id": a.purpose},
+            params={},
         )
         assert (
             response.status_code == 200 and response.json()["items"][0]["reference_date"] == value
@@ -194,7 +206,7 @@ def changed_definition(data: dict[str, Any], case: str) -> None:
     ],
 )
 def test_quality_parity_at_actual_command_and_draft_readback(
-    workspace: AuthWorkspace, authority: Authority, case: str
+    workspace: AuthWorkspace, authority: RoleAuthority, case: str
 ) -> None:
     w, a = workspace, authority
     c, p, j, s = setup_job(w, a)
@@ -220,9 +232,7 @@ def test_quality_parity_at_actual_command_and_draft_readback(
     after = rows(w)
     replay = rubric_command(w, a, c, p, good, key)
     assert replay["replayed"] and replay["result_id"] == saved["result_id"] and rows(w) == after
-    read = w.client.get(
-        endpoint + "/" + saved["result_id"], headers=a.headers(), params={"purpose_id": a.purpose}
-    )
+    read = w.client.get(endpoint + "/" + saved["result_id"], headers=a.headers(), params={})
     assert read.status_code == 200 and read.json()["quality"]["approval_ready"]
     # An incomplete but typed draft remains supported and readable.
     p["revision"] = saved["position_revision"]
@@ -233,9 +243,7 @@ def test_quality_parity_at_actual_command_and_draft_readback(
         reviewed_warnings=[],
     )
     draft = rubric_command(w, a, c, p, bad, uuid4())
-    read_draft = w.client.get(
-        endpoint + "/" + draft["result_id"], headers=a.headers(), params={"purpose_id": a.purpose}
-    )
+    read_draft = w.client.get(endpoint + "/" + draft["result_id"], headers=a.headers(), params={})
     assert read_draft.status_code == 200 and not read_draft.json()["quality"]["approval_ready"]
     retain(
         "quality-" + case,
@@ -274,7 +282,7 @@ PROTECTED_TERMS = (
 
 
 def test_protected_term_utf8_whitespace_and_normalization_match_python(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     c, p, j, s = setup_job(w, a)
@@ -309,17 +317,13 @@ def test_protected_term_upgrade_refuses_existing_approved_without_rewriting_hist
         pytestconfig, monkeypatch, "local", tmp_path, migration_revision=predecessor
     ) as w:
         a = company_authority(w)
-        c, p, j, s = setup_job(w, a)
-        bad = body(a, p, j, s)
+        c, p, j, s = legacy_setup_job(w, a)
+        bad = definition_body(p, j, s)
         bad.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
         bad["definition"]["criteria"][0]["description"] = "SYNTHETIC giới tính"
-        saved = rubric_command(w, a, c, p, bad, uuid4())
-        read = w.client.get(
-            prefix(c) + "/" + p["id"] + "/rubric-definitions/" + saved["result_id"],
-            headers=a.headers(),
-            params={"purpose_id": a.purpose},
-        )
-        assert read.status_code == 200 and not read.json()["quality"]["approval_ready"]
+        saved = legacy_rubric_command(w, a, c, p, bad, uuid4())
+        read = legacy_rubric_read(w, a, p["id"], saved["result_id"])
+        assert not read["quality"]["approval_ready"]
         before, cat = rows(w), catalog(w)
         with pytest.raises(Exception, match="RUBRIC_EXISTING_QUALITY_INVALID"):
             migrate(w, "upgrade", HEAD)
@@ -329,7 +333,7 @@ def test_protected_term_upgrade_refuses_existing_approved_without_rewriting_hist
             {
                 "predecessor": predecessor,
                 "saved": saved,
-                "read": read.json(),
+                "read": read,
                 "before": before,
                 "after": rows(w),
                 "before_catalog": cat,
@@ -394,36 +398,52 @@ def test_predecessor_failure_and_transactional_install_refusal_or_preservation(
         pytestconfig, monkeypatch, "local", tmp_path, migration_revision=PREDECESSOR
     ) as w:
         a = company_authority(w)
-        c, p, j, s = setup_job(w, a)
+        c, p, j, s = legacy_setup_job(w, a)
         before_observation = {}
         if case == "jd_infinity":
-            saved = jd_command(w, a, c, p, "infinity", uuid4())
-            with TestClient(create_app(w.settings), raise_server_exceptions=False) as client:
-                read = client.get(
-                    prefix(c) + "/" + p["id"] + "/jd-versions",
-                    headers=a.headers(),
-                    params={"purpose_id": a.purpose},
-                )
-            assert read.status_code == 500
-            before_observation = {"sql_committed": True, "history_status": 500, "saved": saved}
+            saved = legacy_position_command(
+                w,
+                a,
+                c,
+                p,
+                "jd",
+                {
+                    "content": "SYNTHETIC invalid predecessor date",
+                    "source": "SYNTHETIC staff author",
+                    "status": "approved",
+                    "reference_date": "infinity",
+                    "previous_jd_id": j["id"],
+                },
+                uuid4(),
+            )
+            with historical_transaction(w, a) as db:
+                raw = db.execute(
+                    "SELECT cv.jd_record_json(j) FROM cv.jd_version j WHERE id=%s",
+                    (saved["jd"]["id"],),
+                ).fetchone()
+                assert raw is not None and raw[0]["reference_date"] == "infinity"
+                with pytest.raises(ValueError):
+                    JDRecord.model_validate(raw[0])
+            # Current HTTP depends on v2, unavailable in this explicit0032 fixture.
+            before_observation = {
+                "sql_committed": True,
+                "projection_decode_refused": True,
+                "current_http_executed": False,
+                "saved": saved,
+            }
         else:
-            data = body(a, p, j, s)
+            data = definition_body(p, j, s)
             data.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
             if case != "valid":
                 changed_definition(data, case)
-            saved = rubric_command(w, a, c, p, data, uuid4())
-            read = w.client.get(
-                prefix(c) + "/" + p["id"] + "/rubric-definitions/" + saved["result_id"],
-                headers=a.headers(),
-                params={"purpose_id": a.purpose},
-            )
-            assert read.status_code == 200 and read.json()["quality"]["approval_ready"] == (
-                case == "valid"
-            )
+            saved = legacy_rubric_command(w, a, c, p, data, uuid4())
+            read = legacy_rubric_read(w, a, p["id"], saved["result_id"])
+            assert read["quality"]["approval_ready"] == (case == "valid")
             before_observation = {
                 "sql_committed": True,
-                "history_status": 200,
-                "quality": read.json()["quality"],
+                "history_projection_decoded": True,
+                "current_http_executed": False,
+                "quality": read["quality"],
             }
         before, cat = rows(w), catalog(w)
         if case == "valid":
@@ -458,9 +478,14 @@ def test_predecessor_failure_and_transactional_install_refusal_or_preservation(
         )
 
 
-def test_new_empty_migration_downgrade_and_upgrade(workspace: AuthWorkspace) -> None:
-    before = rows(workspace)
-    migrate(workspace, "downgrade", PREDECESSOR)
-    assert catalog(workspace)["revision"] == [(PREDECESSOR,)] and rows(workspace) == before
-    migrate(workspace, "upgrade", HEAD)
-    assert catalog(workspace)["revision"] == [(HEAD,)] and rows(workspace) == before
+def test_new_empty_migration_downgrade_and_upgrade(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    with make_workspace(
+        pytestconfig, monkeypatch, "local", tmp_path, migration_revision=HEAD
+    ) as workspace:
+        before = rows(workspace)
+        migrate(workspace, "downgrade", PREDECESSOR)
+        assert catalog(workspace)["revision"] == [(PREDECESSOR,)] and rows(workspace) == before
+        migrate(workspace, "upgrade", HEAD)
+        assert catalog(workspace)["revision"] == [(HEAD,)] and rows(workspace) == before

@@ -1,0 +1,26 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": []
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "role-business-ui",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "role-business-ui"
+      ],
+      "id": "ROLE-BUSINESS-UI"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [],
+  "outcome": "PASS"
+}

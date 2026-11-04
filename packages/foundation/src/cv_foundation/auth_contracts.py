@@ -18,6 +18,7 @@ def valid_unicode(value: str) -> str:
 
 
 UTF8Text = Annotated[str, AfterValidator(valid_unicode)]
+StaffRole = Literal["admin", "recruiter"]
 
 
 class AuthenticationPolicy(ClosedModel):
@@ -89,7 +90,7 @@ class StaffIdentity(ClosedModel):
     user_id: UUID
     session_id: UUID
     login_name: str
-    role: Literal["admin", "recruiter"]
+    role: StaffRole
     expires_at: datetime
 
 
@@ -102,19 +103,19 @@ class LoginResult(ClosedModel):
 class StaffRecord(ClosedModel):
     user_id: UUID
     login_name: str
-    role: Literal["admin", "recruiter"]
+    role: StaffRole
     active: bool
     revision: int
 
 
 class StaffCreate(PasswordInput):
     login_name: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9._-]*$")
-    role: Literal["admin", "recruiter"]
+    role: StaffRole
 
 
 class StaffUpdate(ClosedModel):
     expected_revision: int = Field(gt=0, strict=True)
-    role: Literal["admin", "recruiter"]
+    role: StaffRole
     active: bool = Field(strict=True)
 
 
@@ -126,7 +127,7 @@ class Confirmed(ClosedModel):
     committed: Literal[True] = True
 
 
-class PolicyDefinition(ClosedModel):
+class PrivacyPolicyDefinition(ClosedModel):
     synthetic_only: Literal[True]
     production_approval: Literal[False]
     clock: Literal["database-utc"]
@@ -135,8 +136,6 @@ class PolicyDefinition(ClosedModel):
     public_submission_quota: int | None = Field(default=None, gt=0, le=10000, strict=True)
     max_pdf_bytes: int | None = Field(default=None, gt=0, le=1073741824, strict=True)
     contact_max_characters: int | None = Field(default=None, gt=0, le=2000, strict=True)
-    candidate_enabled: bool | None = Field(default=None, strict=True)
-    candidate_purpose_ids: list[UUID] | None = Field(default=None, min_length=1)
     candidate_source_kinds: (
         list[Literal["staff_entry", "candidate_provided", "referral"]] | None
     ) = Field(default=None, min_length=1, max_length=3)
@@ -158,8 +157,19 @@ class PolicyDefinition(ClosedModel):
         return value
 
 
+class LegacyPolicyDefinition(PrivacyPolicyDefinition):
+    """Read-only historical definition; these fields confer no current authority."""
+
+    candidate_enabled: bool | None = Field(default=None, strict=True)
+    candidate_purpose_ids: list[UUID] | None = Field(default=None, min_length=1)
+
+
+class PolicyDefinition(PrivacyPolicyDefinition):
+    candidate_policy_format: Literal["candidate-role-v2"]
+
+
 class PolicyActivate(ClosedModel):
-    kind: Literal["source", "purpose", "consent", "retention", "erasure", "resource"]
+    kind: Literal["source", "consent", "retention", "erasure", "resource"]
     version: UTF8Text = Field(min_length=1, max_length=100)
     expires_at: datetime
     definition: PolicyDefinition
@@ -180,33 +190,30 @@ class PolicyActivate(ClosedModel):
         ):
             raise ValueError("RESOURCE_LIMITS_REQUIRED")
         candidate_fields = {
-            "purpose": {"candidate_enabled"},
-            "source": {"candidate_purpose_ids", "candidate_source_kinds"},
-            "consent": {"candidate_purpose_ids", "candidate_consent_required"},
+            "source": {"candidate_source_kinds"},
+            "consent": {"candidate_consent_required"},
             "retention": {
-                "candidate_purpose_ids",
                 "candidate_restore_allowed",
                 "candidate_data_classes",
             },
-            "erasure": {"candidate_purpose_ids", "candidate_erasure_allowed"},
+            "erasure": {"candidate_erasure_allowed"},
             "resource": {
-                "candidate_purpose_ids",
                 "candidate_max_page_size",
                 "candidate_duplicate_limit",
                 "candidate_search_characters",
             },
         }
-        fields = self.definition.model_fields_set & set().union(*candidate_fields.values())
+        fields = self.definition.model_fields_set & (
+            set().union(*candidate_fields.values()) | {"candidate_policy_format"}
+        )
         if fields:
-            required = candidate_fields[self.kind]
+            required = candidate_fields[self.kind] | {"candidate_policy_format"}
             if fields != required or any(getattr(self.definition, name) is None for name in fields):
                 raise ValueError("CANDIDATE_POLICY_DEFINITION_INCOMPLETE")
-            purpose_ids = self.definition.candidate_purpose_ids
             sources = self.definition.candidate_source_kinds
             classes = self.definition.candidate_data_classes
             if any(
-                value is not None and len(set(value)) != len(value)
-                for value in (purpose_ids, sources, classes)
+                value is not None and len(set(value)) != len(value) for value in (sources, classes)
             ):
                 raise ValueError("CANDIDATE_POLICY_DUPLICATE_VALUE")
             if self.kind == "consent" and self.definition.candidate_consent_required is not True:
@@ -241,7 +248,7 @@ class PolicyRecord(ClosedModel):
     owner_role: str
     expires_at: datetime
     revoked: bool
-    definition: PolicyDefinition
+    definition: PolicyDefinition | LegacyPolicyDefinition
 
 
 class GrantRecord(ClosedModel):

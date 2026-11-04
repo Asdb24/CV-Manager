@@ -1,0 +1,189 @@
+{
+  "schema": "cv-additional-ui-audit-recheck/v1",
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "created_at": "2026-11-04T01:53:38.828246+00:00",
+  "source_digest": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801",
+  "candidate_manifest_sha256": null,
+  "candidate_status": "WAITING_FOR_EXACT_CANDIDATE04_FROM_MAIN; original03 not approved/delivered",
+  "outcome": "CHANGES_REQUIRED_UIAUD003_AND_CANDIDATE_REVIEW_PENDING",
+  "findings": [
+    {
+      "id": "UIAUD-001",
+      "original_severity": "HIGH",
+      "status": "RESOLVED_IN_RECHECKED_COMPONENT_SCOPE",
+      "evidence": "6 actual auditor component cases: withdrawn duplicate cleared, current table redacted, unsaved draft retained; transport-error suggestions cleared while draft survives. Two viewport sizes. No live DB/API/privacy-transaction claim.",
+      "source": "apps/desktop/src/candidates/workspace.tsx:248-313"
+    },
+    {
+      "id": "UIAUD-002",
+      "original_severity": "MEDIUM",
+      "status": "RESOLVED_IN_RECHECKED_COMPONENT_SCOPE",
+      "evidence": "Same auditor fixture now reaches exact target revision through in-modal keyboard pagination, preserves drafted role, explicitly adopts revision2 and submits a new synthetic command key/revision. Two viewport sizes. No live SQL-write claim.",
+      "source": "apps/desktop/src/accounts/workspace.tsx:717-769"
+    },
+    {
+      "id": "UIAUD-003",
+      "original_severity": "MEDIUM",
+      "status": "OPEN",
+      "source": "apps/desktop/src-tauri/icons/icon.ico",
+      "evidence": "Native ICO SHA256 stillaec32c50950a87d078a079eaae53e4bd88b5b9a29f9ff4e8861cd240908d855a, identical to originally decoded retired paper icon. Current build.rs/config still resolves this Windows application/window icon.",
+      "required": "Apply the user-selected Vanh mo mark to the current native icon resource and verify it; current debug/no-bundle scope, no release/installer required."
+    }
+  ],
+  "unresolved": [
+    "UIAUD-003"
+  ],
+  "checks": {
+    "actual_independent_component_passes": 6,
+    "actual_independent_ASGI_readiness_passes": 13,
+    "main_accounts_evidence": {
+      "stats": {
+        "startTime": "2026-11-03T11:59:13.288Z",
+        "duration": 39593.278999999995,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "end": {
+        "exit_code": 0,
+        "status": "completed",
+        "source_drift": false,
+        "process_tree_exited": true
+      },
+      "source_digest": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801"
+    },
+    "original_evidence_and_correction_integrity": {
+      "original_audit_evidence_13_unchanged": {
+        "count": 13,
+        "mismatches": [],
+        "old_report_copies_equal": true
+      },
+      "worker_a_packet": {
+        "count": 6,
+        "mismatches": []
+      },
+      "worker_a_source_pins": {
+        "apps/desktop/src/candidates/workspace.tsx": true,
+        "tests/ui/candidate-duplicate-refresh.fixture.tsx": true,
+        "tests/ui/candidate-duplicate-refresh.spec.ts": true
+      },
+      "worker_b_packet": {
+        "count": 18,
+        "mismatches": []
+      },
+      "worker_b_source_pins": {
+        "packages/foundation/src/cv_foundation/database.py": true,
+        "tests/python/test_readiness_authority.py": true
+      },
+      "worker_b_protected10": {
+        "apps/api/migrations/versions/0040_staff_role_business.py": true,
+        "apps/api/migrations/versions/0040_staff_role_business.sql": true,
+        "apps/api/migrations/versions/0040_staff_role_business_down.sql": true,
+        "tests/auth/role_business_fixture.py": true,
+        "tests/auth/test_staff_role_business.py": true,
+        "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business.py": true,
+        "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business.sql": true,
+        "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business_down.sql": true,
+        "tests/auth/fixtures/role_access/failed0040_attempt01/BUSINESS0040_SMOKE_FREEZE_01.json": true,
+        "tests/auth/fixtures/role_access/failed0040_attempt01/SHA256SUMS.json": true
+      },
+      "main_provenance": {
+        "count": 12,
+        "mismatches": []
+      },
+      "public-mobile360_provenance": {
+        "count": 12,
+        "mismatches": []
+      },
+      "frozen_migrations": {
+        "count": 113,
+        "mismatches": [],
+        "head": "0040_staff_role_business"
+      },
+      "purpose_free_contracts": {
+        "obsolete_purpose_paths": [],
+        "purpose_fields": {
+          "ApprovedInputManifest": [
+            "purpose_version"
+          ],
+          "LegacyPolicyDefinition": [
+            "candidate_purpose_ids"
+          ]
+        },
+        "staff_public_schema_crossing": [],
+        "candidate_score_schema": {
+          "title": "Score",
+          "type": "null"
+        },
+        "staff_access_properties": [
+          "assignable_roles",
+          "constraints",
+          "identity",
+          "permissions"
+        ]
+      },
+      "main_accounts_run": {
+        "stats": {
+          "startTime": "2026-11-03T11:59:13.288Z",
+          "duration": 39593.278999999995,
+          "expected": 6,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "end": {
+          "exit_code": 0,
+          "status": "completed",
+          "source_drift": false,
+          "process_tree_exited": true
+        },
+        "source_digest": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801"
+      },
+      "changed_source_paths_since_original_audit": [
+        "apps/desktop/src/accounts/workspace.tsx",
+        "apps/desktop/src/candidates/workspace.tsx",
+        "infra/verification/write-exceptions.json",
+        "packages/foundation/src/cv_foundation/database.py",
+        "tests/python/test_readiness_authority.py",
+        "tests/ui/candidate-duplicate-refresh.fixture.tsx",
+        "tests/ui/candidate-duplicate-refresh.spec.ts",
+        "tests/ui/staff-accounts.spec.ts"
+      ]
+    },
+    "source_and_shared_git_preservation": {
+      "source_digest": {
+        "before": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801",
+        "after": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801"
+      },
+      "head": {
+        "before": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+        "after": "a01f42f117073cfacbddb22fd10b81a719e29f61"
+      },
+      "index_sha256": {
+        "before": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "after": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b"
+      },
+      "staged_entries_sha256": {
+        "before": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+        "after": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73"
+      },
+      "index_debug_sha256": {
+        "before": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155",
+        "after": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155"
+      }
+    },
+    "browser_closed": true
+  },
+  "limits": [
+    "Exactly SAME additional user-requested auditor, distinct from Curie. No agents invoked. Only shadcn-ui design skill used.",
+    "Readiness13 actual in-process FastAPI TestClient cases; no DB/listening port/services and no authenticated business-history proof. Curie retains its separate finding and final tester-reviewer decision.",
+    "Main6 account observations distinguish4 actual administration/login cases from2 controlled paginated conflict cases. Source and lifecycle matchbafa; cleanup receipts verified. Auditor did not rerun real DB.",
+    "Initial recheck attempt passed withdrawal at1280 then timed out because its transport-failure assertion incorrectly rejected a name still legitimately present in the list. The assertion was narrowed to stale suggestion content; unchanged-source attempt02 passes all6. This was auditor fixture preparation, not a product failure. Earlier outputs remain.",
+    "Public360 actual4-case addendum remains accepted as dated producer evidence; original16+4 are separate observations. Jobs color-contrast incomplete remains.",
+    "The interrupted maximized-native attempt establishes only appearance/IsZoomed at login. No authenticated normal-use workflow PASS. Original2 bounded native workflows remain dated evidence with their own source/currentness limits.",
+    "Capture64 remains60exact/4different and unwaived anomalies. A280=279+1 and B80=78+2 remain bounded reconciliations.",
+    "No final engineering seal, delivery, commit/push, Actions, model/reference/release/deployment or phase PASS is granted. Full final candidate review awaits exact candidate04 manifest/tree/hash."
+  ],
+  "next": "SAME identity rechecks current native branding fix and exact candidate04 once supplied; keep original AUDIT.md/audit.json and all before-fix evidence unchanged."
+}

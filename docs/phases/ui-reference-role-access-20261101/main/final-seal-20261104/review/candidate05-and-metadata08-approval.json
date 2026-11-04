@@ -1,0 +1,60 @@
+{
+  "reviewer_ids": [
+    "01a1728b-2604-7f12-bd08-3c642127146c"
+  ],
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "read_only": true,
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "expected_git_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+  "parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+  "candidate_approved": true,
+  "content_approved": true,
+  "scoped_candidate_files": 779,
+  "actual_review_packet": ".local/ui-reference-20261101/review-curie/REVIEW_CLOSED_SOURCE650_02.json",
+  "actual_review_packet_sha256": "ae106e7797d76c6bd5020bfdf3e02a63fd3fff5c7f10f9f9d0d39694e110be6d",
+  "additional_8file_metadata_approved_exact": {
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/candidate-closure-readback.json": {
+      "bytes": 1040,
+      "sha256": "e4291183a3f21b33591407bac44eb085261382f0d22f7004ec70e7257db068f8"
+    },
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/candidate-tree.json": {
+      "bytes": 589,
+      "sha256": "7a4ab245344cac32da6bffc68e869ac3d87512bed0f8a7f724ad1db2e3e221b3"
+    },
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/index-incident03-restoration.json": {
+      "bytes": 2001,
+      "sha256": "7244c1ddc0d0ccda3b3be5f42cbb55e7dae93a6085e49892013e3bc34ee8d84e"
+    },
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/LIMITS.md": {
+      "bytes": 1535,
+      "sha256": "9790e8d387deadca580c5a4c8576cefe22f328ee6557f9a7925b91e2f7fd577c"
+    },
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/main-checkpoint-outcome.json": {
+      "bytes": 187228,
+      "sha256": "be182a65588b3a6cc7a8d8d71c2205d10f058b511c4c13af4ab4491b15ef0cff"
+    },
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/main-checks-verifier.json": {
+      "bytes": 1054,
+      "sha256": "651c30afac1dc7d13dc4c40e2f172eea67bb82402323b643dad71c058c6381f9"
+    },
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/MAIN_SELF_REVIEW.md": {
+      "bytes": 3920,
+      "sha256": "151418b5502e4b32f6766e74a27ebd9913bcd8723736d593e27c17ddb399b246"
+    },
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/PROVENANCE.json": {
+      "bytes": 2410,
+      "sha256": "6104b63bfc9da9dec300e7a9d2c70ee7b15e987faaf0024f26ce481920cd0122"
+    }
+  },
+  "metadata_scope": "Exactly these8already-read documentation/evidence files only; final seal/new audit/reviewer copies/remote delivery/pointer receipts are not yet approved.",
+  "commit_or_private_push_approved": false,
+  "conditions_before_delivery": [
+    "SAME additional Raman auditor completes its own exact candidate/native-icon recheck; this record does not impersonate or close that separate actor.",
+    "One-shot final owner run must execute current checks and close while its actual creator is alive; validate separate real pre/post-seal verifier receipts. Prior checkpoint creators remain checkpoint-only.",
+    "Only exact hash-approved metadata addenda may be added before creating a scoped commit. Unknown final-seal/publication/receipt bytes are not preapproved.",
+    "Actual scoped PRIVATE repository identity/origin/ancestry/branch/remote SHA delivery and final operational pointer activation remain main-owned separate mandatory axes. No phase/final delivery gate established here."
+  ],
+  "phase_gate_or_final_delivery_claim": false,
+  "recorded_at": "2026-11-04T02:31:08.754670+00:00"
+}

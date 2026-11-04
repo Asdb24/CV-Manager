@@ -1,0 +1,155 @@
+{
+  "candidate_tree": "dc9d61371039ee08c9649aa38b744b3f77e7faec",
+  "candidate_diff_paths": 607,
+  "extra_paths": [],
+  "missing_paths": [],
+  "tree_blob_mismatches": [],
+  "mobile360": {
+    "provenance_rows": 12,
+    "bad_hashes": [],
+    "framework_stats": {
+      "startTime": "2026-11-03T11:43:16.948Z",
+      "duration": 55665.201,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "routes": {
+      "jobs": {
+        "width": 360,
+        "height": 800,
+        "scroll_width": 360,
+        "vietnamese_font_check": true,
+        "violations": [],
+        "incomplete_rule_ids": [
+          "color-contrast"
+        ],
+        "javascript_errors": []
+      },
+      "apply": {
+        "width": 360,
+        "height": 800,
+        "scroll_width": 360,
+        "vietnamese_font_check": true,
+        "violations": [],
+        "incomplete_rule_ids": [],
+        "javascript_errors": []
+      },
+      "receipt": {
+        "width": 360,
+        "height": 800,
+        "scroll_width": 360,
+        "vietnamese_font_check": true,
+        "violations": [],
+        "incomplete_rule_ids": [],
+        "javascript_errors": []
+      },
+      "tracking": {
+        "width": 360,
+        "height": 800,
+        "scroll_width": 360,
+        "vietnamese_font_check": true,
+        "violations": [],
+        "incomplete_rule_ids": [],
+        "javascript_errors": []
+      }
+    },
+    "end": {
+      "exit_code": 0,
+      "status": "completed",
+      "source_drift": false,
+      "process_tree_exited": true
+    },
+    "source_digest": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+    "cleanup": {
+      "browser_exit": 0,
+      "generated": {
+        "apps/web/.next/BUILD_ID": {
+          "sha256": "f4fa3224d132119a0662f84c59055d0b9a12da93d40a1aed833107b6a92f955d",
+          "size": 21
+        },
+        "apps/web/.next/build-manifest.json": {
+          "sha256": "42b6728411897b000bdfb87f1f5fe5c04489c45c8b6218e8c150371df2afaec3",
+          "size": 510
+        },
+        "apps/web/.next/routes-manifest.json": {
+          "sha256": "982a72e68c49d617852e43338957b7f48f6cc2680437a8dbe93f16ef8f66bee8",
+          "size": 2357
+        },
+        "apps/web/.next/types/app/api/status/route.ts": {
+          "sha256": "653c0a2e93f465080c1c9ac2c6ee700a3ce9eaac44b208f3b55f6c14ce892fe9",
+          "size": 9282
+        },
+        "apps/web/.next/types/app/design-preview/page.ts": {
+          "sha256": "65191880ee9d7532d1abd0a3d872ff0c0827639d8868509d6a0e08ba7158f6ba",
+          "size": 4340
+        },
+        "apps/web/.next/types/app/layout.ts": {
+          "sha256": "b3923c1cbb2c8b5aecd6172d08baf00c0c6ae4033ec10c4d00189d3603b3aaf7",
+          "size": 4301
+        },
+        "apps/web/.next/types/app/page.ts": {
+          "sha256": "61a261e95e3a3058e71b2fcb7e15808b73684c6b29f1433659726dfa40d07726",
+          "size": 4289
+        },
+        "apps/web/.next/types/cache-life.d.ts": {
+          "sha256": "7ff7da91491bf851eda28e1269f737c3502b110a9393952ccbc660a896194c76",
+          "size": 4597
+        },
+        "apps/web/.next/types/root-params.d.ts": {
+          "sha256": "f3387dd7800eec3c34273f7a8efad13e864598c7e8f788d321e407390989bb59",
+          "size": 101
+        },
+        "apps/web/.next/types/routes.d.ts": {
+          "sha256": "12f23a707448bc634363422697b357f37224283c51c1cd5984ab9bb3992db400",
+          "size": 1968
+        },
+        "apps/web/.next/types/validator.ts": {
+          "sha256": "4f4eb1e6b9856ab9d8f14e61f27cb1780ed960479b5b486c210d3e865a4ec5db",
+          "size": 5863
+        },
+        "apps/web/next-env.d.ts": {
+          "sha256": "1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b",
+          "size": 288
+        }
+      },
+      "listener_closed": true,
+      "original_authored_inputs_preserved": true,
+      "workspace": "20261103T114046692239Z-6cce9cfe6a7c9d43"
+    }
+  },
+  "native_icon": {
+    "ico_sha256": "aec32c50950a87d078a079eaae53e4bd88b5b9a29f9ff4e8861cd240908d855a",
+    "png128_sha256": "38527df99785e9a6d8d30fd669be61ebc8a27094d49b9a5db877ff24be0de7cf",
+    "ico128_decoded_equals_png128": false,
+    "config": {
+      "$schema": "https://schema.tauri.app/config/2",
+      "productName": "Agency CV Shell",
+      "version": "0.1.0",
+      "identifier": "org.coursework.agencycv",
+      "build": {
+        "frontendDist": "../dist"
+      },
+      "app": {
+        "windows": [
+          {
+            "title": "Quản lý hồ sơ tuyển dụng",
+            "width": 1280,
+            "height": 800,
+            "minWidth": 640,
+            "minHeight": 480
+          }
+        ],
+        "security": {
+          "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'"
+        }
+      },
+      "bundle": {
+        "active": false
+      }
+    },
+    "build_rs": "fn main() {\n    tauri_build::build()\n}\n",
+    "native_icon_in_candidate_manifest": false
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "observed_at": "2026-11-04T02:28:03.289057+00:00",
+  "incident03": {
+    "original_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "observed_index_sha256": "523695837fff63265642aab4f2f7d6f9956b9293d1decfe17e9f842ba1907119",
+    "current_index_equals_original_bytes": true,
+    "staged_entries_equal": true,
+    "-v_flags_equal": true,
+    "debug_flag_count": 1634,
+    "all_debug_flags_equal": true,
+    "cause": "UNASSIGNED; no caller attribution made by auditor",
+    "main_before_record_sha256": "6254883592be3c5bd9fb15f9050fda86f658d9e00c1fbf6bda96f77fbe6a8167",
+    "main_restoration_record_sha256": "7244c1ddc0d0ccda3b3be5f42cbb55e7dae93a6085e49892013e3bc34ee8d84e",
+    "main_before_record": {
+      "at": "2026-11-04T02:25:08.524046+00:00",
+      "original_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+      "observed_sha256": "523695837fff63265642aab4f2f7d6f9956b9293d1decfe17e9f842ba1907119",
+      "comparisons": {
+        "staged_entries": {
+          "identical": true,
+          "sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73"
+        },
+        "entry_flags": {
+          "identical": true,
+          "sha256": "75b47fa83d7b51f4063d40acfc388f65f555492b21306fbb4c9de62dfe6142e7"
+        },
+        "all_debug_entry_flags": {
+          "identical": true,
+          "entries": 1634,
+          "sha256": "2310d8c3d9226d8525a03ee6e617d0724f5d6c191e87b9df9b811f0d3a447c92"
+        }
+      },
+      "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+      "branch": "codex/rubric-sql-validation",
+      "git_index_modified_by_readback": false,
+      "index_lock_present": false,
+      "observed_bytes_equal_previous_dated_stat_refresh": false,
+      "cause": "Unassigned. Equality to an earlier stat-cache refresh is observed; no caller attribution from this readback.",
+      "baseline_refreshed": false,
+      "restoration_performed": false,
+      "proposed_action": "Restore the exact original index bytes only, preserving current staged entries and all flags; retain both versions and this incident."
+    },
+    "main_restoration_record": {
+      "at": "2026-11-04T02:25:08.524046+00:00",
+      "original_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+      "observed_sha256": "523695837fff63265642aab4f2f7d6f9956b9293d1decfe17e9f842ba1907119",
+      "comparisons": {
+        "staged_entries": {
+          "identical": true,
+          "sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73"
+        },
+        "entry_flags": {
+          "identical": true,
+          "sha256": "75b47fa83d7b51f4063d40acfc388f65f555492b21306fbb4c9de62dfe6142e7"
+        },
+        "all_debug_entry_flags": {
+          "identical": true,
+          "entries": 1634,
+          "sha256": "2310d8c3d9226d8525a03ee6e617d0724f5d6c191e87b9df9b811f0d3a447c92"
+        }
+      },
+      "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+      "branch": "codex/rubric-sql-validation",
+      "git_index_modified_by_readback": false,
+      "index_lock_present": false,
+      "observed_bytes_equal_previous_dated_stat_refresh": true,
+      "cause": "UNASSIGNED; exact staged entries and all flags unchanged. No caller attribution.",
+      "baseline_refreshed": false,
+      "restoration_performed": true,
+      "proposed_action": "Restore the exact original index bytes only, preserving current staged entries and all flags; retain both versions and this incident.",
+      "restored_at": "2026-11-04T02:25:35.925500+00:00",
+      "restored_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+      "external_baseline": {
+        "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+        "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+        "files": 657,
+        "unchanged": true,
+        "original07_bytes_restored": false
+      },
+      "staged_content_or_flags_changed": false,
+      "head_branch_or_worktree_changed": false,
+      "prior_readback_boolean_correction": "before-restoration false was a copied boolean; observed523695 bytes equal prior incident02 observed bytes. Raw hashes establish this.",
+      "preserved_original_and_observed_bytes": true
+    },
+    "auditor_action": "Read saved index variants and current original bytes only; no restoration/index/Git mutation"
+  },
+  "baseline": {
+    "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+    "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+    "files": 657,
+    "unchanged": true,
+    "original07_bytes_restored": false
+  },
+  "candidate04_to_05_exact_manifest_delta": [
+    "apps/desktop/src-tauri/tauri.conf.json"
+  ],
+  "candidate04_to_05_config_only": true,
+  "candidate05_required_config": {
+    "active": false,
+    "icon": [
+      "icons/vanh-mo/icon.ico",
+      "icons/vanh-mo/icon.png"
+    ]
+  },
+  "no_historical_evidence_refresh": true,
+  "candidate-checks-03": {
+    "record": [
+      {
+        "name": "module-origin",
+        "exit_code": 0,
+        "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+      },
+      {
+        "name": "auth-collection",
+        "exit_code": 0,
+        "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+      },
+      {
+        "name": "python-unit",
+        "exit_code": 0,
+        "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+      },
+      {
+        "name": "guard",
+        "exit_code": 0,
+        "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+      }
+    ],
+    "sha256": "b524397604ee57d1c9dc82b7f766adbd968bf5c0dcdd30af1f950796d2e0b9b8"
+  },
+  "candidate-quality-check-02": {
+    "record": {
+      "exit_code": 0,
+      "scope": "Actual exported strict validator + workflow + requirement/template closure; no dispatch or hosted result claimed"
+    },
+    "sha256": "4a45e12147445a04259524de901a503877d24741de8d1fba4d00188935c451ca"
+  },
+  "candidate-node-checks-01": {
+    "record": [
+      {
+        "name": "quality-ci",
+        "exit_code": 1
+      },
+      {
+        "name": "session-state",
+        "exit_code": 0
+      },
+      {
+        "name": "presentation",
+        "exit_code": 0
+      }
+    ],
+    "sha256": "5abac99973b34535b2b4eae932ebc9d8388a105a1c7c9431452e7cd18d0b5558"
+  }
+}

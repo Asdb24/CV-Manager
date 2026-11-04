@@ -1,0 +1,139 @@
+{
+  "schema": "worker-b-readiness-correction-provenance/v1",
+  "originals": [
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/pytest-01/junit.xml",
+      "original_sha256": "8c4baef946884a0c46d917a0e7977ea919dfd7a01b04bea4fc0d36ab5c958bb3",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Remove exactly one hostname attribute from original pytest JUnit XML; all cases/statuses/timings retained. XML-only development evidence; no fabricated cv-pytest lifecycle conversion."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/ruff-check-01/stdout.log",
+      "original_sha256": "a4443afdcfb6d7363adb285762515ccf7cf50473b1a05c20c1a50f6bed4d26b0",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/ruff-check-01/stderr.log",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/ruff-check-01/command.json",
+      "original_sha256": "63a88c16db322587bc56180c6aba2f8c9eb315f4c9f527b6d5d7cd6cb1131cc2",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Selected argv/timestamps/exit in CHECK_RESULTS.json; original private JUnit output destination remains local-context provenance."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/ruff-format-01/stdout.log",
+      "original_sha256": "97d85b4b6c185a05396e2d09a3c304ff0f7cc77f8b7b7bb7989ec6cd875b3898",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/ruff-format-01/stderr.log",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/ruff-format-01/command.json",
+      "original_sha256": "353c5a4b9764ede91a0ad13776fc8c34e633861d539048c261f49568957b6fce",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Selected argv/timestamps/exit in CHECK_RESULTS.json; original private JUnit output destination remains local-context provenance."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/mypy-01/stdout.log",
+      "original_sha256": "96749493b173e4ebbaf10ad565cb5460a09f335f95d705f1e60f31357a45f4bd",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/mypy-01/stderr.log",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/mypy-01/command.json",
+      "original_sha256": "60ab62626471c2c4ebc47a5505c42aafde7105b1aa6d54d15ba85139eb0e4058",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Selected argv/timestamps/exit in CHECK_RESULTS.json; original private JUnit output destination remains local-context provenance."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/mypy-02/stdout.log",
+      "original_sha256": "6a5a5cca11be126cc3d80920a0240ee9942284c63ed715b18c15f28bf55124f6",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/mypy-02/stderr.log",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/mypy-02/command.json",
+      "original_sha256": "419745a990d7637b3aead95c6c73fa965f0991f6258b2bf9ab801afbe6a680ef",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Selected argv/timestamps/exit in CHECK_RESULTS.json; original private JUnit output destination remains local-context provenance."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/pytest-01/stdout.log",
+      "original_sha256": "7a41e53ef1547d590d635bf6a218642df4798b6022f0698a4a16e81c7107d9f9",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/pytest-01/stderr.log",
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Byte-content UTF-8 copy; no secret-bearing output present."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/pytest-01/command.json",
+      "original_sha256": "5ec5ff0be8630b85b454402e5e554f5c9cd9e898fe71267bab0d577ea654e46f",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Selected argv/timestamps/exit in CHECK_RESULTS.json; original private JUnit output destination remains local-context provenance."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/review-curie/FINDINGS_01.json",
+      "original_sha256": "f6915fbfaa766cfdce0cb799a2fbccb406b39d16812c52c17f52a18383d3a77a",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Project only UIROLE-CURIE-R1 title/severity; leave reviewer decision and other findings untouched."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/review-curie/readiness-probe-01.json",
+      "original_sha256": "d0d4c97588b75fe22005b06a6601606ccdc5b871dcfebc81f76d549feea2b7d5",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Safe whole observation JSON projected into FINDING_CONTEXT.json; original SHA retained."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/review-curie/readiness_probe_01.py",
+      "original_sha256": "33d9a38a82bf43fdabe480bdd1a6aff1f49fea5e82c54f145b1e5d3f21c89a9d",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Source reproduction consulted only; never executed/overwritten because it writes reviewer-owned output."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/before.json",
+      "original_sha256": "25b3b500307d9068776db3f4f4dc7229aa90035f907bd1d4854eb7fb3458c007",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Before file hashes; raw index/migration/old80 evidence checked read-only."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/correction-readiness-20261103/database.py.before",
+      "original_sha256": "ab2eddd956ba8db02a9fc6227b54dbba0a4f4e0465ccaabce4dd20abcbdb1946",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Use only two-line forward metadata/comment diff; no new private runtime content published."
+    },
+    {
+      "original_path": ".local/ui-reference-20261101/worker-b/BUSINESS0040_MATRIX_FREEZE_03.json",
+      "original_sha256": "cb01f9789548a4f6bd82b88725d8540e64a8cdfdd18e9195086cfb103ad58fe7",
+      "availability": "LOCAL_CONTEXT_ONLY; not a delivery link",
+      "transform": "Protected10 migration/archive/test pins copied only; no fixture or SQL bytes copied."
+    }
+  ],
+  "all_paths_are": "LOCAL_CONTEXT_ONLY provenance identifiers; internal packet links point only to bundled files.",
+  "no_credentials_fixtures_DB_runtime_model_or_personal_CV_material": true
+}

@@ -17,7 +17,7 @@ from cv_foundation.rubric_contracts import definition_text
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic_core import PydanticCustomError
-from test_companies import Authority
+from test_companies import RoleAuthority
 from test_rubrics import body, setup_job
 
 from scripts.rubric_sql_observations import retain
@@ -140,6 +140,11 @@ TABLES = [
 
 def snapshot(w: AuthWorkspace) -> dict[str, list[str]]:
     with w.connect() as db:
+        tables = TABLES + (
+            ["command_result_v2"]
+            if db.execute("SELECT to_regclass('cv.command_result_v2')").fetchone() != (None,)
+            else []
+        )
         return {
             table: [
                 row[0]
@@ -149,13 +154,13 @@ def snapshot(w: AuthWorkspace) -> dict[str, list[str]]:
                     )
                 ).fetchall()
             ]
-            for table in TABLES
+            for table in tables
         }
 
 
 def command(
     w: AuthWorkspace,
-    a: Authority,
+    a: RoleAuthority,
     c: str,
     p: dict[str, Any],
     data: dict[str, Any],
@@ -165,15 +170,15 @@ def command(
     service = Positions(
         Authentication(configured_database(w.settings), w.settings), w.settings.resources
     )
-    payload = {k: v for k, v in data.items() if k not in {"purpose_id", "expected_revision"}}
-    with service.transaction(a.token, UUID(a.purpose)) as (tx, _):
+    payload = {k: v for k, v in data.items() if k != "expected_revision"}
+    with service.transaction(a.token) as (tx, _):
         role_row = tx.execute("SELECT current_user").fetchone()
         assert role_row is not None
         role = role_row[0]
         assert role == "cv_runtime"
         row = tx.execute(
-            "SELECT cv.rubric_write_v1(%s,%s,%s,%s,%s,%s,%s)",
-            (kind, c, p["id"], data["expected_revision"], a.purpose, key, Jsonb(payload)),
+            "SELECT cv.rubric_write_v2(%s,%s,%s,%s,%s,%s)",
+            (kind, c, p["id"], data["expected_revision"], key, Jsonb(payload)),
         ).fetchone()
         assert row is not None
         result: dict[str, Any] = row[0]
@@ -182,7 +187,7 @@ def command(
 
 @pytest.mark.parametrize("case,path,value", invalid_cases(), ids=[c[0] for c in invalid_cases()])
 def test_invalid_runtime_write_is_atomic_and_does_not_poison_key(
-    workspace: AuthWorkspace, authority: Authority, case: str, path: tuple[Any, ...], value: Any
+    workspace: AuthWorkspace, authority: RoleAuthority, case: str, path: tuple[Any, ...], value: Any
 ) -> None:
     w, a = workspace, authority
     c, p, j, s = setup_job(w, a)
@@ -215,12 +220,12 @@ def test_invalid_runtime_write_is_atomic_and_does_not_poison_key(
             command(w, a, c, p, bad, key)
         assert str(denied.value) == "RUBRIC_INPUT_INVALID"
         assert snapshot(w) == before, case
-        history = w.client.get(endpoint, headers=a.headers(), params={"purpose_id": a.purpose})
+        history = w.client.get(endpoint, headers=a.headers(), params={})
         assert history.status_code == 200 and history.json()["items"] == [draft]
         current = w.client.get(
             endpoint.removesuffix("/rubric-definitions"),
             headers=a.headers(),
-            params={"purpose_id": a.purpose},
+            params={},
         )
         assert (
             current.status_code == 200 and current.json()["revision"] == data["expected_revision"]
@@ -242,7 +247,7 @@ def test_invalid_runtime_write_is_atomic_and_does_not_poison_key(
     replay = command(w, a, c, p, data, key)
     assert accepted["result_id"] == replay["result_id"] and replay["replayed"] is True
     assert snapshot(w) == after
-    history = w.client.get(endpoint, headers=a.headers(), params={"purpose_id": a.purpose})
+    history = w.client.get(endpoint, headers=a.headers(), params={})
     assert history.status_code == 200 and history.json()["items"][0] == draft
     assert len(history.json()["items"]) == 2
     retain(
@@ -273,7 +278,7 @@ def test_invalid_runtime_write_is_atomic_and_does_not_poison_key(
     ],
 )
 def test_valid_mandatory_runtime_controls(
-    workspace: AuthWorkspace, authority: Authority, mandatory: Any
+    workspace: AuthWorkspace, authority: RoleAuthority, mandatory: Any
 ) -> None:
     w, a = workspace, authority
     c, p, j, s = setup_job(w, a)
@@ -284,7 +289,7 @@ def test_valid_mandatory_runtime_controls(
     response = w.client.get(
         f"/staff/v1/companies/{c}/positions/{p['id']}/rubric-definitions/{result['result_id']}",
         headers=a.headers(),
-        params={"purpose_id": a.purpose},
+        params={},
     )
     assert response.status_code == 200
     assert response.json()["definition"]["criteria"][0]["mandatory"] == mandatory
@@ -302,7 +307,7 @@ def test_valid_mandatory_runtime_controls(
 
 
 def test_incomplete_typed_draft_and_optional_nulls_remain_readable(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     c, p, j, s = setup_job(w, a)
@@ -312,7 +317,7 @@ def test_incomplete_typed_draft_and_optional_nulls_remain_readable(
     response = w.client.get(
         f"/staff/v1/companies/{c}/positions/{p['id']}/rubric-definitions/{result['result_id']}",
         headers=a.headers(),
-        params={"purpose_id": a.purpose},
+        params={},
     )
     assert response.status_code == 200 and response.json()["quality"]["approval_ready"] is False
     assert response.json()["definition"] == data["definition"]
@@ -337,13 +342,12 @@ SOURCE_CASES = [
 
 @pytest.mark.parametrize("case,field,char", SOURCE_CASES, ids=[v[0] for v in SOURCE_CASES])
 def test_invalid_source_text_is_atomic_and_does_not_poison_key(
-    workspace: AuthWorkspace, authority: Authority, case: str, field: str, char: str
+    workspace: AuthWorkspace, authority: RoleAuthority, case: str, field: str, char: str
 ) -> None:
     w, a = workspace, authority
     c, p, _, s = setup_job(w, a)
     endpoint = f"/staff/v1/companies/{c}/positions/{p['id']}/job-source-versions"
     data = {
-        "purpose_id": a.purpose,
         "expected_revision": p["revision"],
         "previous_id": s["id"],
         "status": "approved",
@@ -362,11 +366,11 @@ def test_invalid_source_text_is_atomic_and_does_not_poison_key(
         with pytest.raises(PositionError, match="RUBRIC_INPUT_INVALID") as denied:
             command(w, a, c, p, bad, key, kind="source")
         rows = snapshot(w)
-        history = w.client.get(endpoint, headers=a.headers(), params={"purpose_id": a.purpose})
+        history = w.client.get(endpoint, headers=a.headers(), params={})
         position = w.client.get(
             endpoint.removesuffix("/job-source-versions"),
             headers=a.headers(),
-            params={"purpose_id": a.purpose},
+            params={},
         )
         assert rows == before and history.status_code == 200 and history.json()["items"] == [s]
         assert position.status_code == 200 and position.json()["revision"] == p["revision"]
@@ -387,7 +391,7 @@ def test_invalid_source_text_is_atomic_and_does_not_poison_key(
     assert (
         after == snapshot(w) and replay["replayed"] and accepted["result_id"] == replay["result_id"]
     )
-    history = w.client.get(endpoint, headers=a.headers(), params={"purpose_id": a.purpose})
+    history = w.client.get(endpoint, headers=a.headers(), params={})
     assert history.status_code == 200 and len(history.json()["items"]) == 2
     assert history.json()["items"][0] == s
     retain(
@@ -409,7 +413,7 @@ def test_invalid_source_text_is_atomic_and_does_not_poison_key(
 
 
 def test_allowed_vietnamese_tabs_and_line_feeds_roundtrip(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     c, p, j, s = setup_job(w, a)
@@ -421,7 +425,7 @@ def test_allowed_vietnamese_tabs_and_line_feeds_roundtrip(
     response = w.client.get(
         f"/staff/v1/companies/{c}/positions/{p['id']}/rubric-definitions/{result['result_id']}",
         headers=a.headers(),
-        params={"purpose_id": a.purpose},
+        params={},
     )
     assert response.status_code == 200 and response.json()["definition"]["title"] == title
     retain(

@@ -42,19 +42,23 @@ def test_server_operator_tls_and_origin_boundary(workspace: AuthWorkspace) -> No
         )
 
 
-def test_policy_activation_revocation_and_purpose_grants(workspace: AuthWorkspace) -> None:
+def test_current_policy_activation_revocation_and_retired_purpose_grants(
+    workspace: AuthWorkspace,
+) -> None:
     workspace.bootstrap()
     login = workspace.login()
     headers = {"Authorization": "Bearer " + login["token"], "Idempotency-Key": str(uuid4())}
     body = {
-        "kind": "purpose",
-        "version": "synthetic-purpose-v1",
+        "kind": "source",
+        "version": "synthetic-source-v2",
         "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
         "definition": {
             "synthetic_only": True,
             "production_approval": False,
             "clock": "database-utc",
             "description": "SYNTHETIC recruitment review",
+            "candidate_policy_format": "candidate-role-v2",
+            "candidate_source_kinds": ["staff_entry"],
         },
     }
     response = workspace.client.post("/staff/v1/policies", headers=headers, json=body)
@@ -64,26 +68,30 @@ def test_policy_activation_revocation_and_purpose_grants(workspace: AuthWorkspac
         workspace.client.post("/staff/v1/policies", headers=headers, json=body).json()
         == response.json()
     )
-    grant_body = {
-        "user_id": login["identity"]["user_id"],
-        "purpose_id": policy_id,
-        "active": True,
-        "expected_revision": 0,
-    }
-    grant_headers = {**headers, "Idempotency-Key": str(uuid4())}
-    granted = workspace.client.post(
-        "/staff/v1/purpose-grants", headers=grant_headers, json=grant_body
-    )
-    assert granted.status_code == 200, granted.json().get("code")
-    assert granted.json()["revision"] == 1
-    assert (
-        workspace.client.post(
+    with workspace.connect() as db:
+        grants_before = db.execute("SELECT count(*) FROM cv.purpose_grant").fetchone()
+        commands_before = db.execute("SELECT count(*) FROM cv.auth_command").fetchone()
+    for expected_revision in [0, 1]:
+        retired = workspace.client.post(
             "/staff/v1/purpose-grants",
             headers={**headers, "Idempotency-Key": str(uuid4())},
-            json=grant_body,
-        ).status_code
-        == 409
+            json={
+                "user_id": login["identity"]["user_id"],
+                "purpose_id": policy_id,
+                "active": True,
+                "expected_revision": expected_revision,
+            },
+        )
+        assert retired.status_code == 404
+    legacy = workspace.client.post(
+        "/staff/v1/policies",
+        headers={**headers, "Idempotency-Key": str(uuid4())},
+        json={**body, "kind": "purpose"},
     )
+    assert legacy.status_code == 422
+    with workspace.connect() as db:
+        assert db.execute("SELECT count(*) FROM cv.purpose_grant").fetchone() == grants_before
+        assert db.execute("SELECT count(*) FROM cv.auth_command").fetchone() == commands_before
     revoked = workspace.client.post(
         "/staff/v1/policies/" + policy_id + "/revoke",
         headers={**headers, "Idempotency-Key": str(uuid4())},
@@ -91,14 +99,9 @@ def test_policy_activation_revocation_and_purpose_grants(workspace: AuthWorkspac
     )
     assert revoked.status_code == 200, revoked.json().get("code")
     assert workspace.client.get("/staff/v1/policies", headers=headers).json()[0]["revoked"] is True
-    assert (
-        workspace.client.post(
-            "/staff/v1/purpose-grants",
-            headers={**headers, "Idempotency-Key": str(uuid4())},
-            json={**grant_body, "expected_revision": 1},
-        ).status_code
-        == 401
-    )
+    replay = workspace.client.post("/staff/v1/policies", headers=headers, json=body)
+    assert replay.status_code == 401
+    assert replay.json()["code"] == "ACCESS_DENIED"
 
 
 def test_instance_mixup_and_damaged_bootstrap(workspace: AuthWorkspace) -> None:

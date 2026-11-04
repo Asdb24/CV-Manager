@@ -1,0 +1,130 @@
+{
+  "schema": "worker-b-publishable-applicability/v1",
+  "component_applicability": {
+    "authorization": "Main explicitly accepted prior78 plus corrected2; no broad80 rerun requested.",
+    "source_transitions": [
+      {
+        "from": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+        "to": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "changed_files": {
+          "apps/web/next.config.mjs": {
+            "before": "d764342b16a6c3af18b45462cb1b4fc69358306e388d970b82572de3c255bd25",
+            "after": "7f490835fe60f6a5c60c7bc6f0ebd3526395e8dd2aefdd264c841d0b8467dda7"
+          },
+          "tests/auth/test_company_ui_context.py": {
+            "before": "e23191e4de446ad05e40590fc7f015ebf309b3dd12a5325372721af627836a72",
+            "after": "72b33f49868a10312d8f86346473538480d741784a7cfa818c4dac6ae6d28699"
+          }
+        }
+      },
+      {
+        "from": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "to": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+        "changed_files": {
+          "tests/auth/role_business_matrix_fixture.py": {
+            "before": "08cbc1d258c6ca27c57da89ef9dd6df25a03564a0230998b235e58f771484d05",
+            "after": "3c9e596e0201875a539925eaf852d90cb03f4b12428483e992e02285884b4d82"
+          },
+          "tests/auth/test_rubric_integrity.py": {
+            "before": "a2f88cf2316674b70fe7e19abcea3fb7f61d59f22fd412c6914cddb404ba1686",
+            "after": "1840823c33673ea49d79912b983d82992956cafc92882c6a3c5d46b7896ab612"
+          }
+        }
+      }
+    ],
+    "matrix_unchanged_sha256": "0e6ccb1d048d5ea9c2ceae8cbba54a1ce7b1a026c71eaf4b3a13e7d0aa18bfe6",
+    "only_changed_helper_definition": [
+      "activate_replacement_resource"
+    ],
+    "other_helper_definitions_and_nonimport_module_statements_equal": true,
+    "only_matrix_direct_caller": [
+      "test_role_revoked_resource_excluded_with_healthy_replacement"
+    ],
+    "affected_collected_ids": [
+      "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[local]",
+      "tests/auth/test_staff_role_business_matrix.py::test_role_revoked_resource_excluded_with_healthy_replacement[server]"
+    ],
+    "helper_before_sha256": "08cbc1d258c6ca27c57da89ef9dd6df25a03564a0230998b235e58f771484d05",
+    "helper_current_sha256": "3c9e596e0201875a539925eaf852d90cb03f4b12428483e992e02285884b4d82",
+    "runtime_API_foundation_migration_configuration_bytes_identical_in_saved_maps": true,
+    "no_claim_about_unexecuted_or_other_component_tests": true
+  },
+  "protected10files": {
+    "apps/api/migrations/versions/0040_staff_role_business.py": {
+      "sha256": "3b9c897dc76f5200dcd4a8187e668d15ef9ef4a972f36dc607851f64e37b9d2c",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    },
+    "apps/api/migrations/versions/0040_staff_role_business.sql": {
+      "sha256": "c5804b430ee13ba92ce929bbcce2fc54244a4ae82d22875ec52ee2df0a9d3daf",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    },
+    "apps/api/migrations/versions/0040_staff_role_business_down.sql": {
+      "sha256": "ed294fdb4ffabd7b508616d7328c7f9c4cdb30de2e2099c897c32008831be0b6",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    },
+    "tests/auth/role_business_fixture.py": {
+      "sha256": "2af881d8722c0f105bb1949afb08ec0606896eb0a05d4d5312bd567b5da82c21",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    },
+    "tests/auth/test_staff_role_business.py": {
+      "sha256": "d5071a4d607de8f6fa8f32bc9e53fb15d61b1c68ff838cd30e148fa754e76c9f",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    },
+    "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business.py": {
+      "sha256": "3b9c897dc76f5200dcd4a8187e668d15ef9ef4a972f36dc607851f64e37b9d2c",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    },
+    "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business.sql": {
+      "sha256": "b147bc4342c1a619079fa8edd50977a7ae37e28c769b73a45095f0d08ef3e10f",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    },
+    "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business_down.sql": {
+      "sha256": "ed294fdb4ffabd7b508616d7328c7f9c4cdb30de2e2099c897c32008831be0b6",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    },
+    "tests/auth/fixtures/role_access/failed0040_attempt01/BUSINESS0040_SMOKE_FREEZE_01.json": {
+      "sha256": "712c2731407dd4f97c780325e49b298be69050b11c1612d3eb6b99a1533774d4",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    },
+    "tests/auth/fixtures/role_access/failed0040_attempt01/SHA256SUMS.json": {
+      "sha256": "73d165e269b30fae6d7eb5e7f2a8069e99f1ab36a694d4ae119dce77614c7896",
+      "all_three_run_maps_equal": true,
+      "current_readback_equal": true
+    }
+  },
+  "protected_pin_context": "Pins only; no migration, helper or archived private fixture bytes copied. Current protected10 readback matches during document publication; full-repo current-source preservation is not claimed.",
+  "recorded_run_preservation": {
+    "before_after_equal": true,
+    "source_digest": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+    "raw_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "staged_entries_sha256": "8572c0f91e393a5aae1280f64e58cc697926e47dd3fb384f60cd33a0553eee9d",
+    "baseline": {
+      "files": 657,
+      "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+      "original07_bytes_restored": false,
+      "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+      "unchanged": true
+    },
+    "index_incident_cause": "UNASSIGNED",
+    "attempt08_refusal_retained": true
+  },
+  "source_ids": {
+    "reconciliation": "source-01",
+    "freeze03": "source-02",
+    "before": "source-26",
+    "after": "source-27",
+    "main_index_incident02": "source-28"
+  },
+  "later_main_build_edits": "Not part of these dated SQL/API/helper results. No new full-repo source claim added by this packet.",
+  "original07_loss_disclosure_preserved": true
+}

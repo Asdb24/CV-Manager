@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, Checkbox, Field, Input, StateNotice, Textarea } from "@cv/ui";
 import {
-  Button,
-  Checkbox,
-  Field,
-  Input,
-  Select,
-  StateNotice,
-  Textarea,
-} from "@cv/ui";
+  readStaffAccess,
+  staffAuthorityKey,
+  staffAccessMatches,
+  type StaffAccess,
+} from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "../companies/access";
 import {
@@ -49,11 +47,16 @@ export function CandidateWorkspace({
   onSelect: (id: string | null) => void;
   blocked: boolean;
 }) {
-  const [purpose, setPurpose] = useState(
-    () => candidateCommands.purpose(session) ?? "",
-  );
-  const [purposes, setPurposes] = useState<CandidateMetadata["purposes"]>([]);
-  const [purposeAfter, setPurposeAfter] = useState<string | null>(null);
+  const [roleAccess, setRoleAccess] = useState<StaffAccess | null>(null);
+  const [accessLoading, setAccessLoading] = useState(true);
+  const authority = staffAuthorityKey(session);
+  const canRead =
+    !blocked &&
+    !!roleAccess &&
+    staffAccessMatches(session, roleAccess) &&
+    roleAccess.permissions.includes("candidate.read");
+  const canWrite =
+    canRead && roleAccess.permissions.includes("candidate.write");
   const [metadata, setMetadata] = useState<CandidateMetadata | null>(null);
   const [page, setPage] = useState<CandidatePage | null>(null);
   const [detail, setDetail] = useState<Candidate | null>(null);
@@ -78,7 +81,7 @@ export function CandidateWorkspace({
   const [formFailure, setFormFailure] = useState<CandidateFailure | null>(null);
   const [conflict, setConflict] = useState(false);
   const [command, setCommand] = useState<CandidateCommand | null>(() =>
-    purpose ? candidateCommands.current(session, purpose) : null,
+    candidateCommands.current(session),
   );
   const [pending, setPending] = useState(false);
   const [policiesPending, setPoliciesPending] = useState(false);
@@ -90,8 +93,8 @@ export function CandidateWorkspace({
   const foregroundRead = useRef<object | null>(null);
   const alive = useRef(true);
   const view = useRef(0);
-  const current = useRef({ purpose, selectedId, blocked });
-  current.current = { purpose, selectedId, blocked };
+  const current = useRef({ authority, selectedId, blocked, canWrite });
+  current.current = { authority, selectedId, blocked, canWrite };
   const watched = useRef<CandidateCommand | null>(null);
   const successTarget = useRef<string | null>(null);
 
@@ -122,7 +125,7 @@ export function CandidateWorkspace({
 
   const load = useCallback(async () => {
     clearVisible();
-    if (!purpose || blocked) return;
+    if (!canRead) return;
     const operation = {};
     foregroundRead.current = operation;
     setLoading(true);
@@ -130,17 +133,15 @@ export function CandidateWorkspace({
     try {
       const result = await reads.run(session, async (signal) => {
         const [meta, list, person] = await Promise.all([
-          client.metadata(purpose, null, signal),
-          client.list(purpose, query.text, query.archived, query.after, signal),
-          selectedId
-            ? client.get(purpose, selectedId, signal)
-            : Promise.resolve(null),
+          client.metadata(null, signal),
+          client.list(query.text, query.archived, query.after, signal),
+          selectedId ? client.get(selectedId, signal) : Promise.resolve(null),
         ]);
         const [events, matches] =
           person?.consent_status === "active"
             ? await Promise.all([
-                client.history(purpose, person.id, null, signal),
-                client.duplicates(purpose, person.id, signal),
+                client.history(person.id, null, signal),
+                client.duplicates(person.id, signal),
               ])
             : [null, null];
         return { meta, list, person, events, matches };
@@ -161,7 +162,8 @@ export function CandidateWorkspace({
     }
   }, [
     clearVisible,
-    purpose,
+    canRead,
+    authority,
     blocked,
     reads,
     session,
@@ -170,37 +172,45 @@ export function CandidateWorkspace({
     selectedId,
   ]);
 
-  const loadPurposes = useCallback(
-    async (after: string | null = null) => {
-      if (blocked) return;
-      try {
-        const result = await metadataReads.run(session, (signal) =>
-          client.metadata(null, after, signal),
-        );
-        if (!result || !alive.current) return;
-        setPurposes((old) =>
-          after
-            ? [
-                ...old.filter(
-                  (item) =>
-                    !result.purposes.some((next) => next.id === item.id),
-                ),
-                ...result.purposes,
-              ]
-            : result.purposes,
-        );
-        setPurposeAfter(result.next_after);
-        if (!purpose) setMetadata(result);
-      } catch (error) {
-        if (alive.current) setFailure(candidateFailure(error).record);
+  const loadAccess = useCallback(async () => {
+    if (blocked) {
+      setRoleAccess(null);
+      setAccessLoading(false);
+      return;
+    }
+    setAccessLoading(true);
+    try {
+      const result = await metadataReads.run(session, (signal) =>
+        readStaffAccess(session, signal),
+      );
+      if (!result || !alive.current) return;
+      setRoleAccess(result);
+      if (!result.permissions.includes("candidate.read")) {
+        clearVisible();
+        setMetadata(null);
       }
-    },
-    [blocked, metadataReads, session, client, purpose],
-  );
-
+      if (!result.permissions.includes("candidate.write")) {
+        candidateCommands.purge(session);
+        setCommand(null);
+        setEditor(null);
+        setDraft(candidateDraft(null));
+      }
+    } catch (error) {
+      if (alive.current) {
+        setRoleAccess(null);
+        clearVisible();
+        setMetadata(null);
+        setEditor(null);
+        setDraft(candidateDraft(null));
+        setFailure(candidateFailure(error).record);
+      }
+    } finally {
+      if (alive.current) setAccessLoading(false);
+    }
+  }, [blocked, metadataReads, session, clearVisible]);
   useEffect(() => {
-    void loadPurposes();
-  }, [loadPurposes]);
+    void loadAccess();
+  }, [loadAccess]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -214,14 +224,12 @@ export function CandidateWorkspace({
     setConflict(false);
     setPending(false);
     watched.current = null;
-    const remembered = purpose
-      ? candidateCommands.activate(session, purpose)
-      : null;
+    const remembered = candidateCommands.activate(session);
     setCommand(remembered);
-  }, [purpose, selectedId, session]);
+  }, [authority, selectedId, session]);
 
   useEffect(() => {
-    if (!purpose || blocked) {
+    if (!canRead) {
       clearVisible();
       if (blocked) {
         setEditor(null);
@@ -239,25 +247,58 @@ export function CandidateWorkspace({
       // foreground load cancels this lane before either result can publish.
       if (cancelled || refreshing || foregroundRead.current) return;
       refreshing = true;
+      // Suggestions name other people. Hide the prior authorization projection
+      // immediately, even if this refresh fails or the selected record is unchanged.
+      setDuplicates(null);
       try {
         const result = await authorityReads.run(session, async (signal) => {
+          const verified = await readStaffAccess(session, signal);
+          if (!verified.permissions.includes("candidate.read"))
+            return {
+              verified,
+              list: null,
+              record: null,
+              matches: null,
+              matchesFailure: null,
+            };
           const [list, record] = await Promise.all([
-            client.list(
-              purpose,
-              query.text,
-              query.archived,
-              query.after,
-              signal,
-            ),
-            selectedId
-              ? client.get(purpose, selectedId, signal)
-              : Promise.resolve(null),
+            client.list(query.text, query.archived, query.after, signal),
+            selectedId ? client.get(selectedId, signal) : Promise.resolve(null),
           ]);
-          return { list, record };
+          let matches: CandidateDuplicates | null = null;
+          let matchesFailure: CandidateFailure | null = null;
+          if (record?.consent_status === "active") {
+            try {
+              matches = await client.duplicates(record.id, signal);
+            } catch (error) {
+              const failure = candidateFailure(error);
+              if (failure.status === 401 || failure.status === 403) throw error;
+              // A suggestion-only transport failure must not discard a draft.
+              // The independently authorized list/detail can still be published.
+              matchesFailure = failure.record;
+            }
+          }
+          return { verified, list, record, matches, matchesFailure };
         });
         if (!result || isCancelled() || !alive.current) return;
+        setRoleAccess(result.verified);
+        if (!result.list) {
+          clearVisible();
+          setMetadata(null);
+          setEditor(null);
+          setDraft(candidateDraft(null));
+          return;
+        }
+        if (!result.verified.permissions.includes("candidate.write")) {
+          candidateCommands.purge(session);
+          setCommand(null);
+          setEditor(null);
+          setDraft(candidateDraft(null));
+        }
         setPage(result.list);
         setDetail(result.record);
+        setDuplicates(result.matches);
+        if (result.matchesFailure) setFailure(result.matchesFailure);
         if (result.record) {
           if (result.record.consent_status !== "active") {
             reads.clear();
@@ -271,6 +312,8 @@ export function CandidateWorkspace({
       } catch (error) {
         if (isCancelled() || !alive.current) return;
         clearVisible();
+        setRoleAccess(null);
+        setMetadata(null);
         setEditor(null);
         setDraft(candidateDraft(null));
         setFailure(candidateFailure(error).record);
@@ -292,7 +335,8 @@ export function CandidateWorkspace({
       authorityReads.clear();
     };
   }, [
-    purpose,
+    canRead,
+    authority,
     blocked,
     selectedId,
     query,
@@ -348,12 +392,14 @@ export function CandidateWorkspace({
     if (
       watched.current === operation ||
       !session.isCurrent(operation.ticket) ||
-      blocked
+      !canWrite ||
+      operation.authority !== authority
     )
       return;
     watched.current = operation;
     const expectedView = view.current;
-    const expectedPurpose = purpose;
+    const expectedAuthority = authority;
+    const expectedTarget = operation.target;
     setPending(true);
     setFormFailure(null);
     if (!operation.active && operation.completion === null) {
@@ -369,12 +415,12 @@ export function CandidateWorkspace({
     }
     const result = await operation.completion;
     if (!result) return;
-    const owns =
-      candidateCommands.current(session, expectedPurpose) === operation;
+    const owns = candidateCommands.current(session) === operation;
     if (
       !alive.current ||
       view.current !== expectedView ||
-      current.current.purpose !== expectedPurpose ||
+      current.current.authority !== expectedAuthority ||
+      !current.current.canWrite ||
       current.current.blocked ||
       !session.isCurrent(operation.ticket) ||
       !owns
@@ -383,7 +429,7 @@ export function CandidateWorkspace({
     if (watched.current === operation) watched.current = null;
     setPending(false);
     if (result.ok) {
-      candidateCommands.complete(session, expectedPurpose, operation);
+      candidateCommands.complete(session, expectedTarget, operation);
       setCommand(null);
       setEditor(null);
       setDraft(candidateDraft(null));
@@ -419,7 +465,7 @@ export function CandidateWorkspace({
       operation.completion = null;
       setCommand(operation);
     } else {
-      candidateCommands.complete(session, expectedPurpose, operation);
+      candidateCommands.complete(session, expectedTarget, operation);
       setCommand(null);
       if (error.record.action === "reload_current_revision") setConflict(true);
       else if (error.status === 401 || error.status === 403) {
@@ -430,20 +476,6 @@ export function CandidateWorkspace({
     }
   }
 
-  function choosePurpose(next: string) {
-    view.current += 1;
-    current.current = { purpose: next, selectedId: null, blocked };
-    candidateCommands.activate(session, next);
-    clearVisible();
-    setMetadata(null);
-    setSearch("");
-    setQuery({ text: "", archived: false, after: null });
-    setEditor(null);
-    setDraft(candidateDraft(null));
-    setCommand(null);
-    setPurpose(next);
-    onSelect(null);
-  }
   function select(id: string | null) {
     view.current += 1;
     current.current.selectedId = id;
@@ -454,8 +486,8 @@ export function CandidateWorkspace({
     onSelect(id);
   }
   function open(kind: CandidateCommand["kind"]) {
-    if (!metadata || blocked || !purpose) return;
-    const previous = candidateCommands.current(session, purpose);
+    if (!metadata || blocked || !canWrite) return;
+    const previous = candidateCommands.current(session);
     if (previous) {
       setCommand(previous);
       return;
@@ -471,24 +503,27 @@ export function CandidateWorkspace({
   function submit() {
     if (
       !editor ||
-      !purpose ||
-      blocked ||
+      !authority ||
+      !canWrite ||
       !metadata ||
       pending ||
       conflict ||
-      candidateCommands.current(session, purpose)
+      candidateCommands.current(session)
     )
       return;
+    const key = crypto.randomUUID();
     const common = {
       ticket: session.ticket(),
-      key: crypto.randomUUID(),
+      key,
+      authority,
+      target: editor.base?.id ?? key,
       draft: structuredClone(draft),
       active: false,
       completion: null,
     };
     let operation: CandidateCommand;
     if (editor.kind === "create" || editor.kind === "edit") {
-      const body = candidateBody(draft, purpose);
+      const body = candidateBody(draft);
       if (!body) {
         setFormFailure({
           code: "CANDIDATE_CONFIRMATION_REQUIRED",
@@ -520,29 +555,28 @@ export function CandidateWorkspace({
         kind: editor.kind,
         id: editor.base.id,
         body: {
-          purpose_id: purpose,
           expected_revision: editor.base.revision,
           reason,
         },
       };
     }
-    if (!candidateCommands.begin(session, purpose, operation)) return;
+    if (!candidateCommands.begin(session, operation.target, operation)) return;
     setCommand(operation);
     void observe(operation);
   }
 
   function resume() {
-    const operation = candidateCommands.current(session, purpose);
+    const operation = candidateCommands.current(session);
     if (!operation) return;
     setCommand(operation);
     void observe(operation);
   }
 
   async function moreHistory() {
-    if (!detail || !purpose || !history?.next_after_revision || blocked) return;
+    if (!detail || !canRead || !history?.next_after_revision) return;
     try {
       const result = await historyReads.run(session, (signal) =>
-        client.history(purpose, detail.id, history.next_after_revision, signal),
+        client.history(detail.id, history.next_after_revision, signal),
       );
       if (result && alive.current)
         setHistory({ ...result, items: [...history.items, ...result.items] });
@@ -552,11 +586,11 @@ export function CandidateWorkspace({
   }
 
   async function morePolicies() {
-    if (!purpose || !metadata?.next_after || blocked || policiesPending) return;
+    if (!canRead || !metadata?.next_after || policiesPending) return;
     setPoliciesPending(true);
     try {
       const result = await policyReads.run(session, (signal) =>
-        client.metadata(purpose, metadata.next_after, signal),
+        client.metadata(metadata.next_after, signal),
       );
       if (!result || !alive.current) return;
       setMetadata((previous) =>
@@ -576,62 +610,38 @@ export function CandidateWorkspace({
     } catch (error) {
       if (alive.current) setFormFailure(candidateFailure(error).record);
     } finally {
-      if (alive.current && current.current.purpose === purpose)
+      if (alive.current && current.current.authority === authority)
         setPoliciesPending(false);
     }
   }
 
-  const busy = pending || !!command || blocked;
+  const busy = pending || !!command || blocked || !canWrite;
   return (
     <section className="candidate-workspace" aria-label="Không gian ứng viên">
       <div className="candidate-heading">
         <div>
-          <h1>Ứng viên</h1>
-          <p>
-            Quản lý hồ sơ cá nhân, nguồn và đồng ý theo mục đích tuyển dụng.
-          </p>
+          <h1>{selectedId ? "Hồ sơ ứng viên" : "Ứng viên"}</h1>
+          <p>Quản lý hồ sơ cá nhân, nguồn và sự đồng ý đã ghi nhận.</p>
         </div>
+        {selectedId && (
+          <Button
+            disabled={pending || !!command || blocked}
+            onClick={() => {
+              select(null);
+            }}
+          >
+            Danh sách ứng viên
+          </Button>
+        )}
         <Button
           appearance="primary"
-          disabled={!purpose || !metadata || busy}
+          disabled={!canWrite || !metadata || busy}
           onClick={() => {
             open("create");
           }}
         >
           Thêm ứng viên
         </Button>
-      </div>
-      <div className="candidate-scope">
-        <Field className="cv-field" label="Mục đích được cấp">
-          <Select
-            aria-label="Mục đích được cấp"
-            value={purpose}
-            disabled={blocked}
-            onChange={(_, data) => {
-              choosePurpose(data.value);
-            }}
-          >
-            <option value="">Chọn mục đích tuyển dụng</option>
-            {purpose && !purposes.some((item) => item.id === purpose) && (
-              <option value={purpose}>Mục đích đang chọn</option>
-            )}
-            {purposes.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.version} · {item.expires_at}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {purposeAfter && (
-          <Button
-            onClick={() => {
-              void loadPurposes(purposeAfter);
-            }}
-            disabled={blocked}
-          >
-            Mục đích tiếp
-          </Button>
-        )}
       </div>
       {blocked && (
         <StateNotice kind="denied" title="Chưa xác nhận được quyền hiện tại">
@@ -642,7 +652,7 @@ export function CandidateWorkspace({
         <StateNotice kind="error" title={failure.message}>
           <Button
             onClick={() => {
-              void loadPurposes();
+              void loadAccess();
               void load();
             }}
           >
@@ -662,9 +672,10 @@ export function CandidateWorkspace({
         >
           <p>
             Dịch vụ có thể đã lưu. Khóa và nội dung cũ được giữ trong bộ nhớ của
-            đúng phiên và mục đích. Thử lại để xác nhận, tránh tạo hồ sơ trùng.
+            đúng phiên, cơ quan và hồ sơ. Thử lại để xác nhận, tránh tạo hồ sơ
+            trùng.
           </p>
-          <Button disabled={pending || blocked} onClick={resume}>
+          <Button disabled={pending || blocked || !canWrite} onClick={resume}>
             {command.active ? "Chờ kết quả thao tác" : "Thử lại thao tác"}
           </Button>
         </StateNotice>
@@ -675,14 +686,43 @@ export function CandidateWorkspace({
           title={formFailure.message}
         />
       )}
-      {!purpose && !blocked && (
-        <StateNotice kind="info" title="Chọn mục đích trước khi xem hồ sơ">
-          Chỉ các mục đích được cấp và chính sách còn hiệu lực mới cho phép sử
-          dụng dữ liệu.
+      {!canRead && !blocked && (
+        <StateNotice
+          kind={accessLoading ? "loading" : "denied"}
+          title={
+            accessLoading
+              ? "Đang xác nhận quyền xem hồ sơ…"
+              : "Chưa có quyền xem hồ sơ ứng viên"
+          }
+        >
+          <Button
+            disabled={accessLoading}
+            onClick={() => {
+              void loadAccess();
+            }}
+          >
+            Kiểm tra lại quyền
+          </Button>
         </StateNotice>
       )}
-      {purpose && !blocked && (
+      {canRead && (
         <>
+          {detail && (
+            <CandidateDetail
+              record={detail}
+              history={history}
+              duplicates={duplicates}
+              disabled={busy}
+              onEdit={() => {
+                open("edit");
+              }}
+              onAction={open}
+              onSelect={select}
+              onHistoryMore={() => {
+                void moreHistory();
+              }}
+            />
+          )}
           <form
             className="candidate-search"
             onSubmit={(event) => {
@@ -735,7 +775,7 @@ export function CandidateWorkspace({
               >
                 <table className="candidate-table">
                   <caption className="cv-table-caption">
-                    Ứng viên trong mục đích đang chọn
+                    Ứng viên trong phạm vi quyền hiện tại
                   </caption>
                   <thead>
                     <tr>
@@ -808,25 +848,9 @@ export function CandidateWorkspace({
               </div>
             </>
           )}
-          {detail && (
-            <CandidateDetail
-              record={detail}
-              history={history}
-              duplicates={duplicates}
-              disabled={busy}
-              onEdit={() => {
-                open("edit");
-              }}
-              onAction={open}
-              onSelect={select}
-              onHistoryMore={() => {
-                void moreHistory();
-              }}
-            />
-          )}
         </>
       )}
-      {editor && metadata && !blocked && (
+      {editor && metadata && !blocked && canWrite && (
         <CandidateDialog
           title={
             editor.kind === "create"
@@ -881,7 +905,7 @@ export function CandidateWorkspace({
             >
               <p>
                 {editor.kind === "withdraw"
-                  ? "Rút lại đồng ý sẽ hạn chế dữ liệu và ngăn sử dụng tiếp trong mục đích này. Khôi phục vận hành không đảo ngược việc rút lại đồng ý."
+                  ? "Rút lại đồng ý sẽ hạn chế dữ liệu và ngăn tiếp tục sử dụng hồ sơ cho tuyển dụng. Khôi phục vận hành không đảo ngược việc rút lại đồng ý."
                   : editor.kind === "archive"
                     ? "Gỡ khỏi danh sách vận hành vẫn giữ lịch sử. Thao tác này không xóa dữ liệu riêng tư."
                     : "Chỉ khôi phục khi đồng ý, chính sách và quyền hiện tại cho phép. Không khôi phục dữ liệu đã bị xóa."}

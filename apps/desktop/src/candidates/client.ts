@@ -41,29 +41,22 @@ export function candidateFailure(error: unknown): CandidateRequestError {
 /** Main supplies the actual generated staff-client implementation. */
 export interface CandidateClient {
   metadata(
-    purpose: string | null,
     after: string | null,
     signal: AbortSignal,
   ): Promise<CandidateMetadata>;
   list(
-    purpose: string,
     query: string,
     archived: boolean,
     after: string | null,
     signal: AbortSignal,
   ): Promise<CandidatePage>;
-  get(purpose: string, id: string, signal: AbortSignal): Promise<Candidate>;
+  get(id: string, signal: AbortSignal): Promise<Candidate>;
   history(
-    purpose: string,
     id: string,
     after: number | null,
     signal: AbortSignal,
   ): Promise<CandidateHistory>;
-  duplicates(
-    purpose: string,
-    id: string,
-    signal: AbortSignal,
-  ): Promise<CandidateDuplicates>;
+  duplicates(id: string, signal: AbortSignal): Promise<CandidateDuplicates>;
   create(
     body: CandidateCreate,
     key: string,

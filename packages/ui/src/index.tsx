@@ -33,7 +33,10 @@ export function usePresentation() {
   return context;
 }
 
-export function UIProvider({ children }: PropsWithChildren) {
+export function UIProvider({
+  children,
+  appearance = "default",
+}: PropsWithChildren<{ appearance?: "default" | "reference" }>) {
   const [preference, setPreference] = useState(initialPresentation);
   const [systemDark, setSystemDark] = useState(false);
   useEffect(() => {
@@ -48,7 +51,8 @@ export function UIProvider({ children }: PropsWithChildren) {
     };
   }, []);
   const dark =
-    preference.theme === "system" ? systemDark : preference.theme === "dark";
+    appearance !== "reference" &&
+    (preference.theme === "system" ? systemDark : preference.theme === "dark");
   const theme = dark
     ? webDarkTheme
     : { ...webLightTheme, colorNeutralBackground1: "#fcfcfd" };
@@ -64,9 +68,26 @@ export function UIProvider({ children }: PropsWithChildren) {
       <FluentProvider
         theme={{
           ...theme,
-          fontFamilyBase: '"CV System", "Segoe UI", Arial, sans-serif',
+          fontFamilyBase:
+            appearance === "reference"
+              ? '"Inter", sans-serif'
+              : '"CV System", "Segoe UI", Arial, sans-serif',
+          ...(appearance === "reference"
+            ? {
+                colorNeutralBackground1: "rgb(253, 253, 255)",
+                colorBrandBackground: "#003eb8",
+                colorBrandBackgroundHover: "#0032a0",
+                colorCompoundBrandStroke: "#003eb8",
+                colorCompoundBrandForeground1: "#003eb8",
+                borderRadiusMedium: "12px",
+              }
+            : {}),
         }}
-        className="cv-theme"
+        className={
+          appearance === "reference"
+            ? "cv-theme cv-reference-theme"
+            : "cv-theme"
+        }
         data-theme={dark ? "dark" : "light"}
         data-density={preference.density}
       >

@@ -31,53 +31,57 @@ function session() {
   return { value, identity };
 }
 
-test("uncertain command retains exact body/key on remount, one command per purpose", () => {
+test("uncertain command retains exact body/key on remount, one command per session authority", () => {
   const { value } = session();
   const vault = new CandidateCommandVault();
   const command = {
     key: "synthetic-key",
     body: { contact: "SYNTHETIC", consent: true },
   };
-  assert.equal(vault.begin(value, "purpose-a", command), true);
-  assert.equal(vault.activate(value, "purpose-a"), command);
-  assert.equal(vault.begin(value, "purpose-a", { key: "second-key" }), false);
-  assert.equal(vault.current(value, "purpose-a"), command);
-  assert.equal(vault.complete(value, "purpose-a", command), true);
-  assert.equal(vault.current(value, "purpose-a"), null);
+  assert.equal(vault.begin(value, "record-a", command), true);
+  assert.equal(vault.activate(value), command);
+  assert.equal(vault.target(value), "record-a");
+  assert.equal(vault.begin(value, "record-b", { key: "second-key" }), false);
+  assert.equal(vault.current(value), command);
+  assert.equal(vault.complete(value, "record-b", command), false);
+  assert.equal(vault.complete(value, "record-a", command), true);
+  assert.equal(vault.current(value), null);
 });
 
-test("purpose switch purges prior personal command and late completion preserves newer command", () => {
+test("record navigation retains unresolved command; explicit purge and late completion preserve newer target", () => {
   const { value } = session();
   const vault = new CandidateCommandVault();
   const old = { key: "old" };
   const next = { key: "next" };
-  assert.equal(vault.begin(value, "purpose-a", old), true);
-  assert.equal(vault.activate(value, "purpose-b"), null);
-  assert.equal(vault.current(value, "purpose-a"), null);
-  assert.equal(vault.begin(value, "purpose-b", next), true);
-  assert.equal(vault.complete(value, "purpose-a", old), false);
-  assert.equal(vault.current(value, "purpose-b"), next);
-  assert.equal(vault.activate(value, "purpose-a"), null);
+  assert.equal(vault.begin(value, "record-a", old), true);
+  assert.equal(vault.activate(value), old);
+  assert.equal(vault.target(value), "record-a");
+  vault.purge(value);
+  assert.equal(vault.current(value), null);
+  assert.equal(vault.begin(value, "record-b", next), true);
+  assert.equal(vault.complete(value, "record-a", old), false);
+  assert.equal(vault.current(value), next);
+  assert.equal(vault.target(value), "record-b");
 });
 
 test("logout, reauthentication and identity/session replacement cannot reuse private commands", () => {
   const { value, identity } = session();
   const vault = new CandidateCommandVault();
   const old = { key: "old" };
-  vault.begin(value, "purpose-a", old);
+  vault.begin(value, "record-a", old);
   value.clear();
-  assert.equal(vault.current(value, "purpose-a"), null);
+  assert.equal(vault.current(value), null);
   value.accept(value.ticket(), { token: "new-synthetic-token", identity });
-  assert.equal(vault.activate(value, "purpose-a"), null);
+  assert.equal(vault.activate(value), null);
   const next = { key: "next" };
-  vault.begin(value, "purpose-a", next);
-  assert.equal(vault.complete(value, "purpose-a", old), false);
-  assert.equal(vault.current(value, "purpose-a"), next);
+  vault.begin(value, "record-a", next);
+  assert.equal(vault.complete(value, "record-a", old), false);
+  assert.equal(vault.current(value), next);
   value.accept(value.ticket(), {
     token: "third",
     identity: { ...identity, session_id: "another-session" },
   });
-  assert.equal(vault.current(value, "purpose-a"), null);
+  assert.equal(vault.current(value), null);
 });
 
 test("read replacement ignores an old response and old cleanup cannot cancel the new read", async () => {
@@ -151,16 +155,32 @@ test("same-generation session identity replacement invalidates a pending read", 
   assert.equal(await pending, undefined);
 });
 
-test("realm instances keep different pending bodies even with equal purpose text", () => {
+test("realm instances keep different pending bodies even with equal record identifiers", () => {
   const { value } = session();
   const { value: other } = session();
   const vault = new CandidateCommandVault();
   const own = { key: "first-key", body: "private-first" };
   const separate = { key: "other-key", body: "private-other" };
-  assert.equal(vault.begin(value, "same-purpose-text", own), true);
-  assert.equal(vault.current(other, "same-purpose-text"), null);
-  assert.equal(vault.begin(other, "same-purpose-text", separate), true);
-  assert.equal(vault.complete(other, "same-purpose-text", own), false);
-  assert.equal(vault.current(other, "same-purpose-text"), separate);
-  assert.equal(vault.current(value, "same-purpose-text"), own);
+  assert.equal(vault.begin(value, "same-record-id", own), true);
+  assert.equal(vault.current(other), null);
+  assert.equal(vault.begin(other, "same-record-id", separate), true);
+  assert.equal(vault.complete(other, "same-record-id", own), false);
+  assert.equal(vault.current(other), separate);
+  assert.equal(vault.current(value), own);
 });
+
+for (const field of ["tenant_id", "user_id", "session_id", "role"]) {
+  test(`same-generation ${field} change purges a pending command and rejects its completion`, () => {
+    const { value, identity } = session();
+    const vault = new CandidateCommandVault();
+    const old = { key: "synthetic-old", body: { display_name: "SYNTHETIC" } };
+    assert.equal(vault.begin(value, "record-a", old), true);
+    value.accept(value.ticket(), {
+      token: "synthetic-new",
+      identity: { ...identity, [field]: field === "role" ? "admin" : "other" },
+    });
+    assert.equal(vault.current(value), null);
+    assert.equal(vault.target(value), null);
+    assert.equal(vault.complete(value, "record-a", old), false);
+  });
+}

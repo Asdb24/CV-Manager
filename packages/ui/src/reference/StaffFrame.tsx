@@ -1,0 +1,173 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { IconChevronRight } from "@tabler/icons-react";
+import { AnimatedNavigation } from "./AnimatedNavigation";
+import { Button } from "./components/ui/button";
+import {
+  BrandMark,
+  OverviewIcon,
+  CandidatesIcon,
+  PositionsIcon,
+  CompaniesIcon,
+  ReviewIcon,
+  CompareIcon,
+  ReportsIcon,
+  SettingsIcon,
+  LogoutIcon,
+} from "./BrandAssets";
+
+export const staffLinks = [
+  ["overview", "Tổng quan", OverviewIcon],
+  ["candidates", "Ứng viên", CandidatesIcon],
+  ["positions", "Vị trí tuyển dụng", PositionsIcon],
+  ["companies", "Công ty", CompaniesIcon],
+  ["review", "Đánh giá hồ sơ", ReviewIcon],
+  ["compare", "Đối chiếu", CompareIcon],
+  ["reports", "Báo cáo", ReportsIcon],
+] as const;
+export type StaffRoute =
+  (typeof staffLinks)[number][0] | "profile" | "settings" | "login";
+export const staffLabels: Record<StaffRoute, string> = {
+  overview: "Tổng quan",
+  candidates: "Ứng viên",
+  positions: "Vị trí tuyển dụng",
+  companies: "Công ty",
+  review: "Đánh giá hồ sơ",
+  compare: "Đối chiếu",
+  reports: "Báo cáo",
+  profile: "Hồ sơ ứng viên",
+  settings: "Cài đặt",
+  login: "Đăng nhập",
+};
+
+/** Presentation only: identity and commands are provided by the authenticated host. */
+export function StaffFrame({
+  route,
+  navigate,
+  account,
+  role,
+  connection,
+  notice,
+  logout,
+  children,
+}: {
+  route: StaffRoute;
+  navigate: (route: StaffRoute) => void;
+  account: string | null;
+  role: string;
+  connection: string;
+  notice: string;
+  logout: () => void;
+  children: ReactNode;
+}) {
+  const initials =
+    account
+      ?.trim()
+      .split(/\s+/u)
+      .map((part) => part.slice(0, 1))
+      .slice(0, 2)
+      .join("")
+      .toLocaleUpperCase("vi") ?? "";
+  return (
+    <div className="new-workspace live-workspace">
+      <a className="skip-link" href="#workspace-main">
+        Đến nội dung chính
+      </a>
+      <div className="demo-strip">
+        <span>{notice}</span>
+        <span>AI chưa được xác minh</span>
+      </div>
+      <header className="global-header">
+        <button
+          className="new-brand"
+          onClick={() => {
+            navigate("overview");
+          }}
+        >
+          <span className="logo-mark">
+            <BrandMark size={38} />
+          </span>
+          <span>
+            Hồ sơ<span className="brand-caption">Quản lý tuyển dụng</span>
+          </span>
+        </button>
+        <span className="desktop-product-label">
+          Phần mềm quản lý tuyển dụng
+        </span>
+        {account ? (
+          <button
+            className="account-button"
+            onClick={() => {
+              navigate("settings");
+            }}
+          >
+            <span className="initial-circle">{initials}</span>
+            <span>
+              {account}
+              <small>{role}</small>
+            </span>
+          </button>
+        ) : (
+          <span className="signin-label">Đăng nhập để tiếp tục</span>
+        )}
+      </header>
+      {route === "login" ? (
+        children
+      ) : (
+        <div className="workspace-layout">
+          <aside className="workspace-nav">
+            <span className="nav-section-label">Hồ sơ tuyển dụng</span>
+            <AnimatedNavigation route={route}>
+              {staffLinks.map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  aria-current={
+                    route === id || (route === "profile" && id === "candidates")
+                      ? "page"
+                      : undefined
+                  }
+                  onClick={() => {
+                    navigate(id);
+                  }}
+                >
+                  <Icon size={20} />
+                  {label}
+                </button>
+              ))}
+            </AnimatedNavigation>
+            <div className="nav-meta">
+              <p>
+                <span className="connection-dot" />
+                {connection}
+              </p>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  navigate("settings");
+                }}
+              >
+                <SettingsIcon size={20} />
+                Cài đặt
+              </Button>
+              <Button variant="ghost" onClick={logout}>
+                <LogoutIcon size={20} />
+                Đăng xuất
+              </Button>
+            </div>
+          </aside>
+          <main id="workspace-main" className="workspace-main">
+            <div className="context-line">
+              <span>
+                Không gian làm việc <IconChevronRight size={14} />
+                {staffLabels[route]}
+              </span>
+              <span>{role}</span>
+            </div>
+            {children}
+          </main>
+        </div>
+      )}
+    </div>
+  );
+}

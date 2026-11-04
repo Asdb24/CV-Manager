@@ -1,0 +1,198 @@
+{
+  "checks": [
+    {
+      "name": "navigation duration, intermediate movement, final geometry",
+      "pass": true,
+      "evidence": {
+        "start": 181.984375,
+        "middle": 277.2539367675781,
+        "end": 461.984375,
+        "duration": "0.15s",
+        "dx": 0,
+        "dy": 0,
+        "dw": 0,
+        "dh": 0
+      }
+    },
+    {
+      "name": "navigation hover +2px, button hover -1px and press .96",
+      "pass": true,
+      "evidence": {
+        "hover": {
+          "translate": "2px",
+          "icon": "2px"
+        },
+        "up": "0px -1px",
+        "scale": "0.96"
+      }
+    },
+    {
+      "name": "reduced motion keeps selected marker and removes transition",
+      "pass": true,
+      "evidence": {
+        "duration": "0s",
+        "animations": 0,
+        "dx": 0,
+        "dy": 0
+      }
+    },
+    {
+      "name": "text-spacing desktop/login 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing desktop/overview 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing desktop/candidates 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing desktop/profile 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing desktop/review 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing desktop/positions 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing desktop/companies 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing desktop/compare 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing desktop/reports 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing desktop/settings 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing website/jobs 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing website/apply 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing website/receipt 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "text-spacing website/tracking 320px",
+      "pass": true,
+      "evidence": {
+        "width": 320,
+        "scroll": 320
+      }
+    },
+    {
+      "name": "320px wrapped navigation marker follows selection",
+      "pass": true,
+      "evidence": {
+        "dx": 0.015625,
+        "dy": 0,
+        "width": 0.453125,
+        "height": 0,
+        "expected": {
+          "width": 104,
+          "height": 44,
+          "x": 165,
+          "y": 96
+        },
+        "actual": {
+          "width": 104,
+          "height": 44,
+          "transform": "translate(165px, 96px)"
+        }
+      }
+    },
+    {
+      "name": "comparison keyboard horizontal scroll in own region",
+      "pass": true,
+      "evidence": {
+        "scrollLeft": 40
+      }
+    },
+    {
+      "name": "forced-colors controls and decorative dither",
+      "pass": true,
+      "evidence": {
+        "ditherDisplay": "none"
+      }
+    },
+    {
+      "name": "actual supplied video metadata and frame",
+      "pass": true,
+      "evidence": {
+        "duration": 5.2,
+        "width": 1440,
+        "height": 900
+      }
+    }
+  ],
+  "errors": [],
+  "pass": true
+}

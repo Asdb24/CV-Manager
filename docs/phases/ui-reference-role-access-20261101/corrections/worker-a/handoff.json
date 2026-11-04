@@ -1,0 +1,23 @@
+{
+  "time_utc": "2026-11-03T12:00:48.975326+00:00",
+  "owned_product_test_paths": {
+    "apps/desktop/src/candidates/workspace.tsx": "5e08041b9c346a794b6a054c136037e457c6a562b6abbcd286bf50f44da22a5d",
+    "tests/ui/candidate-duplicate-refresh.fixture.tsx": "1e6a6a6f8eec160ee6fb7e2c61c98812f3ada0526dd6668fdd84da9629a4b680",
+    "tests/ui/candidate-duplicate-refresh.spec.ts": "5407813281f40b1440b402edc61c65960c422ba13baa754ad7835ed895cf4753"
+  },
+  "backup_sha256": "304f0a0ae568750a9c3d1de7807ba78ebb899f2972569dc2779c3fc14bb7745f",
+  "runner_child_pid": 22408,
+  "runner_status": 0,
+  "runner_and_immediate_children_absent_at_readback": true,
+  "browser_lifecycle": "Playwright completed all tests and closed owned browser/context; no runner/immediate child found. No claim about unrelated Chrome processes.",
+  "database_services_or_listeners_started": false,
+  "cleanup_action_needed": false,
+  "original280_manifest_sha256": "a04b37c832b7da1fed89023b7681262d553eb0792d14ae878ec8edeabca30e76",
+  "all_original280_manifest_entries_preserved": true,
+  "source_state": "FROZEN; only private/new correction documentation writes after final run",
+  "limits": [
+    "Synthetic transport proves React refresh state, not integrated API/DB/native verification.",
+    "No280 rerun; prior packet immutable; main owns source applicability/global checks/review.",
+    "No accounts/backend/config/migration/policy/canonical changes; no reviewer/gate claim."
+  ]
+}

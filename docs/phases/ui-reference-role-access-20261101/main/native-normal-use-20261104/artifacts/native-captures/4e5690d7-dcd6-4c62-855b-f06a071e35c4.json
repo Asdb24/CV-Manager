@@ -1,0 +1,27 @@
+{
+  "action": "New approved Vành mở titlebar icon on maximized native login; no credentials shown",
+  "at": "2026-11-04T02:10:10.247Z",
+  "image_file": "4e5690d7-dcd6-4c62-855b-f06a071e35c4.jpg",
+  "image_sha256": "f4514f2bb34fcb1a693fc7517ed3715c6de945750a5bdf3dbddb2a79805704ea",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134382317546398819",
+        "pid": 24712,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 24060,
+      "pid": 24712
+    }
+  ],
+  "screenshot_id": "screenshot-1",
+  "window": {
+    "app": "process:<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+    "id": 919352,
+    "title": "Quản lý hồ sơ tuyển dụng"
+  }
+}

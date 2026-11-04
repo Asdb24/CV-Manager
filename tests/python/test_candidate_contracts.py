@@ -14,7 +14,6 @@ from pydantic import ValidationError
 
 def valid() -> dict[str, Any]:
     return {
-        "purpose_id": str(uuid4()),
         "display_name": "  Hồ sơ MẪU  ",
         "email": "SYNTHETIC@example.invalid",
         "phone": None,
@@ -100,13 +99,11 @@ def test_edit_revision_cannot_be_coerced(revision: object) -> None:
 @pytest.mark.parametrize("value", ["1.0", "01", "-1", "true", True, 1.2, "1e2"])
 def test_query_limit_raw_format(value: object) -> None:
     with pytest.raises(ValidationError):
-        CandidateQuery.model_validate({"purpose_id": uuid4(), "limit": value})
+        CandidateQuery.model_validate({"limit": value})
 
 
 def test_query_only_declared_transport_spellings() -> None:
-    result = CandidateQuery.model_validate(
-        {"purpose_id": str(uuid4()), "limit": "2", "include_archived": "false"}
-    )
+    result = CandidateQuery.model_validate({"limit": "2", "include_archived": "false"})
     assert result.limit == 2 and result.include_archived is False
 
 

@@ -4,23 +4,165 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from alembic import command as alembic_command
 from alembic.config import Config
 from conftest import AuthWorkspace, make_workspace
+from cv_api.rubrics import Rubrics
 from cv_foundation import database
+from cv_foundation.database import Transaction
+from psycopg.types.json import Jsonb
 from sqlalchemy import URL, create_engine
 from sqlalchemy.pool import NullPool
-from test_companies import company_authority
-from test_rubric_sql_structure import command, snapshot
-from test_rubrics import body, setup_job
+from test_companies import Authority, company_authority, historical_transaction
+from test_rubric_sql_structure import snapshot
+from test_rubrics import definition_body
 
 from scripts.rubric_sql_observations import retain
 
 PREDECESSOR = "0030_rubric_feature_guard"
 HEAD = "0032_rubric_text_readability"
+
+
+def legacy_company_create(w: AuthWorkspace, a: Authority, name: str) -> dict[str, Any]:
+    bounds = w.settings.resources.model_dump(
+        include={
+            "company_name_characters",
+            "company_location_characters",
+            "company_email_characters",
+            "company_phone_characters",
+        }
+    )
+    with historical_transaction(w, a) as db:
+        row = db.execute(
+            "SELECT cv.company_write_v1(%s,%s,%s,%s,%s,%s,%s)",
+            ("create", None, None, a.purpose, uuid4(), Jsonb({"name": name}), Jsonb(bounds)),
+        ).fetchone()
+        assert row is not None
+        return dict(row[0]["company"])
+
+
+def legacy_position_command(
+    w: AuthWorkspace,
+    a: Authority,
+    c: str,
+    p: dict[str, Any] | None,
+    op: str,
+    payload: dict[str, Any],
+    key: UUID,
+) -> dict[str, Any]:
+    bounds = w.settings.resources.model_dump(
+        include={"position_title_characters", "jd_content_characters", "jd_source_characters"}
+    )
+    with historical_transaction(w, a) as db:
+        row = db.execute(
+            "SELECT cv.position_write_v1(%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                op,
+                c,
+                p["id"] if p else None,
+                p["revision"] if p else None,
+                a.purpose,
+                key,
+                Jsonb(payload),
+                Jsonb(bounds),
+            ),
+        ).fetchone()
+        assert row is not None
+        return dict(row[0])
+
+
+def legacy_rubric_command(
+    w: AuthWorkspace,
+    a: Authority,
+    c: str,
+    p: dict[str, Any],
+    data: dict[str, Any],
+    key: UUID,
+    kind: str = "definition",
+) -> dict[str, Any]:
+    payload = {k: v for k, v in data.items() if k != "expected_revision"}
+    with historical_transaction(w, a) as db:
+        row = db.execute(
+            "SELECT cv.rubric_write_v1(%s,%s,%s,%s,%s,%s,%s)",
+            (kind, c, p["id"], data["expected_revision"], a.purpose, key, Jsonb(payload)),
+        ).fetchone()
+        assert row is not None
+        return {**dict(row[0]), "observed_runtime_role": "cv_runtime"}
+
+
+def legacy_rubric_read(
+    w: AuthWorkspace, a: Authority, position: str, identity: str
+) -> dict[str, Any]:
+    # Current pure projection/DTO code can decode old rows; no current HTTP route
+    # or v2 authorization function is presented as predecessor runtime evidence.
+    with historical_transaction(w, a) as db:
+        tx = Transaction(db)
+        try:
+            return Rubrics.rubric_record(
+                tx, UUID(a.tenant), UUID(position), UUID(identity)
+            ).model_dump(mode="json")
+        finally:
+            tx._close()
+
+
+def legacy_setup_job(
+    w: AuthWorkspace, a: Authority
+) -> tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]:
+    c = legacy_company_create(w, a, "SYNTHETIC historical rubric company")["id"]
+    p = legacy_position_command(
+        w, a, c, None, "create", {"title": "SYNTHETIC historical position"}, uuid4()
+    )["position"]
+    saved = legacy_position_command(
+        w,
+        a,
+        c,
+        p,
+        "jd",
+        {
+            "content": "SYNTHETIC authored requirements",
+            "source": "SYNTHETIC staff-authored JD",
+            "status": "approved",
+            "reference_date": None,
+            "previous_jd_id": None,
+        },
+        uuid4(),
+    )
+    p, j = saved["position"], saved["jd"]
+    source = legacy_rubric_command(
+        w,
+        a,
+        c,
+        p,
+        {
+            "expected_revision": p["revision"],
+            "previous_id": None,
+            "title": "SYNTHETIC competency source",
+            "content": "SYNTHETIC authored domain requirements; not candidate facts.",
+            "provenance": "SYNTHETIC staff author",
+            "license": "SYNTHETIC test use only",
+            "status": "approved",
+        },
+        uuid4(),
+        kind="source",
+    )
+    # Frozen rubric_write_v1 returns receipt IDs, not the HTTP-projected SourceRecord.
+    # Read that exact historical row under the actual predecessor authority.
+    with historical_transaction(w, a) as db:
+        tx = Transaction(db)
+        try:
+            projected = Rubrics.source_record(
+                tx, UUID(a.tenant), UUID(p["id"]), UUID(source["result_id"])
+            ).model_dump(mode="json")
+        finally:
+            tx._close()
+    assert projected["id"] == source["result_id"]
+    assert projected["position_id"] == p["id"] and projected["author_id"] == a.user
+    assert projected["status"] == "approved"
+    p["revision"] = source["position_revision"]
+    return str(c), dict(p), dict(j), projected
 
 
 def migrate(w: AuthWorkspace, direction: str, revision: str) -> None:
@@ -87,8 +229,8 @@ def test_populated_forward_or_refused_install_preserves_all_bytes(
         pytestconfig, monkeypatch, "local", tmp_path, migration_revision=PREDECESSOR
     ) as w:
         a = company_authority(w)
-        c, p, j, s = setup_job(w, a)
-        data = body(a, p, j, s)
+        c, p, j, s = legacy_setup_job(w, a)
+        data = definition_body(p, j, s)
         data.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
         criterion = data["definition"]["criteria"][0]
         if case == "null_key":
@@ -100,7 +242,7 @@ def test_populated_forward_or_refused_install_preserves_all_bytes(
             criterion["mandatory"] = {"kind": None}
         elif case == "mandatory_level_missing":
             criterion["mandatory"] = {"kind": "minimum_level"}
-        saved = command(w, a, c, p, data, uuid4())
+        saved = legacy_rubric_command(w, a, c, p, data, uuid4())
         before, before_catalog = snapshot(w), catalog(w)
         if case != "valid":
             with pytest.raises(Exception, match="RUBRIC_EXISTING_STRUCTURE_INVALID"):
@@ -117,12 +259,8 @@ def test_populated_forward_or_refused_install_preserves_all_bytes(
             after, after_catalog = snapshot(w), catalog(w)
             assert after == before
             assert after_catalog["revision"] == [(HEAD,)]
-            response = w.client.get(
-                f"/staff/v1/companies/{c}/positions/{p['id']}/rubric-definitions/{saved['result_id']}",
-                headers=a.headers(),
-                params={"purpose_id": a.purpose},
-            )
-            assert response.status_code == 200 and response.json()["status"] == "approved"
+            response = legacy_rubric_read(w, a, p["id"], saved["result_id"])
+            assert response["status"] == "approved"
             with pytest.raises(RuntimeError, match="POPULATED_DOWNGRADE_FORBIDDEN"):
                 migrate(w, "downgrade", PREDECESSOR)
             assert snapshot(w) == after and catalog(w) == after_catalog
@@ -135,7 +273,7 @@ def test_populated_forward_or_refused_install_preserves_all_bytes(
                 "after": after,
                 "after_catalog": after_catalog,
                 "error": None if case == "valid" else "RUBRIC_EXISTING_STRUCTURE_INVALID",
-                "history_status": response.status_code if case == "valid" else None,
+                "history_projection_decoded": case == "valid",
                 "downgrade_refused": case == "valid",
                 "after_denied": snapshot(w),
                 "catalog_after_denied": catalog(w),
@@ -146,7 +284,7 @@ def test_populated_forward_or_refused_install_preserves_all_bytes(
 def test_empty_database_can_downgrade_then_upgrade_under_existing_policy(
     pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    with make_workspace(pytestconfig, monkeypatch, "local", tmp_path) as w:
+    with make_workspace(pytestconfig, monkeypatch, "local", tmp_path, migration_revision=HEAD) as w:
         before = snapshot(w)
         migrate(w, "downgrade", PREDECESSOR)
         old_catalog = catalog(w)
@@ -186,11 +324,10 @@ def test_text_predecessor_rows_are_preserved_or_refused(
         pytestconfig, monkeypatch, "local", tmp_path, migration_revision=predecessor
     ) as w:
         a = company_authority(w)
-        c, p, j, s = setup_job(w, a)
+        c, p, j, s = legacy_setup_job(w, a)
         source = case.startswith("text_source_")
         if source:
             data = {
-                "purpose_id": a.purpose,
                 "expected_revision": p["revision"],
                 "previous_id": s["id"],
                 "status": "approved",
@@ -200,7 +337,7 @@ def test_text_predecessor_rows_are_preserved_or_refused(
                 "license": s["license"],
             }
         else:
-            data = body(a, p, j, s)
+            data = definition_body(p, j, s)
             data.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
         if case != "valid_text_predecessor":
             text = "SYNTHETIC" + ("\x01" if case.endswith("control") else "\u202e") + "text"
@@ -208,10 +345,12 @@ def test_text_predecessor_rows_are_preserved_or_refused(
                 data["title"] = text
             else:
                 data["definition"]["title"] = text
-        saved = command(w, a, c, p, data, uuid4(), kind="source" if source else "definition")
+        saved = legacy_rubric_command(
+            w, a, c, p, data, uuid4(), kind="source" if source else "definition"
+        )
         before, before_catalog = snapshot(w), catalog(w)
         error = "RUBRIC_EXISTING_TEXT_INVALID" if source else "RUBRIC_EXISTING_STRUCTURE_INVALID"
-        history_status = None
+        history_status: str | None = None
         if case == "valid_text_predecessor":
             migrate(w, "upgrade", "head")
             from cv_api import companies, positions
@@ -220,13 +359,9 @@ def test_text_predecessor_rows_are_preserved_or_refused(
                 monkeypatch.setattr(module, "SCHEMA_REVISION", HEAD)
             after, after_catalog = snapshot(w), catalog(w)
             assert after == before and after_catalog["revision"] == [(HEAD,)]
-            read = w.client.get(
-                f"/staff/v1/companies/{c}/positions/{p['id']}/rubric-definitions/{saved['result_id']}",
-                headers=a.headers(),
-                params={"purpose_id": a.purpose},
-            )
-            history_status = read.status_code
-            assert history_status == 200
+            read = legacy_rubric_read(w, a, p["id"], saved["result_id"])
+            history_status = "decoded"
+            assert read["status"] == "approved"
             with pytest.raises(RuntimeError, match="POPULATED_DOWNGRADE_FORBIDDEN"):
                 migrate(w, "downgrade", predecessor)
             assert snapshot(w) == after and catalog(w) == after_catalog

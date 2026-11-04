@@ -1,0 +1,138 @@
+# Staff/public UI integration and account-role access
+
+Status: IN_PROGRESS. Final acceptance is not established. This is the separately
+authorized UI integration goal, not execution or completion of a successor phase.
+
+## Governing scope
+
+Reproduce the complete31October reference package:10staff views,4public views,
+64image states, supplied CSS/fonts/logo/icons and motion. Preserve the existing
+Tauri/Vite staff and Next public products with separate entrypoints, origins and
+build outputs. Keep real authentication, data and business APIs. Fixture views
+remain labelled and isolated; they cannot supply live CVs, scores or receipts.
+
+The user's1November update removes staff purpose selection and purpose grants.
+Authenticated active account membership and the server-confirmed `admin` or
+`recruiter` role govern staff access. Administrators provision employee accounts;
+there are no fixed accounts, default credentials, hidden purpose or admin fallback.
+Consent, source/privacy policies, realms, immutable history and final transaction
+checks remain mandatory. See the [owned amendment](../product/STAFF_ROLE_ACCESS_AMENDMENT_2026_11_01.md).
+
+Only `shadcn-ui` is used as a design skill, as explicitly requested by the user.
+The approved visual inputs remain the Vành mở logo, nine supplied navigation SVGs,
+Tabler action icons, Inter Vietnamese, supplied CSS cascade, dither, radius/shadow
+and navigation animation. The existing backend and native host are retained.
+
+## Current observed evidence
+
+- Strict capture05 contains64actual/expected/diff states:60exact,4different,
+  zero missing/failed captures. Three9288-pixel skip-link differences and one
+  six-pixel password difference match the dated untouched-source replay. One
+  underline pixel can vary on the same unchanged build; its cause is unproven.
+  No mask, crop, blur or tolerance waiver was used. No100% match is claimed.
+- Current84-path visual input readback finds82unchanged. Only Next package-font
+  URL aliases and root independent build-command aliases changed. Shared CSS,
+  assets, reference views/hosts and capture runner retain their captured bytes.
+  Actual production Next runtime passed16cases with Vietnamese fonts, no JS or
+  overflow errors. Four jobs color-contrast axe results remain incomplete.
+- Employee Tauri inspections at1280x800 and1024x768, DPI192/display scale200%,
+  completed real login, candidate correction, Escape/focus return, revision2 and
+  authenticated API/SQL history readback. Their recorded sources and bounded
+  limits remain in their dated native runs.
+- Current candidate SQL/API evidence has67passed, zero failed/skipped, with all
+  setup/call/teardown stages recorded. Run
+  `20261102T172133338139Z-4b3ecf37294e42e0` under owner `ui-role-access-20261101`.
+- Actual account browser run `20261102T175619828100Z-d5665ebeb2ef27d8` passed4cases
+  at1280x800 and1024x768: admin employee creation, employee login/restrictions,
+  pending Esc duplicate suppression, Tab/focus/modal behavior and layout. All6
+  rendered account states have zero tagged axe violations and zero incomplete
+  results. This is bounded accessibility evidence, not whole-product conformance.
+- Actual Vite and Next production compilation succeeded in run
+  `20261102T180535339215Z-f86c5fdbd9f87dc2`. Its parent command timed out waiting
+  for an owned MSVC auxiliary after root exit0; that lifecycle failure is retained.
+  Affected Tauri debug lifecycle rerun `20261102T181608169513Z-3f218d21c4731cb0`
+  completed/PASS with fresh binary, exit0, unchanged source and whole tree exited.
+- Regenerated OpenAPI/TypeScript client drift/negative probes and actual owned
+  API/worker liveness, unavailable readiness, strict-port and shutdown checks
+  passed in `20261102T180811295869Z-254ca004a85c8469`.
+- Current component checks passed:385Python tests, strict mypy130files, Ruff,
+  Python format215files, UI TypeScript/ESLint,43workspace admission tests, zero
+  production npm vulnerabilities, and write guard434syntax sites/399exact
+  exceptions. Declared scopes and source applicability remain in their receipts.
+- Worker A reconciles all280required IDs/PASS:279retained actual passes plus
+  one successful targeted rubric serialization rerun, not a fresh280-case run.
+  Its corrected DRAFT assertion preserves prior selection and separately checks
+  persisted author/status, history and post-revocation exclusion.
+- Worker B reconciles all80unique IDs/PASS:78retained passes plus two successful
+  targeted resource-policy reruns. Canonical typed projection and raw persisted
+  request payload are checked before healthy replacement/revoked exclusion.
+- Independent `build:desktop` and `build:web` commands completed/PASS, exit0,
+  unchanged source and owned process-tree exit. Desktop is a debug no-bundle
+  build. The earlier interrupted web coordinator remains disclosed.
+- A scoped export atop the already privately delivered Phase11 parent920f2e1
+  ran385Python tests/PASS, collected453auth tests and passed guard434/399.
+  Actual module paths point inside that export; collection is not DB execution.
+
+Historical failures, timeouts and losses remain preserved. An old interrupted B
+disposable database failed cleanup identity admission because it had no Alembic
+revision; it remains stopped and undeleted. New synthetic requalification uses
+separate owned clusters. No original development database is reset or substituted
+with synthetic history, and no retained failure is converted into PASS.
+
+## Runtime boundaries
+
+All14reference screens and their prototype flows remain available in isolated
+reference previews. Live company, position/JD/source/rubric, candidate and employee
+account operations use the actual APIs. Live evaluation/scoring/assignment,
+comparison, reports and public publication/intake/tracking do not gain fabricated
+backend behavior from the prototype. Their live views state unavailable/null and
+remain with their existing business owners. AI qualification remains STOP; no
+model inference, score, reference-model approval or release is established here.
+
+## Required closure
+
+The current [handoff and complete requirement mapping](ui-reference-role-access-20261101/README.md)
+include all14screens,64image states, actual browser/native/SQL evidence and the
+remaining limits. Finish main self-review, the SAME Curie tester-reviewer and the
+additional user-requested read-only audit after implementation/checks. Resolve
+confirmed findings and recheck affected scope with the same reviewers.
+
+Independent verifier receipts and reviewed, scoped PRIVATE Git delivery with
+exact remote SHA/branch remain mandatory. Preserve applied migrations, all dated
+evidence/loss disclosures, the657-record external baseline, original Git index and
+unrelated staged work. There has been no commit/push, Actions dispatch, release,
+merge or deployment for this integration yet. Final gate remains STOP.
+
+## Current independent-review corrections —3November2026
+
+The SAME Curie reviewer and additional user-requested Raman auditor actually
+identified three defects: stale duplicate-person suggestions after fresh privacy
+projection, second-page account conflict recovery blocked behind its modal, and
+retired current_purpose readiness metadata. The original607-file candidate is
+not approved or delivered. The old main-checkpointf529 remains dated evidence
+and was explicitly stopped without sealing when source corrections became
+necessary. Current final acceptance remains STOP.
+
+The SAME helpers corrected duplicate refresh and readiness metadata; main added
+modal pagination preserving the draft/revision and idempotency guards. Current
+account6browser cases pass with owned cleanup, including two controlled second-page
+conflicts. Worker A has6passing synthetic-transport component cases; Worker B13
+actual ASGI readiness/negative cases. New correction packets retain scope and
+original failures. SAME reviewer/auditor rechecks, new current-source acceptance
+and exact private delivery remain required. Their usage-limit interruptions are
+not completed reviews and do not justify replacement identities or approval.
+
+User-facing progress focuses on ordinary workflows; exact viewport/DPI details
+remain in technical receipts. The additional actual maximized Windows inspection
+now has bounded PASS in run20261104T020844407785Z-7cb0da3f8764939a: employee login,
+search, Esc/focus return, actual correction to revision2 and attributed API/SQL
+history;8screenshots, whole process tree exited and owned synthetic cluster stopped.
+This is separate from existing exact-size proof and establishes no release gate.
+
+The reviewers also found the old paper-document native titlebar icon. Main added
+the selected Vành mở SVG/ICO/PNG under a new directory and explicit Tauri icon
+configuration; the old icon bytes remain unchanged and packaging remains off.
+Fresh source-stable build and native screenshots prove this correction. Current
+source is6507049c. SAME final reviewer and additional auditor still need to close
+their findings on the exact final candidate. Final gate remains STOP pending those
+reviews, independent evidence verification and reviewed private Git delivery.

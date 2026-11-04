@@ -1,0 +1,27 @@
+{
+  "action": "Escape closes correction and returns visible focus to Sửa ứng viên",
+  "at": "2026-11-04T02:11:46.795Z",
+  "image_file": "42e4f5f4-1d78-4c50-8430-6e2b99884215.jpg",
+  "image_sha256": "bdd13243472f0313d8e419790e99ba4adce692aab6da85705c03ccba88cee8f8",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134382317546398819",
+        "pid": 24712,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 24060,
+      "pid": 24712
+    }
+  ],
+  "screenshot_id": "screenshot-1",
+  "window": {
+    "app": "process:<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+    "id": 919352,
+    "title": "Quản lý hồ sơ tuyển dụng"
+  }
+}

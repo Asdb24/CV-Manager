@@ -6,6 +6,7 @@ import type {
   CandidateHistory,
 } from "./client";
 import { policyLabels, sourceLabels } from "./form";
+import "./reference-profile.css";
 
 export const consentLabels = {
   active: "Đang có hiệu lực",
@@ -44,53 +45,82 @@ export function CandidateDetail({
     heading.current?.focus();
   }, [record.id]);
   return (
-    <article className="candidate-detail" aria-label="Chi tiết ứng viên">
-      <div className="candidate-detail-heading">
-        <h2 ref={heading} tabIndex={-1}>
-          {record.display_name ?? "Hồ sơ hạn chế truy cập"}
-        </h2>
+    <article
+      className="candidate-detail live-profile-detail"
+      aria-label="Chi tiết ứng viên"
+    >
+      <div className="candidate-detail-heading profile-banner">
+        <span className="initial-circle" aria-hidden="true">
+          {record.display_name
+            ?.trim()
+            .split(/\s+/u)
+            .slice(-2)
+            .map((part) => part[0])
+            .join("") ?? "?"}
+        </span>
+        <div className="live-profile-title">
+          <h2 ref={heading} tabIndex={-1}>
+            {record.display_name ?? "Hồ sơ hạn chế truy cập"}
+          </h2>
+          <p>Mã hồ sơ: {record.id}</p>
+        </div>
         <span className="cv-status-label">
           {record.archived_at ? "Đã gỡ khỏi danh sách" : "Trong danh sách"}
         </span>
       </div>
-      <dl className="candidate-facts">
-        <div>
-          <dt>Phiên bản</dt>
-          <dd>{record.revision}</dd>
-        </div>
-        <div>
-          <dt>Đồng ý tuyển dụng</dt>
-          <dd>{consentLabels[record.consent_status]}</dd>
-        </div>
-        <div>
-          <dt>Có hiệu lực đến</dt>
-          <dd>{record.consent_expires_at}</dd>
-        </div>
-        <div>
-          <dt>Email</dt>
-          <dd>{record.email ?? "Không hiển thị"}</dd>
-        </div>
-        <div>
-          <dt>Số điện thoại</dt>
-          <dd>{record.phone ?? "Không hiển thị"}</dd>
-        </div>
-        <div>
-          <dt>Loại nguồn</dt>
-          <dd>
-            {record.source_kind
-              ? sourceLabels[record.source_kind]
-              : "Không hiển thị"}
-          </dd>
-        </div>
-        <div>
-          <dt>Ghi nhận nguồn</dt>
-          <dd>{record.source_description ?? "Không hiển thị"}</dd>
-        </div>
-        <div>
-          <dt>Đánh giá theo vị trí</dt>
-          <dd>Chưa khả dụng</dd>
-        </div>
-      </dl>
+      <div className="live-profile-grid">
+        <section className="paper-panel" aria-label="Thông tin hồ sơ">
+          <h3>Thông tin hồ sơ</h3>
+          <dl className="candidate-facts">
+            <div>
+              <dt>Email</dt>
+              <dd>{record.email ?? "Không hiển thị"}</dd>
+            </div>
+            <div>
+              <dt>Số điện thoại</dt>
+              <dd>{record.phone ?? "Không hiển thị"}</dd>
+            </div>
+            <div>
+              <dt>Loại nguồn</dt>
+              <dd>
+                {record.source_kind
+                  ? sourceLabels[record.source_kind]
+                  : "Không hiển thị"}
+              </dd>
+            </div>
+            <div>
+              <dt>Ghi nhận nguồn</dt>
+              <dd>{record.source_description ?? "Không hiển thị"}</dd>
+            </div>
+          </dl>
+        </section>
+        <section className="paper-panel" aria-label="Theo dõi xử lý">
+          <h3>Theo dõi xử lý</h3>
+          <dl className="candidate-facts">
+            <div>
+              <dt>Phiên bản hồ sơ</dt>
+              <dd>{record.revision}</dd>
+            </div>
+            <div>
+              <dt>Đồng ý tuyển dụng</dt>
+              <dd>{consentLabels[record.consent_status]}</dd>
+            </div>
+            <div>
+              <dt>Có hiệu lực đến</dt>
+              <dd>{record.consent_expires_at}</dd>
+            </div>
+            <div>
+              <dt>Đánh giá theo vị trí</dt>
+              <dd>Chưa khả dụng · Điểm chưa xác định</dd>
+            </div>
+            <div>
+              <dt>Người phụ trách tuyển dụng</dt>
+              <dd>Chưa có dữ liệu phân công</dd>
+            </div>
+          </dl>
+          <Button disabled>Mở bàn đánh giá</Button>
+        </section>
+      </div>
       {record.consent_status !== "active" && (
         <StateNotice
           kind="denied"
@@ -168,8 +198,8 @@ export function CandidateDetail({
         <section aria-label="Rà soát hồ sơ có liên hệ trùng">
           <h3>Liên hệ có thể trùng</h3>
           <p className="cv-muted">
-            Chỉ gợi ý hồ sơ được phép xem trong cùng mục đích. Mỗi người vẫn là
-            một hồ sơ riêng; không tự gộp danh tính.
+            Chỉ gợi ý hồ sơ được phép xem trong cơ quan hiện tại. Mỗi người vẫn
+            là một hồ sơ riêng; không tự gộp danh tính.
           </p>
           {duplicates.items.length ? (
             <ul className="candidate-history">

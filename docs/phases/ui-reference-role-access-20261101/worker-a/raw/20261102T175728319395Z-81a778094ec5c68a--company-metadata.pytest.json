@@ -1,0 +1,409 @@
+{
+  "collection": [
+    "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[local]",
+    "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[server]",
+    "tests/auth/test_companies.py::test_company_search_literal_unicode_and_keyset",
+    "tests/auth/test_companies.py::test_company_validation_owner_and_no_tenant_input",
+    "tests/auth/test_companies.py::test_company_foreign_tenant_retired_input_and_membership_revocation",
+    "tests/auth/test_companies.py::test_company_concurrent_create_and_revision",
+    "tests/auth/test_companies.py::test_company_archive_positions_history_and_parent_guard",
+    "tests/auth/test_companies.py::test_company_two_configurations_and_required_missing_invalid",
+    "tests/auth/test_companies.py::test_company_interruption_rolls_back_all_related_rows",
+    "tests/auth/test_company_acceptance.py::test_recruiter_owner_and_account_revocation",
+    "tests/auth/test_company_acceptance.py::test_company_caller_interruption_rolls_back_history_receipt_and_audit",
+    "tests/auth/test_company_acceptance.py::test_company_session_revocation_serializes_then_denies_read_replay_and_write",
+    "tests/auth/test_company_acceptance.py::test_company_lock_timeout_capacity_and_same_key_recovery",
+    "tests/auth/test_company_acceptance.py::test_company_connection_interruption_rolls_back",
+    "tests/auth/test_company_acceptance.py::test_company_session_expires_before_final_commit",
+    "tests/auth/test_company_acceptance.py::test_active_position_creation_serializes_with_archive",
+    "tests/auth/test_company_acceptance.py::test_actual_runtime_plans",
+    "tests/auth/test_company_acceptance.py::test_actual_socket_commit_response_retry_and_logout",
+    "tests/auth/test_company_ui_context.py::test_metadata_authentication_tenant_and_closed_query",
+    "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+    "tests/auth/test_company_ui_context.py::test_metadata_bound_pagination_and_two_settings"
+  ],
+  "collection_id": "0bb0b583eb2dee8cd5a219f1e685dd5fa537c853c30f67cf998f855a8d6e71ff",
+  "exitstatus": 1,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_search_literal_unicode_and_keyset",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_search_literal_unicode_and_keyset",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_search_literal_unicode_and_keyset",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_validation_owner_and_no_tenant_input",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_validation_owner_and_no_tenant_input",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_validation_owner_and_no_tenant_input",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_foreign_tenant_retired_input_and_membership_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_foreign_tenant_retired_input_and_membership_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_foreign_tenant_retired_input_and_membership_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_concurrent_create_and_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_concurrent_create_and_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_concurrent_create_and_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_archive_positions_history_and_parent_guard",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_archive_positions_history_and_parent_guard",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_archive_positions_history_and_parent_guard",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_two_configurations_and_required_missing_invalid",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_two_configurations_and_required_missing_invalid",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_two_configurations_and_required_missing_invalid",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_interruption_rolls_back_all_related_rows",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_interruption_rolls_back_all_related_rows",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_interruption_rolls_back_all_related_rows",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_recruiter_owner_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_recruiter_owner_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_recruiter_owner_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_caller_interruption_rolls_back_history_receipt_and_audit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_caller_interruption_rolls_back_history_receipt_and_audit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_caller_interruption_rolls_back_history_receipt_and_audit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_session_revocation_serializes_then_denies_read_replay_and_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_session_revocation_serializes_then_denies_read_replay_and_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_session_revocation_serializes_then_denies_read_replay_and_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_lock_timeout_capacity_and_same_key_recovery",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_lock_timeout_capacity_and_same_key_recovery",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_lock_timeout_capacity_and_same_key_recovery",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_connection_interruption_rolls_back",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_connection_interruption_rolls_back",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_connection_interruption_rolls_back",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_session_expires_before_final_commit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_session_expires_before_final_commit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_company_session_expires_before_final_commit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_active_position_creation_serializes_with_archive",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_active_position_creation_serializes_with_archive",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_active_position_creation_serializes_with_archive",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_actual_runtime_plans",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_actual_runtime_plans",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_actual_runtime_plans",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_actual_socket_commit_response_retry_and_logout",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_actual_socket_commit_response_retry_and_logout",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_acceptance.py::test_actual_socket_commit_response_retry_and_logout",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_authentication_tenant_and_closed_query",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_authentication_tenant_and_closed_query",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_authentication_tenant_and_closed_query",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+      "outcome": "failed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_bound_pagination_and_two_settings",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_bound_pagination_and_two_settings",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_bound_pagination_and_two_settings",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

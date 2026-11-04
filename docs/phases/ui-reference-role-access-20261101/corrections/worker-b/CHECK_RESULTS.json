@@ -1,0 +1,121 @@
+{
+  "schema": "worker-b-readiness-targeted-checks/v1",
+  "tests": {
+    "actual_passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "duration_seconds": 2.456,
+    "exact_ids": [
+      "tests/python/test_readiness_authority.py::test_anonymous_readiness_requires_current_account_role_without_claiming_availability",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[anonymous-staff-capabilities]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[anonymous-session]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[anonymous-role-access]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[anonymous-companies]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[untrusted-bearer-staff-capabilities]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[untrusted-bearer-session]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[untrusted-bearer-role-access]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[untrusted-bearer-companies]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[client-role-claim-staff-capabilities]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[client-role-claim-session]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[client-role-claim-role-access]",
+      "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[client-role-claim-companies]"
+    ],
+    "evidence": "raw/pytest.junit.xml",
+    "framework": "Actual pytest/JUnit; actual FastAPI TestClient ASGI transport, no HTTP or business response mocks",
+    "scope": "Readiness and staff authority-negative behavior with validated test profile and no configured database"
+  },
+  "commands": [
+    {
+      "label": "ruff-check-01",
+      "command": [
+        ".venv/Scripts/python.exe",
+        "-X",
+        "utf8",
+        "-B",
+        "-m",
+        "ruff",
+        "check",
+        "packages/foundation/src/cv_foundation/database.py",
+        "tests/python/test_readiness_authority.py"
+      ],
+      "started_at": "2026-11-03T11:50:50.982614+00:00",
+      "finished_at": "2026-11-03T11:50:51.414267+00:00",
+      "exit_code": 0
+    },
+    {
+      "label": "ruff-format-01",
+      "command": [
+        ".venv/Scripts/python.exe",
+        "-X",
+        "utf8",
+        "-B",
+        "-m",
+        "ruff",
+        "format",
+        "--check",
+        "packages/foundation/src/cv_foundation/database.py",
+        "tests/python/test_readiness_authority.py"
+      ],
+      "started_at": "2026-11-03T11:50:50.996526+00:00",
+      "finished_at": "2026-11-03T11:50:51.414407+00:00",
+      "exit_code": 0
+    },
+    {
+      "label": "mypy-01",
+      "command": [
+        ".venv/Scripts/python.exe",
+        "-X",
+        "utf8",
+        "-B",
+        "-m",
+        "mypy",
+        "--strict",
+        "packages/foundation/src/cv_foundation/database.py",
+        "tests/python/test_readiness_authority.py"
+      ],
+      "started_at": "2026-11-03T11:50:50.998538+00:00",
+      "finished_at": "2026-11-03T11:50:53.999834+00:00",
+      "exit_code": 1
+    },
+    {
+      "label": "mypy-02",
+      "command": [
+        ".venv/Scripts/python.exe",
+        "-X",
+        "utf8",
+        "-B",
+        "-m",
+        "mypy",
+        "--strict",
+        "packages/foundation/src",
+        "apps/api/src",
+        "tests/python/test_readiness_authority.py"
+      ],
+      "started_at": "2026-11-03T11:56:36.895622+00:00",
+      "finished_at": "2026-11-03T11:56:38.292401+00:00",
+      "exit_code": 0
+    },
+    {
+      "label": "pytest-01",
+      "command": [
+        ".venv/Scripts/python.exe",
+        "-X",
+        "utf8",
+        "-B",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "tests/python/test_readiness_authority.py",
+        "--junitxml=C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-reference-20261101\\worker-b\\correction-readiness-20261103\\pytest-01\\junit.xml",
+        "-q"
+      ],
+      "started_at": "2026-11-03T11:50:51.012550+00:00",
+      "finished_at": "2026-11-03T11:50:55.283440+00:00",
+      "exit_code": 0
+    }
+  ],
+  "first_mypy_failure_retained": "Initial two-file check discovered cv_api as an installed untyped module. Retained exit1/import-untyped; source-inclusive rerun checked34 source files successfully with no suppressed or ignored errors.",
+  "services_or_DB_started": false,
+  "reviewer_status": "SAME_CURIE_RECHECK_PENDING; this is implementation self-verification only"
+}

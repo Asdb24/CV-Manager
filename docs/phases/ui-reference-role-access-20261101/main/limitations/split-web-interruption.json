@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-03T11:18:52.867012+00:00",
+  "run": "20261103T082059877963Z-8b573caf74e78712",
+  "creator_pid": 8560,
+  "root_pid": 23996,
+  "writer_pid": 23292,
+  "current_os_identities": "All absent via Win32_Process readback; unified exec handle9848 unknown",
+  "readback_exit_code": 0,
+  "next_compilation": "Actual compilation/typecheck/static-generation finished successfully",
+  "end_receipt_present": false,
+  "interpretation": "Interrupted creator; no overall coordinator PASS, no reopen or fabricated end",
+  "replacement": "New exclusive split-web build run, no restart of old namespace"
+}

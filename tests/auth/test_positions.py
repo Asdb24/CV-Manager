@@ -25,7 +25,7 @@ from cv_foundation.position_contracts import PositionCreate, PositionEdit
 from fastapi.testclient import TestClient
 from position_history_fixture import add_legacy_history, snapshot
 from psycopg.types.json import Jsonb
-from test_companies import Authority, grant
+from test_companies import RoleAuthority, disable_staff
 from test_companies import create as company_create
 
 from scripts.verification.storage import Child
@@ -38,18 +38,15 @@ def prefix(company: str) -> str:
 
 
 def create(
-    w: AuthWorkspace, a: Authority, c: str, title: str = "SYNTHETIC position"
+    w: AuthWorkspace, a: RoleAuthority, c: str, title: str = "SYNTHETIC position"
 ) -> dict[str, Any]:
-    response = w.client.post(
-        prefix(c), headers=a.headers(), json={"purpose_id": a.purpose, "title": title}
-    )
+    response = w.client.post(prefix(c), headers=a.headers(), json={"title": title})
     assert response.status_code == 201, response.json().get("code")
     return dict(response.json()["position"])
 
 
-def jd_body(a: Authority, p: dict[str, Any], **changes: Any) -> dict[str, Any]:
+def jd_body(a: RoleAuthority, p: dict[str, Any], **changes: Any) -> dict[str, Any]:
     return {
-        "purpose_id": a.purpose,
         "expected_revision": p["revision"],
         "content": "SYNTHETIC authored requirements\nEvidence remains a source assertion.",
         "source": "SYNTHETIC staff-authored JD",
@@ -68,12 +65,12 @@ def service(w: AuthWorkspace) -> Positions:
 
 @pytest.mark.parametrize("workspace", ["local", "server"], indirect=True)
 def test_position_jd_history_and_idempotency(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC position company")["id"]
     key = str(uuid4())
-    body = {"purpose_id": a.purpose, "title": "  Chuyên viên mẫu  "}
+    body = {"title": "  Chuyên viên mẫu  "}
     first = w.client.post(prefix(c), headers=a.headers(key), json=body)
     assert first.status_code == 201
     p = first.json()["position"]
@@ -133,25 +130,19 @@ def test_position_jd_history_and_idempotency(
         == "IDEMPOTENCY_CONFLICT"
     )
     assert (
-        w.client.get(
-            path + "/jd-versions/" + d["id"], headers=a.headers(), params={"purpose_id": a.purpose}
-        ).json()
-        == d
+        w.client.get(path + "/jd-versions/" + d["id"], headers=a.headers(), params={}).json() == d
     )
-    page = w.client.get(
-        path + "/jd-versions", headers=a.headers(), params={"purpose_id": a.purpose, "limit": 1}
-    ).json()
+    page = w.client.get(path + "/jd-versions", headers=a.headers(), params={"limit": 1}).json()
     assert page["items"] == [d] and page["next_after_version"] == 1
     assert w.client.get(
         path + "/jd-versions",
         headers=a.headers(),
-        params={"purpose_id": a.purpose, "after_version": 1},
+        params={"after_version": 1},
     ).json()["items"] == [j]
     edited = w.client.post(
         path,
         headers=a.headers(),
         json={
-            "purpose_id": a.purpose,
             "expected_revision": p["revision"],
             "title": "SYNTHETIC edited",
         },
@@ -161,7 +152,7 @@ def test_position_jd_history_and_idempotency(
     archived = w.client.post(
         path + "/archive",
         headers=a.headers(),
-        json={"purpose_id": a.purpose, "expected_revision": p["revision"]},
+        json={"expected_revision": p["revision"]},
     )
     assert archived.status_code == 200
     assert (
@@ -171,10 +162,7 @@ def test_position_jd_history_and_idempotency(
         == "POSITION_ARCHIVED"
     )
     assert (
-        w.client.get(
-            path + "/jd-versions/" + j["id"], headers=a.headers(), params={"purpose_id": a.purpose}
-        ).json()
-        == j
+        w.client.get(path + "/jd-versions/" + j["id"], headers=a.headers(), params={}).json() == j
     )
     with w.connect() as db:
         assert db.execute("SELECT count(*) FROM cv.jd_version").fetchone() == (2,)
@@ -184,7 +172,7 @@ def test_position_jd_history_and_idempotency(
         ).fetchone() == (5,)
 
 
-def test_scope_parent_and_archive(workspace: AuthWorkspace, authority: Authority) -> None:
+def test_scope_parent_and_archive(workspace: AuthWorkspace, authority: RoleAuthority) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC current company")["id"]
     other = company_create(w, a, "SYNTHETIC sibling company")["id"]
@@ -216,55 +204,36 @@ def test_scope_parent_and_archive(workspace: AuthWorkspace, authority: Authority
             "VALUES(%s,%s,%s,'SYNTHETIC foreign shared parent identifier',1)",
             (foreign_t, uuid4(), c),
         )
-    scoped = w.client.get(
-        prefix(c), headers=a.headers(), params={"purpose_id": a.purpose, "limit": 1}
-    ).json()
+    scoped = w.client.get(prefix(c), headers=a.headers(), params={"limit": 1}).json()
     assert [x["id"] for x in scoped["items"]] == [p["id"]] and scoped["next_after"] is None
     assert (
-        w.client.get(
-            prefix(c), headers=a.headers(), params={"purpose_id": a.purpose, "q": "foreign"}
-        ).json()["items"]
-        == []
+        w.client.get(prefix(c), headers=a.headers(), params={"q": "foreign"}).json()["items"] == []
     )
-    assert (
-        w.client.get(prefix(other), headers=a.headers(), params={"purpose_id": a.purpose}).json()[
-            "items"
-        ]
-        == []
-    )
+    assert w.client.get(prefix(other), headers=a.headers(), params={}).json()["items"] == []
     for parent in [str(foreign_c), str(uuid4())]:
-        assert (
-            w.client.get(
-                prefix(parent), headers=a.headers(), params={"purpose_id": a.purpose}
-            ).status_code
-            == 404
-        )
+        assert w.client.get(prefix(parent), headers=a.headers(), params={}).status_code == 404
         assert (
             w.client.post(
                 prefix(parent),
                 headers=a.headers(),
-                json={"purpose_id": a.purpose, "title": "Denied"},
+                json={"title": "Denied"},
             ).status_code
             == 404
         )
     for target in [str(foreign_p), str(uuid4())]:
         assert (
-            w.client.get(
-                prefix(c) + "/" + target, headers=a.headers(), params={"purpose_id": a.purpose}
-            ).status_code
+            w.client.get(prefix(c) + "/" + target, headers=a.headers(), params={}).status_code
             == 404
         )
     assert (
-        w.client.get(
-            prefix(other) + "/" + p["id"], headers=a.headers(), params={"purpose_id": a.purpose}
-        ).status_code
+        w.client.get(prefix(other) + "/" + p["id"], headers=a.headers(), params={}).status_code
         == 404
     )
     assert (
         w.client.post(
             prefix(other) + "/" + p["id"],
             headers=a.headers(),
-            json={"purpose_id": a.purpose, "expected_revision": 1, "title": "Denied"},
+            json={"expected_revision": 1, "title": "Denied"},
         ).status_code
         == 404
     )
@@ -272,7 +241,7 @@ def test_scope_parent_and_archive(workspace: AuthWorkspace, authority: Authority
         w.client.post(
             "/staff/v1/companies/" + c + "/archive",
             headers=a.headers(),
-            json={"purpose_id": a.purpose, "expected_revision": 1},
+            json={"expected_revision": 1},
         ).json()["code"]
         == "COMPANY_ACTIVE_POSITIONS"
     )
@@ -280,7 +249,7 @@ def test_scope_parent_and_archive(workspace: AuthWorkspace, authority: Authority
         w.client.post(
             path + "/archive",
             headers=a.headers(),
-            json={"purpose_id": a.purpose, "expected_revision": 1},
+            json={"expected_revision": 1},
         ).status_code
         == 200
     )
@@ -288,28 +257,26 @@ def test_scope_parent_and_archive(workspace: AuthWorkspace, authority: Authority
         w.client.post(
             "/staff/v1/companies/" + c + "/archive",
             headers=a.headers(),
-            json={"purpose_id": a.purpose, "expected_revision": 1},
+            json={"expected_revision": 1},
         ).status_code
         == 200
     )
     assert (
-        w.client.post(
-            prefix(c), headers=a.headers(), json={"purpose_id": a.purpose, "title": "Denied"}
-        ).json()["code"]
+        w.client.post(prefix(c), headers=a.headers(), json={"title": "Denied"}).json()["code"]
         == "POSITION_PARENT_ARCHIVED"
     )
-    assert (
-        w.client.get(path, headers=a.headers(), params={"purpose_id": a.purpose}).status_code == 200
-    )
+    assert w.client.get(path, headers=a.headers(), params={}).status_code == 200
     assert w.client.get(path).status_code == 401
     assert w.client.get(
         path,
         headers={**a.headers(), "X-Tenant-ID": str(foreign_t)},
-        params={"purpose_id": a.purpose},
+        params={},
     ).status_code in {400, 403}
 
 
-def test_recruiter_revocation_and_replay(workspace: AuthWorkspace, authority: Authority) -> None:
+def test_recruiter_revocation_and_replay(
+    workspace: AuthWorkspace, authority: RoleAuthority
+) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC recruiter company")["id"]
     password = secrets.token_urlsafe(32)
@@ -322,11 +289,10 @@ def test_recruiter_revocation_and_replay(workspace: AuthWorkspace, authority: Au
             "role": "recruiter",
         },
     ).json()["user_id"]
-    grant(w, a.token, user, a.purpose)
     login = w.login("synthetic-position-recruiter", password)
-    r = Authority(login["token"], a.purpose, a.tenant, user)
+    r = RoleAuthority(login["token"], a.tenant, user)
     key = str(uuid4())
-    body = {"purpose_id": a.purpose, "title": "SYNTHETIC recruiter owned"}
+    body = {"title": "SYNTHETIC recruiter owned"}
     result = w.client.post(prefix(c), headers=r.headers(key), json=body)
     assert result.status_code == 201
     p = result.json()["position"]
@@ -340,7 +306,6 @@ def test_recruiter_revocation_and_replay(workspace: AuthWorkspace, authority: Au
         path,
         headers=r.headers(),
         json={
-            "purpose_id": r.purpose,
             "expected_revision": p["revision"],
             "title": "SYNTHETIC recruiter edited",
         },
@@ -351,29 +316,20 @@ def test_recruiter_revocation_and_replay(workspace: AuthWorkspace, authority: Au
             path + "/archive",
             headers=r.headers(),
             json={
-                "purpose_id": r.purpose,
                 "expected_revision": edited.json()["position"]["revision"],
             },
         ).status_code
         == 200
     )
-    revoked = w.client.post(
-        "/staff/v1/purpose-grants",
-        headers=a.headers(),
-        json={"user_id": user, "purpose_id": a.purpose, "active": False, "expected_revision": 1},
-    )
-    assert revoked.status_code == 200
+    disable_staff(w, a, user)
     assert w.client.post(prefix(c), headers=r.headers(key), json=body).status_code == 403
-    assert (
-        w.client.get(prefix(c), headers=r.headers(), params={"purpose_id": a.purpose}).status_code
-        == 403
-    )
+    assert w.client.get(prefix(c), headers=r.headers(), params={}).status_code == 403
     assert (
         len(
             w.client.get(
                 prefix(c),
                 headers=a.headers(),
-                params={"purpose_id": a.purpose, "include_archived": True},
+                params={"include_archived": True},
             ).json()["items"]
         )
         == 1
@@ -381,7 +337,7 @@ def test_recruiter_revocation_and_replay(workspace: AuthWorkspace, authority: Au
 
 
 def test_position_lock_timeout_and_same_key_recovery(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC bounded position failure")["id"]
@@ -393,9 +349,7 @@ def test_position_lock_timeout_and_same_key_recovery(
     )
     positions = Positions(Authentication(bounded, w.settings), w.settings.resources)
     key = uuid4()
-    body = PositionEdit(
-        purpose_id=UUID(a.purpose), expected_revision=1, title="SYNTHETIC recovered"
-    )
+    body = PositionEdit(expected_revision=1, title="SYNTHETIC recovered")
     with w.connect() as blocker:
         blocker.execute("SELECT id FROM cv.position WHERE id=%s FOR UPDATE", (p["id"],))
         with pytest.raises(PositionError) as caught:
@@ -421,12 +375,10 @@ def test_position_lock_timeout_and_same_key_recovery(
     ],
 )
 def test_invalid_position_inputs(
-    workspace: AuthWorkspace, authority: Authority, body: dict[str, Any]
+    workspace: AuthWorkspace, authority: RoleAuthority, body: dict[str, Any]
 ) -> None:
     c = company_create(workspace, authority, "SYNTHETIC invalid inputs")["id"]
-    response = workspace.client.post(
-        prefix(c), headers=authority.headers(), json={"purpose_id": authority.purpose, **body}
-    )
+    response = workspace.client.post(prefix(c), headers=authority.headers(), json={**body})
     assert response.status_code == 422
     with workspace.connect() as db:
         assert db.execute("SELECT count(*) FROM cv.position").fetchone() == (0,)
@@ -445,7 +397,7 @@ def test_invalid_position_inputs(
     ],
 )
 def test_invalid_jd_inputs(
-    workspace: AuthWorkspace, authority: Authority, changes: dict[str, Any]
+    workspace: AuthWorkspace, authority: RoleAuthority, changes: dict[str, Any]
 ) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC invalid JD")["id"]
@@ -462,12 +414,12 @@ def test_invalid_jd_inputs(
 
 
 def test_concurrent_keys_revision_and_lineage(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC concurrency")["id"]
     key = uuid4()
-    body = PositionCreate(purpose_id=UUID(a.purpose), title="SYNTHETIC same-key")
+    body = PositionCreate(title="SYNTHETIC same-key")
 
     def write(_: int) -> Any:
         return service(w).command("create", a.token, key, UUID(c), body)
@@ -486,12 +438,12 @@ def test_concurrent_keys_revision_and_lineage(
     with ThreadPoolExecutor(max_workers=2) as pool:
         statuses = list(pool.map(jd_write, [1, 2]))
     assert sorted(statuses) == [201, 409]
-    current = w.client.get(path, headers=a.headers(), params={"purpose_id": a.purpose}).json()
+    current = w.client.get(path, headers=a.headers(), params={}).json()
     assert (
         w.client.post(
             path,
             headers=a.headers(),
-            json={"purpose_id": a.purpose, "expected_revision": 1, "title": "Stale"},
+            json={"expected_revision": 1, "title": "Stale"},
         ).json()["code"]
         == "POSITION_REVISION_CONFLICT"
     )
@@ -501,7 +453,9 @@ def test_concurrent_keys_revision_and_lineage(
     assert current["revision"] == 2
 
 
-def test_final_revoke_and_restricted_sql(workspace: AuthWorkspace, authority: Authority) -> None:
+def test_final_revoke_and_restricted_sql(
+    workspace: AuthWorkspace, authority: RoleAuthority
+) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC finalization")["id"]
     bounds = Jsonb(
@@ -510,30 +464,35 @@ def test_final_revoke_and_restricted_sql(workspace: AuthWorkspace, authority: Au
         )
     )
     with pytest.raises(PositionError):
-        with service(w).transaction(a.token, UUID(a.purpose)) as (tx, _):
+        with service(w).transaction(a.token) as (tx, _):
             tx.execute(
-                "SELECT cv.position_write_v1(%s,%s,%s,%s,%s,%s,%s,%s)",
+                "SELECT cv.position_write_v2(%s,%s,%s,%s,%s,%s,%s)",
                 (
                     "create",
                     c,
                     None,
                     None,
-                    a.purpose,
                     uuid4(),
                     Jsonb({"title": "SYNTHETIC revoked before commit"}),
                     bounds,
                 ),
             )
-            tx.validate_constraints()
+            tx.execute("SELECT cv.staff_require_v2(%s)", ("position.write",))
             with w.connect() as db:
                 db.execute(
-                    "UPDATE cv.purpose_grant SET active=false "
-                    "WHERE (tenant_id,user_id,purpose_id)=(%s,%s,%s)",
-                    (a.tenant, a.user, a.purpose),
+                    "UPDATE cv.staff_session SET revoked_at=clock_timestamp() "
+                    "WHERE (tenant_id,user_id)=(%s,%s)",
+                    (a.tenant, a.user),
                 )
     with w.connect() as db:
         assert db.execute("SELECT count(*) FROM cv.position").fetchone() == (0,)
         assert db.execute("SELECT count(*) FROM cv.position_change").fetchone() == (0,)
+        assert db.execute(
+            "SELECT count(*) FROM cv.command_result_v2 WHERE operation LIKE 'position.%'"
+        ).fetchone() == (0,)
+        assert db.execute(
+            "SELECT count(*) FROM cv.audit_event WHERE action LIKE 'position.%'"
+        ).fetchone() == (0,)
     for role in ["cv_runtime", "cv_public"]:
         with w.connect(role) as db:
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
@@ -544,85 +503,105 @@ def test_final_revoke_and_restricted_sql(workspace: AuthWorkspace, authority: Au
                 )
     with w.connect("cv_public") as db:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
-            db.execute("SELECT cv.position_write_v1(NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)")
+            db.execute("SELECT cv.position_write_v2(NULL,NULL,NULL,NULL,NULL,NULL,NULL)")
 
 
 def test_jd_sql_immutability_and_no_history_rebinding(
-    workspace: AuthWorkspace, authority: Authority
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    w, a = workspace, authority
-    c = company_create(w, a, "SYNTHETIC immutable")["id"]
-    p = create(w, a, c)
-    path = prefix(c) + "/" + p["id"]
-    first = w.client.post(
-        path + "/jd-versions", headers=a.headers(), json=jd_body(a, p, status="approved")
-    ).json()
-    j = first["jd"]
-    engine, rubric = uuid4(), uuid4()
-    with w.connect() as db:
-        # Explicit legacy fixture, never an automatic product rubric or rating.
-        db.execute(
-            "INSERT INTO cv.engine_definition VALUES(%s,%s,'synthetic-legacy-four',%s,%s,"
-            "'final-integer-half-up','positive-weight-unknown-blocks-total')",
-            (a.tenant, engine, Jsonb({"rating_max": 4}), "1" * 64),
-        )
-        db.execute(
-            "INSERT INTO cv.rubric_version(tenant_id,id,position_id,jd_id,engine_id,version,"
-            "reference_date,definition,definition_digest,author_id) "
-            "VALUES(%s,%s,%s,%s,%s,1,NULL,%s,%s,%s)",
-            (a.tenant, rubric, p["id"], j["id"], engine, Jsonb({"legacy": True}), "2" * 64, a.user),
-        )
-        db.execute(
-            "INSERT INTO cv.rubric_criterion(tenant_id,rubric_id,criterion_key,ordinal,weight,"
-            "adapter,mandatory_definition) VALUES(%s,%s,'explicit-legacy-fixture',0,100,%s,NULL)",
-            (a.tenant, rubric, Jsonb({"values": [0, 1, 2, 3, 4]})),
-        )
-        bound_before = db.execute(
-            "SELECT to_jsonb(r) FROM cv.rubric_version r WHERE id=%s", (rubric,)
-        ).fetchone()
-    history_before = add_legacy_history(w, a, p["id"], j["id"], rubric)
-    with w.connect() as db:
-        before = db.execute(
-            "SELECT to_jsonb(j) FROM cv.jd_version j WHERE id=%s", (j["id"],)
-        ).fetchone()
-        with pytest.raises(psycopg.errors.CheckViolation):
-            db.execute("UPDATE cv.jd_version SET content='changed' WHERE id=%s", (j["id"],))
-        db.rollback()
-        with pytest.raises(psycopg.errors.CheckViolation):
-            db.execute("DELETE FROM cv.jd_version WHERE id=%s", (j["id"],))
-        db.rollback()
-    next_jd = w.client.post(
-        path + "/jd-versions",
-        headers=a.headers(),
-        json=jd_body(
-            a, first["position"], content="SYNTHETIC new job requirements", status="approved"
-        ),
-    )
-    assert next_jd.status_code == 201
-    with w.connect() as db:
-        assert (
-            db.execute("SELECT to_jsonb(j) FROM cv.jd_version j WHERE id=%s", (j["id"],)).fetchone()
-            == before
-        )
-        assert (
+    from conftest import make_workspace
+    from cv_api import companies, positions
+    from cv_foundation import database
+    from cv_foundation.database import SCHEMA_REVISION as CURRENT_HEAD
+    from test_companies import company_authority
+    from test_rubric_sql_migration import legacy_setup_job, migrate
+
+    with make_workspace(
+        pytestconfig, monkeypatch, "local", tmp_path, migration_revision="0038_candidate_search"
+    ) as w:
+        a = company_authority(w)
+        c, p, j, _ = legacy_setup_job(w, a)
+        path = prefix(c) + "/" + p["id"]
+        engine, rubric = uuid4(), uuid4()
+        with w.connect() as db:
+            # Explicit legacy fixture, never an automatic product rubric or rating.
             db.execute(
+                "INSERT INTO cv.engine_definition VALUES(%s,%s,'synthetic-legacy-four',%s,%s,"
+                "'final-integer-half-up','positive-weight-unknown-blocks-total')",
+                (a.tenant, engine, Jsonb({"rating_max": 4}), "1" * 64),
+            )
+            db.execute(
+                "INSERT INTO cv.rubric_version(tenant_id,id,position_id,jd_id,engine_id,version,"
+                "reference_date,definition,definition_digest,author_id) "
+                "VALUES(%s,%s,%s,%s,%s,1,NULL,%s,%s,%s)",
+                (
+                    a.tenant,
+                    rubric,
+                    p["id"],
+                    j["id"],
+                    engine,
+                    Jsonb({"legacy": True}),
+                    "2" * 64,
+                    a.user,
+                ),
+            )
+            db.execute(
+                "INSERT INTO cv.rubric_criterion(tenant_id,rubric_id,criterion_key,ordinal,weight,"
+                "adapter,mandatory_definition) "
+                "VALUES(%s,%s,'explicit-legacy-fixture',0,100,%s,NULL)",
+                (a.tenant, rubric, Jsonb({"values": [0, 1, 2, 3, 4]})),
+            )
+            bound_before = db.execute(
                 "SELECT to_jsonb(r) FROM cv.rubric_version r WHERE id=%s", (rubric,)
             ).fetchone()
-            == bound_before
+        history_before = add_legacy_history(w, a, p["id"], j["id"], rubric)
+        migrate(w, "upgrade", CURRENT_HEAD)
+        for module in [database, companies, positions]:
+            monkeypatch.setattr(module, "SCHEMA_REVISION", CURRENT_HEAD)
+        current = RoleAuthority(a.token, a.tenant, a.user)
+        assert snapshot(w) == history_before
+        with w.connect() as db:
+            before = db.execute(
+                "SELECT to_jsonb(j) FROM cv.jd_version j WHERE id=%s", (j["id"],)
+            ).fetchone()
+            with pytest.raises(psycopg.errors.CheckViolation):
+                db.execute("UPDATE cv.jd_version SET content='changed' WHERE id=%s", (j["id"],))
+            db.rollback()
+            with pytest.raises(psycopg.errors.CheckViolation):
+                db.execute("DELETE FROM cv.jd_version WHERE id=%s", (j["id"],))
+            db.rollback()
+        next_jd = w.client.post(
+            path + "/jd-versions",
+            headers=current.headers(),
+            json=jd_body(current, p, content="SYNTHETIC new job requirements", status="approved"),
         )
-        assert db.execute("SELECT count(*) FROM cv.evaluation").fetchone() == (1,)
-        assert db.execute("SELECT count(*) FROM cv.application").fetchone() == (1,)
-    assert snapshot(w) == history_before
+        assert next_jd.status_code == 201
+        with w.connect() as db:
+            assert (
+                db.execute(
+                    "SELECT to_jsonb(j) FROM cv.jd_version j WHERE id=%s", (j["id"],)
+                ).fetchone()
+                == before
+            )
+            assert (
+                db.execute(
+                    "SELECT to_jsonb(r) FROM cv.rubric_version r WHERE id=%s", (rubric,)
+                ).fetchone()
+                == bound_before
+            )
+            assert db.execute("SELECT count(*) FROM cv.evaluation").fetchone() == (1,)
+            assert db.execute("SELECT count(*) FROM cv.application").fetchone() == (1,)
+        assert snapshot(w) == history_before
 
 
 def test_literal_search_pagination_and_effective_limits(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC pages")["id"]
     for title in ["MẪU 100%_one", "mẫu other", "SYNTHETIC plain"]:
         create(w, a, c, title)
-    params: dict[str, str | int] = {"purpose_id": a.purpose, "limit": 1}
+    params: dict[str, str | int] = {"limit": 1}
     seen: list[str] = []
     while True:
         response = w.client.get(prefix(c), headers=a.headers(), params=params)
@@ -635,11 +614,7 @@ def test_literal_search_pagination_and_effective_limits(
     assert len(seen) == len(set(seen)) == 3 and seen == sorted(seen)
     for term, count in [("mẫu", 2), ("%_", 1), ("' OR 1=1 --", 0), ("\\", 0)]:
         assert (
-            len(
-                w.client.get(
-                    prefix(c), headers=a.headers(), params={"purpose_id": a.purpose, "q": term}
-                ).json()["items"]
-            )
+            len(w.client.get(prefix(c), headers=a.headers(), params={"q": term}).json()["items"])
             == count
         )
     raw = w.settings.model_dump(mode="json")
@@ -654,26 +629,13 @@ def test_literal_search_pagination_and_effective_limits(
     with TestClient(
         create_app(type(w.settings).model_validate(raw)), base_url=w.settings.network.api_origin
     ) as client:
-        page = client.get(prefix(c), headers=a.headers(), params={"purpose_id": a.purpose}).json()
+        page = client.get(prefix(c), headers=a.headers(), params={}).json()
         assert page["limit"] == 1 and page["constraints"]["title_characters"] == 3
+        assert client.get(prefix(c), headers=a.headers(), params={"limit": 3}).status_code == 422
         assert (
-            client.get(
-                prefix(c), headers=a.headers(), params={"purpose_id": a.purpose, "limit": 3}
-            ).status_code
-            == 422
+            client.post(prefix(c), headers=a.headers(), json={"title": "four"}).status_code == 422
         )
-        assert (
-            client.post(
-                prefix(c), headers=a.headers(), json={"purpose_id": a.purpose, "title": "four"}
-            ).status_code
-            == 422
-        )
-        assert (
-            client.get(
-                prefix(c), headers=a.headers(), params={"purpose_id": a.purpose, "q": "four"}
-            ).status_code
-            == 422
-        )
+        assert client.get(prefix(c), headers=a.headers(), params={"q": "four"}).status_code == 422
         p = page["items"][0]
         path = prefix(c) + "/" + p["id"] + "/jd-versions"
         assert (
@@ -697,7 +659,7 @@ def test_literal_search_pagination_and_effective_limits(
 
 
 def test_model_free_core_and_actual_http_socket(
-    workspace: AuthWorkspace, authority: Authority, tmp_path: Path
+    workspace: AuthWorkspace, authority: RoleAuthority, tmp_path: Path
 ) -> None:
     w, a = workspace, authority
     raw = w.settings.model_dump(mode="json")
@@ -731,12 +693,12 @@ def test_model_free_core_and_actual_http_socket(
             company = client.post(
                 "/staff/v1/companies",
                 headers=a.headers(),
-                json={"purpose_id": a.purpose, "name": "SYNTHETIC socket"},
+                json={"name": "SYNTHETIC socket"},
             ).json()["company"]
             created = client.post(
                 prefix(company["id"]),
                 headers=a.headers(),
-                json={"purpose_id": a.purpose, "title": "SYNTHETIC no model"},
+                json={"title": "SYNTHETIC no model"},
             )
             assert (
                 created.status_code == 201
@@ -812,7 +774,7 @@ def test_model_free_core_and_actual_http_socket(
 
 
 def test_actual_scoped_query_plans(
-    workspace: AuthWorkspace, authority: Authority, pytestconfig: pytest.Config
+    workspace: AuthWorkspace, authority: RoleAuthority, pytestconfig: pytest.Config
 ) -> None:
     w, a = workspace, authority
     c = company_create(w, a, "SYNTHETIC query company")["id"]
@@ -831,7 +793,7 @@ def test_actual_scoped_query_plans(
         ).fetchone()
         assert observed == ("cv_runtime", True, True)
         db.execute("SELECT cv.auth_bind(%s,%s)", (w.instance_id, a.token))
-        db.execute("SELECT cv.company_authorize(%s)", (a.purpose,))
+        db.execute("SELECT cv.company_authorize_v2()")
         for name, statement, params in [
             (
                 "active-page",

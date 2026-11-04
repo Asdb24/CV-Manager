@@ -6,14 +6,12 @@ from uuid import UUID
 from cv_foundation.auth_contracts import (
     BootstrapCreate,
     Confirmed,
-    GrantRecord,
     InstanceStatus,
     LoginRequest,
     LoginResult,
     PolicyActivate,
     PolicyRecord,
     PolicyRevoke,
-    PurposeGrant,
     SessionRevoke,
     StaffCreate,
     StaffIdentity,
@@ -21,6 +19,7 @@ from cv_foundation.auth_contracts import (
     StaffUpdate,
 )
 from cv_foundation.contracts import SafeError
+from cv_foundation.staff_access_contracts import StaffAccess
 from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -69,6 +68,10 @@ def router(authentication: Authentication) -> APIRouter:
     def current(token: StaffProof) -> StaffIdentity:
         return authentication.current(token)
 
+    @routes.get("/staff/v1/access", operation_id="staffAccess", response_model=StaffAccess)
+    def access(token: StaffProof) -> StaffAccess:
+        return authentication.access(token)
+
     @routes.post("/auth/v1/logout", operation_id="staffLogout", response_model=Confirmed)
     def logout(token: StaffProof) -> Confirmed:
         authentication.logout(token)
@@ -114,11 +117,5 @@ def router(authentication: Authentication) -> APIRouter:
         policy_id: UUID, body: PolicyRevoke, token: StaffProof, key: OperationKey
     ) -> Confirmed:
         return Confirmed.model_validate(authentication.policy_command(token, key, body, policy_id))
-
-    @routes.post(
-        "/staff/v1/purpose-grants", operation_id="grantPurpose", response_model=GrantRecord
-    )
-    def grant(body: PurposeGrant, token: StaffProof, key: OperationKey) -> GrantRecord:
-        return GrantRecord.model_validate(authentication.policy_command(token, key, body))
 
     return routes

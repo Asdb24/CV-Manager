@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0038_candidate_search"
+SCHEMA_REVISION = "0040_staff_role_business"
 
 
 class PersistenceError(RuntimeError):
@@ -63,6 +63,9 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1108": "CANDIDATE_NOT_FOUND",
         "P1109": "CANDIDATE_LIFECYCLE_CONFLICT",
         "P1110": "CANDIDATE_POLICY_INVALID",
+        "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
+        "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
+        "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",
     }.get(error.sqlstate or "", "DATABASE_UNAVAILABLE")
     return PersistenceError(code)
 
@@ -224,9 +227,9 @@ def database_readiness(component: Literal["api", "worker"], database: Database |
         owner_phase="03",
     )
     capabilities["company"] = Capability(
-        # Anonymous readiness cannot establish a current staff/purpose grant.
+        # Anonymous readiness cannot establish current authenticated account-role authority.
         state="unavailable",
-        required_dependencies=["database", "staff_authentication", "current_purpose"],
+        required_dependencies=["database", "staff_authentication", "current_account_role"],
         code=(
             "COMPANY_API_REQUIRES_CURRENT_AUTHORITY"
             if available and component == "api"

@@ -1,0 +1,125 @@
+{
+  "scope": "Actual React components with isolated synthetic transport only; no real DB/API, no port or product writes",
+  "cases": [
+    {
+      "id": "DUPLICATE_WITHDRAWAL_REFRESH",
+      "observed_bug": true,
+      "expected_current_duplicates": {
+        "items": [],
+        "limit": 10,
+        "automatic_merge": false
+      },
+      "rendered_after_successful_focus_refresh": "Liên hệ có thể trùng\n\nChỉ gợi ý hồ sơ được phép xem trong cơ quan hiện tại. Mỗi người vẫn là một hồ sơ riêng; không tự gộp danh tính.\n\nSYNTHETIC Withdrawn duplicate name\n\nTrùng email\n\nXem hồ sơ để rà soát",
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": false
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "history"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": false
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": true
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": true
+        }
+      ],
+      "js_errors": []
+    },
+    {
+      "id": "SECOND_PAGE_STAFF_CONFLICT",
+      "observed_bug": true,
+      "draft_role_retained": "admin",
+      "latest_revision_control_count": 0,
+      "save_disabled": true,
+      "outer_pagination_blocked_by_modal": true,
+      "dialog_text": "Sửa tài khoản synthetic-second-page\nTên đăng nhập\nVai trò\nChọn vai trò\nQuản trị\nNhân viên tuyển dụng\nTài khoản hoạt động\n\nThao tác dùng phiên bản 1. Máy chủ kiểm tra quyền và điều kiện quản trị cuối cùng.\n\nChưa lưu được vì dữ liệu hoặc điều kiện thao tác đã thay đổi. Đọc lại trước khi tiếp tục.\n\nBản nháp được giữ lại. Đọc lại danh sách để tìm phiên bản hiện tại; tải thêm nếu tài khoản nằm ở trang sau.\n\nĐọc bản hiện tại\nĐóngLưu tài khoản",
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": false
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "history"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": false
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": true
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": true
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": null
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": "synthetic-admin"
+        },
+        {
+          "method": "POST",
+          "path": "/staff/v1/users/{user_id}",
+          "expected_revision": 1
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": null
+        }
+      ],
+      "js_errors": []
+    }
+  ]
+}

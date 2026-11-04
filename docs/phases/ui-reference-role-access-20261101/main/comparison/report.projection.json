@@ -1,0 +1,5946 @@
+{
+  "schema": "ui-reference-capture/v1",
+  "startedAt": "2026-10-31T11:46:00.933Z",
+  "referenceRoot": "<USER_HOME>\\Downloads\\Download\\test\\shadcn tét\\output\\UI_FINAL_HANDOFF_2026-10-31",
+  "desktopUrl": "http://127.0.0.1:65186/",
+  "websiteUrl": "http://127.0.0.1:65187/web.html",
+  "executablePath": "<USER_HOME>\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+  "executableSha256": "f77d8e27c8db1e4ac0399459a00e0c97bb9417adc393474cabaffebe2314ecb0",
+  "toolRoot": "<USER_HOME>\\Downloads\\Download\\test\\shadcn tét",
+  "playwrightPath": "<USER_HOME>\\Downloads\\Download\\test\\shadcn tét\\node_modules\\@playwright\\test\\index.js",
+  "playwrightVersion": "1.64.1",
+  "requiredEnvironment": {
+    "browser": "156.0.8078.4",
+    "deviceScaleFactor": 1,
+    "locale": "vi-VN",
+    "colorScheme": "light",
+    "reducedMotion": "reduce"
+  },
+  "timeoutMs": 15000,
+  "packageManifestSha256": "2b7c8082ad4fa840e60793647b28a292b2f8fec13942cf8e55cd4d344da1533d",
+  "imageManifestSha256": "4b9b2d12bebae71fecc28d597a9d2468f12dff7f4fc08d1c81a2e8c3a8c78556",
+  "scriptHashes": {
+    "capture.mjs": "3f5a326f5e34d22bc5d7d88106b02a9703aa4926f9cd2e435a015c9a3bf2ec60",
+    "states.mjs": "627ad54426b37b00e13bf1270c7e2faaace6269acdb81f72deb03faeba49dc6c",
+    "states.json": "8f93837b7c5fef91a0729e02e7273158fb1b5bd371fafc1f86568d30f7db61e9",
+    "pixels.mjs": "c2914039b4c11fe0dddb7e012eb70a37950e23945e8aa580a7f24acb16a2d497"
+  },
+  "requestedStates": 64,
+  "stateModel": "ONE_SOURCE_PRODUCER_PAGE; exact navigation/reload vs continuation boundaries from capture-final-handoff.mjs",
+  "fixtureMode": "REFERENCE_SYNTHETIC_UI",
+  "servicesStarted": false,
+  "dependencyInstalls": false,
+  "limitations": "All64 fixture states and exact PNG comparison only; no API authentication/upload/consent/scoring/native or universal accessibility acceptance.",
+  "finishedAt": "2026-10-31T11:46:37.057Z",
+  "actualBrowser": "156.0.8078.4",
+  "outcome": "NOT_EXACT_OR_INCOMPLETE",
+  "attemptedStates": 64,
+  "actualStates": 64,
+  "comparedStates": 64,
+  "exactStates": 60,
+  "differentStates": 4,
+  "failedStates": 0,
+  "missingStates": 0,
+  "unattemptedStates": 0,
+  "inputsUnchanged": true,
+  "interrupted": null,
+  "browserCleanupAttempted": true,
+  "browserConnectedAfterCleanup": false,
+  "cleanupErrors": [],
+  "fatal": null,
+  "states": [
+    {
+      "sequence": 1,
+      "file": "software/login.png",
+      "startedAt": "2026-10-31T11:46:01.649Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#login",
+        "title": "Đăng nhập — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "2e9e485dd7767a18593da83d376a5c9d1a70a7e92da2b2cff82bb044c593b2e0",
+      "expectedSha256": "2e9e485dd7767a18593da83d376a5c9d1a70a7e92da2b2cff82bb044c593b2e0",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:02.415Z"
+    },
+    {
+      "sequence": 2,
+      "file": "software/overview.png",
+      "startedAt": "2026-10-31T11:46:02.417Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#overview",
+        "title": "Tổng quan — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tổng quan",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 181.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 181.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "d4fbb3d9addc0f88f77122628df3fcbcac1c0ecbf9aad23c2278137eb90ed2e4",
+      "expectedSha256": "d4fbb3d9addc0f88f77122628df3fcbcac1c0ecbf9aad23c2278137eb90ed2e4",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:02.943Z"
+    },
+    {
+      "sequence": 3,
+      "file": "software/candidates.png",
+      "startedAt": "2026-10-31T11:46:02.945Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#candidates",
+        "title": "Ứng viên — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Ứng viên",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 237.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 237.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "62da76712a0c8669d70f7026cca72f90b10841da135634c107800d579982e955",
+      "expectedSha256": "62da76712a0c8669d70f7026cca72f90b10841da135634c107800d579982e955",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:03.472Z"
+    },
+    {
+      "sequence": 4,
+      "file": "software/profile.png",
+      "startedAt": "2026-10-31T11:46:03.474Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#profile",
+        "title": "Hồ sơ ứng viên — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "ca9387512f93e2fa01e669a2462bff0689b81ad98497fa6e452d293a0bc437f5",
+      "expectedSha256": "ca9387512f93e2fa01e669a2462bff0689b81ad98497fa6e452d293a0bc437f5",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:03.992Z"
+    },
+    {
+      "sequence": 5,
+      "file": "software/positions.png",
+      "startedAt": "2026-10-31T11:46:03.994Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1403
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [
+          "Mô tả"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "36f73d2de625b253e14e91b74120fee1d1f80eed3e6fa98af7aa8dc6eafbcfe7",
+      "expectedSha256": "36f73d2de625b253e14e91b74120fee1d1f80eed3e6fa98af7aa8dc6eafbcfe7",
+      "diffSha256": "f72173bd53b86c419728eeada8bfec8e8a33736f4a0bc519bb35a9b50e48db10",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1403
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1403
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1403,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:04.746Z"
+    },
+    {
+      "sequence": 6,
+      "file": "software/companies.png",
+      "startedAt": "2026-10-31T11:46:04.748Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#companies",
+        "title": "Công ty — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Công ty",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 349.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 349.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "eeb06f4c43e3d5070a854c5a7b18e0975be1fdc705c611e2ae1b2333465925fc",
+      "expectedSha256": "eeb06f4c43e3d5070a854c5a7b18e0975be1fdc705c611e2ae1b2333465925fc",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:05.172Z"
+    },
+    {
+      "sequence": 7,
+      "file": "software/review.png",
+      "startedAt": "2026-10-31T11:46:05.174Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1331
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [
+          "Đánh giá"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "dc90a67228ce445d3e03841ec2f27c1648136043e47b83c30ae7679c5b1d224a",
+      "expectedSha256": "dc90a67228ce445d3e03841ec2f27c1648136043e47b83c30ae7679c5b1d224a",
+      "diffSha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1331
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1331
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1331,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:05.899Z"
+    },
+    {
+      "sequence": 8,
+      "file": "software/compare.png",
+      "startedAt": "2026-10-31T11:46:05.901Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#compare",
+        "title": "Đối chiếu — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1452
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đối chiếu",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "e1aa1e59b2c92fe6d30c91c040090b8ad250c4fdb7fe32cd3c4b2dd6b7500a15",
+      "expectedSha256": "e1aa1e59b2c92fe6d30c91c040090b8ad250c4fdb7fe32cd3c4b2dd6b7500a15",
+      "diffSha256": "5518b4961a1db6d671fd792753a9b1029d378e8367abacccf72896905b593a21",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1452
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1452
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1452,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:06.644Z"
+    },
+    {
+      "sequence": 9,
+      "file": "software/reports.png",
+      "startedAt": "2026-10-31T11:46:06.646Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#reports",
+        "title": "Báo cáo — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1107
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Báo cáo",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 517.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 517.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "2b206052c6db50d0d8ae506f7295bfb8e1943dd6fb5949739a9c6513e64f25e3",
+      "expectedSha256": "2b206052c6db50d0d8ae506f7295bfb8e1943dd6fb5949739a9c6513e64f25e3",
+      "diffSha256": "78cacfb9249ef69e24f84713b4dc69c9f0e3bad006144f96d012e5665dbf1bcb",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1107
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1107
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1107,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:07.295Z"
+    },
+    {
+      "sequence": 10,
+      "file": "software/settings.png",
+      "startedAt": "2026-10-31T11:46:07.297Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#settings",
+        "title": "Cài đặt — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "ab075b6cedc9ca132323e07c4845ccc7267b9a2ff97724732667925d16d92acd",
+      "expectedSha256": "ab075b6cedc9ca132323e07c4845ccc7267b9a2ff97724732667925d16d92acd",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:07.687Z"
+    },
+    {
+      "sequence": 11,
+      "file": "software/login-local.png",
+      "startedAt": "2026-10-31T11:46:07.689Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "check",
+            "role": "radio",
+            "name": "Cục bộ",
+            "value": true,
+            "exact": false
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#login",
+        "title": "Đăng nhập — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "66928021921230886da55c1845cd6fe01d0b4fcd48e4a08ede3def90b94bebac",
+      "expectedSha256": "66928021921230886da55c1845cd6fe01d0b4fcd48e4a08ede3def90b94bebac",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:08.176Z"
+    },
+    {
+      "sequence": 12,
+      "file": "software/login-visible-password.png",
+      "startedAt": "2026-10-31T11:46:08.178Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "fill",
+            "label": "Tên đăng nhập",
+            "value": "linh.demo"
+          },
+          {
+            "op": "fill",
+            "label": "Mật khẩu",
+            "value": "mat-khau-mau"
+          },
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Hiện mật khẩu"
+          }
+        ],
+        "previous_file": "software/login-local.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#login",
+        "title": "Đăng nhập — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "06ea987b6031248dd538ecf5eb2a55379b686273d9d557941a19aa6f70aede4a",
+      "expectedSha256": "06ea987b6031248dd538ecf5eb2a55379b686273d9d557941a19aa6f70aede4a",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:08.575Z"
+    },
+    {
+      "sequence": 13,
+      "file": "software/candidates-empty.png",
+      "startedAt": "2026-10-31T11:46:08.576Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "fill",
+            "label": "Tìm ứng viên",
+            "value": "khong-co-ho-so"
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#candidates",
+        "title": "Ứng viên — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Ứng viên",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 237.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 237.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "ee1ca91d27a6bd1e0f16640dc893cfd6cb287664882abcc02a342e89763ca142",
+      "expectedSha256": "ee1ca91d27a6bd1e0f16640dc893cfd6cb287664882abcc02a342e89763ca142",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:09.005Z"
+    },
+    {
+      "sequence": 14,
+      "file": "software/review-questions.png",
+      "startedAt": "2026-10-31T11:46:09.007Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "click",
+            "role": "tab",
+            "name": "Câu hỏi",
+            "exact": true
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1291
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [
+          "Câu hỏi"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "afb6218269827132ae8ac850e3c3636648fd500a549ae0db573cfabf0e91d6af",
+      "expectedSha256": "afb6218269827132ae8ac850e3c3636648fd500a549ae0db573cfabf0e91d6af",
+      "diffSha256": "c8767afafb98898bd787dc4c1eec558693fe9a81ef04dcc504fb22f68b5ceb6e",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1291
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1291
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1291,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:09.590Z"
+    },
+    {
+      "sequence": 15,
+      "file": "software/review-history.png",
+      "startedAt": "2026-10-31T11:46:09.592Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "tab",
+            "name": "Lịch sử",
+            "exact": true
+          }
+        ],
+        "previous_file": "software/review-questions.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1291
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [
+          "Lịch sử"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "25d81f61d86363066c46f1321df4b987a254d775ec1b049f0fd59e8688be6155",
+      "expectedSha256": "25d81f61d86363066c46f1321df4b987a254d775ec1b049f0fd59e8688be6155",
+      "diffSha256": "c8767afafb98898bd787dc4c1eec558693fe9a81ef04dcc504fb22f68b5ceb6e",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1291
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1291
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1291,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:10.063Z"
+    },
+    {
+      "sequence": 16,
+      "file": "software/review-typescript.png",
+      "startedAt": "2026-10-31T11:46:10.066Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "tab",
+            "name": "Đánh giá",
+            "exact": true
+          },
+          {
+            "op": "cssClick",
+            "selector": ".evidence-card",
+            "index": 1
+          }
+        ],
+        "previous_file": "software/review-history.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 81,
+          "width": 1440,
+          "height": 1331
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 324.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 324.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [
+          "Đánh giá"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "67f1fd04c643cc24641e00a437b0a739090d18a0b1134f7caac1c169abd26bcb",
+      "expectedSha256": "67f1fd04c643cc24641e00a437b0a739090d18a0b1134f7caac1c169abd26bcb",
+      "diffSha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1331
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1331
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1331,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:10.644Z"
+    },
+    {
+      "sequence": 17,
+      "file": "software/dialog-edit.png",
+      "startedAt": "2026-10-31T11:46:10.645Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Sửa đánh giá",
+            "exact": true
+          }
+        ],
+        "previous_file": "software/review-typescript.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 81,
+          "width": 1440,
+          "height": 1331
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 324.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 324.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [
+          "Đánh giá"
+        ],
+        "dialogs": [
+          {
+            "titleId": "radix-_r_5_",
+            "descriptionId": "radix-_r_6_"
+          }
+        ]
+      },
+      "actualSha256": "161710431156e23e2ee47095162e3d5cc6d5cbef33cdc505d35208a3b4df80d5",
+      "expectedSha256": "161710431156e23e2ee47095162e3d5cc6d5cbef33cdc505d35208a3b4df80d5",
+      "diffSha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1331
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1331
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1331,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:11.501Z"
+    },
+    {
+      "sequence": 18,
+      "file": "software/dialog-revision.png",
+      "startedAt": "2026-10-31T11:46:11.502Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "key",
+            "value": "Escape"
+          },
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Tạo phiên bản mới",
+            "exact": true
+          }
+        ],
+        "previous_file": "software/dialog-edit.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 331,
+          "width": 1440,
+          "height": 1331
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 74.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 74.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [
+          "Đánh giá"
+        ],
+        "dialogs": [
+          {
+            "titleId": "radix-_r_5_",
+            "descriptionId": "radix-_r_6_"
+          }
+        ]
+      },
+      "actualSha256": "d60d13fec620b327ef463fe8ddfff38b12b3f0b31a21ffe0cb9a0047ead35ece",
+      "expectedSha256": "d60d13fec620b327ef463fe8ddfff38b12b3f0b31a21ffe0cb9a0047ead35ece",
+      "diffSha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1331
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1331
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1331,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:12.244Z"
+    },
+    {
+      "sequence": 19,
+      "file": "software/review-approved.png",
+      "startedAt": "2026-10-31T11:46:12.245Z",
+      "status": "DIFFERENT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "select",
+            "label": "Chọn hồ sơ đánh giá",
+            "value": "HS-0038"
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1331
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0038",
+        "selectedTabs": [
+          "Đánh giá"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "2343606424b2d457495b3fa69177cfe80e6a0d6f63129021be19d93ad5b311a7",
+      "expectedSha256": "91bb13f01310d29427c517f47f2cd2abbc0f0b4d1682dd73551cf91f08aa72d2",
+      "diffSha256": "afac5c6789eb3458651dfb81905b9b7ebcdcb6b8115d74892f397988f90e3b1c",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1331
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1331
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1331,
+        "differentPixels": 9288,
+        "overlappingDifferentPixels": 9288,
+        "missingPixels": 0,
+        "exactMatch": false,
+        "differenceBounds": {
+          "left": 20,
+          "top": 231,
+          "right": 191,
+          "bottom": 284
+        }
+      },
+      "finishedAt": "2026-10-31T11:46:12.895Z"
+    },
+    {
+      "sequence": 20,
+      "file": "software/review-incomplete.png",
+      "startedAt": "2026-10-31T11:46:12.897Z",
+      "status": "DIFFERENT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "select",
+            "label": "Chọn hồ sơ đánh giá",
+            "value": "HS-0039"
+          }
+        ],
+        "previous_file": "software/review-approved.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1331
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0039",
+        "selectedTabs": [
+          "Đánh giá"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "9d9ae3c2577d0a6d64091805f54a3ded3a713fa282a1c11402de63f85eeeb889",
+      "expectedSha256": "32da08d868487102400f46b17ab84c2b41b23879e3c08a4b8089aa8e9a107545",
+      "diffSha256": "afac5c6789eb3458651dfb81905b9b7ebcdcb6b8115d74892f397988f90e3b1c",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1331
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1331
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1331,
+        "differentPixels": 9288,
+        "overlappingDifferentPixels": 9288,
+        "missingPixels": 0,
+        "exactMatch": false,
+        "differenceBounds": {
+          "left": 20,
+          "top": 231,
+          "right": 191,
+          "bottom": 284
+        }
+      },
+      "finishedAt": "2026-10-31T11:46:13.440Z"
+    },
+    {
+      "sequence": 21,
+      "file": "software/review-keyboard-focus.png",
+      "startedAt": "2026-10-31T11:46:13.441Z",
+      "status": "DIFFERENT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "focus",
+            "role": "tab",
+            "name": "Đánh giá"
+          },
+          {
+            "op": "key",
+            "value": "ArrowRight"
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1291
+        },
+        "activeElement": {
+          "tag": "BUTTON",
+          "role": "tab",
+          "name": "Câu hỏi"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [
+          "Câu hỏi"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "5715e29ff1f0bc3c1765bab87f4f02c0d9373dc09c43a9b60ddb2c7eedc040da",
+      "expectedSha256": "19e0c69b37698c547da97a24b73d9afca0f8edc029445e4e47b1efd55213e672",
+      "diffSha256": "63cb3f2a6f9b531e90e7aa37ddfed7d18102c9f04c821bb33a19aa3baac99dee",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1291
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1291
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1291,
+        "differentPixels": 9288,
+        "overlappingDifferentPixels": 9288,
+        "missingPixels": 0,
+        "exactMatch": false,
+        "differenceBounds": {
+          "left": 20,
+          "top": 7,
+          "right": 191,
+          "bottom": 60
+        }
+      },
+      "finishedAt": "2026-10-31T11:46:14.085Z"
+    },
+    {
+      "sequence": 22,
+      "file": "software/settings-admin.png",
+      "startedAt": "2026-10-31T11:46:14.087Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "select",
+            "label": "Vai trò mẫu",
+            "value": "admin",
+            "exact": false
+          },
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Áp dụng cho phiên mẫu"
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#settings",
+        "title": "Cài đặt — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "f14d4316381bc021f4a6b0b65cf4fed97be44f64c5bbf9df71dd9b4ae1ff15e2",
+      "expectedSha256": "f14d4316381bc021f4a6b0b65cf4fed97be44f64c5bbf9df71dd9b4ae1ff15e2",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:14.636Z"
+    },
+    {
+      "sequence": 23,
+      "file": "software/dialog-assign.png",
+      "startedAt": "2026-10-31T11:46:14.637Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "nav",
+            "name": "Ứng viên",
+            "exact": true
+          },
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Xem hồ sơ Nguyễn Minh An"
+          },
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Đổi người phụ trách"
+          }
+        ],
+        "previous_file": "software/settings-admin.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#profile",
+        "title": "Hồ sơ ứng viên — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": [
+          {
+            "titleId": "radix-_r_1_",
+            "descriptionId": "radix-_r_2_"
+          }
+        ]
+      },
+      "actualSha256": "dba81fc14b29d504316bba50182ab69da47f9c86ffb7bf3e368fec1d89e79333",
+      "expectedSha256": "dba81fc14b29d504316bba50182ab69da47f9c86ffb7bf3e368fec1d89e79333",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:15.305Z"
+    },
+    {
+      "sequence": 24,
+      "file": "software/review-offline-expired.png",
+      "startedAt": "2026-10-31T11:46:15.306Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "select",
+            "label": "Trạng thái kết nối",
+            "value": "expired",
+            "exact": false
+          },
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Áp dụng cho phiên mẫu"
+          },
+          {
+            "op": "nav",
+            "name": "Đánh giá hồ sơ",
+            "exact": false
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "393b45cc85e835765b4a755b053f95b6952e8501824a873ad9b97ccb139286e4",
+      "expectedSha256": "393b45cc85e835765b4a755b053f95b6952e8501824a873ad9b97ccb139286e4",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:15.914Z"
+    },
+    {
+      "sequence": 25,
+      "file": "software/review-offline-valid.png",
+      "startedAt": "2026-10-31T11:46:15.916Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "select",
+            "label": "Trạng thái kết nối",
+            "value": "offline",
+            "exact": false
+          },
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Áp dụng cho phiên mẫu"
+          },
+          {
+            "op": "nav",
+            "name": "Đánh giá hồ sơ",
+            "exact": false
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1331
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 405.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [
+          "Đánh giá"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "89a062ddd0bc2a28f4db62449763f9139109ece9cef3c3e8c073d51f3d8e0129",
+      "expectedSha256": "89a062ddd0bc2a28f4db62449763f9139109ece9cef3c3e8c073d51f3d8e0129",
+      "diffSha256": "d18aa876b45e6714955dd4a9302e8f83d8591f5029a8500fd869a5bf7d292ca5",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1331
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1331
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1331,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:16.741Z"
+    },
+    {
+      "sequence": 26,
+      "file": "software/positions-criteria.png",
+      "startedAt": "2026-10-31T11:46:16.743Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "click",
+            "role": "tab",
+            "name": "Tiêu chí",
+            "exact": true
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1371
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [
+          "Tiêu chí"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "03638f6794790e508fc96274135aee6542347b88bdf50adba40a2a3dbe43b938",
+      "expectedSha256": "03638f6794790e508fc96274135aee6542347b88bdf50adba40a2a3dbe43b938",
+      "diffSha256": "6b4dc3e85a926c6ea7bd54bf526dbc8a224c8a82d8589bc5e1cfbd218eb868f9",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1371
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1371
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1371,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:17.530Z"
+    },
+    {
+      "sequence": 27,
+      "file": "software/positions-applicants.png",
+      "startedAt": "2026-10-31T11:46:17.532Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "tab",
+            "name": "Hồ sơ (3)",
+            "exact": true
+          }
+        ],
+        "previous_file": "software/positions-criteria.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1376
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [
+          "Hồ sơ (3)"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "3a9d4be6666abaaefe342094c48d311a8fca6b5e4eb61cc381844ef56464a1a7",
+      "expectedSha256": "3a9d4be6666abaaefe342094c48d311a8fca6b5e4eb61cc381844ef56464a1a7",
+      "diffSha256": "ee3a64aa514afc43175a8bf51e8ec180c33cb3038976c5a9a07884d9e6e6a3e9",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1376
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1376
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1376,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:18.055Z"
+    },
+    {
+      "sequence": 28,
+      "file": "software/positions-backend.png",
+      "startedAt": "2026-10-31T11:46:18.057Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Backend Developer",
+            "exact": false
+          }
+        ],
+        "previous_file": "software/positions-applicants.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1403
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [
+          "Mô tả"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "c3a8cd9e31626727821186e974f5c08e240e80c5fc17fb9fc134a34e12ec0ce1",
+      "expectedSha256": "c3a8cd9e31626727821186e974f5c08e240e80c5fc17fb9fc134a34e12ec0ce1",
+      "diffSha256": "f72173bd53b86c419728eeada8bfec8e8a33736f4a0bc519bb35a9b50e48db10",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1403
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1403
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1403,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:18.625Z"
+    },
+    {
+      "sequence": 29,
+      "file": "software/positions-backend-criteria.png",
+      "startedAt": "2026-10-31T11:46:18.627Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "tab",
+            "name": "Tiêu chí",
+            "exact": true
+          }
+        ],
+        "previous_file": "software/positions-backend.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1280
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [
+          "Tiêu chí"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "03a164b2712faff6f4c7798c0257ba7bc30f8192498e91090a9adf23a479c675",
+      "expectedSha256": "03a164b2712faff6f4c7798c0257ba7bc30f8192498e91090a9adf23a479c675",
+      "diffSha256": "fd39dc8d45b2d2625a39d4250c7625bf40793046f4ceae967cfdda56c2424c98",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1280
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1280
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1280,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:19.154Z"
+    },
+    {
+      "sequence": 30,
+      "file": "software/positions-backend-applicants.png",
+      "startedAt": "2026-10-31T11:46:19.156Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "tab",
+            "name": "Hồ sơ (1)",
+            "exact": true
+          }
+        ],
+        "previous_file": "software/positions-backend-criteria.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1147
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [
+          "Hồ sơ (1)"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "f885c3efccd388406d41a46d9c2683791c5b6a9e27608a39bfad80fe4d4f81e2",
+      "expectedSha256": "f885c3efccd388406d41a46d9c2683791c5b6a9e27608a39bfad80fe4d4f81e2",
+      "diffSha256": "29e37f5ef8b1be6fb0bd90c09040a2ae17dcd9b9efa542578f9d745992acc2d1",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1147
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1147
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1147,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:19.680Z"
+    },
+    {
+      "sequence": 31,
+      "file": "software/positions-qa.png",
+      "startedAt": "2026-10-31T11:46:19.682Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "button",
+            "name": "QA Engineer",
+            "exact": false
+          }
+        ],
+        "previous_file": "software/positions-backend-applicants.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 75,
+          "width": 1440,
+          "height": 1403
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 218.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 218.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [
+          "Mô tả"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "e8c237d9a59502aa61b635572d43b01244a2ad1f437017561051e728de59b8d8",
+      "expectedSha256": "e8c237d9a59502aa61b635572d43b01244a2ad1f437017561051e728de59b8d8",
+      "diffSha256": "f72173bd53b86c419728eeada8bfec8e8a33736f4a0bc519bb35a9b50e48db10",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1403
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1403
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1403,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:20.238Z"
+    },
+    {
+      "sequence": 32,
+      "file": "software/positions-empty.png",
+      "startedAt": "2026-10-31T11:46:20.239Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "fill",
+            "role": "searchbox",
+            "name": "Tìm vị trí tuyển dụng",
+            "value": "khong-co-vi-tri"
+          }
+        ],
+        "previous_file": "software/positions-qa.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 293.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "57727b57861ebce68c6279ab7bcc096e9d4a28a5e10d6637782e5d920bc9266e",
+      "expectedSha256": "57727b57861ebce68c6279ab7bcc096e9d4a28a5e10d6637782e5d920bc9266e",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:20.611Z"
+    },
+    {
+      "sequence": 33,
+      "file": "software/compare-three.png",
+      "startedAt": "2026-10-31T11:46:20.613Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "check",
+            "role": "checkbox",
+            "name": "Đặng Tuấn Kiệt",
+            "value": true,
+            "exact": false
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#compare",
+        "title": "Đối chiếu — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1452
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đối chiếu",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "864c637dbf91cb94c3ead59e4e7c59eb558a7b92616501182509fcd213ebfcf6",
+      "expectedSha256": "864c637dbf91cb94c3ead59e4e7c59eb558a7b92616501182509fcd213ebfcf6",
+      "diffSha256": "5518b4961a1db6d671fd792753a9b1029d378e8367abacccf72896905b593a21",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1452
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1452
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1452,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:21.343Z"
+    },
+    {
+      "sequence": 34,
+      "file": "software/compare-differences.png",
+      "startedAt": "2026-10-31T11:46:21.345Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "check",
+            "role": "checkbox",
+            "name": "Nguyễn Minh An",
+            "exact": false,
+            "value": false
+          },
+          {
+            "op": "check",
+            "role": "checkbox",
+            "name": "Chỉ xem điểm khác nhau",
+            "exact": true,
+            "value": true
+          }
+        ],
+        "previous_file": "software/compare-three.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#compare",
+        "title": "Đối chiếu — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1274
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đối chiếu",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "b0e5c9ccc56a104b819e9fb05b98fdb990b0263dba47fea71404812fc1f81b80",
+      "expectedSha256": "b0e5c9ccc56a104b819e9fb05b98fdb990b0263dba47fea71404812fc1f81b80",
+      "diffSha256": "acf0f24532388c37fcc4fcfe61ae713ee1b4a7c99a33ae3c24f6ca30137aabbf",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1274
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1274
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1274,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:21.864Z"
+    },
+    {
+      "sequence": 35,
+      "file": "software/compare-one.png",
+      "startedAt": "2026-10-31T11:46:21.865Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "check",
+            "role": "checkbox",
+            "name": "Trần Thu Hà",
+            "exact": false,
+            "value": false
+          }
+        ],
+        "previous_file": "software/compare-differences.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#compare",
+        "title": "Đối chiếu — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1530
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đối chiếu",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "5aefc5a15220b8bf6388a5f5695f746d478678075ec759ad1e90a0c0c381ac40",
+      "expectedSha256": "5aefc5a15220b8bf6388a5f5695f746d478678075ec759ad1e90a0c0c381ac40",
+      "diffSha256": "ee32794a660ef34a30816a4a30a2a85ae96447acbfca5e1317315f611119a5e6",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1530
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1530
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1530,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:22.388Z"
+    },
+    {
+      "sequence": 36,
+      "file": "software/compare-empty.png",
+      "startedAt": "2026-10-31T11:46:22.390Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "check",
+            "role": "checkbox",
+            "name": "Đặng Tuấn Kiệt",
+            "exact": false,
+            "value": false
+          }
+        ],
+        "previous_file": "software/compare-one.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#compare",
+        "title": "Đối chiếu — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đối chiếu",
+        "navigationGeometry": {
+          "selected": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "marker": {
+            "x": 16,
+            "y": 461.984375,
+            "width": 188,
+            "height": 48
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "3483dbeee269b24e688c5d4ca6348dd03653257e54240cf8c65f28ef83a155f7",
+      "expectedSha256": "3483dbeee269b24e688c5d4ca6348dd03653257e54240cf8c65f28ef83a155f7",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:22.791Z"
+    },
+    {
+      "sequence": 37,
+      "file": "website/jobs.png",
+      "startedAt": "2026-10-31T11:46:22.793Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#jobs",
+        "title": "Việc làm — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1635
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tìm việc làm",
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "a4e618385cff5c32f0ef6bc67911abffa72deedfb520422047e29d832642df87",
+      "expectedSha256": "a4e618385cff5c32f0ef6bc67911abffa72deedfb520422047e29d832642df87",
+      "diffSha256": "640c56e5ab318827adebc04d95b5eaa78a487981cd1984d8f2d6a1a518ab1e16",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1635
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1635
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1635,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:23.685Z"
+    },
+    {
+      "sequence": 38,
+      "file": "website/apply.png",
+      "startedAt": "2026-10-31T11:46:23.687Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#apply",
+        "title": "Ứng tuyển — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1221
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "cc92b6e4c8f2c36443fa0ed43857239327f650066315bd232817969402df2eb3",
+      "expectedSha256": "cc92b6e4c8f2c36443fa0ed43857239327f650066315bd232817969402df2eb3",
+      "diffSha256": "9258084e6f3fc2a255e0a8c709b5350c6fc3d3798e4013ee9001a77a811ee4ed",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1221
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1221
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1221,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:24.226Z"
+    },
+    {
+      "sequence": 39,
+      "file": "website/receipt.png",
+      "startedAt": "2026-10-31T11:46:24.228Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#receipt",
+        "title": "Biên nhận — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "ef3fa3aafc07cc6a3a39806ecc116fd0b8ba4886b063b218570f572d6e82306d",
+      "expectedSha256": "ef3fa3aafc07cc6a3a39806ecc116fd0b8ba4886b063b218570f572d6e82306d",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:24.630Z"
+    },
+    {
+      "sequence": 40,
+      "file": "website/tracking.png",
+      "startedAt": "2026-10-31T11:46:24.632Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#tracking",
+        "title": "Tra cứu hồ sơ — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tra cứu hồ sơ",
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "09d644cedf6c999e86a13fd964a185095a59156dc9faf32530b14ddc0ac39bee",
+      "expectedSha256": "09d644cedf6c999e86a13fd964a185095a59156dc9faf32530b14ddc0ac39bee",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:25.078Z"
+    },
+    {
+      "sequence": 41,
+      "file": "website/jobs-backend.png",
+      "startedAt": "2026-10-31T11:46:25.079Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Backend Developer",
+            "exact": false
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#jobs",
+        "title": "Việc làm — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 141,
+          "width": 1440,
+          "height": 1635
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tìm việc làm",
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "e09a53959d8907877b85f50ae05c65f303f6339242e61f13ffb54157fe248e30",
+      "expectedSha256": "e09a53959d8907877b85f50ae05c65f303f6339242e61f13ffb54157fe248e30",
+      "diffSha256": "640c56e5ab318827adebc04d95b5eaa78a487981cd1984d8f2d6a1a518ab1e16",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1635
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1635
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1635,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:25.866Z"
+    },
+    {
+      "sequence": 42,
+      "file": "website/jobs-qa.png",
+      "startedAt": "2026-10-31T11:46:25.868Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "button",
+            "name": "QA Engineer",
+            "exact": false
+          }
+        ],
+        "previous_file": "website/jobs-backend.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#jobs",
+        "title": "Việc làm — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 635,
+          "width": 1440,
+          "height": 1635
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tìm việc làm",
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "515b64f7fdc21a90c15fd75f85b6d3d06abf4f181087021fd50cce34be0d2893",
+      "expectedSha256": "515b64f7fdc21a90c15fd75f85b6d3d06abf4f181087021fd50cce34be0d2893",
+      "diffSha256": "640c56e5ab318827adebc04d95b5eaa78a487981cd1984d8f2d6a1a518ab1e16",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1635
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1635
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1635,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:26.437Z"
+    },
+    {
+      "sequence": 43,
+      "file": "website/apply-general.png",
+      "startedAt": "2026-10-31T11:46:26.439Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Ứng tuyển tự do",
+            "exact": true
+          }
+        ],
+        "previous_file": "website/jobs-qa.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#apply",
+        "title": "Ứng tuyển — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1221
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "f8f7955713d2e6d9d4a940797d94c624c1ca3af33b21328e7ea5a2e1bdd23f4a",
+      "expectedSha256": "f8f7955713d2e6d9d4a940797d94c624c1ca3af33b21328e7ea5a2e1bdd23f4a",
+      "diffSha256": "9258084e6f3fc2a255e0a8c709b5350c6fc3d3798e4013ee9001a77a811ee4ed",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1221
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1221
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1221,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:26.888Z"
+    },
+    {
+      "sequence": 44,
+      "file": "website/jobs-empty.png",
+      "startedAt": "2026-10-31T11:46:26.889Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "fill",
+            "label": "Tìm theo chức danh hoặc kỹ năng",
+            "value": "khong-co-vi-tri"
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#jobs",
+        "title": "Việc làm — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1526
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tìm việc làm",
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "1a61b7a3f8356744f5c9e8fbcb853a58b6cb43198491971dcb6693e7a23ce4e4",
+      "expectedSha256": "1a61b7a3f8356744f5c9e8fbcb853a58b6cb43198491971dcb6693e7a23ce4e4",
+      "diffSha256": "07d4f62a705bd4970e3bf993d3519601ee6c9b72fb814341a5833c907cc3b403",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1526
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1526
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1526,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:27.545Z"
+    },
+    {
+      "sequence": 45,
+      "file": "website/tracking-error.png",
+      "startedAt": "2026-10-31T11:46:27.547Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "fill",
+            "label": "Mã hồ sơ",
+            "value": "MA-SAI"
+          },
+          {
+            "op": "fill",
+            "label": "Khóa tra cứu",
+            "value": "khoa-sai"
+          },
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Tra cứu mẫu"
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#tracking",
+        "title": "Tra cứu hồ sơ — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tra cứu hồ sơ",
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "eca87a106dadc631bf1b01e9e6a53eeced703b240ec3092fa468621169d073b1",
+      "expectedSha256": "eca87a106dadc631bf1b01e9e6a53eeced703b240ec3092fa468621169d073b1",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:28.095Z"
+    },
+    {
+      "sequence": 46,
+      "file": "website/tracking-result.png",
+      "startedAt": "2026-10-31T11:46:28.097Z",
+      "status": "DIFFERENT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "fill",
+            "label": "Mã hồ sơ",
+            "value": "BN-MAU-0028"
+          },
+          {
+            "op": "fill",
+            "label": "Khóa tra cứu",
+            "value": "khoa-mau-28"
+          },
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Tra cứu mẫu"
+          }
+        ],
+        "previous_file": "website/tracking-error.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#tracking",
+        "title": "Tra cứu hồ sơ — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tra cứu hồ sơ",
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "71e23e75eae3db0b6dc2a343069e0b3c09049f9ee59e1b36b2d8ef7a42f8786a",
+      "expectedSha256": "b4e33b649aee63952c135fca14669abdf22491b1536e507018dd86a21fc8f7e3",
+      "diffSha256": "eaff9a47c58a13a7345be0f4488bf43f189106af5b43f0b3ca76d05b3839a3d9",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 6,
+        "overlappingDifferentPixels": 6,
+        "missingPixels": 0,
+        "exactMatch": false,
+        "differenceBounds": {
+          "left": 706,
+          "top": 536,
+          "right": 707,
+          "bottom": 540
+        }
+      },
+      "finishedAt": "2026-10-31T11:46:28.549Z"
+    },
+    {
+      "sequence": 47,
+      "file": "website/apply-filled.png",
+      "startedAt": "2026-10-31T11:46:28.551Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "fill",
+            "label": "Họ và tên (bắt buộc)",
+            "value": "Nguyễn Ánh Hồng"
+          },
+          {
+            "op": "fill",
+            "label": "Email liên hệ (bắt buộc)",
+            "value": "demo@example.test"
+          },
+          {
+            "op": "file",
+            "selector": "#applicant-cv",
+            "name": "cv-minh-hoa.pdf",
+            "mimeType": "application/pdf",
+            "text": "%PDF-1.4 synthetic UI fixture"
+          },
+          {
+            "op": "cssCheck",
+            "selector": ".consent-field input",
+            "value": true
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#apply",
+        "title": "Ứng tuyển — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1221
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "3315ce92fa0edaa724377a05ffec1159f6357a6cce3a0bcf003af751e138b7d4",
+      "expectedSha256": "3315ce92fa0edaa724377a05ffec1159f6357a6cce3a0bcf003af751e138b7d4",
+      "diffSha256": "9258084e6f3fc2a255e0a8c709b5350c6fc3d3798e4013ee9001a77a811ee4ed",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1221
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1221
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1221,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:29.145Z"
+    },
+    {
+      "sequence": 48,
+      "file": "website/receipt-after-application.png",
+      "startedAt": "2026-10-31T11:46:29.146Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": false,
+        "steps": [
+          {
+            "op": "click",
+            "role": "button",
+            "name": "Xem biên nhận mẫu",
+            "exact": true
+          }
+        ],
+        "previous_file": "website/apply-filled.png"
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#receipt",
+        "title": "Biên nhận — Website tuyển dụng",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 1000
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "5404555ce65c02b341e8ae7c27f403d37fd11c10fe3d5ba9408e69cfa826fe74",
+      "expectedSha256": "5404555ce65c02b341e8ae7c27f403d37fd11c10fe3d5ba9408e69cfa826fe74",
+      "diffSha256": "68db494b91c88d027da9c01b4569125193ddbed6b9b5859c44ecc681e3fef691",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 1440,
+          "height": 1000
+        },
+        "expected": {
+          "width": 1440,
+          "height": 1000
+        },
+        "comparisonWidth": 1440,
+        "comparisonHeight": 1000,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:29.513Z"
+    },
+    {
+      "sequence": 49,
+      "file": "software-mobile/login.png",
+      "startedAt": "2026-10-31T11:46:29.514Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#login",
+        "title": "Đăng nhập — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1244
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "cd989b9794b281ae14a2089caa24efaa630a0f60cecab89a5af76184bf2f0d76",
+      "expectedSha256": "cd989b9794b281ae14a2089caa24efaa630a0f60cecab89a5af76184bf2f0d76",
+      "diffSha256": "f76e13e141bb03746877189314acc171f350af8e2c0d1ce8c5489f9a46878349",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1244
+        },
+        "expected": {
+          "width": 390,
+          "height": 1244
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1244,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:29.958Z"
+    },
+    {
+      "sequence": 50,
+      "file": "software-mobile/overview.png",
+      "startedAt": "2026-10-31T11:46:29.960Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#overview",
+        "title": "Tổng quan — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1418
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tổng quan",
+        "navigationGeometry": {
+          "selected": {
+            "x": 24,
+            "y": 139.171875,
+            "width": 111.296875,
+            "height": 44
+          },
+          "marker": {
+            "x": 24,
+            "y": 139.171875,
+            "width": 111,
+            "height": 44
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": -0.296875,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "f0b85e15b04e810330646756b02c32e65f6af6137b23e058e4f1c8237b2cfa9b",
+      "expectedSha256": "f0b85e15b04e810330646756b02c32e65f6af6137b23e058e4f1c8237b2cfa9b",
+      "diffSha256": "c2187e0393a779392f5f8c4254d5e1c5d7a6d2b69e3ebefd8e1fdd828b328563",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1418
+        },
+        "expected": {
+          "width": 390,
+          "height": 1418
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1418,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:30.393Z"
+    },
+    {
+      "sequence": 51,
+      "file": "software-mobile/candidates.png",
+      "startedAt": "2026-10-31T11:46:30.394Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#candidates",
+        "title": "Ứng viên — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1315
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Ứng viên",
+        "navigationGeometry": {
+          "selected": {
+            "x": 137.609375,
+            "y": 139.171875,
+            "width": 100.453125,
+            "height": 44
+          },
+          "marker": {
+            "x": 138,
+            "y": 139.171875,
+            "width": 100,
+            "height": 44
+          },
+          "dx": 0.390625,
+          "dy": 0,
+          "widthDifference": -0.453125,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "6337fad1b7c9c8bc278e7adc20163d019f5e7fb5a864098100eae242eb71801b",
+      "expectedSha256": "6337fad1b7c9c8bc278e7adc20163d019f5e7fb5a864098100eae242eb71801b",
+      "diffSha256": "3896405499f885c28fb1b30eb836392d7af9660667812652eeaca3844be8b1f3",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1315
+        },
+        "expected": {
+          "width": 390,
+          "height": 1315
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1315,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:30.770Z"
+    },
+    {
+      "sequence": 52,
+      "file": "software-mobile/profile.png",
+      "startedAt": "2026-10-31T11:46:30.772Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#profile",
+        "title": "Hồ sơ ứng viên — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1737
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "a11139cf62f61cc3dca89617029055389093d78f57d116c3923e032bd55add4b",
+      "expectedSha256": "a11139cf62f61cc3dca89617029055389093d78f57d116c3923e032bd55add4b",
+      "diffSha256": "a1b168cf7d66eaa93a42e405a1004032336a08bbc2dce76a205d7edaf647aa67",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1737
+        },
+        "expected": {
+          "width": 390,
+          "height": 1737
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1737,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:31.166Z"
+    },
+    {
+      "sequence": 53,
+      "file": "software-mobile/positions.png",
+      "startedAt": "2026-10-31T11:46:31.168Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 2381
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 24,
+            "y": 187.171875,
+            "width": 144.40625,
+            "height": 44
+          },
+          "marker": {
+            "x": 24,
+            "y": 187.171875,
+            "width": 144,
+            "height": 44
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": -0.40625,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [
+          "Mô tả"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "caa19a92a8e7467a3f600b0e16a6d87275c387aaa193f8210dcc1b36a65d765a",
+      "expectedSha256": "caa19a92a8e7467a3f600b0e16a6d87275c387aaa193f8210dcc1b36a65d765a",
+      "diffSha256": "07742545ea7592d481d97997b1362c1f0f1713e9d43c7178bad1be913dadc2a7",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 2381
+        },
+        "expected": {
+          "width": 390,
+          "height": 2381
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 2381,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:31.664Z"
+    },
+    {
+      "sequence": 54,
+      "file": "software-mobile/companies.png",
+      "startedAt": "2026-10-31T11:46:31.666Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#companies",
+        "title": "Công ty — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1295
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Công ty",
+        "navigationGeometry": {
+          "selected": {
+            "x": 168.8125,
+            "y": 187.171875,
+            "width": 94.90625,
+            "height": 44
+          },
+          "marker": {
+            "x": 169,
+            "y": 187.171875,
+            "width": 95,
+            "height": 44
+          },
+          "dx": 0.1875,
+          "dy": 0,
+          "widthDifference": 0.09375,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "a253d5e23506d7e0e086b5c337eb7338db601f32565f5db7b2adcbb51e2ac778",
+      "expectedSha256": "a253d5e23506d7e0e086b5c337eb7338db601f32565f5db7b2adcbb51e2ac778",
+      "diffSha256": "50961f5b67b53e302d46623eb6db5b5c04ff2a53cc0e0aaf5d87cc4551c0add6",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1295
+        },
+        "expected": {
+          "width": 390,
+          "height": 1295
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1295,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:32.023Z"
+    },
+    {
+      "sequence": 55,
+      "file": "software-mobile/review.png",
+      "startedAt": "2026-10-31T11:46:32.024Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#review",
+        "title": "Đánh giá hồ sơ — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 2652
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đánh giá hồ sơ2",
+        "navigationGeometry": {
+          "selected": {
+            "x": 24,
+            "y": 235.171875,
+            "width": 162.796875,
+            "height": 44
+          },
+          "marker": {
+            "x": 24,
+            "y": 235.171875,
+            "width": 163,
+            "height": 44
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0.203125,
+          "heightDifference": 0
+        },
+        "selectedCandidate": "HS-0042",
+        "selectedTabs": [
+          "Đánh giá"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "e413869b6f81b54ebc90474a3f45dd863542bc856eb37d93fd8c27152eadfc48",
+      "expectedSha256": "e413869b6f81b54ebc90474a3f45dd863542bc856eb37d93fd8c27152eadfc48",
+      "diffSha256": "3c016ab59163c233a40f8997419d54d0e641250583879dafe27e6bd1bbb49882",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 2652
+        },
+        "expected": {
+          "width": 390,
+          "height": 2652
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 2652,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:32.509Z"
+    },
+    {
+      "sequence": 56,
+      "file": "software-mobile/compare.png",
+      "startedAt": "2026-10-31T11:46:32.511Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#compare",
+        "title": "Đối chiếu — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1992
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đối chiếu",
+        "navigationGeometry": {
+          "selected": {
+            "x": 188.984375,
+            "y": 235.171875,
+            "width": 103.546875,
+            "height": 44
+          },
+          "marker": {
+            "x": 189,
+            "y": 235.171875,
+            "width": 104,
+            "height": 44
+          },
+          "dx": 0.015625,
+          "dy": 0,
+          "widthDifference": 0.453125,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "f78d400b9fc581eafc0bb69904f17fad52141b2679264b4db34abf8656bf300b",
+      "expectedSha256": "f78d400b9fc581eafc0bb69904f17fad52141b2679264b4db34abf8656bf300b",
+      "diffSha256": "2f468669a6db9e323d20e13f9a39f4028f0adbdbabd028e3a39e881c3bded701",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1992
+        },
+        "expected": {
+          "width": 390,
+          "height": 1992
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1992,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:32.904Z"
+    },
+    {
+      "sequence": 57,
+      "file": "software-mobile/reports.png",
+      "startedAt": "2026-10-31T11:46:32.906Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#reports",
+        "title": "Báo cáo — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1478
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Báo cáo",
+        "navigationGeometry": {
+          "selected": {
+            "x": 24,
+            "y": 283.171875,
+            "width": 95.5,
+            "height": 44
+          },
+          "marker": {
+            "x": 24,
+            "y": 283.171875,
+            "width": 96,
+            "height": 44
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": 0.5,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "6723a42a5f66137976ac80973adeab0469bcf3430adf74557d4ed2ca8b73158e",
+      "expectedSha256": "6723a42a5f66137976ac80973adeab0469bcf3430adf74557d4ed2ca8b73158e",
+      "diffSha256": "5cec4e8d6680f31524bc2d961c93fecc115c4fec5b4591545c41ce7905c53b98",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1478
+        },
+        "expected": {
+          "width": 390,
+          "height": 1478
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1478,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:33.283Z"
+    },
+    {
+      "sequence": 58,
+      "file": "software-mobile/settings.png",
+      "startedAt": "2026-10-31T11:46:33.285Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#settings",
+        "title": "Cài đặt — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1044
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "488ed3297951a4c099081b78939df8bc56fff26f36f434ecc41d6c571c8b2184",
+      "expectedSha256": "488ed3297951a4c099081b78939df8bc56fff26f36f434ecc41d6c571c8b2184",
+      "diffSha256": "204be056fc4092c2922dde4d9e87515398f039664586cfca65ce23ed3dc607e7",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1044
+        },
+        "expected": {
+          "width": 390,
+          "height": 1044
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1044,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:33.606Z"
+    },
+    {
+      "sequence": 59,
+      "file": "website-mobile/jobs.png",
+      "startedAt": "2026-10-31T11:46:33.608Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#jobs",
+        "title": "Việc làm — Website tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 2621
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tìm việc làm",
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "5767918e45d8eac18d49ad0cfd93badd9289811af667fa7db111e5de2c2b01f6",
+      "expectedSha256": "5767918e45d8eac18d49ad0cfd93badd9289811af667fa7db111e5de2c2b01f6",
+      "diffSha256": "355f88b11a23db80484d88215894520279aed1f9efe26f90e95802a71cbb25f1",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 2621
+        },
+        "expected": {
+          "width": 390,
+          "height": 2621
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 2621,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:34.271Z"
+    },
+    {
+      "sequence": 60,
+      "file": "website-mobile/apply.png",
+      "startedAt": "2026-10-31T11:46:34.273Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#apply",
+        "title": "Ứng tuyển — Website tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1786
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "d40d6d346c8fe828e7c3f296f6304686d6c92527ffcacc680df5cc659249251a",
+      "expectedSha256": "d40d6d346c8fe828e7c3f296f6304686d6c92527ffcacc680df5cc659249251a",
+      "diffSha256": "97cf582616ec142254c9e1b1fd94730ffe34a844eced544c2405a9068cc0cd15",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1786
+        },
+        "expected": {
+          "width": 390,
+          "height": 1786
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1786,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:34.774Z"
+    },
+    {
+      "sequence": 61,
+      "file": "website-mobile/receipt.png",
+      "startedAt": "2026-10-31T11:46:34.776Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#receipt",
+        "title": "Biên nhận — Website tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1137
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": null,
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "561571fbc45055d116e1c8397be34b31d90cbe1d5548b9d051a2c62367df42fb",
+      "expectedSha256": "561571fbc45055d116e1c8397be34b31d90cbe1d5548b9d051a2c62367df42fb",
+      "diffSha256": "cc287911c4be3e668fd7cd62967400a77118c28019c866f5ad94826aa3fe5378",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1137
+        },
+        "expected": {
+          "width": 390,
+          "height": 1137
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1137,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:35.131Z"
+    },
+    {
+      "sequence": 62,
+      "file": "website-mobile/tracking.png",
+      "startedAt": "2026-10-31T11:46:35.132Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": []
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65187/web.html#tracking",
+        "title": "Tra cứu hồ sơ — Website tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 1039
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhWebsite tuyển dụng · Bản thiết kế với dữ liệu mẫuKhông tiếp nhận hồ sơ thậtHồ sơCơ hội nghề nghiệpTìm "
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Tra cứu hồ sơ",
+        "navigationGeometry": null,
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "bc818d7b0b6b463b624d2c2757e2c7c1d2badcbb867ab8b7b3821aadac91dc57",
+      "expectedSha256": "bc818d7b0b6b463b624d2c2757e2c7c1d2badcbb867ab8b7b3821aadac91dc57",
+      "diffSha256": "e82734496b4c4d8333d5fe4f2bee7dab9f87404434d7ce3472660835220c49f8",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1039
+        },
+        "expected": {
+          "width": 390,
+          "height": 1039
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1039,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:35.474Z"
+    },
+    {
+      "sequence": 63,
+      "file": "software-mobile/positions-criteria.png",
+      "startedAt": "2026-10-31T11:46:35.477Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "click",
+            "role": "tab",
+            "name": "Tiêu chí"
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#positions",
+        "title": "Vị trí tuyển dụng — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 1143,
+          "width": 390,
+          "height": 2340
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Vị trí tuyển dụng",
+        "navigationGeometry": {
+          "selected": {
+            "x": 24,
+            "y": -955.828125,
+            "width": 144.40625,
+            "height": 44
+          },
+          "marker": {
+            "x": 24,
+            "y": -955.828125,
+            "width": 144,
+            "height": 44
+          },
+          "dx": 0,
+          "dy": 0,
+          "widthDifference": -0.40625,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [
+          "Tiêu chí"
+        ],
+        "dialogs": []
+      },
+      "actualSha256": "2082ed4889d5072bf6c8230263aba13ca848a1d5732f4d24fc3a2b5f5bb7f0a2",
+      "expectedSha256": "2082ed4889d5072bf6c8230263aba13ca848a1d5732f4d24fc3a2b5f5bb7f0a2",
+      "diffSha256": "af19563152d9eca097f34238fb07968f16e2439d071c0c135b5bacfd45128585",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 2340
+        },
+        "expected": {
+          "width": 390,
+          "height": 2340
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 2340,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:36.073Z"
+    },
+    {
+      "sequence": 64,
+      "file": "software-mobile/compare-three.png",
+      "startedAt": "2026-10-31T11:46:36.075Z",
+      "status": "EXACT",
+      "pageErrors": [],
+      "consoleErrors": [],
+      "producerWorkflow": {
+        "navigate": true,
+        "steps": [
+          {
+            "op": "check",
+            "role": "checkbox",
+            "name": "Đặng Tuấn Kiệt",
+            "value": true,
+            "exact": false
+          }
+        ]
+      },
+      "observation": {
+        "url": "http://127.0.0.1:65186/#compare",
+        "title": "Đối chiếu — Hồ sơ tuyển dụng",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 1,
+        "locale": "vi-VN",
+        "colorSchemeLight": true,
+        "reducedMotion": true,
+        "fontsStatus": "loaded",
+        "interVietnameseLoaded": true,
+        "fontFamily": "Inter, sans-serif",
+        "scroll": {
+          "x": 0,
+          "y": 465,
+          "width": 390,
+          "height": 1992
+        },
+        "activeElement": {
+          "tag": "BODY",
+          "role": null,
+          "name": "Đến nội dung chínhBản thiết kế tương tác · Dữ liệu tổng hợpKhông tiếp nhận hồ sơ thậtHồ sơQuản lý tuyển dụngPhần mềm quả"
+        },
+        "skipLink": {
+          "focused": false,
+          "focusVisible": false,
+          "top": -100,
+          "left": 20,
+          "width": 172,
+          "height": 53.59375,
+          "computedTop": "-100px",
+          "position": "fixed"
+        },
+        "currentNav": "Đối chiếu",
+        "navigationGeometry": {
+          "selected": {
+            "x": 188.984375,
+            "y": -229.828125,
+            "width": 103.546875,
+            "height": 44
+          },
+          "marker": {
+            "x": 189,
+            "y": -229.828125,
+            "width": 104,
+            "height": 44
+          },
+          "dx": 0.015625,
+          "dy": 0,
+          "widthDifference": 0.453125,
+          "heightDifference": 0
+        },
+        "selectedCandidate": null,
+        "selectedTabs": [],
+        "dialogs": []
+      },
+      "actualSha256": "817fadf562b78026195d75ed34876467acb7950b5d4ae45f4bb8c9c9c9cce80d",
+      "expectedSha256": "817fadf562b78026195d75ed34876467acb7950b5d4ae45f4bb8c9c9c9cce80d",
+      "diffSha256": "2f468669a6db9e323d20e13f9a39f4028f0adbdbabd028e3a39e881c3bded701",
+      "comparison": {
+        "dimensionsMatch": true,
+        "actual": {
+          "width": 390,
+          "height": 1992
+        },
+        "expected": {
+          "width": 390,
+          "height": 1992
+        },
+        "comparisonWidth": 390,
+        "comparisonHeight": 1992,
+        "differentPixels": 0,
+        "overlappingDifferentPixels": 0,
+        "missingPixels": 0,
+        "exactMatch": true,
+        "differenceBounds": null
+      },
+      "finishedAt": "2026-10-31T11:46:36.558Z"
+    }
+  ],
+  "tolerance": 0,
+  "masks": [],
+  "equalityRule": "Identical decoded dimensions and all RGBA channels for every pixel. Red=different;magenta=missing;white=equal;grey=outside both crossed-size images. No crops/blur/masks/threshold acceptance."
+}

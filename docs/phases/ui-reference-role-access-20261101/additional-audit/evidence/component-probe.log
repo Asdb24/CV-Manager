@@ -1,0 +1,13 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.evaluate: TypeError: Cannot read properties of undefined (reading 'mount')
+    at eval (eval at evaluate (:370:30), <anonymous>:1:20)
+    at UtilityScript.evaluate (<anonymous>:372:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+    at C:\Users\DHTT\Downloads\Download\do an cn\.local\ui-reference-20261101\additional-audit\run-component-probe.mjs:23:14 {
+  log: []
+}
+
+Node.js v26.8.2

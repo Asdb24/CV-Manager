@@ -1,0 +1,45 @@
+{
+  "source": "UI_FINAL_HANDOFF_2026-10-31/assets/brand/app-icon.svg",
+  "source_sha256": "6c59d0458b5b2fac0c16325a818afc4c83e4b76b238cdd6423a8b94a325765d0",
+  "selection": {
+    "id": "06-vanh-mo",
+    "name": "Vành mở",
+    "color": "#003eb8",
+    "chosenBy": "user",
+    "selectedOn": "2026-10-31",
+    "viewBox": "0 0 100 100",
+    "shapes": [
+      [
+        "path",
+        {
+          "d": "m50 8 36 20v42L68 80V38L50 28 32 38v20l18 10 10-6v22l-10 6-36-20V28Z",
+          "fill": "currentColor",
+          "stroke": "none"
+        }
+      ]
+    ]
+  },
+  "tool": "@tauri-apps/cli 2.12.2 (existing lockfile)",
+  "command": "node node_modules/@tauri-apps/cli/tauri.js icon <approved app-icon.svg> --output <private generated directory>",
+  "files": [
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/icon.ico",
+      "bytes": 9284,
+      "sha256": "2867d67b415ca284d166ab715e1170e210d896bd9146bd5e2864a75b95490067"
+    },
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/icon.png",
+      "bytes": 7154,
+      "sha256": "c794bce72e10a684f59c9e05e03521ae871b37e6902a699e2780f2add24ebb2e"
+    },
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/app-icon.svg",
+      "bytes": 331,
+      "sha256": "6c59d0458b5b2fac0c16325a818afc4c83e4b76b238cdd6423a8b94a325765d0"
+    }
+  ],
+  "old_icon_sha256": "aec32c50950a87d078a079eaae53e4bd88b5b9a29f9ff4e8861cd240908d855a",
+  "bundle_active": false,
+  "scope": "Windows development executable icon. No installer, release or packaging qualification.",
+  "generation_warning": "Installed mstmc.ttf face 0 malformed; input has no text or font dependency."
+}

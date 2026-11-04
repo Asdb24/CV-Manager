@@ -11,6 +11,8 @@ import { CandidateCommandVault } from "./lifecycle";
 export type CandidateCommand = {
   ticket: SessionTicket;
   key: string;
+  authority: string;
+  target: string;
   draft: CandidateDraft;
   active: boolean;
   completion: Promise<

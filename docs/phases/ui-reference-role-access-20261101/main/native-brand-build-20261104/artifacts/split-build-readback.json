@@ -1,0 +1,28 @@
+{
+  "argv": [
+    "C:\\Program Files\\nodejs\\node.exe",
+    "scripts/tasks.mjs",
+    "build:desktop",
+    "--config",
+    "infra/config/test.json",
+    "--profile",
+    "test"
+  ],
+  "exit_code": 0,
+  "outputs": {
+    "apps/desktop/dist/index.html": {
+      "bytes": 490,
+      "mtime_ns": 1793758099991607100,
+      "sha256": "347a81b926817d0be3722a5c1d5326cc3620f797a7600738c9250e7892df1b01"
+    },
+    "apps/desktop/src-tauri/target/debug/agency-cv-shell.exe": {
+      "bytes": 13144576,
+      "mtime_ns": 1793758114385047200,
+      "sha256": "dc293a7cd8b13ecaa5bbafb5509c92fc22e4a05046c3427a242737520a937862"
+    }
+  },
+  "product": "desktop",
+  "release_or_installer_qualification": false,
+  "separate_entrypoint": true,
+  "started_ns": 1793758098128595600
+}

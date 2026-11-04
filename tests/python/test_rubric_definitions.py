@@ -236,11 +236,10 @@ def test_decimal_duration_boundaries_and_overlap() -> None:
 
 @pytest.mark.parametrize(
     "field",
-    ["purpose_id", "expected_revision", "status", "previous_id", "definition", "reviewed_warnings"],
+    ["expected_revision", "status", "previous_id", "definition", "reviewed_warnings"],
 )
 def test_write_missing_and_null_are_explicit(field: str) -> None:
     data = {
-        "purpose_id": str(uuid4()),
         "expected_revision": 1,
         "status": "draft",
         "previous_id": None,
@@ -255,6 +254,20 @@ def test_write_missing_and_null_are_explicit(field: str) -> None:
         data[field] = None
         with pytest.raises(ValidationError):
             RubricWrite.model_validate(data)
+
+
+def test_rubric_write_rejects_retired_purpose_authority() -> None:
+    data = {
+        "expected_revision": 1,
+        "status": "draft",
+        "previous_id": None,
+        "definition": definition_data(),
+        "reviewed_warnings": [],
+    }
+    RubricWrite.model_validate(data)
+    with pytest.raises(ValidationError) as caught:
+        RubricWrite.model_validate({**data, "purpose_id": str(uuid4())})
+    assert any(error["type"] == "extra_forbidden" for error in caught.value.errors())
 
 
 @pytest.mark.parametrize("cap", [1, 2])
@@ -276,7 +289,6 @@ def test_authored_text_cap_does_not_reject_fixed_protocol_or_reference_ids(cap: 
         anchor["description"] = "ABCDE"[index]
     body = RubricWrite.model_validate(
         {
-            "purpose_id": uuid4(),
             "expected_revision": 1,
             "previous_id": None,
             "status": "approved",
@@ -292,12 +304,12 @@ def test_authored_text_cap_does_not_reject_fixed_protocol_or_reference_ids(cap: 
 @pytest.mark.parametrize("raw", [1.5, 1.0, True, False, "1.0", "1e0", " 1", "01", "١"])
 def test_authoring_paging_rejects_raw_lossy_query_types(field: str, raw: object) -> None:
     with pytest.raises(ValidationError):
-        RubricQuery.model_validate({"purpose_id": uuid4(), field: raw})
+        RubricQuery.model_validate({field: raw})
 
 
 @pytest.mark.parametrize("raw", [1, "1", None])
 def test_authoring_paging_accepts_explicit_integer_or_missing(raw: object) -> None:
-    query = RubricQuery.model_validate({"purpose_id": uuid4(), "after_version": raw, "limit": raw})
+    query = RubricQuery.model_validate({"after_version": raw, "limit": raw})
     assert query.after_version == (None if raw is None else 1)
 
 
@@ -336,7 +348,6 @@ def test_selected_exact_representation_cap_never_truncates(cap: int) -> None:
     data["criteria"][0]["weight"] = "0." + "1" * (cap - 2)
     body = RubricWrite.model_validate(
         {
-            "purpose_id": uuid4(),
             "expected_revision": 1,
             "previous_id": None,
             "status": "draft",

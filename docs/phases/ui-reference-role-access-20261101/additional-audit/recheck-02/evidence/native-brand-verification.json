@@ -1,0 +1,217 @@
+{
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "observed_at": "2026-11-04T02:26:10.816094+00:00",
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "provenance_count": 32,
+  "bad_provenance": [],
+  "assets": [
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/icon.ico",
+      "bytes": 9284,
+      "sha256": "2867d67b415ca284d166ab715e1170e210d896bd9146bd5e2864a75b95490067"
+    },
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/icon.png",
+      "bytes": 7154,
+      "sha256": "c794bce72e10a684f59c9e05e03521ae871b37e6902a699e2780f2add24ebb2e"
+    },
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/app-icon.svg",
+      "bytes": 331,
+      "sha256": "6c59d0458b5b2fac0c16325a818afc4c83e4b76b238cdd6423a8b94a325765d0"
+    }
+  ],
+  "old_paper_ico_preserved": true,
+  "explicit_bundle_config": {
+    "active": false,
+    "icon": [
+      "icons/vanh-mo/icon.ico",
+      "icons/vanh-mo/icon.png"
+    ]
+  },
+  "source_svg_exact_approved_hash": true,
+  "source_delta": [
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/README.md",
+      "before": null,
+      "current": "6954e46ca082ba63e5efdb38c4c5dee518324421546643c78ed9abf2c4b0813e"
+    },
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/app-icon.svg",
+      "before": null,
+      "current": "6c59d0458b5b2fac0c16325a818afc4c83e4b76b238cdd6423a8b94a325765d0"
+    },
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/icon.ico",
+      "before": null,
+      "current": "2867d67b415ca284d166ab715e1170e210d896bd9146bd5e2864a75b95490067"
+    },
+    {
+      "path": "apps/desktop/src-tauri/tauri.conf.json",
+      "before": "69b5c9de3dfa53d3836cb5d0310cf81fb8cb800c99f434ed95d178cd47d207d8",
+      "current": "a496f81320c093cff03ba81f838ece33396cb8fc714d58e848f98bf6652b66b1"
+    }
+  ],
+  "ends": {
+    "native-normal-use-20261104": {
+      "exit_code": 0,
+      "status": "completed",
+      "source_drift": false,
+      "process_tree_exited": true,
+      "started_at": "2026-11-04T02:08:51.015325+00:00",
+      "finished_at": "2026-11-04T02:13:30.909497+00:00",
+      "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+      "development_outcome": "PASS"
+    },
+    "native-brand-build-20261104": {
+      "exit_code": 0,
+      "status": "completed",
+      "source_drift": false,
+      "process_tree_exited": true,
+      "started_at": "2026-11-04T02:08:17.951925+00:00",
+      "finished_at": "2026-11-04T02:08:38.672693+00:00",
+      "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+      "development_outcome": "PASS"
+    }
+  },
+  "native_binary_sha256": "0690d51b470af72103ed68f6c258532bd92357bc0ec666fe52554f51da48fe50",
+  "native_PE_icon_resources": [
+    {
+      "resource_id": 32512,
+      "images": 6,
+      "hashes": [
+        "a13e2118fb2c0d82c673599c88ff4722b4b29ff80b526356bc9b5736094cd897",
+        "082b9a5b95948e3fabb3b07810bd2c1f6680ea43fbafc945cf54c0d0b59c6847",
+        "58ef2cac760009f3bac433502dfaeae94598b8b8860c437dba08b266f160f248",
+        "bbd19f74e6730dd4d81fcd1a469c66bcfc867e842f5cb82ec7ee63bbed0604de",
+        "187a8725f3a224f47e9daa49a091d2293465a65ecd3cbc25f04fbc0f2908b4a5",
+        "20a0b51dade5724acc0b61dfbf1ddcbe1f8f8e215e318340ba8fb536dde690b3"
+      ],
+      "exact_icon_images": true
+    }
+  ],
+  "candidate_readback": {
+    "id": "ed003b93-fc80-4330-8135-04fd04c0250a",
+    "revision": 2,
+    "email": "normal-use-correction@synthetic.example.invalid",
+    "score": null,
+    "history_revisions": [
+      1,
+      2
+    ],
+    "same_employee_actor": true
+  },
+  "captures": [
+    {
+      "action": "Selected authorized candidate before correction, revision1 and unavailable scores",
+      "image": "037e24f6-2ea8-4017-b0a9-24c939bcfffa.jpg",
+      "image_sha256": "638c00fe6dfba2bbae12f8ee1e7d1ee08ccf93008ca9a08aa621400dc5a520bc"
+    },
+    {
+      "action": "Correction form opens with visible keyboard focus on full name",
+      "image": "3b2dbd6e-f2e0-4d08-9133-392965270b29.jpg",
+      "image_sha256": "f019d658a7fc4809875fd2fd75b630dea8196ddb926af4fd50112c270f5d7c19"
+    },
+    {
+      "action": "Escape closes correction and returns visible focus to Sửa ứng viên",
+      "image": "42e4f5f4-1d78-4c50-8430-6e2b99884215.jpg",
+      "image_sha256": "bdd13243472f0313d8e419790e99ba4adce692aab6da85705c03ccba88cee8f8"
+    },
+    {
+      "action": "Actual native save success: email normal-use-correction@synthetic.example.invalid and revision2",
+      "image": "471835d7-1760-4c8a-9d0b-1c214330c6d9.jpg",
+      "image_sha256": "eea9a28f6b9c6a60ca77dfe4eabfef26cb8d7747a0aa409f89f1f22aaa008154"
+    },
+    {
+      "action": "New approved Vành mở titlebar icon on maximized native login; no credentials shown",
+      "image": "4e5690d7-dcd6-4c62-855b-f06a071e35c4.jpg",
+      "image_sha256": "f4514f2bb34fcb1a693fc7517ed3715c6de945750a5bdf3dbddb2a79805704ea"
+    },
+    {
+      "action": "Authenticated employee overview maximized; role supplied by server and no purpose selector",
+      "image": "766cf695-eee4-4373-9929-2b0e76e88a51.jpg",
+      "image_sha256": "1f3bfdd19e22a5f5eab3ffad3d699cffcd6da422ff2547165ec19dafa33bedcb"
+    },
+    {
+      "action": "Explicit synthetic consent and synthetic data declarations plus correction reason before actual Save",
+      "image": "d342751b-6095-46d7-bcb3-ae4cc820b29e.jpg",
+      "image_sha256": "1084511c5cbb1e277306d809d155a6ba4bbfe9631f1c161fce2c0c5b67b79a96"
+    },
+    {
+      "action": "Native search submitted by Enter returns one authorized synthetic candidate",
+      "image": "d4b12fa7-d615-46f2-a8e6-b295bce796aa.jpg",
+      "image_sha256": "fcfcdb8d9b5deb5c05b0b44d1bf6977c66b01f2e3098abe4b7fd7f7bbb859a07"
+    }
+  ],
+  "technical_geometry": {
+    "client_logical_pixels": [
+      1440.0,
+      877.5
+    ],
+    "client_physical_pixels": [
+      2880,
+      1755
+    ],
+    "display_scale": 2.0,
+    "dpi": 192,
+    "hwnd": 919352,
+    "method": "Read-only Win32 client rectangle/DPI for own spawned PID and title",
+    "outer_physical_pixels": [
+      2906,
+      1826
+    ],
+    "pid": 24712,
+    "title": "Quản lý hồ sơ tuyển dụng",
+    "visible": true,
+    "windows_version": [
+      "11",
+      "10.0.26100",
+      "SP0",
+      "Multiprocessor Free"
+    ]
+  },
+  "native_tree_stopped": {
+    "active": false,
+    "at": "2026-11-04T02:13:21.860049+00:00",
+    "members": [],
+    "phase": "stopped"
+  },
+  "api_thread_stopped": true,
+  "cluster_stopped": {
+    "cluster": ".local/phase03/ui-role-access-20261101/main/postgres",
+    "original_development_database_used": false,
+    "port": 65225,
+    "stopped": true,
+    "synthetic_only": true
+  },
+  "before": {
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+    "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155"
+  },
+  "after": {
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+    "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155"
+  },
+  "unchanged_during_read": [
+    "source_digest",
+    "head",
+    "index_sha256",
+    "staged_entries_sha256",
+    "index_debug_sha256"
+  ],
+  "original_reports_untouched": true,
+  "finding": "UIAUD-003",
+  "finding_status": "RESOLVED_IN_SOURCE_ASSET_AND_OBSERVED_NATIVE_SCOPE",
+  "limits": [
+    "Actual producer native/build evidence independently rehashed and visually inspected; auditor did not start DB/service or rerun native workflow.",
+    "Read EXE as DATAFILE/IMAGE_RESOURCE only, no process or entry point execution.",
+    "Development debug/no-bundle proof only, no installer/release/AI/phase/delivery or unknown candidate approval.",
+    "Shared index incident is separate main-owned investigation; snapshots record observed hashes without cause attribution or restoration."
+  ]
+}

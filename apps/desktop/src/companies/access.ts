@@ -184,16 +184,16 @@ export class DesktopAccess {
         !previous ||
         result.data.user_id !== previous.user_id ||
         result.data.tenant_id !== previous.tenant_id ||
-        result.data.instance_id !== session.context.instanceId
+        result.data.instance_id !== session.context.instanceId ||
+        result.data.session_id !== previous.session_id ||
+        result.data.role !== previous.role ||
+        result.data.expires_at !== previous.expires_at ||
+        result.data.login_name !== previous.login_name
       ) {
         session.clear();
         return false;
       }
-      if (
-        this.#snapshot.message ||
-        previous.role !== result.data.role ||
-        previous.expires_at !== result.data.expires_at
-      )
+      if (this.#snapshot.message)
         this.#publish({
           state: "active",
           identity: result.data,

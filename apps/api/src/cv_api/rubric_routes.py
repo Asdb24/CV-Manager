@@ -52,7 +52,7 @@ def router(service: Rubrics) -> APIRouter:
         token: StaffProof,
         query: Annotated[PositionRead, Query()],
     ) -> RubricRecord:
-        return service.get(token, query.purpose_id, company_id, position_id, rubric_id)
+        return service.get(token, company_id, position_id, rubric_id)
 
     @routes.post(
         "/rubric-definitions",

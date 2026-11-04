@@ -52,14 +52,10 @@ export function candidateDraft(record: Candidate | null): CandidateDraft {
   };
 }
 
-export function candidateBody(
-  draft: CandidateDraft,
-  purpose: string,
-): CandidateCreate | null {
+export function candidateBody(draft: CandidateDraft): CandidateCreate | null {
   if (!draft.source_kind || !draft.consent_confirmed || !draft.synthetic)
     return null;
   return {
-    purpose_id: purpose,
     display_name: draft.display_name,
     email: draft.email === "" ? null : draft.email,
     phone: draft.phone === "" ? null : draft.phone,
@@ -78,7 +74,6 @@ export function candidateBody(
 
 export const policyLabels = {
   source: "Chính sách nguồn",
-  purpose: "Mục đích tuyển dụng",
   consent: "Chính sách đồng ý",
   retention: "Chính sách lưu giữ",
   erasure: "Chính sách xóa dữ liệu",
@@ -280,7 +275,7 @@ export function CandidateForm({
         </div>
       </fieldset>
       <fieldset disabled={busy}>
-        <legend>Đồng ý theo mục đích tuyển dụng</legend>
+        <legend>Đồng ý cho hoạt động tuyển dụng</legend>
         <Field
           label="Đồng ý có hiệu lực đến"
           required
@@ -298,7 +293,7 @@ export function CandidateForm({
         </Field>
         <Checkbox
           checked={draft.consent_confirmed}
-          label="Tôi ghi nhận sự đồng ý rõ ràng cho mục đích và phiên bản chính sách đã chọn."
+          label="Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn."
           onChange={(_, data) => {
             change("consent_confirmed", data.checked === true);
           }}

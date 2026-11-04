@@ -1,0 +1,79 @@
+[
+  {
+    "path": "candidate-checks/result.json",
+    "sha256": "b524397604ee57d1c9dc82b7f766adbd968bf5c0dcdd30af1f950796d2e0b9b8",
+    "original_local_context": ".local/ui-reference-20261101/main/candidate-checks-01/result.json",
+    "original_sha256": "b524397604ee57d1c9dc82b7f766adbd968bf5c0dcdd30af1f950796d2e0b9b8",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "candidate-checks/module-origin.stdout.log",
+    "sha256": "9c057d15c6365c4546bdc42d9610cddf9e9ac7928e4f4c98ff8a4961574e344d",
+    "original_local_context": ".local/ui-reference-20261101/main/candidate-checks-01/module-origin.stdout.log",
+    "original_sha256": "ab8af8e7a0260101d6ae3ea0ff8ffae081bdc07c79f85e2ea0f16075d550c54a",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "candidate-checks/auth-collection.stdout.log",
+    "sha256": "05c8ebc6a297f5808e8e9ad8568e22e3c99508eca199621723ca9314e60c86fd",
+    "original_local_context": ".local/ui-reference-20261101/main/candidate-checks-01/auth-collection.stdout.log",
+    "original_sha256": "05c8ebc6a297f5808e8e9ad8568e22e3c99508eca199621723ca9314e60c86fd",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "candidate-checks/auth-collection.stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": ".local/ui-reference-20261101/main/candidate-checks-01/auth-collection.stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "candidate-checks/python-unit.stdout.log",
+    "sha256": "c0d49b2ab0437155f20e580544da68f2696d9bf5cdd769e9111ce3919a59e710",
+    "original_local_context": ".local/ui-reference-20261101/main/candidate-checks-01/python-unit.stdout.log",
+    "original_sha256": "c0d49b2ab0437155f20e580544da68f2696d9bf5cdd769e9111ce3919a59e710",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "candidate-checks/python-unit.stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": ".local/ui-reference-20261101/main/candidate-checks-01/python-unit.stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "candidate-checks/guard.stdout.log",
+    "sha256": "b9c2756a51e80743b869762138d89fdf3b3b9b438b31fcbeb566552b71f7a817",
+    "original_local_context": ".local/ui-reference-20261101/main/candidate-checks-01/guard.stdout.log",
+    "original_sha256": "b9c2756a51e80743b869762138d89fdf3b3b9b438b31fcbeb566552b71f7a817",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "candidate-checks/guard.stderr.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": ".local/ui-reference-20261101/main/candidate-checks-01/guard.stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "build-web/development-result.json",
+    "sha256": "6e35ac7daa9b90289cef9ed077c0e183bcbcf1b56580837f4b230fb2a05a6854",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T111842937011Z-a9b4d19810eaeffe/development-result.json",
+    "original_sha256": "6e35ac7daa9b90289cef9ed077c0e183bcbcf1b56580837f4b230fb2a05a6854",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "build-web/end.json",
+    "sha256": "e5ab890298e3d38edbe0df25bdd825de46a4cee1de3992e63eb891a88096f422",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T111842937011Z-a9b4d19810eaeffe/commands/split-web-build/attempt-1/end.json",
+    "original_sha256": "e5ab890298e3d38edbe0df25bdd825de46a4cee1de3992e63eb891a88096f422",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  },
+  {
+    "path": "build-web/split-build-readback.json",
+    "sha256": "b9b7d69e9814f303886993a252fa2531287298a26d9efc994374a16935078486",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T111842937011Z-a9b4d19810eaeffe/commands/split-web-build/attempt-1/artifacts/split-build-readback.json",
+    "original_sha256": "b9b7d69e9814f303886993a252fa2531287298a26d9efc994374a16935078486",
+    "transforms": "Workspace and user-home prefixes replaced, otherwise text retained"
+  }
+]

@@ -1,0 +1,47 @@
+{
+  "previous_source": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+  "current_source": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801",
+  "changes": [
+    {
+      "path": "apps/desktop/src/accounts/workspace.tsx",
+      "before": "4a453de7ae3eac412b753c4968a18da7fe60b22b86adcfd59a946260833b1eda",
+      "current": "7e52a6b00246b3ed459695bab3c495e581683f09ff6afc1e80e6ef94df93b09f"
+    },
+    {
+      "path": "apps/desktop/src/candidates/workspace.tsx",
+      "before": "304f0a0ae568750a9c3d1de7807ba78ebb899f2972569dc2779c3fc14bb7745f",
+      "current": "5e08041b9c346a794b6a054c136037e457c6a562b6abbcd286bf50f44da22a5d"
+    },
+    {
+      "path": "infra/verification/write-exceptions.json",
+      "before": "af8d9a3d23db6d2a0b99bb93c34b985882280115de67d88a1f496bd6198246e9",
+      "current": "90fffc237359e276f579e8b15fac1e88794244ccc1b6b0b05d64fbf65e715782"
+    },
+    {
+      "path": "packages/foundation/src/cv_foundation/database.py",
+      "before": "ab2eddd956ba8db02a9fc6227b54dbba0a4f4e0465ccaabce4dd20abcbdb1946",
+      "current": "711bed53529c76a461788083498ae62df92ca5de1eb5a1110bbd57cb9e846e3b"
+    },
+    {
+      "path": "tests/python/test_readiness_authority.py",
+      "before": null,
+      "current": "fd463b92774d4a2130351269f40d5da0e9bf566cb2c683521623ae90ba6f8331"
+    },
+    {
+      "path": "tests/ui/candidate-duplicate-refresh.fixture.tsx",
+      "before": null,
+      "current": "1e6a6a6f8eec160ee6fb7e2c61c98812f3ada0526dd6668fdd84da9629a4b680"
+    },
+    {
+      "path": "tests/ui/candidate-duplicate-refresh.spec.ts",
+      "before": null,
+      "current": "5407813281f40b1440b402edc61c65960c422ba13baa754ad7835ed895cf4753"
+    },
+    {
+      "path": "tests/ui/staff-accounts.spec.ts",
+      "before": "4e0cc10c5e425c952e3bdf0e61bb78c8709d3ce6c367b7870f5a8d90b5809805",
+      "current": "408e29d1515d10ed26cbb223a58c3d399e1d2288a4d864d53b1288cc2a47575f"
+    }
+  ],
+  "scope": "New current corrective source applicability. Historical SQL/API/model, web production/reference CSS/assets/code, all frozen migrations and A/B SQLtest bytes otherwise unchanged. Current accounts6/componentduplicates6/readiness13/unit398/static/build supplement original evidence; oldruns not relabelled."
+}

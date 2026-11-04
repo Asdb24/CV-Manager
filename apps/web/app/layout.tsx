@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
-import { UIProvider } from "@cv/ui";
-import "@cv/ui/styles.css";
+import "@cv/ui/reference/website.css";
 
 export const metadata = {
   title: "Cơ hội việc làm",
-  description: "Trang tuyển dụng công khai đang được thiết lập.",
+  description: "Vị trí tuyển dụng và hồ sơ ứng tuyển.",
+  icons: { icon: "/brand/favicon.svg" },
 };
 export default async function RootLayout({
   children,
@@ -16,7 +16,7 @@ export default async function RootLayout({
   return (
     <html lang="vi">
       <body>
-        <UIProvider>{children}</UIProvider>
+        {children}
       </body>
     </html>
   );

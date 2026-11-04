@@ -1,0 +1,7 @@
+{
+  "api_stopped": true,
+  "revision": "0040_staff_role_business",
+  "scope": "Actual accounts UI only; broader business matrix remains separately required",
+  "synthetic": true,
+  "vite_tree_stopped": true
+}

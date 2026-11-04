@@ -1,0 +1,694 @@
+{
+  "collection": [
+    "tests/auth/test_rubrics.py::test_real_draft_approval_replay_immutability[local]",
+    "tests/auth/test_rubrics.py::test_real_draft_approval_replay_immutability[server]",
+    "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[weight]",
+    "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[policy]",
+    "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[levels]",
+    "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[foreign_source]",
+    "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[missing_source]",
+    "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[warnings]",
+    "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[legacy]",
+    "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[protected]",
+    "tests/auth/test_rubrics.py::test_concurrent_same_revision_commits_once",
+    "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[anonymous]",
+    "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[foreign_job]",
+    "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[retired_purpose_input]",
+    "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[revoked_session]",
+    "tests/auth/test_rubric_integrity.py::test_selected_decimal_caps_roundtrip_exactly_on_real_database[16]",
+    "tests/auth/test_rubric_integrity.py::test_selected_decimal_caps_roundtrip_exactly_on_real_database[64]",
+    "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[missing]",
+    "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[null]",
+    "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[float]",
+    "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[bool]",
+    "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[extra]",
+    "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[precedence]",
+    "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[unapproved_source]",
+    "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[mandatory]",
+    "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[query]",
+    "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[disabled_account]",
+    "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[revoked_membership]",
+    "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[expired_session]",
+    "tests/auth/test_rubric_integrity.py::test_uncommitted_rubric_policy_receipt_and_audit_roll_back_together",
+    "tests/auth/test_rubric_integrity.py::test_session_revocation_waits_for_rubric_commit_then_denies_read_replay_and_write",
+    "tests/auth/test_rubric_integrity.py::test_session_expiry_before_rubric_final_commit_rolls_back",
+    "tests/auth/test_rubric_integrity.py::test_actual_foreign_tenant_record_is_invisible_to_staff",
+    "tests/auth/test_rubric_integrity.py::test_runtime_cannot_admit_qualification_or_bypass_activation",
+    "tests/auth/test_rubric_integrity.py::test_direct_guarded_sql_also_denies_explicit_protected_declarations",
+    "tests/auth/test_rubric_integrity.py::test_new_jd_never_silently_rebinds_an_approved_rubric_history"
+  ],
+  "collection_id": "3a565017d41a6e758df4c59368f64545250fb4a63a30046b3b4b51dfa1b18701",
+  "exitstatus": 1,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_real_draft_approval_replay_immutability[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_real_draft_approval_replay_immutability[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_real_draft_approval_replay_immutability[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_real_draft_approval_replay_immutability[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_real_draft_approval_replay_immutability[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_real_draft_approval_replay_immutability[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[weight]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[weight]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[weight]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[levels]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[levels]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[levels]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[foreign_source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[foreign_source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[foreign_source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[missing_source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[missing_source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[missing_source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[warnings]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[warnings]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[warnings]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[legacy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[legacy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[legacy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[protected]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[protected]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_failed_approval_has_no_partial_state[protected]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_concurrent_same_revision_commits_once",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_concurrent_same_revision_commits_once",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_concurrent_same_revision_commits_once",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[anonymous]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[anonymous]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[anonymous]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[foreign_job]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[foreign_job]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[foreign_job]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[retired_purpose_input]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[retired_purpose_input]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[retired_purpose_input]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[revoked_session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[revoked_session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubrics.py::test_current_scope_denials_leave_no_rubric[revoked_session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_selected_decimal_caps_roundtrip_exactly_on_real_database[16]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_selected_decimal_caps_roundtrip_exactly_on_real_database[16]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_selected_decimal_caps_roundtrip_exactly_on_real_database[16]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_selected_decimal_caps_roundtrip_exactly_on_real_database[64]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_selected_decimal_caps_roundtrip_exactly_on_real_database[64]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_selected_decimal_caps_roundtrip_exactly_on_real_database[64]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[float]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[float]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[float]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[bool]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[bool]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[bool]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[extra]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[extra]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[extra]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[precedence]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[precedence]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[precedence]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[unapproved_source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[unapproved_source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[unapproved_source]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[mandatory]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[mandatory]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[mandatory]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[query]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[query]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_safe_transport_errors_deny_all_related_side_effects[query]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[disabled_account]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[disabled_account]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[disabled_account]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[revoked_membership]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[revoked_membership]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[revoked_membership]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[expired_session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[expired_session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_recruiter_replay_rechecks_current_authority[expired_session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_uncommitted_rubric_policy_receipt_and_audit_roll_back_together",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_uncommitted_rubric_policy_receipt_and_audit_roll_back_together",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_uncommitted_rubric_policy_receipt_and_audit_roll_back_together",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_session_revocation_waits_for_rubric_commit_then_denies_read_replay_and_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_session_revocation_waits_for_rubric_commit_then_denies_read_replay_and_write",
+      "outcome": "failed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_session_revocation_waits_for_rubric_commit_then_denies_read_replay_and_write",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_session_expiry_before_rubric_final_commit_rolls_back",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_session_expiry_before_rubric_final_commit_rolls_back",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_session_expiry_before_rubric_final_commit_rolls_back",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_actual_foreign_tenant_record_is_invisible_to_staff",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_actual_foreign_tenant_record_is_invisible_to_staff",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_actual_foreign_tenant_record_is_invisible_to_staff",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_runtime_cannot_admit_qualification_or_bypass_activation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_runtime_cannot_admit_qualification_or_bypass_activation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_runtime_cannot_admit_qualification_or_bypass_activation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_direct_guarded_sql_also_denies_explicit_protected_declarations",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_direct_guarded_sql_also_denies_explicit_protected_declarations",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_direct_guarded_sql_also_denies_explicit_protected_declarations",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_new_jd_never_silently_rebinds_an_approved_rubric_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_new_jd_never_silently_rebinds_an_approved_rubric_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_rubric_integrity.py::test_new_jd_never_silently_rebinds_an_approved_rubric_history",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

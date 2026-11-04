@@ -1,0 +1,10 @@
+/* Hồ sơ identity: bespoke, rounded line icons on a shared optical grid. */
+.new-workspace .logo-mark { width: 38px; height: 42px; color: var(--action-background); }
+.new-workspace .logo-mark>svg { display: block; width: 38px; height: 38px; }
+.new-workspace .careers-brand>svg { width: 38px; height: 38px; flex: 0 0 38px; color: var(--action-background); }
+.new-workspace .workspace-nav .animated-navigation>button>svg { width: 20px; height: 20px; flex: 0 0 20px; }
+.new-workspace .nav-meta [data-slot=button]>svg { width: 20px; height: 20px; }
+@media(max-width:760px) {
+  .new-workspace .logo-mark,.new-workspace .logo-mark>svg { width: 34px; }
+  .new-workspace .careers-brand>svg { width: 34px; height: 34px; flex-basis: 34px; }
+}

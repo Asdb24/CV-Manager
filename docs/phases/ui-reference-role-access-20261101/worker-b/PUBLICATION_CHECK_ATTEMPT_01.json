@@ -1,0 +1,10 @@
+{
+  "kind": "RETAINED_DOCUMENT_VALIDATION_FALSE_POSITIVE",
+  "initial_check_exit": 1,
+  "initial_partial_output_retained": true,
+  "cause": "The initial broad key scan matched an authorization prose field describing Main acceptance, not credential or HTTP authority material.",
+  "field_path": "APPLICABILITY_AND_PRESERVATION.json/component_applicability/authorization",
+  "actual_safe_value": "Main explicitly accepted prior78 plus corrected2; no broad80 rerun requested.",
+  "resolution": "Asserted this exact prose value, permitted only that one field occurrence, kept all credential/contact-value and DSN/private-key/bearer/JWT scans active. Existing packet files were not overwritten.",
+  "test_or_service_execution": false
+}

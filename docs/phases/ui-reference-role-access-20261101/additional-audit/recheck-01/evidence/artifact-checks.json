@@ -1,0 +1,98 @@
+{
+  "original_audit_evidence_13_unchanged": {
+    "count": 13,
+    "mismatches": [],
+    "old_report_copies_equal": true
+  },
+  "worker_a_packet": {
+    "count": 6,
+    "mismatches": []
+  },
+  "worker_a_source_pins": {
+    "apps/desktop/src/candidates/workspace.tsx": true,
+    "tests/ui/candidate-duplicate-refresh.fixture.tsx": true,
+    "tests/ui/candidate-duplicate-refresh.spec.ts": true
+  },
+  "worker_b_packet": {
+    "count": 18,
+    "mismatches": []
+  },
+  "worker_b_source_pins": {
+    "packages/foundation/src/cv_foundation/database.py": true,
+    "tests/python/test_readiness_authority.py": true
+  },
+  "worker_b_protected10": {
+    "apps/api/migrations/versions/0040_staff_role_business.py": true,
+    "apps/api/migrations/versions/0040_staff_role_business.sql": true,
+    "apps/api/migrations/versions/0040_staff_role_business_down.sql": true,
+    "tests/auth/role_business_fixture.py": true,
+    "tests/auth/test_staff_role_business.py": true,
+    "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business.py": true,
+    "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business.sql": true,
+    "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business_down.sql": true,
+    "tests/auth/fixtures/role_access/failed0040_attempt01/BUSINESS0040_SMOKE_FREEZE_01.json": true,
+    "tests/auth/fixtures/role_access/failed0040_attempt01/SHA256SUMS.json": true
+  },
+  "main_provenance": {
+    "count": 12,
+    "mismatches": []
+  },
+  "public-mobile360_provenance": {
+    "count": 12,
+    "mismatches": []
+  },
+  "frozen_migrations": {
+    "count": 113,
+    "mismatches": [],
+    "head": "0040_staff_role_business"
+  },
+  "purpose_free_contracts": {
+    "obsolete_purpose_paths": [],
+    "purpose_fields": {
+      "ApprovedInputManifest": [
+        "purpose_version"
+      ],
+      "LegacyPolicyDefinition": [
+        "candidate_purpose_ids"
+      ]
+    },
+    "staff_public_schema_crossing": [],
+    "candidate_score_schema": {
+      "title": "Score",
+      "type": "null"
+    },
+    "staff_access_properties": [
+      "assignable_roles",
+      "constraints",
+      "identity",
+      "permissions"
+    ]
+  },
+  "main_accounts_run": {
+    "stats": {
+      "startTime": "2026-11-03T11:59:13.288Z",
+      "duration": 39593.278999999995,
+      "expected": 6,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "end": {
+      "exit_code": 0,
+      "status": "completed",
+      "source_drift": false,
+      "process_tree_exited": true
+    },
+    "source_digest": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801"
+  },
+  "changed_source_paths_since_original_audit": [
+    "apps/desktop/src/accounts/workspace.tsx",
+    "apps/desktop/src/candidates/workspace.tsx",
+    "infra/verification/write-exceptions.json",
+    "packages/foundation/src/cv_foundation/database.py",
+    "tests/python/test_readiness_authority.py",
+    "tests/ui/candidate-duplicate-refresh.fixture.tsx",
+    "tests/ui/candidate-duplicate-refresh.spec.ts",
+    "tests/ui/staff-accounts.spec.ts"
+  ]
+}

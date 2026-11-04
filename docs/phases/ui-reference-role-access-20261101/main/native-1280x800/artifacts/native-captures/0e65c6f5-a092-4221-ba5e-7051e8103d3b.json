@@ -1,0 +1,23 @@
+{
+  "action": "Escape closed dialog and visibly restored keyboard focus to Sửa ứng viên",
+  "at": "2026-11-01T14:50:16.943Z",
+  "image_file": "0e65c6f5-a092-4221-ba5e-7051e8103d3b.jpg",
+  "image_sha256": "c94a8b123da8e119e2f49b6fdba0133ff97e143b3b925641da89beadc8d404c2",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134380180954469112",
+        "pid": 20528,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 23572,
+      "pid": 20528
+    }
+  ],
+  "screenshot_id": "single-region",
+  "window": 788442
+}

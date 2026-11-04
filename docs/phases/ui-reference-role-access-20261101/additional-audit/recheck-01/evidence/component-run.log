@@ -1,0 +1,12 @@
+{"kind":"withdrawn-duplicate","width":1280,"status":"passed"}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 5000ms exceeded.
+    at C:\Users\DHTT\Downloads\Download\do an cn\.local\ui-reference-20261101\additional-audit\recheck-01\run-afterfix.mjs:42:20 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v26.8.2

@@ -1,0 +1,42 @@
+{
+  "at": "2026-11-04T02:25:08.524046+00:00",
+  "original_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "observed_sha256": "523695837fff63265642aab4f2f7d6f9956b9293d1decfe17e9f842ba1907119",
+  "comparisons": {
+    "staged_entries": {
+      "identical": true,
+      "sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73"
+    },
+    "entry_flags": {
+      "identical": true,
+      "sha256": "75b47fa83d7b51f4063d40acfc388f65f555492b21306fbb4c9de62dfe6142e7"
+    },
+    "all_debug_entry_flags": {
+      "identical": true,
+      "entries": 1634,
+      "sha256": "2310d8c3d9226d8525a03ee6e617d0724f5d6c191e87b9df9b811f0d3a447c92"
+    }
+  },
+  "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+  "branch": "codex/rubric-sql-validation",
+  "git_index_modified_by_readback": false,
+  "index_lock_present": false,
+  "observed_bytes_equal_previous_dated_stat_refresh": true,
+  "cause": "UNASSIGNED; exact staged entries and all flags unchanged. No caller attribution.",
+  "baseline_refreshed": false,
+  "restoration_performed": true,
+  "proposed_action": "Restore the exact original index bytes only, preserving current staged entries and all flags; retain both versions and this incident.",
+  "restored_at": "2026-11-04T02:25:35.925500+00:00",
+  "restored_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "external_baseline": {
+    "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+    "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+    "files": 657,
+    "unchanged": true,
+    "original07_bytes_restored": false
+  },
+  "staged_content_or_flags_changed": false,
+  "head_branch_or_worktree_changed": false,
+  "prior_readback_boolean_correction": "before-restoration false was a copied boolean; observed523695 bytes equal prior incident02 observed bytes. Raw hashes establish this.",
+  "preserved_original_and_observed_bytes": true
+}

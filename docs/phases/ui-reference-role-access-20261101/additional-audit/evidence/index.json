@@ -1,0 +1,80 @@
+[
+  {
+    "path": "component-probe-results.json",
+    "bytes": 3583,
+    "sha256": "94eb21bb3bff12ad873b46c78a7a818b3768e96b95b151cc48ba2abbbda98984",
+    "transform": "NONE"
+  },
+  {
+    "path": "duplicate-after-withdrawal.png",
+    "bytes": 94869,
+    "sha256": "ac8903f73ac946aafd83b6658d452dcef8d6304c17bfde62c80fa039cb058b4f",
+    "transform": "NONE"
+  },
+  {
+    "path": "account-second-page-conflict.png",
+    "bytes": 35705,
+    "sha256": "9af08515ca9295878dae0d080d4ac7af10a37f64241d1b90e72c5f7d80ad9d19",
+    "transform": "NONE"
+  },
+  {
+    "path": "native-icon-decoded.png",
+    "bytes": 2870,
+    "sha256": "c352bb5de967c0ea5a4e81cf4acb336653789a290568e9988d15cb4919815890",
+    "transform": "NONE"
+  },
+  {
+    "path": "inventory-before.json",
+    "bytes": 1032,
+    "sha256": "2947d40f69e36bfcaa5f2b413bde0fddc0cd63de992418dbd957dedfef139c68",
+    "transform": "NONE"
+  },
+  {
+    "path": "inventory-after.json",
+    "bytes": 1032,
+    "sha256": "85ae96fffec97f6b4b99296be6701c4862cd4cf9ef2e84e8b29c92ef1389d66a",
+    "transform": "NONE"
+  },
+  {
+    "path": "additional-check-results.json",
+    "bytes": 5136,
+    "sha256": "0f89b586be1588041d2a1147b3095b1aae9616afe98c4263e81ca886f5f0a51f",
+    "transform": "NONE"
+  },
+  {
+    "path": "component-probe.tsx",
+    "bytes": 4866,
+    "sha256": "acd2c9559912cf227797001e77ac144a743fe6a0ffb2d79b907c37f9368aa180",
+    "transform": "NONE"
+  },
+  {
+    "path": "run-component-probe.mjs",
+    "bytes": 5736,
+    "sha256": "b6bc3afee630458c329948d64a63309c63a5f35826bb08845e05e2434a3f761e",
+    "transform": "NONE"
+  },
+  {
+    "path": "component-probe.log",
+    "bytes": 483,
+    "sha256": "47b5c57d3fdeae5011ba048e3df1a0d4d8ea9029a9d5e1336a706fed4086dd0a",
+    "transform": "NONE"
+  },
+  {
+    "path": "component-probe-02.log",
+    "bytes": 739,
+    "sha256": "24abaa7db9b9313b34de05c552354c15c5e625f90833942cfd3d535dd27d81d5",
+    "transform": "NONE"
+  },
+  {
+    "path": "component-probe-03.log",
+    "bytes": 3102,
+    "sha256": "a7ca03a8b5f3be65b618105412ad41a5a0b637381ff20217120ee02cd763235a",
+    "transform": "NONE"
+  },
+  {
+    "path": "component-probe-04.log",
+    "bytes": 3406,
+    "sha256": "e0c8cf5cbcfd59d9b613049b7113890cd54f3adb88eaca94b61cfe2578853c8b",
+    "transform": "NONE"
+  }
+]

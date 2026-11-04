@@ -6,12 +6,11 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from cv_foundation.auth_contracts import PolicyActivate
+from cv_foundation.auth_contracts import LegacyPolicyDefinition, PolicyActivate
 from pydantic import ValidationError
 
 
 def declaration(kind: str, *, candidate: bool) -> dict[str, Any]:
-    purpose = str(uuid4())
     base: dict[str, Any] = {
         "synthetic_only": True,
         "production_approval": False,
@@ -40,7 +39,7 @@ def declaration(kind: str, *, candidate: bool) -> dict[str, Any]:
         }
         base.update(additions[kind])
         if kind != "purpose":
-            base["candidate_purpose_ids"] = [purpose]
+            base["candidate_policy_format"] = "candidate-role-v2"
     return {
         "kind": kind,
         "version": "synthetic-candidate-policy-v1",
@@ -57,12 +56,17 @@ def test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs(
     kind: str, candidate: bool
 ) -> None:
     body = declaration(kind, candidate=candidate)
-    result = PolicyActivate.model_validate(body)
-    assert result.kind == kind
-    assert result.definition.synthetic_only is True
-    assert result.definition.production_approval is False
-    if candidate and kind != "purpose":
-        assert result.definition.candidate_purpose_ids
+    if not candidate or kind == "purpose":
+        legacy = LegacyPolicyDefinition.model_validate(body["definition"])
+        assert legacy.synthetic_only is True and legacy.production_approval is False
+        with pytest.raises(ValidationError):
+            PolicyActivate.model_validate(body)
+    else:
+        result = PolicyActivate.model_validate(body)
+        assert result.kind == kind
+        assert result.definition.synthetic_only is True
+        assert result.definition.production_approval is False
+        assert result.definition.candidate_policy_format == "candidate-role-v2"
 
 
 @pytest.mark.parametrize(
@@ -77,9 +81,9 @@ def test_partial_group_or_explicit_null_does_not_grant_candidate_authority(kind:
 
 
 @pytest.mark.parametrize("kind", ["source", "consent", "retention", "erasure", "resource"])
-def test_candidate_policy_requires_explicit_purpose_binding(kind: str) -> None:
+def test_candidate_policy_requires_explicit_current_format(kind: str) -> None:
     body = declaration(kind, candidate=True)
-    del body["definition"]["candidate_purpose_ids"]
+    del body["definition"]["candidate_policy_format"]
     with pytest.raises(ValidationError):
         PolicyActivate.model_validate(body)
 
@@ -118,6 +122,8 @@ def test_policy_scope_and_class_lists_reject_duplicate_values(field: str) -> Non
         "candidate_data_classes": "retention",
     }[field]
     body = declaration(kind, candidate=True)
+    if field == "candidate_purpose_ids":
+        body["definition"][field] = [str(uuid4())]
     values = body["definition"][field]
     values[-1] = values[0] if len(values) > 1 else values[-1]
     if len(values) == 1:

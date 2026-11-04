@@ -1,0 +1,12 @@
+{
+  "tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+  "parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+  "candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "files": 779,
+  "shared_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "head_unchanged": true,
+  "commit_created": false,
+  "ref_created": false,
+  "push_performed": false,
+  "purpose": "Concrete exact tree for SAME reviewer and additional audit. Private index only; later proof/review metadata needs scoped addendum review."
+}

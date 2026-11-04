@@ -1,0 +1,186 @@
+[
+  {
+    "path": "report.md",
+    "bytes": 3552,
+    "sha256": "7dc827f8c495f885ad82b9148ff7dfa95938a4a80813625ffd12ade4a39461b9",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/report.md",
+    "original_sha256": "7dc827f8c495f885ad82b9148ff7dfa95938a4a80813625ffd12ade4a39461b9",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "seal.json",
+    "bytes": 413,
+    "sha256": "f46e5d7da64e75d8d93c41d22b99abef39def8c905e66578e8cd72e41eedfa06",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/seal.json",
+    "original_sha256": "f46e5d7da64e75d8d93c41d22b99abef39def8c905e66578e8cd72e41eedfa06",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "manifest.json",
+    "bytes": 8039,
+    "sha256": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/manifest.json",
+    "original_sha256": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "outcome.json",
+    "bytes": 187228,
+    "sha256": "be182a65588b3a6cc7a8d8d71c2205d10f058b511c4c13af4ab4491b15ef0cff",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/outcome.json",
+    "original_sha256": "be182a65588b3a6cc7a8d8d71c2205d10f058b511c4c13af4ab4491b15ef0cff",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "preseal.json",
+    "bytes": 1331,
+    "sha256": "3b286c40f25f9c4527b2b2bf69bc90f91ae069df52216e9addded9c67a9a4903",
+    "original_local_context": ".local/verification/completions/20261104T023428200832Z-b6ec98baf25be2a4/preseal.json",
+    "original_sha256": "3b286c40f25f9c4527b2b2bf69bc90f91ae069df52216e9addded9c67a9a4903",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "sealed.json",
+    "bytes": 1330,
+    "sha256": "2500b3a525b43729fbcb81f3dbe1e16ab4615096df97273f947dc012b24c931f",
+    "original_local_context": ".local/verification/completions/20261104T023428200832Z-b6ec98baf25be2a4/sealed.json",
+    "original_sha256": "2500b3a525b43729fbcb81f3dbe1e16ab4615096df97273f947dc012b24c931f",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "review/review.json",
+    "bytes": 23923,
+    "sha256": "ae106e7797d76c6bd5020bfdf3e02a63fd3fff5c7f10f9f9d0d39694e110be6d",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/attachments/review.json",
+    "original_sha256": "ae106e7797d76c6bd5020bfdf3e02a63fd3fff5c7f10f9f9d0d39694e110be6d",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "review/additional-user-requested-audit.json",
+    "bytes": 11815,
+    "sha256": "10578e01f1a1b4b0b340329e72dc0ae5f06a6c4950d1c13a25749b6faae3486e",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/attachments/additional-user-requested-audit.json",
+    "original_sha256": "10578e01f1a1b4b0b340329e72dc0ae5f06a6c4950d1c13a25749b6faae3486e",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "review/main-self-review.md",
+    "bytes": 3920,
+    "sha256": "151418b5502e4b32f6766e74a27ebd9913bcd8723736d593e27c17ddb399b246",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/attachments/main-self-review.md",
+    "original_sha256": "151418b5502e4b32f6766e74a27ebd9913bcd8723736d593e27c17ddb399b246",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "review/candidate05-and-metadata08-approval.json",
+    "bytes": 3706,
+    "sha256": "52052060c60fa2cd1e8662eb1c5134e8f079a20597a1bbd26e130d5aa4ae8fea",
+    "original_local_context": ".local/ui-reference-20261101/review-curie/CANDIDATE05_CONTENT_AND_METADATA08_APPROVAL_01.json",
+    "original_sha256": "52052060c60fa2cd1e8662eb1c5134e8f079a20597a1bbd26e130d5aa4ae8fea",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-python-unit/end.json",
+    "bytes": 98885,
+    "sha256": "4b7da23dee06ff9d7118fb70a989231e4e536aec6e89bc7347885432d035e077",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-python-unit/attempt-1/end.json",
+    "original_sha256": "4b7da23dee06ff9d7118fb70a989231e4e536aec6e89bc7347885432d035e077",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-python-unit/stdout.log",
+    "bytes": 508,
+    "sha256": "111121ef020f97cb75ae583e0cf12e62f3eefd9bca1749c8f3e0316fcfc9f8d4",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-python-unit/attempt-1/stdout.log",
+    "original_sha256": "111121ef020f97cb75ae583e0cf12e62f3eefd9bca1749c8f3e0316fcfc9f8d4",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-python-unit/stderr.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-python-unit/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-write-guard/end.json",
+    "bytes": 98886,
+    "sha256": "c69cbe2fe605135da039d7bed76ebf370ec3345baa2c9eee027b3dbf2641fc6e",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-write-guard/attempt-1/end.json",
+    "original_sha256": "c69cbe2fe605135da039d7bed76ebf370ec3345baa2c9eee027b3dbf2641fc6e",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-write-guard/stdout.log",
+    "bytes": 225,
+    "sha256": "b9c2756a51e80743b869762138d89fdf3b3b9b438b31fcbeb566552b71f7a817",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-write-guard/attempt-1/stdout.log",
+    "original_sha256": "b9c2756a51e80743b869762138d89fdf3b3b9b438b31fcbeb566552b71f7a817",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-write-guard/stderr.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-write-guard/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-frozen-migrations/end.json",
+    "bytes": 98902,
+    "sha256": "625fda7dd524f8ffa44907eb170600b669fd658925afea2619c2a7e8ad3cdfd5",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-frozen-migrations/attempt-1/end.json",
+    "original_sha256": "625fda7dd524f8ffa44907eb170600b669fd658925afea2619c2a7e8ad3cdfd5",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-frozen-migrations/stdout.log",
+    "bytes": 88,
+    "sha256": "ba86cabe63561fed3f0dcd0f6d3c191e31128afacf068b0cb9efab35e2de7490",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-frozen-migrations/attempt-1/stdout.log",
+    "original_sha256": "ba86cabe63561fed3f0dcd0f6d3c191e31128afacf068b0cb9efab35e2de7490",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-frozen-migrations/stderr.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-frozen-migrations/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-ui-packet/end.json",
+    "bytes": 98879,
+    "sha256": "5ce1ebafbee4aaac82dac8e4ca5d452047b689cbaa854095c27eca8d063544aa",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-ui-packet/attempt-1/end.json",
+    "original_sha256": "5ce1ebafbee4aaac82dac8e4ca5d452047b689cbaa854095c27eca8d063544aa",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-ui-packet/stdout.log",
+    "bytes": 196,
+    "sha256": "3fffd385b916559aa986ddfb7bd582ca371b0004dfb9bf9877ca519674de430b",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-ui-packet/attempt-1/stdout.log",
+    "original_sha256": "3fffd385b916559aa986ddfb7bd582ca371b0004dfb9bf9877ca519674de430b",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-ui-packet/stderr.log",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-ui-packet/attempt-1/stderr.log",
+    "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  },
+  {
+    "path": "commands/current-python-unit/raw/pytest.json",
+    "bytes": 291693,
+    "sha256": "4de8d485c89ebf731921739a730d03e700ac2be71250446e17102e3fcbbfdd3d",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4/commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+    "original_sha256": "4de8d485c89ebf731921739a730d03e700ac2be71250446e17102e3fcbbfdd3d",
+    "transform": "absolute workspace/user prefix replacement only; other original bytes preserved"
+  }
+]

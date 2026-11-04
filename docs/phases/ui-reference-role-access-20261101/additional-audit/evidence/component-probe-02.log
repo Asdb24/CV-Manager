@@ -1,0 +1,17 @@
+{"initialization_errors":[]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByRole('dialog', { name: 'Sửa tài khoản synthetic-second-page', exact: true }).getByRole('button', { name: 'Đọc bản hiện tại', exact: true }) to be visible
+
+    at C:\Users\DHTT\Downloads\Download\do an cn\.local\ui-reference-20261101\additional-audit\run-component-probe.mjs:51:79 {
+  log: [
+    "  - waiting for getByRole('dialog', { name: 'Sửa tài khoản synthetic-second-page', exact: true }).getByRole('button', { name: 'Đọc bản hiện tại', exact: true }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.8.2

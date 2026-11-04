@@ -1,0 +1,276 @@
+{
+  "collection": [
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-session]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-consent]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-policy]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-session]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-consent]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-policy]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-session]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-consent]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-policy]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-session]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-consent]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-policy]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[local]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[server]"
+  ],
+  "collection_id": "9de55589a76618c96a205a56766a19c959b89ae9d6ee79f4e9498f5a0023459a",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-read-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[local-write-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-read-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_final_commit_rechecks_clock_after_early_checks[server-write-policy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_policy_activation_expiry_rolls_back_receipt[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

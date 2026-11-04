@@ -13,7 +13,13 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
-from candidate_fixture import CandidateFixture, candidate_fixture
+from candidate_fixture import (
+    CandidateFixture,
+    LegacyCandidateFixture,
+    candidate_fixture,
+    legacy_candidate_command,
+    legacy_candidate_fixture,
+)
 from conftest import AuthWorkspace, make_workspace
 from cv_api import candidates, companies, positions
 from cv_api.authentication import Authentication
@@ -85,7 +91,15 @@ def business(workspace: AuthWorkspace) -> dict[str, Any]:
             "auth_command",
             "auth_audit",
             "auth_grant_revision",
+            "candidate_profile_v2",
+            "candidate_legacy_lineage_v2",
+            "candidate_change_v2",
+            "command_result_v2",
         ):
+            if table.endswith("_v2") and connection.execute(
+                "SELECT to_regclass(%s)", ("cv." + table,)
+            ).fetchone() == (None,):
+                continue
             row = connection.execute(
                 sql.SQL(
                     "SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY to_jsonb(x)::text),"
@@ -97,7 +111,9 @@ def business(workspace: AuthWorkspace) -> dict[str, Any]:
     return result
 
 
-def installed(workspace: AuthWorkspace, fixture: CandidateFixture) -> dict[str, Any]:
+def installed(
+    workspace: AuthWorkspace, fixture: CandidateFixture | LegacyCandidateFixture
+) -> dict[str, Any]:
     with workspace.connect("cv_runtime") as connection:
         connection.execute(
             "SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, fixture.authority.token)
@@ -334,9 +350,8 @@ def test_authenticated_definition_and_api_compatibility(workspace: AuthWorkspace
         connection.execute("SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, authority.token))
         with pytest.raises(psycopg.Error) as stale_configuration:
             connection.execute(
-                "SELECT cv.candidate_write_v1('create',NULL,NULL,%s,%s,%s,%s)",
+                "SELECT cv.candidate_write_v2('create',NULL,NULL,%s,%s,%s)",
                 (
-                    authority.purpose,
                     uuid4(),
                     Jsonb({k: v for k, v in fixture.body.items() if k != "purpose_id"}),
                     Jsonb(definition(workspace)),
@@ -348,16 +363,14 @@ def test_authenticated_definition_and_api_compatibility(workspace: AuthWorkspace
             connection.execute(
                 "SELECT cv.candidate_write_0036('create',NULL,NULL,%s,%s,%s,%s)",
                 (
-                    authority.purpose,
+                    uuid4(),
                     uuid4(),
                     Jsonb({k: v for k, v in fixture.body.items() if k != "purpose_id"}),
                     Jsonb(changed),
                 ),
             )
     path = "/staff/v1/candidates/" + str(result.candidate.id)
-    response = workspace.client.get(
-        path, headers=authority.headers(), params={"purpose_id": authority.purpose}
-    )
+    response = workspace.client.get(path, headers=authority.headers())
     assert response.status_code == 503
     assert response.json()["code"] == "CANDIDATE_CONFIGURATION_INVALID"
     assert "definition" not in response.text and "input" not in response.json()
@@ -366,20 +379,14 @@ def test_authenticated_definition_and_api_compatibility(workspace: AuthWorkspace
     )
     assert denied.status_code == 503 and business(workspace) == before
     compatible_api = service(workspace, changed_resources)
-    assert (
-        compatible_api.get(authority.token, UUID(authority.purpose), result.candidate.id)
-        == result.candidate
-    )
+    assert compatible_api.get(authority.token, result.candidate.id) == result.candidate
     second = compatible_api.command(
         "create", authority.token, uuid4(), CandidateCreate.model_validate(fixture.body)
     )
     assert second.candidate.id != result.candidate.id
     assert workspace.client.get("/auth/v1/session", headers=authority.headers()).status_code == 200
     assert configure(workspace, 2, definition(workspace)) == 3
-    assert (
-        original_api.get(authority.token, UUID(authority.purpose), result.candidate.id)
-        == result.candidate
-    )
+    assert original_api.get(authority.token, result.candidate.id) == result.candidate
     rows = revisions(workspace)
     assert len(rows) == 3 and rows[0][0]["definition"] == rows[2][0]["definition"]
 
@@ -479,15 +486,38 @@ def test_operator_cli_refuses_wrong_target_or_instance_before_writes(
     assert revisions(workspace) == rows and business(workspace) == before
 
 
-def test_down_refuses_configuration_history(workspace: AuthWorkspace) -> None:
+def test_current_role_cutover_refuses_down_and_preserves_configuration(
+    workspace: AuthWorkspace,
+) -> None:
     before, rows = business(workspace), revisions(workspace)
-    with pytest.raises(DBAPIError, match="FORWARD_ONLY_CANDIDATE_CONFIGURATION"):
+    with pytest.raises(DBAPIError, match="FORWARD_ONLY_ROLE_AUTHORITY"):
         advance(workspace, PREDECESSOR, direction="downgrade")
     assert revisions(workspace) == rows and business(workspace) == before
     with workspace.connect() as connection:
         assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == (
             database.SCHEMA_REVISION,
         )
+
+
+def test_down_refuses_configuration_history(
+    pytestconfig: pytest.Config,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    # Preserve the original0037 guard proof on its actual schema. Current0040
+    # refuses earlier in its own forward-only migration, tested separately above.
+    with make_workspace(
+        pytestconfig, monkeypatch, "local", tmp_path, migration_revision=HEAD
+    ) as workspace:
+        before, rows = business(workspace), revisions(workspace)
+        assert rows
+        with pytest.raises(DBAPIError, match="FORWARD_ONLY_CANDIDATE_CONFIGURATION"):
+            advance(workspace, PREDECESSOR, direction="downgrade")
+        assert revisions(workspace) == rows and business(workspace) == before
+        with workspace.connect() as connection:
+            assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == (
+                HEAD,
+            )
 
 
 @pytest.mark.parametrize("populated", [False, True])
@@ -500,9 +530,11 @@ def test_forward_configuration_upgrade_preserves_0036_and_requires_installation(
     with make_workspace(
         pytestconfig, monkeypatch, "local", tmp_path, migration_revision=PREDECESSOR
     ) as workspace:
-        fixture = candidate_fixture(workspace)
+        fixture = legacy_candidate_fixture(workspace)
         authority, key = fixture.authority, uuid4()
-        candidate_dto = CandidateCreate.model_validate(fixture.body)
+        candidate_dto = CandidateCreate.model_validate(
+            {k: v for k, v in fixture.body.items() if k != "purpose_id"}
+        )
         payload = candidate_dto.model_dump(mode="json", exclude={"purpose_id", "expected_revision"})
         old_result = None
         if populated:
@@ -558,7 +590,6 @@ def test_forward_configuration_upgrade_preserves_0036_and_requires_installation(
         missing = workspace.client.get(
             "/staff/v1/candidates/" + str(uuid4()),
             headers=authority.headers(),
-            params={"purpose_id": authority.purpose},
         )
         assert missing.status_code == 503
         assert missing.json()["code"] == "CANDIDATE_CONFIGURATION_INVALID"
@@ -577,19 +608,18 @@ def test_forward_configuration_upgrade_preserves_0036_and_requires_installation(
         assert revisions(workspace)[0][0]["definition"] == definition(workspace)
         assert_preserved()
         if old_result is not None:
-            api = service(workspace, workspace.settings.resources)
-            replay = api.command("create", authority.token, key, candidate_dto)
-            assert replay.replayed and str(replay.candidate.id) == old_result["candidate"]["id"]
+            replay = legacy_candidate_command(workspace, fixture, "create", str(key), payload)
+            assert replay["replayed"] and replay["candidate"]["id"] == old_result["candidate"]["id"]
             assert_preserved()
-            with pytest.raises(CandidateError) as conflict:
-                api.command(
+            with pytest.raises(psycopg.Error) as conflict:
+                legacy_candidate_command(
+                    workspace,
+                    fixture,
                     "create",
-                    authority.token,
-                    key,
-                    candidate_dto.model_copy(update={"source_kind": "candidate_provided"}),
+                    str(key),
+                    {**payload, "source_kind": "candidate_provided"},
                 )
-            assert conflict.value.status == 409
-            assert conflict.value.record.code == "IDEMPOTENCY_CONFLICT"
+            assert conflict.value.sqlstate == "P1105"
             assert_preserved()
         with pytest.raises(RuntimeError, match="POPULATED_DOWNGRADE_FORBIDDEN"):
             advance(workspace, PREDECESSOR, direction="downgrade")

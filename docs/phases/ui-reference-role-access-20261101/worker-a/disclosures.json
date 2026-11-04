@@ -1,0 +1,128 @@
+{
+  "schema": "worker-a-history-and-limits/v1",
+  "historical_runs": [
+    {
+      "run_id": "20261102T060641818296Z-d15297f36ded49f9",
+      "command": "company-metadata",
+      "end_present": false,
+      "actual_raw_lifecycle_present": true,
+      "used_in_final280": false,
+      "original_raw": {
+        "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+        "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T060641818296Z-d15297f36ded49f9/commands/company-metadata/attempt-1/artifacts/raw/pytest.json",
+        "sha256": "0cdf1a1e969bd541f9251e1c7fdfacf2736b2d3d70a745d45451217eed4f08d1",
+        "bytes": 13735
+      },
+      "collected": 20,
+      "raw_exitstatus": 1
+    },
+    {
+      "run_id": "20261102T060641818296Z-d15297f36ded49f9",
+      "command": "positions-jd",
+      "end_present": true,
+      "actual_raw_lifecycle_present": true,
+      "used_in_final280": false,
+      "terminal": {
+        "exit_code": 1,
+        "status": "completed",
+        "source_drift": false
+      },
+      "original_end": {
+        "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+        "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T060641818296Z-d15297f36ded49f9/commands/positions-jd/attempt-1/end.json",
+        "sha256": "854ddcb51eefff0df6171ac5c4ef9b75d8a06a5616ca6014115661b3ca39f9b4",
+        "bytes": 98127
+      },
+      "original_raw": {
+        "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+        "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T060641818296Z-d15297f36ded49f9/commands/positions-jd/attempt-1/artifacts/raw/pytest.json",
+        "sha256": "c0575b179a30a35a7e53ef4582a44a0a865f3d4e65ee9c8eebe4cde3da24b555",
+        "bytes": 19305
+      },
+      "collected": 30,
+      "raw_exitstatus": 1
+    },
+    {
+      "run_id": "20261102T060641818296Z-d15297f36ded49f9",
+      "command": "rubric-workflows",
+      "end_present": false,
+      "actual_raw_lifecycle_present": false,
+      "used_in_final280": false
+    },
+    {
+      "run_id": "20261102T172207949555Z-aa22b8c26c7426ac",
+      "command": "rubric-structure",
+      "end_present": true,
+      "actual_raw_lifecycle_present": false,
+      "used_in_final280": false,
+      "terminal": {
+        "exit_code": 124,
+        "status": "completed",
+        "source_drift": false
+      },
+      "original_end": {
+        "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+        "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T172207949555Z-aa22b8c26c7426ac/commands/rubric-structure/attempt-1/end.json",
+        "sha256": "6b0cdfb70e2da4d189e5cf3a10da4f90b63fbb380ca03fc266ae461d5eecfc35",
+        "bytes": 98142
+      }
+    },
+    {
+      "run_id": "20261102T172207949555Z-aa22b8c26c7426ac",
+      "command": "rubric-workflows",
+      "end_present": true,
+      "actual_raw_lifecycle_present": true,
+      "used_in_final280": false,
+      "terminal": {
+        "exit_code": 1,
+        "status": "completed",
+        "source_drift": false
+      },
+      "original_end": {
+        "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+        "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T172207949555Z-aa22b8c26c7426ac/commands/rubric-workflows/attempt-1/end.json",
+        "sha256": "676783a509b35c6b05afcb6b19bc6a97f53b04596d2a3bc1266b2432c6f85990",
+        "bytes": 98140
+      },
+      "original_raw": {
+        "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+        "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T172207949555Z-aa22b8c26c7426ac/commands/rubric-workflows/attempt-1/artifacts/raw/pytest.json",
+        "sha256": "b986af0bec25fa4e6f66e0b8d14893b5255e6e20d11f9043dadd615101d31eaf",
+        "bytes": 24872
+      },
+      "collected": 35,
+      "raw_exitstatus": 1
+    }
+  ],
+  "prior_continuation": {
+    "local_context": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/required-case-ledger.json",
+    "counts": {
+      "passed": 279,
+      "failed": 1
+    },
+    "not_rewritten": true
+  },
+  "disclosures": [
+    "The copied company-metadata raw file has21 cases,20 selected passes plus the historical cache-header failure; raw exit1 remains visible. The header case was separately rerun PASS in company-context-header. Repeated no-store directives were parsed semantically; privacy checks retained.",
+    "The copied rubric-workflows raw file has36 cases,35 selected passes plus the historical serialization assertion failure; raw exit1 remains visible. Its fixture was draft, not approved. The corrected draft binding/persistence/post-revocation case was separately rerun PASS.",
+    "Earlier synchronous session-revocation fixtures timed out on actual FOR SHARE serialization. Corrections measured the revoker waiting and then verified denials after commit, without accepting busy as a permission denial.",
+    "Historical legacy source-projection KeyError and old authority/transport assumptions were corrected in test fixtures, preserving historical SQL semantics and meaningful negatives. Earlier failed records remain historical.",
+    "The earlier unsplit141 structure command timed out (pytest540 seconds; terminal124); raw lifecycle absent means no PASS. Subsequent40/40/40/21 commands all have terminal actual lifecycle passes in this bundle. Timeout was not increased.",
+    "An earlier coordinator had no terminal end for company-metadata after evidence publication refusal involving unsanitized XML; rubric-workflows was interrupted without raw lifecycle/end. None of those incomplete attempts is coverage PASS. Logs and XML are omitted here.",
+    "Target startup was initially refused GIT_INDEX_CHANGED before pytest/DB startup. MAIN preserved both index versions and restored exact original bytes. Cause UNASSIGNED; no refreshed baseline. Successful new exclusive retry has exact original index and baseline checks. Refusal remains local-context evidence.",
+    "No missing lifecycle is reconstructed from XML. Raw copied files intentionally retain prior failed reports. Historical closed-phase loss disclosures are neither repaired nor certified by this packet.",
+    "All data used for these runs was isolated synthetic data. No original database, model execution/qualification, release, final review or phase gate is established."
+  ],
+  "startup_refusal_original": {
+    "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+    "repository_relative_path": ".local/ui-reference-20261101/worker-a/rubric-serialization-repair-20261103-01/targeted-run/coordinator-start-refusal-01.json",
+    "sha256": "0a84da9e930a82ba1e530845fa791336bc5bb590b8313f0b8193770faa015d06",
+    "bytes": 459
+  },
+  "final_hold_original": {
+    "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+    "repository_relative_path": ".local/ui-reference-20261101/worker-a/rubric-serialization-repair-20261103-01/targeted-run/FINAL_HOLD_RECEIPT_01.json",
+    "sha256": "600b1c9da79c45f8e959f280a5003c09449235e506a30e0bf265b2faf28bf96d",
+    "bytes": 715
+  }
+}

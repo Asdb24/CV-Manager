@@ -1,0 +1,11 @@
+{
+  "business_gate": "NOT_DECIDED; workflow/review/verifiers required",
+  "captures": [
+    "394fdb13-a54f-4a99-a274-4a47acc2b475",
+    "61b22eb5-e560-4226-82e1-04ee232f0b66",
+    "7a2a420f-3994-45a4-a7af-c545b96d5468",
+    "f5b8c02a-9dcb-4e5b-8cc1-dfd9ee36b660"
+  ],
+  "inspection_finish_requested": true,
+  "viewport_requested": "1024x768"
+}

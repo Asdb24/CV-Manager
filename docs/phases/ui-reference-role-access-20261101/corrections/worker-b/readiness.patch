@@ -1,0 +1,14 @@
+--- before/packages/foundation/src/cv_foundation/database.py
++++ after/packages/foundation/src/cv_foundation/database.py
+@@ -227,9 +227,9 @@
+         owner_phase="03",
+     )
+     capabilities["company"] = Capability(
+-        # Anonymous readiness cannot establish a current staff/purpose grant.
++        # Anonymous readiness cannot establish current authenticated account-role authority.
+         state="unavailable",
+-        required_dependencies=["database", "staff_authentication", "current_purpose"],
++        required_dependencies=["database", "staff_authentication", "current_account_role"],
+         code=(
+             "COMPANY_API_REQUIRES_CURRENT_AUTHORITY"
+             if available and component == "api"

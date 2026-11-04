@@ -12,7 +12,7 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from candidate_fixture import candidate_fixture
+from candidate_fixture import legacy_candidate_fixture, legacy_policy_command
 from conftest import AuthWorkspace, make_workspace
 from cv_api import candidates, companies, positions
 from cv_foundation import database
@@ -87,7 +87,7 @@ def test_candidate_forward_upgrade_preserves_exact_prior_rows(
         pytestconfig, monkeypatch, "local", tmp_path, migration_revision="0035_rubric_utf8_terms"
     ) as workspace:
         if populated:
-            fixture = candidate_fixture(workspace)
+            fixture = legacy_candidate_fixture(workspace)
             authority, body = fixture.authority, fixture.body
             legacy_key = str(uuid4())
             legacy_request = {
@@ -101,12 +101,10 @@ def test_candidate_forward_upgrade_preserves_exact_prior_rows(
                     "description": "SYNTHETIC legacy policy command",
                 },
             }
-            legacy_headers = {**authority.headers(), "Idempotency-Key": legacy_key}
-            legacy = workspace.client.post(
-                "/staff/v1/policies", headers=legacy_headers, json=legacy_request
+            legacy = legacy_policy_command(
+                workspace, authority.token, "policy-activate", legacy_key, legacy_request
             )
-            assert legacy.status_code == 200
-            legacy_policy_id = legacy.json()["policy_id"]
+            legacy_policy_id = legacy["policy_id"]
             person, scope, contact = uuid4(), uuid4(), uuid4()
             with workspace.connect() as db:
                 db.execute(
@@ -164,11 +162,10 @@ def test_candidate_forward_upgrade_preserves_exact_prior_rows(
         for module in (database, companies, positions, candidates):
             monkeypatch.setattr(module, "SCHEMA_REVISION", "0036_candidate_consent")
         if populated:
-            replay = workspace.client.post(
-                "/staff/v1/policies", headers=legacy_headers, json=legacy_request
+            replay = legacy_policy_command(
+                workspace, authority.token, "policy-activate", legacy_key, legacy_request
             )
-            assert replay.status_code == 200
-            assert replay.json()["policy_id"] == legacy_policy_id
+            assert replay["policy_id"] == legacy_policy_id
             assert snapshots(workspace) == before
     for name, digest in frozen.items():
         assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest

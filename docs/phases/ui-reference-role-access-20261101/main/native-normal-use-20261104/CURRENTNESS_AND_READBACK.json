@@ -1,0 +1,52 @@
+{
+  "previous_source": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801",
+  "current_source": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "source_changes": [
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/README.md",
+      "before": null,
+      "current": "6954e46ca082ba63e5efdb38c4c5dee518324421546643c78ed9abf2c4b0813e"
+    },
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/app-icon.svg",
+      "before": null,
+      "current": "6c59d0458b5b2fac0c16325a818afc4c83e4b76b238cdd6423a8b94a325765d0"
+    },
+    {
+      "path": "apps/desktop/src-tauri/icons/vanh-mo/icon.ico",
+      "before": null,
+      "current": "2867d67b415ca284d166ab715e1170e210d896bd9146bd5e2864a75b95490067"
+    },
+    {
+      "path": "apps/desktop/src-tauri/tauri.conf.json",
+      "before": "69b5c9de3dfa53d3836cb5d0310cf81fb8cb800c99f434ed95d178cd47d207d8",
+      "current": "a496f81320c093cff03ba81f838ece33396cb8fc714d58e848f98bf6652b66b1"
+    }
+  ],
+  "binary_png_pin": "c794bce72e10a684f59c9e05e03521ae871b37e6902a699e2780f2add24ebb2e",
+  "candidate_revision": 2,
+  "sql_history_revisions": [
+    1,
+    2
+  ],
+  "actual_edit_actor_is_employee": true,
+  "score": null,
+  "native_captures": 8,
+  "synthetic_cluster_port_closed_after_owned_cleanup": true,
+  "original_database_used": false,
+  "source_applicability": "Only native brand assets/config changed after corrected unit398, component6, account6 and readiness13 evidence. No Python, business, authorization or React source changed.",
+  "retained_failures": [
+    {
+      "run": "20261104T015151980038Z-1ee5cfc296f2745c",
+      "outcome": "FAIL timeout",
+      "scope": "UI save observed but no readback or graceful cleanup receipts; later own PID absent and cluster port closed. Not reopened."
+    },
+    {
+      "run": "20261104T020724205970Z-c0931b6b3633c16b",
+      "outcome": "FAIL source drift despite build exit0",
+      "reason": "Main added the new icon README while the first build was running. New source-stable build above supersedes only build qualification."
+    }
+  ],
+  "generation_console_failure": "Files and generation.json written successfully before cp1252 console print raised UnicodeEncodeError; artifacts subsequently read back. Not claimed as clean generator process exit.",
+  "limits": "Actual development native supplement only; no installer/release or universal a11y claim. Exact-size earlier records and raster differences retained."
+}

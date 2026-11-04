@@ -1,0 +1,14 @@
+[
+  {
+    "path": "sealed-addendum-verification.json",
+    "sha256": "916dc5b12e9aaa499be42994f9732473e0a3fa2b2556d2aa633f579930939433",
+    "bytes": 13572,
+    "transform": "NONE"
+  },
+  {
+    "path": "verify_sealed_addendum.py",
+    "sha256": "07cbade7aea8966ab8f0707a5b1900b4deac759d83a6bf44f62cb8720a46ab17",
+    "bytes": 7621,
+    "transform": "NONE"
+  }
+]

@@ -15,7 +15,13 @@ import type {
 } from "@cv/api-client/position";
 import { RubricForm } from "./rubric-form";
 import { positionRecord, rubricRecord } from "@cv/api-client/position";
+import {
+  staffAuthorityKey,
+  staffAccessMatches,
+  type StaffAccess,
+} from "@cv/api-client/company";
 import "./style.css";
+import { LivePositionDetails } from "./reference-details";
 
 class RequestFailure extends Error {
   constructor(
@@ -60,6 +66,7 @@ type TransportResult = {
 type Completion =
   { ok: true; value: CommandResult } | { ok: false; error: unknown };
 type Pending = {
+  authority: string | null;
   key: string;
   position: string | null;
   ticket: SessionTicket;
@@ -67,7 +74,7 @@ type Pending = {
   completion: Promise<Completion> | null;
   active: boolean;
 };
-// Memory-only commands stay bound to the exact session generation and company/purpose.
+// Memory-only commands stay bound to the exact session generation and company/record authority.
 // Leaving this view cannot accidentally mint a new key after an uncertain response.
 const commands = new WeakMap<MemorySessionState, Map<string, Pending>>();
 
@@ -88,6 +95,7 @@ function blankDefinition(): Definition {
 const blankSource = { title: "", content: "", provenance: "", license: "" };
 
 type DraftSnapshot = {
+  authority: string | null;
   ticket: SessionTicket;
   selected: string | null;
   position: Position | null;
@@ -117,11 +125,19 @@ function draftStore(session: MemorySessionState): Map<string, DraftSnapshot> {
     const captured = store;
     session.subscribe(() => {
       for (const [key, draft] of captured)
-        if (!session.isCurrent(draft.ticket)) captured.delete(key);
+        if (
+          !session.isCurrent(draft.ticket) ||
+          draft.authority !== staffAuthorityKey(session)
+        )
+          captured.delete(key);
       const pending = commands.get(session);
       if (pending)
         for (const [key, command] of pending)
-          if (!session.isCurrent(command.ticket)) pending.delete(key);
+          if (
+            !session.isCurrent(command.ticket) ||
+            command.authority !== staffAuthorityKey(session)
+          )
+            pending.delete(key);
     });
   }
   return store;
@@ -129,16 +145,23 @@ function draftStore(session: MemorySessionState): Map<string, DraftSnapshot> {
 
 export function PositionWorkspace({
   session,
-  purpose,
+  access,
   companyId,
   archived,
+  appearance = "authoring",
 }: {
   session: MemorySessionState;
-  purpose: string;
+  access: StaffAccess;
   companyId: string;
   archived: boolean;
+  appearance?: "authoring" | "reference";
 }) {
-  const scopeKey = purpose + "/" + companyId;
+  const authority = staffAuthorityKey(session);
+  const canRead =
+    staffAccessMatches(session, access) &&
+    access.permissions.includes("position.read");
+  const canWrite = canRead && access.permissions.includes("position.write");
+  const scopeKey = JSON.stringify([authority, companyId]);
   const map = commands.get(session) ?? new Map<string, Pending>();
   commands.set(session, map);
   const store = draftStore(session);
@@ -164,6 +187,7 @@ export function PositionWorkspace({
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [serial, setSerial] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [readFailed, setReadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(() => map.has(scopeKey));
   const [message, setMessage] = useState("");
@@ -243,6 +267,7 @@ export function PositionWorkspace({
 
   useEffect(() => {
     store.set(scopeKey, {
+      authority,
       ticket: session.ticket(),
       selected,
       position,
@@ -263,6 +288,7 @@ export function PositionWorkspace({
   }, [
     store,
     scopeKey,
+    authority,
     session,
     selected,
     position,
@@ -290,13 +316,26 @@ export function PositionWorkspace({
   }, []);
 
   const load = useCallback(async () => {
+    if (!canRead) {
+      setPage(null);
+      setPosition(null);
+      setJds([]);
+      setSources([]);
+      setRubrics([]);
+      setLoading(false);
+      return;
+    }
     const epoch = ++view.current;
     const ticket = session.ticket();
     // Re-read the refs after every await. TypeScript's earlier narrowing does
     // not describe unmounts or session changes while a request is pending.
     const current = () =>
-      alive.current && epoch === view.current && session.isCurrent(ticket);
+      alive.current &&
+      epoch === view.current &&
+      session.isCurrent(ticket) &&
+      authority === staffAuthorityKey(session);
     setLoading(true);
+    setReadFailed(false);
     setMessage("");
     try {
       const client = session.client();
@@ -305,7 +344,6 @@ export function PositionWorkspace({
           params: {
             path: { company_id: companyId },
             query: {
-              purpose_id: purpose,
               after,
               q: query,
               include_archived: includeArchived,
@@ -321,25 +359,25 @@ export function PositionWorkspace({
           read(
             client.GET(
               "/staff/v1/companies/{company_id}/positions/{position_id}",
-              { params: { path, query: { purpose_id: purpose } } },
+              { params: { path } },
             ),
           ),
           read(
             client.GET(
               "/staff/v1/companies/{company_id}/positions/{position_id}/jd-versions",
-              { params: { path, query: { purpose_id: purpose } } },
+              { params: { path } },
             ),
           ),
           read(
             client.GET(
               "/staff/v1/companies/{company_id}/positions/{position_id}/job-source-versions",
-              { params: { path, query: { purpose_id: purpose } } },
+              { params: { path } },
             ),
           ),
           read(
             client.GET(
               "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions",
-              { params: { path, query: { purpose_id: purpose } } },
+              { params: { path } },
             ),
           ),
         ]);
@@ -368,16 +406,31 @@ export function PositionWorkspace({
         setRubrics([]);
       }
     } catch (error) {
-      if (alive.current && epoch === view.current && session.isCurrent(ticket))
+      if (
+        alive.current &&
+        epoch === view.current &&
+        session.isCurrent(ticket)
+      ) {
+        setReadFailed(true);
         setMessage(
           error instanceof RequestFailure
             ? error.message
             : "Không kết nối được dịch vụ. Tải lại để kiểm tra dữ liệu đã lưu.",
         );
+      }
     } finally {
       if (alive.current && epoch === view.current) setLoading(false);
     }
-  }, [session, purpose, companyId, selected, after, query, includeArchived]);
+  }, [
+    session,
+    canRead,
+    authority,
+    companyId,
+    selected,
+    after,
+    query,
+    includeArchived,
+  ]);
   useEffect(() => {
     void load();
     return () => {
@@ -392,6 +445,7 @@ export function PositionWorkspace({
       if (
         !alive.current ||
         !session.isCurrent(command.ticket) ||
+        command.authority !== staffAuthorityKey(session) ||
         map.get(scopeKey) !== command
       )
         return;
@@ -482,6 +536,7 @@ export function PositionWorkspace({
   }, [map, scopeKey, reconcile]);
 
   async function send(execute?: (key: string) => Promise<TransportResult>) {
+    if (!canWrite) return;
     if (conflict && execute) {
       setMessage(
         "Đọc bản mới và chọn áp dụng lại trước khi gửi nội dung đã giữ.",
@@ -496,7 +551,11 @@ export function PositionWorkspace({
       );
       return;
     }
-    if (command && !session.isCurrent(command.ticket)) {
+    if (
+      command &&
+      (!session.isCurrent(command.ticket) ||
+        command.authority !== staffAuthorityKey(session))
+    ) {
       map.delete(scopeKey);
       setUncertain(false);
       setMessage(
@@ -508,6 +567,7 @@ export function PositionWorkspace({
       if (!execute) return;
       const key = crypto.randomUUID();
       command = {
+        authority,
         key,
         position: selected,
         ticket: session.ticket(),
@@ -592,7 +652,7 @@ export function PositionWorkspace({
             {
               params: {
                 path,
-                query: { purpose_id: purpose, after_version: jdAfter },
+                query: { after_version: jdAfter },
               },
             },
           ),
@@ -600,7 +660,8 @@ export function PositionWorkspace({
         if (
           alive.current &&
           view.current === epoch &&
-          session.isCurrent(ticket)
+          session.isCurrent(ticket) &&
+          authority === staffAuthorityKey(session)
         ) {
           setJds((old) => [...old, ...result.items]);
           setJdAfter(result.next_after_version);
@@ -612,7 +673,7 @@ export function PositionWorkspace({
             {
               params: {
                 path,
-                query: { purpose_id: purpose, after_version: sourceAfter },
+                query: { after_version: sourceAfter },
               },
             },
           ),
@@ -620,7 +681,8 @@ export function PositionWorkspace({
         if (
           alive.current &&
           view.current === epoch &&
-          session.isCurrent(ticket)
+          session.isCurrent(ticket) &&
+          authority === staffAuthorityKey(session)
         ) {
           setSources((old) => [...old, ...result.items]);
           setSourceAfter(result.next_after_version);
@@ -632,7 +694,7 @@ export function PositionWorkspace({
             {
               params: {
                 path,
-                query: { purpose_id: purpose, after_version: rubricAfter },
+                query: { after_version: rubricAfter },
               },
             },
           ),
@@ -640,7 +702,8 @@ export function PositionWorkspace({
         if (
           alive.current &&
           view.current === epoch &&
-          session.isCurrent(ticket)
+          session.isCurrent(ticket) &&
+          authority === staffAuthorityKey(session)
         ) {
           setRubrics((old) => [...old, ...result.items.map(rubricRecord)]);
           setRubricAfter(result.next_after_version);
@@ -659,13 +722,14 @@ export function PositionWorkspace({
   }
 
   const disabled =
+    !canWrite ||
     busy ||
     uncertain ||
     loading ||
     conflict ||
     archived ||
     !!position?.archived_at;
-  return (
+  const authoring = (
     <section
       className="position-workspace"
       aria-label="Vị trí và tiêu chí đánh giá"
@@ -813,7 +877,7 @@ export function PositionWorkspace({
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                const payload = { purpose_id: purpose, title };
+                const payload = { title };
                 void send(async (key) => {
                   const saved = await read(
                     session
@@ -872,7 +936,6 @@ export function PositionWorkspace({
                 onSubmit={(event) => {
                   event.preventDefault();
                   const payload = {
-                    purpose_id: purpose,
                     expected_revision: position.revision,
                     title,
                   };
@@ -940,7 +1003,6 @@ export function PositionWorkspace({
                         disabled={disabled}
                         onClick={() => {
                           const payload = {
-                            purpose_id: purpose,
                             expected_revision: position.revision,
                           };
                           void send((key) =>
@@ -1048,7 +1110,6 @@ export function PositionWorkspace({
                       key={status}
                       onClick={() => {
                         const payload = {
-                          purpose_id: purpose,
                           expected_revision: position.revision,
                           previous_jd_id: position.current_jd_id,
                           content: jdContent,
@@ -1165,7 +1226,6 @@ export function PositionWorkspace({
                         onClick={() => {
                           const payload: SourceWrite = {
                             ...sourceDraft,
-                            purpose_id: purpose,
                             expected_revision: position.revision,
                             previous_id: sourceBase,
                             status,
@@ -1441,7 +1501,6 @@ export function PositionWorkspace({
                         key={status}
                         onClick={() => {
                           const payload: RubricWrite = {
-                            purpose_id: purpose,
                             expected_revision: position.revision,
                             previous_id: definitionBase,
                             status,
@@ -1495,5 +1554,54 @@ export function PositionWorkspace({
         Đọc lại dữ liệu
       </Button>
     </section>
+  );
+  if (!canRead)
+    return (
+      <StateNotice kind="denied" title="Chưa có quyền xem vị trí tuyển dụng" />
+    );
+  return appearance === "reference" ? (
+    <>
+      {message && <StateNotice kind="error" title={message} />}
+      <LivePositionDetails
+        page={page}
+        position={position}
+        jds={jds}
+        rubrics={rubrics}
+        selected={selected}
+        search={search}
+        loading={loading}
+        unavailable={readFailed}
+        disabled={busy || uncertain}
+        onSearch={(value) => {
+          setSearch(value);
+          setAfter(null);
+          setQuery(value);
+        }}
+        onSelect={choose}
+        onNextPage={() => {
+          setAfter(page?.next_after ?? null);
+        }}
+        onFirstPage={() => {
+          setAfter(null);
+        }}
+        hasPreviousPage={after !== null}
+        includeArchived={includeArchived}
+        onArchived={(value) => {
+          setIncludeArchived(value);
+          setAfter(null);
+        }}
+        authoring={authoring}
+      />
+      <Button
+        disabled={busy || uncertain || loading}
+        onClick={() => {
+          setSerial((value) => value + 1);
+        }}
+      >
+        Đọc lại dữ liệu
+      </Button>
+    </>
+  ) : (
+    authoring
   );
 }

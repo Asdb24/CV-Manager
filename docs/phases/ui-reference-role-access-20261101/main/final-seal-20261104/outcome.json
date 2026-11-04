@@ -1,0 +1,4051 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": [
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 398,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+        "flaky_ids": [],
+        "framework": "pytest",
+        "retry_observations": 0,
+        "suite": "project-pytest",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 398,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 398
+      }
+    ]
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "current-python-unit",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "current-write-guard",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "current-frozen-migrations",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "current-ui-packet",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "current-python-unit",
+        "current-write-guard",
+        "current-frozen-migrations",
+        "current-ui-packet"
+      ],
+      "id": "UI-CURRENT-MAIN-CHECKS"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_limit-0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_ttl_seconds-0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[account_attempt_limit-0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[global_attempt_limit-0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[startup_ttl_seconds-901]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_memory_kib-100]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_time_cost-1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[password_min_characters-1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[hash_concurrency-0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[request_max_bytes-0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[owner-anyone]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_public_schema_has_no_authentication_graph"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_request_limits_and_validation_never_echo_secrets"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_auth_configuration.py::test_personal_policy_and_missing_retention_rejected"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[test]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[development]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_a_second_valid_limit_combination_is_not_replaced_with_defaults"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_name_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_email_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_phone_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_source_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_reason_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_page_size]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_max_page_size]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_search_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_duplicate_limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[True]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[False]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[-1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[1.5]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[20]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change3]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change4]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_public_contract_excludes_private_candidate_schemas_and_job_fields"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_configuration.py::test_anonymous_jobs_and_candidate_denial_disclose_no_person_projection"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_display_preserved_without_becoming_a_verified_fact"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[1.5]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[True]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[2026-10-24]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[2026-10-24T12:00:00]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[infinity]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[2026-02-30T12:00:00Z]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[2026-10-24 12:00:00Z]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_raw_timestamp_contract_rejects_coercion[2026-10-24T12:00:00.1234567Z]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes3]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes4]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes5]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes6]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes7]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes8]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes9]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes10]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes11]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes12]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes13]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_invalid_types_authority_and_blank_values[changes14]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_edit_revision_cannot_be_coerced[True]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_edit_revision_cannot_be_coerced[1.2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_edit_revision_cannot_be_coerced[1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_edit_revision_cannot_be_coerced[0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_edit_revision_cannot_be_coerced[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_edit_revision_cannot_be_coerced[2147483648]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_query_limit_raw_format[1.0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_query_limit_raw_format[01]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_query_limit_raw_format[-1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_query_limit_raw_format[true]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_query_limit_raw_format[True]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_query_limit_raw_format[1.2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_query_limit_raw_format[1e2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_query_only_declared_transport_spellings"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_contracts.py::test_error_projection_never_echoes_private_values_or_unknown_names"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[False-source]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[False-purpose]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[False-consent]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[False-retention]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[False-erasure]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[False-resource]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[True-source]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[True-purpose]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[True-consent]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[True-retention]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[True-erasure]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_legacy_and_complete_candidate_policy_groups_are_distinct_valid_inputs[True-resource]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_partial_group_or_explicit_null_does_not_grant_candidate_authority[source]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_partial_group_or_explicit_null_does_not_grant_candidate_authority[purpose]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_partial_group_or_explicit_null_does_not_grant_candidate_authority[consent]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_partial_group_or_explicit_null_does_not_grant_candidate_authority[retention]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_partial_group_or_explicit_null_does_not_grant_candidate_authority[erasure]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_partial_group_or_explicit_null_does_not_grant_candidate_authority[resource]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_policy_requires_explicit_current_format[source]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_policy_requires_explicit_current_format[consent]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_policy_requires_explicit_current_format[retention]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_policy_requires_explicit_current_format[erasure]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_policy_requires_explicit_current_format[resource]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_consent_cannot_be_coerced[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_consent_cannot_be_coerced[False]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_consent_cannot_be_coerced[1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_consent_cannot_be_coerced[0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_consent_cannot_be_coerced[true]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_consent_cannot_be_coerced[false]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_consent_cannot_be_coerced[bad6]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_consent_cannot_be_coerced[bad7]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_boolean_fields_reject_raw_malformed_values[1-candidate_enabled]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_boolean_fields_reject_raw_malformed_values[1-candidate_restore_allowed]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_boolean_fields_reject_raw_malformed_values[1-candidate_erasure_allowed]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_boolean_fields_reject_raw_malformed_values[true-candidate_enabled]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_boolean_fields_reject_raw_malformed_values[true-candidate_restore_allowed]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_boolean_fields_reject_raw_malformed_values[true-candidate_erasure_allowed]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_boolean_fields_reject_raw_malformed_values[None-candidate_enabled]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_boolean_fields_reject_raw_malformed_values[None-candidate_restore_allowed]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_boolean_fields_reject_raw_malformed_values[None-candidate_erasure_allowed]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_policy_scope_and_class_lists_reject_duplicate_values[candidate_purpose_ids]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_policy_scope_and_class_lists_reject_duplicate_values[candidate_source_kinds]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_policy_scope_and_class_lists_reject_duplicate_values[candidate_data_classes]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_extension_does_not_waive_legacy_resource_requirements"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy.py::test_candidate_policy_rejects_cross_kind_fields_and_incompatible_limits"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy_replay.py::test_legacy_policy_payload_keeps_its_original_hmac_identity"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy_replay.py::test_explicit_candidate_policy_values_are_retained_in_command_identity"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_candidate_policy_replay.py::test_other_authentication_command_payloads_keep_their_existing_protocol"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_company_ui_configuration.py::test_ui_policy_invalid_and_missing[session_recheck_ms-0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_company_ui_configuration.py::test_ui_policy_invalid_and_missing[session_recheck_ms-120001]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_company_ui_configuration.py::test_ui_policy_invalid_and_missing[session_recheck_ms-True]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_company_ui_configuration.py::test_ui_policy_invalid_and_missing[session_recheck_ms-1000]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_company_ui_configuration.py::test_ui_policy_invalid_and_missing[policy_version- ]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_company_ui_configuration.py::test_ui_policy_invalid_and_missing[policy_version-]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_company_ui_configuration.py::test_ui_policy_invalid_and_missing[owner_role-anyone]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_company_ui_configuration.py::test_two_ui_policies_project_exactly_without_credentials"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_evidence_records.py::test_old_writer_cannot_replace_a_receipt"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_evidence_records.py::test_identical_legacy_verification_writes_nothing"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_evidence_records.py::test_corrupt_legacy_receipt_is_never_repaired_in_place"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[desktop-development]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[desktop-test]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[web-development]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[web-test]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[api-development]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[api-test]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[worker-development]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[worker-test]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[local_ai-development]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_valid_configuration[local_ai-test]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_missing_required[profile]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_missing_required[realm]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_missing_required[execution_mode]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_missing_required[resources]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_missing_required[network]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_missing_required[privacy]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[profile]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[mode]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[origin]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[cors]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[tls]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[redirect]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[memory]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[page_size]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[real_data]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[port]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_invalid_configurations[path]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_explicit_profile_not_inferred"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[desktop-standalone]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[desktop-server]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[desktop-connected]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[web-standalone]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[web-server]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[web-connected]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[api-standalone]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[api-server]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[api-connected]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[worker-standalone]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[worker-server]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[worker-connected]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[local_ai-standalone]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[local_ai-server]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_release_component_matrix_and_manifest[local_ai-connected]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_operational_boundary_validation[zero-origin-port]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_operational_boundary_validation[origin-whitespace]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_operational_boundary_validation[empty-temp-path]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_operational_boundary_validation[invalid-secret-name]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_operational_boundary_validation[shutdown-units]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_projection_has_no_secret_or_private_runtime_value"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_public_staff_authority_and_safe_errors"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_ai_is_schema_only_and_no_arbitrary_path_contract"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_exact_native_origin_and_foreign_origin_denied"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_unconfigured_local_tls_and_port_collision_rejected"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_foundation.py::test_canonical_and_ipv6_endpoint_projection"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_owned_inputs.py::test_actual_owned_file_cleanup_and_revocation"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_owned_inputs.py::test_startup_authority_is_fresh_and_no_fake_worker"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_owned_inputs.py::test_actual_expiry_and_total_storage_bound"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_owned_inputs.py::test_actual_configured_retention_cap"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_owned_inputs.py::test_foreign_realm_is_rejected_before_storage"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_phase10_native_identity.py::test_unavailable_process_path_does_not_crash_or_establish_shell_identity"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_phase10_native_identity.py::test_only_observed_shell_path_is_selected_without_dropping_other_observations"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_phase10_native_identity.py::test_actual_tool_capture_jpeg_is_preserved_as_jpeg"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_phase10_native_identity.py::test_incomplete_image_is_not_admitted[]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_phase10_native_identity.py::test_incomplete_image_is_not_admitted[not an image]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_phase10_native_identity.py::test_incomplete_image_is_not_admitted[\\xff\\xd8\\xfftruncated]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[missing-position_title_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[missing-jd_content_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[missing-jd_source_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[missing-position_page_size]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[missing-position_max_page_size]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[missing-position_search_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[zero-position_title_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[zero-jd_content_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[zero-jd_source_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[zero-position_page_size]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[zero-position_max_page_size]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[zero-position_search_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[boolean-position_title_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[boolean-jd_content_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[boolean-jd_source_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[boolean-position_page_size]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[boolean-position_max_page_size]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_required_position_bounds[boolean-position_search_characters]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_position_page_policy_is_not_silently_repaired"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_configuration.py::test_actual_position_operations_and_public_schema_separation"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_numeric_reference_date_is_rejected"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_http_invalid_date_has_safe_field_error"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-3]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-4]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-5]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-6]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-7]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-8]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-9]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-10]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-11]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-12]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-13]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-14]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-15]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-16]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-17]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-18]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-19]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-20]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-21]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-22]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-23]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-24]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-25]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-26]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-27]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-28]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-29]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-30]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-31]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-32]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_rejects_date_alternatives[invalid-33]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_accepts_canonical_date_or_null[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_accepts_canonical_date_or_null[2026-10-18]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_accepts_canonical_date_or_null[2024-02-29]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_accepts_canonical_date_or_null[0001-01-01]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_raw_json_accepts_canonical_date_or_null[9999-12-31]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_required_date_is_distinct_from_null"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_native_date_is_valid_but_datetime_is_not"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_required_error_cap_rejects_invalid_values[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_required_error_cap_rejects_invalid_values[0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_required_error_cap_rejects_invalid_values[-1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_required_error_cap_rejects_invalid_values[True]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_required_error_cap_rejects_invalid_values[65]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_required_error_cap_rejects_invalid_values[1.5]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_required_error_cap_rejects_invalid_values[3]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_required_error_cap_rejects_missing"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_deterministic_error_order_and_effective_cap[1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_deterministic_error_order_and_effective_cap[3]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_safe_body_field_categories[change0-status-VALUE_INVALID]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_safe_body_field_categories[change1-expected_revision-TYPE_INVALID]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_safe_body_field_categories[change2-previous_jd_id-VALUE_INVALID]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_safe_body_field_categories[change3-content-VALUE_INVALID]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_safe_body_field_categories[change4-source-VALUE_INVALID]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_extra_and_malformed_inputs_never_echo_sentinels"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_other_route_errors_and_unknown_paths_keep_safe_handler"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_untrusted_locations_context_and_unknown_categories_are_safely_projected"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_position_validation.py::test_openapi_date_nullability_and_public_graph"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_anonymous_readiness_requires_current_account_role_without_claiming_availability"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[anonymous-staff-capabilities]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[anonymous-session]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[anonymous-role-access]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[anonymous-companies]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[untrusted-bearer-staff-capabilities]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[untrusted-bearer-session]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[untrusted-bearer-role-access]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[untrusted-bearer-companies]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[client-role-claim-staff-capabilities]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[client-role-claim-session]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[client-role-claim-role-access]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_readiness_authority.py::test_readiness_does_not_grant_staff_authority[client-role-claim-companies]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_staff_transport_rejects_obsolete_purpose_context[CompanyCreate-values0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_staff_transport_rejects_obsolete_purpose_context[CompanyQuery-values1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_staff_transport_rejects_obsolete_purpose_context[CompanyOwnerQuery-values2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_staff_transport_rejects_obsolete_purpose_context[PositionCreate-values3]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_staff_transport_rejects_obsolete_purpose_context[PositionQuery-values4]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_staff_transport_rejects_obsolete_purpose_context[CandidateQuery-values5]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_new_privacy_policy_requires_its_typed_fields_without_purpose[source-fields0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_new_privacy_policy_requires_its_typed_fields_without_purpose[consent-fields1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_new_privacy_policy_requires_its_typed_fields_without_purpose[retention-fields2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_new_privacy_policy_requires_its_typed_fields_without_purpose[erasure-fields3]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_new_privacy_policy_requires_its_typed_fields_without_purpose[resource-fields4]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_role_access_contracts.py::test_legacy_policy_can_be_read_but_cannot_be_reactivated_as_new_authority"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_complete_definition_is_approved_but_never_execution_ready"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[True]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[False]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[1.5]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[ 1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[1e2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[NaN]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[Infinity]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[-1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[01]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[\\u0661]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_weight_transport_is_exact_string_before_coercion[1\\n]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_anchor_level_requires_integer_one_to_five[0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_anchor_level_requires_integer_one_to_five[6]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_anchor_level_requires_integer_one_to_five[True]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_anchor_level_requires_integer_one_to_five[1.0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_anchor_level_requires_integer_one_to_five[1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_anchor_level_requires_integer_one_to_five[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[weight-WEIGHT_TOTAL_INVALID]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[duplicate_key-DUPLICATE_CRITERION]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[levels-LEVELS_INCOMPLETE]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[description-LEVEL_DESCRIPTION_MISSING]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[duplicate_description-DUPLICATE_LEVEL_DESCRIPTION]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[evidence-EVIDENCE_UNDEFINED]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[sources-SOURCE_REFERENCE_REQUIRED]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[policy-POLICY_MISSING]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[engine-ENGINE_REFERENCE_MISSING]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[protected-PROTECTED_FEATURE]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_incomplete_authoring_never_becomes_approvable[precedence-POLICY_PRECEDENCE_MISSING]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_exact_policy_complete_coverage[overlap]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_exact_policy_complete_coverage[gap]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_exact_policy_complete_coverage[double_boundary]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_exact_policy_complete_coverage[missing_boundary]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_exact_policy_complete_coverage[outside]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_exact_policy_complete_coverage[missing_label]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_exact_decimal_weights_and_zero_weight_unknown_contract"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_unacknowledged_or_stale_warnings_prevent_approval"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_obvious_protected_feature_declarations_are_not_approvable[Select by gender]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_obvious_protected_feature_declarations_are_not_approvable[Select by race]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_obvious_protected_feature_declarations_are_not_approvable[Ch\\u1ecdn theo tu\\u1ed5i \\u1ee9ng vi\\xean]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_obvious_protected_feature_declarations_are_not_approvable[Ch\\u1ecdn theo ng\\xe0y sinh]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_job_topic_race_conditions_is_not_misclassified_as_candidate_race"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_decimal_duration_boundaries_and_overlap"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_write_missing_and_null_are_explicit[expected_revision]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_write_missing_and_null_are_explicit[status]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_write_missing_and_null_are_explicit[previous_id]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_write_missing_and_null_are_explicit[definition]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_write_missing_and_null_are_explicit[reviewed_warnings]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_rubric_write_rejects_retired_purpose_authority"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authored_text_cap_does_not_reject_fixed_protocol_or_reference_ids[1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authored_text_cap_does_not_reject_fixed_protocol_or_reference_ids[2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[1.5-after_version]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[1.5-limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[1.0_0-after_version]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[1.0_0-limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[True-after_version]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[True-limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[False-after_version]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[False-limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[1.0_1-after_version]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[1.0_1-limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[1e0-after_version]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[1e0-limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[ 1-after_version]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[ 1-limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[01-after_version]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[01-limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[\\u0661-after_version]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_rejects_raw_lossy_query_types[\\u0661-limit]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_accepts_explicit_integer_or_missing[1_0]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_accepts_explicit_integer_or_missing[1_1]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_authoring_paging_accepts_explicit_integer_or_missing[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_long_exact_weights_preserve_digits_and_do_not_round_the_sum"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_selected_exact_representation_cap_never_truncates[16]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_selected_exact_representation_cap_never_truncates[128]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_decimal_resource_setting_is_required_and_strict[None]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_decimal_resource_setting_is_required_and_strict[False]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_decimal_resource_setting_is_required_and_strict[2]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_decimal_resource_setting_is_required_and_strict[129]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_decimal_resource_setting_is_required_and_strict[16.5]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_decimal_resource_setting_is_required_and_strict[64]"
+    },
+    {
+      "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+      "command": "current-python-unit",
+      "command_attempt": 1,
+      "evidence": "commands/current-python-unit/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/python/test_rubric_definitions.py::test_decimal_resource_setting_is_required_and_strict[missing]"
+    }
+  ],
+  "outcome": "PASS"
+}

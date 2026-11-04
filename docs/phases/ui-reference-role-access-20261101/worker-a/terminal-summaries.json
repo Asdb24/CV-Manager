@@ -1,0 +1,929 @@
+{
+  "schema": "worker-a-selected-terminal-projections/v1",
+  "summaries": [
+    {
+      "id": "20261102T175728319395Z-81a778094ec5c68a/company-metadata",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "raw_bundle": "raw/20261102T175728319395Z-81a778094ec5c68a--company-metadata.pytest.json",
+      "terminal": {
+        "exit_code": 1,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T17:57:52.180543+00:00",
+        "finished_at": "2026-11-02T18:00:20.900534+00:00"
+      },
+      "selected_pass_count": 20,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/run.json",
+          "sha256": "38ac7bb3c893c0a17c5934f7a4e7818c09fc522fbddccc93225215aea9c9b518",
+          "bytes": 119301
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/commands/company-metadata/attempt-1/end.json",
+          "sha256": "90f8e696e781bb9b583d832190bfbc2515c280b290ec0d767270de1d908935bb",
+          "bytes": 98139
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/commands/company-metadata/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/commands/company-metadata/attempt-1/artifacts/preservation-before.json",
+          "sha256": "f071b62be151a49aa19070a6d688335113a882c1996f3040ec498a56b5865417",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/commands/company-metadata/attempt-1/artifacts/preservation-after.json",
+          "sha256": "f071b62be151a49aa19070a6d688335113a882c1996f3040ec498a56b5865417",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261102T175728319395Z-81a778094ec5c68a/positions-jd",
+      "source": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+      "raw_bundle": "raw/20261102T175728319395Z-81a778094ec5c68a--positions-jd.pytest.json",
+      "terminal": {
+        "exit_code": 0,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T18:00:32.207769+00:00",
+        "finished_at": "2026-11-02T18:03:22.218153+00:00"
+      },
+      "selected_pass_count": 30,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "29616e640e443872701539ac5bfff8b36d299ff49365d15d9a83f117d0808941",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/run.json",
+          "sha256": "38ac7bb3c893c0a17c5934f7a4e7818c09fc522fbddccc93225215aea9c9b518",
+          "bytes": 119301
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/commands/positions-jd/attempt-1/end.json",
+          "sha256": "02ce32dce9eef56ad581c2eb587bb817c97fd5025c26fd0c99f2ade4e70d6aa9",
+          "bytes": 98127
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/commands/positions-jd/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/commands/positions-jd/attempt-1/artifacts/preservation-before.json",
+          "sha256": "f071b62be151a49aa19070a6d688335113a882c1996f3040ec498a56b5865417",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T175728319395Z-81a778094ec5c68a/commands/positions-jd/attempt-1/artifacts/preservation-after.json",
+          "sha256": "f071b62be151a49aa19070a6d688335113a882c1996f3040ec498a56b5865417",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261102T180724399952Z-04c30c49695ba458/company-context-header",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "raw_bundle": "raw/20261102T180724399952Z-04c30c49695ba458--company-context-header.pytest.json",
+      "terminal": {
+        "exit_code": 0,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T18:07:48.973522+00:00",
+        "finished_at": "2026-11-02T18:08:41.496563+00:00"
+      },
+      "selected_pass_count": 1,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/run.json",
+          "sha256": "b62d04052f5f33e54a2c68a9184873690610d312e721151b5ec6dea2bca91f50",
+          "bytes": 119298
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/company-context-header/attempt-1/end.json",
+          "sha256": "6868dbebf4a2f30abc8441bf5f255497dc5a1dadeb587396da7239aa78c857cd",
+          "bytes": 98156
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/company-context-header/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/company-context-header/attempt-1/artifacts/preservation-before.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/company-context-header/attempt-1/artifacts/preservation-after.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261102T180724399952Z-04c30c49695ba458/core-auth",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "raw_bundle": "raw/20261102T180724399952Z-04c30c49695ba458--core-auth.pytest.json",
+      "terminal": {
+        "exit_code": 0,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T18:33:06.177009+00:00",
+        "finished_at": "2026-11-02T18:35:08.897195+00:00"
+      },
+      "selected_pass_count": 27,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/run.json",
+          "sha256": "b62d04052f5f33e54a2c68a9184873690610d312e721151b5ec6dea2bca91f50",
+          "bytes": 119298
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/core-auth/attempt-1/end.json",
+          "sha256": "419bcd5d6660ff0d99d9c2a2d32f9fa04a7c63e61224fe089fd859bbf6ffa8c7",
+          "bytes": 98118
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/core-auth/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/core-auth/attempt-1/artifacts/preservation-before.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/core-auth/attempt-1/artifacts/preservation-after.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261102T180724399952Z-04c30c49695ba458/historical-repair",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "raw_bundle": "raw/20261102T180724399952Z-04c30c49695ba458--historical-repair.pytest.json",
+      "terminal": {
+        "exit_code": 0,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T18:29:32.249707+00:00",
+        "finished_at": "2026-11-02T18:32:55.654614+00:00"
+      },
+      "selected_pass_count": 25,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/run.json",
+          "sha256": "b62d04052f5f33e54a2c68a9184873690610d312e721151b5ec6dea2bca91f50",
+          "bytes": 119298
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/historical-repair/attempt-1/end.json",
+          "sha256": "222d01bf49cbf0285cbf9e5de64a71e33b222556f24aae3c5bf2a81b4ccc8e7c",
+          "bytes": 98142
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/historical-repair/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/historical-repair/attempt-1/artifacts/preservation-before.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/historical-repair/attempt-1/artifacts/preservation-after.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261102T180724399952Z-04c30c49695ba458/rubric-structure-1",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "raw_bundle": "raw/20261102T180724399952Z-04c30c49695ba458--rubric-structure-1.pytest.json",
+      "terminal": {
+        "exit_code": 0,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T18:12:30.382663+00:00",
+        "finished_at": "2026-11-02T18:17:24.817438+00:00"
+      },
+      "selected_pass_count": 40,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/run.json",
+          "sha256": "b62d04052f5f33e54a2c68a9184873690610d312e721151b5ec6dea2bca91f50",
+          "bytes": 119298
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-1/attempt-1/end.json",
+          "sha256": "e4108d460591ea28dff5b9516d4ecd8d102ccb119d040218a474f29b8109bdce",
+          "bytes": 98146
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-1/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-1/attempt-1/artifacts/preservation-before.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-1/attempt-1/artifacts/preservation-after.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261102T180724399952Z-04c30c49695ba458/rubric-structure-2",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "raw_bundle": "raw/20261102T180724399952Z-04c30c49695ba458--rubric-structure-2.pytest.json",
+      "terminal": {
+        "exit_code": 0,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T18:17:36.290683+00:00",
+        "finished_at": "2026-11-02T18:22:16.182895+00:00"
+      },
+      "selected_pass_count": 40,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/run.json",
+          "sha256": "b62d04052f5f33e54a2c68a9184873690610d312e721151b5ec6dea2bca91f50",
+          "bytes": 119298
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-2/attempt-1/end.json",
+          "sha256": "8128309f4a5bab333e6d87da11fefb07c60aa3d3251430046959a03f8d071a72",
+          "bytes": 98146
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-2/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-2/attempt-1/artifacts/preservation-before.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-2/attempt-1/artifacts/preservation-after.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261102T180724399952Z-04c30c49695ba458/rubric-structure-3",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "raw_bundle": "raw/20261102T180724399952Z-04c30c49695ba458--rubric-structure-3.pytest.json",
+      "terminal": {
+        "exit_code": 0,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T18:22:27.458285+00:00",
+        "finished_at": "2026-11-02T18:26:50.434093+00:00"
+      },
+      "selected_pass_count": 40,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/run.json",
+          "sha256": "b62d04052f5f33e54a2c68a9184873690610d312e721151b5ec6dea2bca91f50",
+          "bytes": 119298
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-3/attempt-1/end.json",
+          "sha256": "59d740e7a40c565a5f16b81871da93274d18b5ba44f9af272d5fa1e49edb6235",
+          "bytes": 98146
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-3/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-3/attempt-1/artifacts/preservation-before.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-3/attempt-1/artifacts/preservation-after.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261102T180724399952Z-04c30c49695ba458/rubric-structure-4",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "raw_bundle": "raw/20261102T180724399952Z-04c30c49695ba458--rubric-structure-4.pytest.json",
+      "terminal": {
+        "exit_code": 0,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T18:27:01.686840+00:00",
+        "finished_at": "2026-11-02T18:29:21.831884+00:00"
+      },
+      "selected_pass_count": 21,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/run.json",
+          "sha256": "b62d04052f5f33e54a2c68a9184873690610d312e721151b5ec6dea2bca91f50",
+          "bytes": 119298
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-4/attempt-1/end.json",
+          "sha256": "77f411564b40c3b92f2b90eaa743d7897a936e7eaad69e102c0250eac36afa8d",
+          "bytes": 98145
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-4/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-4/attempt-1/artifacts/preservation-before.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-structure-4/attempt-1/artifacts/preservation-after.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261102T180724399952Z-04c30c49695ba458/rubric-workflows",
+      "source": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+      "raw_bundle": "raw/20261102T180724399952Z-04c30c49695ba458--rubric-workflows.pytest.json",
+      "terminal": {
+        "exit_code": 1,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-02T18:08:56.219726+00:00",
+        "finished_at": "2026-11-02T18:12:17.746218+00:00"
+      },
+      "selected_pass_count": 35,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "e646879646d2b5ec84c3f03fe1e69e07b8994626da7cf05fdcc3b9490443a37c",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/run.json",
+          "sha256": "b62d04052f5f33e54a2c68a9184873690610d312e721151b5ec6dea2bca91f50",
+          "bytes": 119298
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-workflows/attempt-1/end.json",
+          "sha256": "8a20b10654a0c1611f713bd8bc9d49a6f3cf480fedcffa2b6afeb86d470f4788",
+          "bytes": 98139
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-workflows/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-workflows/attempt-1/artifacts/preservation-before.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261102T180724399952Z-04c30c49695ba458/commands/rubric-workflows/attempt-1/artifacts/preservation-after.json",
+          "sha256": "630e5372cf2cc0a863c250dd340a60685a2ffe78b28a4b2210c7984a94562aac",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    },
+    {
+      "id": "20261103T015126160883Z-3b9917e25d552c2a/rubric-serialization-target",
+      "source": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+      "raw_bundle": "raw/20261103T015126160883Z-3b9917e25d552c2a--rubric-serialization-target.pytest.json",
+      "terminal": {
+        "exit_code": 0,
+        "status": "completed",
+        "process_tree_exited": true,
+        "source_drift": false,
+        "started_at": "2026-11-03T01:51:57.481573+00:00",
+        "finished_at": "2026-11-03T01:52:58.828691+00:00"
+      },
+      "selected_pass_count": 1,
+      "cleanup": {
+        "port": 65227,
+        "stop_exit": 0,
+        "port_listening_after": false,
+        "status_exit": 0,
+        "synthetic_only": true,
+        "original_or_other_clusters_used": false
+      },
+      "owned_database_running_after": false,
+      "preservation_before": {
+        "source_digest": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "preservation_after": {
+        "source_digest": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+        "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+        "raw_index_staged_HEAD_branch_preserved": true,
+        "migration_files": 113,
+        "migration_head": "0040_staff_role_business",
+        "baseline": {
+          "files": 657,
+          "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+          "original07_bytes_restored": false,
+          "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+          "unchanged": true
+        }
+      },
+      "originals": {
+        "run": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261103T015126160883Z-3b9917e25d552c2a/run.json",
+          "sha256": "709ba3ed50e3dcae50e3943de9f05555d8234ff64cabc6ab4094aadfdc0c5dc2",
+          "bytes": 119377
+        },
+        "end": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261103T015126160883Z-3b9917e25d552c2a/commands/rubric-serialization-target/attempt-1/end.json",
+          "sha256": "956a11f182f97ae6de644ff642d417470b5fdf86c7f194f1b70656453bfbf19f",
+          "bytes": 98171
+        },
+        "cleanup": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261103T015126160883Z-3b9917e25d552c2a/commands/rubric-serialization-target/attempt-1/artifacts/cleanup.json",
+          "sha256": "3198b72cd4a55a94662f612fe15f829c02422fb920b862a42a1e9ab044f731f1",
+          "bytes": 316
+        },
+        "preservation_before": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261103T015126160883Z-3b9917e25d552c2a/commands/rubric-serialization-target/attempt-1/artifacts/preservation-before.json",
+          "sha256": "576ec2d480bb64f028bf2c765c1e49b3f757af322c8598a4e1eec93a2c7374b4",
+          "bytes": 555
+        },
+        "preservation_after": {
+          "availability": "LOCAL_CONTEXT_ONLY; original artifact not bundled unless explicitly copied",
+          "repository_relative_path": "docs/verification-runs/ui-role-access-20261101/20261103T015126160883Z-3b9917e25d552c2a/commands/rubric-serialization-target/attempt-1/artifacts/preservation-after.json",
+          "sha256": "576ec2d480bb64f028bf2c765c1e49b3f757af322c8598a4e1eec93a2c7374b4",
+          "bytes": 555
+        }
+      },
+      "projection_transform": "Only listed scalar terminal/cleanup fields and nonsecret preservation records retained; full source maps/process diagnostics/environment/private cluster paths omitted. Hashes refer to untouched original bytes."
+    }
+  ]
+}

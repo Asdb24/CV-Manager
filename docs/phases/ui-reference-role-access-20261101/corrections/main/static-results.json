@@ -1,0 +1,32 @@
+[
+  {
+    "command": "desktop-types",
+    "argv": [
+      "node",
+      "node_modules/typescript/bin/tsc",
+      "-p",
+      "apps/desktop/tsconfig.json"
+    ],
+    "exit_code": 0
+  },
+  {
+    "command": "ui-test-types",
+    "argv": [
+      "node",
+      "node_modules/typescript/bin/tsc",
+      "-p",
+      "tests/ui/tsconfig.json"
+    ],
+    "exit_code": 0
+  },
+  {
+    "command": "account-lint",
+    "argv": [
+      "node",
+      "node_modules/eslint/bin/eslint.js",
+      "apps/desktop/src/accounts/workspace.tsx",
+      "tests/ui/staff-accounts.spec.ts"
+    ],
+    "exit_code": 0
+  }
+]

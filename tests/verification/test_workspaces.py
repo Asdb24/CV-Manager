@@ -448,3 +448,38 @@ def test_kernel_listener_owner_is_observed_without_reusing_a_server() -> None:
         listener.bind(("127.0.0.1", 0))
         listener.listen()
         assert os.getpid() in listener_pids("127.0.0.1", listener.getsockname()[1])
+
+
+@pytest.mark.parametrize("limit_kind", ["files", "bytes"])
+@pytest.mark.parametrize("excess", [False, True])
+def test_dependency_admission_enforces_exact_count_and_byte_bounds(
+    sandbox: dict[str, Any], make_run: Any, limit_kind: str, excess: bool
+) -> None:
+    seed_inputs(sandbox)
+    root = sandbox["root"]
+    extra = root / "node_modules/installed/extra.js"
+    extra.write_bytes(b"second synthetic dependency file\n")
+    dependency_bytes = sum(
+        path.stat().st_size for path in (root / "node_modules/installed").iterdir()
+    )
+    path = root / workspaces.POLICY
+    value = read_json(path)
+    value.update(max_dependency_files=2, max_dependency_bytes=dependency_bytes)
+    key = "max_dependency_files" if limit_kind == "files" else "max_dependency_bytes"
+    if excess:
+        value[key] -= 1
+    path.write_bytes(encoded(value))
+    child = child_for(make_run())
+    if excess:
+        with pytest.raises(EvidenceError, match="WORKSPACE_DEPENDENCY_LIMIT"):
+            Workspace.create(child)
+        assert not list(child.folder.glob("**/admission.json"))
+    else:
+        workspace = Workspace.create(child)
+        assert len(workspace.record["dependencies"]) == 2
+        assert sum(row["size"] for row in workspace.record["dependencies"].values()) == (
+            dependency_bytes
+        )
+        assert (workspace.folder / "node_modules/installed/extra.js").read_bytes() == (
+            extra.read_bytes()
+        )

@@ -1,6 +1,6 @@
 import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
 
-function sessionScope(session: MemorySessionState): string | null {
+export function sessionScope(session: MemorySessionState): string | null {
   const identity = session.identity();
   if (!identity) return null;
   return JSON.stringify([
@@ -23,7 +23,7 @@ export class CandidateCommandVault<T> {
     MemorySessionState,
     {
       scope: string;
-      purpose: string;
+      target: string | null;
       command: T | null;
     }
   >();
@@ -32,16 +32,15 @@ export class CandidateCommandVault<T> {
     return sessionScope(session);
   }
 
-  activate(session: MemorySessionState, purpose: string): T | null {
+  activate(session: MemorySessionState): T | null {
     const scope = this.#scope(session);
-    if (!scope || !purpose) {
+    if (!scope) {
       this.#sessions.delete(session);
       return null;
     }
     const previous = this.#sessions.get(session);
-    if (previous?.scope === scope && previous.purpose === purpose)
-      return previous.command;
-    this.#sessions.set(session, { scope, purpose, command: null });
+    if (previous?.scope === scope) return previous.command;
+    this.#sessions.set(session, { scope, target: null, command: null });
     if (!this.#subscribed.has(session)) {
       this.#subscribed.add(session);
       session.subscribe(() => {
@@ -53,35 +52,41 @@ export class CandidateCommandVault<T> {
     return null;
   }
 
-  current(session: MemorySessionState, purpose: string): T | null {
+  current(session: MemorySessionState): T | null {
     const current = this.#sessions.get(session);
-    return current &&
-      current.scope === this.#scope(session) &&
-      current.purpose === purpose
+    return current && current.scope === this.#scope(session)
       ? current.command
       : null;
   }
 
-  purpose(session: MemorySessionState): string | null {
+  target(session: MemorySessionState): string | null {
     const current = this.#sessions.get(session);
     return current && current.scope === this.#scope(session)
-      ? current.purpose
+      ? current.target
       : null;
   }
 
-  begin(session: MemorySessionState, purpose: string, command: T): boolean {
-    this.activate(session, purpose);
+  begin(session: MemorySessionState, target: string, command: T): boolean {
+    if (!target) return false;
+    this.activate(session);
     const current = this.#sessions.get(session);
     if (!current || current.command !== null) return false;
+    current.target = target;
     current.command = command;
     return true;
   }
 
   /** An old completion must never remove a newer command, including after logout. */
-  complete(session: MemorySessionState, purpose: string, command: T): boolean {
+  complete(session: MemorySessionState, target: string, command: T): boolean {
     const current = this.#sessions.get(session);
-    if (this.current(session, purpose) !== command || !current) return false;
+    if (
+      this.current(session) !== command ||
+      !current ||
+      current.target !== target
+    )
+      return false;
     current.command = null;
+    current.target = null;
     return true;
   }
 

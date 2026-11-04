@@ -1,0 +1,19 @@
+{
+  "schema": "worker-b-publishable-old-cleanup-refusal/v1",
+  "source_id": "source-29",
+  "historical_run_id": "20261102T174323929009Z-45562903efaec1f7",
+  "source_digest": "444b3ab5a9d3f29ea669f4cd65256940e94facf3fc69c3dd2c248b257dc399b5",
+  "command_exit": 1,
+  "source_drift": false,
+  "failure": "psycopg.errors.UndefinedTable: public.alembic_version does not exist in exact named target",
+  "sqlstate": "42P01",
+  "failed_guard": "Required existing revision0040; no revision table",
+  "deleted": false,
+  "old_orphan_retained": true,
+  "old_cluster_stopped": true,
+  "port_open_after": false,
+  "no_guard_relaxation_or_retry": true,
+  "later_provenance_guards_not_reached": true,
+  "no_claim_old_database_empty_or_safe_to_delete": true,
+  "qualification_boundary": "Old stopped cluster/orphan remains a failed historical experiment, unchanged and not called cleaned. The selected80 use a separately authorized fresh synthetic cluster with its own cleanup receipts."
+}

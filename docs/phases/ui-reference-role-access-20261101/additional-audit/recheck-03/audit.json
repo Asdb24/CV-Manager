@@ -1,0 +1,131 @@
+{
+  "schema": "cv-additional-audit-sealed-metadata-addendum/v1",
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "observed_at": "2026-11-04T02:45:10.515102+00:00",
+  "audit_outcome": "PASS",
+  "status": "CLOSED_EXACT_ADDENDUM_SCOPE",
+  "decision": "Approve only the exact51-file sealed-publication metadata manifest and tree supplied. No confirmed actionable new finding; original UIAUD001-003 remain closed within prior verified scope.",
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "addendum_manifest_sha256": "aff637d158b506df3ab9c9744df4f50374e800d73bd5f4fd99f2393cbcc8a282",
+  "addendum_files": 51,
+  "approved_tree": "6a2ccf7a4a1f34a5061fe4dcfeb1f1040033caa2",
+  "base_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+  "base_candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "seal_run": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4",
+  "sealed_manifest_sha256": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+  "actual_review_attachment_sha256": "10578e01f1a1b4b0b340329e72dc0ae5f06a6c4950d1c13a25749b6faae3486e",
+  "unresolved": [],
+  "new_findings": [],
+  "checks": {
+    "exact51payload_sizes_sha256_tree_blobs": "PASS; exact diff from previously approved candidate05 tree, no extra/missing paths, no product paths changed",
+    "all46original_sealed_manifest_files": "PASS; every original sealed artifact size/hash matches",
+    "pre_post_readonly_receipts": "PASS; same source/run/manifest, verified outcomes, sealed false/true respectively; preseal output hash bound in seal.json",
+    "four_current_owned_commands": {
+      "current-frozen-migrations": {
+        "exit_code": 0,
+        "status": "completed",
+        "source_drift": false,
+        "process_tree_exited": true
+      },
+      "current-python-unit": {
+        "exit_code": 0,
+        "status": "completed",
+        "source_drift": false,
+        "process_tree_exited": true
+      },
+      "current-ui-packet": {
+        "exit_code": 0,
+        "status": "completed",
+        "source_drift": false,
+        "process_tree_exited": true
+      },
+      "current-write-guard": {
+        "exit_code": 0,
+        "status": "completed",
+        "source_drift": false,
+        "process_tree_exited": true
+      }
+    },
+    "current_unit_accounting": {
+      "groups": [
+        {
+          "framework": "pytest",
+          "suite": "project-pytest",
+          "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+          "unique_tests": 398,
+          "unique_final_statuses": {
+            "failed": 0,
+            "passed": 398,
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "attempt_statuses": {
+            "failed": 0,
+            "passed": 398,
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "retry_observations": 0,
+          "flaky_ids": []
+        }
+      ],
+      "cross_framework_grand_total": null,
+      "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate."
+    },
+    "copy_provenance": {
+      "rows": 23,
+      "issues": []
+    },
+    "own_review_attached_unchanged": true,
+    "active_markdown_links": "PASS; two old relative links are confined to exact archival pre-seal snapshot and resolve in its original candidate05 context",
+    "shared_source_head_index_staged_debug": {
+      "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+      "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+      "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+      "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+      "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155"
+    },
+    "baseline657": {
+      "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+      "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+      "files": 657,
+      "unchanged": true,
+      "original07_bytes_restored": false
+    }
+  },
+  "archival_snapshot_classification": {
+    "published_snapshot_path": "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/pre-seal-status.md",
+    "snapshot_sha256": "02df457221d942d259d29f1f7eaec0af54986d7121f418cc13d718ad7040dc0b",
+    "original_path": "docs/phases/UI_REFERENCE_ROLE_ACCESS_STATUS.md",
+    "original_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+    "exact_original_bytes": true,
+    "original_context_targets": [
+      {
+        "relative_link": "../product/STAFF_ROLE_ACCESS_AMENDMENT_2026_11_01.md",
+        "original_context_path": "docs/product/STAFF_ROLE_ACCESS_AMENDMENT_2026_11_01.md",
+        "target_sha256_in_candidate05": "1aafbed4c47aacb3c3cc66dc16fc9680e2449c28373b671eb669278e77238f77"
+      },
+      {
+        "relative_link": "ui-reference-role-access-20261101/README.md",
+        "original_context_path": "docs/phases/ui-reference-role-access-20261101/README.md",
+        "target_sha256_in_candidate05": "b06b906ba77479b5faf0a29b9cb8466b93e335d84f3082f92457095bf22f10a9"
+      }
+    ],
+    "classification": "Preserved historical snapshot, not current handoff navigation. Do not rewrite it to rebase links; current active pointer and README links resolve."
+  },
+  "engineering_publication": "Supported by current actual sealed run and matching separate pre/post receipts; publication explicitly discloses selected-copy/local-original limits.",
+  "private_git_delivery": "NOT_VERIFIED_BY_THIS_REVIEW; manifest supplied as NOT_COMMITTED_NOT_PUSHED. This decision is not a private remote delivery PASS.",
+  "future_unknown_bytes_approved": false,
+  "limits": [
+    "SAME additional user-requested auditor only; independent conclusion distinct from Curie. No new agent invoked.",
+    "Metadata/seal readback only. No SQL/browser/native workflow rerun and no new DB/service/process started.",
+    "Preserved all original audits, closed run files and earlier failures. An initial auditor probe used published review/ path for a local attachments/ file; the exact PROVENANCE mapping corrected that read path. No sealed file was changed.",
+    "Full original sealed archive remains local context. Selected remote copies and their copied manifest alone cannot independently reverify unselected process diagnostics or all originals; publication says so.",
+    "Prior60exact/4different images, raster variability, public contrast-incomplete results, native scoped workflows, unavailable future-owned services/null scores and AI/release boundaries remain as previously recorded.",
+    "Approval binds only addendum SHAaff637...8a282 and tree6a2cc...3caa2 over the prior candidate05 tree. No future modified/additional publication/delivery bytes implicitly approved.",
+    "C1commit/push/remote/private-visibility/branch readback remains main/Curie owning work. No numbered successor, release, Actions, merge or deployment is authorized or established here."
+  ],
+  "auditor_writes": "Exclusive new artifacts in authorized additional-audit folders only. No source/tests/Git/index/DB/service mutation."
+}

@@ -1,0 +1,354 @@
+{
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "source_digest": "bafa854936a2a74cd7ff1d15cda82164af0edb36989652c9e86f50f4446a5801",
+  "scope": "Actual React components with isolated synthetic in-memory transports. No DB, API, listening service or product writes.",
+  "cases": [
+    {
+      "kind": "withdrawn-duplicate",
+      "width": 1280,
+      "status": "passed",
+      "current_duplicates_empty": true,
+      "old_private_name_absent": true,
+      "list_redacted": true,
+      "draft_preserved": true,
+      "javascript_errors": [],
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": false
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "history"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": false,
+          "failDuplicates": false
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": true
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": true,
+          "failDuplicates": false
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": true,
+          "failDuplicates": false
+        }
+      ]
+    },
+    {
+      "kind": "duplicate-transport-failure",
+      "width": 1280,
+      "status": "passed",
+      "old_private_name_absent": true,
+      "suggestions_cleared_on_transport_error": true,
+      "draft_preserved": true,
+      "javascript_errors": [],
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": false
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "history"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": false,
+          "failDuplicates": false
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": false
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": false,
+          "failDuplicates": true
+        }
+      ]
+    },
+    {
+      "kind": "second-page-conflict",
+      "width": 1280,
+      "status": "passed",
+      "modal_keyboard_pagination": true,
+      "draft_role_preserved": true,
+      "committed_synthetic_revised_request": true,
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/staff/v1/users/{user_id}",
+          "expected_revision": 1,
+          "role": "admin",
+          "key": "88033ba4-807f-4ed1-ae18-97b1ba586ebd"
+        },
+        {
+          "method": "POST",
+          "path": "/staff/v1/users/{user_id}",
+          "expected_revision": 2,
+          "role": "admin",
+          "key": "0eeccf67-f533-4445-83a0-4f4a56de011a"
+        }
+      ],
+      "javascript_errors": [],
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": null
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": "synthetic-admin"
+        },
+        {
+          "method": "POST",
+          "path": "/staff/v1/users/{user_id}",
+          "expected_revision": 1,
+          "role": "admin",
+          "key": "88033ba4-807f-4ed1-ae18-97b1ba586ebd"
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": null
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": "synthetic-admin"
+        },
+        {
+          "method": "POST",
+          "path": "/staff/v1/users/{user_id}",
+          "expected_revision": 2,
+          "role": "admin",
+          "key": "0eeccf67-f533-4445-83a0-4f4a56de011a"
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": null
+        }
+      ]
+    },
+    {
+      "kind": "withdrawn-duplicate",
+      "width": 1024,
+      "status": "passed",
+      "current_duplicates_empty": true,
+      "old_private_name_absent": true,
+      "list_redacted": true,
+      "draft_preserved": true,
+      "javascript_errors": [],
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": false
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "history"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": false,
+          "failDuplicates": false
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": true
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": true,
+          "failDuplicates": false
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": true,
+          "failDuplicates": false
+        }
+      ]
+    },
+    {
+      "kind": "duplicate-transport-failure",
+      "width": 1024,
+      "status": "passed",
+      "old_private_name_absent": true,
+      "suggestions_cleared_on_transport_error": true,
+      "draft_preserved": true,
+      "javascript_errors": [],
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": false
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "history"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": false,
+          "failDuplicates": false
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "list",
+          "withdrawn": false
+        },
+        {
+          "method": "get"
+        },
+        {
+          "method": "duplicates",
+          "withdrawn": false,
+          "failDuplicates": true
+        }
+      ]
+    },
+    {
+      "kind": "second-page-conflict",
+      "width": 1024,
+      "status": "passed",
+      "modal_keyboard_pagination": true,
+      "draft_role_preserved": true,
+      "committed_synthetic_revised_request": true,
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/staff/v1/users/{user_id}",
+          "expected_revision": 1,
+          "role": "admin",
+          "key": "c37be331-8d7b-455c-b9a3-7588075f32b2"
+        },
+        {
+          "method": "POST",
+          "path": "/staff/v1/users/{user_id}",
+          "expected_revision": 2,
+          "role": "admin",
+          "key": "78ffdee5-dcc5-4be7-b2bf-35c412f44358"
+        }
+      ],
+      "javascript_errors": [],
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/staff/v1/access",
+          "after": null
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": null
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": "synthetic-admin"
+        },
+        {
+          "method": "POST",
+          "path": "/staff/v1/users/{user_id}",
+          "expected_revision": 1,
+          "role": "admin",
+          "key": "c37be331-8d7b-455c-b9a3-7588075f32b2"
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": null
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": "synthetic-admin"
+        },
+        {
+          "method": "POST",
+          "path": "/staff/v1/users/{user_id}",
+          "expected_revision": 2,
+          "role": "admin",
+          "key": "78ffdee5-dcc5-4be7-b2bf-35c412f44358"
+        },
+        {
+          "method": "GET",
+          "path": "/staff/v1/users",
+          "after": null
+        }
+      ]
+    }
+  ],
+  "browser_closed": true
+}

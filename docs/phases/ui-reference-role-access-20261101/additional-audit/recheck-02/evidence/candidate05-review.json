@@ -1,0 +1,23 @@
+{
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "observed_at": "2026-11-04T02:26:57.134292+00:00",
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "manifest_source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "manifest_path": ".local/ui-reference-20261101/main/CANDIDATE_REVIEW_05.json",
+  "diff_sha256": "22c03b2bd8cbbcdc23c7ec8a251fb2a67caf06c9a62c73b446f7a9b9e03df194",
+  "candidate_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+  "parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+  "manifest_file_count": 779,
+  "tree_diff_count": 779,
+  "extra_diff_paths": [],
+  "missing_diff_paths": [],
+  "file_integrity_issues": [],
+  "internal_markdown_broken_links": [],
+  "required_correction_paths_missing": [],
+  "current_native_ico_sha256": "aec32c50950a87d078a079eaae53e4bd88b5b9a29f9ff4e8861cd240908d855a",
+  "candidate_native_ico_sha256": "aec32c50950a87d078a079eaae53e4bd88b5b9a29f9ff4e8861cd240908d855a",
+  "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+  "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "no_delivery_or_phase_pass": true
+}

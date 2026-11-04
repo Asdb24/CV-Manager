@@ -1,0 +1,86 @@
+{
+  "collection": [
+    "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[local]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[server]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[local]",
+    "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[server]"
+  ],
+  "collection_id": "b6ce80be4b58c0f3fb8f893858e29ff7b2f31f05dd85f39cab084bcdd3898b31",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_key_requires_reconciliation_without_mutation[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_staff_role_business_matrix.py::test_role_legacy_ambiguous_receipt_refuses_resolution[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

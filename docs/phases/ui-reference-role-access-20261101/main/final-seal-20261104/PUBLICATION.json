@@ -1,0 +1,15 @@
+{
+  "schema": "cv-engineering-seal-publication/v1",
+  "run": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4",
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "engineering_seal": "PASS",
+  "original_manifest_sha256": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+  "separate_preseal_verified": true,
+  "separate_postseal_verified": true,
+  "raw_postseal_sha256": "2500b3a525b43729fbcb81f3dbe1e16ab4615096df97273f947dc012b24c931f",
+  "main_unit_cases": 398,
+  "same_reviewer_outcome": "CLOSED / PASS NO BUG within declared scope",
+  "additional_audit": "PASS bounded closure",
+  "private_delivery": "PENDING_SEPARATE_EXACT_TREE_REVIEW_AND_REMOTE_READBACK",
+  "full_original_run_availability": "LOCAL_CONTEXT_ONLY; published selected sanitized byte-provenance copies do not include process-tree diagnostics and every sealed artifact. Remote copied manifest alone cannot reverify missing local originals."
+}

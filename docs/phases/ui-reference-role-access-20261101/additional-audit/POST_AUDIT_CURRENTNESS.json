@@ -1,0 +1,13 @@
+{
+  "observed_at": "2026-11-03T11:50:55.503778+00:00",
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "audited_source": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+  "currently_observed_source": "4b68c5dd1a99a2f3f4ba54c8a3c2d2caf1f08c833dc0c5f7937bb6a3e19ebd9b",
+  "changed_paths": [
+    "apps/desktop/src/accounts/workspace.tsx",
+    "apps/desktop/src/candidates/workspace.tsx",
+    "packages/foundation/src/cv_foundation/database.py",
+    "tests/python/test_readiness_authority.py"
+  ],
+  "interpretation": "Observed after main announced same-team corrections. Original AUDIT.md and audit.json stay bound to f529 source and held candidate, unchanged; no new-source approval is granted. Auditor made no product/source/test/Git/DB/service writes. Same auditor recheck requires a new quiescent source/candidate and affected evidence."
+}

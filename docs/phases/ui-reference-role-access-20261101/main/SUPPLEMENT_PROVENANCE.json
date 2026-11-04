@@ -1,0 +1,30 @@
+[
+  {
+    "path": "reference-behavior/interactions.json",
+    "sha256": "049bc7b231d9fac9845a107d018be9bd433939d2c172eadd7b79292f6206287d",
+    "original_local_context": ".local/ui-reference-20261031/interactions-03/report.json",
+    "original_sha256": "fd43b0b7d2a5facd133daea1712ac2aca30b9040cdca04a45a677fbd078d0bce",
+    "transforms": "JSON reserialization; absolute user/workspace prefixes only"
+  },
+  {
+    "path": "reference-behavior/motion-spacing-forced-colors.json",
+    "sha256": "b1549c08e3d11e3409bfde328c0d60ee502b30e6304a5303d755d63e13c946c7",
+    "original_local_context": ".local/ui-reference-20261031/advanced-02/report.json",
+    "original_sha256": "a7bfb3f42c73111524a18a73fcee34c85699729745c5af679a2cdf951b293ef8",
+    "transforms": "JSON reserialization; absolute user/workspace prefixes only"
+  },
+  {
+    "path": "reference-behavior/contrast.json",
+    "sha256": "15ffbbc8169b2cf4511c7e7a6528f2c580897410e6a664af7e035bd1b4875e89",
+    "original_local_context": ".local/ui-reference-20261031/main/contrast-check-01.json",
+    "original_sha256": "0f53d8f1477f88514293f7c3d24fce4b2e3e998b3c4c79aaf5879e4b84ec96cb",
+    "transforms": "JSON reserialization; absolute user/workspace prefixes only"
+  },
+  {
+    "path": "limitations/split-web-interruption.json",
+    "sha256": "a9d9c1fa693f58ea94b90ec6420606bdcc512ee378074069d7f90b5dd52bcc0d",
+    "original_local_context": ".local/ui-reference-20261101/main/split-web-interrupted-readback-01.json",
+    "original_sha256": "0488424906c80a2687b62806811ea998ef3bb5b7adbd8c4d1bb8b265575d2f9c",
+    "transforms": "JSON reserialization; absolute user/workspace prefixes only"
+  }
+]

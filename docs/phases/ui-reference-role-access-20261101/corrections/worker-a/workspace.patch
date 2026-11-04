@@ -1,0 +1,52 @@
+--- apps/desktop/src/candidates/workspace.tsx.before
++++ apps/desktop/src/candidates/workspace.tsx
+@@ -247,16 +247,38 @@
+       // foreground load cancels this lane before either result can publish.
+       if (cancelled || refreshing || foregroundRead.current) return;
+       refreshing = true;
++      // Suggestions name other people. Hide the prior authorization projection
++      // immediately, even if this refresh fails or the selected record is unchanged.
++      setDuplicates(null);
+       try {
+         const result = await authorityReads.run(session, async (signal) => {
+           const verified = await readStaffAccess(session, signal);
+           if (!verified.permissions.includes("candidate.read"))
+-            return { verified, list: null, record: null };
++            return {
++              verified,
++              list: null,
++              record: null,
++              matches: null,
++              matchesFailure: null,
++            };
+           const [list, record] = await Promise.all([
+             client.list(query.text, query.archived, query.after, signal),
+             selectedId ? client.get(selectedId, signal) : Promise.resolve(null),
+           ]);
+-          return { verified, list, record };
++          let matches: CandidateDuplicates | null = null;
++          let matchesFailure: CandidateFailure | null = null;
++          if (record?.consent_status === "active") {
++            try {
++              matches = await client.duplicates(record.id, signal);
++            } catch (error) {
++              const failure = candidateFailure(error);
++              if (failure.status === 401 || failure.status === 403) throw error;
++              // A suggestion-only transport failure must not discard a draft.
++              // The independently authorized list/detail can still be published.
++              matchesFailure = failure.record;
++            }
++          }
++          return { verified, list, record, matches, matchesFailure };
+         });
+         if (!result || isCancelled() || !alive.current) return;
+         setRoleAccess(result.verified);
+@@ -275,6 +297,8 @@
+         }
+         setPage(result.list);
+         setDetail(result.record);
++        setDuplicates(result.matches);
++        if (result.matchesFailure) setFailure(result.matchesFailure);
+         if (result.record) {
+           if (result.record.consent_status !== "active") {
+             reads.clear();

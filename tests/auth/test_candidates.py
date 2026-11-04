@@ -41,8 +41,8 @@ def state(w: AuthWorkspace) -> tuple[Any, ...]:
     with w.connect() as db:
         row = db.execute(
             "SELECT (SELECT count(*) FROM cv.candidate),"
-            "(SELECT count(*) FROM cv.candidate_change),"
-            "(SELECT count(*) FROM cv.candidate_command),"
+            "(SELECT count(*) FROM cv.candidate_change_v2),"
+            "(SELECT count(*) FROM cv.command_result_v2),"
             "(SELECT count(*) FROM cv.privacy_scope),"
             "(SELECT count(*) FROM cv.contact_revision)"
         ).fetchone()
@@ -63,9 +63,7 @@ def test_candidate_persisted_history_contact_collisions_and_no_merge(
     )
     assert first["id"] != second["id"] and first["score"] is None
     path = PREFIX + "/" + first["id"]
-    duplicates = w.client.get(
-        path + "/duplicates", headers=a.headers(), params={"purpose_id": a.purpose}
-    )
+    duplicates = w.client.get(path + "/duplicates", headers=a.headers())
     assert duplicates.status_code == 200
     assert duplicates.json()["items"] == [
         {"id": second["id"], "display_name": "Người MẪU khác", "matched_fields": ["email", "phone"]}
@@ -110,9 +108,9 @@ def test_candidate_persisted_history_contact_collisions_and_no_merge(
         assert db.execute("SELECT count(*) FROM cv.application").fetchone() == (0,)
         assert db.execute("SELECT count(*) FROM cv.evaluation").fetchone() == (0,)
         with pytest.raises(psycopg.errors.CheckViolation):
-            db.execute("UPDATE cv.candidate_change SET reason='overwrite'")
+            db.execute("UPDATE cv.candidate_change_v2 SET reason='overwrite'")
         db.rollback()
-    history = w.client.get(path + "/history", headers=a.headers(), params={"purpose_id": a.purpose})
+    history = w.client.get(path + "/history", headers=a.headers())
     assert history.status_code == 200
     entries = history.json()["items"]
     assert [item["revision"] for item in entries] == [1, 2]
@@ -140,29 +138,19 @@ def test_idempotency_stale_revision_archive_restore_withdraw(
     assert conflict.status_code == 409 and conflict.json()["code"] == "IDEMPOTENCY_CONFLICT"
     for op, revision in [("archive", 1), ("restore", 2), ("withdraw", 3)]:
         operation_key = str(uuid4())
-        body = {"purpose_id": a.purpose, "expected_revision": revision, "reason": "Yêu cầu mẫu"}
+        body = {"expected_revision": revision, "reason": "Yêu cầu mẫu"}
         result = w.client.post(path + "/" + op, headers=a.headers(operation_key), json=body)
         assert result.status_code == 200, result.json().get("code")
         assert result.json()["candidate"]["revision"] == revision + 1
         again = w.client.post(path + "/" + op, headers=a.headers(operation_key), json=body)
         assert again.status_code == 200 and again.json()["replayed"]
-    shell = w.client.get(path, headers=a.headers(), params={"purpose_id": a.purpose})
+    shell = w.client.get(path, headers=a.headers())
     assert shell.status_code == 200
     assert shell.json()["consent_status"] == "withdrawn" and shell.json()["display_name"] is None
     assert shell.json()["eligibility"]["can_restore"] is False
     assert shell.json()["eligibility"]["actual_erasure"] == "later_owner_required"
-    assert (
-        w.client.get(
-            path + "/history", headers=a.headers(), params={"purpose_id": a.purpose}
-        ).status_code
-        == 403
-    )
-    assert (
-        w.client.get(
-            path + "/duplicates", headers=a.headers(), params={"purpose_id": a.purpose}
-        ).status_code
-        == 403
-    )
+    assert w.client.get(path + "/history", headers=a.headers()).status_code == 403
+    assert w.client.get(path + "/duplicates", headers=a.headers()).status_code == 403
     assert state(w)[0:3] == (1, 4, 4)
 
 
@@ -202,22 +190,12 @@ def test_scope_count_search_detail_and_public_denials(
     w, f = workspace, candidates_fixture
     a = f.authority
     c = create(w, f)
-    other_purpose = uuid4()
-    with w.connect() as db:
-        db.execute(
-            "INSERT INTO cv.policy_version SELECT tenant_id,%s,'purpose',"
-            "'synthetic-other-candidate-purpose',owner_user_id,owner_role,true,"
-            "activated_at,expires_at,definition FROM cv.policy_version WHERE id=%s",
-            (other_purpose, a.purpose),
-        )
     for suffix in ["", "/" + c["id"], "/" + c["id"] + "/history", "/" + c["id"] + "/duplicates"]:
-        assert w.client.get(PREFIX + suffix, params={"purpose_id": a.purpose}).status_code == 401
-        assert (
-            w.client.get(
-                PREFIX + suffix, headers=a.headers(), params={"purpose_id": str(other_purpose)}
-            ).status_code
-            == 403
+        assert w.client.get(PREFIX + suffix).status_code == 401
+        retired = w.client.get(
+            PREFIX + suffix, headers=a.headers(), params={"purpose_id": str(uuid4())}
         )
+        assert retired.status_code == 422
     with w.connect("cv_runtime") as db:
         assert db.execute("SELECT count(*) FROM cv.candidate").fetchone() == (0,)
         db.execute("SELECT cv.auth_bind(%s,%s)", (w.instance_id, a.token))
@@ -226,7 +204,7 @@ def test_scope_count_search_detail_and_public_denials(
         db.execute("SELECT cv.auth_validate_transaction()")
     with w.connect("cv_public") as db:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
-            db.execute("SELECT cv.candidate_get_v1(%s,%s)", (a.purpose, c["id"]))
+            db.execute("SELECT cv.candidate_get_v2(%s)", (c["id"],))
     for role in ["cv_runtime", "cv_public"]:
         with w.connect(role) as db:
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
@@ -282,23 +260,21 @@ def test_final_authority_and_rollback_after_early_constraints(
     with pytest.raises(CandidateError):
         with api.transaction(a.token) as tx:
             tx.execute(
-                "SELECT cv.candidate_write_v1(%s,%s,%s,%s,%s,%s,%s)",
+                "SELECT cv.candidate_write_v2(%s,%s,%s,%s,%s,%s)",
                 (
                     "create",
                     None,
                     None,
-                    a.purpose,
                     uuid4(),
-                    Jsonb({k: v for k, v in f.body.items() if k != "purpose_id"}),
+                    Jsonb(f.body),
                     Jsonb(api.constraints.model_dump()),
                 ),
             )
             tx.validate_constraints()
             with w.connect() as db:
                 db.execute(
-                    "UPDATE cv.purpose_grant SET active=false "
-                    "WHERE (tenant_id,user_id,purpose_id)=(%s,%s,%s)",
-                    (a.tenant, a.user, a.purpose),
+                    "UPDATE cv.membership SET active=false WHERE (tenant_id,user_id)=(%s,%s)",
+                    (a.tenant, a.user),
                 )
     assert state(w) == (0, 0, 0, 0, 0)
 
@@ -309,30 +285,20 @@ def test_metadata_search_literal_and_history_pages(
 ) -> None:
     w, f = workspace, candidates_fixture
     a = f.authority
-    metadata = w.client.get(
-        PREFIX + "/metadata", headers=a.headers(), params={"purpose_id": a.purpose}
-    )
+    metadata = w.client.get(PREFIX + "/metadata", headers=a.headers())
     assert metadata.status_code == 200, metadata.json().get("code")
-    assert len(metadata.json()["policies"]) == 6
+    assert len(metadata.json()["policies"]) == 5
     assert {p["owner_user_id"] for p in metadata.json()["policies"]} == {a.user}
     c = create(w, f, display_name="MẪU 100%_literal\\")
     for term, size in [("mẫu", 1), ("%_", 1), ("' OR 1=1 --", 0)]:
-        page = w.client.get(
-            PREFIX, headers=a.headers(), params={"purpose_id": a.purpose, "q": term}
-        )
+        page = w.client.get(PREFIX, headers=a.headers(), params={"q": term})
         assert page.status_code == 200 and len(page.json()["items"]) == size
     with w.connect() as db:
         db.execute(
-            "UPDATE cv.purpose_grant SET active=false "
-            "WHERE (tenant_id,user_id,purpose_id)=(%s,%s,%s)",
-            (a.tenant, a.user, a.purpose),
+            "UPDATE cv.membership SET active=false WHERE (tenant_id,user_id)=(%s,%s)",
+            (a.tenant, a.user),
         )
-    assert (
-        w.client.get(
-            PREFIX + "/" + c["id"], headers=a.headers(), params={"purpose_id": a.purpose}
-        ).status_code
-        == 403
-    )
+    assert w.client.get(PREFIX + "/" + c["id"], headers=a.headers()).status_code == 403
 
 
 def test_expired_consent_is_redacted_not_restorable(
@@ -354,16 +320,14 @@ def test_expired_consent_is_redacted_not_restorable(
         )
         assert db.execute("SELECT clock_timestamp()>=%s", (deadline[0],)).fetchone() == (True,)
     before = state(w)
-    shell = w.client.get(
-        PREFIX + "/" + c["id"], headers=a.headers(), params={"purpose_id": a.purpose}
-    )
+    shell = w.client.get(PREFIX + "/" + c["id"], headers=a.headers())
     assert shell.status_code == 200 and shell.json()["consent_status"] == "expired"
     assert shell.json()["email"] is None and not shell.json()["eligibility"]["can_edit"]
     assert not shell.json()["eligibility"]["can_restore"]
     restore = w.client.post(
         PREFIX + "/" + c["id"] + "/restore",
         headers=a.headers(),
-        json={"purpose_id": a.purpose, "expected_revision": 1, "reason": "Expired consent"},
+        json={"expected_revision": 1, "reason": "Expired consent"},
     )
     assert restore.status_code == 403
     assert state(w) == before
@@ -371,7 +335,6 @@ def test_expired_consent_is_redacted_not_restorable(
         w.client.get(
             PREFIX + "/" + c["id"] + "/duplicates",
             headers=a.headers(),
-            params={"purpose_id": a.purpose},
         ).status_code
         == 403
     )
@@ -386,14 +349,13 @@ def test_interrupted_transaction_has_no_contact_history_or_receipt_effects(
     with pytest.raises(RuntimeError, match="SYNTHETIC_INTERRUPTION"):
         with api.transaction(a.token) as tx:
             tx.execute(
-                "SELECT cv.candidate_write_v1(%s,%s,%s,%s,%s,%s,%s)",
+                "SELECT cv.candidate_write_v2(%s,%s,%s,%s,%s,%s)",
                 (
                     "create",
                     None,
                     None,
-                    a.purpose,
                     key,
-                    Jsonb({k: v for k, v in f.body.items() if k != "purpose_id"}),
+                    Jsonb(f.body),
                     Jsonb(api.constraints.model_dump()),
                 ),
             )
@@ -427,17 +389,10 @@ def test_source_revocation_and_erasure_scoped_cache_boundary(
         },
     )
     assert edited.status_code == 403 and state(w) == before
-    page = w.client.get(PREFIX, headers=a.headers(), params={"purpose_id": a.purpose})
+    page = w.client.get(PREFIX, headers=a.headers())
     assert page.status_code == 200 and page.json()["items"] == []
-    assert (
-        w.client.get(path, headers=a.headers(), params={"purpose_id": a.purpose}).status_code == 403
-    )
-    assert (
-        w.client.get(
-            path + "/duplicates", headers=a.headers(), params={"purpose_id": a.purpose}
-        ).status_code
-        == 403
-    )
+    assert w.client.get(path, headers=a.headers()).status_code == 403
+    assert w.client.get(path + "/duplicates", headers=a.headers()).status_code == 403
     # This exercises the existing database-only erasure boundary in a disposable
     # synthetic fixture, never claims file/model/outbox erasure qualification.
     with w.connect("cv_runtime") as db:
@@ -448,8 +403,8 @@ def test_source_revocation_and_erasure_scoped_cache_boundary(
     with w.connect() as db:
         for relation in [
             "candidate_normalization",
-            "candidate_command",
-            "candidate_change",
+            "command_result_v2",
+            "candidate_change_v2",
             "candidate_assertion",
             "contact_revision",
         ]:
@@ -473,7 +428,7 @@ def test_read_consent_expiry_after_early_constraint_check_is_denied(
     c = create(w, f, consent_expires_at=(datetime.now(UTC) + timedelta(seconds=2)).isoformat())
     with pytest.raises(CandidateError) as caught:
         with api.transaction(a.token) as tx:
-            tx.execute("SELECT cv.candidate_get_v1(%s,%s)", (a.purpose, c["id"]))
+            tx.execute("SELECT cv.candidate_get_v2(%s)", (c["id"],))
             tx.validate_constraints()
             tx.execute("SELECT pg_sleep(2)")
     assert caught.value.status == 403

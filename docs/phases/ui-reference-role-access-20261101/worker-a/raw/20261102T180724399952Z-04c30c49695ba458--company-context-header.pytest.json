@@ -1,0 +1,29 @@
+{
+  "collection": [
+    "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation"
+  ],
+  "collection_id": "121e44b470b5f5522195b78ed77e7cd2a9b0bcaa9f8bf9aba3a7d30f7b47ae94",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

@@ -163,4 +163,42 @@ def current_migrations(root: Path) -> dict[str, Any]:
         or any(search["files_sha256"].get(n) != h for n, h in limits["files_sha256"].items())
     ):
         raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
-    return dict(search)
+    role_path = root / "contracts/migration-state-role-access-01.json"
+    role = json.loads(role_path.read_bytes())
+    added = {
+        "apps/api/migrations/versions/0039_staff_role_access.py",
+        "apps/api/migrations/versions/0039_staff_role_access.sql",
+        "apps/api/migrations/versions/0039_staff_role_access_down.sql",
+    }
+    if (
+        role.get("base_manifest") != search_path.relative_to(root).as_posix()
+        or role.get("base_sha256") != hashlib.sha256(search_path.read_bytes()).hexdigest()
+        or role.get("owner_phase") != "ui-role-access"
+        or role.get("state") != "implemented"
+        or role["expected_revisions"][:-1] != search["expected_revisions"]
+        or role.get("head") != "0039_staff_role_access"
+        or role["expected_revisions"][-1] != role["head"]
+        or set(role["files_sha256"]) != set(search["files_sha256"]) | added
+        or any(role["files_sha256"].get(n) != h for n, h in search["files_sha256"].items())
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    business_path = root / "contracts/migration-state-role-access-02.json"
+    business = json.loads(business_path.read_bytes())
+    added_business = {
+        "apps/api/migrations/versions/0040_staff_role_business.py",
+        "apps/api/migrations/versions/0040_staff_role_business.sql",
+        "apps/api/migrations/versions/0040_staff_role_business_down.sql",
+    }
+    if (
+        business.get("base_manifest") != role_path.relative_to(root).as_posix()
+        or business.get("base_sha256") != hashlib.sha256(role_path.read_bytes()).hexdigest()
+        or business.get("owner_phase") != "ui-role-access"
+        or business.get("state") != "implemented"
+        or business["expected_revisions"][:-1] != role["expected_revisions"]
+        or business.get("head") != "0040_staff_role_business"
+        or business["expected_revisions"][-1] != business["head"]
+        or set(business["files_sha256"]) != set(role["files_sha256"]) | added_business
+        or any(business["files_sha256"].get(n) != h for n, h in role["files_sha256"].items())
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    return dict(business)

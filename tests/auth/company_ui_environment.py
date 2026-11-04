@@ -12,14 +12,14 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 import pytest
 import uvicorn
 from conftest import make_workspace
 from cv_api.app import create_app
+from cv_foundation.database import SCHEMA_REVISION
 from cv_foundation.settings import Settings
-from test_companies import company_authority, create, grant
+from test_companies import create, role_authority, set_staff_active
 
 from scripts.verification.core import private_path
 from scripts.verification.storage import Child
@@ -38,7 +38,7 @@ def main() -> None:
     events: list[dict[str, Any]] = []
     with pytest.MonkeyPatch.context() as patch:
         with make_workspace(config, patch, "local", directory) as workspace:
-            a = company_authority(workspace)
+            a = role_authority(workspace)
             password = workspace.password
             user = workspace.client.post(
                 "/staff/v1/users",
@@ -51,33 +51,52 @@ def main() -> None:
             )
             assert user.status_code == 200
             recruiter = user.json()["user_id"]
-            grant(workspace, a.token, recruiter, a.purpose)
             records = [
                 create(workspace, a, name, contact_email="team@synthetic.example.invalid")
                 for name in ["SYNTHETIC An Bình", "SYNTHETIC Bắc Nam", "SYNTHETIC Châu Á"]
             ]
             raw = workspace.settings.model_dump(mode="json")
-            with socket.socket() as bound:
-                bound.bind(("127.0.0.1", 0))
+            host = workspace.settings.network.api_binding.host
+            family = socket.AF_INET6 if host == "::1" else socket.AF_INET
+            origin_host = f"[{host}]" if ":" in host else host
+            # Keep both allocations bound until distinct ports are selected.
+            # These runtime-only sockets reserve ports briefly; neither listens.
+            with socket.socket(family) as bound, socket.socket(family) as desktop_bound:
+                bound.bind((host, 0))
                 port = bound.getsockname()[1]
-            raw["network"]["api_origin"] = f"http://127.0.0.1:{port}"
+                desktop_bound.bind((host, 0))
+                desktop_port = desktop_bound.getsockname()[1]
+                if desktop_port == port:
+                    raise RuntimeError("OWNED_SERVICE_PORT_COLLISION")
+            old_desktop_origin = workspace.settings.network.desktop_origin
+            desktop_origin = f"http://{origin_host}:{desktop_port}"
+            raw["network"]["api_origin"] = f"http://{origin_host}:{port}"
             raw["network"]["api_binding"]["port"] = port
+            raw["network"]["desktop_origin"] = desktop_origin
+            raw["network"]["cors_origins"] = [
+                desktop_origin if origin == old_desktop_origin else origin
+                for origin in workspace.settings.network.cors_origins
+            ]
             raw["company_ui"]["session_recheck_ms"] = args.cadence
             raw["resources"]["company_page_size"] = 2
             settings = Settings.model_validate(raw)
             configuration = directory / "settings.json"
             configuration.write_text(settings.model_dump_json(indent=2), encoding="utf-8")
             # Password and token stay in ignored private fixture state, never evidence.
+            access = workspace.client.get("/staff/v1/access", headers=a.headers())
+            assert access.status_code == 200 and access.json()["identity"]["user_id"] == a.user
             private = {
-                "admin_login": "synthetic-admin",
-                "recruiter_login": "synthetic-ui-recruiter",
+                "admin_login": access.json()["identity"]["login_name"],
+                "recruiter_login": user.json()["login_name"],
+                "login": user.json()["login_name"],
                 "password": password,
                 "token": a.token,
-                "purpose": a.purpose,
+                "admin_token": a.token,
                 "tenant": a.tenant,
                 "user": a.user,
                 "recruiter": recruiter,
                 "records": records,
+                "company": records[0],
                 "api_origin": settings.network.api_origin,
                 "desktop_origin": settings.network.desktop_origin,
             }
@@ -125,7 +144,8 @@ def main() -> None:
                         "database": workspace.configuration.database,
                         "configuration": str(configuration),
                         "api_origin": settings.network.api_origin,
-                        "head": "0024_company_ui_context",
+                        "desktop_origin": settings.network.desktop_origin,
+                        "head": SCHEMA_REVISION,
                         "cadence_ms": args.cadence,
                         "synthetic_only": True,
                     },
@@ -154,7 +174,6 @@ def main() -> None:
                                 current = workspace.client.get(
                                     "/staff/v1/companies/" + company_id,
                                     headers=a.headers(),
-                                    params={"purpose_id": a.purpose},
                                 ).json()
                                 response = workspace.client.post(
                                     "/staff/v1/companies/" + company_id,
@@ -169,31 +188,26 @@ def main() -> None:
                                                 "recruiter_owner_id",
                                             ]
                                         },
-                                        "purpose_id": a.purpose,
                                         "expected_revision": current["revision"],
                                         "contact_email": command["email"],
                                     },
                                 )
                                 result.update(status=response.status_code, body=response.json())
                             elif action == "position-lock":
-                                with workspace.connect() as connection:
-                                    connection.execute(
-                                        "INSERT INTO cv.position "
-                                        "VALUES(%s,%s,%s,'SYNTHETIC archive guard',1,NULL)",
-                                        (a.tenant, uuid4(), command["company_id"]),
-                                    )
-                            elif action in {"revoke", "grant"}:
-                                with workspace.connect() as connection:
-                                    connection.execute(
-                                        "UPDATE cv.purpose_grant SET active=%s "
-                                        "WHERE tenant_id=%s AND user_id=%s AND purpose_id=%s",
-                                        (
-                                            action == "grant",
-                                            a.tenant,
-                                            command.get("user_id", recruiter),
-                                            a.purpose,
-                                        ),
-                                    )
+                                response = workspace.client.post(
+                                    "/staff/v1/companies/" + command["company_id"] + "/positions",
+                                    headers=a.headers(),
+                                    json={"title": "SYNTHETIC archive guard"},
+                                )
+                                assert response.status_code == 201
+                                result.update(status=response.status_code, body=response.json())
+                            elif action in {"account-disable", "account-enable"}:
+                                set_staff_active(
+                                    workspace,
+                                    a,
+                                    command.get("user_id", recruiter),
+                                    action == "account-enable",
+                                )
                             elif action == "expire":
                                 with workspace.connect() as connection:
                                     connection.execute(
@@ -212,7 +226,6 @@ def main() -> None:
                                 response = workspace.client.get(
                                     "/staff/v1/companies/" + command["company_id"],
                                     headers=a.headers(),
-                                    params={"purpose_id": a.purpose},
                                 )
                                 result.update(status=response.status_code, body=response.json())
                             elif action == "audit-count":

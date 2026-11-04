@@ -2,7 +2,7 @@
   "copy_batch_files": 32,
   "max_copy_workers": 4,
   "max_dependency_bytes": 2147483648,
-  "max_dependency_files": 100000,
+  "max_dependency_files": 110000,
   "parallel_copy_min_files": 64,
   "schema": "prephase10-workspaces/v1"
 }

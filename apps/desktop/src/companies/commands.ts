@@ -5,6 +5,7 @@ import type {
 } from "@cv/api-client/company";
 import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
 import type { CompanyDraft } from "./form";
+import { staffAuthorityKey } from "@cv/api-client/company";
 
 export type PendingCompanyCommand = {
   kind: "create" | "edit" | "archive";
@@ -12,6 +13,8 @@ export type PendingCompanyCommand = {
   body: CompanyCreate;
   revision: number | null;
   key: string;
+  scope: string;
+  target: string;
   base: Company | null;
   draft: CompanyDraft;
   ticket: SessionTicket;
@@ -21,7 +24,7 @@ export type PendingCompanyCommand = {
   > | null;
 };
 
-// One unresolved command per purpose, bound to the exact in-memory realm/session.
+// Unresolved commands retain their record/create target and exact authority.
 // Closing or unmounting a form cannot create a second operation key. Nothing is persisted.
 const stores = new WeakMap<
   MemorySessionState,
@@ -34,11 +37,58 @@ export function companyCommands(session: MemorySessionState) {
     stores.set(session, store);
     const captured = store;
     session.subscribe(() => {
-      for (const [purpose, command] of captured)
-        if (!session.isCurrent(command.ticket)) captured.delete(purpose);
+      for (const [target, command] of captured)
+        if (
+          !session.isCurrent(command.ticket) ||
+          command.scope !== staffAuthorityKey(session)
+        )
+          captured.delete(target);
     });
   }
-  for (const [purpose, command] of store)
-    if (!session.isCurrent(command.ticket)) store.delete(purpose);
+  for (const [target, command] of store)
+    if (
+      !session.isCurrent(command.ticket) ||
+      command.scope !== staffAuthorityKey(session)
+    )
+      store.delete(target);
   return store;
+}
+
+export function pendingCompanyCommand(
+  session: MemorySessionState,
+): PendingCompanyCommand | undefined {
+  return companyCommands(session).values().next().value;
+}
+
+export function newCompanyCommand(
+  session: MemorySessionState,
+  kind: PendingCompanyCommand["kind"],
+  base: Company | null,
+  draft: CompanyDraft,
+): PendingCompanyCommand {
+  const scope = staffAuthorityKey(session);
+  if (!scope) throw new Error("SESSION_REQUIRED");
+  const key = crypto.randomUUID();
+  return {
+    kind,
+    id: base?.id ?? null,
+    revision: base?.revision ?? null,
+    key,
+    scope,
+    target: base?.id ?? key,
+    base,
+    draft: structuredClone(draft),
+    ticket: session.ticket(),
+    active: false,
+    completion: null,
+    body: {
+      name: draft.name,
+      office_location: draft.office_location.trim()
+        ? draft.office_location
+        : null,
+      contact_email: draft.contact_email.trim() ? draft.contact_email : null,
+      contact_phone: draft.contact_phone.trim() ? draft.contact_phone : null,
+      recruiter_owner_id: draft.recruiter_owner_id || null,
+    },
+  };
 }

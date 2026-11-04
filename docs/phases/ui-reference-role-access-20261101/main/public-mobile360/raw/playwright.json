@@ -1,0 +1,261 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "<USER_HOME>\\Downloads\\Download\\do an cn\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "--config",
+      ".local/ui-reference-20261101/main/public-mobile360-04.config.ts"
+    ],
+    "configFile": "<USER_HOME>\\Downloads\\Download\\do an cn\\.local\\ui-reference-20261101\\main\\public-mobile360-04.config.ts",
+    "rootDir": "<WORKSPACE>/.local/ui-reference-20261101/main",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "<WORKSPACE>/.local/evidence-scratch/ui-role-access-20261101/20261103T114033084255Z-c1c8a9e5105a9f98/public-font-runtime/attempt-1/public-font-playwright-output",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "<WORKSPACE>/.local/ui-reference-20261101/main",
+        "testIgnore": [],
+        "testMatch": [
+          "public-mobile360-04.spec.ts"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "<USER_HOME>\\Downloads\\Download\\do an cn\\.local\\evidence-scratch\\ui-role-access-20261101\\20261103T114033084255Z-c1c8a9e5105a9f98\\public-font-runtime\\attempt-1\\public-font-playwright-output",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "",
+        "testDir": "<USER_HOME>\\Downloads\\Download\\do an cn\\.local\\ui-reference-20261101\\main",
+        "snapshotDir": "<USER_HOME>\\Downloads\\Download\\do an cn\\.local\\ui-reference-20261101\\main",
+        "testIgnore": [],
+        "testMatch": "public-mobile360-04.spec.ts",
+        "timeout": 30000,
+        "use": {
+          "browserName": "chromium",
+          "headless": true,
+          "locale": "vi-VN",
+          "colorScheme": "light",
+          "reducedMotion": "reduce",
+          "deviceScaleFactor": 1
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "<USER_HOME>\\Downloads\\Download\\do an cn\\.local\\evidence-scratch\\ui-role-access-20261101\\20261103T114033084255Z-c1c8a9e5105a9f98\\public-font-runtime\\attempt-1\\public-font-results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.64.0",
+    "workers": 1,
+    "webServer": {
+      "command": "\"<USER_HOME>\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe\" -B -m scripts.verification.workspaces next start",
+      "cwd": "<USER_HOME>\\Downloads\\Download\\do an cn",
+      "wait": {
+        "stdout": {}
+      },
+      "stdout": "pipe",
+      "reuseExistingServer": false,
+      "timeout": 480000
+    }
+  },
+  "suites": [
+    {
+      "title": "public-mobile360-04.spec.ts",
+      "file": "public-mobile360-04.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "actual public font and layout jobs 360",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 988,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:44:08.166Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "56cf15fa9d17fa511241-e1fb97584a57c5ce7db5",
+          "file": "public-mobile360-04.spec.ts",
+          "line": 10,
+          "column": 5
+        },
+        {
+          "title": "actual public font and layout apply 360",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 953,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:44:09.270Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "56cf15fa9d17fa511241-edf1fe4e0bf25a3d8e9f",
+          "file": "public-mobile360-04.spec.ts",
+          "line": 10,
+          "column": 5
+        },
+        {
+          "title": "actual public font and layout receipt 360",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1023,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:44:10.233Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "56cf15fa9d17fa511241-bdc620f2b39307b7155b",
+          "file": "public-mobile360-04.spec.ts",
+          "line": 10,
+          "column": 5
+        },
+        {
+          "title": "actual public font and layout tracking 360",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1034,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-03T11:44:11.268Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "56cf15fa9d17fa511241-eafbf52c04f98c99e4dc",
+          "file": "public-mobile360-04.spec.ts",
+          "line": 10,
+          "column": 5
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-03T11:43:16.948Z",
+    "duration": 55665.201,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "at": "2026-10-31T11:47:09.540835+00:00",
+  "servers": [
+    {
+      "mode": "reference-desktop",
+      "port": 54100,
+      "pid": 53740,
+      "parentPid": 53952,
+      "startedAt": "2026-10-31T11:45:58.831998+00:00",
+      "argv": [
+        "C:\\Program Files\\nodejs\\node.EXE",
+        "<USER_HOME>\\Downloads\\Download\\test\\shadcn tét\\node_modules\\vite\\bin\\vite.js",
+        "preview",
+        "--config",
+        "<USER_HOME>\\Downloads\\Download\\test\\shadcn tét\\vite.config.ts",
+        "--configLoader",
+        "runner",
+        "--mode",
+        "desktop",
+        "--outDir",
+        "<WORKSPACE>\\.local\\ui-reference-20261031\\worker-b\\capture05\\build\\reference-desktop",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "54100",
+        "--strictPort"
+      ],
+      "cleanupAt": "2026-10-31T11:47:01.270176+00:00",
+      "action": "terminate_own_handle",
+      "exit": 1,
+      "terminal": true
+    },
+    {
+      "mode": "website",
+      "port": 65187,
+      "pid": 38840,
+      "parentPid": 53952,
+      "startedAt": "2026-10-31T11:45:55.738101+00:00",
+      "argv": [
+        "C:\\Program Files\\nodejs\\node.EXE",
+        "node_modules/vite/bin/vite.js",
+        "preview",
+        "--config",
+        "scripts/reference-host/vite.config.ts",
+        "--configLoader",
+        "runner",
+        "--mode",
+        "website",
+        "--outDir",
+        "<WORKSPACE>\\.local\\ui-reference-20261031\\worker-b\\capture05\\build\\website",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "65187",
+        "--strictPort"
+      ],
+      "cleanupAt": "2026-10-31T11:47:01.284986+00:00",
+      "action": "terminate_own_handle",
+      "exit": 1,
+      "terminal": true
+    },
+    {
+      "mode": "desktop",
+      "port": 65186,
+      "pid": 37584,
+      "parentPid": 53952,
+      "startedAt": "2026-10-31T11:45:52.553491+00:00",
+      "argv": [
+        "C:\\Program Files\\nodejs\\node.EXE",
+        "node_modules/vite/bin/vite.js",
+        "preview",
+        "--config",
+        "scripts/reference-host/vite.config.ts",
+        "--configLoader",
+        "runner",
+        "--mode",
+        "desktop",
+        "--outDir",
+        "<WORKSPACE>\\.local\\ui-reference-20261031\\worker-b\\capture05\\build\\desktop",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "65186",
+        "--strictPort"
+      ],
+      "cleanupAt": "2026-10-31T11:47:01.297243+00:00",
+      "action": "terminate_own_handle",
+      "exit": 1,
+      "terminal": true
+    }
+  ],
+  "loopbackPortConnectionRefused": {
+    "65186": true,
+    "65187": true,
+    "54100": true,
+    "54101": true
+  },
+  "globalServiceKill": false,
+  "otherServicesTouched": false
+}

@@ -1,0 +1,32 @@
+{
+  "candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "previous_candidate_delta": [
+    "apps/desktop/src-tauri/tauri.conf.json"
+  ],
+  "declared_assets_exist": true,
+  "files_rehashed": 779,
+  "no_extra_product_code_change": true,
+  "clean_export04_actual398_and_auth_collection_and_guard": [
+    {
+      "name": "module-origin",
+      "exit_code": 0,
+      "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+    },
+    {
+      "name": "auth-collection",
+      "exit_code": 0,
+      "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+    },
+    {
+      "name": "python-unit",
+      "exit_code": 0,
+      "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+    },
+    {
+      "name": "guard",
+      "exit_code": 0,
+      "scope": "Actual exported parent plus scoped overlay; collection is not DB execution"
+    }
+  ],
+  "collection_not_execution": true
+}

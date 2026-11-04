@@ -1,0 +1,10 @@
+{
+  "at": "2026-10-31T11:47:41.2389897Z",
+  "executionHandle": 55941,
+  "terminalExit": 1,
+  "recordedOwnedIdentitiesLive": [],
+  "assignedPortListeners": [],
+  "matchingCapture05NodeCommands": [],
+  "pairedBrowserCleanReport": ".local/ui-reference-20261031/worker-b/capture05/paired-dom/terminal.json",
+  "observerServiceStart": false
+}

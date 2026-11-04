@@ -1,0 +1,81 @@
+{
+  "schema": "worker-a-bundle-sha256/v1",
+  "algorithm": "sha256",
+  "scope": "Every packet file except this manifest itself; no circular self-hash. Manifest hash reported separately to MAIN.",
+  "covered_file_count": 18,
+  "covered_bytes": 535981,
+  "files": {
+    "disclosures.json": {
+      "sha256": "7609d43efd003cbfaf94956d32ddf696fbeaf82a7ccf6049c666063de26d6ac0",
+      "bytes": 7461
+    },
+    "privacy-check.json": {
+      "sha256": "ba40bdf275945f9c69ec6943acb166ee530b3be6ae9e00fa3146979808a77600",
+      "bytes": 977
+    },
+    "raw/20261102T175728319395Z-81a778094ec5c68a--company-metadata.pytest.json": {
+      "sha256": "a3fc14caec3f92a717a37c04a3e185c0f68d0902558e046f75bbc63f10be0061",
+      "bytes": 14610
+    },
+    "raw/20261102T175728319395Z-81a778094ec5c68a--positions-jd.pytest.json": {
+      "sha256": "c9f241d728d17c44bae4ad4b515cdc7f0ccba0178fe82676ddc123baaeae077c",
+      "bytes": 19305
+    },
+    "raw/20261102T180724399952Z-04c30c49695ba458--company-context-header.pytest.json": {
+      "sha256": "f634208548831c986ac19657a3bc2748de7ac03a6cfe59a400d6d7d2e0ecdc10",
+      "bytes": 918
+    },
+    "raw/20261102T180724399952Z-04c30c49695ba458--core-auth.pytest.json": {
+      "sha256": "e7435e299858f8538c71b54268316e7c336df5de281a38fa560dc871630d7b60",
+      "bytes": 18228
+    },
+    "raw/20261102T180724399952Z-04c30c49695ba458--historical-repair.pytest.json": {
+      "sha256": "0388e685240e7cf5362d6c76fca32d5a184adf3fee42b4bfa0a9470088ec53a4",
+      "bytes": 20082
+    },
+    "raw/20261102T180724399952Z-04c30c49695ba458--rubric-structure-1.pytest.json": {
+      "sha256": "1192f57d1a96b65297c739f4d96bb1fd6f9fe84ba3ae9eb18d8c388f5a2cb796",
+      "bytes": 31603
+    },
+    "raw/20261102T180724399952Z-04c30c49695ba458--rubric-structure-2.pytest.json": {
+      "sha256": "1fdfc56a050eac0dcf42ffebbcecb7508445f5328ce964530485d9851777e602",
+      "bytes": 31963
+    },
+    "raw/20261102T180724399952Z-04c30c49695ba458--rubric-structure-3.pytest.json": {
+      "sha256": "5b3a928ebac9c78ea00c7ede1beb0533f5bc0f7c12997410416ddf7bc8727b80",
+      "bytes": 31903
+    },
+    "raw/20261102T180724399952Z-04c30c49695ba458--rubric-structure-4.pytest.json": {
+      "sha256": "f75155e4709d281e100cc165b71416a6e58e38524360791b6358445c7ba17efd",
+      "bytes": 16710
+    },
+    "raw/20261102T180724399952Z-04c30c49695ba458--rubric-workflows.pytest.json": {
+      "sha256": "f879609bf6478b1fd8827f3592a4da52ed749a2f0acd8a71aa09c2d824e910f8",
+      "bytes": 25531
+    },
+    "raw/20261103T015126160883Z-3b9917e25d552c2a--rubric-serialization-target.pytest.json": {
+      "sha256": "364ec07fdc1986dee83476cd9e8d30aef5467784df02a26518f02a2521060e83",
+      "bytes": 1010
+    },
+    "raw-artifact-index.json": {
+      "sha256": "36ddda59b5e83b933231db775303e1914b714ae546e6170fbf928d19c487a5d8",
+      "bytes": 9529
+    },
+    "README.md": {
+      "sha256": "9249f39d548ec7bef1a17f5a4e40b4730b500043241c9633029c1edf2e8de539",
+      "bytes": 5438
+    },
+    "reconciliation-280.json": {
+      "sha256": "c62700617f823b4f7dcb1e77208168ddbd3caeab3be38c1abc9f3dc8757574ad",
+      "bytes": 240881
+    },
+    "source-applicability.json": {
+      "sha256": "28fea944c9d7a28069d18dd8aea76ad759d51765fbfe165f1b5d7b125ef96dba",
+      "bytes": 9305
+    },
+    "terminal-summaries.json": {
+      "sha256": "4b44dc74dfdc439c1b9d806ec2da509386c0df1c11450b84c63ecaa383134df5",
+      "bytes": 50527
+    }
+  }
+}

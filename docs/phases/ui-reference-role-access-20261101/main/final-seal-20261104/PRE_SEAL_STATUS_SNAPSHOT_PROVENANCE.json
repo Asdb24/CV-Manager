@@ -1,0 +1,14 @@
+{
+  "schema": "cv-plaintext-historical-snapshot/v1",
+  "file": "pre-seal-status.snapshot.txt",
+  "sha256": "02df457221d942d259d29f1f7eaec0af54986d7121f418cc13d718ad7040dc0b",
+  "bytes": 9307,
+  "original_source_path": "docs/phases/UI_REFERENCE_ROLE_ACCESS_STATUS.md",
+  "original_navigation_base": "docs/phases/",
+  "original_candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "original_candidate_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+  "transform": "NONE: exact original candidate05 bytes",
+  "presentation": "Plaintext dated snapshot only. Embedded Markdown paths retain the original source navigation base and are not current links in this relocated snapshot. Current operational pointer is docs/phases/UI_REFERENCE_ROLE_ACCESS_STATUS.md.",
+  "superseded_uncommitted_addendum_01_payload_retained": true,
+  "original_sealed_run_modified": false
+}

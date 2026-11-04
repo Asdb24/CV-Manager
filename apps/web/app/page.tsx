@@ -1,9 +1,32 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, StatusMessage } from "@cv/ui";
+import { BrandMark } from "@cv/ui/reference/BrandAssets";
+import { IconArrowUpRight } from "@tabler/icons-react";
+import { PublicViews, type PublicRoute } from "./PublicViews";
+const routes: PublicRoute[] = ["jobs", "apply", "receipt", "tracking"];
 
 export default function PublicShell() {
+  const [route, setRoute] = useState<PublicRoute>("jobs");
+  useEffect(() => {
+    const read = () => {
+      const next = window.location.hash.slice(1);
+      if (routes.includes(next as PublicRoute)) setRoute(next as PublicRoute);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => {
+      window.removeEventListener("hashchange", read);
+    };
+  }, []);
+  function navigate(next: PublicRoute) {
+    setRoute(next);
+    window.location.hash = next;
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>("main h1")?.focus();
+      window.scrollTo(0, 0);
+    });
+  }
   const [state, setState] = useState<
     "idle" | "loading" | "responded" | "error"
   >("idle");
@@ -18,7 +41,7 @@ export default function PublicShell() {
     [],
   );
   async function check() {
-    if (state === "loading") return;
+    if (state === "loading" || pending.current) return;
     const operation = new AbortController();
     pending.current = operation;
     setState("loading");
@@ -43,37 +66,66 @@ export default function PublicShell() {
       if (operation.signal.aborted || pending.current !== operation) return;
       setState("error");
       setMessage("Không kết nối được dịch vụ. Vui lòng thử lại sau.");
+    } finally {
+      if (pending.current === operation) pending.current = null;
     }
   }
   return (
-    <>
-      <header className="public-header">
-        <span className="brand">Tuyển dụng</span>
-        <span className="shell-label">Bản khung giao diện</span>
-      </header>
-      <main className="public-main">
-        <h1>Cơ hội việc làm</h1>
-        <p>Trang tuyển dụng đang được thiết lập.</p>
-        <section className="empty-content">
-          <h2>Danh sách việc làm chưa khả dụng</h2>
-          <p>
-            Các vị trí được công bố sẽ xuất hiện tại đây khi dịch vụ sẵn sàng.
-          </p>
-          <Button
-            appearance="primary"
-            disabled={state === "loading"}
+    <div className="new-workspace public-website">
+      <a className="skip-link" href="#public-content">
+        Đến nội dung chính
+      </a>
+      <div className="demo-strip">
+        <span>Website tuyển dụng</span>
+        <span>Chưa tiếp nhận hồ sơ</span>
+      </div>
+      <main id="public-content" className="careers-main">
+        <nav className="careers-nav" aria-label="Website ứng tuyển">
+          <button
+            className="careers-brand"
             onClick={() => {
-              void check();
+              navigate("jobs");
             }}
           >
-            Kiểm tra kết nối
-          </Button>
-          <StatusMessage state={state} message={message} />
-        </section>
+            <BrandMark size={38} />
+            <span>
+              Hồ sơ<span>Cơ hội nghề nghiệp</span>
+            </span>
+          </button>
+          <div className="careers-nav-links">
+            <button
+              aria-current={route === "jobs" ? "page" : undefined}
+              onClick={() => {
+                navigate("jobs");
+              }}
+            >
+              Tìm việc làm
+            </button>
+            <button
+              aria-current={route === "tracking" ? "page" : undefined}
+              onClick={() => {
+                navigate("tracking");
+              }}
+            >
+              Tra cứu hồ sơ <IconArrowUpRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </nav>
+        <PublicViews
+          route={route}
+          navigate={navigate}
+          check={() => {
+            void check();
+          }}
+          loading={state === "loading"}
+          message={message}
+          error={state === "error"}
+        />
+        <footer className="careers-footer">
+          <span>Hồ sơ / Tuyển dụng</span>
+          <p>Trang này chưa nhận thông tin liên hệ hoặc CV.</p>
+        </footer>
       </main>
-      <footer className="public-footer">
-        Trang này chưa nhận thông tin liên hệ hoặc CV.
-      </footer>
-    </>
+    </div>
   );
 }

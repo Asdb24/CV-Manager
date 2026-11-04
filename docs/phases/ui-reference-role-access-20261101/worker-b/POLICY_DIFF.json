@@ -1,0 +1,247 @@
+{
+  "schema": "worker-b-publishable-policy-observations/v1",
+  "source_id": "source-24",
+  "runtime_stdout_source_id": "source-25",
+  "order": "local API diff/persisted readback/healthy exclusion, then server same three observations",
+  "transforms": "Removed generated policy/candidate UUID fields only. Policy fields, hashes, SQL identity/provenance booleans and log line numbers unchanged. No credential, contact or CV fields were selected.",
+  "events": [
+    {
+      "stdout_line": 2,
+      "observation": {
+        "actual_response_definition": {
+          "candidate_consent_required": null,
+          "candidate_data_classes": null,
+          "candidate_duplicate_limit": 5,
+          "candidate_erasure_allowed": null,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_restore_allowed": null,
+          "candidate_search_characters": 120,
+          "candidate_source_kinds": null,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "retention_seconds": null,
+          "synthetic_only": true
+        },
+        "added_fields": {
+          "candidate_consent_required": null,
+          "candidate_data_classes": null,
+          "candidate_erasure_allowed": null,
+          "candidate_restore_allowed": null,
+          "candidate_source_kinds": null,
+          "retention_seconds": null
+        },
+        "changed_fields": {},
+        "kind": "ACTUAL_REPLACEMENT_RESOURCE_API_DEFINITION_DIFF",
+        "removed_fields": {},
+        "request_definition": {
+          "candidate_duplicate_limit": 5,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_search_characters": 120,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "synthetic_only": true
+        },
+        "status": 200,
+        "unknown_response_field_names": []
+      }
+    },
+    {
+      "stdout_line": 3,
+      "observation": {
+        "actual_persisted_definition": {
+          "candidate_duplicate_limit": 5,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_search_characters": 120,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "retention_seconds": null,
+          "synthetic_only": true
+        },
+        "expected_canonical_definition": {
+          "candidate_consent_required": null,
+          "candidate_data_classes": null,
+          "candidate_duplicate_limit": 5,
+          "candidate_erasure_allowed": null,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_restore_allowed": null,
+          "candidate_search_characters": 120,
+          "candidate_source_kinds": null,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "retention_seconds": null,
+          "synthetic_only": true
+        },
+        "expected_persisted_definition": {
+          "candidate_duplicate_limit": 5,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_search_characters": 120,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "retention_seconds": null,
+          "synthetic_only": true
+        },
+        "installation_matches_workspace": true,
+        "kind": "ACTUAL_REPLACEMENT_RESOURCE_PERSISTED_DEFINITION",
+        "owner_matches_current_admin": true,
+        "persisted_definition_sha256": "19b11ed36d40326fbf4f10e23518d3f4339939978bb247254fec4b291ff59df8",
+        "persisted_identity_sha256": "53f81d4d8ae62ba40a113d84bac51132c3ab28a108bfd17fa15b8b4bb25fc1fb",
+        "response_definition_sha256": "287d5813fcf0ad09794445b94c31dddc116fe2d13accd62a7d249795e8f49109",
+        "revoked": false,
+        "tenant_matches_current_account": true,
+        "unknown_persisted_field_names": []
+      }
+    },
+    {
+      "stdout_line": 4,
+      "observation": {
+        "kind": "HEALTHY_REPLACEMENT_RESOURCE_REVOKED_CANDIDATE_EXCLUDED",
+        "stored_pins_unchanged": true
+      }
+    },
+    {
+      "stdout_line": 5,
+      "observation": {
+        "actual_response_definition": {
+          "candidate_consent_required": null,
+          "candidate_data_classes": null,
+          "candidate_duplicate_limit": 5,
+          "candidate_erasure_allowed": null,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_restore_allowed": null,
+          "candidate_search_characters": 120,
+          "candidate_source_kinds": null,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "retention_seconds": null,
+          "synthetic_only": true
+        },
+        "added_fields": {
+          "candidate_consent_required": null,
+          "candidate_data_classes": null,
+          "candidate_erasure_allowed": null,
+          "candidate_restore_allowed": null,
+          "candidate_source_kinds": null,
+          "retention_seconds": null
+        },
+        "changed_fields": {},
+        "kind": "ACTUAL_REPLACEMENT_RESOURCE_API_DEFINITION_DIFF",
+        "removed_fields": {},
+        "request_definition": {
+          "candidate_duplicate_limit": 5,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_search_characters": 120,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "synthetic_only": true
+        },
+        "status": 200,
+        "unknown_response_field_names": []
+      }
+    },
+    {
+      "stdout_line": 6,
+      "observation": {
+        "actual_persisted_definition": {
+          "candidate_duplicate_limit": 5,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_search_characters": 120,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "retention_seconds": null,
+          "synthetic_only": true
+        },
+        "expected_canonical_definition": {
+          "candidate_consent_required": null,
+          "candidate_data_classes": null,
+          "candidate_duplicate_limit": 5,
+          "candidate_erasure_allowed": null,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_restore_allowed": null,
+          "candidate_search_characters": 120,
+          "candidate_source_kinds": null,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "retention_seconds": null,
+          "synthetic_only": true
+        },
+        "expected_persisted_definition": {
+          "candidate_duplicate_limit": 5,
+          "candidate_max_page_size": 200,
+          "candidate_policy_format": "candidate-role-v2",
+          "candidate_search_characters": 120,
+          "clock": "database-utc",
+          "contact_max_characters": 2000,
+          "description": "SYNTHETIC role migration; no real onboarding approval",
+          "max_pdf_bytes": 10485760,
+          "production_approval": false,
+          "public_submission_quota": 10,
+          "retention_seconds": null,
+          "synthetic_only": true
+        },
+        "installation_matches_workspace": true,
+        "kind": "ACTUAL_REPLACEMENT_RESOURCE_PERSISTED_DEFINITION",
+        "owner_matches_current_admin": true,
+        "persisted_definition_sha256": "19b11ed36d40326fbf4f10e23518d3f4339939978bb247254fec4b291ff59df8",
+        "persisted_identity_sha256": "3ee776c4fadc30798381ec70bde29bcd745bcf96ca2489b2bcfd8ac9465f2240",
+        "response_definition_sha256": "287d5813fcf0ad09794445b94c31dddc116fe2d13accd62a7d249795e8f49109",
+        "revoked": false,
+        "tenant_matches_current_account": true,
+        "unknown_persisted_field_names": []
+      }
+    },
+    {
+      "stdout_line": 7,
+      "observation": {
+        "kind": "HEALTHY_REPLACEMENT_RESOURCE_REVOKED_CANDIDATE_EXCLUDED",
+        "stored_pins_unchanged": true
+      }
+    }
+  ],
+  "interpretation": "Exactly six typed null defaults were added to the API projection; no supplied field changed or disappeared. Exact persisted request projection, full canonical response and identity/realm/provenance assertions passed in both real cases.",
+  "source_assertions": "Full canonical raw response equality, exact persisted command projection and every provided field asserted; owner/tenant/realm/installation checks asserted. Healthy candidate exclusion and unchanged original pins asserted in both passing tests."
+}

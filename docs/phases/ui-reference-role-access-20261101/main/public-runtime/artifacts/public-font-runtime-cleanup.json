@@ -1,0 +1,56 @@
+{
+  "browser_exit": 0,
+  "generated": {
+    "apps/web/.next/BUILD_ID": {
+      "sha256": "1c4e4a47e8e8066da7ca527d2b087efcabeef70e24d8d01f4ae16b1f82d047ca",
+      "size": 21
+    },
+    "apps/web/.next/build-manifest.json": {
+      "sha256": "82e4dc62be20cbecc7d2b30034e84d5cc776eb0863692b426755fe64cc858871",
+      "size": 510
+    },
+    "apps/web/.next/routes-manifest.json": {
+      "sha256": "982a72e68c49d617852e43338957b7f48f6cc2680437a8dbe93f16ef8f66bee8",
+      "size": 2357
+    },
+    "apps/web/.next/types/app/api/status/route.ts": {
+      "sha256": "ee3039cdc130a941308b018e3ad6048373566807f98aaa202977edb8cf1f2251",
+      "size": 9282
+    },
+    "apps/web/.next/types/app/design-preview/page.ts": {
+      "sha256": "f49d604dbbe3b9650f84c650f5a712059eac7b89e8c35b77b006a5be1b303f9f",
+      "size": 4340
+    },
+    "apps/web/.next/types/app/layout.ts": {
+      "sha256": "d860a1d2aca15f0b0c1b555894213ab6da1e47fcf0af41b5a24b21c8e1ad68c7",
+      "size": 4301
+    },
+    "apps/web/.next/types/app/page.ts": {
+      "sha256": "5801f0eb5afca8c7b8465c45f74aeaabe13d4f1ae67bc6607b7a1e059ce9e1f3",
+      "size": 4289
+    },
+    "apps/web/.next/types/cache-life.d.ts": {
+      "sha256": "7ff7da91491bf851eda28e1269f737c3502b110a9393952ccbc660a896194c76",
+      "size": 4597
+    },
+    "apps/web/.next/types/root-params.d.ts": {
+      "sha256": "f3387dd7800eec3c34273f7a8efad13e864598c7e8f788d321e407390989bb59",
+      "size": 101
+    },
+    "apps/web/.next/types/routes.d.ts": {
+      "sha256": "12f23a707448bc634363422697b357f37224283c51c1cd5984ab9bb3992db400",
+      "size": 1968
+    },
+    "apps/web/.next/types/validator.ts": {
+      "sha256": "4f4eb1e6b9856ab9d8f14e61f27cb1780ed960479b5b486c210d3e865a4ec5db",
+      "size": 5863
+    },
+    "apps/web/next-env.d.ts": {
+      "sha256": "1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b",
+      "size": 288
+    }
+  },
+  "listener_closed": true,
+  "original_authored_inputs_preserved": true,
+  "workspace": "20261103T080538069873Z-0fc722058071d881"
+}

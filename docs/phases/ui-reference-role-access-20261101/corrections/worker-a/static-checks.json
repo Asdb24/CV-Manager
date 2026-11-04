@@ -1,0 +1,74 @@
+{
+  "checks": [
+    {
+      "name": "desktop-tsc",
+      "exit_code": 0,
+      "log_original": {
+        "availability": "LOCAL_CONTEXT_ONLY",
+        "path": ".local/ui-reference-20261101/worker-a/correction-stale-duplicates-20261103/desktop-tsc.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "argv": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "-p",
+        "apps/desktop/tsconfig.json"
+      ]
+    },
+    {
+      "name": "candidate-tsc",
+      "exit_code": 0,
+      "log_original": {
+        "availability": "LOCAL_CONTEXT_ONLY",
+        "path": ".local/ui-reference-20261101/worker-a/correction-stale-duplicates-20261103/candidate-tsc.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "argv": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "--noEmit",
+        "-p",
+        ".local\\ui-reference-20261101\\worker-a\\correction-stale-duplicates-20261103\\tsconfig.candidate.json"
+      ]
+    },
+    {
+      "name": "eslint",
+      "exit_code": 0,
+      "log_original": {
+        "availability": "LOCAL_CONTEXT_ONLY",
+        "path": ".local/ui-reference-20261101/worker-a/correction-stale-duplicates-20261103/eslint.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      },
+      "argv": [
+        "node",
+        "node_modules/eslint/bin/eslint.js",
+        "apps/desktop/src/candidates/workspace.tsx",
+        "tests/ui/candidate-duplicate-refresh.fixture.tsx",
+        "tests/ui/candidate-duplicate-refresh.spec.ts"
+      ]
+    },
+    {
+      "name": "prettier",
+      "exit_code": 0,
+      "log_original": {
+        "availability": "LOCAL_CONTEXT_ONLY",
+        "path": ".local/ui-reference-20261101/worker-a/correction-stale-duplicates-20261103/prettier.log",
+        "sha256": "f20510a9da4717c51c4cffee6d0dd88d6c9a723d0a83711d01216f5b48961283",
+        "bytes": 68
+      },
+      "argv": [
+        "node",
+        "node_modules/prettier/bin/prettier.cjs",
+        "--check",
+        "apps/desktop/src/candidates/workspace.tsx",
+        "tests/ui/candidate-duplicate-refresh.fixture.tsx",
+        "tests/ui/candidate-duplicate-refresh.spec.ts"
+      ]
+    }
+  ],
+  "earlier_attempts": "Initial full UI typecheck observed3 errors in main-owned staff-accounts.spec.ts453/454; untouched by A. Initial own ESLint7 arrow-body errors fixed in assigned new test. Tool failures retained; final candidate/desktop checks pass. First6PASS before lint-only correction retained; final current6PASS. Evidence packaging initially failed Windows default text decoding before writing any file; retried explicit UTF-8."
+}

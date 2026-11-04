@@ -1,0 +1,31 @@
+{
+  "schema": "worker-a-correction-manifest/v1",
+  "excludes_self": true,
+  "privacy_check": "Allowlisted projections and bounded sensitive-pattern scan PASS; no universal certification",
+  "files": {
+    "before-fix-observation.json": {
+      "sha256": "bd644ecbba4942f25e83e810d0d6feaaa2766d64ec7f99a15f5807d3b859c5a8",
+      "bytes": 896
+    },
+    "handoff.json": {
+      "sha256": "7f6f0050e18519a15e561342df18db2f34458fcffac1773e5ac192291535d073",
+      "bytes": 1477
+    },
+    "README.md": {
+      "sha256": "9cf297c183a3026db2f6a15699ebc462726aba32beb322324f4007b0cec939b2",
+      "bytes": 2126
+    },
+    "regression-results.json": {
+      "sha256": "b3528fde8ebd6c6e8d41db8c79f1775e14744431e950e62b13184f61cfb703e3",
+      "bytes": 4237
+    },
+    "static-checks.json": {
+      "sha256": "8024706d122d3529ee2ce26785c7378b9aac0d0320d3362cf84318a18d7c1905",
+      "bytes": 2868
+    },
+    "workspace.patch": {
+      "sha256": "65994766bce13b8a71498d88eb4b896f3c46baf5c989b9cc6e5949774460f7dc",
+      "bytes": 2473
+    }
+  }
+}

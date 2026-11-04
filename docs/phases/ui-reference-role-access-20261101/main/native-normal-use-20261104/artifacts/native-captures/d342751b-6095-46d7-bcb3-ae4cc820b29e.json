@@ -1,0 +1,27 @@
+{
+  "action": "Explicit synthetic consent and synthetic data declarations plus correction reason before actual Save",
+  "at": "2026-11-04T02:12:45.013Z",
+  "image_file": "d342751b-6095-46d7-bcb3-ae4cc820b29e.jpg",
+  "image_sha256": "1084511c5cbb1e277306d809d155a6ba4bbfe9631f1c161fce2c0c5b67b79a96",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134382317546398819",
+        "pid": 24712,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 24060,
+      "pid": 24712
+    }
+  ],
+  "screenshot_id": "screenshot-1",
+  "window": {
+    "app": "process:<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+    "id": 919352,
+    "title": "Quản lý hồ sơ tuyển dụng"
+  }
+}

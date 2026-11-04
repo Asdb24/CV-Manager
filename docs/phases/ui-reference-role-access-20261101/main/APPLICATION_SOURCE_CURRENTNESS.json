@@ -1,0 +1,22 @@
+{
+  "previous_source": "a72f9581eeb28069a192dde3814a202d4533713fd040d1edbdfbe8c2fabc4c27",
+  "current_source": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+  "changes": [
+    {
+      "path": "infra/verification/write-exceptions.json",
+      "before": "4e4f26229b38d1c19dac9fb45b851386ce744032ae7355449fbeca5ad17e4db7",
+      "now": "af8d9a3d23db6d2a0b99bb93c34b985882280115de67d88a1f496bd6198246e9"
+    },
+    {
+      "path": "package.json",
+      "before": "342879731d1138c09558c5f469a848ea9c9ca31bc17ad7e53dc92232cba83c9e",
+      "now": "abade558f5281d0debb20ce6bc3d34e4ef4605d6b65ef9406ff3c84bd6d0f484"
+    },
+    {
+      "path": "scripts/tasks.mjs",
+      "before": "0790be39b2382207f68abe21573570c782e331f82948c9c0487b7c933e37b85c",
+      "now": "1940d6f1922d7440190adb31f37ba2a986ca5e2e75e49c7f732a59e1067ac0d3"
+    }
+  ],
+  "applicability": "Only separate build-command routing and exact write-guard fingerprint metadata. API/SQL/desktop/shared rendering/web code and all A/B test/dependency pins unchanged since applicable target source. Current separate builds execute updated commands. No dated run relabelled at new global source."
+}

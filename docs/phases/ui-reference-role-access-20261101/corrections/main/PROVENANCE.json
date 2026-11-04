@@ -1,0 +1,86 @@
+[
+  {
+    "path": "accounts/development-result.json",
+    "sha256": "0daff15192e96ff9e281eb20e33df986577b6806990bab861745a564d851df6f",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/development-result.json",
+    "original_sha256": "0daff15192e96ff9e281eb20e33df986577b6806990bab861745a564d851df6f",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/end.json",
+    "sha256": "7523f01ee95c96fb29b8f4dea3a7614ecdba8780d8f3ed2b71cf386318512d80",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/end.json",
+    "original_sha256": "7523f01ee95c96fb29b8f4dea3a7614ecdba8780d8f3ed2b71cf386318512d80",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/raw/playwright.json",
+    "sha256": "47295f6dbe915705b189707c7b1f22c435d223a3d4443a66d5a19844d4127524",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/artifacts/raw/playwright.json",
+    "original_sha256": "f21db1b8e74fed22b579ec3e91337a448e07523c512f9833c741b67c3428b75b",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/cleanup.json",
+    "sha256": "b6072eaba8739b4693c57af22ea74cc9a51360485a7b7f90b335aacb905c4910",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/artifacts/accounts-service-cleanup.json",
+    "original_sha256": "b6072eaba8739b4693c57af22ea74cc9a51360485a7b7f90b335aacb905c4910",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/cluster-cleanup.json",
+    "sha256": "759e7117d328d599a5f4083e6003e2a616932564e9bb07a1cdf41bca60fa038f",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/artifacts/role-owned-cleanup.json",
+    "original_sha256": "759e7117d328d599a5f4083e6003e2a616932564e9bb07a1cdf41bca60fa038f",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "static-results.json",
+    "sha256": "d77faf77ce5064dbc3520cc00296df1a10dcabe690dbfc1c85121bfd576f2f54",
+    "original_local_context": ".local/ui-reference-20261101/main/correction-account-conflict-20261103/static-results.json",
+    "original_sha256": "d77faf77ce5064dbc3520cc00296df1a10dcabe690dbfc1c85121bfd576f2f54",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/accounts-axe-conflict-second-page-1024.json",
+    "sha256": "6b60ad1282d8d43251d93a03d5f6ea37f0edfde30334d406ca6f69e90fc98b09",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/artifacts/accounts-axe-conflict-second-page-1024.json",
+    "original_sha256": "6b60ad1282d8d43251d93a03d5f6ea37f0edfde30334d406ca6f69e90fc98b09",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/accounts-axe-conflict-second-page-1280.json",
+    "sha256": "cd745d86e543cae830faa7c2638dd31b93c632ada84d121286c6046abfad72b7",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/artifacts/accounts-axe-conflict-second-page-1280.json",
+    "original_sha256": "cd745d86e543cae830faa7c2638dd31b93c632ada84d121286c6046abfad72b7",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/accounts-conflict-second-page-1024.json",
+    "sha256": "40c74ba52fadaf89bd7bd4b4ebe8c3431f9faa12e1cc1ba5280e7d5d8ad66df6",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/artifacts/accounts-conflict-second-page-1024.json",
+    "original_sha256": "40c74ba52fadaf89bd7bd4b4ebe8c3431f9faa12e1cc1ba5280e7d5d8ad66df6",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/accounts-conflict-second-page-1280.json",
+    "sha256": "5cf2ab1a5af76ee5738ccc56d32b2325bd1cedff0480309bc68f810ec4ed0d9b",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/artifacts/accounts-conflict-second-page-1280.json",
+    "original_sha256": "5cf2ab1a5af76ee5738ccc56d32b2325bd1cedff0480309bc68f810ec4ed0d9b",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/accounts-layout-conflict-second-page-1024.json",
+    "sha256": "d52a85064a3b47420b24d033c02d2451ebf7f6bc826e020266d068f4ee8c474a",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/artifacts/accounts-layout-conflict-second-page-1024.json",
+    "original_sha256": "d52a85064a3b47420b24d033c02d2451ebf7f6bc826e020266d068f4ee8c474a",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  },
+  {
+    "path": "accounts/accounts-layout-conflict-second-page-1280.json",
+    "sha256": "eb0fe779ec07fce9bca3eeee711026dd2c6086aab6ffcd1e1b2922c1dd8585b0",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261103T115849826705Z-6ecaebf025526ce1/commands/accounts-live-ui/attempt-1/artifacts/accounts-layout-conflict-second-page-1280.json",
+    "original_sha256": "eb0fe779ec07fce9bca3eeee711026dd2c6086aab6ffcd1e1b2922c1dd8585b0",
+    "transforms": "Absolute workspace/user-home prefix replacement only; otherwise original UTF8 text retained"
+  }
+]

@@ -175,10 +175,8 @@ class Rubrics:
         )
         return RubricRecord.model_validate(raw)
 
-    def get(
-        self, proof: str, purpose: UUID, company: UUID, position: UUID, identity: UUID
-    ) -> RubricRecord:
-        with self.positions.transaction(proof, purpose) as (tx, tenant):
+    def get(self, proof: str, company: UUID, position: UUID, identity: UUID) -> RubricRecord:
+        with self.positions.transaction(proof) as (tx, tenant):
             self.positions.record(tx, tenant, company, position)
             result = self.rubric_record(tx, tenant, position, identity)
         return result
@@ -192,7 +190,7 @@ class Rubrics:
         query: RubricQuery,
     ) -> SourcePage | DefinitionPage:
         limit = self.positions.limit(query.limit)
-        with self.positions.transaction(proof, query.purpose_id) as (tx, tenant):
+        with self.positions.transaction(proof) as (tx, tenant):
             self.positions.record(tx, tenant, company, position)
             # Table choices are source constants. No transport fragment reaches SQL.
             statement = (
@@ -237,18 +235,17 @@ class Rubrics:
     ) -> RubricResult:
         # Authenticate before interpreting job scope or exposing quality diagnostics.
         try:
-            with self.positions.transaction(proof, body.purpose_id) as (tx, tenant):
+            with self.positions.transaction(proof) as (tx, tenant):
                 self.positions.record(tx, tenant, company, position)
                 self.validate(body)
-                payload = body.model_dump(mode="json", exclude={"purpose_id", "expected_revision"})
+                payload = body.model_dump(mode="json", exclude={"expected_revision"})
                 row = tx.execute(
-                    "SELECT cv.rubric_write_v1(%s,%s,%s,%s,%s,%s,%s)",
+                    "SELECT cv.rubric_write_v2(%s,%s,%s,%s,%s,%s)",
                     (
                         kind,
                         company,
                         position,
                         body.expected_revision,
-                        body.purpose_id,
                         key,
                         Jsonb(payload),
                     ),

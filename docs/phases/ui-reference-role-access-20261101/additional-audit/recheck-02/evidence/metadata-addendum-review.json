@@ -1,0 +1,60 @@
+{
+  "schema": "additional-audit-approved-metadata/v1",
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "files": {
+    "candidate-closure-readback.json": {
+      "bytes": 1040,
+      "sha256": "e4291183a3f21b33591407bac44eb085261382f0d22f7004ec70e7257db068f8"
+    },
+    "candidate-tree.json": {
+      "bytes": 589,
+      "sha256": "7a4ab245344cac32da6bffc68e869ac3d87512bed0f8a7f724ad1db2e3e221b3"
+    },
+    "index-incident03-restoration.json": {
+      "bytes": 2001,
+      "sha256": "7244c1ddc0d0ccda3b3be5f42cbb55e7dae93a6085e49892013e3bc34ee8d84e"
+    },
+    "LIMITS.md": {
+      "bytes": 1535,
+      "sha256": "9790e8d387deadca580c5a4c8576cefe22f328ee6557f9a7925b91e2f7fd577c"
+    },
+    "main-checkpoint-outcome.json": {
+      "bytes": 187228,
+      "sha256": "be182a65588b3a6cc7a8d8d71c2205d10f058b511c4c13af4ab4491b15ef0cff"
+    },
+    "main-checks-verifier.json": {
+      "bytes": 1054,
+      "sha256": "651c30afac1dc7d13dc4c40e2f172eea67bb82402323b643dad71c058c6381f9"
+    },
+    "MAIN_SELF_REVIEW.md": {
+      "bytes": 3920,
+      "sha256": "151418b5502e4b32f6766e74a27ebd9913bcd8723736d593e27c17ddb399b246"
+    },
+    "PROVENANCE.json": {
+      "bytes": 2410,
+      "sha256": "6104b63bfc9da9dec300e7a9d2c70ee7b15e987faaf0024f26ce481920cd0122"
+    }
+  },
+  "folder": "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104",
+  "path_to_sha256": {
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/LIMITS.md": "9790e8d387deadca580c5a4c8576cefe22f328ee6557f9a7925b91e2f7fd577c",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/MAIN_SELF_REVIEW.md": "151418b5502e4b32f6766e74a27ebd9913bcd8723736d593e27c17ddb399b246",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/PROVENANCE.json": "6104b63bfc9da9dec300e7a9d2c70ee7b15e987faaf0024f26ce481920cd0122",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/candidate-closure-readback.json": "e4291183a3f21b33591407bac44eb085261382f0d22f7004ec70e7257db068f8",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/candidate-tree.json": "7a4ab245344cac32da6bffc68e869ac3d87512bed0f8a7f724ad1db2e3e221b3",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/index-incident03-restoration.json": "7244c1ddc0d0ccda3b3be5f42cbb55e7dae93a6085e49892013e3bc34ee8d84e",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/main-checkpoint-outcome.json": "be182a65588b3a6cc7a8d8d71c2205d10f058b511c4c13af4ab4491b15ef0cff",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/main-checks-verifier.json": "651c30afac1dc7d13dc4c40e2f172eea67bb82402323b643dad71c058c6381f9"
+  },
+  "canonical_manifest_sha256": "943826997206eaa107a164d893da3efd7eb694bc002f2bf87bb1806aa8b2091b",
+  "canonical_algorithm": "sha256(UTF-8 json.dumps(path_to_sha256, ensure_ascii=False, sort_keys=True, indent=2) + newline)",
+  "metadata_count": 8,
+  "provenance_rows_verified": 6,
+  "current_main_checkpoint_manifest_files_verified": 42,
+  "main_checks_verified": true,
+  "actual_main_unit_count": 398,
+  "incident03_matches_saved02_raw_bytes": true,
+  "review_decision": "APPROVED_EXACT_EIGHT_METADATA_FILES_ONLY",
+  "future_bytes_approved": false,
+  "scope": "Review supplements and dated main-checkpoint proof; no final seal/phase/delivery claim. Additional final audit outputs are separately dated."
+}

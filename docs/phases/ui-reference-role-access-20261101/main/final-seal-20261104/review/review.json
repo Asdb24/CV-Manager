@@ -1,0 +1,358 @@
+{
+  "schema": "ui-role-curie-review/v1",
+  "reviewer_ids": [
+    "01a1728b-2604-7f12-bd08-3c642127146c"
+  ],
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "reviewer_name": "SAME Curie",
+  "recorded_at": "2026-11-04T02:31:08.750410+00:00",
+  "read_only": true,
+  "read_only_product": true,
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "original_review_source": "f52943f5623a3c7679a1c500d92a66b9b1202dc1fb3275eed26cb5fac47ec728",
+  "outcome": "CLOSED",
+  "review_status": "PASS NO BUG",
+  "review_complete": true,
+  "confirmed_critical_or_high_open": [],
+  "confirmed_open_findings": [],
+  "candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "candidate_approved": true,
+  "candidate_review": {
+    "candidate": "CANDIDATE_REVIEW_05",
+    "manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+    "computed_git_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+    "scoped_files_rehashed": 779,
+    "non_scoped_parent_blobs_unchanged": 2379,
+    "decision": "APPROVED_EXACT_CONTENT; original03/04 remain unapproved; subsequent metadata or seal files require separate exact hash addendum review before commit.",
+    "prerequisite_closure": "Same reviewed parent920f2e1 plus explicit607 original UI/role paths and172 correction/evidence paths. No unrelated dirty prefix snapshot, original DB/model/runtime/private login payload. Explicit Tauri config and all new native assets now included.",
+    "projection_assessment": "AGENTS adds only role amendment and current skill/audit clarification; README adds current UI handoff and dates the retained historical guidance. Existing prose semantically matches parent; CRLF normalization in these current projections is visible in actual diff and is not called byte-preservation of the old whole file. Historical parent blobs remain unchanged.",
+    "link_assessment": {
+      "checked": 98,
+      "new_packet_links_missing": 0,
+      "inherited_missing": [
+        {
+          "source": "AGENTS.md",
+          "target": "docs/verification/supplemental-clean-checkout-a/STATUS.md",
+          "exists": false
+        }
+      ],
+      "classification": "The single supplemental-clean-checkout-a STATUS link already exists identically in parent AGENTS and its target is absent from that published parent. It is historical local-context evidence, not a newly introduced packet link or an asserted delivery dependency. No97-of98 blanket link PASS is claimed."
+    },
+    "privacy_assessment": {
+      "sensitive_pattern_hits": [
+        {
+          "path": "tests/company-state.mjs",
+          "kind": "bearer_literal"
+        },
+        {
+          "path": "tests/python/test_position_validation.py",
+          "kind": "bearer_literal"
+        },
+        {
+          "path": "tests/python/test_readiness_authority.py",
+          "kind": "bearer_literal"
+        }
+      ],
+      "classification": "All3matching paths are static synthetic transport tests: company proof-not-real, position validation-not-authenticated, and newly added untrusted-readiness bearer. None is a generated/live credential. Earlier2-path scan remains a dated narrower result.",
+      "limits": "Bounded pattern/manual review, not universal credential/privacy certification."
+    },
+    "git_writes_by_reviewer": false
+  },
+  "findings_and_responses": [
+    {
+      "id": "UIROLE-CURIE-R1",
+      "severity": "P3",
+      "state": "CLOSED",
+      "path": "packages/foundation/src/cv_foundation/database.py",
+      "line": 230,
+      "trigger": "Actual in-process GET /ready advertised current_purpose after role cutover",
+      "expected": "Current authenticated account-role dependency, retaining truthful unavailable/503",
+      "original_actual": "current_purpose dependency remained; original response retained in readiness-probe-01.json",
+      "response": "SAME B changed only label/comment to current_account_role and added authority-negative cases.",
+      "closure": "Curie independently executed13 actual ASGI tests,0failed/skip; readiness stays503 and all12 proof/forged-role combinations remain401. Source and protected file pins rechecked.",
+      "evidence": [
+        "readiness-probe-01.json",
+        "readiness-recheck-02.xml",
+        "correction-packet-readback-02.json"
+      ]
+    },
+    {
+      "id": "UIROLE-CURIE-R2",
+      "severity": "P2",
+      "state": "CLOSED",
+      "title": "Actual native window still uses retired paper logo",
+      "path": "apps/desktop/src-tauri/icons/icon.ico",
+      "line": null,
+      "sha256": "aec32c50950a87d078a079eaae53e4bd88b5b9a29f9ff4e8861cd240908d855a",
+      "related_path": "apps/desktop/src-tauri/tauri.conf.json",
+      "related_line": 27,
+      "trigger": "Open actual Tauri employee window; inspect its Windows titlebar icon",
+      "expected": "Only the approved 06 Van mo brand, including the native app icon, as locked by the supplied 31 October prompt",
+      "actual": "Paper-document icon remains visible at top left of actual 1280 and1024 Tauri captures. Current ICO hash remains identical to the decoded paper icon. Existing candidate03 excludes every native-icon replacement.",
+      "impact": "Confirmed visible product branding mismatch. Shared header/favicons use the correct brand; this does not invalidate their separate evidence or establish an authorization defect.",
+      "evidence": [
+        ".local/ui-reference-20261101/additional-audit/native-icon-decoded.png",
+        ".local/ui-reference-20261101/additional-audit/additional-check-results.json",
+        "docs/phases/ui-reference-role-access-20261101/main/native-1280x800/artifacts/native-captures/85f695c2-5b44-40ea-a6f3-ba422825504e.jpg",
+        "docs/phases/ui-reference-role-access-20261101/main/native-1024x768/artifacts/native-captures/f5b8c02a-9dcb-4e5b-8cc1-dfd9ee36b660.jpg",
+        ".local/ui-reference-20261101/review-curie/correction-preservation-before-01.json"
+      ],
+      "independent_assessment": "Reviewer visually opened decoded ICO and both actual native screenshots and recomputed current ICO hash. No new native launch or icon generation was performed by reviewer.",
+      "correction_boundary": "Main should bind the approved supplied app-icon geometry into current Windows shell assets/configuration, then verify a fresh actual native window. Installer/mobile/release qualification is outside this request. Do not edit historical captures or claim old native screenshots show the repaired icon.",
+      "repair_source": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+      "response": "Explicit bundle.icon uses NEW selected Vanh mo assets; bundle.active remains false. Original paper ICO preserved.",
+      "closure": "Same reviewer verified supplied SVG exact, new ICO/PNG hashes, all32 copy provenance/original pins, independent4-path delta, current build lifecycle,8actual native screenshots including titlebar, employee revision1->2/API/SQL actor and complete owned cleanup.",
+      "closure_evidence": ".local/ui-reference-20261101/review-curie/R2_NATIVE_CLOSURE_SOURCE650_01.json"
+    },
+    {
+      "id": "AUDITOR-DUPLICATE_WITHDRAWAL_REFRESH",
+      "severity": "P1",
+      "state": "CLOSED_WITHIN_COMPONENT_SCOPE",
+      "origin": "Additional auditor Raman reproduction; independently source-reviewed and correction-retested by SAME Curie",
+      "path": "apps/desktop/src/candidates/workspace.tsx",
+      "line": 250,
+      "trigger": "Another suggested person is withdrawn while selected person stays active; focus refresh",
+      "expected": "Previously visible private suggestion removed and replaced by current authorized empty result; draft retained where authorized",
+      "original_actual": "Old duplicate name remained after fresh list redacted the other person",
+      "response": "SAME A clears previous suggestion projection immediately and refreshes duplicates under the same selection/session lane; authority failures clear private views.",
+      "closure": "Curie original auditor fixture with corrected component renders empty suggestion message and zero withdrawn-name nodes; source review plus A six actual component cases cover failure, withdrawal, late selection/session and authority denial.",
+      "evidence": [
+        "correction-components-01.json",
+        "correction-packet-readback-02.json"
+      ],
+      "limits": "Synthetic transport/actual React+Chromium; no fresh SQL or native execution by Curie; SAME Raman owns its additional-audit response."
+    },
+    {
+      "id": "AUDITOR-SECOND_PAGE_STAFF_CONFLICT",
+      "severity": "P2",
+      "state": "CLOSED_WITHIN_COMPONENT_SCOPE",
+      "origin": "Additional auditor Raman reproduction; independently source-reviewed and correction-retested by SAME Curie",
+      "path": "apps/desktop/src/accounts/workspace.tsx",
+      "line": 717,
+      "trigger": "Edit second-page employee;409; refresh first page removes target while modal blocks background pagination",
+      "expected": "Find current target from inside modal, retain draft, explicitly adopt current revision and use a fresh operation key",
+      "original_actual": "No in-modal pagination, latest target absent, save permanently disabled until closing and losing the draft",
+      "response": "Main added modal pagination/loading/error/not-found states and explicit revision adoption.",
+      "closure": "Curie original component fixture independently paginates within modal, retains admin draft and records writes at revisions1then2; separate actual command-envelope check verifies distinct keys after definite conflict. Main6-case raw lifecycle and controlled1->2/key receipts verified.",
+      "evidence": [
+        "correction-components-01.json",
+        "account-conflict-keys-01.json",
+        "correction-packet-readback-02.json"
+      ],
+      "limits": "Two controlled conflict cases are actual rendered UI with intercepted directory/write responses; four main provisioning/login cases use real owned API/DB. Neither controlled case is called SQL proof."
+    }
+  ],
+  "tested_na_unverified_matrix": [
+    {
+      "area": "Full supplied14views/64states",
+      "status": "TESTED_BOUNDED",
+      "evidence": "Read complete31October attachment, requirement/state maps and role amendment. Rehashed192actual/expected/diff files, independently losslessly decoded/recounted all64 PNG pairs; visual14-view overview plus full originals/native samples inspected.60exact/4different retained.",
+      "limits": "Scaled visual overview aid does not replace original-pixel comparison; no claim every interaction was independently repeated."
+    },
+    {
+      "area": "Brand/assets/theme/typography/motion",
+      "status": "TESTED_BOUNDED",
+      "evidence": "Reference source/asset pins, original cascade, logo headers,9SVG mapping, fonts,150ms/reduced-motion observations reviewed. Native paper icon independently confirmed as R2. R2 repaired and independently closed on source6507 using exact supplied assets and actual native screenshots.",
+      "limits": "Four baseline anomalies unwaived; one-pixel raster variability cause unproven."
+    },
+    {
+      "area": "Staff role/realm/agency authority",
+      "status": "TESTED_BOUNDED",
+      "evidence": "Current routes/DTOs/StaffAccess, authentication-before-context, final transaction wrappers,0039/0040 SQL cutover/ACL/refusal contracts and A/B actual raw receipts inspected. Independent ASGI negative execution verifies readiness grants no authority.",
+      "limits": "No independent fresh SQL fixture used by Curie in this UI goal."
+    },
+    {
+      "area": "Migration/history/privacy preservation",
+      "status": "TESTED_BOUNDED",
+      "evidence": "A280/B80 exact selected raw IDs and setup/call/teardown passes rechecked; component applicability retained with dated sources.0040/protected10 pins and before/after113frozen migrations unchanged.657 external records exact.",
+      "limits": "280=279retained+1targeted;80=78retained+2targeted.114directory files in preservation include __init__.py;113frozen applied migration files. Original5451 untouched."
+    },
+    {
+      "area": "Null/type/Unicode/source/consent/policy/replay/final-commit races",
+      "status": "TESTED_BOUNDED",
+      "evidence": "Current main candidate67, A280/B80 selected cases and source contracts reviewed; raw IDs retain actual failures and targeted corrections; current398unique setup/call/teardown allpass verified.",
+      "limits": "No repeated398/280/80 command by reviewer. Main398 creator interruption after successful unit command is not a final seal."
+    },
+    {
+      "area": "Pending duplicate-submit/uncertain outcome/session changes",
+      "status": "TESTED",
+      "evidence": "Seven independent actual AccountCommands/MemorySessionState cases with synthetic transport; exact retry body/key, duplicate refusal, definite response secret clearing, role/session purge,403 clearing and late reply discard."
+    },
+    {
+      "area": "Correction duplicate privacy/account conflict",
+      "status": "TESTED",
+      "evidence": "Two independent actual rendered React+Chromium correction roundtrips plus explicit command key/revision probe; A6 and main6 raw/lifecycle/control receipts reviewed."
+    },
+    {
+      "area": "Public production responsive",
+      "status": "TESTED_BOUNDED",
+      "evidence": "Dated16 production cases at1440/1024/390/320 plus separate actual4 at360x800 reviewed. Additive4raw/end/cleanup/provenance and allcase outcomes/pins rechecked; no overflow/JS errors, Vietnamese fonts loaded.",
+      "limits": "Unavailable-state UI only.16+4 are separately dated observations.5jobs contrast incomplete across widths; no universal conformance."
+    },
+    {
+      "area": "Native Windows workflows",
+      "status": "TESTED_BOUNDED",
+      "evidence": "Dated actual1280x800 and1024x768/DPI192/200% employee candidate edit/Escape/focus/revision2 API+SQL records and original images inspected. New actual maximized normal-use run completed employee login/search/Escape/focus/save and revision2/API/SQL readback,8screenshots; source6507 and owned cleanup verified.",
+      "limits": "Curie did not launch a fresh live native session. Earlier timed-out maximized run remains FAIL; earlier fixed-size runs remain dated component evidence. No all-admin-flow, installer/release or universal accessibility claim."
+    },
+    {
+      "area": "Keyboard/accessibility/contrast/reflow",
+      "status": "TESTED_BOUNDED",
+      "evidence": "Fixture8flows/56width-view scans,21motion/spacing/forced-colors observations, representative7contrastpairs, accounts axes and native focus evidence reviewed.",
+      "limits": "Jobs axe color-contrast incomplete; whole-product WCAG/AA/AAA and full screen-reader coverage UNVERIFIED."
+    },
+    {
+      "area": "Exact current candidate/dependency closure",
+      "status": "REVIEWED_EXACT_CONTENT",
+      "evidence": "779scoped size/SHA256 pins,2379non-scoped parent blobs and pure computed treeb2d051 verified; narrow projections and synthetic Bearer literals manually classified; explicit native config/assets included.",
+      "limits": "Only candidate05. Final metadata/seal/delivery addenda require exact separate approval; inherited historical AGENTS link remains disclosed."
+    },
+    {
+      "area": "Current builds/checkpoint/main self-review/final seal",
+      "status": "CHECKPOINT_AND_SELF_REVIEW_VERIFIED_SEAL_PENDING",
+      "evidence": "MAIN_SELF_REVIEW_02 read fully. Current6507 checkpoint398exact IDs/1194phase reports,4command ends/source pins and42manifest files independently verified. Current native build plus workflow completed; separate main-checks verifier true.",
+      "limits": "Current checkpoint creator absent; not reopened/sealed. Final exclusive owner run and pre/post receipts still required."
+    },
+    {
+      "area": "Private Git delivery/activation",
+      "status": "UNVERIFIED",
+      "evidence": "No approval or push for this goal; original shared HEAD/index held.",
+      "limits": "Needs exact reviewed tree/addendum/actual commit SHA and private push/readback. No staging/commit/push authorized to reviewer."
+    },
+    {
+      "area": "AI/scoring/release/Actions/deployment",
+      "status": "NA_LATER_OWNER",
+      "reason": "Not authorized by UI/role goal. Scores remain unavailable/null; no model acquisition/inference/release/dispatch or successor claim."
+    },
+    {
+      "area": "Original DB and other fixtures",
+      "status": "NA_FOR_REVIEWER_MUTATION",
+      "reason": "Reviewer used no database/listener; no original5451 or other owner fixture mutation, no orphan deletion."
+    }
+  ],
+  "remaining_acceptance_conditions": [
+    "SAME additional Raman auditor completes its own exact candidate/native-icon recheck; this record does not impersonate or close that separate actor.",
+    "One-shot final owner run must execute current checks and close while its actual creator is alive; validate separate real pre/post-seal verifier receipts. Prior checkpoint creators remain checkpoint-only.",
+    "Only exact hash-approved metadata addenda may be added before creating a scoped commit. Unknown final-seal/publication/receipt bytes are not preapproved.",
+    "Actual scoped PRIVATE repository identity/origin/ancestry/branch/remote SHA delivery and final operational pointer activation remain main-owned separate mandatory axes. No phase/final delivery gate established here."
+  ],
+  "evidence": [
+    {
+      "path": ".local/ui-reference-20261101/review-curie/preservation-before.json",
+      "sha256": "bdef1aca3240c1cefd5d7bd343ba69575e1a46b31f3fc58e1f54a719bf38a7dd"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/packet-readback-02.json",
+      "sha256": "ee7907b8e3036a8107093ce0f72d408faf053902e3a84b05b91c38c8a9239066"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/pixels-readback-02.json",
+      "sha256": "2cb9ee09a76349ae912e3cf309fbc4a253d09076b25e2d4438b266de7a3bb459"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/account-negatives-01.json",
+      "sha256": "5b72e82ea8370e9f896db62b549f945035190e6e5f2bf2d14230455c79722c9a"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/readiness-probe-01.json",
+      "sha256": "d0d4c97588b75fe22005b06a6601606ccdc5b871dcfebc81f76d549feea2b7d5"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/FINDINGS_01.json",
+      "sha256": "f6915fbfaa766cfdce0cb799a2fbccb406b39d16812c52c17f52a18383d3a77a"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/FINDINGS_02_NATIVE_ICON.json",
+      "sha256": "a1590ca7114787b34abacaa08cba8303080b74c4d762386551c44ecb901d0d5c"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/preservation-and-mobile360-after-01.json",
+      "sha256": "8f123ed69e77af83da9007d63ec22b60c9c62c65a3fd2f0bd9556dd1883e57c5"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/correction-preservation-before-01.json",
+      "sha256": "30f2fb74e4fa92d186a9bc4f05f2b3b9b080c259800dfa8e5eb0a8ef728ef6ff"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/correction-preservation-after-01.json",
+      "sha256": "76fa2f70cd88f08e5e4b5ddaad938303c4f3616103845dfae0605842fdcd337b"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/correction-components-01.json",
+      "sha256": "1a20276303ce3782187cce213ea30de9769921dbb26c1361251cc11f69a626d6"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/readiness-recheck-02.xml",
+      "sha256": "69bbd988cc38490d1483ded597de05fe1b56d68defb76c1e051cbfac9039faff"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/account-conflict-keys-01.json",
+      "sha256": "43141c94354aad0af4fbd915cdd097e3da75cd5a794b26fd57afb974d5bc7f57"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/correction-packet-readback-02.json",
+      "sha256": "fb3a9d99df934ac1545f7ac0b0118c55b35892c0b428af7fc93878273d5bf9b3"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/visual-sheet-01.json",
+      "sha256": "4954134f918f3619668125576e3bf783b8493ddcec9bbba86f9a1ebb9398fb24"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/R2_NATIVE_CLOSURE_SOURCE650_01.json",
+      "sha256": "579ea150656b11d5b81ba566e02b5cfb732ef6bf6ac5548a34480e0c2039c31b"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/candidate05-readback-01.json",
+      "sha256": "428a3c6f334e74f4c1d8096aa1d70521aeec00e317ae52912de9fc9a1664ccc2"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/final-checkpoint-readback-01.json",
+      "sha256": "e65ed47a013fc576106b598459d176b72ada306ee67a9c41b2f562b530ef43df"
+    },
+    {
+      "path": ".local/ui-reference-20261101/review-curie/native-r2-attempt01-index-mismatch.json",
+      "sha256": "ea8461c63e1bd71649004074028f36cfeedcbe3bb38fe300e5d734ed59abafcd"
+    }
+  ],
+  "failed_reviewer_harness_attempts_retained": [
+    "packet-attempt01-failure.json",
+    "pixels-attempt01-failure.json",
+    "correction-packet-attempt01-failure.json"
+  ],
+  "ownership_and_cleanup": {
+    "product_source_mutations": false,
+    "git_index_ref_mutations": false,
+    "database_or_listeners_started": false,
+    "owned_headless_browsers": "All started by synchronous component/visual-aid programs and closed in finally; browser_connected_after=false.",
+    "current_services": "No reviewer services or background execution remain.",
+    "preservation": "Source6507, HEAD/raw index/staged/657baseline exact after disclosed incident03 restoration; no claim of uninterrupted raw-index preservation across main incident. Reviewer made no product/Git/DB mutations."
+  },
+  "phase_gate_or_final_delivery_claim": false,
+  "supersedes_current_conclusion_only": ".local/ui-reference-20261101/review-curie/review.json; old source-bound findings and observations remain immutable",
+  "review_complete_scope": "SAME tester-reviewer product/source/declared evidence and exact candidate05 content review only; excludes subsequent final seal, unknown metadata and actual Git delivery gates.",
+  "expected_git_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+  "parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+  "private_push_approved": false,
+  "may_proceed_to_one_shot_final_evidence_execution": true,
+  "index_incident03": {
+    "restoration_sha256": "7244c1ddc0d0ccda3b3be5f42cbb55e7dae93a6085e49892013e3bc34ee8d84e",
+    "observed_index": "523695837fff63265642aab4f2f7d6f9956b9293d1decfe17e9f842ba1907119",
+    "original_restored": true,
+    "staged_entries_flags1634_equal": true,
+    "cause": "UNASSIGNED",
+    "baseline_refreshed": false,
+    "before_boolean_correction_disclosed": true,
+    "reviewer_initial_readback_failure_preserved": "native-r2-attempt01-index-mismatch.json",
+    "continuous_raw_index_preservation_claim": false,
+    "restored_external_baseline": {
+      "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+      "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+      "files": 657,
+      "unchanged": true,
+      "original07_bytes_restored": false
+    },
+    "delivery_disclosure_required": "Exact incident03 report belongs in the separately reviewed metadata addendum; original before-restoration copied boolean stays retained with explicit correction."
+  }
+}

@@ -1,0 +1,105 @@
+/* Additional live controls; reference master/detail and tabs keep supplied CSS. */
+.live-workspace .live-position-details .positions-toolbar {
+  flex-wrap: wrap;
+}
+.live-workspace .live-position-details .position-search {
+  min-width: min(100%, 16rem);
+}
+.live-workspace .live-position-details .position-search input {
+  min-width: 0;
+}
+.live-workspace .live-position-filters,
+.live-workspace .live-position-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.live-workspace .live-position-filters {
+  margin-block: 0 24px;
+}
+.live-workspace .live-position-filters label {
+  font-size: 0.875rem;
+}
+.live-workspace .live-position-filters [data-slot="checkbox"] {
+  box-sizing: border-box;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  background: var(--card);
+  color: var(--foreground);
+}
+.live-workspace
+  .live-position-filters
+  [data-slot="checkbox"][data-state="checked"] {
+  border-color: var(--action-background);
+  background: var(--action-background);
+  color: var(--primary-foreground);
+}
+.live-workspace .live-position-filters [data-slot="checkbox"]:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}
+.live-workspace .live-position-pagination {
+  margin-block-start: 20px;
+}
+.live-workspace .live-position-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.live-workspace .live-position-provenance {
+  display: grid;
+  gap: 12px;
+  margin-block: 24px 0;
+  font-size: 0.875rem;
+}
+.live-workspace .live-position-provenance > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+}
+.live-workspace .live-position-provenance dt {
+  color: var(--readable-muted);
+}
+.live-workspace .live-position-provenance dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.live-workspace .live-position-authoring {
+  margin-block-start: 32px;
+  min-width: 0;
+}
+.live-workspace .live-position-authoring > summary {
+  padding-block: 16px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--action-background);
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .live-workspace .live-position-provenance > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+@media (forced-colors: active) {
+  .live-workspace .live-position-filters [data-slot="checkbox"] {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .live-workspace
+    .live-position-filters
+    [data-slot="checkbox"][data-state="checked"] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .live-workspace .live-position-filters [data-slot="checkbox"]:focus-visible {
+    outline-color: Highlight;
+  }
+}

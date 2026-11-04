@@ -1,0 +1,45 @@
+{
+  "schema": "worker-b-readiness-correction-freeze/v1",
+  "at": "2026-11-03T11:58:02.828516+00:00",
+  "status": "SOURCE_HELD_FOR_SAME_REVIEWER_RECHECK",
+  "source_files": {
+    "packages/foundation/src/cv_foundation/database.py": {
+      "before_sha256": "ab2eddd956ba8db02a9fc6227b54dbba0a4f4e0465ccaabce4dd20abcbdb1946",
+      "after_sha256": "711bed53529c76a461788083498ae62df92ca5de1eb5a1110bbd57cb9e846e3b"
+    },
+    "tests/python/test_readiness_authority.py": {
+      "new_file": true,
+      "sha256": "fd463b92774d4a2130351269f40d5da0e9bf566cb2c683521623ae90ba6f8331"
+    }
+  },
+  "bounded_product_change": "Only two string/comment replacements; exact before-text transformation verified. No SQL, applied migration, account/candidate API or business availability change.",
+  "protected10files_unchanged": {
+    "apps/api/migrations/versions/0040_staff_role_business.py": "3b9c897dc76f5200dcd4a8187e668d15ef9ef4a972f36dc607851f64e37b9d2c",
+    "apps/api/migrations/versions/0040_staff_role_business.sql": "c5804b430ee13ba92ce929bbcce2fc54244a4ae82d22875ec52ee2df0a9d3daf",
+    "apps/api/migrations/versions/0040_staff_role_business_down.sql": "ed294fdb4ffabd7b508616d7328c7f9c4cdb30de2e2099c897c32008831be0b6",
+    "tests/auth/role_business_fixture.py": "2af881d8722c0f105bb1949afb08ec0606896eb0a05d4d5312bd567b5da82c21",
+    "tests/auth/test_staff_role_business.py": "d5071a4d607de8f6fa8f32bc9e53fb15d61b1c68ff838cd30e148fa754e76c9f",
+    "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business.py": "3b9c897dc76f5200dcd4a8187e668d15ef9ef4a972f36dc607851f64e37b9d2c",
+    "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business.sql": "b147bc4342c1a619079fa8edd50977a7ae37e28c769b73a45095f0d08ef3e10f",
+    "tests/auth/fixtures/role_access/failed0040_attempt01/0040_staff_role_business_down.sql": "ed294fdb4ffabd7b508616d7328c7f9c4cdb30de2e2099c897c32008831be0b6",
+    "tests/auth/fixtures/role_access/failed0040_attempt01/BUSINESS0040_SMOKE_FREEZE_01.json": "712c2731407dd4f97c780325e49b298be69050b11c1612d3eb6b99a1533774d4",
+    "tests/auth/fixtures/role_access/failed0040_attempt01/SHA256SUMS.json": "73d165e269b30fae6d7eb5e7f2a8069e99f1ab36a694d4ae119dce77614c7896"
+  },
+  "old80bundle": {
+    "all17manifest_entries_match": true,
+    "manifest_sha256": "4eefdd5988817ff48e264f0721dda070ab78b1eb762030c60dd777f0bbf127c9",
+    "no_old_file_overwritten": true
+  },
+  "raw_index_readback_unchanged": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "no_Git_mutation": true,
+  "reviewer_evidence_unchanged": true,
+  "source_outside_owned_paths_edited": false,
+  "services_DB_ports_started": false,
+  "full_repo_preservation_or_final_gate_claim": false,
+  "targeted_behavior": [
+    "GET /ready remains503 ready=false, company unavailable, database unavailable, exact current_account_role metadata, no purpose label/cookie",
+    "Four protected endpoints remain401 AUTH_DENIED after readiness with missing proof, untrusted synthetic bearer, or X-Role admin claim",
+    "Denied responses contain only safe code/message, no-store, no session cookie; following readiness remains identical"
+  ],
+  "limitations": "No actual database or live authorized staff-operation assertion; current authenticated authority still checked by existing runtime functions. Main owns integrated checks/global guard/candidate acceptance and SAME reviewers own recheck."
+}

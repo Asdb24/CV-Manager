@@ -13,7 +13,7 @@ def test_policy_expiring_before_commit_rolls_back(workspace: AuthWorkspace) -> N
     session = workspace.login()
     auth = Authentication(configured_database(workspace.settings), workspace.settings)
     body = {
-        "kind": "purpose",
+        "kind": "source",
         "version": "synthetic-expiring-v1",
         "expires_at": (datetime.now(UTC) + timedelta(seconds=0.5)).isoformat(),
         "definition": {
@@ -21,12 +21,14 @@ def test_policy_expiring_before_commit_rolls_back(workspace: AuthWorkspace) -> N
             "production_approval": False,
             "clock": "database-utc",
             "description": "SYNTHETIC expiry test",
+            "candidate_policy_format": "candidate-role-v2",
+            "candidate_source_kinds": ["staff_entry"],
         },
     }
     with pytest.raises(PersistenceError, match="ACCESS_DENIED"):
         with auth.staff(session["token"]) as tx:
             tx.execute(
-                "SELECT cv.auth_policy_write(%s,%s,%s,%s)",
+                "SELECT cv.auth_policy_write_v2(%s,%s,%s,%s)",
                 ("policy-activate", uuid4(), "e" * 64, Jsonb(body)),
             )
             tx.validate_constraints()

@@ -1,0 +1,27 @@
+{
+  "action": "Correction form opens with visible keyboard focus on full name",
+  "at": "2026-11-04T02:11:41.843Z",
+  "image_file": "3b2dbd6e-f2e0-4d08-9133-392965270b29.jpg",
+  "image_sha256": "f019d658a7fc4809875fd2fd75b630dea8196ddb926af4fd50112c270f5d7c19",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134382317546398819",
+        "pid": 24712,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 24060,
+      "pid": 24712
+    }
+  ],
+  "screenshot_id": "screenshot-1",
+  "window": {
+    "app": "process:<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+    "id": 919352,
+    "title": "Quản lý hồ sơ tuyển dụng"
+  }
+}

@@ -1,0 +1,7 @@
+{"kind":"withdrawn-duplicate","width":1280,"status":"passed"}
+{"kind":"duplicate-transport-failure","width":1280,"status":"passed"}
+{"kind":"second-page-conflict","width":1280,"status":"passed"}
+{"kind":"withdrawn-duplicate","width":1024,"status":"passed"}
+{"kind":"duplicate-transport-failure","width":1024,"status":"passed"}
+{"kind":"second-page-conflict","width":1024,"status":"passed"}
+{"passed":6,"browser_closed":true}

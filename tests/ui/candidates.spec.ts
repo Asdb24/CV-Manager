@@ -30,7 +30,6 @@ type Fixture = {
   login: string;
   password: string;
   token: string;
-  purpose: string;
   create: CandidateCreate;
   operator_directory: string;
 };
@@ -98,7 +97,6 @@ async function read(id: string) {
     headers: authorization,
     params: {
       path: { candidate_id: id },
-      query: { purpose_id: fixture.purpose },
     },
   });
   expect(result.response.status).toBe(200);
@@ -115,7 +113,6 @@ async function operator(action: string, candidateId: string) {
       id,
       action,
       candidate_id: candidateId,
-      purpose_id: fixture.purpose,
     }),
     { flag: "wx", flush: true },
   );
@@ -160,20 +157,6 @@ async function login(page: Page, id?: string, useOperatorRecruiter = false) {
       200,
     );
     if (!created.data) throw new Error("ACTUAL_TEST_RECRUITER_REQUIRED");
-    const granted = await client.POST("/staff/v1/purpose-grants", {
-      headers: authorization,
-      params: { header: { "Idempotency-Key": randomUUID() } },
-      body: {
-        user_id: created.data.user_id,
-        purpose_id: fixture.purpose,
-        expected_revision: 0,
-        active: true,
-      },
-    });
-    expect(
-      granted.response.status,
-      "actual isolated recruiter purpose grant",
-    ).toBe(200);
   }
   await page.goto(
     `${fixture.ui_origin}/#candidates${id ? `/${encodeURIComponent(id)}` : ""}`,
@@ -189,7 +172,7 @@ async function login(page: Page, id?: string, useOperatorRecruiter = false) {
   const response = await authenticated;
   expect(
     response.status(),
-    "actual recruiter login HTTP status before purpose selection",
+    "actual recruiter login HTTP status before verified role access",
   ).toBe(200);
   const body: unknown = await response.json();
   if (
@@ -201,9 +184,9 @@ async function login(page: Page, id?: string, useOperatorRecruiter = false) {
   )
     throw new Error("ACTUAL_RECRUITER_LOGIN_TOKEN_REQUIRED");
   browserSessions.set(page, body.token);
-  await page
-    .getByLabel("Mục đích được cấp", { exact: true })
-    .selectOption(fixture.purpose);
+  await expect(
+    page.getByLabel("Mục đích được cấp", { exact: true }),
+  ).toHaveCount(0);
   if (id)
     await page.evaluate((candidateId) => {
       location.hash = `candidates/${candidateId}`;
@@ -224,7 +207,7 @@ async function edit(page: Page, email: string) {
     .fill("SYNTHETIC staff source correction");
   await page
     .getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho mục đích và phiên bản chính sách đã chọn.",
+      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
       exact: true,
     })
     .check();
@@ -265,7 +248,6 @@ async function assertCandidateDialogLayout(page: Page) {
       headers: { Authorization: `Bearer ${token}` },
       params: {
         query: {
-          purpose_id: fixture.purpose,
           ...(cursor ? { after: cursor } : {}),
         },
       },
@@ -524,7 +506,7 @@ test("real create form keeps source and consent explicit, then supports search a
     .click();
   await expect(
     page.getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho mục đích và phiên bản chính sách đã chọn.",
+      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
       exact: true,
     }),
   ).not.toBeChecked();
@@ -558,7 +540,7 @@ test("real create form keeps source and consent explicit, then supports search a
     .fill(fixture.create.consent_expires_at);
   await page
     .getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho mục đích và phiên bản chính sách đã chọn.",
+      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
       exact: true,
     })
     .check();
@@ -891,7 +873,7 @@ test("actual stale revision refuses the old editor without replacing its correct
   await expect(page.getByRole("article")).toContainText(accepted);
 });
 
-test("purpose revoked while a real edit is held refuses final write and clears private view", async ({
+test("account disabled while a real edit is held refuses final write and clears private view", async ({
   page,
 }) => {
   const person = await create(`SYNTHETIC revoked edit ${randomUUID()}`);
@@ -925,7 +907,7 @@ test("purpose revoked while a real edit is held refuses final write and clears p
       .getByRole("button", { name: "Lưu ứng viên", exact: true })
       .click();
     await started;
-    await operator("purpose-revoke", person.id);
+    await operator("account-disable", person.id);
     release?.();
     expect((await denied).status()).toBe(403);
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -934,9 +916,19 @@ test("purpose revoked while a real edit is held refuses final write and clears p
       page.getByRole("button", { name: "Đăng nhập", exact: true }),
     ).toBeVisible();
     await persisted(person.id, person.revision, person.email);
+    const revokedToken = browserSessions.get(page);
+    if (!revokedToken) throw new Error("ACTUAL_REVOKED_SESSION_REQUIRED");
+    const revoked = await client.GET("/auth/v1/session", {
+      headers: { Authorization: `Bearer ${revokedToken}` },
+    });
+    expect(
+      revoked.response.status,
+      "disabled account session stays revoked",
+    ).toBe(401);
+    browserSessions.delete(page);
   } finally {
     release?.();
-    await operator("purpose-grant", person.id);
+    await operator("account-enable", person.id);
     await page.unrouteAll({ behavior: "wait" });
   }
 });
@@ -962,7 +954,7 @@ async function explicitCreateAuthority(page: Page) {
     .fill(fixture.create.consent_expires_at);
   await page
     .getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho mục đích và phiên bản chính sách đã chọn.",
+      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
       exact: true,
     })
     .check();
@@ -980,7 +972,7 @@ async function searchCandidates(page: Page, query: string) {
     return (
       response.request().method() === "GET" &&
       url.pathname === "/staff/v1/candidates" &&
-      url.searchParams.get("purpose_id") === fixture.purpose &&
+      !url.searchParams.has("purpose_id") &&
       url.searchParams.get("q") === query
     );
   });
@@ -1008,10 +1000,27 @@ async function selectCandidate(page: Page, person: Candidate) {
 
 async function expired(person: Candidate) {
   let latest = person;
+  const responses: { status: number; code?: string }[] = [];
   await expect
     .poll(
       async () => {
-        latest = await read(person.id);
+        const result = await client.GET("/staff/v1/candidates/{candidate_id}", {
+          headers: authorization,
+          params: {
+            path: { candidate_id: person.id },
+          },
+        });
+        // A read spanning the expiry instant must be refused at final commit.
+        // Require the actual redacted 200 response before this helper succeeds.
+        if (result.response.status === 403) {
+          expect(result.error?.code).toBe("CANDIDATE_ACCESS_DENIED");
+          responses.push({ status: 403, code: "CANDIDATE_ACCESS_DENIED" });
+          return "authorization_boundary";
+        }
+        responses.push({ status: result.response.status });
+        expect(result.response.status).toBe(200);
+        if (!result.data) throw new Error("ACTUAL_CANDIDATE_READ_REQUIRED");
+        latest = record(result.data);
         return latest.consent_status;
       },
       {
@@ -1024,6 +1033,14 @@ async function expired(person: Candidate) {
   expect(latest.email).toBeNull();
   expect(latest.phone).toBeNull();
   expect(latest.revision).toBe(person.revision);
+  evidenceJson(`candidate-expiry-polls/${randomUUID()}.json`, {
+    candidate_id: person.id,
+    responses,
+    final_status: latest.consent_status,
+    redacted_contacts: latest.email === null && latest.phone === null,
+    revision_unchanged: latest.revision === person.revision,
+    synthetic: true,
+  });
   return latest;
 }
 

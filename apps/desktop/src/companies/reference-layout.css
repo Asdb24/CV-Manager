@@ -1,0 +1,45 @@
+.live-workspace .live-company-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+  min-width: 0;
+}
+.live-workspace .live-company-summary > .paper-panel {
+  min-width: 0;
+  padding: 28px;
+  background: var(--card);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--elevation-panel) !important;
+}
+.live-workspace .live-company-summary > .paper-panel h2 {
+  font-size: 1.125rem;
+  margin: 0 0 20px;
+}
+.live-workspace .live-company-summary > .paper-panel p {
+  font-size: 0.875rem;
+  line-height: 1.7;
+  margin: 20px 0;
+}
+.live-workspace .live-company-summary > .paper-panel a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--action-background);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.live-workspace .live-company-summary .company-detail dl > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+@media (max-width: 1099px) {
+  .live-workspace .live-company-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .live-workspace .live-company-summary > .paper-panel {
+    padding: 20px;
+  }
+}

@@ -24,7 +24,6 @@ from cv_foundation.auth_contracts import (
     PolicyActivate,
     PolicyRecord,
     PolicyRevoke,
-    PurposeGrant,
     StaffCreate,
     StaffIdentity,
     StaffRecord,
@@ -32,6 +31,7 @@ from cv_foundation.auth_contracts import (
 )
 from cv_foundation.database import Database, PersistenceError, Transaction
 from cv_foundation.settings import Settings
+from cv_foundation.staff_access_contracts import StaffAccess
 from psycopg.types.json import Jsonb
 
 
@@ -43,7 +43,7 @@ def token_digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def policy_command_payload(body: PolicyActivate | PolicyRevoke | PurposeGrant) -> dict[str, Any]:
+def policy_command_payload(body: PolicyActivate | PolicyRevoke) -> dict[str, Any]:
     """Keep legacy command identity when a policy extension was not supplied."""
     payload = body.model_dump(mode="json")
     if isinstance(body, PolicyActivate):
@@ -230,6 +230,29 @@ class Authentication:
             result = StaffIdentity.model_validate(row[0])
         return result
 
+    def access(self, proof: str) -> StaffAccess:
+        """Read role permissions from the DB and limits from its verified policy."""
+        with self.staff(proof) as tx:
+            row = tx.execute("SELECT cv.staff_access()").fetchone()
+            if row is None or not isinstance(row[0], dict):
+                raise AuthenticationError("ACCESS_DENIED")
+            login = StaffCreate.model_json_schema()["properties"]["login_name"]
+            result = StaffAccess.model_validate(
+                {
+                    **row[0],
+                    "constraints": {
+                        "password_min_characters": self.policy.password_min_characters,
+                        "password_max_characters": self.policy.password_max_characters,
+                        "login_min_characters": login["minLength"],
+                        "login_max_characters": login["maxLength"],
+                        "login_pattern": login["pattern"],
+                        "page_size": self.policy.page_size,
+                        "staff_limit": self.policy.staff_limit,
+                    },
+                }
+            )
+        return result
+
     def logout(self, proof: str) -> None:
         with self.transaction() as tx:
             instance = self.descriptor(tx)
@@ -287,7 +310,7 @@ class Authentication:
 
     def list_policies(self, proof: str, after: UUID | None) -> list[PolicyRecord]:
         with self.staff(proof) as tx:
-            row = tx.execute("SELECT cv.auth_policy_list(%s)", (after,)).fetchone()
+            row = tx.execute("SELECT cv.auth_policy_list_v2(%s)", (after,)).fetchone()
             if row is None:
                 raise AuthenticationError("ACCESS_DENIED")
             result = [PolicyRecord.model_validate(value) for value in row[0]]
@@ -297,7 +320,7 @@ class Authentication:
         self,
         proof: str,
         key: UUID,
-        body: PolicyActivate | PolicyRevoke | PurposeGrant,
+        body: PolicyActivate | PolicyRevoke,
         policy_id: UUID | None = None,
     ) -> dict[str, Any]:
         with self.staff(proof) as tx:
@@ -308,14 +331,14 @@ class Authentication:
                 operation = "policy-revoke"
                 payload["policy_id"] = str(policy_id)
             else:
-                operation = "purpose-grant"
+                raise AuthenticationError("INPUT_INVALID")
             fingerprint = hmac.new(
                 self.configuration(tx),
                 json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8"),
                 hashlib.sha256,
             ).hexdigest()
             row = tx.execute(
-                "SELECT cv.auth_policy_write(%s,%s,%s,%s)",
+                "SELECT cv.auth_policy_write_v2(%s,%s,%s,%s)",
                 (operation, key, fingerprint, Jsonb(payload)),
             ).fetchone()
             if row is None or not isinstance(row[0], dict):

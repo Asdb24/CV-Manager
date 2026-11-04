@@ -1,0 +1,23 @@
+{
+  "action": "Actual selected JD position; criterion tab keyboard Right then Left; underline and focus visible; unavailable score remains unavailable",
+  "at": "2026-11-01T14:53:01.197Z",
+  "image_file": "ed4a2c2f-e386-468a-ae67-d25feb79c4a0.jpg",
+  "image_sha256": "d3b1676b47fe0f11c30955b0dc63fe1e306ebd83e26796c6e3b4db5311475270",
+  "owned_shell": [
+    {
+      "identity": {
+        "created": "134380180954469112",
+        "pid": 20528,
+        "running": true
+      },
+      "image": "agency-cv-shell.exe",
+      "image_path": "<WORKSPACE>\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+      "in_owned_job": true,
+      "membership": "kernel-owned-job-list",
+      "parent_pid": 23572,
+      "pid": 20528
+    }
+  ],
+  "screenshot_id": "single-region",
+  "window": 788442
+}

@@ -1,4 +1,4 @@
-"""Staff candidate operations; purpose comes from a checked request, never a tenant header."""
+"""Staff candidate operations use current server-verified account authority."""
 
 from typing import Annotated
 from uuid import UUID
@@ -54,7 +54,7 @@ def router(candidates: Candidates) -> APIRouter:
     def get(
         candidate_id: UUID, token: StaffProof, query: Annotated[CandidateRead, Query()]
     ) -> CandidateRecord:
-        return candidates.get(token, query.purpose_id, candidate_id)
+        return candidates.get(token, candidate_id)
 
     @routes.post("/{candidate_id}", response_model=CandidateResult, operation_id="editCandidate")
     def edit(
@@ -104,6 +104,6 @@ def router(candidates: Candidates) -> APIRouter:
     def duplicates(
         candidate_id: UUID, token: StaffProof, query: Annotated[CandidateRead, Query()]
     ) -> CandidateDuplicates:
-        return candidates.duplicates(token, query.purpose_id, candidate_id)
+        return candidates.duplicates(token, candidate_id)
 
     return routes

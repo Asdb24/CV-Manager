@@ -1,0 +1,116 @@
+[
+  {
+    "path": "inventory-before.json",
+    "sha256": "cfb4efd066f6dc11e84da6c2d07809305b7f5b2c8865305f507c95218a7daa0d",
+    "bytes": 99018,
+    "transform": "NONE"
+  },
+  {
+    "path": "inventory-after-runtime.json",
+    "sha256": "40dc50b578d3dd8ce7ca2fab9750dd00fb44e3a93b696bb0cea2b5ce88486999",
+    "bytes": 99018,
+    "transform": "NONE"
+  },
+  {
+    "path": "artifact-checks.json",
+    "sha256": "b639716d3d9192a954db97db0943cbf021280cc7106a258571017840ad46e9bc",
+    "bytes": 3163,
+    "transform": "NONE"
+  },
+  {
+    "path": "readiness-independent.log",
+    "sha256": "f0743f3bbf6b8942b79f137abfc5113fac266184fcc51be4527372e919399ffd",
+    "bytes": 101,
+    "transform": "NONE"
+  },
+  {
+    "path": "readiness-independent.junit.xml",
+    "sha256": "1fbc2955aaffc22a80c527a2e1d3336940daa1325d53c39e4bb326e5b2b16bbc",
+    "bytes": 2283,
+    "transform": "NONE"
+  },
+  {
+    "path": "component-run.log",
+    "sha256": "95e7754790d8e22a611139a296e419b248bff0293970d4cef47131a646dc8b28",
+    "bytes": 377,
+    "transform": "NONE"
+  },
+  {
+    "path": "component-afterfix-results.json",
+    "sha256": "1680e8a71de691a3feec1900c891ee091e12bcffac022b79b346788630e78714",
+    "bytes": 1798,
+    "transform": "NONE"
+  },
+  {
+    "path": "component-run-02b.log",
+    "sha256": "b37d7522f202488dd8be60c31b9996ec4d10324b2c183d6814cd66b069577fda",
+    "bytes": 432,
+    "transform": "NONE"
+  },
+  {
+    "path": "attempt-02/component-afterfix-results.json",
+    "sha256": "08e19dec526ff41ce91e0a3d8130eb685bf8b33b07a36b2e41248bd917842e75",
+    "bytes": 8420,
+    "transform": "NONE"
+  },
+  {
+    "path": "component-afterfix.tsx",
+    "sha256": "f954ad057f415db165fa08a57fa37a7c5427652d326a93bb8a55cfb36ddab47d",
+    "bytes": 5648,
+    "transform": "NONE"
+  },
+  {
+    "path": "run-afterfix-02.mjs",
+    "sha256": "dc41c74287b18bcc22fb8bade63ee587c48e3a73a8141396ec1a3249dd64575e",
+    "bytes": 7152,
+    "transform": "NONE"
+  },
+  {
+    "path": "attempt-02/duplicate-transport-failure-1024.png",
+    "sha256": "2b439791d517e6aedfe8f18f2f14344eab762a2217670b24d5570b5948d11f5f",
+    "bytes": 87100,
+    "transform": "NONE"
+  },
+  {
+    "path": "attempt-02/duplicate-transport-failure-1280.png",
+    "sha256": "4ae0f6e329a57893a7ddf56d812e588c7b15237a1d49066bcf511cf63027998b",
+    "bytes": 105061,
+    "transform": "NONE"
+  },
+  {
+    "path": "attempt-02/second-page-conflict-1024-recovered.png",
+    "sha256": "8d586c81ec92537056ae11583c19f3971159b84bba3261dd7defbbd3ca0e9ac6",
+    "bytes": 33195,
+    "transform": "NONE"
+  },
+  {
+    "path": "attempt-02/second-page-conflict-1024.png",
+    "sha256": "cc7a742e59b0bc011cf3d7c46dbf372083dfcbafb331641bc27fc06ae31d33a4",
+    "bytes": 20191,
+    "transform": "NONE"
+  },
+  {
+    "path": "attempt-02/second-page-conflict-1280-recovered.png",
+    "sha256": "c89c6f18c7e89d5ac8399e93e7590e503c0095522fb5e66ac2d99100b7c84910",
+    "bytes": 34138,
+    "transform": "NONE"
+  },
+  {
+    "path": "attempt-02/second-page-conflict-1280.png",
+    "sha256": "a4cf3f0f89d935d52a72d143caf10372e5eec125b4cc6b7d8598aef655a132b7",
+    "bytes": 20928,
+    "transform": "NONE"
+  },
+  {
+    "path": "attempt-02/withdrawn-duplicate-1024.png",
+    "sha256": "96a9436427d7ba14dee88dfc335822c859cb9d73bab2434506594aa28cbc2cdc",
+    "bytes": 87063,
+    "transform": "NONE"
+  },
+  {
+    "path": "attempt-02/withdrawn-duplicate-1280.png",
+    "sha256": "161681d28e4200c991ed8bf45eb6973ae2de49b608511f9b2d3e830dfc10bdb2",
+    "bytes": 104942,
+    "transform": "NONE"
+  }
+]

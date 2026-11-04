@@ -67,17 +67,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Validate quality contract and workflow
         run: node scripts/quality-ci.mjs validate --manifest contracts/quality-ci.json
-      - name: Format
-        run: node scripts/tasks.mjs format:check
-      - name: Prepare existing desktop assets for Rust checks
-        working-directory: apps/desktop
+      - name: Create external historical baseline
+        env:
+          BASELINE_ROOT: ${{ runner.temp }}/cv-manager-evidence-baselines
+        run: node scripts/evidence.mjs baseline-create --root . --settings .local/verification/baseline-settings.json --external-root "$env:BASELINE_ROOT"
+      - name: Run immutable quality checkpoint
         env:
           APP_CONFIG_FILE: ${{ github.workspace }}/infra/config/test.json
           APP_PROFILE: test
-        run: node ../../node_modules/vite/bin/vite.js build
-      - name: Lint
-        run: node scripts/tasks.mjs lint
-      - name: Types
-        run: node scripts/tasks.mjs typecheck
-      - name: Unit and development contract checks
-        run: node scripts/tasks.mjs test
+        run: node scripts/evidence.mjs checkpoint --root . --settings .local/verification/baseline-settings.json --owner ci-quality --evidence-root docs/verification-runs --profile tooling-test --requirements infra/verification/quality.json --report docs/verification/QUALITY_REPORT_TEMPLATE.md

@@ -1,3 +1,18 @@
+# Giao diện và quyền tài khoản — 4/11/2026
+
+[Bàn giao hiện hành](docs/phases/ui-reference-role-access-20261101/README.md)
+gồm đủ14màn hình,64bộ ảnh actual/expected/diff, lệnh chạy/build riêng và giới hạn
+đã kiểm chứng. Staff dùng vai trò tài khoản do server xác nhận; quản trị cấp tài
+khoản nhân viên. Không còn chọn “Mục đích sử dụng”. Điểm chưa khả dụng vẫn null,
+AI vẫn STOP; đây chưa phải bộ cài phát hành hay dịch vụ public intake hoạt động.
+
+Phần README phía dưới là bản đã công bố trước lượt tích hợp này, giữ làm lịch sử.
+Các checkpoint/baseline có ngày riêng không phải lệnh chạy lại từ clone hiện tại.
+Dùng hướng dẫn context, configuration và build riêng trong bàn giao hiện hành;
+không tự làm mới baseline sau mismatch hoặc chạy wrapper lịch sử đã retire.
+
+---
+
 # CV Manager
 
 Ứng dụng Windows quản lý CV cho một đơn vị tuyển dụng, dùng Tauri/React, FastAPI và PostgreSQL.

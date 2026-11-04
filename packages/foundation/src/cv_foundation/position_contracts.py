@@ -43,7 +43,6 @@ def reference_date(value: object) -> date | None:
 
 ReferenceDate = Annotated[date | None, BeforeValidator(reference_date)]
 PositionField = Literal[
-    "purpose_id",
     "title",
     "expected_revision",
     "content",
@@ -77,7 +76,6 @@ class PositionFieldError(ClosedModel):
 
 
 class PositionCreate(ClosedModel):
-    purpose_id: UUID
     title: DisplayText = Field(min_length=1)
 
 
@@ -86,7 +84,6 @@ class PositionEdit(PositionCreate):
 
 
 class PositionGuard(ClosedModel):
-    purpose_id: UUID
     expected_revision: Revision
 
 
@@ -100,7 +97,6 @@ class JDCreate(PositionGuard):
 
 
 class PositionQuery(ClosedModel):
-    purpose_id: UUID
     after: UUID | None = None
     q: DisplayText | None = None
     limit: int | None = Field(default=None, gt=0, le=1000)
@@ -108,7 +104,7 @@ class PositionQuery(ClosedModel):
 
 
 class PositionRead(ClosedModel):
-    purpose_id: UUID
+    """Closed query with no caller-selected authorization context."""
 
 
 class JDPageQuery(PositionRead):

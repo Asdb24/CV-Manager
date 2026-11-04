@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[1]
 manifest = current_migrations(root)
 directory = ScriptDirectory.from_config(Config(str(root / "apps/api/alembic.ini")))
 revisions = list(directory.walk_revisions())
-if manifest["state"] != "implemented" or manifest["owner_phase"] != "project-audit-repair":
+if manifest["state"] != "implemented" or manifest["owner_phase"] != "ui-role-access":
     raise SystemExit("MIGRATION_MANIFEST_INVALID")
 if [r.revision for r in reversed(revisions)] != manifest["expected_revisions"]:
     raise SystemExit("MIGRATION_REVISION_DRIFT")

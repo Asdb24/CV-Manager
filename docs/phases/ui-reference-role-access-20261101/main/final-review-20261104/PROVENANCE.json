@@ -1,0 +1,44 @@
+[
+  {
+    "path": "MAIN_SELF_REVIEW.md",
+    "sha256": "151418b5502e4b32f6766e74a27ebd9913bcd8723736d593e27c17ddb399b246",
+    "original_local_context": ".local/ui-reference-20261101/main/MAIN_SELF_REVIEW_02.md",
+    "original_sha256": "151418b5502e4b32f6766e74a27ebd9913bcd8723736d593e27c17ddb399b246",
+    "transform": "absolute workspace prefix replacement only"
+  },
+  {
+    "path": "candidate-closure-readback.json",
+    "sha256": "e4291183a3f21b33591407bac44eb085261382f0d22f7004ec70e7257db068f8",
+    "original_local_context": ".local/ui-reference-20261101/main/candidate05-closure-readback.json",
+    "original_sha256": "e4291183a3f21b33591407bac44eb085261382f0d22f7004ec70e7257db068f8",
+    "transform": "absolute workspace prefix replacement only"
+  },
+  {
+    "path": "candidate-tree.json",
+    "sha256": "7a4ab245344cac32da6bffc68e869ac3d87512bed0f8a7f724ad1db2e3e221b3",
+    "original_local_context": ".local/ui-reference-20261101/main/TREE_REVIEW_03.json",
+    "original_sha256": "7a4ab245344cac32da6bffc68e869ac3d87512bed0f8a7f724ad1db2e3e221b3",
+    "transform": "absolute workspace prefix replacement only"
+  },
+  {
+    "path": "index-incident03-restoration.json",
+    "sha256": "7244c1ddc0d0ccda3b3be5f42cbb55e7dae93a6085e49892013e3bc34ee8d84e",
+    "original_local_context": ".local/ui-reference-20261101/main/index-stat-refresh-incident-03/restoration.json",
+    "original_sha256": "7244c1ddc0d0ccda3b3be5f42cbb55e7dae93a6085e49892013e3bc34ee8d84e",
+    "transform": "absolute workspace prefix replacement only"
+  },
+  {
+    "path": "main-checks-verifier.json",
+    "sha256": "651c30afac1dc7d13dc4c40e2f172eea67bb82402323b643dad71c058c6381f9",
+    "original_local_context": ".local/verification/completions/20261104T021930648239Z-de0c1a54d1605df7/main-checks.json",
+    "original_sha256": "651c30afac1dc7d13dc4c40e2f172eea67bb82402323b643dad71c058c6381f9",
+    "transform": "absolute workspace prefix replacement only"
+  },
+  {
+    "path": "main-checkpoint-outcome.json",
+    "sha256": "be182a65588b3a6cc7a8d8d71c2205d10f058b511c4c13af4ab4491b15ef0cff",
+    "original_local_context": "docs/verification-runs/ui-role-access-20261101/20261104T021930648239Z-de0c1a54d1605df7/outcome.json",
+    "original_sha256": "be182a65588b3a6cc7a8d8d71c2205d10f058b511c4c13af4ab4491b15ef0cff",
+    "transform": "absolute workspace prefix replacement only"
+  }
+]

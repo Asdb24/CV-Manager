@@ -66,6 +66,8 @@ class PositionError(RuntimeError):
 
 def persistence_error(error: PersistenceError) -> PositionError:
     code = str(error)
+    if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
+        return PositionError(code, 409, "Thao tác cũ cần được đối soát trước khi gửi lại.")
     if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED"}:
         return PositionError("POSITION_ACCESS_DENIED", 403, "Quyền truy cập không còn hợp lệ.")
     if code in {"POSITION_NOT_FOUND", "POSITION_PARENT_NOT_FOUND"}:
@@ -93,14 +95,14 @@ class Positions:
         self.resources = resources
 
     @contextmanager
-    def transaction(self, proof: str, purpose: UUID) -> Iterator[tuple[Transaction, UUID]]:
+    def transaction(self, proof: str) -> Iterator[tuple[Transaction, UUID]]:
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
                     raise PositionError(
                         "DATABASE_MIGRATIONS_REQUIRED", 503, "Cần hoàn tất migration."
                     )
-                row = tx.execute("SELECT cv.company_authorize(%s)", (purpose,)).fetchone()
+                row = tx.execute("SELECT cv.staff_require_v2(%s)", ("position.read",)).fetchone()
                 if row is None:
                     raise PositionError(
                         "POSITION_ACCESS_DENIED", 403, "Quyền truy cập không hợp lệ."
@@ -134,8 +136,8 @@ class Positions:
             )
         return PositionRecord.model_validate(row[0])
 
-    def get(self, proof: str, purpose: UUID, company: UUID, position: UUID) -> PositionRecord:
-        with self.transaction(proof, purpose) as (tx, tenant):
+    def get(self, proof: str, company: UUID, position: UUID) -> PositionRecord:
+        with self.transaction(proof) as (tx, tenant):
             self.parent(tx, tenant, company)
             result = self.record(tx, tenant, company, position)
         return result
@@ -154,7 +156,7 @@ class Positions:
             raise PositionError(
                 "POSITION_INPUT_INVALID", 422, "Từ khóa vượt giới hạn cấu hình.", "q"
             )
-        with self.transaction(proof, query.purpose_id) as (tx, tenant):
+        with self.transaction(proof) as (tx, tenant):
             self.parent(tx, tenant, company)
             parameters: list[Any] = [tenant, company, query.after, query.after]
             search = query.q is not None and query.q != ""
@@ -198,7 +200,7 @@ class Positions:
 
     def jds(self, proof: str, company: UUID, position: UUID, query: JDPageQuery) -> JDPage:
         limit = self.limit(query.limit)
-        with self.transaction(proof, query.purpose_id) as (tx, tenant):
+        with self.transaction(proof) as (tx, tenant):
             self.record(tx, tenant, company, position)
             rows = [
                 JDRecord.model_validate(row[0])
@@ -215,8 +217,8 @@ class Positions:
             )
         return result
 
-    def jd(self, proof: str, purpose: UUID, company: UUID, position: UUID, jd: UUID) -> JDRecord:
-        with self.transaction(proof, purpose) as (tx, tenant):
+    def jd(self, proof: str, company: UUID, position: UUID, jd: UUID) -> JDRecord:
+        with self.transaction(proof) as (tx, tenant):
             self.record(tx, tenant, company, position)
             row = tx.execute(
                 "SELECT cv.jd_record_json(j) FROM cv.jd_version j "
@@ -249,20 +251,19 @@ class Positions:
                 raise PositionError(
                     "POSITION_INPUT_INVALID", 422, "Kiểm tra nội dung và giới hạn trường.", field
                 )
-        payload = body.model_dump(mode="json", exclude={"purpose_id", "expected_revision"})
+        payload = body.model_dump(mode="json", exclude={"expected_revision"})
         expected = getattr(body, "expected_revision", None)
         bounds = self.resources.model_dump(
             include={"position_title_characters", "jd_content_characters", "jd_source_characters"}
         )
-        with self.transaction(proof, body.purpose_id) as (tx, _):
+        with self.transaction(proof) as (tx, _):
             row = tx.execute(
-                "SELECT cv.position_write_v1(%s,%s,%s,%s,%s,%s,%s,%s)",
+                "SELECT cv.position_write_v2(%s,%s,%s,%s,%s,%s,%s)",
                 (
                     op,
                     company,
                     position,
                     expected,
-                    body.purpose_id,
                     key,
                     Jsonb(payload),
                     Jsonb(bounds),

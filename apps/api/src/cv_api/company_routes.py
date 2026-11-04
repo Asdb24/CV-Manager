@@ -8,11 +8,9 @@ from cv_foundation.company_contracts import (
     CompanyCommandResult,
     CompanyCreate,
     CompanyErrorRecord,
-    CompanyMetadataQuery,
     CompanyOwnerPage,
     CompanyOwnerQuery,
     CompanyPage,
-    CompanyPurposePage,
     CompanyQuery,
     CompanyReadQuery,
     CompanyRecord,
@@ -52,7 +50,7 @@ def router(companies: Companies) -> APIRouter:
     def get(
         company_id: UUID, token: StaffProof, query: Annotated[CompanyReadQuery, Query()]
     ) -> CompanyRecord:
-        return companies.get(token, query.purpose_id, company_id)
+        return companies.get(token, company_id)
 
     @routes.post("/{company_id}", response_model=CompanyCommandResult, operation_id="updateCompany")
     def update(
@@ -83,19 +81,9 @@ def metadata_router(companies: Companies) -> APIRouter:
     )
 
     @routes.get(
-        "/staff/v1/company-purposes",
-        response_model=CompanyPurposePage,
-        operation_id="companyPurposes",
-    )
-    def purposes(
-        token: StaffProof, query: Annotated[CompanyMetadataQuery, Query()]
-    ) -> CompanyPurposePage:
-        return companies.purposes(token, query.after)
-
-    @routes.get(
         "/staff/v1/company-owners", response_model=CompanyOwnerPage, operation_id="companyOwners"
     )
     def owners(token: StaffProof, query: Annotated[CompanyOwnerQuery, Query()]) -> CompanyOwnerPage:
-        return companies.owners(token, query.purpose_id, query.after)
+        return companies.owners(token, query.after)
 
     return routes

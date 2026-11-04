@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import psycopg
 import pytest
@@ -20,6 +23,7 @@ from cv_foundation.company_contracts import CompanyCreate
 from cv_foundation.database import configured_database
 from cv_foundation.settings import Settings
 from fastapi.testclient import TestClient
+from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 PREFIX = "/staff/v1/companies"
@@ -36,22 +40,77 @@ class Authority:
         return {"Authorization": "Bearer " + self.token, "Idempotency-Key": key or str(uuid4())}
 
 
+@dataclass(repr=False)
+class RoleAuthority:
+    token: str = field(repr=False)
+    tenant: str
+    user: str
+
+    def headers(self, key: str | None = None) -> dict[str, str]:
+        return {"Authorization": "Bearer " + self.token, "Idempotency-Key": key or str(uuid4())}
+
+
+def require_legacy(workspace: AuthWorkspace) -> str:
+    with workspace.connect() as db:
+        row = db.execute("SELECT version_num FROM public.alembic_version").fetchone()
+    assert row is not None and int(str(row[0])[:4]) < 40, "EXPLICIT_PRE0040_FIXTURE_REQUIRED"
+    return str(row[0])
+
+
+@contextmanager
+def historical_transaction(
+    workspace: AuthWorkspace, a: Authority
+) -> Iterator[psycopg.Connection[Any]]:
+    require_legacy(workspace)
+    with workspace.connect("cv_runtime") as db:
+        db.execute("SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, a.token))
+        assert db.execute("SELECT current_user").fetchone() == ("cv_runtime",)
+        db.execute("SELECT cv.company_authorize(%s)", (a.purpose,))
+        yield db
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+
+
+def legacy_policy_command(
+    workspace: AuthWorkspace, token: str, operation: str, body: dict[str, Any]
+) -> dict[str, Any]:
+    """Actual frozen predecessor writer, never a current HTTP request adapter."""
+    require_legacy(workspace)
+    digest = hashlib.sha256(
+        json.dumps(body, sort_keys=True, ensure_ascii=False).encode()
+    ).hexdigest()
+    with workspace.connect("cv_runtime") as db:
+        db.execute("SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, token))
+        row = db.execute(
+            "SELECT cv.auth_policy_write(%s,%s,%s,%s)", (operation, uuid4(), digest, Jsonb(body))
+        ).fetchone()
+        assert row is not None
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    return dict(row[0])
+
+
 def grant(workspace: AuthWorkspace, token: str, user: str, purpose: str) -> None:
-    response = workspace.client.post(
-        "/staff/v1/purpose-grants",
-        headers={"Authorization": "Bearer " + token, "Idempotency-Key": str(uuid4())},
-        json={"user_id": user, "purpose_id": purpose, "active": True, "expected_revision": 0},
+    """Historical fixtures only: retain actual purpose/grant provenance."""
+    result = legacy_policy_command(
+        workspace,
+        token,
+        "purpose-grant",
+        {"user_id": user, "purpose_id": purpose, "active": True, "expected_revision": 0},
     )
-    assert response.status_code == 200, response.json().get("code")
+    assert result["active"] is True and result["revision"] == 1
 
 
 def company_authority(workspace: AuthWorkspace) -> Authority:
+    """Explicit old-schema authority for historical SQL fixtures only."""
+    require_legacy(workspace)
     workspace.bootstrap()
     login = workspace.login()
-    response = workspace.client.post(
-        "/staff/v1/policies",
-        headers={"Authorization": "Bearer " + login["token"], "Idempotency-Key": str(uuid4())},
-        json={
+    policy = legacy_policy_command(
+        workspace,
+        login["token"],
+        "policy-activate",
+        {
             "kind": "purpose",
             "version": "synthetic-company-purpose-v1",
             "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
@@ -59,26 +118,78 @@ def company_authority(workspace: AuthWorkspace) -> Authority:
                 "synthetic_only": True,
                 "production_approval": False,
                 "clock": "database-utc",
-                "description": "SYNTHETIC company tests",
+                "description": "SYNTHETIC historical company tests",
             },
         },
     )
-    assert response.status_code == 200, response.json().get("code")
-    purpose = response.json()["policy_id"]
     identity = login["identity"]
+    purpose = str(policy["policy_id"])
     grant(workspace, login["token"], identity["user_id"], purpose)
     return Authority(login["token"], purpose, identity["tenant_id"], identity["user_id"])
 
 
-@pytest.fixture
-def authority(workspace: AuthWorkspace) -> Authority:
-    return company_authority(workspace)
-
-
-def create(workspace: AuthWorkspace, a: Authority, name: str, **fields: Any) -> dict[str, Any]:
-    response = workspace.client.post(
-        PREFIX, headers=a.headers(), json={"name": name, "purpose_id": a.purpose, **fields}
+def role_authority(workspace: AuthWorkspace) -> RoleAuthority:
+    workspace.bootstrap()
+    login = workspace.login()
+    response = workspace.client.get(
+        "/staff/v1/access", headers={"Authorization": "Bearer " + login["token"]}
     )
+    assert response.status_code == 200
+    assert response.json()["identity"] == login["identity"]
+    assert "company.write" in response.json()["permissions"]
+    identity = login["identity"]
+    return RoleAuthority(login["token"], identity["tenant_id"], identity["user_id"])
+
+
+def disable_staff(workspace: AuthWorkspace, admin: RoleAuthority, user: str) -> None:
+    set_staff_active(workspace, admin, user, False)
+
+
+def set_staff_active(
+    workspace: AuthWorkspace, admin: RoleAuthority, user: str, active: bool
+) -> None:
+    """Server-authorized account update with actual paginated record/revision."""
+    access = workspace.client.get("/staff/v1/access", headers=admin.headers())
+    assert access.status_code == 200 and "staff.manage" in access.json()["permissions"]
+    bounds = access.json()["constraints"]
+    after = None
+    seen: set[str] = set()
+    while True:
+        page = workspace.client.get(
+            "/staff/v1/users",
+            headers=admin.headers(),
+            params={} if after is None else {"after": after},
+        )
+        assert page.status_code == 200
+        records = page.json()
+        assert len(records) <= bounds["page_size"]
+        for record in records:
+            assert record["user_id"] not in seen
+            seen.add(record["user_id"])
+            if record["user_id"] == user:
+                response = workspace.client.post(
+                    "/staff/v1/users/" + user,
+                    headers=admin.headers(),
+                    json={
+                        "expected_revision": record["revision"],
+                        "role": record["role"],
+                        "active": active,
+                    },
+                )
+                assert response.status_code == 200 and response.json()["active"] is active
+                assert response.json()["revision"] == record["revision"] + 1
+                return
+        assert len(records) == bounds["page_size"] and records and len(seen) < bounds["staff_limit"]
+        after = records[-1]["user_id"]
+
+
+@pytest.fixture
+def authority(workspace: AuthWorkspace) -> RoleAuthority:
+    return role_authority(workspace)
+
+
+def create(workspace: AuthWorkspace, a: RoleAuthority, name: str, **fields: Any) -> dict[str, Any]:
+    response = workspace.client.post(PREFIX, headers=a.headers(), json={"name": name, **fields})
     assert response.status_code == 201, response.json().get("code")
     return dict(response.json()["company"])
 
@@ -86,14 +197,13 @@ def create(workspace: AuthWorkspace, a: Authority, name: str, **fields: Any) -> 
 @pytest.mark.parametrize("workspace", ["local", "server"], indirect=True)
 def test_company_http_history_duplicates_revision_and_archive(
     workspace: AuthWorkspace,
-    authority: Authority,
+    authority: RoleAuthority,
 ) -> None:
     a = authority
     key = str(uuid4())
     body = {
         "name": "  Công ty MẪU  ",
         "office_location": "Hà Nội",
-        "purpose_id": a.purpose,
         "contact_email": "synthetic@company.example.invalid",
         "contact_phone": "+84 (00) 123",
     }
@@ -114,11 +224,8 @@ def test_company_http_history_duplicates_revision_and_archive(
     assert duplicate.json()["company"]["id"] != record["id"]
     assert [item["id"] for item in duplicate.json()["duplicate_suggestions"]] == [record["id"]]
     path = PREFIX + "/" + record["id"]
-    assert (
-        workspace.client.get(path, headers=a.headers(), params={"purpose_id": a.purpose}).json()
-        == record
-    )
-    change = {"name": "Tên mới", "purpose_id": a.purpose, "expected_revision": 1}
+    assert workspace.client.get(path, headers=a.headers(), params={}).json() == record
+    change = {"name": "Tên mới", "expected_revision": 1}
     edit_key = str(uuid4())
     edited = workspace.client.post(path, headers=a.headers(edit_key), json=change)
     assert edited.status_code == 200, edited.json().get("code")
@@ -129,7 +236,7 @@ def test_company_http_history_duplicates_revision_and_archive(
     archived = workspace.client.post(
         path + "/archive",
         headers=a.headers(),
-        json={"purpose_id": a.purpose, "expected_revision": 2},
+        json={"expected_revision": 2},
     )
     assert archived.status_code == 200 and archived.json()["company"]["archived_at"]
     assert (
@@ -141,12 +248,10 @@ def test_company_http_history_duplicates_revision_and_archive(
     replay = workspace.client.post(path, headers=a.headers(edit_key), json=change)
     assert replay.status_code == 200 and replay.json()["company"]["revision"] == 3
     assert replay.json()["replayed"] is True  # current authorized entity, no resurrection
-    page = workspace.client.get(
-        PREFIX, headers=a.headers(), params={"purpose_id": a.purpose}
-    ).json()
+    page = workspace.client.get(PREFIX, headers=a.headers(), params={}).json()
     assert [item["id"] for item in page["items"]] == [duplicate.json()["company"]["id"]]
     all_page = workspace.client.get(
-        PREFIX, headers=a.headers(), params={"purpose_id": a.purpose, "include_archived": True}
+        PREFIX, headers=a.headers(), params={"include_archived": True}
     ).json()
     assert len(all_page["items"]) == 2
     with workspace.connect() as connection:
@@ -162,7 +267,7 @@ def test_company_http_history_duplicates_revision_and_archive(
 
 
 def test_company_search_literal_unicode_and_keyset(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
     for name, location in [
@@ -175,7 +280,6 @@ def test_company_search_literal_unicode_and_keyset(
     after = None
     while True:
         params: dict[str, Any] = {
-            "purpose_id": a.purpose,
             "limit": 1,
             **({"after": after} if after else {}),
         }
@@ -194,14 +298,12 @@ def test_company_search_literal_unicode_and_keyset(
         ("' OR true --", 0),
         ("SYNTHETIC", 3),
     ]:
-        response = workspace.client.get(
-            PREFIX, headers=a.headers(), params={"purpose_id": a.purpose, "q": query}
-        )
+        response = workspace.client.get(PREFIX, headers=a.headers(), params={"q": query})
         assert response.status_code == 200 and len(response.json()["items"]) == expected
 
 
 def test_company_validation_owner_and_no_tenant_input(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
     invalid: list[dict[str, Any]] = [
@@ -221,7 +323,7 @@ def test_company_validation_owner_and_no_tenant_input(
     ]
     for bad in invalid:
         response = workspace.client.post(
-            PREFIX, headers=a.headers(), json={"name": "SYNTHETIC", "purpose_id": a.purpose, **bad}
+            PREFIX, headers=a.headers(), json={"name": "SYNTHETIC", **bad}
         )
         assert response.status_code == 422
         assert not any(value in response.text for value in [a.token, "SELECT ", "Traceback"])
@@ -234,25 +336,22 @@ def test_company_validation_owner_and_no_tenant_input(
     ]
     for params in invalid_queries:
         assert (
-            workspace.client.get(
-                PREFIX, headers=a.headers(), params={"purpose_id": a.purpose, **params}
-            ).status_code
-            == 422
+            workspace.client.get(PREFIX, headers=a.headers(), params={**params}).status_code == 422
         )
     assert (
         workspace.client.get(
             PREFIX,
             headers={**a.headers(), "X-Tenant-ID": a.tenant},
-            params={"purpose_id": a.purpose},
+            params={},
         ).status_code
         == 403
     )
-    assert workspace.client.get(PREFIX, params={"purpose_id": a.purpose}).status_code == 401
+    assert workspace.client.get(PREFIX, params={}).status_code == 401
     assert (
         workspace.client.post(
             PREFIX,
             headers={"Authorization": "Bearer " + a.token},
-            json={"name": "SYNTHETIC", "purpose_id": a.purpose},
+            json={"name": "SYNTHETIC"},
         ).status_code
         == 422
     )
@@ -260,8 +359,8 @@ def test_company_validation_owner_and_no_tenant_input(
         assert connection.execute("SELECT count(*) FROM cv.company").fetchone() == (0,)
 
 
-def test_company_foreign_tenant_purpose_and_membership_revocation(
-    workspace: AuthWorkspace, authority: Authority
+def test_company_foreign_tenant_retired_input_and_membership_revocation(
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
     foreign_tenant, foreign_company, foreign_user = uuid4(), uuid4(), uuid4()
@@ -285,15 +384,10 @@ def test_company_foreign_tenant_purpose_and_membership_revocation(
             (foreign_tenant, foreign_company),
         )
     path = PREFIX + "/" + str(foreign_company)
-    assert (
-        workspace.client.get(
-            path, headers=a.headers(), params={"purpose_id": a.purpose}
-        ).status_code
-        == 404
-    )
+    assert workspace.client.get(path, headers=a.headers(), params={}).status_code == 404
     for suffix, body in [
-        ("", {"name": "bad", "purpose_id": a.purpose, "expected_revision": 1}),
-        ("/archive", {"purpose_id": a.purpose, "expected_revision": 1}),
+        ("", {"name": "bad", "expected_revision": 1}),
+        ("/archive", {"expected_revision": 1}),
     ]:
         assert (
             workspace.client.post(path + suffix, headers=a.headers(), json=body).status_code == 404
@@ -304,7 +398,6 @@ def test_company_foreign_tenant_purpose_and_membership_revocation(
             headers=a.headers(),
             json={
                 "name": "SYNTHETIC",
-                "purpose_id": a.purpose,
                 "recruiter_owner_id": str(foreign_user),
             },
         ).status_code
@@ -314,31 +407,21 @@ def test_company_foreign_tenant_purpose_and_membership_revocation(
         workspace.client.get(
             PREFIX, headers=a.headers(), params={"purpose_id": str(uuid4())}
         ).status_code
-        == 403
+        == 422
     )
-    assert (
-        workspace.client.get(PREFIX, headers=a.headers(), params={"purpose_id": a.purpose}).json()[
-            "items"
-        ]
-        == []
-    )
+    assert workspace.client.get(PREFIX, headers=a.headers(), params={}).json()["items"] == []
     record = create(workspace, a, "SYNTHETIC owned")
     with workspace.connect() as connection:
         connection.execute(
             "UPDATE cv.membership SET active=false WHERE (tenant_id,user_id)=(%s,%s)",
             (a.tenant, a.user),
         )
-    assert (
-        workspace.client.get(
-            PREFIX, headers=a.headers(), params={"purpose_id": a.purpose}
-        ).status_code
-        == 403
-    )
+    assert workspace.client.get(PREFIX, headers=a.headers(), params={}).status_code == 403
     assert (
         workspace.client.post(
             PREFIX + "/" + record["id"],
             headers=a.headers(),
-            json={"name": "denied", "purpose_id": a.purpose, "expected_revision": 1},
+            json={"name": "denied", "expected_revision": 1},
         ).status_code
         == 403
     )
@@ -349,11 +432,11 @@ def test_company_foreign_tenant_purpose_and_membership_revocation(
 
 
 def test_company_concurrent_create_and_revision(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
     key = str(uuid4())
-    body = {"name": "SYNTHETIC concurrent", "purpose_id": a.purpose}
+    body = {"name": "SYNTHETIC concurrent"}
 
     def submit(_: int) -> Any:
         return workspace.client.post(PREFIX, headers=a.headers(key), json=body)
@@ -384,7 +467,7 @@ def test_company_concurrent_create_and_revision(
 
 
 def test_company_archive_positions_history_and_parent_guard(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
     record = create(workspace, a, "SYNTHETIC parent")
@@ -395,7 +478,7 @@ def test_company_archive_positions_history_and_parent_guard(
             (a.tenant, position, record["id"]),
         )
     path = PREFIX + "/" + record["id"] + "/archive"
-    body = {"purpose_id": a.purpose, "expected_revision": 1}
+    body = {"expected_revision": 1}
     denied = workspace.client.post(path, headers=a.headers(), json=body)
     assert denied.status_code == 409 and denied.json()["code"] == "COMPANY_ACTIVE_POSITIONS"
     with workspace.connect() as connection:
@@ -413,7 +496,7 @@ def test_company_archive_positions_history_and_parent_guard(
 
 
 def test_company_two_configurations_and_required_missing_invalid(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
     raw = json.loads(Path("infra/config/test.json").read_text(encoding="utf-8"))
@@ -433,9 +516,7 @@ def test_company_two_configurations_and_required_missing_invalid(
         Settings.model_validate(invalid)
     for name in ["SYNTHETIC a", "SYNTHETIC b", "SYNTHETIC c"]:
         create(workspace, a, name)
-    baseline = workspace.client.get(
-        PREFIX, headers=a.headers(), params={"purpose_id": a.purpose}
-    ).json()
+    baseline = workspace.client.get(PREFIX, headers=a.headers(), params={}).json()
     assert baseline["limit"] == 20 and len(baseline["items"]) == 3
     resources = workspace.settings.resources.model_copy(
         update={
@@ -453,7 +534,7 @@ def test_company_two_configurations_and_required_missing_invalid(
         {**workspace.settings.model_dump(mode="json"), "resources": resources.model_dump()}
     )
     with TestClient(create_app(alternate), base_url=alternate.network.api_origin) as client:
-        result = client.get(PREFIX, headers=a.headers(), params={"purpose_id": a.purpose})
+        result = client.get(PREFIX, headers=a.headers(), params={})
         assert (
             result.status_code == 200
             and result.json()["limit"] == 1
@@ -468,58 +549,40 @@ def test_company_two_configurations_and_required_missing_invalid(
             rejected = client.post(
                 PREFIX,
                 headers=a.headers(),
-                json={"name": "SYNTHETIC ok", "purpose_id": a.purpose, field_name: value},
+                json={"name": "SYNTHETIC ok", field_name: value},
             )
             assert rejected.status_code == 422
             accepted = workspace.client.post(
                 PREFIX,
                 headers=a.headers(),
-                json={"name": "SYNTHETIC ok", "purpose_id": a.purpose, field_name: value},
+                json={"name": "SYNTHETIC ok", field_name: value},
             )
             assert accepted.status_code == 201
-        too_long_search = client.get(
-            PREFIX, headers=a.headers(), params={"purpose_id": a.purpose, "q": "x" * 11}
-        )
+        too_long_search = client.get(PREFIX, headers=a.headers(), params={"q": "x" * 11})
         assert too_long_search.status_code == 422
-        duplicate = client.post(
-            PREFIX, headers=a.headers(), json={"name": "SYNTHETIC ok", "purpose_id": a.purpose}
-        )
+        duplicate = client.post(PREFIX, headers=a.headers(), json={"name": "SYNTHETIC ok"})
         assert duplicate.status_code == 201
         assert len(duplicate.json()["duplicate_suggestions"]) == 1
         for _ in range(3):
             baseline_duplicate = workspace.client.post(
                 PREFIX,
                 headers=a.headers(),
-                json={"name": "SYNTHETIC ok", "purpose_id": a.purpose},
+                json={"name": "SYNTHETIC ok"},
             )
             assert baseline_duplicate.status_code == 201
         assert len(baseline_duplicate.json()["duplicate_suggestions"]) == 5
-        max_page = client.get(
-            PREFIX, headers=a.headers(), params={"purpose_id": a.purpose, "limit": 2}
-        )
+        max_page = client.get(PREFIX, headers=a.headers(), params={"limit": 2})
         assert max_page.status_code == 200 and len(max_page.json()["items"]) == 2
+        assert client.post(PREFIX, headers=a.headers(), json={"name": "x" * 13}).status_code == 422
         assert (
-            client.post(
-                PREFIX, headers=a.headers(), json={"name": "x" * 13, "purpose_id": a.purpose}
-            ).status_code
-            == 422
-        )
-        assert (
-            client.post(
-                PREFIX, headers=a.headers(), json={"name": "SYNTHETIC ok", "purpose_id": a.purpose}
-            ).status_code
+            client.post(PREFIX, headers=a.headers(), json={"name": "SYNTHETIC ok"}).status_code
             == 201
         )
-        assert (
-            client.get(
-                PREFIX, headers=a.headers(), params={"purpose_id": a.purpose, "limit": 3}
-            ).status_code
-            == 422
-        )
+        assert client.get(PREFIX, headers=a.headers(), params={"limit": 3}).status_code == 422
 
 
 def test_company_interruption_rolls_back_all_related_rows(
-    workspace: AuthWorkspace, authority: Authority
+    workspace: AuthWorkspace, authority: RoleAuthority
 ) -> None:
     a = authority
     service = Companies(
@@ -527,17 +590,15 @@ def test_company_interruption_rolls_back_all_related_rows(
         workspace.settings.resources,
     )
     with pytest.raises(RuntimeError, match="SYNTHETIC_INTERRUPT"):
-        with service.transaction(a.token, UUID(a.purpose)) as (tx, _):
+        with service.transaction(a.token) as (tx, _):
             # Real mutation, then caller interruption before transaction-owner finalization.
-            from psycopg.types.json import Jsonb
 
             tx.execute(
-                "SELECT cv.company_write_v1(%s,%s,%s,%s,%s,%s,%s)",
+                "SELECT cv.company_write_v2(%s,%s,%s,%s,%s,%s)",
                 (
                     "create",
                     None,
                     None,
-                    a.purpose,
                     uuid4(),
                     Jsonb({"name": "SYNTHETIC interrupted"}),
                     Jsonb(
@@ -564,7 +625,7 @@ def test_company_interruption_rolls_back_all_related_rows(
             "create",
             a.token,
             uuid4(),
-            CompanyCreate(name="SYNTHETIC recovered", purpose_id=UUID(a.purpose)),
+            CompanyCreate(name="SYNTHETIC recovered"),
         ).company.revision
         == 1
     )

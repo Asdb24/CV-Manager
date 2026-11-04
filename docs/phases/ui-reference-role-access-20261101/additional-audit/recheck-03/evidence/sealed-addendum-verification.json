@@ -1,0 +1,238 @@
+{
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "observed_at": "2026-11-04T02:42:46.632649+00:00",
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "addendum_manifest_sha256": "aff637d158b506df3ab9c9744df4f50374e800d73bd5f4fd99f2393cbcc8a282",
+  "addendum_files": 51,
+  "addendum_tree": "6a2ccf7a4a1f34a5061fe4dcfeb1f1040033caa2",
+  "base_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+  "base_candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "file_integrity_issues": [],
+  "internal_markdown_broken_links": [
+    {
+      "path": "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/pre-seal-status.md",
+      "target": "../product/STAFF_ROLE_ACCESS_AMENDMENT_2026_11_01.md"
+    },
+    {
+      "path": "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/pre-seal-status.md",
+      "target": "ui-reference-role-access-20261101/README.md"
+    }
+  ],
+  "exact_tree_delta": true,
+  "seal_run": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4",
+  "sealed_manifest_sha256": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+  "sealed_manifest_file_count": 46,
+  "sealed_file_mismatches": [],
+  "separate_preseal": {
+    "schema": "cv-readonly-verification/v1",
+    "verified": true,
+    "outcome": "PASS",
+    "sealed": false,
+    "run": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4",
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "manifest_sha256": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+    "artifact_files": 46,
+    "baseline": {
+      "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+      "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+      "files": 657,
+      "unchanged": true,
+      "original07_bytes_restored": false
+    },
+    "accounting": {
+      "groups": [
+        {
+          "framework": "pytest",
+          "suite": "project-pytest",
+          "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+          "unique_tests": 398,
+          "unique_final_statuses": {
+            "failed": 0,
+            "passed": 398,
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "attempt_statuses": {
+            "failed": 0,
+            "passed": 398,
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "retry_observations": 0,
+          "flaky_ids": []
+        }
+      ],
+      "cross_framework_grand_total": null,
+      "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate."
+    },
+    "limitations": "Consistency and scoped writer guards; no administrator-resistant authenticity or independent human review."
+  },
+  "separate_postseal": {
+    "schema": "cv-readonly-verification/v1",
+    "verified": true,
+    "outcome": "PASS",
+    "sealed": true,
+    "run": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4",
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "manifest_sha256": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+    "artifact_files": 46,
+    "baseline": {
+      "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+      "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+      "files": 657,
+      "unchanged": true,
+      "original07_bytes_restored": false
+    },
+    "accounting": {
+      "groups": [
+        {
+          "framework": "pytest",
+          "suite": "project-pytest",
+          "collection_id": "9f6e572114ce01692330b236282e0d517283ab3808bfb3194c13ce126abcd8fa",
+          "unique_tests": 398,
+          "unique_final_statuses": {
+            "failed": 0,
+            "passed": 398,
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "attempt_statuses": {
+            "failed": 0,
+            "passed": 398,
+            "skipped": 0,
+            "xfailed": 0,
+            "xpassed": 0
+          },
+          "retry_observations": 0,
+          "flaky_ids": []
+        }
+      ],
+      "cross_framework_grand_total": null,
+      "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate."
+    },
+    "limitations": "Consistency and scoped writer guards; no administrator-resistant authenticity or independent human review."
+  },
+  "commands": {
+    "current-frozen-migrations": {
+      "exit_code": 0,
+      "status": "completed",
+      "source_drift": false,
+      "process_tree_exited": true
+    },
+    "current-python-unit": {
+      "exit_code": 0,
+      "status": "completed",
+      "source_drift": false,
+      "process_tree_exited": true
+    },
+    "current-ui-packet": {
+      "exit_code": 0,
+      "status": "completed",
+      "source_drift": false,
+      "process_tree_exited": true
+    },
+    "current-write-guard": {
+      "exit_code": 0,
+      "status": "completed",
+      "source_drift": false,
+      "process_tree_exited": true
+    }
+  },
+  "copy_provenance_count": 23,
+  "copy_provenance_issues": [],
+  "own_actual_review_attached_unchanged": true,
+  "publication": {
+    "schema": "cv-engineering-seal-publication/v1",
+    "run": "docs/verification-runs/ui-role-access-20261101/20261104T023428200832Z-b6ec98baf25be2a4",
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "engineering_seal": "PASS",
+    "original_manifest_sha256": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+    "separate_preseal_verified": true,
+    "separate_postseal_verified": true,
+    "raw_postseal_sha256": "2500b3a525b43729fbcb81f3dbe1e16ab4615096df97273f947dc012b24c931f",
+    "main_unit_cases": 398,
+    "same_reviewer_outcome": "CLOSED / PASS NO BUG within declared scope",
+    "additional_audit": "PASS bounded closure",
+    "private_delivery": "PENDING_SEPARATE_EXACT_TREE_REVIEW_AND_REMOTE_READBACK",
+    "full_original_run_availability": "LOCAL_CONTEXT_ONLY; published selected sanitized byte-provenance copies do not include process-tree diagnostics and every sealed artifact. Remote copied manifest alone cannot reverify missing local originals."
+  },
+  "baseline": {
+    "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+    "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+    "files": 657,
+    "unchanged": true,
+    "original07_bytes_restored": false
+  },
+  "before": {
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+    "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155"
+  },
+  "after": {
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+    "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155"
+  },
+  "metadata_paths": [
+    "docs/phases/UI_REFERENCE_ROLE_ACCESS_STATUS.md",
+    "docs/phases/ui-reference-role-access-20261101/README.md",
+    "docs/phases/ui-reference-role-access-20261101/VERIFICATION.md",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/AUDIT.md",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/audit.json",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/candidate05-review.json",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/check_candidate05.py",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/incident-and-closure-verification.json",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/index.json",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/metadata-addendum-review.json",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/native-brand-verification.json",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/native-check.log",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/native-ico-decoded.png",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/verify_incident_and_closure.py",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/verify_metadata_addendum.py",
+    "docs/phases/ui-reference-role-access-20261101/additional-audit/recheck-02/evidence/verify_native_brand.py",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/LIMITS.md",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/MAIN_SELF_REVIEW.md",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/PROVENANCE.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/candidate-closure-readback.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/candidate-tree.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/index-incident03-restoration.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/main-checkpoint-outcome.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-review-20261104/main-checks-verifier.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/PROVENANCE.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/PUBLICATION.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/README.md",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-frozen-migrations/end.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-frozen-migrations/stderr.log",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-frozen-migrations/stdout.log",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-python-unit/end.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-python-unit/raw/pytest.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-python-unit/stderr.log",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-python-unit/stdout.log",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-ui-packet/end.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-ui-packet/stderr.log",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-ui-packet/stdout.log",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-write-guard/end.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-write-guard/stderr.log",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/commands/current-write-guard/stdout.log",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/manifest.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/outcome.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/pre-seal-status.md",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/preseal.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/report.md",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/review/additional-user-requested-audit.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/review/candidate05-and-metadata08-approval.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/review/main-self-review.md",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/review/review.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/seal.json",
+    "docs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/sealed.json"
+  ],
+  "approval_scope": "Exact51-file addendum SHA/tree only; unchanged previously approved candidate05 content remains approved. No future bytes or actual Git delivery status approved.",
+  "pending_delivery": "NOT_COMMITTED_NOT_PUSHED as of supplied C1 manifest; this auditor does not commit or push."
+}

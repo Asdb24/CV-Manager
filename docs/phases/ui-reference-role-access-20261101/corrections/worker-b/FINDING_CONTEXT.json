@@ -1,0 +1,26 @@
+{
+  "id": "UIROLE-CURIE-R1",
+  "severity": "P3",
+  "reported_title": "Active readiness metadata still declares retired current_purpose dependency",
+  "reported_before": {
+    "request": "GET /ready",
+    "status": 503,
+    "company_capability": {
+      "state": "unavailable",
+      "required_dependencies": [
+        "database",
+        "staff_authentication",
+        "current_purpose"
+      ],
+      "code": "COMPANY_DATABASE_OR_API_REQUIRED",
+      "owner_phase": "07"
+    },
+    "configured_database": false,
+    "services_started": false,
+    "source_path": "packages/foundation/src/cv_foundation/database.py",
+    "source_sha256": "ab2eddd956ba8db02a9fc6227b54dbba0a4f4e0465ccaabce4dd20abcbdb1946"
+  },
+  "before_evidence_note": "Copied safe reviewer observation fields; reviewer originals remain unchanged. Finding state remains reviewer-owned.",
+  "correction": "Company required_dependencies replaces current_purpose with current_account_role; comment names current authenticated account-role authority. No availability/authentication behavior changed.",
+  "recheck": "Pending SAME Curie; no replacement reviewer or approval claimed."
+}
