@@ -1,8 +1,8 @@
 # Staff/public UI integration and account-role access
 
-Status: ENGINEERING_ACCEPTED_DELIVERY_PENDING —4November2026.
+Status: ENGINEERING_AND_PRIVATE_SOURCE_DELIVERY_VERIFIED —4November2026.
 Engineering decision: PASS.
-Gate decision: STOP (private Git delivery still pending).
+Gate decision: PASS (bounded UI/account-role goal; actual reviewed source delivery verified).
 
 This is the separately authorized UI/account-role goal. It executes no successor
 numbered phase and grants no AI qualification, release or deployment.
@@ -69,9 +69,14 @@ The full sealed run is local-context evidence; published selected sanitized copi
 record exact original hashes and transforms. The copied manifest alone is not a
 complete independently verifiable remote archive.
 
-Private delivery still requires SAME reviewer approval of the exact metadata
-addendum/tree, scoped commit/push, and exact remote SHA/branch readback. Delivery
-receipts remain outside sealed engineering records and explicitly identify the
-HEAD/index transition. Preserve unrelated staged work and the shared HEAD/index.
-No Actions dispatch, release, merge or deployment is authorized. Final gate stays
-STOP until actual reviewed PRIVATE Git delivery is verified.
+Reviewed PRIVATE source delivery is now verified: commit`1b935e68e006d96b37baaa102ae1554327c87a20`,
+branch`codex/ui-reference-role-access`, exact tree`40b2316c27b15f3dc6b3f8a0315e88223d73d6d5`. Fresh post-push remote SHA and
+private account/repository readback agree; shared checkout HEAD/index/staged
+entries and657external baseline records remain unchanged. See the
+[delivery receipt](ui-reference-role-access-20261101/delivery/README.md).
+
+This operational-pointer follow-up is metadata only; its own reviewed remote
+readback stays in a separate delivery receipt outside the engineering seal.
+No Actions dispatch, release, merge, deployment, successor phase or AI
+qualification is established. PASS is bounded by the implementation/test matrix
+and disclosed image/accessibility/later-service limits above.

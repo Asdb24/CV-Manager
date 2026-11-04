@@ -2,7 +2,8 @@
 
 Current engineering handoff, 4 November 2026. Engineering acceptance, SAME review,
 additional audit and separate seal verification have passed. Exact reviewed private
-Git delivery remains pending. This packet does not close
+Git source delivery is verified in [the delivery receipt](delivery/README.md).
+This packet does not close
 a numbered product phase or qualify AI/release behavior.
 
 The supplied 31 October source, CSS, fonts, SVGs and 64 images govern the UI.

@@ -1,0 +1,62 @@
+{
+  "auditor_uuid": "3bf71e74-7a65-4fcd-9577-a0de6ab69870",
+  "observed_at": "2026-11-04T02:47:45.579379+00:00",
+  "audit_outcome": "PASS",
+  "scope": "Private-only exact57-path metadata followup; existing full product/additional closure remains bounded and unchanged.",
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "addendum_manifest_sha256": "4c4fe361158c09918d47f56fbe1722ca9bc8ef6901dc413f85ee759968844116",
+  "approved_tree": "40b2316c27b15f3dc6b3f8a0315e88223d73d6d5",
+  "base_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+  "files": 57,
+  "tree_vs_old51_delta": "A\tdocs/phases/ui-reference-role-access-20261101/additional-audit/recheck-03/AUDIT.md\nA\tdocs/phases/ui-reference-role-access-20261101/additional-audit/recheck-03/audit.json\nA\tdocs/phases/ui-reference-role-access-20261101/additional-audit/recheck-03/evidence/index.json\nA\tdocs/phases/ui-reference-role-access-20261101/additional-audit/recheck-03/evidence/sealed-addendum-verification.json\nA\tdocs/phases/ui-reference-role-access-20261101/additional-audit/recheck-03/evidence/verify_sealed_addendum.py\nA\tdocs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/PRE_SEAL_STATUS_SNAPSHOT_PROVENANCE.json\nM\tdocs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/README.md\nR100\tdocs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/pre-seal-status.md\tdocs/phases/ui-reference-role-access-20261101/main/final-seal-20261104/pre-seal-status.snapshot.txt\n",
+  "integrity_issues": [],
+  "active_markdown_broken_links": [],
+  "snapshot": {
+    "exact_original_candidate05_bytes": true,
+    "sha256": "02df457221d942d259d29f1f7eaec0af54986d7121f418cc13d718ad7040dc0b",
+    "bytes": 9307,
+    "provenance": {
+      "schema": "cv-plaintext-historical-snapshot/v1",
+      "file": "pre-seal-status.snapshot.txt",
+      "sha256": "02df457221d942d259d29f1f7eaec0af54986d7121f418cc13d718ad7040dc0b",
+      "bytes": 9307,
+      "original_source_path": "docs/phases/UI_REFERENCE_ROLE_ACCESS_STATUS.md",
+      "original_navigation_base": "docs/phases/",
+      "original_candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+      "original_candidate_tree": "b2d05176f5ec7d196faa68d0df7b0f720e2aac79",
+      "transform": "NONE: exact original candidate05 bytes",
+      "presentation": "Plaintext dated snapshot only. Embedded Markdown paths retain the original source navigation base and are not current links in this relocated snapshot. Current operational pointer is docs/phases/UI_REFERENCE_ROLE_ACCESS_STATUS.md.",
+      "superseded_uncommitted_addendum_01_payload_retained": true,
+      "original_sealed_run_modified": false
+    },
+    "README_links_and_plaintext_disclosure": true,
+    "old_md_path_not_in_new_tree": true
+  },
+  "old_addendum01_and_payload_immutable": true,
+  "sealed_manifest_unchanged": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+  "actual_attached_audit_unchanged": true,
+  "before": {
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+    "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155"
+  },
+  "after": {
+    "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+    "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73",
+    "index_debug_sha256": "7a96474f2e35f0b067f5640bc299ca46cef4c73e13d642f7564c3362dcdce155"
+  },
+  "unresolved": [],
+  "future_unknown_bytes_approved": false,
+  "delivery_status": "NOT_COMMITTED_NOT_PUSHED in supplied manifest; no remote delivery verification here",
+  "limits": [
+    "No new public audit folder/output; this report is private per user instruction.",
+    "Same Curie owns final delivery approval independently; this is additional-auditor metadata readback only.",
+    "No SQL/browser/native rerun, source/tests/index/Git/DB/service mutation or new agent.",
+    "Old51-path approval stays dated and is not presented as proof of current P3 correction.",
+    "All prior scoped image/accessibility/native/future-owned service/AI/release limits remain."
+  ]
+}

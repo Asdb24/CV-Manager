@@ -1,0 +1,47 @@
+{
+  "schema": "cv-ui-private-delivery-approval/v1",
+  "reviewer_id": "01a1728b-2604-7f12-bd08-3c642127146c",
+  "reviewer_ids": [
+    "01a1728b-2604-7f12-bd08-3c642127146c"
+  ],
+  "read_only": true,
+  "approval_stage": "C1",
+  "source_digest": "6507049cf272dd99d5db5f804425ff47ccb9d0f33cd1b3aa744b27d1e82eb50c",
+  "candidate_manifest_sha256": "307702ceca5e80ed1aff48532a3a4c2d29bcb86ab83992641963d0dfcf0f7419",
+  "addendum_manifest_sha256": "4c4fe361158c09918d47f56fbe1722ca9bc8ef6901dc413f85ee759968844116",
+  "delivery_tree": "40b2316c27b15f3dc6b3f8a0315e88223d73d6d5",
+  "parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+  "branch": "codex/ui-reference-role-access",
+  "expected_remote": "ABSENT",
+  "repository": "Asdb24/CV-Manager",
+  "commit_message_sha256": "9d268d2fc8c7ee4e44721510399cb4fb32eca5fcc9a0d7e95a857c4b5fa90fed",
+  "delivery_program_sha256": "a918f4040fc960da1699b863bef57f433e6941f4d29ab1447cdadae1edbbd654",
+  "expected_shared_head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+  "expected_shared_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "commit_approved": true,
+  "private_push_approved": true,
+  "approved_executor_input": "DELIVERY_AUTHORIZED_INPUTS_07.json",
+  "approval_scope": "Only C1 commit constructed from this exact reviewed tree/parent/message by pinned v05 and ordinary private single-branch push after all its fresh runtime checks. No unknown tree, unreviewed metadata, force, merge, release, Actions or deployment.",
+  "content_scoped_files": 833,
+  "base_candidate_files": 779,
+  "addendum_paths": 57,
+  "engineering_manifest_sha256": "c2a2e6de60a2de5aa2b201dcd4963a27f65e972e9f50bef9de8738712279c3ef",
+  "actual_candidate_commit": "Created only during the approved main execution; executor must confirm exact parent/tree and retain actual commit/remote readback. Approval grants no assertion that delivery has already occurred.",
+  "machinery_closure_path": ".local/ui-reference-20261101/review-curie/C1_MACHINERY_V05_CLOSURE_01.json",
+  "machinery_closure_sha256": "a0cc88a8557820ffac1c1c39ca800af0ebb58fedf25e0df50735dc2f4b8f9bc3",
+  "required_runtime_checks": [
+    "Fresh exact singleton approved effective fetch/push URL arrays and mirror=false.",
+    "Fresh account92921533/Asdb24, exactPRIVATE repository/pushpermission and approved ancestry/parent/author/committer.",
+    "Current delivery branch remote/local absent; no automatic retry/rollback after ambiguous outcome.",
+    "Bounded sole explicit branch push with --no-follow-tags and independent post-push remote/private identity readbacks on every outcome.",
+    "Original shared HEAD/index/staged/source/external baseline preserved; final receipt must disclose actual delivery branch ref transition."
+  ],
+  "conditions_after_C1": [
+    "Main supplies actual terminal C1 receipt/commit/tree/remote metadata and preservation for SAME reviewer readback.",
+    "C2 requires NEW exact metadata/tree/message/parent/expected-remote approval after actual C1 remote verification. C1 approval cannot authorize input08 or stageC2.",
+    "Current engineering PASS/delivery-pending STOP pointers remain until separately reviewed C2 remote delivery/activation."
+  ],
+  "C2_approved": false,
+  "phase_or_final_delivery_gate_claim": false,
+  "recorded_at": "2026-11-04T14:55:34.832451+00:00"
+}

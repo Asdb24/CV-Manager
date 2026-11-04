@@ -1,0 +1,71 @@
+{
+  "schema": "cv-ui-private-delivery/v5",
+  "mode": "first",
+  "started_at": "2026-11-04T14:56:56.121622+00:00",
+  "repo": "Asdb24/CV-Manager",
+  "branch": "codex/ui-reference-role-access",
+  "parent": "920f2e1ff9314d009c383b60910dcdb429a3e607",
+  "tree": "40b2316c27b15f3dc6b3f8a0315e88223d73d6d5",
+  "approval_path": ".local/ui-reference-20261101/review-curie/C1_APPROVAL_SOURCE650_ADDENDUM02_V05_01.json",
+  "approval_sha256": "6b8ada593fa0c5b5f7a4821cfb0c98886d7c9af96f1f5f30ee156cf3d268705e",
+  "addendum_manifest_sha256": "4c4fe361158c09918d47f56fbe1722ca9bc8ef6901dc413f85ee759968844116",
+  "program_sha256": "a918f4040fc960da1699b863bef57f433e6941f4d29ab1447cdadae1edbbd654",
+  "expected_remote_before": "",
+  "push_attempted": true,
+  "verified": true,
+  "force": false,
+  "dispatch_merge_release_deployment": false,
+  "automatic_retry_or_rollback": false,
+  "shared_head_index_transition": "No shared checkout/index change; only separately reviewed delivery branch ref changes",
+  "effective_remote_urls": {
+    "fetch": [
+      "https://github.com/Asdb24/CV-Manager.git"
+    ],
+    "push": [
+      "https://github.com/Asdb24/CV-Manager.git"
+    ]
+  },
+  "remote_mirror": false,
+  "identity_private_before": {
+    "account": {
+      "id": 92921533,
+      "login": "Asdb24"
+    },
+    "repository": {
+      "full_name": "Asdb24/CV-Manager",
+      "permissions": {
+        "admin": true,
+        "maintain": true,
+        "pull": true,
+        "push": true,
+        "triage": true
+      },
+      "private": true,
+      "visibility": "private"
+    }
+  },
+  "remote_before": "",
+  "commit": "1b935e68e006d96b37baaa102ae1554327c87a20",
+  "push_exit": 0,
+  "remote_after": "1b935e68e006d96b37baaa102ae1554327c87a20",
+  "identity_private_after": {
+    "account": {
+      "id": 92921533,
+      "login": "Asdb24"
+    },
+    "repository": {
+      "full_name": "Asdb24/CV-Manager",
+      "permissions": {
+        "admin": true,
+        "maintain": true,
+        "pull": true,
+        "push": true,
+        "triage": true
+      },
+      "private": true,
+      "visibility": "private"
+    }
+  },
+  "original_HEAD_index_staged_preserved": true,
+  "finished_at": "2026-11-04T14:57:17.825142+00:00"
+}

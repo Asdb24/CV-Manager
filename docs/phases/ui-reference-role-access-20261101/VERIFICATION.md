@@ -103,8 +103,9 @@ Final main self-review, SAME Curie CLOSED/PASS NO BUG, additional audit PASS and
 separate pre/post-seal verifiers have completed. Owning final run
 20261104T023428200832Z-b6ec98baf25be2a4 executed398unit/guard/frozen/packet checks
 at current source before sealing. Selected copies and explicit local-archive limits
-are in main/final-seal-20261104. Reviewed PRIVATE Git delivery remains required;
-current final gate is STOP until exact remote readback.
+are in main/final-seal-20261104. Reviewed PRIVATE source delivery is now verified
+in the actual C1 receipt below; the separate metadata follow-up remote readback
+is recorded outside the engineering seal. The bounded current pointer is PASS.
 
 The first maximized normal-use run timed out after a visible save, before its
 API/SQL readback and graceful cleanup receipts. It remains FAIL. The new run above
@@ -114,3 +115,11 @@ the icon README during compilation. The following build kept source unchanged
 and passed. Icon generation wrote all files before a cp1252 console-print error;
 their original SVG/generator hashes and successful build/native use are recorded.
 The new artifacts disclose these limits and preserve all original records.
+
+## Actual private source delivery
+
+Exact reviewed C1 commit`1b935e68e006d96b37baaa102ae1554327c87a20` and branch`codex/ui-reference-role-access` were
+read back from the verified private repository, with fresh post-push identity/private
+metadata and shared HEAD/index/staged preservation. The separate [delivery receipt](delivery/README.md)
+records actual results. This metadata follow-up grants no new product/AI/release
+behavior; its final remote readback remains separate from the sealed engineering run.

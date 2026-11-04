@@ -1,0 +1,23 @@
+[
+  {
+    "path": "receipt-c1.json",
+    "sha256": "dfccec794017a46522772dd4272f81e525411beb0c11af1d9d50ec412737e38f",
+    "bytes": 2265,
+    "original_local_context": ".local/ui-reference-20261101/main/delivery-receipt-01.json",
+    "transform": "NONE: exact original bytes"
+  },
+  {
+    "path": "review-c1-approval.json",
+    "sha256": "6b8ada593fa0c5b5f7a4821cfb0c98886d7c9af96f1f5f30ee156cf3d268705e",
+    "bytes": 3376,
+    "original_local_context": ".local/ui-reference-20261101/review-curie/C1_APPROVAL_SOURCE650_ADDENDUM02_V05_01.json",
+    "transform": "NONE: exact original bytes"
+  },
+  {
+    "path": "additional-audit-exact-metadata.json",
+    "sha256": "607fcece40aca89c02c3b724701966f68030f33a83a1e4d4392b4055ee3fae0b",
+    "bytes": 4640,
+    "original_local_context": ".local/ui-reference-20261101/additional-audit/recheck-04/audit.json",
+    "transform": "NONE: exact original bytes"
+  }
+]
