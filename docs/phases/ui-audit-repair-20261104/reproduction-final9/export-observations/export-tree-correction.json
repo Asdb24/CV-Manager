@@ -1,0 +1,9 @@
+{
+  "original_proposed_tree": "338bcd497c8bd44aec2b9200f93d0f44b133bc59",
+  "corrected_proposed_tree": "2dcfcc3f18ff4238a7d954a2a6b53389b1cebf99",
+  "path": "packages/ui/src/reference/workspace.css",
+  "before_sha256": "70515fa4ee839c2b18500842c9e51c889086a634066a53116a478a6191086d70",
+  "after_sha256": "4e3e457064996fffab70332b2b2a3afc805519c2fa925f3b70884ffe4fae9864",
+  "product_tests_before_correction": 0,
+  "dependency_manifests_unchanged": true
+}

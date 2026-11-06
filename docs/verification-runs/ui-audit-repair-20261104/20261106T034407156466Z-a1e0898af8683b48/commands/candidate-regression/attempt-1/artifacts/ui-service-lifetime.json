@@ -1,0 +1,257 @@
+{
+  "api_events": [],
+  "api_port_closed": true,
+  "api_thread_stopped": true,
+  "database_lifecycle_owner": "coordinator-wrapper",
+  "database_owner": "main",
+  "observations": [
+    {
+      "at": "2026-11-06T03:45:45.330188+00:00",
+      "identity": {
+        "created": "134384103452735964",
+        "pid": 17240,
+        "running": true
+      },
+      "phase": "bound-before-release"
+    },
+    {
+      "at": "2026-11-06T03:45:48.177553+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384103452735964",
+            "pid": 17240,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 10384,
+          "pid": 17240
+        },
+        {
+          "identity": {
+            "created": "134384103453331905",
+            "pid": 10412,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 17240,
+          "pid": 10412
+        },
+        {
+          "identity": {
+            "created": "134384103453511161",
+            "pid": 15952,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 17240,
+          "pid": 15952
+        },
+        {
+          "identity": {
+            "created": "134384103454162522",
+            "pid": 6324,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 15952,
+          "pid": 6324
+        },
+        {
+          "identity": {
+            "created": "134384103458216630",
+            "pid": 1704,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6324,
+          "pid": 1704
+        }
+      ],
+      "phase": "real-http-ready"
+    },
+    {
+      "at": "2026-11-06T03:45:48.308072+00:00",
+      "identity": {
+        "created": "134384103482091041",
+        "pid": 13588,
+        "running": true
+      },
+      "phase": "browser-bound-before-release"
+    },
+    {
+      "active": false,
+      "at": "2026-11-06T03:48:34.411973+00:00",
+      "members": [],
+      "phase": "stopped"
+    }
+  ],
+  "operator": [
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:45:57.380705+00:00",
+      "executed": true,
+      "id": "1ee8791f-723d-437d-a1e1-be486ca6dd33"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:04.976558+00:00",
+      "executed": true,
+      "id": "d5170ff5-f775-488b-8550-4f775fd4910a"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:07.541682+00:00",
+      "executed": true,
+      "id": "31cda565-2a02-41e8-aacf-aa49785989dd"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:12.944632+00:00",
+      "executed": true,
+      "id": "2592cb29-2f9a-403c-b6ce-84b83a0fc6dc"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:15.506430+00:00",
+      "executed": true,
+      "id": "afcc2e05-4b4e-4b23-ae04-5889ef83a28d"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:18.713783+00:00",
+      "executed": true,
+      "id": "90c02cc8-e198-4fc4-a8b6-dc2e11f188c4"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:19.538353+00:00",
+      "executed": true,
+      "id": "f89160ed-990d-40fa-898a-71c3920af796"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:24.071490+00:00",
+      "executed": true,
+      "id": "454d8d8d-6f3c-495e-9736-9b48a3dcd55c"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:31.856857+00:00",
+      "executed": true,
+      "id": "9a599762-a8a8-4f52-b37c-efa6e1a06d7f"
+    },
+    {
+      "action": "account-disable",
+      "at": "2026-11-06T03:46:36.331199+00:00",
+      "executed": true,
+      "id": "4c7fbc97-9404-4c5b-b404-70becb1873f9"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:36.706663+00:00",
+      "executed": true,
+      "id": "9b474c39-a803-4f25-b171-874fc407d6de"
+    },
+    {
+      "action": "account-enable",
+      "at": "2026-11-06T03:46:37.563382+00:00",
+      "executed": true,
+      "id": "fcd30833-5cc1-46ce-b118-c3e5924407c4"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:46:42.298487+00:00",
+      "executed": true,
+      "id": "c7615996-e4c7-4d4a-9cfa-f3ce849234e3"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:47:05.979588+00:00",
+      "executed": true,
+      "id": "4c0becd2-a52c-4346-95fb-f47f05aa424d"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:47:06.363720+00:00",
+      "executed": true,
+      "id": "76062c77-59fc-4772-8e64-f98e3de8c726"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:47:15.335384+00:00",
+      "executed": true,
+      "id": "b4716055-31e9-400b-b2b2-d4c30e26672a"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:47:29.414846+00:00",
+      "executed": true,
+      "id": "62b98830-b405-48b0-864e-2181e375ccfe"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:47:29.570329+00:00",
+      "executed": true,
+      "id": "3d7ca706-731b-464f-956e-908783416e63"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:47:34.835165+00:00",
+      "executed": true,
+      "id": "0e1b3d44-1697-4c9c-bcbe-e32f22926ee6"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:47:58.124182+00:00",
+      "executed": true,
+      "id": "88d65f06-5ac8-4e7f-b39f-476d4b0c0b42"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:47:58.403813+00:00",
+      "executed": true,
+      "id": "54b03e87-1841-4b20-a9c2-4ad45f6f2d5b"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:48:06.974892+00:00",
+      "executed": true,
+      "id": "5310a9ad-8397-4452-9ece-1a9fda4f91f6"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:48:21.123227+00:00",
+      "executed": true,
+      "id": "f99e9b67-52c4-49ca-991a-49ae08cb79ee"
+    },
+    {
+      "action": "candidate-readback",
+      "at": "2026-11-06T03:48:21.281645+00:00",
+      "executed": true,
+      "id": "e70c166a-cce0-4a4b-a953-50fe9d9242ea"
+    }
+  ],
+  "operator_error_types": [],
+  "operator_thread_stopped": true,
+  "original_database_used": false,
+  "schema_revision": "0040_staff_role_business",
+  "seconds": 173.6911682,
+  "synthetic_only": true,
+  "ui_port_closed": true
+}

@@ -1,0 +1,11 @@
+
+Running 6 tests using 1 worker
+
+  ok 1 tests\ui\candidate-duplicate-refresh.spec.ts:48:3 › duplicate empty refresh removes private suggestions and preserves an unsaved draft (643ms)
+  ok 2 tests\ui\candidate-duplicate-refresh.spec.ts:48:3 › duplicate failed refresh removes private suggestions and preserves an unsaved draft (527ms)
+  ok 3 tests\ui\candidate-duplicate-refresh.spec.ts:81:1 › selected-person withdrawal removes suggestions and closes the private editor (488ms)
+  ok 4 tests\ui\candidate-duplicate-refresh.spec.ts:105:3 › late duplicate reply cannot revive a previous selection scope (466ms)
+  ok 5 tests\ui\candidate-duplicate-refresh.spec.ts:105:3 › late duplicate reply cannot revive a previous session scope (424ms)
+  ok 6 tests\ui\candidate-duplicate-refresh.spec.ts:145:1 › duplicate authority denial clears private views and the editor (504ms)
+
+  6 passed (3.9s)

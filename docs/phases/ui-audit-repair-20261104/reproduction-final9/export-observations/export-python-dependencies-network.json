@@ -1,0 +1,13 @@
+{
+  "tree": "2dcfcc3f18ff4238a7d954a2a6b53389b1cebf99",
+  "argv": [
+    "uv",
+    "sync",
+    "--locked",
+    "--no-progress"
+  ],
+  "cwd": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export",
+  "exit_code": 0,
+  "seconds": 4.690916599999582,
+  "scope": "fresh isolated proposed tree; no commit or push"
+}

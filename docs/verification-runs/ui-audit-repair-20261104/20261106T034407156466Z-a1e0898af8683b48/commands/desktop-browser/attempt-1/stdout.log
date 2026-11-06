@@ -1,0 +1,130 @@
+[
+  {
+    "name": "invalid initial route is recovered after real HTTP login",
+    "status": "passed"
+  },
+  {
+    "name": "safe hash #constructor",
+    "status": "passed"
+  },
+  {
+    "name": "safe hash #toString",
+    "status": "passed"
+  },
+  {
+    "name": "safe hash #__proto__",
+    "status": "passed"
+  },
+  {
+    "name": "safe hash #unexpected",
+    "status": "passed"
+  },
+  {
+    "name": "skip preserves route overview",
+    "status": "passed"
+  },
+  {
+    "name": "skip preserves route companies",
+    "status": "passed"
+  },
+  {
+    "name": "skip preserves route positions",
+    "status": "passed"
+  },
+  {
+    "name": "skip preserves route candidates",
+    "status": "passed"
+  },
+  {
+    "name": "skip preserves route review",
+    "status": "passed"
+  },
+  {
+    "name": "skip preserves route compare",
+    "status": "passed"
+  },
+  {
+    "name": "skip preserves route reports",
+    "status": "passed"
+  },
+  {
+    "name": "skip preserves route settings",
+    "status": "passed"
+  },
+  {
+    "name": "skip preserves selected company deep link",
+    "status": "passed"
+  },
+  {
+    "name": "overview 1280 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "companies 1280 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "candidates 1280 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "review 1280 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "settings 1280 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "overview 1024 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "companies 1024 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "candidates 1024 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "review 1024 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "settings 1024 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "overview 390 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "companies 390 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "candidates 390 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "review 390 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "settings 390 render/axe",
+    "status": "passed"
+  },
+  {
+    "name": "tabs expose a visible keyboard focus",
+    "status": "passed"
+  },
+  {
+    "name": "no page-level runtime errors",
+    "status": "passed"
+  },
+  {
+    "name": "owned HTTP session revoked during cleanup",
+    "status": "passed"
+  }
+]

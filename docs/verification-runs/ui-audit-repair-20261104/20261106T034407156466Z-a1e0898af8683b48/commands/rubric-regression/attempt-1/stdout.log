@@ -1,0 +1,24 @@
+
+Running 19 tests using 1 worker
+
+  ok  1 tests\ui\rubric.spec.ts:28:3 › live position master/detail keeps real scope, keyboard tabs and guarded authoring 1280 (11.2s)
+  ok  2 tests\ui\rubric.spec.ts:28:3 › live position master/detail keeps real scope, keyboard tabs and guarded authoring 1024 (5.1s)
+  ok  3 tests\ui\rubric.spec.ts:193:3 › company pending Escape retains its lock and one committed record at 1280 (3.6s)
+  ok  4 tests\ui\rubric.spec.ts:193:3 › company pending Escape retains its lock and one committed record at 1024 (3.6s)
+  ok  5 tests\ui\rubric.spec.ts:255:1 › company uncertain close and reopen retries the same committed key (3.3s)
+  ok  6 tests\ui\rubric.spec.ts:300:1 › company committed response reconciles after leaving and remounting its view (4.2s)
+  ok  7 tests\ui\rubric.spec.ts:360:1 › a late committed company response after session revocation cannot revive its command (4.7s)
+  ok  8 tests\ui\rubric.spec.ts:434:1 › company revision conflict retains the draft and supports deliberate reapplication (4.2s)
+  ok  9 tests\ui\rubric.spec.ts:610:1 › real keyboard position and attributed JD authoring with saved readback (5.2s)
+  ok 10 tests\ui\rubric.spec.ts:732:3 › staff-authored rubric and policy SYNTHETIC Quality assurance at 1280 (14.1s)
+  ok 11 tests\ui\rubric.spec.ts:732:3 › staff-authored rubric and policy SYNTHETIC Accounting at 1024 (13.4s)
+  ok 12 tests\ui\rubric.spec.ts:1081:1 › pending CREATE reconciles after remount without retaining a duplicate draft (5.6s)
+  ok 13 tests\ui\rubric.spec.ts:1139:1 › pending rename reconciles on the remounted detail and preserves unrelated JD text (6.4s)
+  ok 14 tests\ui\rubric.spec.ts:1200:1 › a late committed CREATE after logout cannot revive the previous session command (5.1s)
+  ok 15 tests\ui\rubric.spec.ts:1238:3 › same-key recovery after offline-before-commit preserves one persisted position (4.2s)
+  ok 16 tests\ui\rubric.spec.ts:1238:3 › same-key recovery after drop-after-commit preserves one persisted position (4.4s)
+  ok 17 tests\ui\rubric.spec.ts:1310:1 › real conflict retains unsaved content until reload and deliberate reapplication (5.5s)
+  ok 18 tests\ui\rubric.spec.ts:1405:1 › a late actual read after logout cannot revive protected position content (2.7s)
+  ok 19 tests\ui\rubric.spec.ts:1474:1 › temporary authority outage retains a scoped draft and logout discards it (9.2s)
+
+  19 passed (2.0m)

@@ -1,0 +1,23 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "scripts.verification.verify",
+    "--root",
+    "<project>/.",
+    "--run",
+    "docs/verification-runs/ui-audit-repair-metadata-finalization-20261106/20261106T105528969321Z-bf5e4f81f4a3ac3f",
+    "--settings",
+    "<project>/.local/ui-reference-20261031/baseline-settings.json",
+    "--checkpoint"
+  ],
+  "cwd": ".",
+  "phase": "main-checks",
+  "run": "docs/verification-runs/ui-audit-repair-metadata-finalization-20261106/20261106T105528969321Z-bf5e4f81f4a3ac3f",
+  "schema": "cv-actual-verifier-invocation/v1",
+  "source_digest": "a65c8403ecc051b1cf3db3f1cd160942a7c096b79d25aa93a8b1f0a187f2e644",
+  "started_at": "2026-11-06T10:56:14.321840+00:00",
+  "streams": "actual captured byte streams; no reconstructed output",
+  "timeout_seconds": 600
+}

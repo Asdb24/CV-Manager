@@ -1,0 +1,74 @@
+{
+  "source": "a65c8403ecc051b1cf3db3f1cd160942a7c096b79d25aa93a8b1f0a187f2e644",
+  "state": "PendingSAMEreviewer; referencecopies do not execute a new phase or bypass commonwriter",
+  "files": {
+    "admission9-requirements.json": {
+      "sha256": "60d276f51f423a63347eb0b7fc1b3af3990d6b3686b781eb1026f398448311ac",
+      "size": 3475,
+      "input": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-audit-native-20261104\\admission9-requirements.json"
+    },
+    "admission9_observe.py": {
+      "sha256": "1835b97a990f5785e74fc2d9ea8635a5a1052b2c5263723b0b4a8f57b5c6693a",
+      "size": 4052,
+      "input": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-audit-native-20261104\\admission9_observe.py"
+    },
+    "admission9-bind.py": {
+      "sha256": "3b65869c139d85f38a74720b72626e384980d57c7afed709e8cc8c2e3c75111f",
+      "size": 556,
+      "input": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-audit-native-20261104\\admission9-bind.py"
+    },
+    "admission9-verify.py": {
+      "sha256": "2f5e7882877fd59d8535e5823035497981c273865c8fcf08a6a4b7de304df035",
+      "size": 2215,
+      "input": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-audit-native-20261104\\admission9-verify.py"
+    },
+    "admission9-coordinator.py": {
+      "sha256": "09f9d427f8fa4c6a0d33a457132d2e99580193244000869aa4e547f42c62df9d",
+      "size": 1857,
+      "input": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-audit-native-20261104\\admission9-coordinator.py"
+    },
+    "admission9-source8.json": {
+      "sha256": "f083360a37b5948fb50fc9b4ce79789706c6c85b2fb4d3c89ea58cf62263e4f4",
+      "size": 98621,
+      "input": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-audit-native-20261104\\admission9-source8.json"
+    },
+    "admission9-source9.json": {
+      "sha256": "2d6d46f6b99ebefe3b57cef77279216110c94628ada5e22289531eb0f62daf21",
+      "size": 98621,
+      "input": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-audit-native-20261104\\admission9-source9.json"
+    },
+    "admission9-reasons.json": {
+      "sha256": "eaeb54230aff79fcb4a755510e46bd231a02fa63ac27a9ad5cb472be67990e61",
+      "size": 15163,
+      "input": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-audit-native-20261104\\admission9-reasons.json"
+    },
+    "report-final9.md": {
+      "sha256": "5e56c97c5db6624278f3ef1f180040dad2ab3f52de0ec004e54576be9df29f8d",
+      "size": 11171,
+      "input": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\ui-audit-native-20261104\\report-final9.md"
+    },
+    "main-self-review-source8.json": {
+      "sha256": "8fd7155a1297dbb724b5f814bf6a31dc593906113321a74a4ea3684b9725cfe3",
+      "size": 2322,
+      "input": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\round2-final8-main-self-review.json"
+    },
+    "metadata-reason-correction.json": {
+      "sha256": "eaeb54230aff79fcb4a755510e46bd231a02fa63ac27a9ad5cb472be67990e61",
+      "size": 15163,
+      "input": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\main\\guard-reason-correction.json"
+    },
+    "candidate-final9.json": {
+      "sha256": "252f4ace6fae4fa02cb2c48f732d6613e274cbadcde90998afdcfc3a48e6c7a1",
+      "size": 6576,
+      "input": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\delivery-candidate-final9.json"
+    },
+    "export-final9-source-readback.json": {
+      "sha256": "e31b37d4f73fd5e50680e4c7bc0c8b253df30bf3599001b35baa94074bda60fa",
+      "size": 171,
+      "input": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\export-final9-source-readback.json"
+    }
+  },
+  "exclusions": [
+    "INPUTS_MANIFEST.json"
+  ]
+}

@@ -1,0 +1,377 @@
+{
+  "findings": [
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/desktop/src/accounts/workspace.tsx",
+      "line": 610,
+      "value": "select",
+      "message": "Raw <select>: use <Select>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/desktop/src/positions/reference-details.tsx",
+      "line": 220,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/web/app/page.tsx",
+      "line": 94,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/web/app/page.tsx",
+      "line": 106,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/web/app/page.tsx",
+      "line": 114,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/web/app/PublicViews.tsx",
+      "line": 91,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/web/app/PublicViews.tsx",
+      "line": 129,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/web/app/PublicViews.tsx",
+      "line": 135,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/web/app/PublicViews.tsx",
+      "line": 230,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "apps/web/app/PublicViews.tsx",
+      "line": 236,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Login.tsx",
+      "line": 95,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Login.tsx",
+      "line": 110,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 108,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 120,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 128,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 192,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 200,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 212,
+      "value": "select",
+      "message": "Raw <select>: use <Select>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 230,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 342,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 384,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 394,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 429,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 477,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/PublicPages.tsx",
+      "line": 488,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/RecruitmentDetails.tsx",
+      "line": 105,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/RecruitmentDetails.tsx",
+      "line": 138,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/RecruitmentDetails.tsx",
+      "line": 225,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/RecruitmentDetails.tsx",
+      "line": 356,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/RecruitmentDetails.tsx",
+      "line": 380,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "no-layout-animation",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/redesign.css",
+      "line": 134,
+      "value": "transition:none!important}}\n@media(forced-colors:active){.new-workspace .position-row.is-current,.new-workspace .workspace-nav nav button[aria-current]{outline:2px solid Highlight}.new-workspace .position-description,.application-fields,.tracking-fields{outline:1px solid CanvasText}}\n.new-workspace .position-team,.new-workspace .position-index,.new-workspace .position-row-body>small,.new-workspace .current-position,.new-workspace .position-description footer>p,.new-workspace .catalog-heading>span,.new-workspace .careers-footer>p,.new-workspace .careers-brand>span>span,.new-workspace .receipt-redesign dt,.new-workspace .form-footnote{font-size:12px}.new-workspace .position-description li{font-size:14px}.new-workspace .new-table td,.new-workspace .person-link strong{font-size:14px}.new-workspace .person-link small,.new-workspace .new-table th,.new-workspace .new-table td .status-label{font-size:12px}.new-workspace .new-table td .status-label{padding",
+      "message": "Animate transform and opacity, not position: transition:none!important}}\n@media(forced-colors:active){.new-workspace .position-row.is-current,.new-workspace .workspace-nav nav button[aria-current]{outline:2px solid Highlight}.new-workspace .position-description,.application-fields,.tracking-fields{outline:1px solid CanvasText}}\n.new-workspace .position-team,.new-workspace .position-index,.new-workspace .position-row-body>small,.new-workspace .current-position,.new-workspace .position-description footer>p,.new-workspace .catalog-heading>span,.new-workspace .careers-footer>p,.new-workspace .careers-brand>span>span,.new-workspace .receipt-redesign dt,.new-workspace .form-footnote{font-size:12px}.new-workspace .position-description li{font-size:14px}.new-workspace .new-table td,.new-workspace .person-link strong{font-size:14px}.new-workspace .person-link small,.new-workspace .new-table th,.new-workspace .new-table td .status-label{font-size:12px}.new-workspace .new-table td .status-label{padding"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/StaffFrame.tsx",
+      "line": 83,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/StaffFrame.tsx",
+      "line": 100,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/StaffFrame.tsx",
+      "line": 124,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 192,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 250,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 269,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 298,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 450,
+      "value": "input",
+      "message": "Raw <input>: use <Input>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 573,
+      "value": "select",
+      "message": "Raw <select>: use <Select>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 670,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 803,
+      "value": "button",
+      "message": "Raw <button>: use <Button>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 875,
+      "value": "select",
+      "message": "Raw <select>: use <Select>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 887,
+      "value": "select",
+      "message": "Raw <select>: use <Select>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 982,
+      "value": "select",
+      "message": "Raw <select>: use <Select>"
+    },
+    {
+      "rule": "use-shared-components",
+      "severity": "warn",
+      "path": "packages/ui/src/reference/Workspace.tsx",
+      "line": 991,
+      "value": "textarea",
+      "message": "Raw <textarea>: use <Textarea>"
+    }
+  ],
+  "errors": 0,
+  "warnings": 46,
+  "notes": 0,
+  "baselined": 0,
+  "reviewRules": 26
+}

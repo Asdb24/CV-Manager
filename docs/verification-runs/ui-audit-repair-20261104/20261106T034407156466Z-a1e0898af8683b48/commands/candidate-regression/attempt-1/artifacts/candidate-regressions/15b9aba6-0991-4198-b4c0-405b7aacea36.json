@@ -1,0 +1,12 @@
+{
+  "kind": "displayed-phone-roundtrip",
+  "width": 1280,
+  "height": 800,
+  "id": "c547209f-33c6-4808-b20b-5fda4fb6bb44",
+  "displayed_phone": "+84 (00) 123-456",
+  "canonical_phone": "+8400123456",
+  "email": null,
+  "revision": 1,
+  "same_identity": true,
+  "synthetic": true
+}

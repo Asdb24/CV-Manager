@@ -21,6 +21,7 @@ import {
   TabsTrigger,
 } from "@cv/ui/reference/components/ui/tabs";
 import "./reference-details.css";
+import { formatDate } from "../format";
 
 export type LivePositionDetailsProps = {
   page: PositionPage | null;
@@ -40,6 +41,9 @@ export type LivePositionDetailsProps = {
   includeArchived: boolean;
   onArchived: (value: boolean) => void;
   authoring: ReactNode;
+  canCreate: boolean;
+  onCreate: () => void;
+  onRefresh: () => void;
 };
 
 function statusLabel(status: JD["status"]): string {
@@ -67,6 +71,9 @@ export function LivePositionDetails({
   includeArchived,
   onArchived,
   authoring,
+  canCreate,
+  onCreate,
+  onRefresh,
 }: LivePositionDetailsProps) {
   const id = useId();
   const [query, setQuery] = useState(search);
@@ -86,7 +93,17 @@ export function LivePositionDetails({
       >
         <IconShieldCheck size={28} aria-hidden="true" />
         <h2>Chưa thể hiển thị dữ liệu vị trí</h2>
-        <p>Kiểm tra phiên, quyền truy cập và kết nối trước khi tiếp tục.</p>
+        <p>
+          Kiểm tra kết nối và đăng nhập lại. Nếu vẫn không xem được, liên hệ
+          quản trị viên để kiểm tra quyền truy cập.
+        </p>
+        <Button
+          variant="outline"
+          disabled={disabled || loading}
+          onClick={onRefresh}
+        >
+          Tải lại vị trí
+        </Button>
       </section>
     );
   }
@@ -116,6 +133,26 @@ export function LivePositionDetails({
 
   return (
     <div className="positions-detail live-position-details" aria-busy={loading}>
+      <div className="live-position-topbar">
+        {selected && canCreate && (
+          <Button
+            type="button"
+            disabled={disabled || loading}
+            onClick={onCreate}
+          >
+            Tạo vị trí mới
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled || loading}
+          onClick={onRefresh}
+        >
+          Tải lại vị trí
+        </Button>
+      </div>
+      {!selected && <div className="live-position-create">{authoring}</div>}
       <form
         className="positions-toolbar"
         aria-label="Tìm vị trí tuyển dụng"
@@ -144,10 +181,10 @@ export function LivePositionDetails({
         </Button>
         <span role="status">
           {loading
-            ? "Đang đọc danh sách vị trí…"
+            ? "Đang tải danh sách vị trí…"
             : page
               ? `${String(page.items.length)} vị trí trong trang hiện tại`
-              : "Chưa có trang vị trí được tải"}
+              : "Chưa tải danh sách vị trí"}
         </span>
       </form>
       <div className="live-position-filters">
@@ -218,12 +255,12 @@ export function LivePositionDetails({
                 className="pending-spinner"
                 aria-hidden="true"
               />
-              <h3>Đang đọc danh sách vị trí…</h3>
+              <h3>Đang tải danh sách vị trí…</h3>
             </div>
           ) : !page ? (
             <div className="detail-empty" role="status">
               <h3>Chưa có dữ liệu vị trí</h3>
-              <p>Chọn công ty trong phạm vi quyền truy cập để đọc danh sách.</p>
+              <p>Chọn một công ty bạn được phép xem để tải danh sách vị trí.</p>
             </div>
           ) : (
             !page.items.length && (
@@ -237,7 +274,7 @@ export function LivePositionDetails({
                 <p>
                   {search
                     ? "Thử tên vị trí khác hoặc xóa từ khóa."
-                    : "Bạn có thể quản lý vị trí trong phần bên dưới."}
+                    : "Tạo vị trí ở đầu trang hoặc kiểm tra bộ lọc lưu trữ."}
                 </p>
                 {search && (
                   <Button
@@ -337,19 +374,25 @@ export function LivePositionDetails({
                         </div>
                         <div>
                           <dt>Người ghi nhận</dt>
-                          <dd>{jd.author_id}</dd>
+                          <dd>
+                            Chưa có tên hiển thị
+                            <details className="record-technical-details">
+                              <summary>Thông tin người ghi nhận</summary>
+                              <p>Mã người ghi nhận: {jd.author_id}</p>
+                            </details>
+                          </dd>
                         </div>
                         <div>
                           <dt>Ngày tham chiếu</dt>
-                          <dd>{jd.reference_date ?? "Chưa ghi nhận"}</dd>
+                          <dd>{formatDate(jd.reference_date)}</dd>
                         </div>
                       </dl>
                     </>
                   ) : (
                     <p className="detail-muted">
                       {current.current_jd_id
-                        ? "Phiên bản JD hiện tại chưa được tải trong dữ liệu đang có. Xem phần quản lý để đọc đúng phiên bản; không thay bằng một bản lịch sử khác."
-                        : "Vị trí chưa có mô tả công việc hiện tại. Bạn có thể soạn JD trong phần quản lý."}
+                        ? "Chưa tải được mô tả công việc hiện tại. Mở phần quản lý bên dưới để xem đúng phiên bản."
+                        : "Chưa có mô tả công việc hiện tại. Mở phần quản lý bên dưới để soạn mô tả."}
                     </p>
                   )}
                 </section>
@@ -365,8 +408,8 @@ export function LivePositionDetails({
                     <>
                       <p className="detail-muted">
                         Phiên bản {matchingRubric.version} ·{" "}
-                        {statusLabel(matchingRubric.status)}. Định nghĩa chưa đủ
-                        điều kiện thực thi chấm điểm; không suy ra điểm ứng
+                        {statusLabel(matchingRubric.status)}. Chức năng chấm
+                        điểm chưa khả dụng; bộ tiêu chí này chưa có điểm ứng
                         viên.
                       </p>
                       <div className="position-criteria-list">
@@ -393,9 +436,9 @@ export function LivePositionDetails({
                   ) : (
                     <p className="detail-muted">
                       {rubric
-                        ? "Bộ tiêu chí đã đọc không khớp JD hiện tại. Xem lịch sử trong phần quản lý trước khi sử dụng."
+                        ? "Bộ tiêu chí không khớp mô tả công việc hiện tại. Mở phần quản lý bên dưới để kiểm tra lịch sử trước khi sử dụng."
                         : current.readiness.rubric_id
-                          ? "Bộ tiêu chí hiện hành chưa được tải trong dữ liệu đang có. Không thay bằng một phiên bản lịch sử khác."
+                          ? "Chưa tải được bộ tiêu chí hiện hành. Mở phần quản lý bên dưới để xem đúng phiên bản."
                           : "Vị trí chưa có bộ tiêu chí hiện hành. Chưa có điểm theo vị trí."}
                     </p>
                   )}
@@ -405,8 +448,8 @@ export function LivePositionDetails({
                 <section className="staff-job-section">
                   <h3>Hồ sơ gắn với vị trí</h3>
                   <p className="detail-muted">
-                    Chưa có chức năng đọc liên kết hồ sơ với vị trí. Không suy
-                    ra liên kết hoặc số hồ sơ từ tên vị trí.
+                    Chức năng xem hồ sơ theo vị trí chưa khả dụng. Chưa có danh
+                    sách hoặc số hồ sơ được xác nhận cho vị trí này.
                   </p>
                 </section>
               </TabsContent>
@@ -414,8 +457,8 @@ export function LivePositionDetails({
             <footer className="position-detail-footer">
               <IconShieldCheck size={18} aria-hidden="true" />
               <p>
-                Thông tin được đọc từ máy chủ. Bộ tiêu chí không phải kết quả
-                đánh giá; không tự liên kết hồ sơ hoặc suy ra điểm.
+                Bộ tiêu chí chưa phải kết quả đánh giá. Hồ sơ và điểm theo vị
+                trí chưa khả dụng.
               </p>
             </footer>
           </article>
@@ -423,25 +466,27 @@ export function LivePositionDetails({
           <section className="staff-position-detail detail-empty" role="status">
             <h2>
               {loading
-                ? "Đang đọc dữ liệu vị trí…"
+                ? "Đang tải thông tin vị trí…"
                 : selected
-                  ? "Chưa đọc được vị trí đã chọn"
+                  ? "Chưa tải được vị trí đã chọn"
                   : "Chọn vị trí để xem chi tiết"}
             </h2>
             <p>
               {loading
-                ? "Chi tiết sẽ hiển thị sau khi dữ liệu hiện tại được đọc xong."
+                ? "Đang tải chi tiết cho vị trí bạn đã chọn."
                 : selected
-                  ? "Chi tiết hiện có không khớp vị trí đang chọn. Không hiển thị lại dữ liệu của vị trí trước."
-                  : "Chọn một vị trí trong danh sách hoặc mở phần quản lý để tạo vị trí mới."}
+                  ? "Chọn lại vị trí trong danh sách để tải chi tiết. Nếu vẫn lỗi, kiểm tra kết nối và đăng nhập lại."
+                  : "Chọn một vị trí trong danh sách hoặc tạo vị trí ở đầu trang."}
             </p>
           </section>
         )}
       </div>
-      <details className="live-position-authoring">
-        <summary>Quản lý vị trí, JD và bộ tiêu chí</summary>
-        {authoring}
-      </details>
+      {selected && (
+        <details className="live-position-authoring">
+          <summary>Quản lý vị trí, mô tả công việc và bộ tiêu chí</summary>
+          {authoring}
+        </details>
+      )}
     </div>
   );
 }

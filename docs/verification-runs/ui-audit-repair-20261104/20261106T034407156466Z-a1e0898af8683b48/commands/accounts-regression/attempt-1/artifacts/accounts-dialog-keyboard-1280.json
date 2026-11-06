@@ -1,0 +1,11 @@
+{
+  "keyboard_open": true,
+  "initial_login_focus": true,
+  "reverse_forward_tab_wrap": true,
+  "field_tab_order": [
+    "Tên đăng nhập",
+    "Vai trò",
+    "Mật khẩu ban đầu"
+  ],
+  "escape_restores_opener": true
+}

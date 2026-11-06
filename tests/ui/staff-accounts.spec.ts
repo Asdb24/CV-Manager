@@ -177,7 +177,7 @@ for (const width of [1280, 1024]) {
     });
     await expect(opener).toBeEnabled();
     await expect(
-      area.getByText("Đang đọc danh sách tài khoản…", { exact: true }),
+      area.getByText("Đang tải danh sách tài khoản…", { exact: true }),
     ).toHaveCount(0);
     await auditAccounts(page, `admin-settings-${String(width)}`);
     await boundedAccounts(page, `admin-settings-${String(width)}`);
@@ -269,7 +269,7 @@ for (const width of [1280, 1024]) {
       await login(page, name);
       await expect(
         page.getByText(
-          "Phiên hiện tại không có quyền quản lý tài khoản nhân viên.",
+          "Bạn chưa có quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên nếu cần thay đổi quyền.",
           { exact: true },
         ),
       ).toBeVisible();
@@ -308,7 +308,7 @@ for (const width of [1280, 1024]) {
     await login(page, fixture.employee);
     await expect(
       page.getByText(
-        "Phiên hiện tại không có quyền quản lý tài khoản nhân viên.",
+        "Bạn chưa có quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên nếu cần thay đổi quyền.",
         { exact: true },
       ),
     ).toBeVisible();
@@ -418,7 +418,7 @@ for (const width of [1280, 1024]) {
         .getByRole("button", { name: "Lưu tài khoản", exact: true })
         .click();
       await dialog
-        .getByRole("button", { name: "Đọc bản hiện tại", exact: true })
+        .getByRole("button", { name: "Tải lại danh sách", exact: true })
         .click();
       const more = dialog.getByRole("button", {
         name: "Tải thêm để tìm tài khoản này",

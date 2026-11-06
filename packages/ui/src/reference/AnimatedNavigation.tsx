@@ -24,7 +24,13 @@ export function AnimatedNavigation({
       const active = element?.querySelector<HTMLElement>(
         'button[aria-current="page"]',
       );
-      if (!alive || !active) return;
+      if (!alive) return;
+      if (!active) {
+        setIndicator((previous) =>
+          previous.width === 0 ? previous : { x: 0, y: 0, width: 0, height: 0 },
+        );
+        return;
+      }
       const next = {
         x: active.offsetLeft,
         y: active.offsetTop,

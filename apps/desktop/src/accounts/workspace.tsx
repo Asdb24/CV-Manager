@@ -19,6 +19,7 @@ import {
   type StaffRecord,
 } from "./commands";
 import { AccountDialog } from "./dialog";
+import { staffRoleLabel } from "../format";
 import "./style.css";
 
 function validAccess(value: StaffAccess): boolean {
@@ -153,7 +154,7 @@ export function StaffAccounts({
           setRows([]);
           setMore(false);
           setError(
-            "Chưa đọc được danh sách tài khoản. Kiểm tra kết nối rồi đọc lại.",
+            "Chưa tải được danh sách tài khoản. Kiểm tra kết nối rồi chọn “Tải lại danh sách”.",
           );
         }
       } finally {
@@ -229,7 +230,7 @@ export function StaffAccounts({
           clearView();
           setState("error");
           setError(
-            "Chưa xác nhận được quyền quản lý tài khoản. Kiểm tra phiên và thử lại.",
+            "Chưa xác nhận được quyền quản lý tài khoản. Kiểm tra kết nối rồi chọn “Kiểm tra lại quyền”. Nếu vẫn lỗi, đăng nhập lại.",
           );
         }
       }
@@ -307,9 +308,19 @@ export function StaffAccounts({
       setEditor(command.editor);
       setConflict(outcome.code === "REVISION_CONFLICT");
       setFormError(
-        outcome.status === 409
-          ? "Chưa lưu được vì dữ liệu hoặc điều kiện thao tác đã thay đổi. Đọc lại trước khi tiếp tục."
-          : "Thông tin tài khoản chưa được chấp nhận. Kiểm tra các trường và điều kiện hiện tại.",
+        outcome.code === "REVISION_CONFLICT"
+          ? command.editor.kind === "edit"
+            ? "Tài khoản đã thay đổi. Tải lại danh sách và chọn “Dùng phiên bản hiện tại” trước khi lưu."
+            : "Chưa tạo được tài khoản do dữ liệu đã thay đổi. Đóng biểu mẫu, tải lại danh sách rồi thử thêm lại."
+          : outcome.status === 401
+            ? "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại trước khi lưu tài khoản."
+            : outcome.status === 403
+              ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
+              : outcome.status === 409
+                ? "Chưa lưu được tài khoản. Tải lại danh sách rồi kiểm tra vai trò và trạng thái trước khi thử lại."
+                : outcome.status === 429
+                  ? "Tạm thời chưa thể lưu tài khoản. Chờ một lúc rồi thử lại."
+                  : "Chưa lưu được tài khoản. Kiểm tra các trường trong biểu mẫu rồi thử lại.",
       );
       commands.acknowledge(command);
     }
@@ -333,7 +344,7 @@ export function StaffAccounts({
       !editor.role ||
       !access.assignable_roles.some((choice) => choice.value === editor.role)
     ) {
-      setFormError("Chọn vai trò được máy chủ cho phép.");
+      setFormError("Chọn một vai trò trong danh sách.");
       return;
     }
     if (editor.kind === "create") {
@@ -342,7 +353,9 @@ export function StaffAccounts({
       try {
         loginMatches = new RegExp(c.login_pattern, "u").test(editor.login);
       } catch {
-        setFormError("Quy tắc tên đăng nhập chưa khả dụng.");
+        setFormError(
+          "Chưa kiểm tra được tên đăng nhập. Đóng biểu mẫu, tải lại danh sách rồi thử lại. Nếu vẫn lỗi, liên hệ quản trị viên.",
+        );
         return;
       }
       if (
@@ -350,7 +363,9 @@ export function StaffAccounts({
         editor.login.length > c.login_max_characters ||
         !loginMatches
       ) {
-        setFormError("Tên đăng nhập chưa đúng quy tắc hiện tại.");
+        setFormError(
+          `Tên đăng nhập cần từ ${String(c.login_min_characters)} đến ${String(c.login_max_characters)} ký tự và đúng định dạng do công ty dịch vụ tuyển dụng quy định.`,
+        );
         return;
       }
       const count = Array.from(password).length;
@@ -359,7 +374,9 @@ export function StaffAccounts({
         count < c.password_min_characters ||
         count > c.password_max_characters
       ) {
-        setFormError("Mật khẩu chưa đáp ứng giới hạn ký tự hiện tại.");
+        setFormError(
+          `Mật khẩu cần từ ${String(c.password_min_characters)} đến ${String(c.password_max_characters)} ký tự hợp lệ.`,
+        );
         return;
       }
     } else if (!editor.active && editor.base.active && !confirmedDisable) {
@@ -378,9 +395,7 @@ export function StaffAccounts({
     editor?.kind === "edit"
       ? rows.find((row) => row.user_id === editor.base.user_id)
       : undefined;
-  const roleLabel = (role: StaffRecord["role"]) =>
-    access?.assignable_roles.find((choice) => choice.value === role)?.label ??
-    role;
+  const roleLabel = (role: StaffRecord["role"]) => staffRoleLabel(role);
 
   if (blocked || !intervalValid || state === "error")
     return (
@@ -388,8 +403,9 @@ export function StaffAccounts({
         <h2>Tài khoản nhân viên</h2>
         <p role="alert">
           {!intervalValid
-            ? "Cấu hình kiểm tra quyền tài khoản chưa hợp lệ."
-            : error || "Chưa xác nhận được quyền hiện tại."}
+            ? "Chưa thể quản lý tài khoản. Liên hệ quản trị viên để kiểm tra cấu hình."
+            : error ||
+              "Chưa thể quản lý tài khoản. Kiểm tra trạng thái đăng nhập và kết nối trước khi thử lại."}
         </p>
         <Button
           disabled={blocked || !intervalValid}
@@ -412,7 +428,10 @@ export function StaffAccounts({
     return (
       <section className="staff-accounts" aria-label="Tài khoản nhân viên">
         <h2>Tài khoản nhân viên</h2>
-        <p>Phiên hiện tại không có quyền quản lý tài khoản nhân viên.</p>
+        <p>
+          Bạn chưa có quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên
+          nếu cần thay đổi quyền.
+        </p>
       </section>
     );
   return (
@@ -420,7 +439,7 @@ export function StaffAccounts({
       <div className="staff-accounts-heading">
         <div>
           <h2>Tài khoản nhân viên</h2>
-          <p>Tài khoản trong cơ quan hiện tại; quyền được máy chủ xác nhận.</p>
+          <p>Quản lý vai trò và trạng thái tài khoản của nhân viên.</p>
         </div>
         <Button
           disabled={locked || !access.assignable_roles.length}
@@ -444,10 +463,7 @@ export function StaffAccounts({
               ? "Đang chờ kết quả lưu"
               : "Có thao tác tài khoản chưa xác nhận kết quả"}
           </strong>
-          <p>
-            Nội dung và khóa thao tác được giữ trong đúng phiên. Thử lại cùng
-            thao tác để tránh tạo trùng.
-          </p>
+          <p>Chọn “Thử lại thao tác” để tiếp tục lần lưu đang chờ xác nhận.</p>
           <Button
             variant="outline"
             disabled={command.active}
@@ -467,7 +483,7 @@ export function StaffAccounts({
       >
         <table>
           <caption>
-            {rows.length} tài khoản đã tải; không phải tổng số tài khoản
+            Đã tải {rows.length} tài khoản; đây chưa phải tổng số
           </caption>
           <thead>
             <tr>
@@ -516,9 +532,9 @@ export function StaffAccounts({
         </table>
       </div>
       {!rows.length && !reading && !error && (
-        <p role="status">Không có tài khoản trong trang đã đọc.</p>
+        <p role="status">Trang hiện tại chưa có tài khoản.</p>
       )}
-      {reading && <p role="status">Đang đọc danh sách tài khoản…</p>}
+      {reading && <p role="status">Đang tải danh sách tài khoản…</p>}
       <div className="staff-account-actions">
         <Button
           variant="outline"
@@ -527,7 +543,7 @@ export function StaffAccounts({
             void refreshAccess(true);
           }}
         >
-          Đọc lại tài khoản
+          Tải lại danh sách
         </Button>
         <Button
           variant="outline"
@@ -577,11 +593,17 @@ export function StaffAccounts({
                 }
                 readOnly={editor.kind === "edit"}
                 disabled={locked}
+                aria-describedby={`${id}-login-help`}
                 onChange={(event) => {
                   if (editor.kind === "create")
                     setEditor({ ...editor, login: event.target.value });
                 }}
               />
+              <p id={`${id}-login-help`}>
+                {editor.kind === "create"
+                  ? `Từ ${String(access.constraints.login_min_characters)} đến ${String(access.constraints.login_max_characters)} ký tự, theo định dạng tên đăng nhập của công ty dịch vụ tuyển dụng.`
+                  : "Tên đăng nhập không thể thay đổi."}
+              </p>
             </div>
             <div>
               <label htmlFor={`${id}-role`}>Vai trò</label>
@@ -600,7 +622,7 @@ export function StaffAccounts({
                 <option value="">Chọn vai trò</option>
                 {access.assignable_roles.map((choice) => (
                   <option key={choice.value} value={choice.value}>
-                    {choice.label}
+                    {staffRoleLabel(choice.value)}
                   </option>
                 ))}
               </select>
@@ -669,8 +691,8 @@ export function StaffAccounts({
                   </label>
                 )}
                 <p>
-                  Thao tác dùng phiên bản {editor.base.revision}. Máy chủ kiểm
-                  tra quyền và điều kiện quản trị cuối cùng.
+                  Đang sửa phiên bản {editor.base.revision}. Quyền quản lý được
+                  kiểm tra lại khi lưu.
                 </p>
               </>
             )}
@@ -683,8 +705,7 @@ export function StaffAccounts({
                     : "Chưa xác nhận kết quả thao tác"}
                 </strong>
                 <p>
-                  Thử lại giữ đúng nội dung và khóa cũ; không tạo thao tác thay
-                  thế.
+                  Chọn “Thử lại thao tác” để tiếp tục lần lưu đang chờ xác nhận.
                 </p>
                 <Button
                   type="button"
@@ -701,7 +722,7 @@ export function StaffAccounts({
             {conflict && (
               <div className="staff-account-notice">
                 <p>
-                  Bản nháp được giữ lại. Đọc lại danh sách để tìm phiên bản hiện
+                  Bản nháp được giữ lại. Tải lại danh sách để tìm phiên bản hiện
                   tại; tải thêm nếu tài khoản nằm ở trang sau.
                 </p>
                 <Button
@@ -712,7 +733,7 @@ export function StaffAccounts({
                     void loadUsers(access);
                   }}
                 >
-                  Đọc bản hiện tại
+                  Tải lại danh sách
                 </Button>
                 {editor.kind === "edit" && !latest && more && (
                   <Button
@@ -727,7 +748,7 @@ export function StaffAccounts({
                     Tải thêm để tìm tài khoản này
                   </Button>
                 )}
-                {reading && <p role="status">Đang đọc danh sách tài khoản…</p>}
+                {reading && <p role="status">Đang tải danh sách tài khoản…</p>}
                 {error && <p role="alert">{error}</p>}
                 {editor.kind === "edit" &&
                   !latest &&
@@ -736,7 +757,7 @@ export function StaffAccounts({
                   !error && (
                     <p role="status">
                       Chưa tìm thấy tài khoản trong danh sách hiện tại. Giữ bản
-                      nháp và kiểm tra lại quyền hoặc đọc lại danh sách.
+                      nháp và kiểm tra lại quyền hoặc tải lại danh sách.
                     </p>
                   )}
                 {editor.kind === "edit" &&

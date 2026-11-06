@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Sửa đánh giá",
+    "disabled": true,
+    "background": "rgb(241, 241, 248)",
+    "enabledBackground": "rgb(0, 62, 184)"
+  },
+  {
+    "name": "Tạo phiên bản mới",
+    "disabled": true,
+    "background": "rgb(241, 241, 248)",
+    "enabledBackground": "rgb(0, 62, 184)"
+  }
+]

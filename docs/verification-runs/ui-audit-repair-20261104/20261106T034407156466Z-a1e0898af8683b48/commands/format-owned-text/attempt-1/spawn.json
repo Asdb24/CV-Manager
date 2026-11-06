@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-06T04:02:02.509631+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/format-owned-text/attempt-1/artifacts/",
+  "pid": 7412,
+  "root_identity": {
+    "created": "134384113224629444",
+    "pid": 7412,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

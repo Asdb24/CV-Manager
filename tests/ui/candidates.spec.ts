@@ -200,7 +200,7 @@ async function login(page: Page, id?: string, useOperatorRecruiter = false) {
     ).toBeVisible();
 }
 async function edit(page: Page, email: string) {
-  await page.getByRole("button", { name: "Sửa ứng viên", exact: true }).click();
+  await page.getByRole("button", { name: "Sửa hồ sơ", exact: true }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page
     .getByLabel("Lý do hiệu chỉnh", { exact: true })
@@ -599,15 +599,13 @@ for (const [width, height] of [
       page.getByRole("region", { name: "Rà soát hồ sơ có liên hệ trùng" }),
     ).toContainText(second.display_name ?? "");
     await expect(page.getByRole("article")).toContainText("Chưa khả dụng");
-    await page
-      .getByRole("button", { name: "Sửa ứng viên", exact: true })
-      .focus();
+    await page.getByRole("button", { name: "Sửa hồ sơ", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByLabel("Họ và tên", { exact: true })).toBeFocused();
     await assertCandidateDialogLayout(page);
     await page.keyboard.press("Escape");
     await expect(
-      page.getByRole("button", { name: "Sửa ứng viên", exact: true }),
+      page.getByRole("button", { name: "Sửa hồ sơ", exact: true }),
     ).toBeFocused();
     const changed = `corrected-${randomUUID()}@synthetic.example.invalid`;
     await edit(page, changed);
@@ -633,7 +631,7 @@ for (const [width, height] of [
       "Đã gỡ khỏi danh sách",
     );
     await page
-      .getByRole("button", { name: "Khôi phục vận hành", exact: true })
+      .getByRole("button", { name: "Đưa lại vào danh sách", exact: true })
       .click();
     await page
       .getByLabel("Lý do thao tác", { exact: true })
@@ -887,29 +885,33 @@ test("account disabled while a real edit is held refuses final write and clears 
   const started = new Promise<void>((resolve) => {
     intercepted = resolve;
   });
+  let observeDenied: (status: number) => void = () => {};
+  const denied = new Promise<number>((resolve) => {
+    observeDenied = resolve;
+  });
   await page.route(
     `${fixture.api_origin}/staff/v1/candidates/${person.id}`,
     async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       intercepted?.();
       await held;
-      await route.continue();
+      // The real API result stays observable even if session revocation has
+      // already cancelled the browser's original request.
+      const response = await route.fetch();
+      observeDenied(response.status());
+      await route.fulfill({ response }).catch(() => {
+        // Only delivery may be cancelled; backend refusal is asserted below.
+      });
     },
   );
   try {
-    const denied = page.waitForResponse(
-      (response) =>
-        response.request().method() === "POST" &&
-        new URL(response.url()).pathname ===
-          `/staff/v1/candidates/${person.id}`,
-    );
     await page
       .getByRole("button", { name: "Lưu ứng viên", exact: true })
       .click();
     await started;
     await operator("account-disable", person.id);
     release?.();
-    expect((await denied).status()).toBe(403);
+    expect(await denied).toBe(403);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("article")).toHaveCount(0);
     await expect(

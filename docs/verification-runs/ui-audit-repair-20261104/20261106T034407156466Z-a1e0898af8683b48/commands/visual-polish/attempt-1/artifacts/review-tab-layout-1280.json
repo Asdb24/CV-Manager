@@ -1,0 +1,35 @@
+[
+  {
+    "text": "Đánh giá",
+    "lineRects": [
+      {
+        "top": 343.875,
+        "left": 855.359375,
+        "right": 912.5625
+      }
+    ],
+    "fontSize": "14px"
+  },
+  {
+    "text": "Câu hỏi",
+    "lineRects": [
+      {
+        "top": 343.875,
+        "left": 992.953125,
+        "right": 1042.203125
+      }
+    ],
+    "fontSize": "14px"
+  },
+  {
+    "text": "Lịch sử",
+    "lineRects": [
+      {
+        "top": 343.875,
+        "left": 1127.953125,
+        "right": 1174.421875
+      }
+    ],
+    "fontSize": "14px"
+  }
+]

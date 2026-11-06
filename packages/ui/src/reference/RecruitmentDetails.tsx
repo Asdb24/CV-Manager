@@ -42,8 +42,8 @@ const normalize = (value: string) =>
   value
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
-    .replace(/đ/g, "d")
-    .toLowerCase();
+    .toLocaleLowerCase("vi")
+    .replace(/đ/g, "d");
 
 export function ComparisonDetails({
   ids,

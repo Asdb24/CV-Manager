@@ -30,11 +30,11 @@ export function PublicViews({
             <h1 tabIndex={-1}>
               Tìm vị trí
               <br />
-              <span>phù hợp với bạn.</span>
+              <span>phù hợp với bạn</span>
             </h1>
             <p>
-              Đọc yêu cầu của từng vị trí trước khi gửi CV. Danh sách sẽ xuất
-              hiện sau khi được công bố.
+              Đối chiếu kinh nghiệm và kỹ năng trong CV với yêu cầu của vị trí
+              bạn muốn ứng tuyển.
             </p>
             <a className="browse-link" href="#open-positions">
               Xem vị trí tuyển dụng
@@ -47,14 +47,15 @@ export function PublicViews({
             <h2>
               Chuẩn bị một CV
               <br />
-              có nội dung văn bản.
+              có nội dung văn bản
             </h2>
             <p>
-              Chọn tệp PDF và kiểm tra thông tin liên hệ trước khi gửi hồ sơ.
+              Mở tệp PDF và thử chọn, sao chép một đoạn chữ; tránh CV chỉ gồm
+              ảnh chụp.
             </p>
             <div className="guide-receipt">
-              <IconKey size={20} aria-hidden="true" />
-              <p>Website hiện chưa tiếp nhận CV hoặc cấp biên nhận.</p>
+              <IconFileText size={20} aria-hidden="true" />
+              <p>Kiểm tra email và số điện thoại liên hệ ghi trong CV.</p>
             </div>
           </aside>
         </header>
@@ -65,17 +66,21 @@ export function PublicViews({
         >
           <div className="catalog-heading">
             <h2 id="open-heading">Vị trí tuyển dụng</h2>
-            <span>Chưa có dữ liệu công bố</span>
           </div>
           <div className="catalog-empty">
-            <h3>Danh sách việc làm chưa khả dụng</h3>
-            <p>
-              Các vị trí được công bố sẽ xuất hiện tại đây khi dịch vụ sẵn sàng.
-            </p>
-            <Button disabled={loading} onClick={check}>
+            <h3>Kết nối dịch vụ tuyển dụng</h3>
+            <p>Kiểm tra kết nối không tạo hồ sơ hoặc biên nhận.</p>
+            <Button
+              disabled={loading}
+              aria-busy={loading}
+              aria-describedby="public-connection-status"
+              onClick={check}
+            >
               Kiểm tra kết nối
             </Button>
-            <p role={error ? "alert" : "status"}>{message}</p>
+            <p id="public-connection-status" role={error ? "alert" : "status"}>
+              {message}
+            </p>
           </div>
         </section>
       </>
@@ -94,18 +99,18 @@ export function PublicViews({
         </button>
         <header className="process-heading">
           <p>Ứng tuyển</p>
-          <h1 tabIndex={-1}>Gửi hồ sơ ứng tuyển.</h1>
+          <h1 tabIndex={-1}>Gửi hồ sơ ứng tuyển</h1>
         </header>
         <div className="application-layout">
           <aside className="application-context">
             <IconFileText size={26} aria-hidden="true" />
-            <h2>Chưa mở tiếp nhận hồ sơ</h2>
+            <h2>Chuẩn bị hồ sơ</h2>
             <p>
-              Chưa có vị trí hoặc đợt tiếp nhận hồ sơ được công bố để nhận CV.
+              Chuẩn bị họ tên, email liên hệ và CV dạng PDF có thể chọn, sao
+              chép chữ.
             </p>
             <p className="prototype-context">
-              Không nhập thông tin liên hệ hoặc chọn CV trong khi dịch vụ chưa
-              sẵn sàng.
+              Kiểm tra họ tên và email trong CV trước khi ứng tuyển.
             </p>
           </aside>
           <form
@@ -116,22 +121,48 @@ export function PublicViews({
           >
             <div className="form-section-heading">
               <h2>Thông tin liên hệ</h2>
-              <p>Biểu mẫu hiện chưa tiếp nhận thông tin.</p>
+              <p id="application-unavailable">
+                Chưa mở tiếp nhận hồ sơ trong phiên bản hiện tại.
+              </p>
             </div>
             <label htmlFor="applicant-name">Họ và tên (bắt buộc)</label>
-            <input id="applicant-name" disabled />
+            <input
+              id="applicant-name"
+              disabled
+              aria-describedby="application-unavailable"
+            />
             <label htmlFor="applicant-email">Email liên hệ (bắt buộc)</label>
-            <input id="applicant-email" type="email" disabled />
-            <label htmlFor="applicant-cv">
+            <input
+              id="applicant-email"
+              type="email"
+              disabled
+              aria-describedby="application-unavailable"
+            />
+            <label id="applicant-cv-label" htmlFor="applicant-cv">
               CV dạng PDF có văn bản (bắt buộc)
             </label>
-            <input
-              id="applicant-cv"
-              type="file"
-              accept="application/pdf,.pdf"
-              disabled
-            />
-            <Button disabled>Gửi hồ sơ</Button>
+            <div className="public-file-control" data-disabled="true">
+              <span className="public-file-action" aria-hidden="true">
+                Chọn tệp PDF
+              </span>
+              <span id="applicant-cv-status" className="public-file-status">
+                Chưa chọn tệp
+              </span>
+              <input
+                id="applicant-cv"
+                type="file"
+                accept="application/pdf,.pdf"
+                aria-labelledby="applicant-cv-label"
+                aria-describedby="applicant-cv-status application-submit-help"
+                disabled
+              />
+            </div>
+            <p id="application-submit-help" className="form-footnote">
+              Các trường thông tin, chọn tệp và gửi hồ sơ đều đang bị khóa.
+            </p>
+            <Button disabled aria-describedby="application-submit-help">
+              Gửi hồ sơ
+            </Button>
           </form>
         </div>
       </>
@@ -141,20 +172,23 @@ export function PublicViews({
       <>
         <header className="process-heading">
           <p>Biên nhận</p>
-          <h1 tabIndex={-1}>Lưu thông tin tra cứu.</h1>
+          <h1 tabIndex={-1}>Biên nhận hồ sơ</h1>
         </header>
         <section className="receipt-redesign">
           <div className="receipt-heading">
             <IconFileText size={26} aria-hidden="true" />
             <div>
               <h2>Chưa có biên nhận</h2>
-              <p>
-                Chỉ có biên nhận sau khi máy chủ xác nhận đã tiếp nhận hồ sơ.
+              <p id="receipt-unavailable">
+                Chức năng tiếp nhận hồ sơ chưa khả dụng trong phiên bản hiện
+                tại, nên chưa có biên nhận để tải.
               </p>
             </div>
           </div>
           <div className="receipt-actions">
-            <Button disabled>Tải biên nhận</Button>
+            <Button disabled aria-describedby="receipt-unavailable">
+              Tải biên nhận
+            </Button>
             <Button
               variant="outline"
               onClick={() => {
@@ -170,20 +204,20 @@ export function PublicViews({
   return (
     <>
       <header className="process-heading">
-        <p>Hồ sơ đã nộp</p>
-        <h1 tabIndex={-1}>Tra cứu hồ sơ.</h1>
+        <p>Thông tin tra cứu</p>
+        <h1 tabIndex={-1}>Tra cứu hồ sơ</h1>
       </header>
       <div className="tracking-layout">
         <section className="tracking-explainer">
           <IconKey size={28} aria-hidden="true" />
           <h2>
-            Mã hồ sơ và khóa
+            Mã hồ sơ và
             <br />
-            trên biên nhận của bạn.
+            khóa tra cứu
           </h2>
           <p>
-            Dịch vụ tra cứu chưa khả dụng. Không nhập mã hoặc khóa khi chưa có
-            dịch vụ được xác nhận.
+            Mã hồ sơ và khóa tra cứu nằm trên biên nhận xác nhận tiếp nhận hồ
+            sơ.
           </p>
         </section>
         <form
@@ -193,10 +227,25 @@ export function PublicViews({
           }}
         >
           <label htmlFor="tracking-code">Mã hồ sơ</label>
-          <input id="tracking-code" disabled />
+          <input
+            id="tracking-code"
+            disabled
+            aria-describedby="tracking-unavailable"
+          />
           <label htmlFor="tracking-key">Khóa tra cứu</label>
-          <input id="tracking-key" type="password" disabled />
-          <Button disabled>Tra cứu hồ sơ</Button>
+          <input
+            id="tracking-key"
+            type="password"
+            disabled
+            aria-describedby="tracking-unavailable"
+          />
+          <p id="tracking-unavailable" className="form-footnote">
+            Chức năng tra cứu chưa khả dụng trong phiên bản hiện tại; hai trường
+            và nút tra cứu đang bị khóa.
+          </p>
+          <Button disabled aria-describedby="tracking-unavailable">
+            Tra cứu hồ sơ
+          </Button>
         </form>
       </div>
     </>

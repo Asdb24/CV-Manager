@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-06T04:01:30.532822+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/lint-owned/attempt-1/artifacts/",
+  "pid": 22808,
+  "root_identity": {
+    "created": "134384112904896567",
+    "pid": 22808,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

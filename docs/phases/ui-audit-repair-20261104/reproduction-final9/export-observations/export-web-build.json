@@ -1,0 +1,14 @@
+{
+  "tree": "2dcfcc3f18ff4238a7d954a2a6b53389b1cebf99",
+  "argv": [
+    "node",
+    "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export\\node_modules\\next\\dist\\bin\\next",
+    "build",
+    "apps/web",
+    "--webpack"
+  ],
+  "cwd": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export",
+  "exit_code": 0,
+  "seconds": 32.994665900000655,
+  "scope": "exact proposed tree with own locked Python/Node dependencies; development build, not release artifact"
+}

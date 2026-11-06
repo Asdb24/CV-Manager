@@ -49,9 +49,7 @@ for (const mode of ["empty", "failed"] as const) {
     page,
   }) => {
     const errors = await mount(page);
-    await page
-      .getByRole("button", { name: "Sửa ứng viên", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Sửa hồ sơ", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Hiệu chỉnh ứng viên" });
     const name = editor.getByRole("textbox", {
       name: "Họ và tên",
@@ -84,7 +82,7 @@ test("selected-person withdrawal removes suggestions and closes the private edit
   page,
 }) => {
   const errors = await mount(page);
-  await page.getByRole("button", { name: "Sửa ứng viên", exact: true }).click();
+  await page.getByRole("button", { name: "Sửa hồ sơ", exact: true }).click();
   await page.evaluate(() => {
     window.duplicateRefreshProbe.refresh("withdrawn");
   });
@@ -148,7 +146,7 @@ test("duplicate authority denial clears private views and the editor", async ({
   page,
 }) => {
   const errors = await mount(page);
-  await page.getByRole("button", { name: "Sửa ứng viên", exact: true }).click();
+  await page.getByRole("button", { name: "Sửa hồ sơ", exact: true }).click();
   await refresh(page, "denied");
   await page.evaluate(() => {
     window.duplicateRefreshProbe.release();

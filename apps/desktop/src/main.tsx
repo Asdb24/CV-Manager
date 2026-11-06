@@ -48,7 +48,7 @@ type Navigation = {
 function readRoute(): Navigation {
   const [name, encoded] = window.location.hash.slice(1).split("/");
   const page: StaffRoute =
-    name && name in staffLabels
+    name && Object.hasOwn(staffLabels, name)
       ? (name as StaffRoute)
       : name === "connection"
         ? "settings"
@@ -167,7 +167,7 @@ function Shell() {
       account={snapshot.identity?.login_name ?? null}
       role={role}
       connection={connection}
-      notice="Không gian phát triển · Quyền truy cập theo phiên đã xác thực"
+      notice="Bản phát triển"
       logout={() => {
         void access.logout();
       }}
@@ -209,80 +209,51 @@ function Shell() {
             <>
               <Heading
                 route={page}
-                description="Xem hồ sơ ứng viên và tiếp tục công việc trong phạm vi được cấp quyền."
+                description="Quản lý hồ sơ ứng viên và theo dõi công việc tuyển dụng."
               />
-              <section className="work-priority">
+              <section
+                className="work-priority overview-readiness"
+                aria-labelledby="workspace-start"
+              >
                 <div className="priority-lead">
-                  <span className="priority-label">Đánh giá hồ sơ</span>
-                  <h2>Chưa có bản đánh giá</h2>
-                  <p>Chức năng đánh giá chưa khả dụng. Điểm chưa xác định.</p>
-                  <Button
-                    onClick={() => {
-                      navigate("candidates");
-                    }}
-                  >
-                    Mở danh sách hồ sơ
-                  </Button>
-                </div>
-                <div className="priority-context">
-                  <div>
-                    <span>Hồ sơ được giao cho bạn</span>
-                    <strong>—</strong>
-                  </div>
-                  <div>
-                    <span>Hồ sơ chưa phân công</span>
-                    <strong>—</strong>
-                  </div>
+                  <h2 id="workspace-start">Bắt đầu công việc</h2>
                   <p>
-                    Chưa có dữ liệu phân công. Không tính tổng từ một trang danh
-                    sách.
+                    Xem hồ sơ ứng viên hoặc chuẩn bị vị trí và bộ tiêu chí tuyển
+                    dụng.
                   </p>
-                </div>
-              </section>
-              <section className="overview-content">
-                <div>
-                  <div className="section-head">
-                    <h2>Hồ sơ bạn đang xử lý</h2>
+                  <div className="overview-actions">
                     <Button
-                      variant="link"
                       onClick={() => {
                         navigate("candidates");
                       }}
                     >
-                      Xem danh sách ứng viên
+                      Xem ứng viên
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        navigate("positions");
+                      }}
+                    >
+                      Quản lý vị trí tuyển dụng
+                    </Button>
+                    <Button
+                      variant="link"
+                      onClick={() => {
+                        navigate("companies");
+                      }}
+                    >
+                      Xem công ty
                     </Button>
                   </div>
-                  <div
-                    className="new-table-wrap"
-                    role="region"
-                    aria-label="Hồ sơ bạn đang xử lý, cuộn ngang khi cần"
-                    tabIndex={0}
-                  >
-                    <table className="new-table table-compact">
-                      <caption className="sr-only">
-                        Hồ sơ theo người phụ trách chưa khả dụng
-                      </caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Ứng viên</th>
-                          <th scope="col">Vị trí ứng tuyển</th>
-                          <th scope="col">Trạng thái</th>
-                          <th scope="col">
-                            <span className="sr-only">Mở hồ sơ</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td colSpan={4}>
-                            Danh sách theo người phụ trách chưa khả dụng. Mở
-                            danh sách ứng viên để xem hồ sơ được cấp quyền trong
-                            cơ quan hiện tại.
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
+                </div>
+                <div className="priority-context">
+                  <h3>Chức năng đang hoàn thiện</h3>
+                  <p>
+                    Chấm điểm, phân công hồ sơ và thống kê theo người phụ trách
+                    chưa sẵn sàng. Hiện chưa có điểm đánh giá hoặc danh sách hồ
+                    sơ được giao.
+                  </p>
                 </div>
               </section>
             </>
@@ -303,10 +274,7 @@ function Shell() {
                   <dt>Không gian</dt>
                   <dd>{connection}</dd>
                 </dl>
-                <p>
-                  Vai trò do máy chủ xác nhận. Không thể tự đổi vai trò hoặc cấp
-                  quyền ngoại tuyến tại đây.
-                </p>
+                <p>Tài khoản và vai trò do quản trị viên quản lý.</p>
                 <Button
                   onClick={() => {
                     void access.recheck();

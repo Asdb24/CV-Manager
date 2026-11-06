@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-06T03:52:38.476046+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/transport-component-units/attempt-1/artifacts/",
+  "pid": 22848,
+  "root_identity": {
+    "created": "134384107584239141",
+    "pid": 22848,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

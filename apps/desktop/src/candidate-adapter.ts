@@ -95,19 +95,42 @@ export function candidateAdapter(
           },
         }),
       ),
-    list: (query, archived, after, signal) =>
-      execute((wire) =>
-        wire.GET("/staff/v1/candidates", {
-          signal,
-          params: {
-            query: {
-              ...(query ? { q: query } : {}),
-              include_archived: archived,
-              ...(after === null ? {} : { after }),
+    list: async (query, archived, after, signal) => {
+      const read = () =>
+        execute((wire) =>
+          wire.GET("/staff/v1/candidates", {
+            signal,
+            params: {
+              query: {
+                ...(query ? { q: query } : {}),
+                include_archived: archived,
+                ...(after === null ? {} : { after }),
+              },
             },
-          },
-        }),
-      ).then((page) => ({ ...page, items: page.items.map(checkedCandidate) })),
+          }),
+        ).then((page) => ({
+          ...page,
+          items: page.items.map(checkedCandidate),
+        }));
+      try {
+        return await read();
+      } catch (error) {
+        // Consent can expire between a page read and its final authorization.
+        // The session transport must first verify that this same session is
+        // still active; one fresh GET then obtains a redacted server snapshot.
+        if (
+          error instanceof CandidateRequestError &&
+          error.status === 403 &&
+          error.record.code === "CANDIDATE_ACCESS_DENIED" &&
+          !signal.aborted &&
+          session?.identity() &&
+          ticket &&
+          session.isCurrent(ticket)
+        )
+          return read();
+        throw error;
+      }
+    },
     get: (id, signal) =>
       execute((wire) =>
         wire.GET("/staff/v1/candidates/{candidate_id}", {

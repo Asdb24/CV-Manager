@@ -1,0 +1,16 @@
+{
+  "tree": "338bcd497c8bd44aec2b9200f93d0f44b133bc59",
+  "source_tree_export_sha256": "9d2b62b03c2fda26bbacb66bbd7a1ec94e464962d2d1a0d5fce43e26608486a8",
+  "argv": [
+    "npm.cmd",
+    "ci",
+    "--ignore-scripts",
+    "--no-audit",
+    "--no-fund",
+    "--offline"
+  ],
+  "cwd": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export",
+  "exit_code": 0,
+  "seconds": 142.19052620000002,
+  "scope": "isolated exact proposed Git tree; no commit/push; install scripts disabled; no root node_modules link"
+}

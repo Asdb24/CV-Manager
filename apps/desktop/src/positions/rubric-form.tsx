@@ -397,7 +397,7 @@ export function RubricForm({
   };
   return (
     <fieldset disabled={disabled} className="rubric-author">
-      <legend>Định nghĩa đánh giá</legend>
+      <legend>Bộ tiêu chí đánh giá</legend>
       <div className="position-fields">
         <Field label="Tên bộ tiêu chí">
           <Input
@@ -425,8 +425,8 @@ export function RubricForm({
           </Select>
         </Field>
         <Field
-          label="Định nghĩa thực thi dự kiến"
-          hint="Lưu tham chiếu chưa xác nhận mô hình đủ điều kiện chấm điểm."
+          label="Mã cấu hình chấm điểm dự kiến"
+          hint="Chỉ ghi nhận cấu hình. Chức năng chấm điểm chưa khả dụng."
         >
           <Input
             value={value.declared_engine?.profile_reference ?? ""}
@@ -446,8 +446,9 @@ export function RubricForm({
         </Field>
       </div>
       <p>
-        Mức 1 đến 5; thiếu bằng chứng là Unknown. Điểm chưa khả dụng. Tổng trọng
-        số và lỗi được máy chủ kiểm tra khi lưu.
+        Mức 1 đến 5; thiếu bằng chứng là chưa xác định. Nếu tiêu chí có trọng số
+        lớn hơn 0 chưa có mức đánh giá thì chưa có điểm tổng. Tổng trọng số phải
+        đúng 100. Chức năng chấm điểm chưa khả dụng.
       </p>
       {value.criteria.map((criterion, index) => (
         <section key={index}>
@@ -543,8 +544,9 @@ export function RubricForm({
           </Select>
         </Field>
         <p>
-          Thiếu chính sách, Unknown có trọng số hoặc điều kiện bắt buộc chưa rõ
-          đều chờ xem xét. Khuyến nghị không tự thay đổi giai đoạn tuyển dụng.
+          Thiếu chính sách, tiêu chí có trọng số chưa xác định hoặc điều kiện
+          bắt buộc chưa rõ đều chờ xem xét. Khuyến nghị không tự thay đổi giai
+          đoạn tuyển dụng.
         </p>
         {value.policy && (
           <>

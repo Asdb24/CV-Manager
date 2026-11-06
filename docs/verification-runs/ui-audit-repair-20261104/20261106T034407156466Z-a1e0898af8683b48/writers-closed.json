@@ -1,0 +1,26 @@
+{
+  "namespaces": [
+    "commands/accessibility/attempt-1",
+    "commands/accounts-regression/attempt-1",
+    "commands/candidate-regression/attempt-1",
+    "commands/component-regression/attempt-1",
+    "commands/desktop-browser/attempt-1",
+    "commands/evidence-framework/attempt-1",
+    "commands/format-owned-text/attempt-1",
+    "commands/lint-owned/attempt-1",
+    "commands/migration-bytes/attempt-1",
+    "commands/native/attempt-1",
+    "commands/navigation/attempt-1",
+    "commands/python-owned-lint/attempt-1",
+    "commands/python-owned-types/attempt-1",
+    "commands/rubric-regression/attempt-1",
+    "commands/transport-component-units/attempt-1",
+    "commands/types-api-client/attempt-1",
+    "commands/types-desktop/attempt-1",
+    "commands/types-tests/attempt-1",
+    "commands/types-ui/attempt-1",
+    "commands/types-web/attempt-1",
+    "commands/visual-polish/attempt-1",
+    "commands/writer-guard/attempt-1"
+  ]
+}

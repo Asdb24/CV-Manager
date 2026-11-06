@@ -1,0 +1,18 @@
+{
+  "current_source": "a65c8403ecc051b1cf3db3f1cd160942a7c096b79d25aa93a8b1f0a187f2e644",
+  "source9_unchanged": true,
+  "initial_paths": 14037,
+  "owned_original_changes": 46,
+  "unchanged_originals": 13991,
+  "unowned_or_missing": [],
+  "original8_963_unchanged": true,
+  "baseline": {
+    "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+    "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+    "files": 657,
+    "unchanged": true,
+    "original07_bytes_restored": false
+  },
+  "head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+  "index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b"
+}

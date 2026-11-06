@@ -1,0 +1,17 @@
+{
+  "tree": "2dcfcc3f18ff4238a7d954a2a6b53389b1cebf99",
+  "argv": [
+    "node",
+    "--test",
+    "tests/session-forbidden.mjs",
+    "tests/candidate-read-retry.mjs",
+    "tests/ui-progress.mjs",
+    "tests/session-state.mjs",
+    "tests/desktop-access.mjs",
+    "tests/ui-format.mjs"
+  ],
+  "cwd": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export",
+  "exit_code": 0,
+  "seconds": 1.1761151999999129,
+  "scope": "fresh isolated proposed tree; no commit or push"
+}

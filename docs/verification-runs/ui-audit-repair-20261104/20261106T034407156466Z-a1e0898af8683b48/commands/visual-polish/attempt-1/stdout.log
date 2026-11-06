@@ -1,0 +1,106 @@
+[
+  {
+    "name": "login main landmark describes the sign-in task",
+    "status": "passed"
+  },
+  {
+    "name": "real fixture candidate API is usable and remains unscored",
+    "status": "passed"
+  },
+  {
+    "name": "short workspace pages stay top aligned 1280",
+    "status": "passed"
+  },
+  {
+    "name": "profile preserves source dates with readable Vietnamese 1280",
+    "status": "passed"
+  },
+  {
+    "name": "position create and one search stay reachable 1280",
+    "status": "passed"
+  },
+  {
+    "name": "disabled evaluation actions cannot look enabled 1280",
+    "status": "passed"
+  },
+  {
+    "name": "short workspace pages stay top aligned 1024",
+    "status": "passed"
+  },
+  {
+    "name": "profile preserves source dates with readable Vietnamese 1024",
+    "status": "passed"
+  },
+  {
+    "name": "position create and one search stay reachable 1024",
+    "status": "passed"
+  },
+  {
+    "name": "disabled evaluation actions cannot look enabled 1024",
+    "status": "passed"
+  },
+  {
+    "name": "configuration refusal is actionable and retry reads the real API",
+    "status": "passed"
+  },
+  {
+    "name": "company owner labels distinguish create and edit without saving",
+    "status": "passed"
+  },
+  {
+    "name": "public availability notice stays visible 1280",
+    "status": "passed"
+  },
+  {
+    "name": "public file control has Vietnamese display and truthful disabled state 1280",
+    "status": "passed"
+  },
+  {
+    "name": "public availability notice stays visible 390",
+    "status": "passed"
+  },
+  {
+    "name": "public file control has Vietnamese display and truthful disabled state 390",
+    "status": "passed"
+  },
+  {
+    "name": "public availability notice stays visible 360",
+    "status": "passed"
+  },
+  {
+    "name": "public file control has Vietnamese display and truthful disabled state 360",
+    "status": "passed"
+  },
+  {
+    "name": "public availability notice stays visible 320",
+    "status": "passed"
+  },
+  {
+    "name": "public file control has Vietnamese display and truthful disabled state 320",
+    "status": "passed"
+  },
+  {
+    "name": "public document title identifies jobs",
+    "status": "passed"
+  },
+  {
+    "name": "public document title identifies apply",
+    "status": "passed"
+  },
+  {
+    "name": "public document title identifies receipt",
+    "status": "passed"
+  },
+  {
+    "name": "public document title identifies tracking",
+    "status": "passed"
+  },
+  {
+    "name": "public pages have four distinct titles and no runtime errors",
+    "status": "passed"
+  },
+  {
+    "name": "polish owned session revoked",
+    "status": "passed"
+  }
+]

@@ -27,6 +27,7 @@ from .core import (
     utc,
 )
 from .processes import process_identity, writer_is_running
+from .processes import wait_for_writer_exit as observe_writer_exit
 from .results import aggregate, normalize
 from .storage import Coordinator
 from .verify import inventory
@@ -450,6 +451,11 @@ def independent_verifier_process(run: Coordinator, *, sealed: bool) -> bytes:
     return result.stdout
 
 
+def wait_for_writer_exit(identity: dict[str, Any], deadline: float, poll_seconds: float) -> None:
+    """Retry an unreadable exiting PID within the existing grace, never infer exit."""
+    observe_writer_exit(identity, deadline, poll_seconds, observe=writer_is_running)
+
+
 def prepare(run: Coordinator) -> None:
     run.assert_owner()
     fail("WRITERS_STILL_ACTIVE", not run.children and not run.active_commands)
@@ -460,9 +466,7 @@ def prepare(run: Coordinator) -> None:
         fail(
             "CHILD_WRITER_INCOMPLETE", done["identity"] == started["identity"] and done["completed"]
         )
-        while writer_is_running(started["identity"]):
-            fail("WRITERS_STILL_ACTIVE", time.monotonic() < deadline)
-            time.sleep(run.policy["poll_seconds"])
+        wait_for_writer_exit(started["identity"], deadline, run.policy["poll_seconds"])
     baseline(run.root, run.settings)
     fail("SOURCE_CHANGED_BEFORE_CLOSURE", source(run.root) == run.source)
     run.write(

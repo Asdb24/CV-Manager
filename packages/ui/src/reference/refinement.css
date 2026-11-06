@@ -1,9 +1,24 @@
-/* V2 preview: reading hierarchy, elevation and table rhythm. */
-.new-workspace {
+/* Shared shape tokens also reach dialogs rendered outside the workspace. */
+:root {
+  --radius-compact: .5rem;
   --radius-control: .75rem;
   --radius-inset: 1rem;
   --radius-surface: 1.5rem;
   --radius-feature: 1.75rem;
+  --control-disabled-background: var(--muted);
+  --control-disabled-foreground: var(--foreground);
+  --control-disabled-border: var(--control-border);
+}
+
+/* Native CSS utilities also work when Vite compiles index.css separately. */
+@layer utilities {
+  .rounded-control { border-radius: var(--radius-control); }
+  .rounded-inset { border-radius: var(--radius-inset); }
+  .rounded-surface { border-radius: var(--radius-surface); }
+}
+
+/* V2 preview: reading hierarchy, elevation and table rhythm. */
+.new-workspace {
   --elevation-panel: 0 2px 6px rgb(13 13 18 / .04), 0 14px 30px -10px rgb(13 13 18 / .16);
   --elevation-feature: 0 4px 12px rgb(13 13 18 / .08), 0 22px 42px -12px rgb(13 13 18 / .26);
   --elevation-selection: 0 2px 5px rgb(13 13 18 / .04), 0 10px 20px -10px rgb(13 13 18 / .15);
@@ -34,17 +49,42 @@
 .new-workspace .evidence-card p,.new-workspace .evidence-card>.underlined { font-size: .875rem; line-height: 1.65; }
 
 /* Controls, inset surfaces and larger panels have distinct radii. */
-.new-workspace [data-slot=button] { border-radius: var(--radius-control); }
+.new-workspace [data-slot=button],
+[data-slot=dialog-content] [data-slot=button] { border-radius: var(--radius-control); }
+[data-slot=dialog-content] { border-radius: var(--radius-surface); }
+.new-workspace .evaluation-column [data-slot=tabs-list][data-variant=line] { width: 100%; }
+
+/* Disabled state must beat primary/hover colors and the flat border reset.
+   Ordinary CSS keeps it present even when index.css was compiled separately. */
+[data-slot=button]:is(:disabled,[aria-disabled=true]),
+.new-workspace [data-slot=button]:is(:disabled,[aria-disabled=true]),
+[data-slot=dialog-content] [data-slot=button]:is(:disabled,[aria-disabled=true]) {
+  background: var(--control-disabled-background)!important;
+  color: var(--control-disabled-foreground)!important;
+  border: 1px dashed var(--control-disabled-border)!important;
+  opacity: 1!important;
+  cursor: not-allowed;
+  translate: none!important;
+  scale: none!important;
+}
+.new-workspace :is(input,textarea,select):disabled,
+[data-slot=dialog-content] :is(input,textarea,select):disabled {
+  background: var(--control-disabled-background)!important;
+  color: var(--control-disabled-foreground)!important;
+  -webkit-text-fill-color: var(--control-disabled-foreground);
+  opacity: 1;
+  cursor: not-allowed;
+}
 .new-workspace :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea),
 .new-workspace .signin-field input { border-radius: var(--radius-control); font-size: 1rem; }
-.new-workspace .password-control [data-slot=button] { border-radius: .5rem; }
+.new-workspace .password-control [data-slot=button] { border-radius: var(--radius-compact); }
 .new-workspace :is(.evidence-card,.realm-options label,.position-row,.sample-credentials dl,.prototype-context,.tracking-result,.cv-file-field) {
   border-radius: var(--radius-inset);
 }
 .new-workspace :is(.paper-panel,.position-item,.profile-banner,.document-column,.position-description,.application-fields,.tracking-fields,.receipt-redesign,.evaluation-column,.signin-story,.application-guide) {
   border-radius: var(--radius-surface);
 }
-.new-workspace .document-paper { border-radius: .75rem; }
+.new-workspace .document-paper { border-radius: var(--radius-control); }
 .new-workspace .work-priority { border-radius: var(--radius-feature); box-shadow: var(--elevation-feature)!important; }
 .new-workspace :is(.position-description,.application-fields,.tracking-fields,.receipt-redesign,.evaluation-column,.signin-story,.application-guide) {
   box-shadow: var(--elevation-panel)!important;
@@ -71,8 +111,8 @@
 .new-workspace .new-table .person-link strong { font-size: .9375rem; line-height: 1.5; font-weight: 600; }
 .new-workspace .new-table .person-link small,.new-workspace .new-table td>small { font-size: .8125rem; line-height: 1.55; letter-spacing: 0; margin-top: 3px; }
 .new-workspace .new-table td .status-label { font-size: .8125rem; font-weight: 500; line-height: 1.5; padding: 0; }
-.new-workspace .new-table :is(th,td):first-child { border-radius: .75rem 0 0 .75rem; }
-.new-workspace .new-table :is(th,td):last-child { padding: 8px 10px; border-radius: 0 .75rem .75rem 0; }
+.new-workspace .new-table :is(th,td):first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+.new-workspace .new-table :is(th,td):last-child { padding: 8px 10px; border-radius: 0 var(--radius-control) var(--radius-control) 0; }
 .new-workspace .new-table td:last-child [data-slot=button] { width: 44px; min-height: 44px; padding: 10px; }
 .new-workspace .initial-circle { width: 36px; height: 36px; font-size: .8125rem; }
 
@@ -128,5 +168,10 @@
   .new-workspace .receipt-redesign dd { font-size: .9375rem; }
 }
 @media(forced-colors:active) {
+  :root {
+    --control-disabled-background: Canvas;
+    --control-disabled-foreground: GrayText;
+    --control-disabled-border: GrayText;
+  }
   .new-workspace :is(.position-description,.application-fields,.tracking-fields,.receipt-redesign,.evaluation-column,.signin-story,.application-guide,.work-priority) { outline: 1px solid CanvasText; }
 }

@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-06T03:44:23.013366+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/visual-polish/attempt-1/artifacts/",
+  "pid": 21336,
+  "root_identity": {
+    "created": "134384102629530413",
+    "pid": 21336,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

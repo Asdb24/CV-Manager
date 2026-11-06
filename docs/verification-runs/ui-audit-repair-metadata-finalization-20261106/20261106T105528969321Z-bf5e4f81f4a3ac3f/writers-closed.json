@@ -1,0 +1,8 @@
+{
+  "namespaces": [
+    "commands/admit-original/attempt-1",
+    "commands/current-writer-guard/attempt-1",
+    "commands/format-guard/attempt-1",
+    "commands/owner-original/attempt-1"
+  ]
+}

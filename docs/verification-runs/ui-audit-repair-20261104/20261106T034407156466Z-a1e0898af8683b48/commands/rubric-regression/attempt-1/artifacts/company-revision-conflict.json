@@ -1,0 +1,26 @@
+{
+  "writes": [
+    {
+      "key": "53473a92-eb70-4b87-b2c8-7c40350160ae",
+      "revision": 1,
+      "status": 409
+    },
+    {
+      "key": "cba9527f-985f-4bff-8a38-5712a48eda5c",
+      "revision": 2,
+      "status": 200
+    }
+  ],
+  "command_specific_conflict_read": true,
+  "readback_status": 200,
+  "stored": {
+    "name": "SYNTHETIC company conflict 1b93da3a-651e-444f-aa6c-6fc5480d377a draft",
+    "office_location": null,
+    "contact_email": null,
+    "contact_phone": null,
+    "recruiter_owner_id": "1120070d-222b-4480-9433-a799d2b75251",
+    "id": "58832613-7c79-451e-be71-311210bce841",
+    "revision": 3,
+    "archived_at": null
+  }
+}

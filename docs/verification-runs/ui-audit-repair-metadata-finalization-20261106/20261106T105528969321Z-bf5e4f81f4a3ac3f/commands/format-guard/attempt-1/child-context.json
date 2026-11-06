@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 7360,
+  "namespace": "commands/format-guard/attempt-1/artifacts/",
+  "project_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "registration": "commands/format-guard/attempt-1/registration.json",
+  "role": "child",
+  "run_relative": "docs/verification-runs/ui-audit-repair-metadata-finalization-20261106/20261106T105528969321Z-bf5e4f81f4a3ac3f",
+  "schema": "cv-evidence/v1",
+  "scratch_relative": ".local/evidence-scratch/ui-audit-repair-metadata-finalization-20261106/20261106T105528969321Z-bf5e4f81f4a3ac3f/format-guard/attempt-1"
+}

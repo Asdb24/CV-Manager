@@ -1,0 +1,10 @@
+{
+  "width": 1024,
+  "revisions": [
+    1,
+    2
+  ],
+  "draft_role_preserved": true,
+  "modal_pagination_keyboard": true,
+  "scope": "Real login/rendered component with controlled synthetic directory and conflict responses; both writes intercepted, no SQL write claim"
+}

@@ -1,0 +1,23 @@
+
+Running 18 tests using 1 worker
+
+  ok  1 tests\ui\candidates.spec.ts:500:1 › real create form keeps source and consent explicit, then supports search and safe empty state (5.8s)
+  ok  2 tests\ui\candidates.spec.ts:586:3 › real candidate read, duplicate review, correction and lifecycle 1280x800 (8.2s)
+  ok  3 tests\ui\candidates.spec.ts:586:3 › real candidate read, duplicate review, correction and lifecycle 1024x768 (8.0s)
+  ok  4 tests\ui\candidates.spec.ts:646:1 › actual committed response loss preserves exact key/body across area disposal and retry (4.2s)
+  ok  5 tests\ui\candidates.spec.ts:718:1 › old actual correction response after navigation cannot revive previous person (4.3s)
+  ok  6 tests\ui\candidates.spec.ts:775:1 › real withdrawal redacts private fields, browser storage remains free of contacts (3.5s)
+  ok  7 tests\ui\candidates.spec.ts:822:1 › actual stale revision refuses the old editor without replacing its correction (5.4s)
+  ok  8 tests\ui\candidates.spec.ts:874:1 › account disabled while a real edit is held refuses final write and clears private view (4.8s)
+  ok  9 tests\ui\candidates.spec.ts:1074:3 › displayed and canonical phone search find the same real UI-created person 1280x800 (4.8s)
+  ok 10 tests\ui\candidates.spec.ts:1153:3 › another visible person's expiry refreshes table while preserving the selected editor 1280x800 (24.3s)
+  ok 11 tests\ui\candidates.spec.ts:1213:3 › held real list reply cannot restore another person's expired contact after query replacement 1280x800 (8.7s)
+  ok 12 tests\ui\candidates.spec.ts:1300:3 › list transport outage fails closed even with an actual selected-detail reply held 1280x800 (14.2s)
+  ok 13 tests\ui\candidates.spec.ts:1074:3 › displayed and canonical phone search find the same real UI-created person 1024x768 (5.3s)
+  ok 14 tests\ui\candidates.spec.ts:1153:3 › another visible person's expiry refreshes table while preserving the selected editor 1024x768 (23.6s)
+  ok 15 tests\ui\candidates.spec.ts:1213:3 › held real list reply cannot restore another person's expired contact after query replacement 1024x768 (8.5s)
+  ok 16 tests\ui\candidates.spec.ts:1300:3 › list transport outage fails closed even with an actual selected-detail reply held 1024x768 (14.4s)
+  ok 17 tests\ui\role-business.spec.ts:18:3 › employee company and JD workflow requires no purpose 1280 (6.1s)
+  ok 18 tests\ui\role-business.spec.ts:18:3 › employee company and JD workflow requires no purpose 1024 (6.0s)
+
+  18 passed (2.7m)

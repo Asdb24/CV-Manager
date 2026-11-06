@@ -1,0 +1,31 @@
+{
+  "status": 200,
+  "requested_name": "SYNTHETIC revoked company f47e4769-d7e4-4b5e-bca5-1cfa66f3a767",
+  "body": {
+    "items": [
+      {
+        "name": "SYNTHETIC revoked company f47e4769-d7e4-4b5e-bca5-1cfa66f3a767",
+        "office_location": null,
+        "contact_email": null,
+        "contact_phone": null,
+        "recruiter_owner_id": "84c9aa57-5a7a-46c2-8778-871ab9f96843",
+        "id": "30b99553-1c61-4519-9b1c-4afe862291af",
+        "revision": 1,
+        "archived_at": null
+      }
+    ],
+    "next_after": null,
+    "limit": 20,
+    "constraints": {
+      "version": "synthetic-resource-v1",
+      "name_characters": 200,
+      "location_characters": 300,
+      "email_characters": 254,
+      "phone_characters": 64,
+      "page_size": 20,
+      "max_page_size": 200,
+      "search_characters": 120,
+      "duplicate_limit": 5
+    }
+  }
+}

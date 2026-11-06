@@ -1,0 +1,11 @@
+{
+  "candidate_tree": "2dcfcc3f18ff4238a7d954a2a6b53389b1cebf99",
+  "exported_file_count": 3232,
+  "mismatches": [],
+  "local_workspace_dependencies": {
+    "ui": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export\\packages\\ui",
+    "api-client": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export\\packages\\api-client",
+    "desktop": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export\\apps\\desktop",
+    "web": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export\\apps\\web"
+  }
+}

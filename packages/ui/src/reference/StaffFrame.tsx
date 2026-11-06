@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { IconChevronRight } from "@tabler/icons-react";
 import { AnimatedNavigation } from "./AnimatedNavigation";
 import { Button } from "./components/ui/button";
+import { skipToContent } from "./skip-to-content";
 import {
   BrandMark,
   OverviewIcon,
@@ -71,7 +72,7 @@ export function StaffFrame({
       .toLocaleUpperCase("vi") ?? "";
   return (
     <div className="new-workspace live-workspace">
-      <a className="skip-link" href="#workspace-main">
+      <a className="skip-link" href="#workspace-main" onClick={skipToContent}>
         Đến nội dung chính
       </a>
       <div className="demo-strip">
@@ -143,6 +144,7 @@ export function StaffFrame({
               </p>
               <Button
                 variant="ghost"
+                aria-current={route === "settings" ? "page" : undefined}
                 onClick={() => {
                   navigate("settings");
                 }}
@@ -156,7 +158,7 @@ export function StaffFrame({
               </Button>
             </div>
           </aside>
-          <main id="workspace-main" className="workspace-main">
+          <main id="workspace-main" className="workspace-main" tabIndex={-1}>
             <div className="context-line">
               <span>
                 Không gian làm việc <IconChevronRight size={14} />

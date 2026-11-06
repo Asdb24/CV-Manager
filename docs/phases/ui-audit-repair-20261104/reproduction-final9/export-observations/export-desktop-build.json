@@ -1,0 +1,12 @@
+{
+  "tree": "2dcfcc3f18ff4238a7d954a2a6b53389b1cebf99",
+  "argv": [
+    "node",
+    "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export\\node_modules\\vite\\bin\\vite.js",
+    "build"
+  ],
+  "cwd": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export\\apps\\desktop",
+  "exit_code": 0,
+  "seconds": 3.8718896999998833,
+  "scope": "exact proposed tree with own locked Python/Node dependencies; development build, not release artifact"
+}

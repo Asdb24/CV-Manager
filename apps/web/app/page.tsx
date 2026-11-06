@@ -4,10 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "@cv/ui/reference/BrandAssets";
 import { IconArrowUpRight } from "@tabler/icons-react";
 import { PublicViews, type PublicRoute } from "./PublicViews";
+import { skipToContent } from "@cv/ui/reference/skip-to-content";
 const routes: PublicRoute[] = ["jobs", "apply", "receipt", "tracking"];
+const routeTitles: Record<PublicRoute, string> = {
+  jobs: "Tìm việc làm",
+  apply: "Gửi hồ sơ",
+  receipt: "Biên nhận",
+  tracking: "Tra cứu hồ sơ",
+};
 
 export default function PublicShell() {
   const [route, setRoute] = useState<PublicRoute>("jobs");
+  useEffect(() => {
+    document.title = `${routeTitles[route]} · Hồ sơ tuyển dụng`;
+  }, [route]);
   useEffect(() => {
     const read = () => {
       const next = window.location.hash.slice(1);
@@ -72,14 +82,14 @@ export default function PublicShell() {
   }
   return (
     <div className="new-workspace public-website">
-      <a className="skip-link" href="#public-content">
+      <a className="skip-link" href="#public-content" onClick={skipToContent}>
         Đến nội dung chính
       </a>
       <div className="demo-strip">
         <span>Website tuyển dụng</span>
         <span>Chưa tiếp nhận hồ sơ</span>
       </div>
-      <main id="public-content" className="careers-main">
+      <main className="careers-main">
         <nav className="careers-nav" aria-label="Website ứng tuyển">
           <button
             className="careers-brand"
@@ -111,16 +121,18 @@ export default function PublicShell() {
             </button>
           </div>
         </nav>
-        <PublicViews
-          route={route}
-          navigate={navigate}
-          check={() => {
-            void check();
-          }}
-          loading={state === "loading"}
-          message={message}
-          error={state === "error"}
-        />
+        <div id="public-content" tabIndex={-1}>
+          <PublicViews
+            route={route}
+            navigate={navigate}
+            check={() => {
+              void check();
+            }}
+            loading={state === "loading"}
+            message={message}
+            error={state === "error"}
+          />
+        </div>
         <footer className="careers-footer">
           <span>Hồ sơ / Tuyển dụng</span>
           <p>Trang này chưa nhận thông tin liên hệ hoặc CV.</p>

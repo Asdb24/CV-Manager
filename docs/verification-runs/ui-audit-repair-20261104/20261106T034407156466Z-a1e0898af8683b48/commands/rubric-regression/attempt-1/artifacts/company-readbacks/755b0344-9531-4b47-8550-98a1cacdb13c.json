@@ -1,0 +1,31 @@
+{
+  "status": 200,
+  "requested_name": "SYNTHETIC pending company a3338fe4-f930-4a62-873b-fad980eaf66b",
+  "body": {
+    "items": [
+      {
+        "name": "SYNTHETIC pending company a3338fe4-f930-4a62-873b-fad980eaf66b",
+        "office_location": null,
+        "contact_email": null,
+        "contact_phone": null,
+        "recruiter_owner_id": "87a419a8-9b2e-4007-8d31-5d26b1a197c3",
+        "id": "48636c00-55ba-46cc-8a11-50931c13dbde",
+        "revision": 1,
+        "archived_at": null
+      }
+    ],
+    "next_after": null,
+    "limit": 20,
+    "constraints": {
+      "version": "synthetic-resource-v1",
+      "name_characters": 200,
+      "location_characters": 300,
+      "email_characters": 254,
+      "phone_characters": 64,
+      "page_size": 20,
+      "max_page_size": 200,
+      "search_characters": 120,
+      "duplicate_limit": 5
+    }
+  }
+}

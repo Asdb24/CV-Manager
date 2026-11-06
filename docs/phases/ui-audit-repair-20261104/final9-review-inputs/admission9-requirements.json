@@ -1,0 +1,94 @@
+{
+  "schema": "cv-acceptance/v1",
+  "owner": "ui-audit-repair-metadata-finalization-20261106",
+  "review_required": true,
+  "independent_verifier": {
+    "argv": [
+      "{python}",
+      "-B",
+      ".local/ui-audit-native-20261104/admission9-verify.py",
+      "{run}"
+    ]
+  },
+  "commands": [
+    {
+      "id": "current-writer-guard",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.guard",
+        "--root",
+        ".",
+        "--exceptions",
+        "infra/verification/write-exceptions.json"
+      ]
+    },
+    {
+      "id": "format-guard",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        "node_modules/prettier/bin/prettier.cjs",
+        "--check",
+        "infra/verification/write-exceptions.json"
+      ]
+    },
+    {
+      "id": "owner-original",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verify_ui_audit_repair",
+        "docs/verification-runs/ui-audit-repair-20261104/20261106T034407156466Z-a1e0898af8683b48"
+      ]
+    },
+    {
+      "id": "admit-original",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        ".local/ui-audit-native-20261104/admission9-bind.py"
+      ],
+      "required_artifacts": [
+        "metadata-admission.json"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "CURRENT_METADATA_CORRECTION_AND_ORIGINAL_UI_ADMISSION",
+      "commands": [
+        "current-writer-guard",
+        "format-guard",
+        "owner-original",
+        "admit-original"
+      ]
+    }
+  ],
+  "old_source": ".local/ui-audit-native-20261104/admission9-source8.json",
+  "new_source": ".local/ui-audit-native-20261104/admission9-source9.json",
+  "old_guard": ".local/ui-audit-native-20261104/admission9-oldguard.json",
+  "reason_corrections": ".local/ui-audit-native-20261104/admission9-reasons.json",
+  "original_snapshot": ".local/ui-audit-native-20261104/finalization8-original-snapshot.json",
+  "selected_private_runners": {
+    ".local/ui-audit-native-20261104/admission9_observe.py": "1835b97a990f5785e74fc2d9ea8635a5a1052b2c5263723b0b4a8f57b5c6693a",
+    ".local/ui-audit-native-20261104/admission9-bind.py": "3b65869c139d85f38a74720b72626e384980d57c7afed709e8cc8c2e3c75111f",
+    ".local/ui-audit-native-20261104/admission9-verify.py": "2f5e7882877fd59d8535e5823035497981c273865c8fcf08a6a4b7de304df035",
+    ".local/ui-audit-native-20261104/admission9-coordinator.py": "09f9d427f8fa4c6a0d33a457132d2e99580193244000869aa4e547f42c62df9d",
+    ".local/ui-audit-native-20261104/admission9-source8.json": "f083360a37b5948fb50fc9b4ce79789706c6c85b2fb4d3c89ea58cf62263e4f4",
+    ".local/ui-audit-native-20261104/admission9-source9.json": "2d6d46f6b99ebefe3b57cef77279216110c94628ada5e22289531eb0f62daf21",
+    ".local/ui-audit-native-20261104/admission9-oldguard.json": "69168213c14a6ebcd55dfec5f4bfc4f004e110236781634b55aeccc10f780d71",
+    ".local/ui-audit-native-20261104/admission9-reasons.json": "eaeb54230aff79fcb4a755510e46bd231a02fa63ac27a9ad5cb472be67990e61",
+    ".local/ui-audit-native-20261104/finalization8-original-snapshot.json": "dc100da46cc20a2117ee38afcac28d03e136db606473ac1357536d6eee50bcd2"
+  },
+  "original_snapshot_sha256": "dc100da46cc20a2117ee38afcac28d03e136db606473ac1357536d6eee50bcd2"
+}

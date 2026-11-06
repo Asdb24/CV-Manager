@@ -1,0 +1,31 @@
+{
+  "status": 200,
+  "requested_name": "SYNTHETIC remount company 69bc6d93-0318-437e-a3c9-3b1b57982143",
+  "body": {
+    "items": [
+      {
+        "name": "SYNTHETIC remount company 69bc6d93-0318-437e-a3c9-3b1b57982143",
+        "office_location": null,
+        "contact_email": null,
+        "contact_phone": null,
+        "recruiter_owner_id": "ede12fe6-30f9-4bda-a4a6-b0774ebf16da",
+        "id": "e1c6e855-b445-42ea-a280-c1035f012281",
+        "revision": 1,
+        "archived_at": null
+      }
+    ],
+    "next_after": null,
+    "limit": 20,
+    "constraints": {
+      "version": "synthetic-resource-v1",
+      "name_characters": 200,
+      "location_characters": 300,
+      "email_characters": 254,
+      "phone_characters": 64,
+      "page_size": 20,
+      "max_page_size": 200,
+      "search_characters": 120,
+      "duplicate_limit": 5
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "tree": "2dcfcc3f18ff4238a7d954a2a6b53389b1cebf99",
+  "argv": [
+    "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export\\.venv\\Scripts\\python.exe",
+    "-B",
+    "-c",
+    "import cv_foundation,cv_api,json;print(json.dumps({\"foundation\":cv_foundation.__file__,\"api\":cv_api.__file__}))"
+  ],
+  "cwd": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_UI_FIX_20261104\\new-audit-20261106\\candidate-export",
+  "exit_code": 0,
+  "seconds": 0.09481619999951363,
+  "scope": "exact proposed tree with own locked Python/Node dependencies; development build, not release artifact"
+}

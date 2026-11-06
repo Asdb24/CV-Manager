@@ -1,0 +1,13 @@
+{
+  "width": 1024,
+  "height": 768,
+  "document_scroll_width": 1024,
+  "dialog": {
+    "left": 192,
+    "right": 832,
+    "top": 97.90625,
+    "bottom": 670.09375,
+    "scroll_width": 640,
+    "client_width": 640
+  }
+}

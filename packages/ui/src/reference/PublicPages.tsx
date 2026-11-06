@@ -43,8 +43,8 @@ const searchText = (s: string) =>
   s
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
-    .replace(/đ/g, "d")
-    .toLowerCase();
+    .toLocaleLowerCase("vi")
+    .replace(/đ/g, "d");
 export function PublicPages(p: Props) {
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("all");

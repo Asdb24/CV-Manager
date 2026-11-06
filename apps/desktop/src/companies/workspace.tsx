@@ -539,7 +539,7 @@ export function CompanyWorkspace({
   if (blocked)
     return (
       <StateNotice kind="error" title="Kết nối gián đoạn">
-        Chưa thể xác nhận quyền hiện tại.{" "}
+        Kiểm tra kết nối rồi chọn “Kiểm tra lại” để xác nhận quyền truy cập.{" "}
         <Button
           onClick={() => {
             void access.recheck();
@@ -555,12 +555,20 @@ export function CompanyWorkspace({
         <div>
           <HeadingTag ref={header} tabIndex={-1}>
             {presentation === "positions"
-              ? "Chọn công ty"
+              ? selectedId
+                ? (company?.name ?? "Vị trí tuyển dụng của công ty")
+                : "Chọn công ty"
               : selectedId
                 ? "Chi tiết công ty"
                 : "Công ty"}
           </HeadingTag>
-          <p>Thông tin khách hàng và người phụ trách trong cơ quan hiện tại.</p>
+          <p>
+            {presentation === "positions"
+              ? selectedId
+                ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
+                : "Chọn doanh nghiệp khách hàng để quản lý nhu cầu tuyển dụng."
+              : "Thông tin doanh nghiệp khách hàng và nhân viên phụ trách tuyển dụng."}
+          </p>
         </div>
         {page && !selectedId && canWrite && (
           <Button
@@ -574,8 +582,8 @@ export function CompanyWorkspace({
         )}
       </section>
       {!editor && canWrite && remembered.size > 0 && (
-        <StateNotice kind="info" title="Có thao tác chưa đối soát">
-          Tiếp tục thao tác đã gửi để xác nhận kết quả bằng cùng khóa.
+        <StateNotice kind="info" title="Chưa xác nhận kết quả lưu">
+          Chọn “Tiếp tục thao tác” để tiếp tục lần lưu đang chờ xác nhận.
           <Button
             onClick={() => {
               const previous = pendingCompanyCommand(session);
@@ -591,7 +599,7 @@ export function CompanyWorkspace({
       {success && <StateNotice kind="success" title={success} />}
       {suggestions.length > 0 && (
         <StateNotice kind="info" title="Có công ty trùng tên">
-          Các bản ghi vẫn tách riêng. Xem lại:
+          Các công ty vẫn được lưu riêng. Mở từng công ty để kiểm tra thông tin:
           <ul>
             {suggestions.map((item) => (
               <li key={item.id}>
@@ -623,7 +631,7 @@ export function CompanyWorkspace({
           kind={accessLoading ? "loading" : "denied"}
           title={
             accessLoading
-              ? "Đang đọc quyền hiện tại…"
+              ? "Đang kiểm tra quyền xem công ty…"
               : "Chưa có quyền xem công ty"
           }
         >
@@ -645,7 +653,7 @@ export function CompanyWorkspace({
                   onSelect(null);
                 }}
               >
-                Về danh sách
+                {presentation === "positions" ? "Đổi công ty" : "Về danh sách"}
               </Button>
               {company && presentation === "companies" && (
                 <div className="live-company-summary">
@@ -689,9 +697,9 @@ export function CompanyWorkspace({
                       </div>
                     </dl>
                     {company.archived_at ? (
-                      <StateNotice kind="info" title="Bản ghi đã lưu trữ">
-                        Liên kết chi tiết vẫn đọc được khi bạn có quyền. Lưu trữ
-                        không xóa lịch sử.
+                      <StateNotice kind="info" title="Công ty đã lưu trữ">
+                        Bạn vẫn có thể xem chi tiết nếu có quyền. Lịch sử được
+                        giữ nguyên.
                       </StateNotice>
                     ) : (
                       <div className="company-actions">
@@ -721,21 +729,18 @@ export function CompanyWorkspace({
                   >
                     <h2>Nhu cầu tuyển dụng</h2>
                     <p>
-                      Đọc vị trí, mô tả công việc và bộ tiêu chí trong phạm vi
-                      công ty này.
+                      Xem vị trí, mô tả công việc và bộ tiêu chí của công ty
+                      này.
                     </p>
                     <a href={`#positions/${encodeURIComponent(company.id)}`}>
                       Xem vị trí tuyển dụng
                     </a>
                     <p className="detail-muted">
-                      Dữ liệu chỉ hiển thị sau khi máy chủ xác nhận quyền. Không
-                      suy ra số lượng tuyển hoặc số hồ sơ từ danh sách công ty.
+                      Chỉ xem vị trí bạn có quyền truy cập. Danh sách công ty
+                      chưa cung cấp số lượng cần tuyển hoặc số hồ sơ.
                     </p>
                   </section>
                 </div>
-              )}
-              {company && presentation === "positions" && (
-                <p className="detail-overline">Công ty: {company.name}</p>
               )}
               {company && (
                 <PositionWorkspace
@@ -855,13 +860,15 @@ export function CompanyWorkspace({
                     }
                   >
                     {query.q
-                      ? "Đổi từ khóa hoặc phạm vi lưu trữ."
-                      : "Thêm công ty để bắt đầu làm việc."}
+                      ? "Đổi từ khóa hoặc kiểm tra bộ lọc “Gồm công ty đã lưu trữ”."
+                      : canWrite
+                        ? "Chọn “Thêm công ty” để tạo thông tin công ty."
+                        : "Liên hệ quản trị viên nếu cần thêm công ty."}
                   </StateNotice>
                 ))}
               {page && (
                 <div className="company-pagination">
-                  <span>{page.items.length} bản ghi trong trang</span>
+                  <span>{page.items.length} công ty trong trang</span>
                   <Button
                     disabled={!query.after}
                     onClick={() => {
@@ -948,6 +955,7 @@ export function CompanyWorkspace({
                 uncertain={uncertain}
                 error={formError}
                 conflict={conflict}
+                editing={editor.kind === "edit"}
                 onSubmit={() => {
                   void submit();
                 }}

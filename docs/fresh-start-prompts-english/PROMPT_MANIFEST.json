@@ -97,13 +97,7 @@
     "generation_trigger": "AUTOMATIC_AFTER_VALID_EVALUATION",
     "model_loading": "CPU baseline; sequential residency; full aggregate accounting",
     "score_scale": {
-      "levels": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
+      "levels": [1, 2, 3, 4, 5],
       "unknown": null,
       "weights_total": 100,
       "formula": "sum(weight*level)/sum(weight)",
@@ -111,11 +105,7 @@
       "policy_comparison": "UNROUNDED_EXACT"
     },
     "recommendation": {
-      "labels": [
-        "loại",
-        "xem xét",
-        "tốt"
-      ],
+      "labels": ["loại", "xem xét", "tốt"],
       "policy": "Immutable job/rubric policy with staff approval; no default cutoffs",
       "automatic_hiring_or_rejection": false,
       "conflict": "RECOMMENDATION_CONFLICT; pending staff review"
@@ -176,9 +166,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_10_RUBRIC_AND_RATING_DEFINITIONS.md"
-      ],
+      "predecessor": ["PHASE_10_RUBRIC_AND_RATING_DEFINITIONS.md"],
       "additional_gate": "Actual clean-checkout A PASS and development database B PASS plus original10/repair checks",
       "next": "PHASE_12_APPLICATION_AND_STAGE_VERTICAL_SLICE.md",
       "sha256": "b0e11cd5c726a3c9d239e214cac310f61edcaf9ef04b1a65bd8d5939c81a5b52",
@@ -199,12 +187,10 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_11_CANDIDATE_SOURCE_AND_CONSENT.md"
-      ],
+      "predecessor": ["PHASE_11_CANDIDATE_SOURCE_AND_CONSENT.md"],
       "additional_gate": null,
       "next": "PHASE_13_PROTECTED_DOCUMENT_STORAGE.md",
-      "sha256": "989f34e6dccbbe2208589004f83804f1f5bba7a15a9216827fb1eea0d9e45024",
+      "sha256": "e0b508d6d69954cf588f30ba24ae8c3eac1725b4afb96cf89563cf0aa9b372b3",
       "words": 5629,
       "active": true,
       "implementation_support_count": 2,
@@ -221,9 +207,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_12_APPLICATION_AND_STAGE_VERTICAL_SLICE.md"
-      ],
+      "predecessor": ["PHASE_12_APPLICATION_AND_STAGE_VERTICAL_SLICE.md"],
       "additional_gate": null,
       "next": "PHASE_14_PDF_UPLOAD_AND_PREVIEW.md",
       "sha256": "0f8bbfdad7606b35355bb7df5c272446b3d25568636fe55d47a0c7392cbb4756",
@@ -243,9 +227,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_13_PROTECTED_DOCUMENT_STORAGE.md"
-      ],
+      "predecessor": ["PHASE_13_PROTECTED_DOCUMENT_STORAGE.md"],
       "additional_gate": null,
       "next": "PHASE_15_PDF_PARSING_AND_EVIDENCE.md",
       "sha256": "f6441a2b553a7ef4266e5059c0c7f98a5ac998ddbefb9b6716be0f7828d2192d",
@@ -265,9 +247,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_14_PDF_UPLOAD_AND_PREVIEW.md"
-      ],
+      "predecessor": ["PHASE_14_PDF_UPLOAD_AND_PREVIEW.md"],
       "additional_gate": null,
       "next": "PHASE_16_FACT_REVIEW_AND_AI_INPUT.md",
       "sha256": "1acbc63ee930951f5ebda6b942e16b17277f3ff68d737a5e164a77b74ad778d6",
@@ -287,9 +267,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_15_PDF_PARSING_AND_EVIDENCE.md"
-      ],
+      "predecessor": ["PHASE_15_PDF_PARSING_AND_EVIDENCE.md"],
       "additional_gate": "CURRENT_EXACT_DEFINITION_AI_QUALIFICATION_PASS",
       "next": "PHASE_17_EXACT_SCORING_ENGINE.md",
       "sha256": "7e1bc06a0c6d4adbfa08d5ad334ad9dac259ab38d1d89b6bea12dd3830ab5d69",
@@ -309,9 +287,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_16_FACT_REVIEW_AND_AI_INPUT.md"
-      ],
+      "predecessor": ["PHASE_16_FACT_REVIEW_AND_AI_INPUT.md"],
       "additional_gate": null,
       "next": "PHASE_18_EVALUATION_API_AND_REUSE.md",
       "sha256": "dacde87a2d4322388dccc6946575bd7d42cbdb39e64ec7e79317b002e92773f2",
@@ -331,9 +307,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_17_EXACT_SCORING_ENGINE.md"
-      ],
+      "predecessor": ["PHASE_17_EXACT_SCORING_ENGINE.md"],
       "additional_gate": null,
       "next": "PHASE_19_VIETNAMESE_EXPLANATIONS.md",
       "sha256": "588dcd4c3a0f4af0e67712ba9c7a1fb8fef02f731436e7db5a56dc45590f8598",
@@ -353,9 +327,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_18_EVALUATION_API_AND_REUSE.md"
-      ],
+      "predecessor": ["PHASE_18_EVALUATION_API_AND_REUSE.md"],
       "additional_gate": null,
       "next": "PHASE_20_EVALUATION_AND_PIPELINE_UI.md",
       "sha256": "8ab24ff55a85dc571afe460e8611e311180fd92d50bea65f7d86e01eb508843e",
@@ -375,9 +347,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_19_VIETNAMESE_EXPLANATIONS.md"
-      ],
+      "predecessor": ["PHASE_19_VIETNAMESE_EXPLANATIONS.md"],
       "additional_gate": null,
       "next": "PHASE_21_WINDOWS_LOCAL_AI_PROCESS.md",
       "sha256": "82c833cd47a706bca961e1c81c6e21c833e557f1194aea5b438ccd0a695017ef",
@@ -397,9 +367,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_20_EVALUATION_AND_PIPELINE_UI.md"
-      ],
+      "predecessor": ["PHASE_20_EVALUATION_AND_PIPELINE_UI.md"],
       "additional_gate": null,
       "next": "PHASE_22_AI_SEMANTIC_EVIDENCE_RETRIEVAL.md",
       "sha256": "0f318dfdf29f2f965ce5eff2e3f47756b2f0a14822377e79fd525d24d4af77b3",
@@ -419,9 +387,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_21_WINDOWS_LOCAL_AI_PROCESS.md"
-      ],
+      "predecessor": ["PHASE_21_WINDOWS_LOCAL_AI_PROCESS.md"],
       "additional_gate": null,
       "next": "PHASE_23_AI_INFORMATION_TO_VERIFY.md",
       "sha256": "0f857746da3145551fa70e93027506976c214cc15ab0bd794125aab5d2fafb74",
@@ -441,9 +407,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_22_AI_SEMANTIC_EVIDENCE_RETRIEVAL.md"
-      ],
+      "predecessor": ["PHASE_22_AI_SEMANTIC_EVIDENCE_RETRIEVAL.md"],
       "additional_gate": null,
       "next": "PHASE_24_VIETNAMESE_INTERVIEW_QUESTIONS.md",
       "sha256": "cfe12dbe8224ed5ada278b506f2651fe2d06ab237bacc3907819c94898583e39",
@@ -463,9 +427,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_23_AI_INFORMATION_TO_VERIFY.md"
-      ],
+      "predecessor": ["PHASE_23_AI_INFORMATION_TO_VERIFY.md"],
       "additional_gate": null,
       "next": "PHASE_25_ADVISORY_ATTACHMENT_AND_REVIEW.md",
       "sha256": "e2a553da2c8693816c4e0784b5c5b142b48204700281aad9eae76a6675ca072d",
@@ -485,9 +447,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_24_VIETNAMESE_INTERVIEW_QUESTIONS.md"
-      ],
+      "predecessor": ["PHASE_24_VIETNAMESE_INTERVIEW_QUESTIONS.md"],
       "additional_gate": null,
       "next": "PHASE_26_CONNECTED_JOB_PUBLICATION.md",
       "sha256": "6aa9924ebbac82e61d1609b40b267fd41cf4b32574746864d255ac52b5f6d000",
@@ -507,9 +467,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_25_ADVISORY_ATTACHMENT_AND_REVIEW.md"
-      ],
+      "predecessor": ["PHASE_25_ADVISORY_ATTACHMENT_AND_REVIEW.md"],
       "additional_gate": null,
       "next": "PHASE_27_PUBLIC_JOB_SEARCH_AND_DETAIL.md",
       "sha256": "b81b8ab981dc8ee90d4951fe1f309f5dca5b1bf0dc6c0b25da5e8225a42331eb",
@@ -529,9 +487,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_26_CONNECTED_JOB_PUBLICATION.md"
-      ],
+      "predecessor": ["PHASE_26_CONNECTED_JOB_PUBLICATION.md"],
       "additional_gate": null,
       "next": "PHASE_28_PUBLIC_PDF_APPLICATION_AND_RECEIPT.md",
       "sha256": "8e87f9e5610b80ae3667781eea97e899763f42f1ebbc3afd06558c55cfb960fe",
@@ -551,9 +507,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_27_PUBLIC_JOB_SEARCH_AND_DETAIL.md"
-      ],
+      "predecessor": ["PHASE_27_PUBLIC_JOB_SEARCH_AND_DETAIL.md"],
       "additional_gate": null,
       "next": "PHASE_29_CONNECTED_INBOX_AND_INTAKE_REVIEW.md",
       "sha256": "485c7755bca48d13a898c8eb8d62d83f1a3a81d22b457b2c51f4a6079f61c978",
@@ -573,9 +527,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_28_PUBLIC_PDF_APPLICATION_AND_RECEIPT.md"
-      ],
+      "predecessor": ["PHASE_28_PUBLIC_PDF_APPLICATION_AND_RECEIPT.md"],
       "additional_gate": null,
       "next": "PHASE_30_REPORTS_AND_STATISTICS.md",
       "sha256": "dbe0638555cee263989a886d9facff48cf061a30faa8a2e4bfebd595ca6349c6",
@@ -595,9 +547,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_29_CONNECTED_INBOX_AND_INTAKE_REVIEW.md"
-      ],
+      "predecessor": ["PHASE_29_CONNECTED_INBOX_AND_INTAKE_REVIEW.md"],
       "additional_gate": null,
       "next": "PHASE_31_CSV_AND_PDF_EXPORTS.md",
       "sha256": "0d7818ab29ea4f324e73a94d32f0fba2f03d7281e01c32efbe8ae7a1de438bf0",
@@ -617,9 +567,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_30_REPORTS_AND_STATISTICS.md"
-      ],
+      "predecessor": ["PHASE_30_REPORTS_AND_STATISTICS.md"],
       "additional_gate": null,
       "next": "PHASE_32_SYNTHETIC_IMPORT_AND_BATCH.md",
       "sha256": "48f02b10c711251007abf7e4222ff10e49908f36f2f0524ef3f4667250ab8f2d",
@@ -639,9 +587,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_31_CSV_AND_PDF_EXPORTS.md"
-      ],
+      "predecessor": ["PHASE_31_CSV_AND_PDF_EXPORTS.md"],
       "additional_gate": null,
       "next": "PHASE_33_DEVELOPMENT_END_TO_END_ACCEPTANCE.md",
       "sha256": "d379f0e2380569818a82f37e085f96538dce2a3e92c1829f421e5f2ae86b5b67",
@@ -661,9 +607,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_32_SYNTHETIC_IMPORT_AND_BATCH.md"
-      ],
+      "predecessor": ["PHASE_32_SYNTHETIC_IMPORT_AND_BATCH.md"],
       "additional_gate": null,
       "next": "PHASE_34_HOSTED_PAYLOAD_RECIPES.md",
       "sha256": "0b0da4e6db4f105db7d1be28799309f38fb738ca1ec303664a1dace839f68b6a",
@@ -683,9 +627,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_33_DEVELOPMENT_END_TO_END_ACCEPTANCE.md"
-      ],
+      "predecessor": ["PHASE_33_DEVELOPMENT_END_TO_END_ACCEPTANCE.md"],
       "additional_gate": null,
       "next": "PHASE_35_PRIVATE_RUNTIME_PROCESS_SUPERVISION.md",
       "sha256": "33142b2edf8546a9692749277e2b9631148f57eeaba5c668994de105d1bbb2be",
@@ -705,9 +647,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_34_HOSTED_PAYLOAD_RECIPES.md"
-      ],
+      "predecessor": ["PHASE_34_HOSTED_PAYLOAD_RECIPES.md"],
       "additional_gate": null,
       "next": "PHASE_36_NATIVE_LOCAL_BOOTSTRAP_AND_HTTP_BRIDGE.md",
       "sha256": "cefe6f840f81819408d219e83fe5a48e4c93a046e6f1c149e33d174dbd691c3b",
@@ -727,9 +667,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_35_PRIVATE_RUNTIME_PROCESS_SUPERVISION.md"
-      ],
+      "predecessor": ["PHASE_35_PRIVATE_RUNTIME_PROCESS_SUPERVISION.md"],
       "additional_gate": null,
       "next": "PHASE_37_CONNECTED_NATIVE_SESSIONS_AND_LOCAL_AI.md",
       "sha256": "4851e7d0b65137f31a8cddd32f48fed45d4dc5a02b039b5ad049a2ff5929ca6a",
@@ -749,9 +687,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_36_NATIVE_LOCAL_BOOTSTRAP_AND_HTTP_BRIDGE.md"
-      ],
+      "predecessor": ["PHASE_36_NATIVE_LOCAL_BOOTSTRAP_AND_HTTP_BRIDGE.md"],
       "additional_gate": null,
       "next": "PHASE_38_BACKUP_RESTORE_AND_ERASURE_RECONCILIATION.md",
       "sha256": "e9cfdc2cfbcbab65784b34e20da19f2d911ac6109df6ea1db8f805337f096803",
@@ -771,9 +707,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_37_CONNECTED_NATIVE_SESSIONS_AND_LOCAL_AI.md"
-      ],
+      "predecessor": ["PHASE_37_CONNECTED_NATIVE_SESSIONS_AND_LOCAL_AI.md"],
       "additional_gate": null,
       "next": "PHASE_39_UPGRADE_AND_SERVER_DEPLOYMENT_CONFIGURATION.md",
       "sha256": "986d486e3264c3dbb473f829cb00dbfcedd10740ff5b380dbcb890a9356c8e56",
@@ -793,9 +727,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_38_BACKUP_RESTORE_AND_ERASURE_RECONCILIATION.md"
-      ],
+      "predecessor": ["PHASE_38_BACKUP_RESTORE_AND_ERASURE_RECONCILIATION.md"],
       "additional_gate": null,
       "next": "PHASE_40_HOSTED_INSTALLER_AND_PORTABLE_BUILD.md",
       "sha256": "762996a43a863f6a18b3658403f54f82d770f1f49fe15a5abf354433815cf19a",
@@ -837,9 +769,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_40_HOSTED_INSTALLER_AND_PORTABLE_BUILD.md"
-      ],
+      "predecessor": ["PHASE_40_HOSTED_INSTALLER_AND_PORTABLE_BUILD.md"],
       "additional_gate": null,
       "next": "PHASE_42_APPROVED_HTTPS_CONNECTED_QUALIFICATION.md",
       "sha256": "c6547fec891a9c7542da9c1857bd214bbdf2032abcb560e7fd841f6cf5641944",
@@ -859,9 +789,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_41_CLEAN_OFFLINE_WINDOWS_QUALIFICATION.md"
-      ],
+      "predecessor": ["PHASE_41_CLEAN_OFFLINE_WINDOWS_QUALIFICATION.md"],
       "additional_gate": null,
       "next": "PHASE_43_SECURITY_PRIVACY_AND_ERASURE_QUALIFICATION.md",
       "sha256": "38720dd57b03a9a1b59ee3a1700317a416329e9d8780fa9a72cf1c9ef6b50bf2",
@@ -881,9 +809,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_42_APPROVED_HTTPS_CONNECTED_QUALIFICATION.md"
-      ],
+      "predecessor": ["PHASE_42_APPROVED_HTTPS_CONNECTED_QUALIFICATION.md"],
       "additional_gate": null,
       "next": "PHASE_44_RESOURCE_AND_AI_QUALITY_MEASUREMENTS.md",
       "sha256": "de94e7c5e69abdc69f6a2abbadb9149b1c1d1a4293f6fdd27974adb5d14e04f2",
@@ -903,9 +829,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": false,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_43_SECURITY_PRIVACY_AND_ERASURE_QUALIFICATION.md"
-      ],
+      "predecessor": ["PHASE_43_SECURITY_PRIVACY_AND_ERASURE_QUALIFICATION.md"],
       "additional_gate": null,
       "next": "PHASE_45_FINAL_ACCEPTANCE_AND_HANDOFF.md",
       "sha256": "fa772953eb31e2c86b6352123c06838a17d64d145c06245a948535300da94252",
@@ -925,9 +849,7 @@
       "status_kind": "Prompt update creates no execution or gate",
       "ui_skill_required": true,
       "reviewer_count": 1,
-      "predecessor": [
-        "PHASE_44_RESOURCE_AND_AI_QUALITY_MEASUREMENTS.md"
-      ],
+      "predecessor": ["PHASE_44_RESOURCE_AND_AI_QUALITY_MEASUREMENTS.md"],
       "additional_gate": null,
       "next": null,
       "sha256": "68a5367d71d872bca7979f88736621589ce4c2664639348466be9d42e3945e75",
@@ -1111,5 +1033,13 @@
     "status": "CHECK_LIVE_OPERATIONAL_POINTER",
     "original_B": "STOP_UNCHANGED",
     "prior_authoring_validation": "Historical 651-assertion validation remains bound to its original packet; this amendment receives separate current checks/review."
+  },
+  "prospective_ui_repair_2026_11_05": {
+    "scope": "Phase12 staff-role authority clarification only; no phase executed",
+    "file": "PHASE_12_APPLICATION_AND_STAGE_VERTICAL_SLICE.md",
+    "previous_documentary_sha256": "989f34e6dccbbe2208589004f83804f1f5bba7a15a9216827fb1eea0d9e45024",
+    "current_sha256": "e0b508d6d69954cf588f30ba24ae8c3eac1725b4afb96cf89563cf0aa9b372b3",
+    "authority": "../product/STAFF_ROLE_ACCESS_AMENDMENT_2026_11_01.md",
+    "historical_authoring_reports": "Remain dated evidence; not a fresh full-packet validation"
   }
 }

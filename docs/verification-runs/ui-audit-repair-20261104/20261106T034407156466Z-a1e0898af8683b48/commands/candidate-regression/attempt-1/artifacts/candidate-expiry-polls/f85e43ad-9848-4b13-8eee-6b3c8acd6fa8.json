@@ -1,0 +1,27 @@
+{
+  "candidate_id": "7e865a6b-080c-41b8-a229-128ca2d7a84a",
+  "responses": [
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    }
+  ],
+  "final_status": "expired",
+  "redacted_contacts": true,
+  "revision_unchanged": true,
+  "synthetic": true
+}

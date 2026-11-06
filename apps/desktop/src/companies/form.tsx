@@ -31,6 +31,7 @@ export function CompanyForm({
   uncertain,
   error,
   conflict,
+  editing,
   onSubmit,
   onClose,
   onReload,
@@ -44,6 +45,7 @@ export function CompanyForm({
   uncertain: boolean;
   error: CompanyFailure | null;
   conflict: Company | null;
+  editing: boolean;
   onSubmit: () => void;
   onClose: () => void;
   onReload: () => void;
@@ -117,7 +119,11 @@ export function CompanyForm({
               setDraft({ ...draft, recruiter_owner_id: data.value });
             }}
           >
-            <option value="">Giữ người hiện tại / người tạo</option>
+            <option value="">
+              {editing
+                ? "Giữ người phụ trách hiện tại"
+                : "Dùng người tạo công ty"}
+            </option>
             {draft.recruiter_owner_id &&
               !owners.some(
                 (owner) => owner.id === draft.recruiter_owner_id,
@@ -141,17 +147,17 @@ export function CompanyForm({
         />
       )}
       {uncertain && (
-        <StateNotice kind="info" title="Chưa xác nhận được thao tác">
-          Thử lại sẽ gửi cùng nội dung và khóa thao tác, để tránh tạo bản ghi
-          trùng.
+        <StateNotice kind="info" title="Chưa xác nhận kết quả lưu">
+          Chọn “Thử lại thao tác” để tiếp tục lần lưu đang chờ xác nhận.
         </StateNotice>
       )}
       {conflict && (
         <section className="company-conflict" aria-label="So sánh thay đổi">
           <h3>Có bản cập nhật mới</h3>
           <p>
-            Đối chiếu bản mới bên dưới với toàn bộ form của bạn. Áp dụng bản sửa
-            sẽ gửi lại tất cả trường của form theo phiên bản mới.
+            Kiểm tra bản mới bên dưới. “Tải lại bản mới” bỏ nội dung bạn đang
+            sửa; “Áp dụng bản sửa của tôi” ghi đè bản mới bằng toàn bộ nội dung
+            trong biểu mẫu.
           </p>
           <dl>
             <div>

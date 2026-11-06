@@ -1,0 +1,7 @@
+Using CPython 3.13.15
+Creating virtual environment at: .venv
+Resolved 62 packages in 22ms
+error: Failed to download `mypy==2.4.0`
+  cause: Network connectivity is disabled, but the requested data wasn't found in the cache for: `https://files.pythonhosted.org/packages/58/bc/2aa98fd7f49c42dba8e9c065886fadffdd00f3c654cff3f2a7103a797ac8/mypy-2.4.0-cp313-cp313-win_amd64.whl`
+
+hint: `mypy` (v2.4.0) was included because `agency-cv-foundation:dev` (v0.1.0) depends on `mypy`

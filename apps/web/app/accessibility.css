@@ -1,0 +1,64 @@
+/* Keep the reference composition; text sits on a solid, measurable surface. */
+.public-website .careers-hero::before,
+.public-website .application-guide::after {
+  content: none;
+}
+
+/* Service status stays visible before the forms at every viewport width. */
+.public-website .demo-strip {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.public-website .demo-strip > span:last-child {
+  display: block;
+}
+.public-website .application-guide .guide-receipt {
+  display: flex;
+}
+.public-website .application-guide .guide-receipt p {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--foreground);
+}
+
+/* Keep the real disabled file input and its accessible Vietnamese name.
+   Browser-generated English is covered by the localized presentation. */
+.public-website .public-file-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-height: 50px;
+  padding: 12px 14px;
+  border: 1px dashed var(--control-disabled-border);
+  border-radius: var(--radius-control);
+  margin-bottom: 16px;
+  background: var(--control-disabled-background);
+  color: var(--control-disabled-foreground);
+  font-size: 1rem;
+  line-height: 1.6;
+  cursor: not-allowed;
+}
+.public-website .public-file-action {
+  font-weight: 600;
+}
+.public-website .public-file-status {
+  overflow-wrap: anywhere;
+}
+.public-website .public-file-control > input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+}
+.public-website .public-file-control:focus-within {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}

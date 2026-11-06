@@ -1,0 +1,49 @@
+{
+  "source": "22aa2a49049559feaab492dbd27d0e56899106f5f04bf11268eaae54775a1da6",
+  "run": "docs/verification-runs/ui-audit-repair-20261104/20261106T034407156466Z-a1e0898af8683b48",
+  "main_checks_verified": true,
+  "all_required_commands_completed": 22,
+  "product_test_groups": {
+    "visual_polish": 26,
+    "native": 30,
+    "browser": 32,
+    "accessibility": 43,
+    "real_candidate": 18,
+    "real_rubric": 19,
+    "real_accounts": 6,
+    "controlled_transport": 6
+  },
+  "verification_framework_unique": 314,
+  "transport_component_units": 78,
+  "navigation_units": 4,
+  "no_cross_suite_sum": true,
+  "source_allowlist_paths": 61,
+  "proposed_tree": "2dcfcc3f18ff4238a7d954a2a6b53389b1cebf99",
+  "preservation": {
+    "initial_inventory": 14037,
+    "owned_original_changes": 46,
+    "unchanged_originals": 13991,
+    "unowned_changes": [],
+    "missing": [],
+    "external657_baseline_unchanged": true,
+    "root_head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "root_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b"
+  },
+  "separate_export": {
+    "source_files_checked": 3232,
+    "mismatches": [],
+    "navigation": 4,
+    "transport_components": 78,
+    "desktop_ui_web_types": "PASS",
+    "desktop_web_builds": "PASS",
+    "own_python_imports_and_node_workspace_paths": true,
+    "scope": "same proposed code tree, no committed/pushed qualification claim before delivery"
+  },
+  "main_self_review": "Inspected current live/native/public images, actual input/source/raw receipts, original plus new audit findings and exact61-path proposed diff. Confirmed layout anchoring/landmark/immutable version disclosure and honest shorter unavailable copy; retained prior authorization, retry, focus, date and state repairs. No known confirmed in-scope product defect found by main. Pending independent SAME reviewer, record closure and private Git delivery.",
+  "limits": [
+    "No full WCAG certification or universal no-bug promise",
+    "Original7 and8 full command runs remain unsealed after creator interruptions",
+    "New completion record will read unchanged source-matched original8 observations, not rerun product tests",
+    "AI qualification STOP; no future phase, Actions, release, model inference or deployment"
+  ]
+}

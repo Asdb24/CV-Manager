@@ -1,0 +1,221 @@
+{
+  "auxiliary_actions": [],
+  "cleanup": "owned tree only; kill-on-close retained; no breakaway",
+  "limit_seconds": 600,
+  "observation_limit": "Samples; processes that exit between samples may be absent. Kernel active count governs completion.",
+  "observations": [
+    {
+      "at": "2026-11-06T03:52:55.482116+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107754023498",
+            "pid": 16260,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 16260
+        },
+        {
+          "identity": {
+            "created": "134384107754665568",
+            "pid": 5768,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 16260,
+          "pid": 5768
+        }
+      ],
+      "namespace": "commands/navigation/attempt-1/artifacts/",
+      "phase": "released",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:55.606460+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107754023498",
+            "pid": 16260,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 16260
+        },
+        {
+          "identity": {
+            "created": "134384107755282497",
+            "pid": 17848,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 5768,
+          "pid": 17848
+        },
+        {
+          "identity": {
+            "created": "134384107754665568",
+            "pid": 5768,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 16260,
+          "pid": 5768
+        }
+      ],
+      "namespace": "commands/navigation/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:55.720089+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107754023498",
+            "pid": 16260,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 16260
+        },
+        {
+          "identity": {
+            "created": "134384107754665568",
+            "pid": 5768,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 16260,
+          "pid": 5768
+        },
+        {
+          "identity": {
+            "created": "134384107755282497",
+            "pid": 17848,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 5768,
+          "pid": 17848
+        },
+        {
+          "identity": {
+            "created": "134384107755977398",
+            "pid": 3980,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 17848,
+          "pid": 3980
+        }
+      ],
+      "namespace": "commands/navigation/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:56.058015+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107754023498",
+            "pid": 16260,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 16260
+        },
+        {
+          "identity": {
+            "created": "134384107754665568",
+            "pid": 5768,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 16260,
+          "pid": 5768
+        },
+        {
+          "identity": {
+            "created": "134384107755282497",
+            "pid": 17848,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 5768,
+          "pid": 17848
+        },
+        {
+          "identity": null,
+          "image": "node.exe",
+          "in_owned_job": null,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 17848,
+          "pid": 3980
+        }
+      ],
+      "namespace": "commands/navigation/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:56.170660+00:00",
+      "members": [],
+      "namespace": "commands/navigation/attempt-1/artifacts/",
+      "phase": "owned-tree-finished",
+      "root_exit_code": 0
+    }
+  ],
+  "ownership": "windows-job",
+  "root_exit_code": 0,
+  "root_identity": {
+    "created": "134384107754023498",
+    "pid": 16260,
+    "running": true
+  },
+  "schema": "cv-owned-process-observations/v1",
+  "status": "completed",
+  "whole_tree_exited": true
+}

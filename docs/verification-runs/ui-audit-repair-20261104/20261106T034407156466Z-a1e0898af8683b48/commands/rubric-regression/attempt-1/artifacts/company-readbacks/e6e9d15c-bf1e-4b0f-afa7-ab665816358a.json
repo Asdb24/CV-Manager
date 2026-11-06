@@ -1,0 +1,31 @@
+{
+  "status": 200,
+  "requested_name": "SYNTHETIC uncertain company da46d05a-3e18-420f-ab34-e4a4dabb8023",
+  "body": {
+    "items": [
+      {
+        "name": "SYNTHETIC uncertain company da46d05a-3e18-420f-ab34-e4a4dabb8023",
+        "office_location": null,
+        "contact_email": null,
+        "contact_phone": null,
+        "recruiter_owner_id": "03e1664b-197b-4cc6-b3f5-882428d5bc97",
+        "id": "a3b91a11-336b-4b8d-9891-984eeba65b1c",
+        "revision": 1,
+        "archived_at": null
+      }
+    ],
+    "next_after": null,
+    "limit": 20,
+    "constraints": {
+      "version": "synthetic-resource-v1",
+      "name_characters": 200,
+      "location_characters": 300,
+      "email_characters": 254,
+      "phone_characters": 64,
+      "page_size": 20,
+      "max_page_size": 200,
+      "search_characters": 120,
+      "duplicate_limit": 5
+    }
+  }
+}

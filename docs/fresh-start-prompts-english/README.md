@@ -1,3 +1,5 @@
+> Bổ sung 05/11/2026: Phase12 đã được làm rõ theo quyền tài khoản hiện hành và giao diện tham chiếu đã duyệt. Hash của riêng prompt này được cập nhật trong manifest. Các mô tả tiến độ và báo cáo soạn thảo ngày 24/10 bên dưới là hồ sơ có ngày; đọc con trỏ nghiệm thu hiện hành trước khi chạy. Lượt sửa UI này không chạy Phase12 và không thay đổi AI STOP.
+
 # Bộ prompt hiện hành — 38 lượt độc lập
 
 Cập nhật 2026-10-24 cho dự án mới do an cn. Có **38 template đang chờ thực hiện**:35 phase11–45, hai prompt AI và verification B. Roadmap giữ nguyên45 số phase; danh mục không phải kết quả thực thi.

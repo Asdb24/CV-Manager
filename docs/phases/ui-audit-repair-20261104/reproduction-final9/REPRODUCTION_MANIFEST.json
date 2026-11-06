@@ -1,0 +1,430 @@
+{
+  "state": "Saved verifier inputs/actual external completions, not model/runtime/database or credentials",
+  "source": "a65c8403ecc051b1cf3db3f1cd160942a7c096b79d25aa93a8b1f0a187f2e644",
+  "actual_original_product_source": "22aa2a49049559feaab492dbd27d0e56899106f5f04bf11268eaae54775a1da6",
+  "files": {
+    "admission9_observe.py": {
+      "sha256": "1835b97a990f5785e74fc2d9ea8635a5a1052b2c5263723b0b4a8f57b5c6693a",
+      "size": 4052,
+      "original_input": ".local/ui-audit-native-20261104/admission9_observe.py"
+    },
+    "admission9-bind.py": {
+      "sha256": "3b65869c139d85f38a74720b72626e384980d57c7afed709e8cc8c2e3c75111f",
+      "size": 556,
+      "original_input": ".local/ui-audit-native-20261104/admission9-bind.py"
+    },
+    "admission9-verify.py": {
+      "sha256": "2f5e7882877fd59d8535e5823035497981c273865c8fcf08a6a4b7de304df035",
+      "size": 2215,
+      "original_input": ".local/ui-audit-native-20261104/admission9-verify.py"
+    },
+    "admission9-coordinator.py": {
+      "sha256": "09f9d427f8fa4c6a0d33a457132d2e99580193244000869aa4e547f42c62df9d",
+      "size": 1857,
+      "original_input": ".local/ui-audit-native-20261104/admission9-coordinator.py"
+    },
+    "admission9-source8.json": {
+      "sha256": "f083360a37b5948fb50fc9b4ce79789706c6c85b2fb4d3c89ea58cf62263e4f4",
+      "size": 98621,
+      "original_input": ".local/ui-audit-native-20261104/admission9-source8.json"
+    },
+    "admission9-source9.json": {
+      "sha256": "2d6d46f6b99ebefe3b57cef77279216110c94628ada5e22289531eb0f62daf21",
+      "size": 98621,
+      "original_input": ".local/ui-audit-native-20261104/admission9-source9.json"
+    },
+    "admission9-oldguard.json": {
+      "sha256": "69168213c14a6ebcd55dfec5f4bfc4f004e110236781634b55aeccc10f780d71",
+      "size": 577298,
+      "original_input": ".local/ui-audit-native-20261104/admission9-oldguard.json"
+    },
+    "admission9-reasons.json": {
+      "sha256": "eaeb54230aff79fcb4a755510e46bd231a02fa63ac27a9ad5cb472be67990e61",
+      "size": 15163,
+      "original_input": ".local/ui-audit-native-20261104/admission9-reasons.json"
+    },
+    "finalization8-original-snapshot.json": {
+      "sha256": "dc100da46cc20a2117ee38afcac28d03e136db606473ac1357536d6eee50bcd2",
+      "size": 235553,
+      "original_input": ".local/ui-audit-native-20261104/finalization8-original-snapshot.json"
+    },
+    "admission9-requirements.json": {
+      "sha256": "60d276f51f423a63347eb0b7fc1b3af3990d6b3686b781eb1026f398448311ac",
+      "size": 3475,
+      "original_input": ".local/ui-audit-native-20261104/admission9-requirements.json"
+    },
+    "completion/context.json": {
+      "sha256": "2df0430804cdf4853666d2229ffe31dffabdd094677f51bdfeca949421d54c2f",
+      "size": 252,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/context.json"
+    },
+    "completion/independent-postseal.json": {
+      "sha256": "de92c52aa80616d540ae3ea02e54daac81f2d3531ac1da60cb86735c04085bcd",
+      "size": 702,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/independent-postseal.json"
+    },
+    "completion/independent-preseal.json": {
+      "sha256": "ac913a69a4d6be7fa7d465891a2423a44f2282ac11548c71cf7339f03ee31421",
+      "size": 703,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/independent-preseal.json"
+    },
+    "completion/main-checks.json": {
+      "sha256": "34ef473f8bb5c2d74adb84914a92392bd6094dd09622d9664a587e1934666d3e",
+      "size": 667,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/main-checks.json"
+    },
+    "completion/preseal.json": {
+      "sha256": "7903122a8f2828c00a020b8becf3e6607c125a73b24a1e4e87e6c96e85d0f1dc",
+      "size": 967,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/preseal.json"
+    },
+    "completion/sealed.json": {
+      "sha256": "2c066d86ef9e6a917eea49c56bf99d2019d2b5bf7bfed794db0d242be8e4ebab",
+      "size": 966,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/sealed.json"
+    },
+    "completion/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/exit.json": {
+      "sha256": "edb7fdf3898103f02c69e8da06598fbf1a443ec3b15d44226e4c1189e15e235c",
+      "size": 839,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/exit.json"
+    },
+    "completion/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/invocation.json": {
+      "sha256": "5db8565049fc793876d55e1bd626c7e5f233768c31f22997d755bc01706bbbca",
+      "size": 699,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/invocation.json"
+    },
+    "completion/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/spawn.json": {
+      "sha256": "77070eab89c41d2b1f54058b880b4d4f9e8329e1291ad8d0abfacf59c7278ddc",
+      "size": 506,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/spawn.json"
+    },
+    "completion/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/stderr"
+    },
+    "completion/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/stdout": {
+      "sha256": "de92c52aa80616d540ae3ea02e54daac81f2d3531ac1da60cb86735c04085bcd",
+      "size": 702,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-postseal-20261106T110505313933Z-724135c224869665/stdout"
+    },
+    "completion/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/exit.json": {
+      "sha256": "c2ec3a25866b89253e5f0112cbd728a8aba5550a91e6a8a68e4d40957b7897fc",
+      "size": 838,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/exit.json"
+    },
+    "completion/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/invocation.json": {
+      "sha256": "97686f9e0d3f745284b49d0560f59bf7edccf68f8593438840ee73f3b362a4e5",
+      "size": 682,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/invocation.json"
+    },
+    "completion/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/spawn.json": {
+      "sha256": "b96f4119dda41c175e11310f0b03acc4a4c4ce1ee7eda501e231abab30540c36",
+      "size": 505,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/spawn.json"
+    },
+    "completion/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/stderr"
+    },
+    "completion/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/stdout": {
+      "sha256": "ac913a69a4d6be7fa7d465891a2423a44f2282ac11548c71cf7339f03ee31421",
+      "size": 703,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/independent-preseal-20261106T110458083723Z-72779b76b2479f6c/stdout"
+    },
+    "completion/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/exit.json": {
+      "sha256": "f478f2e78da2109b10e057271b5fae6b8a3f8dd8069ba53473461068d15040e6",
+      "size": 830,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/exit.json"
+    },
+    "completion/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/invocation.json": {
+      "sha256": "5c411338e89ec7c913b28a54a315a2edd01df8f057f8b217bfaa4d7e018fcf20",
+      "size": 812,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/invocation.json"
+    },
+    "completion/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/spawn.json": {
+      "sha256": "714fd6c64e67657df50a8d36b937862f5bde6ca586bde592be859bacb3617556",
+      "size": 497,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/spawn.json"
+    },
+    "completion/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/stderr"
+    },
+    "completion/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/stdout": {
+      "sha256": "34ef473f8bb5c2d74adb84914a92392bd6094dd09622d9664a587e1934666d3e",
+      "size": 667,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/main-checks-20261106T105614320730Z-fee746b4dc542afc/stdout"
+    },
+    "completion/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/exit.json": {
+      "sha256": "be2a9c84c9300f233e358806202772f72b6b3383a8434e94794e38e9f2f108ab",
+      "size": 827,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/exit.json"
+    },
+    "completion/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/invocation.json": {
+      "sha256": "463320a90d254faf4c04c5ad70e9f3daf1be4aa23b2d02b5a0c6d7986252d9be",
+      "size": 805,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/invocation.json"
+    },
+    "completion/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/spawn.json": {
+      "sha256": "c92105caa0f5fc97eb2bb694afbeb7bcc401738fbd68d888c0dbc93818db86ca",
+      "size": 494,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/spawn.json"
+    },
+    "completion/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/stderr"
+    },
+    "completion/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/stdout": {
+      "sha256": "2c066d86ef9e6a917eea49c56bf99d2019d2b5bf7bfed794db0d242be8e4ebab",
+      "size": 966,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/postseal-20261106T110501150587Z-a85ea1f64cf52595/stdout"
+    },
+    "completion/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/exit.json": {
+      "sha256": "5865a742ec4ed8641ac965b5b88e47863e3fc98bc62aa604d02f4100f1f9671b",
+      "size": 826,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/exit.json"
+    },
+    "completion/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/invocation.json": {
+      "sha256": "4c813cb1baa595f041b4ffdd12eb996ef57fc4275fedef78af02a13ce212911f",
+      "size": 788,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/invocation.json"
+    },
+    "completion/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/spawn.json": {
+      "sha256": "d49198fb86b17f0245fb4f6bdfb9bb38de8165086a04a0fc9500f503e87297e1",
+      "size": 493,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/spawn.json"
+    },
+    "completion/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/stderr"
+    },
+    "completion/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/stdout": {
+      "sha256": "7903122a8f2828c00a020b8becf3e6607c125a73b24a1e4e87e6c96e85d0f1dc",
+      "size": 967,
+      "original_input": ".local/verification/completions/20261106T105528969321Z-bf5e4f81f4a3ac3f/verifier-invocations/preseal-20261106T110453315791Z-841e0ad01a5c05dd/stdout"
+    },
+    "export-observations/export-desktop-build.json": {
+      "sha256": "d9d4157593a4c5811da71da853ebd42dc595c07661e7b80b94e01d2def1f7016",
+      "size": 525,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-desktop-build.stderr": {
+      "sha256": "351b524197fb492920789369e7f1a271420c757633fbb553b280a181ac4c31a4",
+      "size": 360,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-desktop-build.stdout": {
+      "sha256": "7a5406d1f52bc91126d7503432a84a0ce83e185df9946b95de42faaa118c0329",
+      "size": 1559,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-final9-format.json": {
+      "sha256": "7ea4abf39c58467bb1f4c3d59c90aefbcc455b2cea8b9c33118cec94d4504cce",
+      "size": 279,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-final9-format.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-final9-format.stdout": {
+      "sha256": "17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20",
+      "size": 66,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-final9-source-readback.json": {
+      "sha256": "e31b37d4f73fd5e50680e4c7bc0c8b253df30bf3599001b35baa94074bda60fa",
+      "size": 171,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-install.json": {
+      "sha256": "8f35791578b74637ea3f2fdc427bfe42ba82697b9a6d228d9bb78b03f795d1ae",
+      "size": 557,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-install.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-install.stdout": {
+      "sha256": "8ae2b1d78332523560e797255589918fe69e1d1b6156a3b0425e295ad57c689c",
+      "size": 26,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-navigation.json": {
+      "sha256": "ad7efe41cdc83cbe8b89f0f6603caec4b55031900602f7d68b505260a9b276d9",
+      "size": 356,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-navigation.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-navigation.stdout": {
+      "sha256": "b76aabcd502d47d53d93c1d2b3b373ff8b4d5e0889a19c27cd002730e03228a7",
+      "size": 423,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-python-dependencies-network.json": {
+      "sha256": "7e19eeaf0a08172a75a28bdf995caa9b193c713c88b3a455af36aad64e612528",
+      "size": 358,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-python-dependencies-network.stderr": {
+      "sha256": "08c8e4a77ae218db79e8aa427d23a40bb32d8fafaf910b8e60e946d1d3caeeb9",
+      "size": 1890,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-python-dependencies-network.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-python-dependencies.json": {
+      "sha256": "9a81a77dce9a395e80527f36bf9549db03cec6e0e1c6ec353db0ea4a0c3781f7",
+      "size": 434,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-python-dependencies.stderr": {
+      "sha256": "4575928df5cadc707a1603fe7ddf7bc32850054a65a1464fc22441b244de109b",
+      "size": 471,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-python-dependencies.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-python-import-isolation.json": {
+      "sha256": "63ab9383e013771405f90901567ce959e68d3dbd4a95ea563b4a708e623a19e3",
+      "size": 624,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-python-import-isolation.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-python-import-isolation.stdout": {
+      "sha256": "888cd63798061a48e9712b6dff9a0b667fbeacbcb4620286f1a58e6ab50554c9",
+      "size": 303,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-source-readback.json": {
+      "sha256": "4aa74ccd4659bf5842f4dbbd2f9dc9105c9f7f69776d8df2b902ef8e3c660b01",
+      "size": 659,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-transport-components.json": {
+      "sha256": "c62b19c6e00adf2147a9b67ed67f34082ff16bde11505f8a3af9ef2853b66068",
+      "size": 522,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-transport-components.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-transport-components.stdout": {
+      "sha256": "b57330ea3f5c8c431eb9436e1cfbea82ef600addef08c80dffbf35b4e19d3167",
+      "size": 6044,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-tree-correction.json": {
+      "sha256": "eb07067404e181cbed8f13344f206167c6ecf08fa457fab61c235107f215e1de",
+      "size": 463,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-types-desktop.json": {
+      "sha256": "5395cbe8910067468c32d9f6a1633bdd49c56c5b6b96ce7ed4e416a819a79d4e",
+      "size": 411,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-types-desktop.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-types-desktop.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-types-ui.json": {
+      "sha256": "1eb89bb59d971517528fbcf6ddf783633966fb00fb2d3348fe51405d626c714d",
+      "size": 410,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-types-ui.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-types-ui.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-types-web.json": {
+      "sha256": "59db65e35f7bec66d9c987d436cd7836a9146420c1311759ac76d0552f1cb0cb",
+      "size": 407,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-types-web.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-types-web.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-web-build.json": {
+      "sha256": "5da8e35cf3697f5395ea9c19e2bc10ee397921986e3567d3b2ddba51bb2ebafa",
+      "size": 548,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-web-build.stderr": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "export-observations/export-web-build.stdout": {
+      "sha256": "d90e183333111b4819f3f0df38a0db7a7373b381ec391fe9598b5d0f8b0a4ce1",
+      "size": 727,
+      "original_input": "External isolated export observations; original2dc tests vs f2 metadataformat/source readback explicitly distinguished"
+    },
+    "round2-final8-main-self-review.json": {
+      "sha256": "8fd7155a1297dbb724b5f814bf6a31dc593906113321a74a4ea3684b9725cfe3",
+      "size": 2322,
+      "original_input": "Actual current main/read-only observation"
+    },
+    "final9-preservation.json": {
+      "sha256": "85191a113870335f24e302c2cb4077381106a99a793fd171d86507a01dd5c5ab",
+      "size": 684,
+      "original_input": "Actual current main/read-only observation"
+    },
+    "current-design-checker.stdout": {
+      "sha256": "1fe5cc3d06456e271c62fdfb24157791dc5377c8e1b64dd196b4e82610322734",
+      "size": 12315,
+      "original_input": "Actual current main/read-only observation"
+    },
+    "current-design-checker-triage.json": {
+      "sha256": "ceb88cf56f82fc31c146f208a1935b0b06e9360777a252b62b07342e7e581c4c",
+      "size": 24003,
+      "original_input": "Actual current main/read-only observation"
+    }
+  },
+  "exclusions": [
+    "REPRODUCTION_MANIFEST.json"
+  ]
+}

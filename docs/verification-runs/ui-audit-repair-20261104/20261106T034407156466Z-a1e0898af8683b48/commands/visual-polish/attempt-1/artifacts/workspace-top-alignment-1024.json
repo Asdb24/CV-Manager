@@ -1,0 +1,46 @@
+[
+  {
+    "route": "overview",
+    "top": 115.1875,
+    "parentTop": 115.1875,
+    "bottom": 668.5625,
+    "height": 553.375,
+    "viewport": {
+      "width": 1024,
+      "height": 768
+    }
+  },
+  {
+    "route": "compare",
+    "top": 115.1875,
+    "parentTop": 115.1875,
+    "bottom": 659.328125,
+    "height": 544.140625,
+    "viewport": {
+      "width": 1024,
+      "height": 768
+    }
+  },
+  {
+    "route": "reports",
+    "top": 115.1875,
+    "parentTop": 115.1875,
+    "bottom": 529.953125,
+    "height": 414.765625,
+    "viewport": {
+      "width": 1024,
+      "height": 768
+    }
+  },
+  {
+    "route": "settings",
+    "top": 115.1875,
+    "parentTop": 115.1875,
+    "bottom": 1056.71875,
+    "height": 941.53125,
+    "viewport": {
+      "width": 1024,
+      "height": 768
+    }
+  }
+]

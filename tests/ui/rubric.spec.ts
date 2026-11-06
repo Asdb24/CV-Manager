@@ -99,7 +99,7 @@ for (const width of [1280, 1024]) {
       tabs.getByRole("tab", { name: "Hồ sơ", exact: true }),
     ).toHaveAttribute("aria-selected", "true");
     await expect(detail).toContainText(
-      "Chưa có chức năng đọc liên kết hồ sơ với vị trí",
+      "Chức năng xem hồ sơ theo vị trí chưa khả dụng.",
     );
     await page.keyboard.press("Home");
     await expect(
@@ -110,7 +110,9 @@ for (const width of [1280, 1024]) {
       fullPage: true,
     });
     await adapter
-      .getByText("Quản lý vị trí, JD và bộ tiêu chí", { exact: true })
+      .getByText("Quản lý vị trí, mô tả công việc và bộ tiêu chí", {
+        exact: true,
+      })
       .click();
     const editor = adapter.getByRole("region", {
       name: "Vị trí và tiêu chí đánh giá",
@@ -410,7 +412,7 @@ test("a late committed company response after session revocation cannot revive i
     await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
     await expect(
-      page.getByText("Có thao tác chưa đối soát", { exact: true }),
+      page.getByText("Chưa xác nhận kết quả lưu", { exact: true }),
     ).toHaveCount(0);
     await page
       .getByRole("button", { name: "Thêm công ty", exact: true })
@@ -814,7 +816,7 @@ for (const job of [
       }),
     ).toBeVisible();
     await workspace
-      .getByRole("button", { name: "Soạn rubric mới", exact: true })
+      .getByRole("button", { name: "Soạn bộ tiêu chí mới", exact: true })
       .click();
     await workspace
       .getByLabel("Tên bộ tiêu chí", { exact: true })
@@ -823,7 +825,7 @@ for (const job of [
       .getByLabel("JD được tham chiếu", { exact: true })
       .selectOption(savedJD.jd.id);
     await workspace
-      .getByLabel("Định nghĩa thực thi dự kiến", { exact: true })
+      .getByLabel("Mã cấu hình chấm điểm dự kiến", { exact: true })
       .fill("SYNTHETIC three-role intended profile; UNQUALIFIED");
     for (const [index, criterion] of job.criteria.entries()) {
       await workspace
@@ -895,7 +897,7 @@ for (const job of [
     );
     const heldRubric = await holdActualWrite(page, "**/rubric-definitions");
     await workspace
-      .getByRole("button", { name: "Lưu nháp rubric", exact: true })
+      .getByRole("button", { name: "Lưu nháp bộ tiêu chí", exact: true })
       .click();
     await heldRubric.ready;
     try {
@@ -939,7 +941,7 @@ for (const job of [
         reply.request().method() === "POST",
     );
     await workspace
-      .getByRole("button", { name: "Duyệt rubric mới", exact: true })
+      .getByRole("button", { name: "Duyệt bộ tiêu chí mới", exact: true })
       .click();
     const approvedReply = await approvedResponse;
     expect(approvedReply.status()).toBe(201);
@@ -968,7 +970,7 @@ for (const job of [
       job.boundaries[1],
     );
     await workspace
-      .getByText("Rubric đã lưu và lịch sử", { exact: true })
+      .getByText("Bộ tiêu chí đã lưu và lịch sử", { exact: true })
       .click();
     await expect(
       workspace.getByRole("heading", {
@@ -977,10 +979,9 @@ for (const job of [
       }),
     ).toBeVisible();
     await expect(
-      workspace.getByText(
-        "Đã có cặp JD/rubric được duyệt; chưa đủ điều kiện chấm điểm.",
-        { exact: false },
-      ),
+      workspace.getByText("Đã có mô tả công việc và bộ tiêu chí được duyệt.", {
+        exact: false,
+      }),
     ).toBeVisible();
     await page.screenshot({
       path: evidenceScratch(`phase10-rubric-${String(job.viewport.width)}.png`),
@@ -998,7 +999,7 @@ for (const job of [
       ),
     });
     const savedPolicy = workspace.getByRole("region", {
-      name: "Chính sách đã lưu của rubric 2",
+      name: "Chính sách đã lưu của bộ tiêu chí 2",
       exact: true,
     });
     await savedPolicy.scrollIntoViewIfNeeded();
@@ -1109,7 +1110,7 @@ test("pending CREATE reconciles after remount without retaining a duplicate draf
     workspace.getByRole("button", { name: title, exact: true }),
   ).toBeEnabled();
   await expect(
-    workspace.getByRole("button", { name: "Đọc lại dữ liệu", exact: true }),
+    workspace.getByRole("button", { name: "Tải lại vị trí", exact: true }),
   ).toBeEnabled();
   // The acknowledgement must survive another immediate remount too.
   await page.getByRole("button", { name: "Về danh sách", exact: true }).click();

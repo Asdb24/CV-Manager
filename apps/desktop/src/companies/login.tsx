@@ -17,7 +17,7 @@ import type { DesktopAccess, AccessSnapshot } from "./access";
 export function CompanyLogin({
   access,
   snapshot,
-  heading = "Công ty",
+  heading = "Đăng nhập nhân viên",
 }: {
   access: DesktopAccess;
   snapshot: AccessSnapshot;
@@ -32,6 +32,7 @@ export function CompanyLogin({
   return (
     <main
       id="workspace-main"
+      tabIndex={-1}
       className="company-login signin-scene"
       aria-label={heading}
     >
@@ -46,8 +47,8 @@ export function CompanyLogin({
           hồ sơ tuyển dụng.
         </h1>
         <p>
-          Làm việc trong không gian đã cấu hình cho đơn vị. Tài khoản và dữ liệu
-          cục bộ tách biệt với không gian máy chủ.
+          Quản lý hồ sơ của công ty dịch vụ tuyển dụng. Tài khoản và dữ liệu
+          trên máy này tách biệt với dữ liệu trên máy chủ.
         </p>
         <ul>
           <li>
@@ -68,7 +69,7 @@ export function CompanyLogin({
           <span>
             Quyền truy cập được xác nhận khi đăng nhập.
             <br />
-            Dữ liệu thuộc không gian làm việc đã cấu hình.
+            Chỉ xem và xử lý hồ sơ được cấp quyền.
           </span>
         </div>
       </section>
@@ -91,8 +92,8 @@ export function CompanyLogin({
           }}
         >
           <span className="signin-label">Phần mềm quản lý tuyển dụng</span>
-          <h2 id={`${id}-heading`}>Đăng nhập phần mềm.</h2>
-          <p>Nhập tài khoản của không gian làm việc hiện tại để tiếp tục.</p>
+          <h2 id={`${id}-heading`}>Đăng nhập phần mềm</h2>
+          <p>Nhập tài khoản nhân viên để tiếp tục.</p>
           <div
             className="realm-options configured-realm"
             role="group"
@@ -116,8 +117,8 @@ export function CompanyLogin({
           </div>
           <p id={`${id}-realm-help`} className="realm-help">
             {standalone
-              ? "Đăng nhập bằng tài khoản của không gian cục bộ đã cấu hình."
-              : "Máy chủ đã cấu hình xác nhận tài khoản và quyền truy cập của bạn."}
+              ? "Dùng tài khoản được tạo trên máy này."
+              : "Dùng tài khoản do quản trị viên cấp trên máy chủ đã kết nối."}
           </p>
           {snapshot.state === "connecting" ? (
             <p role="status" className="signin-message">

@@ -1,0 +1,42 @@
+{
+  "candidate_id": "b0950214-cd13-492a-9c6b-790cc2aa33a7",
+  "responses": [
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    }
+  ],
+  "final_status": "expired",
+  "redacted_contacts": true,
+  "revision_unchanged": true,
+  "synthetic": true
+}

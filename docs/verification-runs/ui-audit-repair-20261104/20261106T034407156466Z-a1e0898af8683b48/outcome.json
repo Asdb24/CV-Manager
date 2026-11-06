@@ -1,0 +1,3986 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": [
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 6,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "d0cff3dc49d4b9b7421b7d5b3fc464759c4e278f5fc19aef42af50e953b8ea27",
+        "flaky_ids": [],
+        "framework": "playwright",
+        "retry_observations": 0,
+        "suite": "candidate-duplicate-refresh.spec.ts",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 6,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 6
+      },
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 16,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+        "flaky_ids": [],
+        "framework": "playwright",
+        "retry_observations": 0,
+        "suite": "candidates.spec.ts",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 16,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 16
+      },
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 2,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+        "flaky_ids": [],
+        "framework": "playwright",
+        "retry_observations": 0,
+        "suite": "role-business.spec.ts",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 2,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 2
+      },
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 19,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+        "flaky_ids": [],
+        "framework": "playwright",
+        "retry_observations": 0,
+        "suite": "rubric.spec.ts",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 19,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 19
+      },
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 6,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "95e535da1d245665582c600e128c539c7e8ff4b9887453cade662babe5625cc8",
+        "flaky_ids": [],
+        "framework": "playwright",
+        "retry_observations": 0,
+        "suite": "staff-accounts.spec.ts",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 6,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 6
+      },
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 314,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+        "flaky_ids": [],
+        "framework": "pytest",
+        "retry_observations": 0,
+        "suite": "project-pytest",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 314,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 314
+      }
+    ]
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "visual-polish",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "native",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "candidate-regression",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "rubric-regression",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "accounts-regression",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "component-regression",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "transport-component-units",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "navigation",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "types-ui",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "types-desktop",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "types-web",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "types-tests",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "writer-guard",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "migration-bytes",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "desktop-browser",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "accessibility",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "types-api-client",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "evidence-framework",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "lint-owned",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "format-owned-text",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "python-owned-lint",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "python-owned-types",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "visual-polish",
+        "native",
+        "candidate-regression",
+        "rubric-regression",
+        "accounts-regression",
+        "component-regression",
+        "transport-component-units",
+        "navigation",
+        "types-ui",
+        "types-desktop",
+        "types-web",
+        "types-tests",
+        "writer-guard",
+        "migration-bytes",
+        "desktop-browser",
+        "accessibility",
+        "types-api-client",
+        "evidence-framework",
+        "lint-owned",
+        "format-owned-text",
+        "python-owned-lint",
+        "python-owned-types"
+      ],
+      "id": "UI-REPAIR-CURRENT-SOURCE"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-4b0894609d44a25ade63:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-4b8c593120eefebc8f95:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-5fc60f86a92e807c0c84:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-f8457f756bc236be0b7e:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-f79eda7f297ce22698ff:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-07007e88b451f98ec745:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-776e41eb98e9a49e4164:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-30ce6df07fb39eb540ff:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-140df61942893dc71aa4:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-c30a5be260f3156f5502:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-36e5c3fadfcf7a7d1101:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-e9a6caf2eadda612162b:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-120de0ef5a78ce39380b:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-5d2f08910cdd87223af6:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-27a372db0a09872c202d:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidates.spec.ts",
+      "test_id": "ca7a9cd622f53e524429-62f66fcaf93f5011e321:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "role-business.spec.ts",
+      "test_id": "4cbc2b067290df1929c3-7c1806adb7248ff59530:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "80ce8eb434428b393217fccdef81ce21f5738939408f0cc82ccd859c3f0c13b2",
+      "command": "candidate-regression",
+      "command_attempt": 1,
+      "evidence": "commands/candidate-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "role-business.spec.ts",
+      "test_id": "4cbc2b067290df1929c3-06236f2e5122ed17eac7:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-c0bf352e7292b801972e:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-6e9ab89f144cf73d2982:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-d6dd384561822b6662a6:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-d29d4337528a3b4defc1:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-3e88d2a4192bca28f5ae:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-128111c2a54f665ce087:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-c807ad8bc65913fcb44e:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-cbef23b8e53e97dfcd33:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-74cca43419c6fbdcb350:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-e8d1df51526955964b8d:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-15371a31769e7dec4d03:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-632abbbfc0b3dde8600c:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-4cf6a04114788a458bb8:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-75a6fd0f9ec917a85d6c:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-56bcc2d1b397e65c6f8d:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-135a4df0c2d9336995ad:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-406f107c7f962d250e64:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-ca7d0b688959f8293f5c:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "072ed2ce4ce6face8270b2193b2bb75cc137b1b3f42985d03bcc502cacd7b285",
+      "command": "rubric-regression",
+      "command_attempt": 1,
+      "evidence": "commands/rubric-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "rubric.spec.ts",
+      "test_id": "63c0c1590132c6e42b1e-7316bf24d844c6c586d4:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "95e535da1d245665582c600e128c539c7e8ff4b9887453cade662babe5625cc8",
+      "command": "accounts-regression",
+      "command_attempt": 1,
+      "evidence": "commands/accounts-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "staff-accounts.spec.ts",
+      "test_id": "5415f4d39b89a23d33df-c413e0250656df20fbba:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "95e535da1d245665582c600e128c539c7e8ff4b9887453cade662babe5625cc8",
+      "command": "accounts-regression",
+      "command_attempt": 1,
+      "evidence": "commands/accounts-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "staff-accounts.spec.ts",
+      "test_id": "5415f4d39b89a23d33df-6d812d89cf13d9ec769b:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "95e535da1d245665582c600e128c539c7e8ff4b9887453cade662babe5625cc8",
+      "command": "accounts-regression",
+      "command_attempt": 1,
+      "evidence": "commands/accounts-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "staff-accounts.spec.ts",
+      "test_id": "5415f4d39b89a23d33df-109898e1969b7578996d:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "95e535da1d245665582c600e128c539c7e8ff4b9887453cade662babe5625cc8",
+      "command": "accounts-regression",
+      "command_attempt": 1,
+      "evidence": "commands/accounts-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "staff-accounts.spec.ts",
+      "test_id": "5415f4d39b89a23d33df-ddfe1514ad70d70e4b31:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "95e535da1d245665582c600e128c539c7e8ff4b9887453cade662babe5625cc8",
+      "command": "accounts-regression",
+      "command_attempt": 1,
+      "evidence": "commands/accounts-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "staff-accounts.spec.ts",
+      "test_id": "5415f4d39b89a23d33df-1b33e2ba9bf4e4cee5bf:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "95e535da1d245665582c600e128c539c7e8ff4b9887453cade662babe5625cc8",
+      "command": "accounts-regression",
+      "command_attempt": 1,
+      "evidence": "commands/accounts-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "staff-accounts.spec.ts",
+      "test_id": "5415f4d39b89a23d33df-385f5ce867f3414ea69f:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "d0cff3dc49d4b9b7421b7d5b3fc464759c4e278f5fc19aef42af50e953b8ea27",
+      "command": "component-regression",
+      "command_attempt": 1,
+      "evidence": "commands/component-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidate-duplicate-refresh.spec.ts",
+      "test_id": "6a0b3e97e9f006fa2544-77e767ca327e58303b0d:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "d0cff3dc49d4b9b7421b7d5b3fc464759c4e278f5fc19aef42af50e953b8ea27",
+      "command": "component-regression",
+      "command_attempt": 1,
+      "evidence": "commands/component-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidate-duplicate-refresh.spec.ts",
+      "test_id": "6a0b3e97e9f006fa2544-255d1d063f6514e52cb5:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "d0cff3dc49d4b9b7421b7d5b3fc464759c4e278f5fc19aef42af50e953b8ea27",
+      "command": "component-regression",
+      "command_attempt": 1,
+      "evidence": "commands/component-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidate-duplicate-refresh.spec.ts",
+      "test_id": "6a0b3e97e9f006fa2544-86683b028b4f10b7986c:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "d0cff3dc49d4b9b7421b7d5b3fc464759c4e278f5fc19aef42af50e953b8ea27",
+      "command": "component-regression",
+      "command_attempt": 1,
+      "evidence": "commands/component-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidate-duplicate-refresh.spec.ts",
+      "test_id": "6a0b3e97e9f006fa2544-52efa5f19dd867e1958d:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "d0cff3dc49d4b9b7421b7d5b3fc464759c4e278f5fc19aef42af50e953b8ea27",
+      "command": "component-regression",
+      "command_attempt": 1,
+      "evidence": "commands/component-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidate-duplicate-refresh.spec.ts",
+      "test_id": "6a0b3e97e9f006fa2544-86591491fac9f2290977:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "d0cff3dc49d4b9b7421b7d5b3fc464759c4e278f5fc19aef42af50e953b8ea27",
+      "command": "component-regression",
+      "command_attempt": 1,
+      "evidence": "commands/component-regression/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "candidate-duplicate-refresh.spec.ts",
+      "test_id": "6a0b3e97e9f006fa2544-d730e3512240b1db90db:"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_real_successful_run_uses_fresh_readonly_verifier"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[report]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[inventory]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[outcome]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[seal]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[profile]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[missing-receipt]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_verifier_reads_actual_read_only_output_without_repairing_it"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_fake_zero_without_required_machine_report_fails"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_removed_mandatory_test_id_cannot_be_hidden_by_a_passing_report"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_new_successful_run_does_not_modify_the_preceding_completed_run"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_nonzero_command_keeps_actual_logs_and_no_pass_seal"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_bounded_interruption_keeps_output_and_redacts_synthetic_sentinel"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_sensitive_argv_is_rejected_before_any_command_receipt"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_exited_parent_cannot_leave_an_unregistered_descendant_writer[0.4-5-completed]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_exited_parent_cannot_leave_an_unregistered_descendant_writer[20-2-timeout]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_scratch_export_rejects_links_created_after_allocation[file-reparse-attribute]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_scratch_export_rejects_links_created_after_allocation[directory-junction]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_source_mutation_during_command_is_detected"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_execution.py::test_another_process_cannot_close_the_creator_coordinator"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[from pathlib import Path\\nPath('docs/phases/evidence-08/x').write_text('bad')\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[from pathlib import Path\\nbase=Path('docs')/'phases'; target=base/'evidence-07'/'x'\\ntarget.write_bytes(b'bad')\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[import shutil\\nshutil.copyfile('new','docs/phases/evidence-04/x')\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[import os\\nos.rename('new','docs/phases/evidence-08/x')\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[open('docs/phases/evidence-03/x','a').write('bad')\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[import subprocess\\nsubprocess.run('echo bad > docs/phases/evidence-08/x',shell=True)\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[target='docs/phases/evidence-08/x';mode='w';open(target,mode).close()\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[from pathlib import Path\\ntarget=Path('docs/phases/evidence-08/x');mode='w';target.open(mode).close()\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[import os\\ntarget='docs/phases/evidence-08/x';flags=os.O_WRONLY|os.O_TRUNC;os.open(target,flags)\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_python_direct_bypass_refused[from os import open as fd\\ntarget='docs/phases/evidence-08/x';flags=1;fd(target,flags)\\n]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_node_alias_constructed_path_and_shell_bypass_refused[import {writeFileSync as put} from 'node:fs';put('docs/phases/evidence-08/x','bad');]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_node_alias_constructed_path_and_shell_bypass_refused[import fs from 'node:fs';const target=['docs','phases','evidence-07','x'].join('/');fs.appendFileSync(target,'bad');]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_node_alias_constructed_path_and_shell_bypass_refused[import fs from 'node:fs';fs['truncateSync']('docs/phases/evidence-08/x',0);]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_node_alias_constructed_path_and_shell_bypass_refused[import {spawnSync} from 'node:child_process';spawnSync('echo bad > docs/phases/evidence-08/x',{shell:true});]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_framework_report_path_bypassing_adapter_is_rejected"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_reviewed_call_is_invalidated_when_its_constructed_destination_changes"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_workflow_redirection_and_cmdlet_writes_are_syntax_inspected[echo bad > docs/phases/evidence-08/x]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_guard.py::test_workflow_redirection_and_cmdlet_writes_are_syntax_inspected[Set-Content -LiteralPath docs/phases/evidence-08/x -Value bad]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_real_readback_is_accepted_without_writer_quality_flags"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[numeric_score]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[unqualified_bypass]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[missing_approval]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[legacy_scale]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[weight_drift]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[missing_anchor]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[foreign_source]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[source_unapproved]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[policy_gap]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[policy_overlap]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[missing_precedence]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_reader_rejects_changed_persisted_facts[lost_history]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_exact_collection_rejects_substituted_results[missing]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_exact_collection_rejects_substituted_results[duplicate]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_exact_collection_rejects_substituted_results[substitution]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_acceptance.py::test_exact_collection_rejects_substituted_results[incomplete]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_private_raw_readers_accept_complete_observations_without_pass_flags"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[row]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[missing_table]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[columns]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[revision]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_lifecycle_pass_strings_cannot_hide_changed_sql_data[downgrade]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[exact_total]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[integer]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[components]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[revision]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_legacy_pass_strings_cannot_hide_changed_exact_history[denial]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[missing]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[bytes]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_private_sql_observation_receipt_cannot_admit_missing_or_substituted_data[binding]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_migration_proof.py::test_private_receipt_uses_the_actual_framework_artifact_namespace"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_native_admission.py::test_evidence_helper_addition_preserves_native_application_identity[scripts/phase10_native_admission.py]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_native_admission.py::test_evidence_helper_addition_preserves_native_application_identity[tests/ui/rubric.spec.ts]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_native_admission.py::test_any_changed_native_dependency_invalidates_retained_observation[apps/desktop/src/positions/workspace.tsx]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_native_admission.py::test_any_changed_native_dependency_invalidates_retained_observation[apps/api/src/cv_api/rubrics.py]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_native_admission.py::test_any_changed_native_dependency_invalidates_retained_observation[infra/config/test.json]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_native_admission.py::test_any_changed_native_dependency_invalidates_retained_observation[scripts/phase10_native.py]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_native_admission.py::test_any_changed_native_dependency_invalidates_retained_observation[uv.lock]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_native_admission.py::test_a_new_unreviewed_runtime_file_is_not_an_evidence_only_edit"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase10_native_admission.py::test_fingerprint_exclusion_change_invalidates_admission"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_preserves_dirty_prefix_and_allows_only_declared_edits"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_unrelated_frozen_and_ignored_mutations[partial.txt]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_unrelated_frozen_and_ignored_mutations[docs/phases/PHASE_10_STATUS.md]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_unrelated_frozen_and_ignored_mutations[docs/verification/private/STATUS.md]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_unrelated_frozen_and_ignored_mutations[apps/api/migrations/versions/0035.sql]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_closed_timestamp_rewrite[docs/phases/PHASE_10_STATUS.md]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_closed_timestamp_rewrite[docs/verification/private/STATUS.md]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_index_bytes_even_with_unchanged_staged_tuples"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_coordinated_index_snapshot_replacement"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_staging_new_content"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_external_copy_tampering[entry.json]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_external_copy_tampering[index]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_external_copy_tampering[staged.entries]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_external_copy_tampering[predecessor-authority.json]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_historical_allowlist_waiver"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_creation_of_previously_missing_file"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_rewritten_dated_prefix"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_changed_git_exclude"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_changed_branch"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase11_preservation.py::test_rejects_noncanonical_path_in_entry"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_closed_history_cannot_be_a_low_level_publication_root"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_private_runtime_output_cannot_alias_published_evidence"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[0]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[-1]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[True]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[1000]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[inf]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[1.5]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_missing_integrity_policy_member_is_rejected"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_two_valid_log_limits_change_real_command_outcome"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[0]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[-1]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[True]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[10]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[inf]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[601]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_registered_child_still_alive_prevents_closure"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_artifact_visible_before_done_refuses_closure"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_interrupted_publication_refuses_closure[before-artifact]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_interrupted_publication_refuses_closure[before-done]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_writer_done_receipt_refuses_closure[missing]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_writer_done_receipt_refuses_closure[malformed]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_writer_done_receipt_refuses_closure[wrong-identity]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_policy_and_lifetime.py::test_invalid_writer_done_receipt_refuses_closure[not-completed]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_exact_current_collection_accepts_complete_raw"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_exact_collection_refuses_mutation[substitute]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_exact_collection_refuses_mutation[missing]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_exact_collection_refuses_mutation[duplicate]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_exact_collection_refuses_mutation[failed]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_exact_collection_refuses_mutation[skipped]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_exact_collection_refuses_mutation[incomplete]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_commit_last_failure_keeps_previous_pointer[checks]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_commit_last_failure_keeps_previous_pointer[authorization]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_commit_last_failure_keeps_previous_pointer[replace]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_commit_last_failure_keeps_previous_pointer[previous]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_commit_last_failure_keeps_previous_pointer[candidate]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_commit_last_failure_keeps_previous_pointer[candidate-after-check]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_commit_last_success_has_no_fallible_work_after_replace"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_verifier_capture_keeps_streams_and_nonzero_exit"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_completion_refuses_mismatched_verifier_receipts[phase]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_completion_refuses_mismatched_verifier_receipts[source]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_completion_refuses_mismatched_verifier_receipts[run]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_completion_refuses_mismatched_verifier_receipts[manifest]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_completion_refuses_mismatched_verifier_receipts[prebytes]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[valid]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[missing]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[duplicate]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[source]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[stream]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[exit]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[argv]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[phase]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[missing-spawn]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[spawn-identity]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[spawn-owner]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[spawn-release]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[spawn-run]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[spawn-source]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[spawn-phase]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_invocations_recompute_external_exits_and_identity[spawn-hash]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_review_closure_is_bound_to_exact_run_and_source[valid]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_review_closure_is_bound_to_exact_run_and_source[wrong-run]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_review_closure_is_bound_to_exact_run_and_source[missing-run]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_review_closure_is_bound_to_exact_run_and_source[wrong-source]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_review_closure_is_bound_to_exact_run_and_source[open]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_bounded_snapshot_reads_every_input_and_propagates_a_late_error"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_prephase10_verifier.py::test_actual_verifier_timeout_closes_the_owned_tree"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_process_diagnostics.py::test_diagnostic_failure_cannot_skip_owned_cleanup"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_process_diagnostics.py::test_lingering_owned_child_is_cleaned_without_touching_unrelated[timeout]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_process_diagnostics.py::test_lingering_owned_child_is_cleaned_without_touching_unrelated[cancelled]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_process_diagnostics.py::test_real_failing_next_invocation_is_not_completed_success"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_process_diagnostics.py::test_expected_auxiliary_is_creation_and_job_bound"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_process_diagnostics.py::test_auxiliary_stop_refuses_an_unrelated_process[False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_process_diagnostics.py::test_auxiliary_stop_refuses_an_unrelated_process[True]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_process_diagnostics.py::test_auxiliary_policy_hash_drift_fails_before_command_registration"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_project_audit_guard.py::test_current_migration_writer_catalog_is_accepted"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_project_audit_guard.py::test_stale_migration_dependency_cannot_be_accepted"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_project_audit_guard.py::test_changed_call_cannot_hide_behind_current_helper_hash"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_project_audit_guard.py::test_directory_exception_category_is_refused"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_every_status_is_counted_separately_and_reruns_are_not_new_tests"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_retry_flakiness_is_visible"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_skipped_lifecycle_cannot_be_normalized_as_passed[False-setup]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_skipped_lifecycle_cannot_be_normalized_as_passed[False-teardown]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_skipped_lifecycle_cannot_be_normalized_as_passed[True-setup]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_skipped_lifecycle_cannot_be_normalized_as_passed[True-teardown]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[missing-id]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[duplicate-collection]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[unknown-status]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[incomplete-lifecycle]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[wrong-collection-digest]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_complete_raw_observations_are_accepted_without_pass_flags"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[row]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[missing_attempt]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[http500]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[hidden_history]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[revision]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[pointer]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[error]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[role]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[poisoned_key]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[replay_write]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_rubric_sql_observations.py::test_pass_label_cannot_hide_changed_observation[old_version]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_duplicate_snapshot_identifier_refused_without_new_baseline"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_actual_windows_unwritable_baseline_is_refused"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_concurrent_coordinator_processes_cannot_reopen_one_run"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_unsafe_child_paths_refused[../escape]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_unsafe_child_paths_refused[/absolute]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_unsafe_child_paths_refused[C:/absolute]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a/../../b]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a\\\\b]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a/./b]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a//b]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a:]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_unsafe_child_paths_refused[trailing. ]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_publication_never_replaces_and_identical_is_read_only"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_low_level_nested_root_cannot_bypass_a_parent_run_seal"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_occupied_corrupt_artifact_remains_unchanged"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_interrupted_publication_retains_partial_and_prior"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_concurrent_processes_have_one_winner"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_missing_child_context_fails_before_writing"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_missing_or_invalid_owner_refused[]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_missing_or_invalid_owner_refused[../phase-07]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_missing_or_invalid_owner_refused[Phase08]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_missing_or_invalid_owner_refused[/absolute]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_legacy_output_root_refused"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_duplicate_coordinator_run_id_refused"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_child_cannot_finalize_or_escape_namespace"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_external_baseline_corruption_is_not_refreshed"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_baseline_cannot_be_inside_worktree_or_reuse_settings"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_external_baseline_requires_explicit_setting"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_storage.py::test_windows_junction_rejected_for_child_and_external_root"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_actual_matching_keyboard_recheck_is_admissible"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[{}]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[null]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[42]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[\"array\"]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[not-json]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_declared_array_artifact_is_read_without_object_coercion"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[missing]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[duplicate]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-rule]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-cause]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[wrong-target]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unfocused]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-scroll]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[still-clipped]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[different-url]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-pass]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unresolved]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[fake-ratio]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[nonfinite]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-overflow]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_transient_query_failure_needs_a_later_exit_observation"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_unavailable_state_at_deadline_is_not_treated_as_exit"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_live_writer_at_deadline_still_refuses_closure"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_other_process_errors_are_never_retried"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-0-True]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524712421210\"}-0-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524722421210\"}-0-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":13,\"created\":\"134383528759726730\"}-0-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":true,\"created\":\"134383528759726730\"}-0-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":null}-0-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"unknown\"}-0-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\",\"extra\":1}-0-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[[]-0-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[not-json-0-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-2-False]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure0]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure1]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_confirmed_reused_protected_pid_can_close_original_writer"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_unproven_protected_pid_still_refuses_at_deadline"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_ui_writer_exit.py::test_invalid_pid_never_enters_a_command"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_added_authored_file_is_rejected_by_runtime_and_independent_reader[apps/web/app/unadmitted/page.tsx]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_added_authored_file_is_rejected_by_runtime_and_independent_reader[packages/ui/extra.d.ts]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_added_authored_file_is_rejected_by_runtime_and_independent_reader[node_modules/@cv/ui/src/hidden.tsx]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_added_authored_file_is_rejected_by_runtime_and_independent_reader[node_modules/@cv/api-client/src/hidden.ts]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_added_authored_file_is_rejected_by_runtime_and_independent_reader[scripts/postcss.config.mjs]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_added_authored_file_is_rejected_by_runtime_and_independent_reader[extra/tsconfig.json]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_added_authored_file_is_rejected_by_runtime_and_independent_reader[additional-root.d.ts]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_declared_generated_roots_do_not_hide_extra_authored_files"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_added_installed_type_is_refused_by_final_dependency_set_guard"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_substituted_workspace_admission_fails_closed[policy]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_substituted_workspace_admission_fails_closed[configuration]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_substituted_workspace_admission_fails_closed[profile]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_substituted_workspace_admission_fails_closed[copies]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_substituted_workspace_admission_fails_closed[hash]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_interrupted_copy_retains_partial_private_tree_without_admission"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_physical_workspace_with_spaces_preserves_originals"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_two_valid_copy_bounds_execute_actual_physical_copy[16]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_two_valid_copy_bounds_execute_actual_physical_copy[32]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_bounded_copy_workers_preserve_all_bytes_and_owned_paths[1]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_bounded_copy_workers_preserve_all_bytes_and_owned_paths[2]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_real_copy_worker_refuses_a_redirected_inner_output_directory"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_invalid_copy_worker_policy_fails_closed[max_copy_workers-3]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_invalid_copy_worker_policy_fails_closed[copy_batch_files-0]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_invalid_copy_worker_policy_fails_closed[copy_batch_files-65]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_invalid_copy_worker_policy_fails_closed[parallel_copy_min_files-True]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_missing_invalid_copy_bounds_fail_explicitly[None]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_missing_invalid_copy_bounds_fail_explicitly[0]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_missing_invalid_copy_bounds_fail_explicitly[True]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_missing_invalid_copy_bounds_fail_explicitly[100]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_substituted_or_stale_workspace_binding_is_refused[source]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_substituted_or_stale_workspace_binding_is_refused[selected-inputs]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_substituted_or_stale_workspace_binding_is_refused[folder]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_occupied_output_is_not_reused_or_overwritten"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_redirected_workspace_root_cannot_write_protected_originals"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_unknown_dependency_junction_is_refused"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_zero_tool_exit_without_generated_files_is_refused"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_stale_generated_output_cannot_qualify_a_new_operation"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_authored_page_edit_during_staged_command_still_causes_source_drift"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_kernel_listener_owner_is_observed_without_reusing_a_server"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_dependency_admission_enforces_exact_count_and_byte_bounds[False-files]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_dependency_admission_enforces_exact_count_and_byte_bounds[False-bytes]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_dependency_admission_enforces_exact_count_and_byte_bounds[True-files]"
+    },
+    {
+      "collection_id": "e2f3c3fe4262780b9ce25f7fc21a81c6ebb4884d98087c73acbb8caf73b7cdb0",
+      "command": "evidence-framework",
+      "command_attempt": 1,
+      "evidence": "commands/evidence-framework/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_workspaces.py::test_dependency_admission_enforces_exact_count_and_byte_bounds[True-bytes]"
+    }
+  ],
+  "outcome": "PASS"
+}

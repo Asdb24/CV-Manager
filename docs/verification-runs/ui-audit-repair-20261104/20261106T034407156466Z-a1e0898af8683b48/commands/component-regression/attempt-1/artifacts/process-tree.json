@@ -1,0 +1,1961 @@
+{
+  "auxiliary_actions": [],
+  "cleanup": "owned tree only; kill-on-close retained; no breakaway",
+  "limit_seconds": 600,
+  "observation_limit": "Samples; processes that exit between samples may be absent. Kernel active count governs completion.",
+  "observations": [
+    {
+      "at": "2026-11-06T03:52:18.328769+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "released",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:18.462412+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:18.684790+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107386456831",
+            "pid": 6284,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 6284
+        },
+        {
+          "identity": {
+            "created": "134384107386521555",
+            "pid": 13500,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6284,
+          "pid": 13500
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:18.910692+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107388620153",
+            "pid": 4316,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 4316
+        },
+        {
+          "identity": {
+            "created": "134384107388685602",
+            "pid": 18964,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4316,
+          "pid": 18964
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:19.136639+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107390819804",
+            "pid": 5376,
+            "running": false
+          },
+          "image": "conhost.exe",
+          "image_path": null,
+          "image_query_error": 5,
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 22152,
+          "pid": 5376
+        },
+        {
+          "identity": {
+            "created": "134384107391076521",
+            "pid": 21616,
+            "running": false
+          },
+          "image_path": null,
+          "image_query_error": 31,
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "pid": 21616
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107390771759",
+            "pid": 22152,
+            "running": false
+          },
+          "image": "cmd.exe",
+          "image_path": null,
+          "image_query_error": 31,
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 22152
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:19.249597+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:19.594620+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107395465110",
+            "pid": 22240,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 22240
+        },
+        {
+          "identity": {
+            "created": "134384107395561110",
+            "pid": 5632,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 22240,
+          "pid": 5632
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:19.826123+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:20.851728+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:21.414106+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107413734246",
+            "pid": 5164,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5164
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        },
+        {
+          "identity": {
+            "created": "134384107413030470",
+            "pid": 4048,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 2596,
+          "pid": 4048
+        },
+        {
+          "identity": {
+            "created": "134384107413838381",
+            "pid": 8132,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 8132
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:21.526360+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107413734246",
+            "pid": 5164,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5164
+        },
+        {
+          "identity": {
+            "created": "134384107414196340",
+            "pid": 5768,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5768
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        },
+        {
+          "identity": {
+            "created": "134384107413030470",
+            "pid": 4048,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 2596,
+          "pid": 4048
+        },
+        {
+          "identity": {
+            "created": "134384107413838381",
+            "pid": 8132,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 8132
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:22.093815+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107413734246",
+            "pid": 5164,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5164
+        },
+        {
+          "identity": {
+            "created": "134384107420520246",
+            "pid": 3580,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 3580
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        },
+        {
+          "identity": {
+            "created": "134384107413030470",
+            "pid": 4048,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 2596,
+          "pid": 4048
+        },
+        {
+          "identity": {
+            "created": "134384107413838381",
+            "pid": 8132,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 8132
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:22.659498+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107413734246",
+            "pid": 5164,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5164
+        },
+        {
+          "identity": {
+            "created": "134384107425914793",
+            "pid": 16308,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 16308
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        },
+        {
+          "identity": {
+            "created": "134384107413030470",
+            "pid": 4048,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 2596,
+          "pid": 4048
+        },
+        {
+          "identity": {
+            "created": "134384107413838381",
+            "pid": 8132,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 8132
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:23.111134+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107413734246",
+            "pid": 5164,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5164
+        },
+        {
+          "identity": {
+            "created": "134384107430957676",
+            "pid": 11152,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 11152
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        },
+        {
+          "identity": {
+            "created": "134384107413030470",
+            "pid": 4048,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 2596,
+          "pid": 4048
+        },
+        {
+          "identity": {
+            "created": "134384107413838381",
+            "pid": 8132,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 8132
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:23.565806+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107413734246",
+            "pid": 5164,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5164
+        },
+        {
+          "identity": {
+            "created": "134384107430957676",
+            "pid": 11152,
+            "running": false
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": null,
+          "image_query_error": 5,
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 11152
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        },
+        {
+          "identity": {
+            "created": "134384107413030470",
+            "pid": 4048,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 2596,
+          "pid": 4048
+        },
+        {
+          "identity": {
+            "created": "134384107413838381",
+            "pid": 8132,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 8132
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:23.681255+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107413734246",
+            "pid": 5164,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5164
+        },
+        {
+          "identity": {
+            "created": "134384107435733212",
+            "pid": 20844,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 20844
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        },
+        {
+          "identity": {
+            "created": "134384107413030470",
+            "pid": 4048,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 2596,
+          "pid": 4048
+        },
+        {
+          "identity": {
+            "created": "134384107413838381",
+            "pid": 8132,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 8132
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:24.018151+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107413734246",
+            "pid": 5164,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5164
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        },
+        {
+          "identity": {
+            "created": "134384107413030470",
+            "pid": 4048,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 2596,
+          "pid": 4048
+        },
+        {
+          "identity": {
+            "created": "134384107413838381",
+            "pid": 8132,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 8132
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:24.130902+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107413734246",
+            "pid": 5164,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 5164
+        },
+        {
+          "identity": {
+            "created": "134384107440082002",
+            "pid": 16604,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 16604
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        },
+        {
+          "identity": {
+            "created": "134384107407432367",
+            "pid": 2596,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21720,
+          "pid": 2596
+        },
+        {
+          "identity": {
+            "created": "134384107413030470",
+            "pid": 4048,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 2596,
+          "pid": 4048
+        },
+        {
+          "identity": {
+            "created": "134384107413838381",
+            "pid": 8132,
+            "running": true
+          },
+          "image": "chrome-headless-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 4048,
+          "pid": 8132
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:24.583645+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107397985181",
+            "pid": 21720,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 21720
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:24.694029+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107446110494",
+            "pid": 3292,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 3292
+        },
+        {
+          "identity": {
+            "created": "134384107446174393",
+            "pid": 12088,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 3292,
+          "pid": 12088
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:24.916664+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": {
+            "created": "134384107448855453",
+            "pid": 13580,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 13580
+        },
+        {
+          "identity": {
+            "created": "134384107448913686",
+            "pid": 3776,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13580,
+          "pid": 3776
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:25.141070+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134384107382370152",
+            "pid": 21620,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21624,
+          "pid": 21620
+        },
+        {
+          "identity": {
+            "created": "134384107382940247",
+            "pid": 20668,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21620,
+          "pid": 20668
+        },
+        {
+          "identity": {
+            "created": "134384107383636151",
+            "pid": 9308,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 20668,
+          "pid": 9308
+        },
+        {
+          "identity": null,
+          "image": "python.exe",
+          "in_owned_job": null,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9308,
+          "pid": 13580
+        },
+        {
+          "identity": null,
+          "image": "python.exe",
+          "in_owned_job": null,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13580,
+          "pid": 3776
+        }
+      ],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-06T03:52:25.250929+00:00",
+      "members": [],
+      "namespace": "commands/component-regression/attempt-1/artifacts/",
+      "phase": "owned-tree-finished",
+      "root_exit_code": 0
+    }
+  ],
+  "ownership": "windows-job",
+  "root_exit_code": 0,
+  "root_identity": {
+    "created": "134384107382370152",
+    "pid": 21620,
+    "running": true
+  },
+  "schema": "cv-owned-process-observations/v1",
+  "status": "completed",
+  "whole_tree_exited": true
+}

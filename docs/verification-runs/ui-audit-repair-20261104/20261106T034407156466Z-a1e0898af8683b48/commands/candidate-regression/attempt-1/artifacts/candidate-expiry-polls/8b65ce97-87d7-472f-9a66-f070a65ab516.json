@@ -1,0 +1,27 @@
+{
+  "candidate_id": "468e7ecc-2271-48c5-bd33-2cfaf80ee33b",
+  "responses": [
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    },
+    {
+      "status": 200
+    }
+  ],
+  "final_status": "expired",
+  "redacted_contacts": true,
+  "revision_unchanged": true,
+  "synthetic": true
+}

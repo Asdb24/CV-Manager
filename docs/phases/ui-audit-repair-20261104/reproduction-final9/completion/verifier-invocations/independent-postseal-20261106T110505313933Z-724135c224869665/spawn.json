@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-06T11:05:05.351457+00:00",
+  "identity": {
+    "created": "134384367053197275",
+    "pid": 21636,
+    "running": true
+  },
+  "ownership": "windows-job",
+  "phase": "independent-postseal",
+  "release": "after-ownership-before-command",
+  "run": "docs/verification-runs/ui-audit-repair-metadata-finalization-20261106/20261106T105528969321Z-bf5e4f81f4a3ac3f",
+  "schema": "cv-owned-verifier-spawn/v1",
+  "source_digest": "a65c8403ecc051b1cf3db3f1cd160942a7c096b79d25aa93a8b1f0a187f2e644"
+}

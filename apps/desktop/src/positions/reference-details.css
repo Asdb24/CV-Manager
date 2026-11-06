@@ -1,4 +1,19 @@
 /* Additional live controls; reference master/detail and tabs keep supplied CSS. */
+.live-workspace .live-position-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-block: 0 16px;
+}
+.live-workspace .live-position-create {
+  margin-block-end: 24px;
+}
+.live-workspace .live-position-create .position-workspace {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .live-workspace .live-position-details .positions-toolbar {
   flex-wrap: wrap;
 }

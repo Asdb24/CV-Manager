@@ -1,0 +1,37 @@
+{
+  "reviewer_ids": [
+    "01a1acf5-e38f-79c2-8564-c6d866db5df5"
+  ],
+  "read_only": true,
+  "source_digest": "a65c8403ecc051b1cf3db3f1cd160942a7c096b79d25aa93a8b1f0a187f2e644",
+  "outcome": "CLOSED",
+  "confirmed_critical_or_high_open": [],
+  "findings_and_responses": [
+    {
+      "finding": "P2 generic receipt schema run field missing",
+      "response": "Separate actual schema and bound command verification; old failure retained",
+      "reviewer_disposition": "CLOSED"
+    },
+    {
+      "finding": "P3 report CRCRLF line endings",
+      "response": "Normalized current pending report LF with original-byte backup",
+      "reviewer_disposition": "CLOSED"
+    },
+    {
+      "finding": "P3 guard justification32 mojibake strings",
+      "response": "Exactly32 original intended reasonstrings restored; no guardpermission/member changed",
+      "reviewer_disposition": "CLOSED"
+    },
+    {
+      "finding": "P3 build/export provenance wording",
+      "response": "Both reports explicitlybind actual source22aa/tree2dc executions vs a65/f2 metadataadmission; updated hashes and retained oldbytes",
+      "reviewer_disposition": "CLOSED"
+    }
+  ],
+  "actual_response_text": "CLOSED — bounded source, report and admission review. No actionable findings remain.\n\n- Source: a65c8403ecc051b1cf3db3f1cd160942a7c096b79d25aa93a8b1f0a187f2e644\n- Reviewed 61-path code tree: f2cf6a8013776286d66196a1ae0f19832a3b6e13\n\nBoth corrected reports match, their manifest hashes verify, and exact previous bytes are preserved. Prior receipt-schema, line-ending, guard-encoding and build/export provenance findings are resolved. The admission correctly records zero new product tests, retaining the original executions under22aa.\n\nRoot HEAD/index remain unchanged. Separate pre/post-seal verification and final delivery-tree/remote review remain pending; this is not delivery or release approval.",
+  "actual_response_scope": "Text of the actual same-reviewer tool response; no claim of cryptographic attribution or independent recruiter/runtime certification",
+  "reviewed_code_tree": "f2cf6a8013776286d66196a1ae0f19832a3b6e13",
+  "reviewed_report_sha256": "5e56c97c5db6624278f3ef1f180040dad2ab3f52de0ec004e54576be9df29f8d",
+  "remaining_delivery_review": "REQUIRED, after actual seal and exact payload tree exists",
+  "at": "2026-11-06T11:04:51.433148+00:00"
+}

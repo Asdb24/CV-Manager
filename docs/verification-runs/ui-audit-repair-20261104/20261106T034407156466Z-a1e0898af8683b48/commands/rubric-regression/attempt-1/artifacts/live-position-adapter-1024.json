@@ -1,0 +1,29 @@
+{
+  "width": 1024,
+  "synthetic": true,
+  "retained_positions_route": true,
+  "tabs_keyboard": [
+    "ArrowRight",
+    "End",
+    "Home"
+  ],
+  "position": {
+    "id": "15dbac10-4a02-4daf-a31a-2353d933e9f1",
+    "company_id": "a798f626-bb1f-4f1b-b787-3a73ad2a0971",
+    "title": "SYNTHETIC live QA 7f933a9a-d545-452c-a218-27164b739e7c saved",
+    "revision": 3,
+    "archived_at": null,
+    "current_jd_id": "424f9c95-f3a3-46f5-b1df-d258f3685f15",
+    "readiness": {
+      "authored_requirements": "approved",
+      "rubric_id": null,
+      "recommendation_policy_id": null,
+      "rating_contract": "ordinal-1-5-unknown-v1",
+      "rubric_binding": "unbound",
+      "ai_execution": "unavailable",
+      "total_out_of_5": null
+    }
+  },
+  "source_jd_id": "424f9c95-f3a3-46f5-b1df-d258f3685f15",
+  "javascript_errors": []
+}

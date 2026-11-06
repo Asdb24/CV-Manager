@@ -1,0 +1,174 @@
+[
+  {
+    "name": "settings selection clears the previous navigation marker",
+    "status": "passed"
+  },
+  {
+    "name": "account dialog localized close, focus trap and Escape restore",
+    "status": "passed"
+  },
+  {
+    "name": "company form fields, accessibility and Escape close",
+    "status": "passed"
+  },
+  {
+    "name": "staff overview 1280",
+    "status": "passed"
+  },
+  {
+    "name": "staff positions 1280",
+    "status": "passed"
+  },
+  {
+    "name": "staff compare 1280",
+    "status": "passed"
+  },
+  {
+    "name": "staff reports 1280",
+    "status": "passed"
+  },
+  {
+    "name": "staff settings 1280",
+    "status": "passed"
+  },
+  {
+    "name": "staff overview 1024",
+    "status": "passed"
+  },
+  {
+    "name": "staff positions 1024",
+    "status": "passed"
+  },
+  {
+    "name": "staff compare 1024",
+    "status": "passed"
+  },
+  {
+    "name": "staff reports 1024",
+    "status": "passed"
+  },
+  {
+    "name": "staff settings 1024",
+    "status": "passed"
+  },
+  {
+    "name": "staff overview 390",
+    "status": "passed"
+  },
+  {
+    "name": "staff positions 390",
+    "status": "passed"
+  },
+  {
+    "name": "staff compare 390",
+    "status": "passed"
+  },
+  {
+    "name": "staff reports 390",
+    "status": "passed"
+  },
+  {
+    "name": "staff settings 390",
+    "status": "passed"
+  },
+  {
+    "name": "staff overview 320",
+    "status": "passed"
+  },
+  {
+    "name": "staff positions 320",
+    "status": "passed"
+  },
+  {
+    "name": "staff compare 320",
+    "status": "passed"
+  },
+  {
+    "name": "staff reports 320",
+    "status": "passed"
+  },
+  {
+    "name": "staff settings 320",
+    "status": "passed"
+  },
+  {
+    "name": "200 percent text remains readable without page overflow",
+    "status": "passed"
+  },
+  {
+    "name": "public jobs 1280",
+    "status": "passed"
+  },
+  {
+    "name": "public apply 1280",
+    "status": "passed"
+  },
+  {
+    "name": "public receipt 1280",
+    "status": "passed"
+  },
+  {
+    "name": "public tracking 1280",
+    "status": "passed"
+  },
+  {
+    "name": "public jobs 390",
+    "status": "passed"
+  },
+  {
+    "name": "public apply 390",
+    "status": "passed"
+  },
+  {
+    "name": "public receipt 390",
+    "status": "passed"
+  },
+  {
+    "name": "public tracking 390",
+    "status": "passed"
+  },
+  {
+    "name": "public jobs 360",
+    "status": "passed"
+  },
+  {
+    "name": "public apply 360",
+    "status": "passed"
+  },
+  {
+    "name": "public receipt 360",
+    "status": "passed"
+  },
+  {
+    "name": "public tracking 360",
+    "status": "passed"
+  },
+  {
+    "name": "public jobs 320",
+    "status": "passed"
+  },
+  {
+    "name": "public apply 320",
+    "status": "passed"
+  },
+  {
+    "name": "public receipt 320",
+    "status": "passed"
+  },
+  {
+    "name": "public tracking 320",
+    "status": "passed"
+  },
+  {
+    "name": "forced colors retains selected control and keyboard outlines",
+    "status": "passed"
+  },
+  {
+    "name": "no runtime exceptions across desktop/public",
+    "status": "passed"
+  },
+  {
+    "name": "owned HTTP session revoked during cleanup",
+    "status": "passed"
+  }
+]

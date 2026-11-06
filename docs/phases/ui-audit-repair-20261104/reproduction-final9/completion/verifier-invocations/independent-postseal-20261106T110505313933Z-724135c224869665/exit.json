@@ -1,0 +1,20 @@
+{
+  "actual_exit_code": 0,
+  "finished_at": "2026-11-06T11:05:08.269939+00:00",
+  "owned_tree_exited": true,
+  "phase": "independent-postseal",
+  "remaining_owned": [],
+  "root_identity": {
+    "created": "134384367053197275",
+    "pid": 21636,
+    "running": true
+  },
+  "run": "docs/verification-runs/ui-audit-repair-metadata-finalization-20261106/20261106T105528969321Z-bf5e4f81f4a3ac3f",
+  "schema": "cv-actual-verifier-exit/v1",
+  "source_digest": "a65c8403ecc051b1cf3db3f1cd160942a7c096b79d25aa93a8b1f0a187f2e644",
+  "spawn_sha256": "77070eab89c41d2b1f54058b880b4d4f9e8329e1291ad8d0abfacf59c7278ddc",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "de92c52aa80616d540ae3ea02e54daac81f2d3531ac1da60cb86735c04085bcd",
+  "terminated_root_exit_code": null,
+  "timeout": false
+}

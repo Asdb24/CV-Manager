@@ -22,6 +22,7 @@ import {
 } from "@cv/api-client/company";
 import "./style.css";
 import { LivePositionDetails } from "./reference-details";
+import { formatDate, formatTimestamp } from "../format";
 
 class RequestFailure extends Error {
   constructor(
@@ -39,14 +40,35 @@ async function read<T>(
   const result = await operation;
   if (result.data !== undefined && result.response.ok) return result.data;
   const error = result.error as
-    { message?: unknown; quality?: Quality } | undefined;
+    { code?: unknown; message?: unknown; quality?: Quality } | undefined;
+  const messages: Record<string, string> = {
+    RUBRIC_NOT_FOUND: "Chưa tìm thấy bộ tiêu chí bạn được phép xem.",
+    RUBRIC_INPUT_INVALID: "Kiểm tra các trường trong bộ tiêu chí.",
+    RUBRIC_APPROVAL_INCOMPLETE:
+      "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục được báo bên dưới.",
+    RUBRIC_LINEAGE_CONFLICT:
+      "Bộ tiêu chí đã có phiên bản mới. Chọn “Đọc bản mới” rồi đối chiếu bản sửa.",
+    RUBRIC_IDEMPOTENCY_CONFLICT:
+      "Nội dung lưu không khớp lần gửi trước. Tải lại vị trí và kiểm tra bản đã lưu trước khi sửa tiếp.",
+  };
   throw new RequestFailure(
     result.response.status,
-    typeof error?.message === "string"
-      ? error.message
-      : "Chưa đọc được dữ liệu. Kiểm tra quyền và kết nối.",
+    (typeof error?.code === "string" && Object.hasOwn(messages, error.code)
+      ? messages[error.code]
+      : undefined) ??
+      (typeof error?.message === "string"
+        ? error.message
+        : "Chưa tải được dữ liệu. Kiểm tra quyền và kết nối."),
     error?.quality ?? undefined,
   );
+}
+
+function qualityMessage(issue: Quality["issues"][number]): string {
+  if (issue.code === "ENGINE_REFERENCE_MISSING")
+    return "Nhập mã cấu hình chấm điểm dự kiến. Việc khai báo chưa cho phép chấm điểm.";
+  if (issue.code === "POLICY_PRECEDENCE_MISSING")
+    return "Khai báo thứ tự xử lý khi thiếu chính sách, kết quả chưa xác định, điều kiện bắt buộc và khoảng điểm.";
+  return issue.message;
 }
 
 type CommandResult = {
@@ -219,6 +241,8 @@ export function PositionWorkspace({
   const [archiveAsked, setArchiveAsked] = useState(false);
   const alive = useRef(true);
   const operation = useRef<Pending | null>(null);
+  const creationFormRef = useRef<HTMLFormElement>(null);
+  const focusCreation = useRef(false);
   const view = useRef(0);
   const detailParams = { company_id: companyId, position_id: selected ?? "" };
   const equalContent = (left: unknown, right: unknown): boolean => {
@@ -502,9 +526,7 @@ export function PositionWorkspace({
         setConflict(false);
         setUncertain(false);
         setMessage("");
-        setSuccess(
-          "Máy chủ đã xác nhận lưu. Dữ liệu bên dưới được đọc lại từ bản đã lưu.",
-        );
+        setSuccess("Đã lưu thay đổi.");
         setSerial((value) => value + 1);
       } else {
         const error = outcome.error;
@@ -515,7 +537,7 @@ export function PositionWorkspace({
         setMessage(
           error instanceof RequestFailure
             ? error.message
-            : "Chưa biết thao tác đã được lưu hay chưa. Kiểm tra lại cùng nội dung trước khi sửa.",
+            : "Chưa xác nhận đã lưu. Chọn “Kiểm tra lại thao tác” trước khi sửa tiếp.",
         );
         if (error instanceof RequestFailure) {
           setReport(error.quality ?? null);
@@ -611,13 +633,22 @@ export function PositionWorkspace({
   }
 
   function choose(id: string | null) {
+    if (!canRead || busy || uncertain) return false;
+    if (id === selected) {
+      // Re-selecting is not leaving a draft. Retry only an unavailable read;
+      // an in-flight load or current detail must retain its state unchanged.
+      if (
+        !loading &&
+        (readFailed || (id === null ? !page : position?.id !== id))
+      )
+        setSerial((value) => value + 1);
+      return true;
+    }
     if (
-      busy ||
-      uncertain ||
-      (dirty &&
-        !window.confirm("Nội dung chưa lưu. Bạn muốn rời phần đang sửa?"))
+      dirty &&
+      !window.confirm("Nội dung chưa lưu. Bạn muốn rời phần đang sửa?")
     )
-      return;
+      return false;
     setSelected(id);
     setPosition(null);
     setTitle("");
@@ -635,7 +666,22 @@ export function PositionWorkspace({
     setSuccess("");
     setConflict(false);
     setArchiveAsked(false);
+    return true;
   }
+
+  useEffect(() => {
+    if (selected || loading || !focusCreation.current) return;
+    const frame = requestAnimationFrame(() => {
+      const input = creationFormRef.current?.querySelector("input");
+      if (input && !input.disabled) {
+        input.focus();
+        focusCreation.current = false;
+      }
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [selected, loading]);
 
   async function more(kind: "jd" | "source" | "rubric") {
     if (!selected || loading || busy || uncertain) return;
@@ -729,12 +775,55 @@ export function PositionWorkspace({
     conflict ||
     archived ||
     !!position?.archived_at;
+  const creationForm = page && (
+    <form
+      ref={creationFormRef}
+      className="position-create"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const payload = { title };
+        void send(async (key) => {
+          const saved = await read(
+            session
+              .client()
+              .POST("/staff/v1/companies/{company_id}/positions", {
+                params: {
+                  path: { company_id: companyId },
+                  header: { "Idempotency-Key": key },
+                },
+                body: payload,
+              }),
+          );
+          return { position: saved.position, created: true };
+        });
+      }}
+    >
+      <Field label="Tên vị trí mới">
+        <Input
+          required
+          value={title}
+          disabled={disabled}
+          maxLength={page.constraints.title_characters}
+          onChange={(_, d) => {
+            setTitle(d.value);
+          }}
+        />
+      </Field>
+      <Button type="submit" disabled={disabled}>
+        Tạo vị trí
+      </Button>
+    </form>
+  );
   const authoring = (
     <section
       className="position-workspace"
       aria-label="Vị trí và tiêu chí đánh giá"
     >
-      <h2>Vị trí và tiêu chí đánh giá</h2>
+      <h2>
+        {appearance === "reference" && !selected
+          ? "Tạo vị trí mới"
+          : "Vị trí và tiêu chí đánh giá"}
+      </h2>
       {message && <StateNotice kind="error" title={message} />}
       {success && <StateNotice kind="success" title={success} />}
       {uncertain && (
@@ -750,8 +839,8 @@ export function PositionWorkspace({
       {conflict && (
         <StateNotice kind="info" title="Dữ liệu đã thay đổi">
           <p>
-            Nội dung bạn nhập được giữ lại. Đọc lại phiên bản mới trước khi áp
-            dụng lại có chủ ý.
+            Nội dung đang sửa được giữ lại. Chọn “Đọc bản mới”, đối chiếu thay
+            đổi rồi chọn “Áp dụng lại” nếu muốn lưu bản sửa của bạn.
           </p>
           <Button
             disabled={busy}
@@ -777,138 +866,102 @@ export function PositionWorkspace({
         </StateNotice>
       )}
       {loading && (
-        <StateNotice kind="loading" title="Đang đọc dữ liệu vị trí…" />
+        <StateNotice kind="loading" title="Đang tải thông tin vị trí…" />
       )}
-      <p>
-        {dirty
-          ? "Có nội dung chưa lưu."
-          : "Các bản ghi hiển thị đã được đọc từ máy chủ."}
-      </p>
+      {dirty && <p>Có nội dung chưa lưu.</p>}
       {!selected ? (
         <>
-          <form
-            className="position-actions"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setAfter(null);
-              setQuery(search);
-            }}
-          >
-            <Field label="Tìm vị trí">
-              <Input
-                value={search}
-                disabled={busy || uncertain}
-                onChange={(_, d) => {
-                  setSearch(d.value);
-                }}
-              />
-            </Field>
-            <Button type="submit" disabled={busy || uncertain}>
-              Tìm
-            </Button>
-            <Checkbox
-              checked={includeArchived}
-              label="Gồm vị trí đã lưu trữ"
-              onChange={(_, d) => {
-                setIncludeArchived(d.checked === true);
-                setAfter(null);
-              }}
-            />
-          </form>
-          {page?.items.length === 0 && (
-            <StateNotice kind="empty" title="Chưa có vị trí phù hợp" />
-          )}
-          <table className="position-list">
-            <thead>
-              <tr>
-                <th>Vị trí</th>
-                <th>JD</th>
-                <th>Định nghĩa đánh giá</th>
-              </tr>
-            </thead>
-            <tbody>
-              {page?.items.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <Button
-                      disabled={busy || uncertain}
-                      onClick={() => {
-                        choose(item.id);
-                      }}
-                    >
-                      {item.title}
-                    </Button>
-                  </td>
-                  <td>
-                    {item.readiness.authored_requirements === "approved"
-                      ? "Đã duyệt"
-                      : "Chưa duyệt"}
-                  </td>
-                  <td>
-                    {item.readiness.rubric_id
-                      ? "Đã có; chưa thể chấm điểm"
-                      : "Chưa có rubric đang dùng"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="position-actions">
-            {after && (
-              <Button
-                onClick={() => {
+          {creationForm}
+          {appearance === "authoring" && (
+            <>
+              <form
+                className="position-actions"
+                onSubmit={(event) => {
+                  event.preventDefault();
                   setAfter(null);
+                  setQuery(search);
                 }}
               >
-                Trang đầu
-              </Button>
-            )}
-            {page?.next_after && (
-              <Button
-                onClick={() => {
-                  setAfter(page.next_after);
-                }}
-              >
-                Trang tiếp
-              </Button>
-            )}
-          </div>
-          {page && (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                const payload = { title };
-                void send(async (key) => {
-                  const saved = await read(
-                    session
-                      .client()
-                      .POST("/staff/v1/companies/{company_id}/positions", {
-                        params: {
-                          path: { company_id: companyId },
-                          header: { "Idempotency-Key": key },
-                        },
-                        body: payload,
-                      }),
-                  );
-                  return { position: saved.position, created: true };
-                });
-              }}
-            >
-              <Field label="Tên vị trí mới">
-                <Input
-                  required
-                  value={title}
-                  disabled={disabled}
-                  maxLength={page.constraints.title_characters}
+                <Field label="Tìm vị trí">
+                  <Input
+                    value={search}
+                    disabled={busy || uncertain}
+                    onChange={(_, d) => {
+                      setSearch(d.value);
+                    }}
+                  />
+                </Field>
+                <Button type="submit" disabled={busy || uncertain}>
+                  Tìm
+                </Button>
+                <Checkbox
+                  checked={includeArchived}
+                  label="Gồm vị trí đã lưu trữ"
                   onChange={(_, d) => {
-                    setTitle(d.value);
+                    setIncludeArchived(d.checked === true);
+                    setAfter(null);
                   }}
                 />
-              </Field>
-              <Button type="submit" disabled={disabled}>
-                Tạo vị trí
-              </Button>
-            </form>
+              </form>
+              {page?.items.length === 0 && (
+                <StateNotice kind="empty" title="Chưa có vị trí phù hợp" />
+              )}
+              <table className="position-list">
+                <thead>
+                  <tr>
+                    <th scope="col">Vị trí</th>
+                    <th scope="col">Mô tả công việc</th>
+                    <th scope="col">Bộ tiêu chí</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {page?.items.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <Button
+                          disabled={busy || uncertain}
+                          onClick={() => {
+                            choose(item.id);
+                          }}
+                        >
+                          {item.title}
+                        </Button>
+                      </td>
+                      <td>
+                        {item.readiness.authored_requirements === "approved"
+                          ? "Đã duyệt"
+                          : "Chưa duyệt"}
+                      </td>
+                      <td>
+                        {item.readiness.rubric_id
+                          ? "Đã có; chưa thể chấm điểm"
+                          : "Chưa có bộ tiêu chí hiện hành"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="position-actions">
+                {after && (
+                  <Button
+                    onClick={() => {
+                      setAfter(null);
+                    }}
+                  >
+                    Trang đầu
+                  </Button>
+                )}
+                {page?.next_after && (
+                  <Button
+                    onClick={() => {
+                      setAfter(page.next_after);
+                    }}
+                  >
+                    Trang tiếp
+                  </Button>
+                )}
+              </div>
+            </>
           )}
         </>
       ) : (
@@ -927,8 +980,8 @@ export function PositionWorkspace({
               <p>
                 Phiên bản {position.revision}.{" "}
                 {position.readiness.rubric_id
-                  ? "Đã có cặp JD/rubric được duyệt; chưa đủ điều kiện chấm điểm."
-                  : "Chưa có cặp JD/rubric đang dùng cho JD hiện tại."}{" "}
+                  ? "Đã có mô tả công việc và bộ tiêu chí được duyệt."
+                  : "Chưa có bộ tiêu chí gắn với mô tả công việc hiện tại."}{" "}
                 Điểm chưa khả dụng.
               </p>
               <form
@@ -1049,7 +1102,11 @@ export function PositionWorkspace({
                     <pre>{jd.content}</pre>
                     <p>
                       Nguồn: {jd.source ?? "Chưa có thuộc tính nguồn lịch sử"}.
-                      Ngày tham chiếu: {jd.reference_date ?? "Không dùng ngày"}.
+                      Ngày tham chiếu:{" "}
+                      {jd.reference_date
+                        ? formatDate(jd.reference_date)
+                        : "Không dùng ngày"}
+                      .
                     </p>
                     <Button
                       disabled={disabled}
@@ -1161,12 +1218,12 @@ export function PositionWorkspace({
                         {source.previous_id ?? "không có"}.
                       </p>
                       <p>
-                        Người soạn: {source.author_id}. Người duyệt:{" "}
+                        Mã người soạn: {source.author_id}. Mã người duyệt:{" "}
                         {source.approved_by ?? "chưa có"}.
                       </p>
                       <p>
-                        Thời điểm ghi nhận: {source.created_at}. Dấu nội dung:{" "}
-                        {source.definition_digest}.
+                        Thời điểm ghi nhận: {formatTimestamp(source.created_at)}
+                        . Dấu nội dung: {source.definition_digest}.
                       </p>
                     </details>
                     <Button
@@ -1265,7 +1322,7 @@ export function PositionWorkspace({
                 </fieldset>
               </details>
               <details>
-                <summary>Rubric đã lưu và lịch sử</summary>
+                <summary>Bộ tiêu chí đã lưu và lịch sử</summary>
                 {rubrics.map((rubric) => (
                   <article key={rubric.id} className="position-saved">
                     <h4>
@@ -1273,8 +1330,8 @@ export function PositionWorkspace({
                       {rubric.status === "approved" ? "đã duyệt" : "nháp"})
                     </h4>
                     <p>
-                      Tổng trọng số đã lưu: {rubric.quality.weight_total}. Chưa
-                      đủ điều kiện thực thi.
+                      Tổng trọng số đã lưu: {rubric.quality.weight_total}. Chức
+                      năng chấm điểm chưa khả dụng.
                     </p>
                     <p>
                       JD tham chiếu:{" "}
@@ -1285,29 +1342,29 @@ export function PositionWorkspace({
                     </p>
                     <details>
                       <summary>
-                        Thông tin phiên bản rubric {rubric.version}
+                        Thông tin phiên bản bộ tiêu chí {rubric.version}
                       </summary>
                       <p>
                         Mã phiên bản: {rubric.id}. Bản trước:{" "}
                         {rubric.previous_id ?? "không có"}.
                       </p>
                       <p>
-                        Người soạn: {rubric.author_id}. Người duyệt:{" "}
+                        Mã người soạn: {rubric.author_id}. Mã người duyệt:{" "}
                         {rubric.approved_by ?? "chưa có"}.
                       </p>
                       <p>
-                        Thời điểm ghi nhận: {rubric.created_at}. Dấu nội dung:{" "}
-                        {rubric.definition_digest}.
+                        Thời điểm ghi nhận: {formatTimestamp(rubric.created_at)}
+                        . Dấu nội dung: {rubric.definition_digest}.
                       </p>
                       <p>
                         Chính sách gắn với phiên bản này:{" "}
                         {rubric.policy_id ?? "chưa có"}.
                       </p>
                       <p>
-                        Định nghĩa thực thi dự kiến:{" "}
+                        Mã cấu hình chấm điểm dự kiến:{" "}
                         {rubric.definition.declared_engine?.profile_reference ??
                           "chưa khai báo"}
-                        . Chưa được xác nhận đủ điều kiện.
+                        . Chức năng chấm điểm chưa khả dụng.
                       </p>
                     </details>
                     <ul>
@@ -1337,7 +1394,10 @@ export function PositionWorkspace({
                                   {source
                                     ? `${source.title}, bản ${String(source.version)}`
                                     : "Nguồn lịch sử chưa tải"}{" "}
-                                  ({id})
+                                  <details>
+                                    <summary>Mã nguồn để tra cứu</summary>
+                                    <p>{id}</p>
+                                  </details>
                                 </li>
                               );
                             })}
@@ -1363,7 +1423,7 @@ export function PositionWorkspace({
                     </ul>
                     {rubric.definition.policy ? (
                       <section
-                        aria-label={`Chính sách đã lưu của rubric ${String(rubric.version)}`}
+                        aria-label={`Chính sách đã lưu của bộ tiêu chí ${String(rubric.version)}`}
                       >
                         <h5>Chính sách khuyến nghị đã lưu</h5>
                         <ol>
@@ -1415,7 +1475,7 @@ export function PositionWorkspace({
                         setRubricEditor(true);
                       }}
                     >
-                      Soạn bản mới từ rubric {rubric.version}
+                      Soạn bản mới từ bộ tiêu chí {rubric.version}
                     </Button>
                   </article>
                 ))}
@@ -1425,7 +1485,7 @@ export function PositionWorkspace({
                       void more("rubric");
                     }}
                   >
-                    Thêm lịch sử rubric
+                    Thêm lịch sử bộ tiêu chí
                   </Button>
                 )}
               </details>
@@ -1439,7 +1499,7 @@ export function PositionWorkspace({
                   setRubricEditor(true);
                 }}
               >
-                Soạn rubric mới
+                Soạn bộ tiêu chí mới
               </Button>
               {rubricEditor && bounds && (
                 <>
@@ -1469,7 +1529,7 @@ export function PositionWorkspace({
                               disabled={disabled}
                               checked={reviewed.includes(issue.id)}
                               label={
-                                issue.message +
+                                qualityMessage(issue) +
                                 (issue.criterion_key
                                   ? ` (${issue.criterion_key})`
                                   : "")
@@ -1484,7 +1544,7 @@ export function PositionWorkspace({
                             />
                           ) : (
                             <p role="alert">
-                              {issue.message}
+                              {qualityMessage(issue)}
                               {issue.criterion_key
                                 ? ` (${issue.criterion_key})`
                                 : ""}
@@ -1534,8 +1594,8 @@ export function PositionWorkspace({
                         }}
                       >
                         {status === "draft"
-                          ? "Lưu nháp rubric"
-                          : "Duyệt rubric mới"}
+                          ? "Lưu nháp bộ tiêu chí"
+                          : "Duyệt bộ tiêu chí mới"}
                       </Button>
                     ))}
                   </div>
@@ -1545,14 +1605,16 @@ export function PositionWorkspace({
           )}
         </>
       )}
-      <Button
-        disabled={busy || uncertain}
-        onClick={() => {
-          setSerial((value) => value + 1);
-        }}
-      >
-        Đọc lại dữ liệu
-      </Button>
+      {appearance === "authoring" && (
+        <Button
+          disabled={busy || uncertain}
+          onClick={() => {
+            setSerial((value) => value + 1);
+          }}
+        >
+          Tải lại vị trí
+        </Button>
+      )}
     </section>
   );
   if (!canRead)
@@ -1591,15 +1653,14 @@ export function PositionWorkspace({
           setAfter(null);
         }}
         authoring={authoring}
-      />
-      <Button
-        disabled={busy || uncertain || loading}
-        onClick={() => {
+        canCreate={canWrite && !archived}
+        onCreate={() => {
+          focusCreation.current = choose(null);
+        }}
+        onRefresh={() => {
           setSerial((value) => value + 1);
         }}
-      >
-        Đọc lại dữ liệu
-      </Button>
+      />
     </>
   ) : (
     authoring

@@ -649,7 +649,14 @@ export function CandidateWorkspace({
         </StateNotice>
       )}
       {failure && (
-        <StateNotice kind="error" title={failure.message}>
+        <StateNotice
+          kind="error"
+          title={
+            failure.code === "CANDIDATE_CONFIGURATION_INVALID"
+              ? "Chưa mở được danh sách ứng viên. Nhờ quản trị viên kiểm tra cấu hình, sau đó tải lại."
+              : failure.message
+          }
+        >
           <Button
             onClick={() => {
               void loadAccess();
@@ -671,9 +678,8 @@ export function CandidateWorkspace({
           }
         >
           <p>
-            Dịch vụ có thể đã lưu. Khóa và nội dung cũ được giữ trong bộ nhớ của
-            đúng phiên, cơ quan và hồ sơ. Thử lại để xác nhận, tránh tạo hồ sơ
-            trùng.
+            Chọn “Thử lại thao tác” để xác nhận lần lưu trước. Chưa tạo thêm hồ
+            sơ mới khi kết quả chưa rõ.
           </p>
           <Button disabled={pending || blocked || !canWrite} onClick={resume}>
             {command.active ? "Chờ kết quả thao tác" : "Thử lại thao tác"}
@@ -905,9 +911,9 @@ export function CandidateWorkspace({
             >
               <p>
                 {editor.kind === "withdraw"
-                  ? "Rút lại đồng ý sẽ hạn chế dữ liệu và ngăn tiếp tục sử dụng hồ sơ cho tuyển dụng. Khôi phục vận hành không đảo ngược việc rút lại đồng ý."
+                  ? "Rút lại đồng ý sẽ hạn chế dữ liệu và ngăn tiếp tục sử dụng hồ sơ cho tuyển dụng. Đưa lại vào danh sách không khôi phục đồng ý đã rút."
                   : editor.kind === "archive"
-                    ? "Gỡ khỏi danh sách vận hành vẫn giữ lịch sử. Thao tác này không xóa dữ liệu riêng tư."
+                    ? "Gỡ khỏi danh sách vẫn giữ lịch sử. Thao tác này không xóa dữ liệu riêng tư."
                     : "Chỉ khôi phục khi đồng ý, chính sách và quyền hiện tại cho phép. Không khôi phục dữ liệu đã bị xóa."}
               </p>
               <Field label="Lý do thao tác" required>

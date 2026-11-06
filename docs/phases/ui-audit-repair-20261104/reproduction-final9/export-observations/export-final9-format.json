@@ -1,0 +1,12 @@
+{
+  "tree": "f2cf6a8013776286d66196a1ae0f19832a3b6e13",
+  "metadata_only_delta": true,
+  "argv": [
+    "node",
+    "node_modules/prettier/bin/prettier.cjs",
+    "--check",
+    "infra/verification/write-exceptions.json"
+  ],
+  "exit_code": 0,
+  "new_product_tests": 0
+}

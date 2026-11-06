@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -22,13 +23,14 @@ from .core import (  # noqa: E402
     environment,
     fail,
     no_links,
+    policy,
     project_root,
     read_json,
     safe_argv,
     sha,
     source,
 )
-from .processes import writer_is_running  # noqa: E402
+from .processes import wait_for_writer_exit  # noqa: E402
 from .results import aggregate, normalize  # noqa: E402
 
 
@@ -64,13 +66,15 @@ def verify(
         and bool(RUN_ID.fullmatch(parts[3])),
     )
     run = read_json(folder / "run.json")
+    process_policy = policy(root)
+    deadline = time.monotonic() + process_policy["process_grace_seconds"]
     for writer_start in folder.glob("commands/*/attempt-*/artifacts/.writers/*/start.json"):
         started = read_json(writer_start)
         done = read_json(writer_start.with_name("done.json"))
         fail(
             "CHILD_WRITER_INCOMPLETE", done["identity"] == started["identity"] and done["completed"]
         )
-        fail("WRITERS_STILL_ACTIVE", not writer_is_running(started["identity"]))
+        wait_for_writer_exit(started["identity"], deadline, process_policy["poll_seconds"])
     fail(
         "RUN_IDENTITY_INVALID",
         run.get("schema") == SCHEMA

@@ -1,0 +1,1006 @@
+{
+  "kind": "actual-browser-candidate-dialog-layout",
+  "synthetic_only": true,
+  "policy_count": 5,
+  "css_pixel_rounding_tolerance": 1,
+  "geometry": {
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "dialog": {
+      "clientWidth": 768,
+      "scrollWidth": 768,
+      "left": 256,
+      "right": 1024,
+      "top": 24,
+      "bottom": 776,
+      "overflowX": "auto"
+    },
+    "fields": [
+      {
+        "label": "Họ và tên*",
+        "bounds": {
+          "left": 284,
+          "right": 996,
+          "top": -720.71875,
+          "bottom": -635.125,
+          "width": 712,
+          "height": 85.59375
+        },
+        "clientWidth": 712,
+        "scrollWidth": 712,
+        "controls": [
+          {
+            "bounds": {
+              "left": 284,
+              "right": 996,
+              "top": -683.125,
+              "bottom": -635.125,
+              "width": 712,
+              "height": 48
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 355.484375,
+                "top": -716.71875,
+                "bottom": -696.71875
+              },
+              {
+                "left": 355.484375,
+                "right": 367.96875,
+                "top": -716.71875,
+                "bottom": -696.71875
+              },
+              {
+                "left": 359.484375,
+                "right": 367.96875,
+                "top": -716.71875,
+                "bottom": -696.71875
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Email",
+        "bounds": {
+          "left": 284,
+          "right": 630,
+          "top": -615.125,
+          "bottom": -504.4375,
+          "width": 346,
+          "height": 110.6875
+        },
+        "clientWidth": 346,
+        "scrollWidth": 346,
+        "controls": [
+          {
+            "bounds": {
+              "left": 284,
+              "right": 630,
+              "top": -564.984375,
+              "bottom": -504.4375,
+              "width": 346,
+              "height": 60.546875
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 324.859375,
+                "top": -611.125,
+                "bottom": -591.125
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Số điện thoại",
+        "bounds": {
+          "left": 650,
+          "right": 996,
+          "top": -615.125,
+          "bottom": -504.4375,
+          "width": 346,
+          "height": 110.6875
+        },
+        "clientWidth": 346,
+        "scrollWidth": 346,
+        "controls": [
+          {
+            "bounds": {
+              "left": 650,
+              "right": 996,
+              "top": -577.53125,
+              "bottom": -529.53125,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 650,
+                "right": 748.15625,
+                "top": -611.125,
+                "bottom": -591.125
+              }
+            ]
+          },
+          {
+            "hint": true,
+            "ownerUuid": false,
+            "fontSize": 14,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 650,
+                "right": 883.296875,
+                "top": -524.53125,
+                "bottom": -507.53125
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Chính sách nguồn*",
+        "bounds": {
+          "left": 284,
+          "right": 630,
+          "top": -449.34375,
+          "bottom": -269.375,
+          "width": 346,
+          "height": 179.96875
+        },
+        "clientWidth": 346,
+        "scrollWidth": 346,
+        "controls": [
+          {
+            "bounds": {
+              "left": 284,
+              "right": 630,
+              "top": -411.75,
+              "bottom": -363.75,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          },
+          {
+            "bounds": {
+              "left": 284,
+              "right": 630,
+              "top": -411.75,
+              "bottom": -363.75,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": true,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 421.09375,
+                "top": -445.34375,
+                "bottom": -425.34375
+              },
+              {
+                "left": 421.09375,
+                "right": 433.578125,
+                "top": -445.34375,
+                "bottom": -425.34375
+              },
+              {
+                "left": 425.09375,
+                "right": 433.578125,
+                "top": -445.34375,
+                "bottom": -425.34375
+              }
+            ]
+          },
+          {
+            "hint": true,
+            "ownerUuid": true,
+            "fontSize": 14,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 584.53125,
+                "top": -358.75,
+                "bottom": -341.75
+              },
+              {
+                "left": 284,
+                "right": 606.46875,
+                "top": -335.65625,
+                "bottom": -318.65625
+              },
+              {
+                "left": 284,
+                "right": 615.453125,
+                "top": -312.5625,
+                "bottom": -295.5625
+              },
+              {
+                "left": 284,
+                "right": 452.296875,
+                "top": -289.46875,
+                "bottom": -272.46875
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Chính sách đồng ý*",
+        "bounds": {
+          "left": 650,
+          "right": 996,
+          "top": -449.34375,
+          "bottom": -269.375,
+          "width": 346,
+          "height": 179.96875
+        },
+        "clientWidth": 346,
+        "scrollWidth": 346,
+        "controls": [
+          {
+            "bounds": {
+              "left": 650,
+              "right": 996,
+              "top": -411.75,
+              "bottom": -363.75,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          },
+          {
+            "bounds": {
+              "left": 650,
+              "right": 996,
+              "top": -411.75,
+              "bottom": -363.75,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": true,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 650,
+                "right": 790.765625,
+                "top": -445.34375,
+                "bottom": -425.34375
+              },
+              {
+                "left": 790.765625,
+                "right": 803.25,
+                "top": -445.34375,
+                "bottom": -425.34375
+              },
+              {
+                "left": 794.765625,
+                "right": 803.25,
+                "top": -445.34375,
+                "bottom": -425.34375
+              }
+            ]
+          },
+          {
+            "hint": true,
+            "ownerUuid": true,
+            "fontSize": 14,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 650,
+                "right": 950.53125,
+                "top": -358.75,
+                "bottom": -341.75
+              },
+              {
+                "left": 650,
+                "right": 972.46875,
+                "top": -335.65625,
+                "bottom": -318.65625
+              },
+              {
+                "left": 650,
+                "right": 981.453125,
+                "top": -312.5625,
+                "bottom": -295.5625
+              },
+              {
+                "left": 650,
+                "right": 816.625,
+                "top": -289.46875,
+                "bottom": -272.46875
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Chính sách lưu giữ*",
+        "bounds": {
+          "left": 284,
+          "right": 630,
+          "top": -249.375,
+          "bottom": -69.40625,
+          "width": 346,
+          "height": 179.96875
+        },
+        "clientWidth": 346,
+        "scrollWidth": 346,
+        "controls": [
+          {
+            "bounds": {
+              "left": 284,
+              "right": 630,
+              "top": -211.78125,
+              "bottom": -163.78125,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          },
+          {
+            "bounds": {
+              "left": 284,
+              "right": 630,
+              "top": -211.78125,
+              "bottom": -163.78125,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": true,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 424.53125,
+                "top": -245.375,
+                "bottom": -225.375
+              },
+              {
+                "left": 424.53125,
+                "right": 437.015625,
+                "top": -245.375,
+                "bottom": -225.375
+              },
+              {
+                "left": 428.53125,
+                "right": 437.015625,
+                "top": -245.375,
+                "bottom": -225.375
+              }
+            ]
+          },
+          {
+            "hint": true,
+            "ownerUuid": true,
+            "fontSize": 14,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 584.53125,
+                "top": -158.78125,
+                "bottom": -141.78125
+              },
+              {
+                "left": 284,
+                "right": 606.46875,
+                "top": -135.6875,
+                "bottom": -118.6875
+              },
+              {
+                "left": 284,
+                "right": 615.453125,
+                "top": -112.59375,
+                "bottom": -95.59375
+              },
+              {
+                "left": 284,
+                "right": 448.375,
+                "top": -89.5,
+                "bottom": -72.5
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Chính sách xóa dữ liệu*",
+        "bounds": {
+          "left": 650,
+          "right": 996,
+          "top": -249.375,
+          "bottom": -69.40625,
+          "width": 346,
+          "height": 179.96875
+        },
+        "clientWidth": 346,
+        "scrollWidth": 346,
+        "controls": [
+          {
+            "bounds": {
+              "left": 650,
+              "right": 996,
+              "top": -211.78125,
+              "bottom": -163.78125,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          },
+          {
+            "bounds": {
+              "left": 650,
+              "right": 996,
+              "top": -211.78125,
+              "bottom": -163.78125,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": true,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 650,
+                "right": 820.875,
+                "top": -245.375,
+                "bottom": -225.375
+              },
+              {
+                "left": 820.875,
+                "right": 833.359375,
+                "top": -245.375,
+                "bottom": -225.375
+              },
+              {
+                "left": 824.875,
+                "right": 833.359375,
+                "top": -245.375,
+                "bottom": -225.375
+              }
+            ]
+          },
+          {
+            "hint": true,
+            "ownerUuid": true,
+            "fontSize": 14,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 650,
+                "right": 950.53125,
+                "top": -158.78125,
+                "bottom": -141.78125
+              },
+              {
+                "left": 650,
+                "right": 972.46875,
+                "top": -135.6875,
+                "bottom": -118.6875
+              },
+              {
+                "left": 650,
+                "right": 981.453125,
+                "top": -112.59375,
+                "bottom": -95.59375
+              },
+              {
+                "left": 650,
+                "right": 814.921875,
+                "top": -89.5,
+                "bottom": -72.5
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Chính sách tài nguyên*",
+        "bounds": {
+          "left": 284,
+          "right": 630,
+          "top": -49.40625,
+          "bottom": 130.5625,
+          "width": 346,
+          "height": 179.96875
+        },
+        "clientWidth": 346,
+        "scrollWidth": 346,
+        "controls": [
+          {
+            "bounds": {
+              "left": 284,
+              "right": 630,
+              "top": -11.8125,
+              "bottom": 36.1875,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          },
+          {
+            "bounds": {
+              "left": 284,
+              "right": 630,
+              "top": -11.8125,
+              "bottom": 36.1875,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": true,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 452.265625,
+                "top": -45.40625,
+                "bottom": -25.40625
+              },
+              {
+                "left": 452.265625,
+                "right": 464.75,
+                "top": -45.40625,
+                "bottom": -25.40625
+              },
+              {
+                "left": 456.265625,
+                "right": 464.75,
+                "top": -45.40625,
+                "bottom": -25.40625
+              }
+            ]
+          },
+          {
+            "hint": true,
+            "ownerUuid": true,
+            "fontSize": 14,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 584.53125,
+                "top": 41.1875,
+                "bottom": 58.1875
+              },
+              {
+                "left": 284,
+                "right": 606.46875,
+                "top": 64.28125,
+                "bottom": 81.28125
+              },
+              {
+                "left": 284,
+                "right": 615.453125,
+                "top": 87.375,
+                "bottom": 104.375
+              },
+              {
+                "left": 284,
+                "right": 453.265625,
+                "top": 110.46875,
+                "bottom": 127.46875
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Loại nguồn*",
+        "bounds": {
+          "left": 650,
+          "right": 996,
+          "top": -49.40625,
+          "bottom": 130.5625,
+          "width": 346,
+          "height": 179.96875
+        },
+        "clientWidth": 346,
+        "scrollWidth": 346,
+        "controls": [
+          {
+            "bounds": {
+              "left": 650,
+              "right": 996,
+              "top": 35.375,
+              "bottom": 130.5625,
+              "width": 346,
+              "height": 95.1875
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          },
+          {
+            "bounds": {
+              "left": 650,
+              "right": 996,
+              "top": 58.96875,
+              "bottom": 106.96875,
+              "width": 346,
+              "height": 48
+            },
+            "nativeSelect": true,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 650,
+                "right": 733.734375,
+                "top": -45.40625,
+                "bottom": -25.40625
+              },
+              {
+                "left": 733.734375,
+                "right": 746.21875,
+                "top": -45.40625,
+                "bottom": -25.40625
+              },
+              {
+                "left": 737.734375,
+                "right": 746.21875,
+                "top": -45.40625,
+                "bottom": -25.40625
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Nội dung ghi nhận nguồn*",
+        "bounds": {
+          "left": 284,
+          "right": 996,
+          "top": 150.5625,
+          "bottom": 290.4375,
+          "width": 712,
+          "height": 139.875
+        },
+        "clientWidth": 712,
+        "scrollWidth": 712,
+        "controls": [
+          {
+            "bounds": {
+              "left": 284,
+              "right": 996,
+              "top": 188.15625,
+              "bottom": 265.34375,
+              "width": 712,
+              "height": 77.1875
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 473.78125,
+                "top": 154.5625,
+                "bottom": 174.5625
+              },
+              {
+                "left": 473.78125,
+                "right": 486.265625,
+                "top": 154.5625,
+                "bottom": 174.5625
+              },
+              {
+                "left": 477.78125,
+                "right": 486.265625,
+                "top": 154.5625,
+                "bottom": 174.5625
+              }
+            ]
+          },
+          {
+            "hint": true,
+            "ownerUuid": false,
+            "fontSize": 14,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 623.703125,
+                "top": 270.34375,
+                "bottom": 287.34375
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Đồng ý có hiệu lực đến*",
+        "bounds": {
+          "left": 284,
+          "right": 996,
+          "top": 345.53125,
+          "bottom": 479.3125,
+          "width": 712,
+          "height": 133.78125
+        },
+        "clientWidth": 712,
+        "scrollWidth": 712,
+        "controls": [
+          {
+            "bounds": {
+              "left": 284,
+              "right": 996,
+              "top": 383.125,
+              "bottom": 431.125,
+              "width": 712,
+              "height": 48
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 457,
+                "top": 349.53125,
+                "bottom": 369.53125
+              },
+              {
+                "left": 457,
+                "right": 469.484375,
+                "top": 349.53125,
+                "bottom": 369.53125
+              },
+              {
+                "left": 461,
+                "right": 469.484375,
+                "top": 349.53125,
+                "bottom": 369.53125
+              }
+            ]
+          },
+          {
+            "hint": true,
+            "ownerUuid": false,
+            "fontSize": 14,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 988.9375,
+                "top": 436.125,
+                "bottom": 453.125
+              },
+              {
+                "left": 284,
+                "right": 374.734375,
+                "top": 459.21875,
+                "bottom": 476.21875
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Lý do hiệu chỉnh*",
+        "bounds": {
+          "left": 284,
+          "right": 996,
+          "top": 548.3125,
+          "bottom": 663.09375,
+          "width": 712,
+          "height": 114.78125
+        },
+        "clientWidth": 712,
+        "scrollWidth": 712,
+        "controls": [
+          {
+            "bounds": {
+              "left": 284,
+              "right": 996,
+              "top": 585.90625,
+              "bottom": 663.09375,
+              "width": 712,
+              "height": 77.1875
+            },
+            "nativeSelect": false,
+            "fontSize": 16
+          }
+        ],
+        "text": [
+          {
+            "hint": false,
+            "ownerUuid": false,
+            "fontSize": 16,
+            "overflowX": "visible",
+            "textOverflow": "clip",
+            "lineClamp": "none",
+            "lines": [
+              {
+                "left": 284,
+                "right": 406.78125,
+                "top": 552.3125,
+                "bottom": 572.3125
+              },
+              {
+                "left": 406.78125,
+                "right": 419.265625,
+                "top": 552.3125,
+                "bottom": 572.3125
+              },
+              {
+                "left": 410.78125,
+                "right": 419.265625,
+                "top": 552.3125,
+                "bottom": 572.3125
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "reason": {
+      "bounds": {
+        "left": 299,
+        "right": 981,
+        "top": 598.90625,
+        "bottom": 650.09375,
+        "width": 682,
+        "height": 51.1875
+      },
+      "field": {
+        "left": 284,
+        "right": 996,
+        "top": 548.3125,
+        "bottom": 663.09375,
+        "width": 712,
+        "height": 114.78125
+      },
+      "centerHit": true
+    },
+    "actions": {
+      "left": 284,
+      "right": 996,
+      "top": 683.09375,
+      "bottom": 748.09375,
+      "width": 712,
+      "height": 65
+    }
+  }
+}

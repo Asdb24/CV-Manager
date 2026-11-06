@@ -6,6 +6,11 @@ import type {
   CandidateHistory,
 } from "./client";
 import { policyLabels, sourceLabels } from "./form";
+import {
+  candidateHistoryReason,
+  formatTimestamp,
+  policyOwnerRoleLabel,
+} from "../format";
 import "./reference-profile.css";
 
 export const consentLabels = {
@@ -17,7 +22,7 @@ export const actionLabels = {
   create: "Tạo hồ sơ",
   edit: "Hiệu chỉnh",
   archive: "Gỡ khỏi danh sách",
-  restore: "Khôi phục vận hành",
+  restore: "Đưa lại vào danh sách",
   withdraw: "Rút lại đồng ý",
 };
 
@@ -62,7 +67,6 @@ export function CandidateDetail({
           <h2 ref={heading} tabIndex={-1}>
             {record.display_name ?? "Hồ sơ hạn chế truy cập"}
           </h2>
-          <p>Mã hồ sơ: {record.id}</p>
         </div>
         <span className="cv-status-label">
           {record.archived_at ? "Đã gỡ khỏi danh sách" : "Trong danh sách"}
@@ -107,7 +111,11 @@ export function CandidateDetail({
             </div>
             <div>
               <dt>Có hiệu lực đến</dt>
-              <dd>{record.consent_expires_at}</dd>
+              <dd>
+                <time dateTime={record.consent_expires_at}>
+                  {formatTimestamp(record.consent_expires_at)}
+                </time>
+              </dd>
             </div>
             <div>
               <dt>Đánh giá theo vị trí</dt>
@@ -118,7 +126,12 @@ export function CandidateDetail({
               <dd>Chưa có dữ liệu phân công</dd>
             </div>
           </dl>
-          <Button disabled>Mở bàn đánh giá</Button>
+          <Button disabled aria-describedby="candidate-evaluation-unavailable">
+            Mở bản đánh giá
+          </Button>
+          <p className="cv-muted" id="candidate-evaluation-unavailable">
+            Chức năng đánh giá theo vị trí chưa khả dụng trong phiên bản này.
+          </p>
         </section>
       </div>
       {record.consent_status !== "active" && (
@@ -139,7 +152,7 @@ export function CandidateDetail({
           disabled={disabled || !record.eligibility.can_edit}
           onClick={onEdit}
         >
-          Sửa ứng viên
+          Sửa hồ sơ
         </Button>
         <Button
           disabled={disabled || !record.eligibility.can_archive}
@@ -155,7 +168,7 @@ export function CandidateDetail({
             onAction("restore");
           }}
         >
-          Khôi phục vận hành
+          Đưa lại vào danh sách
         </Button>
         <Button
           disabled={disabled || !record.eligibility.can_withdraw}
@@ -167,13 +180,17 @@ export function CandidateDetail({
         </Button>
       </div>
       <p className="cv-muted">
-        Gỡ khỏi danh sách giữ nguyên lịch sử. Khôi phục vận hành cần đồng ý và
-        chính sách còn hiệu lực. Xóa dữ liệu riêng tư là thao tác riêng ở phạm
-        vi triển khai sau.{" "}
+        Gỡ khỏi danh sách vẫn giữ lịch sử. Đưa lại vào danh sách cần đồng ý và
+        chính sách còn hiệu lực. Chức năng xóa dữ liệu riêng tư chưa khả dụng.{" "}
         {record.eligibility.can_request_erasure
           ? "Hồ sơ đáp ứng điều kiện yêu cầu xóa theo chính sách hiện tại."
           : "Hồ sơ chưa đáp ứng điều kiện yêu cầu xóa theo chính sách hiện tại."}
       </p>
+      <details className="record-technical-details">
+        <summary>Thông tin kỹ thuật của hồ sơ</summary>
+        <p>Mã hồ sơ: {record.id}</p>
+        <p>Thời hạn đồng ý gốc: {record.consent_expires_at}</p>
+      </details>
       <section aria-label="Nguồn và chính sách đã ghi nhận">
         <h3>Nguồn và phiên bản chính sách</h3>
         <p className="cv-muted">
@@ -185,10 +202,20 @@ export function CandidateDetail({
             <div key={pin.kind}>
               <dt>{policyLabels[pin.kind]}</dt>
               <dd>
-                {pin.version}
+                Vai trò phụ trách: {policyOwnerRoleLabel(pin.owner_role)}
                 <br />
-                Chủ sở hữu: {pin.owner_user_id} ({pin.owner_role})<br />
-                Hết hạn: {pin.expires_at}
+                Hết hạn:{" "}
+                <time dateTime={pin.expires_at}>
+                  {formatTimestamp(pin.expires_at)}
+                </time>
+                <details className="record-technical-details">
+                  <summary>Thông tin phiên bản và chủ sở hữu</summary>
+                  <p>Phiên bản: {pin.version}</p>
+                  <p>Chưa có tên hiển thị của chủ sở hữu.</p>
+                  <p>Mã chủ sở hữu: {pin.owner_user_id}</p>
+                  <p>Mã vai trò: {pin.owner_role}</p>
+                  <p>Thời hạn gốc: {pin.expires_at}</p>
+                </details>
               </dd>
             </div>
           ))}
@@ -198,8 +225,8 @@ export function CandidateDetail({
         <section aria-label="Rà soát hồ sơ có liên hệ trùng">
           <h3>Liên hệ có thể trùng</h3>
           <p className="cv-muted">
-            Chỉ gợi ý hồ sơ được phép xem trong cơ quan hiện tại. Mỗi người vẫn
-            là một hồ sơ riêng; không tự gộp danh tính.
+            Chỉ hiển thị hồ sơ bạn được phép xem trong cơ quan hiện tại. Kiểm
+            tra từng hồ sơ; hệ thống không tự gộp ứng viên.
           </p>
           {duplicates.items.length ? (
             <ul className="candidate-history">
@@ -215,6 +242,7 @@ export function CandidateDetail({
                       .join(", ")}
                   </p>
                   <Button
+                    aria-label={`Xem hồ sơ để rà soát: ${item.display_name}`}
                     onClick={() => {
                       onSelect(item.id);
                     }}
@@ -239,11 +267,22 @@ export function CandidateDetail({
                   Phiên bản {item.revision}: {actionLabels[item.action]}
                 </strong>
                 <p>
-                  Người ghi nhận: {item.actor_id}
-                  <br />
-                  Thời điểm: {item.observed_at}
+                  Thời điểm:{" "}
+                  <time dateTime={item.observed_at}>
+                    {formatTimestamp(item.observed_at)}
+                  </time>
                 </p>
-                <p>{item.reason}</p>
+                <details className="record-technical-details">
+                  <summary>Thông tin người ghi nhận</summary>
+                  <p>Chưa có tên hiển thị của người ghi nhận.</p>
+                  <p>Mã người ghi nhận: {item.actor_id}</p>
+                  <p>Thời điểm gốc: {item.observed_at}</p>
+                  {item.action === "create" &&
+                    item.reason === "staff_entry" && (
+                      <p>Mã ghi nhận gốc: {item.reason}</p>
+                    )}
+                </details>
+                <p>{candidateHistoryReason(item.action, item.reason)}</p>
                 <p>
                   Ghi nhận nguồn:{" "}
                   {item.record.source_description ?? "Không hiển thị"}
@@ -256,7 +295,7 @@ export function CandidateDetail({
           </ol>
           {history.next_after_revision !== null && (
             <Button onClick={onHistoryMore} disabled={disabled}>
-              Lịch sử tiếp
+              Xem thêm lịch sử
             </Button>
           )}
         </section>

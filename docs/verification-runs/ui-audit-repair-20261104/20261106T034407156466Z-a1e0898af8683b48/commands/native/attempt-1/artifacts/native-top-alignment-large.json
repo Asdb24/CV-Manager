@@ -1,0 +1,50 @@
+[
+  {
+    "route": "overview",
+    "top": 115.1953125,
+    "parentTop": 115.1953125,
+    "height": 495.3828125
+  },
+  {
+    "route": "companies",
+    "top": 115.1953125,
+    "parentTop": 115.1953125,
+    "height": 534.078125
+  },
+  {
+    "route": "positions",
+    "top": 115.1953125,
+    "parentTop": 115.1953125,
+    "height": 686.625
+  },
+  {
+    "route": "candidates",
+    "top": 115.1953125,
+    "parentTop": 115.1953125,
+    "height": 599.7734375
+  },
+  {
+    "route": "review",
+    "top": 115.1953125,
+    "parentTop": 115.1953125,
+    "height": 691.6171875
+  },
+  {
+    "route": "compare",
+    "top": 115.1953125,
+    "parentTop": 115.1953125,
+    "height": 544.171875
+  },
+  {
+    "route": "reports",
+    "top": 115.1953125,
+    "parentTop": 115.1953125,
+    "height": 414.78125
+  },
+  {
+    "route": "settings",
+    "top": 115.1953125,
+    "parentTop": 115.1953125,
+    "height": 1063.2578125
+  }
+]

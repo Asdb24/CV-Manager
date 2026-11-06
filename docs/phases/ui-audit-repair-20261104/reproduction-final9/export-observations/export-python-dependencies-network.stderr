@@ -1,0 +1,69 @@
+Resolved 62 packages in 2ms
+   Building agency-cv-foundation @ file:///C:/Users/DHTT/Desktop/CV_MANAGER_UI_FIX_20261104/new-audit-20261106/candidate-export
+Downloading pydantic-core (2.1MiB)
+Downloading mypy (10.9MiB)
+Downloading ruff (9.6MiB)
+Downloading ast-serialize (1.1MiB)
+Downloading psycopg-binary (3.5MiB)
+Downloading sqlalchemy (2.3MiB)
+Downloading pygments (1.2MiB)
+ Downloaded ast-serialize
+ Downloaded pygments
+ Downloaded pydantic-core
+ Downloaded sqlalchemy
+ Downloaded psycopg-binary
+ Downloaded ruff
+ Downloaded mypy
+      Built agency-cv-foundation @ file:///C:/Users/DHTT/Desktop/CV_MANAGER_UI_FIX_20261104/new-audit-20261106/candidate-export
+Prepared 50 packages in 2.31s
+Installed 50 packages in 1.96s
+ + agency-cv-foundation==0.1.0 (from file:///C:/Users/DHTT/Desktop/CV_MANAGER_UI_FIX_20261104/new-audit-20261106/candidate-export)
+ + alembic==1.20.0
+ + annotated-doc==0.0.5
+ + annotated-types==0.8.0
+ + anyio==4.15.1
+ + argon2-cffi==25.1.0
+ + argon2-cffi-bindings==26.1.0
+ + ast-serialize==0.12.1
+ + attrs==26.1.0
+ + certifi==2026.7.22
+ + cffi==2.1.1
+ + click==8.5.0
+ + colorama==0.4.6
+ + fastapi==0.143.0
+ + h11==0.16.0
+ + httpcore==1.0.9
+ + httpcore2==2.13.1
+ + httpx==0.28.1
+ + httpx2==2.13.1
+ + idna==3.20
+ + iniconfig==2.3.1
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + librt==0.16.0
+ + mako==1.4.3
+ + markupsafe==3.0.4
+ + mypy==2.4.0
+ + mypy-extensions==1.1.0
+ + opentelemetry-api==1.45.1
+ + packaging==26.3
+ + pathspec==1.1.1
+ + pluggy==1.6.0
+ + psycopg==3.3.6
+ + psycopg-binary==3.3.6
+ + pycparser==3.11
+ + pydantic==2.14.1
+ + pydantic-core==2.50.1
+ + pygments==2.21.0
+ + pytest==9.1.1
+ + referencing==0.37.0
+ + rpds-py==2026.9.1
+ + ruff==0.17.0
+ + sqlalchemy==2.1.4
+ + starlette==1.7.0
+ + truststore==0.10.4
+ + types-jsonschema==4.26.0.20261006
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.4
+ + tzdata==2026.5
+ + uvicorn==0.54.0

@@ -22,6 +22,9 @@ export class MemorySessionState {
   #value: LoginResult | undefined;
   #abort = new AbortController();
   #listeners = new Set<() => void>();
+  #forbiddenCheck:
+    | { ticket: SessionTicket; value: LoginResult; completion: Promise<void> }
+    | undefined;
 
   constructor(context: RealmTransport) {
     const parsed = new URL(context.origin);
@@ -119,6 +122,85 @@ export class MemorySessionState {
     await closing.POST("/auth/v1/logout");
   }
 
+  async #verifyForbidden(
+    ticket: SessionTicket,
+    value: LoginResult | undefined,
+  ): Promise<void> {
+    const current = () => this.isCurrent(ticket) && this.#value === value;
+    if (!current()) return;
+    if (!value) {
+      this.clear();
+      return;
+    }
+    const pending = this.#forbiddenCheck;
+    if (pending?.value === value && this.isCurrent(pending.ticket)) {
+      await pending.completion;
+      return;
+    }
+    const check = {
+      ticket,
+      value,
+      completion: (async () => {
+        let verified = false;
+        try {
+          // A record refusal is not proof of session revocation. Verify through
+          // an independent bounded request, never through this client's 403 hook.
+          const response = await fetch(
+            `${this.context.origin}/auth/v1/session`,
+            {
+              method: "GET",
+              headers: { Authorization: `Bearer ${value.token}` },
+              credentials: "omit",
+              redirect: "error",
+              cache: "no-store",
+              signal: AbortSignal.any([
+                this.#abort.signal,
+                AbortSignal.timeout(this.context.timeoutMs),
+              ]),
+            },
+          );
+          if (!current()) return;
+          if (response.ok) {
+            const identity: unknown = await response.json();
+            if (typeof identity === "object" && identity !== null) {
+              const fields = [
+                "instance_id",
+                "tenant_id",
+                "user_id",
+                "session_id",
+                "login_name",
+                "role",
+                "expires_at",
+              ] as const;
+              const record = identity as Record<string, unknown>;
+              const expires = Date.parse(value.identity.expires_at);
+              verified =
+                fields.every(
+                  (field) =>
+                    typeof record[field] === "string" &&
+                    record[field].length > 0 &&
+                    record[field] === value.identity[field],
+                ) &&
+                (record.role === "admin" || record.role === "recruiter") &&
+                record.instance_id === this.context.instanceId &&
+                Number.isFinite(expires) &&
+                expires > Date.now();
+            }
+          }
+        } catch {
+          // Unavailable, malformed and redirected verification all fail closed.
+        }
+        if (current() && !verified) this.clear();
+      })(),
+    };
+    this.#forbiddenCheck = check;
+    try {
+      await check.completion;
+    } finally {
+      if (this.#forbiddenCheck === check) this.#forbiddenCheck = undefined;
+    }
+  }
+
   client() {
     return createClient<paths>({
       baseUrl: this.context.origin,
@@ -127,9 +209,9 @@ export class MemorySessionState {
           throw new Error("REALM_MISMATCH");
         this.identity();
         const ticket = this.ticket();
+        const value = this.#value;
         const headers = new Headers(request.headers);
-        if (this.#value)
-          headers.set("Authorization", `Bearer ${this.#value.token}`);
+        if (value) headers.set("Authorization", `Bearer ${value.token}`);
         const response = await fetch(request, {
           headers,
           credentials: "omit",
@@ -142,7 +224,18 @@ export class MemorySessionState {
           ]),
         });
         if (!this.isCurrent(ticket)) throw new Error("STALE_SESSION_REPLY");
-        if (response.status === 401 || response.status === 403) this.clear();
+        if (response.status === 401) this.clear();
+        else if (response.status === 403) {
+          // Complete the denial under its original transport deadline before
+          // verification can abort that generation or outlive that deadline.
+          const denied = new Response(await response.arrayBuffer(), {
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+          });
+          await this.#verifyForbidden(ticket, value);
+          return denied;
+        }
         return response;
       },
     });

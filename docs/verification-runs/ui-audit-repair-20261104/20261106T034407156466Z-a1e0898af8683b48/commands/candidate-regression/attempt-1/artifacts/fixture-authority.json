@@ -1,0 +1,74 @@
+{
+  "admin": {
+    "assignable_roles": [
+      {
+        "label": "Quản trị",
+        "value": "admin"
+      },
+      {
+        "label": "Nhân viên tuyển dụng",
+        "value": "recruiter"
+      }
+    ],
+    "constraints": {
+      "login_max_characters": 64,
+      "login_min_characters": 1,
+      "login_pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "page_size": 25,
+      "password_max_characters": 128,
+      "password_min_characters": 15,
+      "staff_limit": 100
+    },
+    "identity": {
+      "expires_at": "2026-11-06T04:45:43.490590Z",
+      "instance_id": "1c700e0a-6415-4809-97a7-e32ae16d0bc3",
+      "login_name": "synthetic-admin",
+      "role": "admin",
+      "session_id": "174c98a2-3730-4e94-a719-5b6f2ab64713",
+      "tenant_id": "923ffb04-07af-4348-8635-0b7d7e3ba519",
+      "user_id": "d61f4228-7741-43ef-967d-6ef805814558"
+    },
+    "permissions": [
+      "staff.manage",
+      "company.read",
+      "company.write",
+      "position.read",
+      "position.write",
+      "candidate.read",
+      "candidate.write"
+    ]
+  },
+  "database_owner": "main",
+  "original_database_used": false,
+  "recruiter": {
+    "assignable_roles": [],
+    "constraints": {
+      "login_max_characters": 64,
+      "login_min_characters": 1,
+      "login_pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "page_size": 25,
+      "password_max_characters": 128,
+      "password_min_characters": 15,
+      "staff_limit": 100
+    },
+    "identity": {
+      "expires_at": "2026-11-06T04:45:43.807047Z",
+      "instance_id": "1c700e0a-6415-4809-97a7-e32ae16d0bc3",
+      "login_name": "synthetic-business-69537ed0a682460c927033a08bedda46",
+      "role": "recruiter",
+      "session_id": "6cbe4b5e-477c-40cb-99cb-4f2b07002936",
+      "tenant_id": "923ffb04-07af-4348-8635-0b7d7e3ba519",
+      "user_id": "3e37f45a-b63f-423a-a092-aa3f23b40424"
+    },
+    "permissions": [
+      "company.read",
+      "company.write",
+      "position.read",
+      "position.write",
+      "candidate.read",
+      "candidate.write"
+    ]
+  },
+  "schema_revision": "0040_staff_role_business",
+  "synthetic_only": true
+}

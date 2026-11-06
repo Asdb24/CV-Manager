@@ -405,6 +405,14 @@
 }
 
 /* Native modal behavior and focus trapping stay with the existing controllers. */
+.live-workspace :is(dialog.cv-dialog, dialog.staff-account-dialog) {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+}
+.live-workspace .signin-story::after {
+  content: none;
+}
 .live-workspace .cv-dialog {
   border: 0;
   padding: 28px;
@@ -540,5 +548,79 @@
     :is(.company-workspace, .candidate-workspace)
     :is(.fui-Input, .fui-Textarea):focus-within {
     outline-color: Highlight;
+  }
+}
+
+/* Keep unavailable overview features readable without a decorative hero. */
+.live-workspace .overview-readiness {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  padding: 24px;
+  gap: 24px;
+  background: var(--card);
+  box-shadow: none !important;
+}
+.live-workspace .overview-readiness .priority-lead {
+  padding: 0;
+  background: none;
+}
+.live-workspace .overview-readiness .priority-lead::before,
+.live-workspace .overview-readiness .priority-lead::after {
+  content: none;
+}
+.live-workspace .overview-readiness h2 {
+  font-size: 24px;
+  line-height: 1.35;
+}
+.live-workspace .overview-readiness .priority-context {
+  padding: 0;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 24px;
+  justify-content: start;
+}
+.live-workspace .overview-readiness .priority-context::before,
+.live-workspace .overview-readiness .priority-context::after {
+  content: none;
+}
+.live-workspace .overview-readiness .priority-context h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.live-workspace .overview-readiness p {
+  max-width: 60ch;
+}
+.live-workspace .overview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.live-workspace .capability-summary {
+  max-width: 80ch;
+}
+.live-workspace .capability-summary > p {
+  max-width: 65ch;
+}
+.live-workspace .evaluation-score .unavailable-score {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.live-workspace #workspace-main:focus-visible,
+.public-website #public-content:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: -3px;
+}
+@media (max-width: 767px) {
+  .live-workspace .overview-readiness {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+    gap: 20px;
+  }
+  .live-workspace .overview-readiness .priority-context {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--border);
+    padding-inline-start: 0;
+    padding-block-start: 20px;
   }
 }

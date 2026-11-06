@@ -64,9 +64,6 @@ for (const width of [1280, 1024]) {
       .click();
     await page.getByRole("link", { name: companyName, exact: true }).click();
     const adapter = page.locator(".live-position-details");
-    await adapter
-      .getByText("Quản lý vị trí, JD và bộ tiêu chí", { exact: true })
-      .click();
     const editor = adapter.getByRole("region", {
       name: "Vị trí và tiêu chí đánh giá",
       exact: true,
@@ -83,6 +80,11 @@ for (const width of [1280, 1024]) {
     await expect(adapter.locator(".staff-position-detail")).toContainText(
       title,
     );
+    await adapter
+      .getByText("Quản lý vị trí, mô tả công việc và bộ tiêu chí", {
+        exact: true,
+      })
+      .click();
     const content =
       "SYNTHETIC yêu cầu công việc được ghi nhận, không phải năng lực ứng viên đã xác minh.";
     await editor.getByLabel("Nội dung JD", { exact: true }).fill(content);
