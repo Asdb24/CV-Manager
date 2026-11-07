@@ -1,0 +1,12 @@
+{
+  "reviewer_id": "01a1acf5-e38f-79c2-8564-c6d866db5df5",
+  "outcome": "APPROVED_CLOSED",
+  "full_tree": "15e434ab8f2e7d26f4fe8847332c8f2aadc4388c",
+  "parent": "8abaa137997341f5cdb5dccf6d29ec424406434a",
+  "selected_files_verified": 1167,
+  "code_paths": 61,
+  "evidence_reference_paths": 1106,
+  "scope": "Actual SAME-reviewer final-tree approval; no remote delivery claimed yet",
+  "required_remote_readback": true,
+  "at": "2026-11-06T11:09:40.218452+00:00"
+}

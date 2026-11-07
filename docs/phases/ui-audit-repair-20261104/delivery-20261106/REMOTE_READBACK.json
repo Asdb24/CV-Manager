@@ -1,0 +1,53 @@
+{
+  "at": "2026-11-06T11:11:28.563548+00:00",
+  "repository": "Asdb24/CV-Manager",
+  "private": true,
+  "branch": "codex/ui-audit-repair",
+  "commit": "e53d308dc0360191a060c56f464a4632ef3c2924",
+  "tree": "15e434ab8f2e7d26f4fe8847332c8f2aadc4388c",
+  "parent": "8abaa137997341f5cdb5dccf6d29ec424406434a",
+  "remote_recursive_tree_not_truncated": true,
+  "all_selected_blob_identities_match": 1167,
+  "mismatches": [],
+  "actual_remote_blob_readbacks": [
+    {
+      "path": "packages/ui/src/reference/workspace.css",
+      "bytes": 18304,
+      "sha256": "4e3e457064996fffab70332b2b2a3afc805519c2fa925f3b70884ffe4fae9864"
+    },
+    {
+      "path": "apps/desktop/src/companies/login.tsx",
+      "bytes": 7906,
+      "sha256": "8f4dfeaa90deee94e8ee09b70bcc726ae763df577050acfb0a6d4b5e2879087e"
+    },
+    {
+      "path": "apps/web/app/PublicViews.tsx",
+      "bytes": 8518,
+      "sha256": "bde182222c4e3916c60e2735daaf1c1e107d94ff34381c3dd6e29f78ff0f1ba8"
+    },
+    {
+      "path": "infra/verification/write-exceptions.json",
+      "bytes": 576818,
+      "sha256": "96a7ca991ca4d921323a6fc7c9125499a3850d624531691793dcf7b00be2015e"
+    },
+    {
+      "path": "docs/verification-runs/ui-audit-repair-metadata-finalization-20261106/20261106T105528969321Z-bf5e4f81f4a3ac3f/manifest.json",
+      "bytes": 7082,
+      "sha256": "47cc8c971210219ff346041d5cb6da449b9212e8066be5ed5f9a31c86c7367f3"
+    },
+    {
+      "path": "docs/verification-runs/ui-audit-repair-metadata-finalization-20261106/20261106T105528969321Z-bf5e4f81f4a3ac3f/seal.json",
+      "bytes": 529,
+      "sha256": "9d0367ae93db8b19aa5a694333d8b3be1ae19a0b935faf9f50bdb4cdbb107931"
+    },
+    {
+      "path": "docs/verification-runs/ui-audit-repair-metadata-finalization-20261106/20261106T105528969321Z-bf5e4f81f4a3ac3f/attachments/review.json",
+      "bytes": 2394,
+      "sha256": "1b6071d6882921734ee87b296798ca09ee49c4d0ebb72bf6a01b5596125f4bb0"
+    }
+  ],
+  "root_head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+  "root_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "scope": "Actual private remote code/evidence delivery, no merge/Actions/release/deployment",
+  "delivery_decision": "PASS"
+}
