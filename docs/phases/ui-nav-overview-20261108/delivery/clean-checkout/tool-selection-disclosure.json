@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-08T13:22:10.155952+00:00",
+  "failed_install": "short-path-commands/npm-ci",
+  "failure": "First private runner resolved system npm11.19.1; engine-strict correctly required12.0.2 and stopped before tests.",
+  "continuation": "Select existing npm12.0.2 CLI explicitly; no engine bypass, global upgrade or application change.",
+  "selected_npm": "C:\\Users\\DHTT\\AppData\\Roaming\\npm\\node_modules\\npm\\bin\\npm-cli.js",
+  "version": "12.0.2"
+}

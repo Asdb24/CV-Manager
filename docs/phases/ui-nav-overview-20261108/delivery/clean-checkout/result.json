@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-08T13:23:42.484485+00:00",
+  "commit": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "branch": "codex/navigation-overview-20261108",
+  "checkout": "C:\\Users\\DHTT\\cv-ui-verify-20261108",
+  "successful_commands": [
+    "clone-short",
+    "checkout-exact",
+    "npm-ci12",
+    "typecheck-ui",
+    "typecheck-desktop",
+    "typecheck-web",
+    "navigation-tests"
+  ],
+  "exact_delivery_files_read_back": 405,
+  "scope": "Fresh locked npm install and UI/desktop/web TypeScript checks plus actual pure navigation unit tests. Earlier HTTP/PostgreSQL/native observations are separate. No full clean-host/backend acceptance or GitHub-hosted test execution.",
+  "earlier_pretest_failures_preserved": true
+}

@@ -1,0 +1,6 @@
+{
+  "at": "2026-11-08T13:20:18.365920+00:00",
+  "failure": "Private command-log directory checkout collided with the successfully cloned checkout directory before the checkout command ran.",
+  "effect": "No npm install, typecheck or test had run. Original clone receipt remains unchanged; continuation uses a separate commands directory.",
+  "product_source_change": false
+}

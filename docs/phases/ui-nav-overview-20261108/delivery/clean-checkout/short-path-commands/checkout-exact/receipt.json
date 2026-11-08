@@ -1,0 +1,18 @@
+{
+  "name": "checkout-exact",
+  "argv": [
+    "git",
+    "-c",
+    "core.longpaths=true",
+    "checkout",
+    "--detach",
+    "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9"
+  ],
+  "cwd": "C:\\Users\\DHTT\\cv-ui-verify-20261108",
+  "commit": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "started_at": "2026-11-08T13:21:06.232194+00:00",
+  "finished_at": "2026-11-08T13:21:09.072642+00:00",
+  "exit_code": 0,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "15cba771d20135b94c4fbe9b5dccacdd32fba0b32628976f459c37fa7266ece5"
+}

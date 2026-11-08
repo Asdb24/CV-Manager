@@ -1,0 +1,12 @@
+{
+  "commit": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "branch": "codex/navigation-overview-20261108",
+  "started_at": "2026-11-08T13:19:47.206485+00:00",
+  "scope": "Frontend checks in separate checkout of exact pushed commit; no Actions or backend/clean-Windows qualification",
+  "root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "checkout": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_NAV_OVERVIEW_20261107\\clean-pushed-commit-20261108\\checkout",
+  "environment": {
+    "os": "Windows-11-10.0.26100-SP0",
+    "node": "v26.8.2"
+  }
+}

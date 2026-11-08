@@ -1,0 +1,18 @@
+{
+  "name": "npm-ci",
+  "argv": [
+    "C:\\Program Files\\nodejs\\node.EXE",
+    "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+    "ci",
+    "--offline",
+    "--no-audit",
+    "--no-fund"
+  ],
+  "cwd": "C:\\Users\\DHTT\\cv-ui-verify-20261108",
+  "commit": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "started_at": "2026-11-08T13:21:09.159841+00:00",
+  "finished_at": "2026-11-08T13:21:10.168649+00:00",
+  "exit_code": 1,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "59fe8313491b7a5a9ba40132bf95caec3f28d8ef85a336140075707cf19e2ced"
+}

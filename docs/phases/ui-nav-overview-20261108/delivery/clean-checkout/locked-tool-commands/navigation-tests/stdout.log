@@ -1,0 +1,12 @@
+✔ all declared routes and the connection alias remain usable (1.2752ms)
+✔ inherited and unknown route names never enter the render state (0.148ms)
+✔ deep-link IDs stay scoped and malformed escaping stays on the list (0.1951ms)
+✔ skip link focuses the current main without changing the route (10.2406ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 315.9587

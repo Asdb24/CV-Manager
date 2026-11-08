@@ -1,0 +1,20 @@
+{
+  "name": "clone-short",
+  "argv": [
+    "git",
+    "clone",
+    "--no-checkout",
+    "--single-branch",
+    "--branch",
+    "codex/navigation-overview-20261108",
+    "https://github.com/Asdb24/CV-Manager.git",
+    "C:\\Users\\DHTT\\cv-ui-verify-20261108"
+  ],
+  "cwd": "C:\\Users\\DHTT",
+  "commit": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "started_at": "2026-11-08T13:20:58.259664+00:00",
+  "finished_at": "2026-11-08T13:21:06.231405+00:00",
+  "exit_code": 0,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "b527944235e0e0cf46ad77b2ae0b277e50ede89604b19c2bddca1ddb7dd65789"
+}

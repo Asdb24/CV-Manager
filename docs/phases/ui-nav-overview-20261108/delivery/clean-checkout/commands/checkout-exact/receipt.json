@@ -1,0 +1,16 @@
+{
+  "name": "checkout-exact",
+  "argv": [
+    "git",
+    "checkout",
+    "--detach",
+    "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9"
+  ],
+  "cwd": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_NAV_OVERVIEW_20261107\\clean-pushed-commit-20261108\\checkout",
+  "commit": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "started_at": "2026-11-08T13:20:18.366680+00:00",
+  "finished_at": "2026-11-08T13:20:18.887604+00:00",
+  "exit_code": 128,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "a2735e6a113db58c317316c563089a0b94a7b26c02fed27948f7acaa53f8865e"
+}

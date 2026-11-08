@@ -1,0 +1,17 @@
+{
+  "name": "typecheck-ui",
+  "argv": [
+    "C:\\Program Files\\nodejs\\node.EXE",
+    "node_modules/typescript/bin/tsc",
+    "--noEmit",
+    "-p",
+    "packages/ui/tsconfig.json"
+  ],
+  "cwd": "C:\\Users\\DHTT\\cv-ui-verify-20261108",
+  "commit": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "started_at": "2026-11-08T13:23:27.035064+00:00",
+  "finished_at": "2026-11-08T13:23:31.643917+00:00",
+  "exit_code": 0,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

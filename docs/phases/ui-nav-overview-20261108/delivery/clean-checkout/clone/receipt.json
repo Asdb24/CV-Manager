@@ -1,0 +1,20 @@
+{
+  "name": "clone",
+  "argv": [
+    "git",
+    "clone",
+    "--no-checkout",
+    "--single-branch",
+    "--branch",
+    "codex/navigation-overview-20261108",
+    "https://github.com/Asdb24/CV-Manager.git",
+    "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_NAV_OVERVIEW_20261107\\clean-pushed-commit-20261108\\checkout"
+  ],
+  "cwd": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_NAV_OVERVIEW_20261107",
+  "commit": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "started_at": "2026-11-08T13:19:47.313670+00:00",
+  "finished_at": "2026-11-08T13:19:54.063171+00:00",
+  "exit_code": 0,
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stderr_sha256": "e06238dd76df304d284dec9204699b481bb5c28c88d366f4a38362331b024f43"
+}

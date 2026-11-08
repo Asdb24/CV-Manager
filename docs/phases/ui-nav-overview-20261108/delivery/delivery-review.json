@@ -1,0 +1,80 @@
+{
+  "actual_response_text": "CLOSED / PASS — approve exact delivery tree 4017bbb91a45542ed654da17a98178e77c86d891 against parent b9be0e1f107661b911181213b8952618d339841f. The approved nineteen code files are byte-identical to code tree d36afe7c8fd1cea061c6e57369b8abee2556c301; the only additional delta is 386 allowlisted evidence/report/completion files. Independently recomputed the complete delivery tree from the private index, matched all 405 selected blobs and worktree SHA-256 pins, verified 58 finalization manifest entries and actual generic/owner pre/post receipt exits and stream hashes. The report honestly distinguishes two unsealed execution/admission records from the sealed zero-new-product-test finalization and keeps observation counts separate. Independent comparison of retained observed and restored root index bytes confirms only forty-byte stat fields and the trailing checksum differ across 1634 entries; extensions and other bytes match. The original backup and restored index match the known original SHA-256; cause remains unproven as disclosed. No forbidden runtime/database/model/credential payload path or scoped secret-pattern/known-private-value hit was found. No product suites were rerun. Actual commit/push and clean-checkout readback remain pending and are not claimed by this review.",
+  "added_evidence_report_completion_files": 386,
+  "at": "2026-11-08T13:18:11.476651+00:00",
+  "candidate_plan_sha256": "eff3911b79d95fa2b52933f9fb2bdbe48fb05081f136d92b271dcec295767ef0",
+  "code_tree": "d36afe7c8fd1cea061c6e57369b8abee2556c301",
+  "confirmed_critical_or_high_open": [],
+  "delivery_index_sha256": "799269a1a04e646f9ffdf3c5c54a7f424510f71e8f51843b86ffee23c7113d11",
+  "delivery_tree": "4017bbb91a45542ed654da17a98178e77c86d891",
+  "findings": [],
+  "findings_and_responses": [
+    {
+      "finding": "No actionable delivery-payload defect found",
+      "response": "Exact candidate tree, selected blobs, finalization manifest/receipts, report and restoration disclosure checked independently.",
+      "reviewer_disposition": "CLOSED"
+    }
+  ],
+  "index_disclosure_sha256": "3d83aafd9929819ba90dcf5daa10674a0d7fa32a9bc97a810996cf0a341eca0b",
+  "limits": [
+    "Narrow payload review; prior code approval retained without new product execution",
+    "No Git command, product/run/baseline mutation, new agent or live service access by reviewer",
+    "Secret scan is bounded to selected textual payloads and known private fixture/config values; not a universal security certification",
+    "No actual commit/push, remote or clean-checkout qualification yet",
+    "No Actions, merge, release, deployment, future phase or AI acceptance"
+  ],
+  "outcome": "CLOSED",
+  "parent": "b9be0e1f107661b911181213b8952618d339841f",
+  "read_only": true,
+  "report_sha256": "ff9d0ba54fa061b385c423c96263cf40459a8cb995c9612fe506b5fabf4922a2",
+  "reviewer": "Fermat",
+  "reviewer_ids": [
+    "01a1acf5-e38f-79c2-8564-c6d866db5df5"
+  ],
+  "selected_files": 405,
+  "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9",
+  "unchanged_approved_code_files": 19,
+  "verification": {
+    "actual_verifier_exit_codes": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "actual_verifier_phases_checked": [
+      "main-checks",
+      "preseal",
+      "independent-preseal",
+      "postseal",
+      "independent-postseal"
+    ],
+    "candidate_delta_exactly_evidence_allowlist": true,
+    "complete_tree_independently_recomputed": "4017bbb91a45542ed654da17a98178e77c86d891",
+    "finalization_manifest_files": 58,
+    "finalization_manifest_mismatches": [],
+    "finalization_manifest_sha256": "fb8f0df0233d6a2ede4e60743076274f402b6e5b9becf331570600a76f1a4a2f",
+    "forbidden_payload_paths": [],
+    "index_entries": 1634,
+    "index_extensions_identical": true,
+    "index_update_cause": "unproven; no attribution",
+    "known_private_value_hits": [],
+    "known_private_values_checked": 2,
+    "masked_only_first40_stat_bytes_and_trailing_checksum_equal": true,
+    "new_finalization_product_test_executions": 0,
+    "new_reviewer_product_test_executions": 0,
+    "observed_index_sha256": "3b422cfe5e1b41dfd4e4aa30de171425ebaa9f470fe54bd7653cd1c0965c5745",
+    "original_backup_equals_restored": true,
+    "report_relative_link_missing": [],
+    "root_head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+    "root_index_original_and_restored_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "sealed_finalization_run": "docs/verification-runs/ui-nav-copy-finalization-20261108/20261108T130731434261Z-eac1fcc05fa25667",
+    "secret_pattern_hits": [],
+    "selected_blob_mismatches": [],
+    "selected_sha256_mismatches": [],
+    "textual_files_pattern_scanned": 375,
+    "unsealed_copy_admission_run": "docs/verification-runs/ui-nav-copy-current-20261108/20261107T202612207639Z-c8c8138e11bde59b",
+    "unsealed_core_execution_run": "docs/verification-runs/ui-nav-copy-repair-20261108/20261107T201312121141Z-e2f92a581e89101a",
+    "verifier_stream_hash_mismatches": []
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-08T13:18:46.414098+00:00",
+  "commit": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "tree": "4017bbb91a45542ed654da17a98178e77c86d891",
+  "branch": "codex/navigation-overview-20261108",
+  "parent": "b9be0e1f107661b911181213b8952618d339841f",
+  "review": "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_NAV_OVERVIEW_20261107\\reviewer\\delivery-20261108\\fermat-20261108T131811476651Z\\review.json",
+  "root_head_transition": false,
+  "actions_dispatched": false,
+  "push_exit_code": 0,
+  "remote_readback": "d74011c9e3c9d225c9faa6e7fb7e18c86d0259e9",
+  "verified_at": "2026-11-08T13:18:51.622182+00:00"
+}
