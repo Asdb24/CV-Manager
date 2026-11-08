@@ -1,0 +1,201 @@
+{
+  "actual_response_text": "CLOSED / PASS — no actionable findings in the nine-file copy delta. Source 9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9. Approve the bounded 19-file code candidate d36afe7c8fd1cea061c6e57369b8abee2556c301 against parent b9be0e1f107661b911181213b8952618d339841f, including the unchanged previously reviewed ten files. Exact API login_name slave is preserved; the visible action is Chỉnh sửa, its accessible name identifies the account, and the generic dialog title separates the exact name/read-only input. Requested generic desktop/web phrases are removed from actual and preview views while sample disclosures remain. Three supplied current screenshots were visually inspected. All 812 recorded source file hashes match current bytes; 211 original core-bound file hashes/sizes/mtimes match, 13 source-bound core command ends completed with exit 0, and seven fresh copy observations are recorded separately. No new product tests were executed by this reviewer. Current acceptance record remains unsealed after creator loss; any later admission/sealing and exact delivery evidence need their own truthful readback. No full-product, future-phase, AI, release or WCAG certification is asserted.",
+  "approval_scope": "Nine-file copy delta and combined nineteen-file code candidate; evidence sealing and delivery remain separate",
+  "at": "2026-11-08T13:04:51.174907+00:00",
+  "binding": {
+    "candidate_nineteen_blob_mismatches": [],
+    "candidate_tree_independently_recomputed_from_private_index": true,
+    "current_acceptance_run": "docs/verification-runs/ui-nav-copy-current-20261108/20261107T202612207639Z-c8c8138e11bde59b",
+    "current_core_command_ends": [
+      {
+        "command": "browser",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "types-ui",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "types-desktop",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "types-web",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "lint",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "python-lint",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "format",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "component-privacy",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "build-desktop",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "build-native",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "native-large",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "native-small",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      },
+      {
+        "command": "build-web",
+        "exit_code": 0,
+        "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+      }
+    ],
+    "fresh_copy_observations": {
+      "checks": [
+        "desktop-login-copy",
+        "desktop-authenticated-header-copy",
+        {
+          "id": "exact-api-usernames-and-separate-action",
+          "selected": "slave",
+          "usernames": [
+            "slave",
+            "synthetic-admin",
+            "synthetic-business-ce6cab87d3114f588ff674e7fb016ed7"
+          ]
+        },
+        "desktop-preview-header",
+        "desktop-preview-login",
+        {
+          "id": "web-copy",
+          "path": "/"
+        },
+        {
+          "id": "web-copy",
+          "path": "/design-preview"
+        }
+      ],
+      "scope": "Actual API username readback; UI copy inspection, not a new account/AI/product qualification"
+    },
+    "new_core_executions_in_acceptance_record": 0,
+    "new_reviewer_product_test_executions": 0,
+    "old_to_current_delta_paths": [
+      "apps/desktop/src/accounts/workspace.tsx",
+      "apps/desktop/src/companies/login.tsx",
+      "apps/web/app/page.tsx",
+      "packages/ui/src/reference/Login.tsx",
+      "packages/ui/src/reference/StaffFrame.tsx",
+      "packages/ui/src/reference/Website.tsx",
+      "packages/ui/src/reference/Workspace.tsx",
+      "tests/ui-accessibility-repair.mjs",
+      "tests/ui/staff-accounts.spec.ts"
+    ],
+    "original_core_file_count": 211,
+    "original_core_file_mismatches": [],
+    "prior_ten_file_changes": [],
+    "raw_root_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "source_files_checked": 812,
+    "source_mismatches": []
+  },
+  "candidate_files": [
+    "apps/desktop/src/main.tsx",
+    "apps/desktop/src/overview.tsx",
+    "apps/desktop/src/overview.css",
+    "apps/desktop/src/reference-live.css",
+    "apps/desktop/src/candidates/detail.tsx",
+    "apps/desktop/src/candidates/duplicate-review.tsx",
+    "packages/ui/src/reference/BrandAssets.tsx",
+    "packages/ui/src/reference/details.css",
+    "tests/ui-navigation-overview.mjs",
+    "scripts/verify_navigation_overview.py",
+    "apps/desktop/src/accounts/workspace.tsx",
+    "tests/ui/staff-accounts.spec.ts",
+    "tests/ui-accessibility-repair.mjs",
+    "packages/ui/src/reference/StaffFrame.tsx",
+    "packages/ui/src/reference/Workspace.tsx",
+    "packages/ui/src/reference/Login.tsx",
+    "packages/ui/src/reference/Website.tsx",
+    "apps/desktop/src/companies/login.tsx",
+    "apps/web/app/page.tsx"
+  ],
+  "candidate_tree": "d36afe7c8fd1cea061c6e57369b8abee2556c301",
+  "confirmed_critical_or_high_open": [],
+  "copy_files": [
+    "apps/desktop/src/accounts/workspace.tsx",
+    "tests/ui/staff-accounts.spec.ts",
+    "tests/ui-accessibility-repair.mjs",
+    "packages/ui/src/reference/StaffFrame.tsx",
+    "packages/ui/src/reference/Workspace.tsx",
+    "packages/ui/src/reference/Login.tsx",
+    "packages/ui/src/reference/Website.tsx",
+    "apps/desktop/src/companies/login.tsx",
+    "apps/web/app/page.tsx"
+  ],
+  "findings": [],
+  "findings_and_responses": [
+    {
+      "finding": "No confirmed actionable defect in the bounded copy delta",
+      "response": "Inspected complete nine-file diff, related account input and title code, three actual screenshots, raw seven-check results, thirteen source-bound command receipts and unchanged core file inventory. All requested copy behavior is supported.",
+      "reviewer_disposition": "CLOSED"
+    }
+  ],
+  "input_pins": {
+    ".local\\nav-overview-20261107\\report-copy-current.md": "a18fa8299493aff8348cba0bbc3297436eb18d7c4a2582ea33adc452fd27db1c",
+    "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_NAV_OVERVIEW_20261107\\candidate-combined.diff": "414247310448a4cfebd53decb3185b143f09a11ceb5c4abe13a733f50e90cc11",
+    "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_NAV_OVERVIEW_20261107\\candidate-copy.diff": "be507aa1b1842b0fc4afcde789fae6cb78ee73d39676cce2e3664926eb2e091a",
+    "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_NAV_OVERVIEW_20261107\\candidate-copy.json": "414357b8804fb05f7cf079f021b789ca124979b32bc107b1b28f0c9a2b0e5e61",
+    "C:\\Users\\DHTT\\Desktop\\CV_MANAGER_NAV_OVERVIEW_20261107\\main-copy-current-self-review.json": "ee7fa5eab15a3ddc9ee931b81677bbb014d107c8624a8755d9ef1b362a387799"
+  },
+  "limits": [
+    "No product/source/run/baseline edits; only this external reviewer output was written",
+    "No Git command, agent, live API login, database setup or product-test execution by reviewer",
+    "Original failed private harness records remain historical failures; current binding does not relabel thirteen old observations as fresh executions",
+    "Current acceptance record unsealed after coordinator loss; later admission/seal and remote delivery not approved by this source review",
+    "No full-project, successor-phase, AI, release or full WCAG acceptance"
+  ],
+  "outcome": "CLOSED",
+  "parent": "b9be0e1f107661b911181213b8952618d339841f",
+  "previous_reviewed_tree": "a82a3d5b06ad0bb448b004ac41f1793da607d3a3",
+  "read_only": true,
+  "reviewer": "Fermat",
+  "reviewer_ids": [
+    "01a1acf5-e38f-79c2-8564-c6d866db5df5"
+  ],
+  "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9",
+  "visually_inspected": [
+    {
+      "path": "docs/verification-runs/ui-nav-copy-current-20261108/20261107T202612207639Z-c8c8138e11bde59b/commands/copy-runtime/attempt-1/artifacts/accounts-copy.png",
+      "sha256": "67e10fa14d9224eda8bed72d6d6e9557977a1a6dced0b73f1166dfa1efb6ca8d"
+    },
+    {
+      "path": "docs/verification-runs/ui-nav-copy-current-20261108/20261107T202612207639Z-c8c8138e11bde59b/commands/copy-runtime/attempt-1/artifacts/web-copy.png",
+      "sha256": "af238a557b44281bfcd6cb19b629368b264a0a8d072d625095176c42bd95c5e9"
+    },
+    {
+      "path": "docs/verification-runs/ui-nav-copy-current-20261108/20261107T202612207639Z-c8c8138e11bde59b/commands/copy-runtime/attempt-1/artifacts/web-preview-copy.png",
+      "sha256": "28ffe40c5484b13cd207570dcac1c53369112b17669534857406114304ca0844"
+    }
+  ]
+}

@@ -505,6 +505,7 @@ export function StaffAccounts({
                 <td>
                   <Button
                     variant="ghost"
+                    aria-label={`Chỉnh sửa tài khoản ${row.login_name}`}
                     disabled={locked}
                     onClick={() => {
                       setEditor({
@@ -523,7 +524,7 @@ export function StaffAccounts({
                       setConfirmedDisable(false);
                     }}
                   >
-                    Sửa {row.login_name}
+                    Chỉnh sửa
                   </Button>
                 </td>
               </tr>
@@ -561,11 +562,16 @@ export function StaffAccounts({
           title={
             editor.kind === "create"
               ? "Thêm tài khoản nhân viên"
-              : `Sửa tài khoản ${editor.base.login_name}`
+              : "Chỉnh sửa tài khoản"
           }
           pending={command?.active === true}
           onClose={closeEditor}
         >
+          {editor.kind === "edit" && (
+            <p>
+              Tài khoản: <strong>{editor.base.login_name}</strong>
+            </p>
+          )}
           <form
             className="staff-account-form"
             onSubmit={(event) => {

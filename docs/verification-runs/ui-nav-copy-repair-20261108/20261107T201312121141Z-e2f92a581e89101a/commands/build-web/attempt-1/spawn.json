@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-07T20:18:05.949662+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/build-web/attempt-1/artifacts/",
+  "pid": 3428,
+  "root_identity": {
+    "created": "134385562859097419",
+    "pid": 3428,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 11512,
+  "namespace": "commands/generic-original/attempt-1/artifacts/",
+  "project_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "registration": "commands/generic-original/attempt-1/registration.json",
+  "role": "child",
+  "run_relative": "docs/verification-runs/ui-nav-copy-finalization-20261108/20261108T130731434261Z-eac1fcc05fa25667",
+  "schema": "cv-evidence/v1",
+  "scratch_relative": ".local/evidence-scratch/ui-nav-copy-finalization-20261108/20261108T130731434261Z-eac1fcc05fa25667/generic-original/attempt-1"
+}

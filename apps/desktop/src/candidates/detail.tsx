@@ -12,6 +12,7 @@ import {
   policyOwnerRoleLabel,
 } from "../format";
 import "./reference-profile.css";
+import { CandidateDuplicateReview } from "./duplicate-review";
 
 export const consentLabels = {
   active: "Đang có hiệu lực",
@@ -221,41 +222,12 @@ export function CandidateDetail({
           ))}
         </dl>
       </section>
-      {duplicates && (
-        <section aria-label="Rà soát hồ sơ có liên hệ trùng">
-          <h3>Liên hệ có thể trùng</h3>
-          <p className="cv-muted">
-            Chỉ hiển thị hồ sơ bạn được phép xem trong cơ quan hiện tại. Kiểm
-            tra từng hồ sơ; hệ thống không tự gộp ứng viên.
-          </p>
-          {duplicates.items.length ? (
-            <ul className="candidate-history">
-              {duplicates.items.map((item) => (
-                <li key={item.id}>
-                  <strong>{item.display_name}</strong>
-                  <p>
-                    Trùng{" "}
-                    {item.matched_fields
-                      .map((field) =>
-                        field === "email" ? "email" : "số điện thoại",
-                      )
-                      .join(", ")}
-                  </p>
-                  <Button
-                    aria-label={`Xem hồ sơ để rà soát: ${item.display_name}`}
-                    onClick={() => {
-                      onSelect(item.id);
-                    }}
-                  >
-                    Xem hồ sơ để rà soát
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Không có gợi ý trùng trong phạm vi được phép.</p>
-          )}
-        </section>
+      {record.consent_status === "active" && (
+        <CandidateDuplicateReview
+          key={record.id}
+          duplicates={duplicates}
+          onSelect={onSelect}
+        />
       )}
       {history && (
         <section aria-label="Lịch sử nguồn và hiệu chỉnh">

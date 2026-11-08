@@ -83,7 +83,6 @@ export function Login({
           }}
           aria-busy={pending}
         >
-          <span className="signin-label">Phần mềm quản lý tuyển dụng</span>
           <h2 id="signin-heading">Đăng nhập phần mềm.</h2>
           <p>
             Chọn Máy chủ hoặc Cục bộ, rồi nhập thông tin mẫu để mở danh sách hồ

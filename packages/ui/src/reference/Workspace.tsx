@@ -260,9 +260,6 @@ export default function Workspace() {
             Hồ sơ<span className="brand-caption">Quản lý tuyển dụng</span>
           </span>
         </button>
-        <span className="desktop-product-label">
-          Phần mềm quản lý tuyển dụng
-        </span>
         {route === "login" ? (
           <span className="signin-label">Phiên làm việc mẫu</span>
         ) : (

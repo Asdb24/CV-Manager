@@ -1,11 +1,11 @@
 /* V3: navigation motion and deeper staff review tools. */
 .new-workspace .animated-navigation { position: relative; isolation: isolate; }
 .new-workspace .animated-navigation>button { position: relative; z-index: 1; }
-.new-workspace .nav-selection { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; background: var(--accent); border-radius: var(--radius-lg); }
+.new-workspace .nav-selection { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; background: var(--navigation-selection, var(--muted)); border-radius: var(--radius-lg); }
 .new-workspace .workspace-nav .animated-navigation[data-indicator-ready=true]>button[aria-current] { background: transparent; }
 .new-workspace .workspace-nav .animated-navigation>button { -webkit-tap-highlight-color: transparent; }
 @media(prefers-reduced-motion:no-preference) {
-  .new-workspace .nav-selection { transition: transform 150ms ease-out; }
+  .new-workspace .nav-selection { transition: transform 250ms ease-out; }
   .new-workspace .animated-navigation>button { transition: translate 150ms ease-out,scale 150ms ease-out,background-color 150ms ease-out; }
   .new-workspace .animated-navigation>button>svg { transition: translate 150ms ease-out; }
   .new-workspace [data-slot=button]:not(:disabled) { transition: translate 150ms ease-out,scale 150ms ease-out,background-color 150ms ease-out; }

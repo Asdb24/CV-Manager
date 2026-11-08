@@ -1,0 +1,7 @@
+{
+  "attempt": 1,
+  "command": "core-admission",
+  "namespace": "commands/core-admission/attempt-1/artifacts/",
+  "registered_at": "2026-11-07T20:26:28.668463+00:00",
+  "role": "child"
+}

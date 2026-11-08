@@ -1,0 +1,9 @@
+{
+  "source": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9",
+  "run": "docs/verification-runs/ui-nav-copy-current-20261108/20261107T202612207639Z-c8c8138e11bde59b",
+  "core_source": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9",
+  "core": "13 same-source commands completed; exact raw readback, not fresh executions",
+  "copy": "7 current runtime checks including actual API name slave",
+  "visual": "accounts dialog exact name; public and preview header screenshots inspected",
+  "main": "self-review complete; SAME reviewer pending"
+}

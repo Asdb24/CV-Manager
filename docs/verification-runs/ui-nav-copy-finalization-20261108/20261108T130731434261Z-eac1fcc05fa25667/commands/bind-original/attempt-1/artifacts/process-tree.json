@@ -1,0 +1,286 @@
+{
+  "auxiliary_actions": [],
+  "cleanup": "owned tree only; kill-on-close retained; no breakaway",
+  "limit_seconds": 600,
+  "observation_limit": "Samples; processes that exit between samples may be absent. Kernel active count governs completion.",
+  "observations": [
+    {
+      "at": "2026-11-08T13:08:14.898415+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386168948478828",
+            "pid": 8380,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 11512,
+          "pid": 8380
+        }
+      ],
+      "namespace": "commands/bind-original/attempt-1/artifacts/",
+      "phase": "released",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:08:14.906258+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386168948478828",
+            "pid": 8380,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 11512,
+          "pid": 8380
+        },
+        {
+          "identity": {
+            "created": "134386168948923772",
+            "pid": 12380,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8380,
+          "pid": 12380
+        }
+      ],
+      "namespace": "commands/bind-original/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:08:15.014634+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386168948478828",
+            "pid": 8380,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 11512,
+          "pid": 8380
+        },
+        {
+          "identity": {
+            "created": "134386168949604821",
+            "pid": 19892,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 12380,
+          "pid": 19892
+        },
+        {
+          "identity": {
+            "created": "134386168948923772",
+            "pid": 12380,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8380,
+          "pid": 12380
+        },
+        {
+          "identity": {
+            "created": "134386168949712903",
+            "pid": 464,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19892,
+          "pid": 464
+        }
+      ],
+      "namespace": "commands/bind-original/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:08:15.232498+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386168948478828",
+            "pid": 8380,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 11512,
+          "pid": 8380
+        },
+        {
+          "identity": {
+            "created": "134386168949604821",
+            "pid": 19892,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 12380,
+          "pid": 19892
+        },
+        {
+          "identity": {
+            "created": "134386168951401249",
+            "pid": 8168,
+            "running": true
+          },
+          "image": "git.exe",
+          "image_path": "C:\\Program Files\\Git\\cmd\\git.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 464,
+          "pid": 8168
+        },
+        {
+          "identity": {
+            "created": "134386168951535340",
+            "pid": 2692,
+            "running": true
+          },
+          "image": "git.exe",
+          "image_path": "C:\\Program Files\\Git\\mingw64\\bin\\git.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8168,
+          "pid": 2692
+        },
+        {
+          "identity": {
+            "created": "134386168948923772",
+            "pid": 12380,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8380,
+          "pid": 12380
+        },
+        {
+          "identity": {
+            "created": "134386168949712903",
+            "pid": 464,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19892,
+          "pid": 464
+        }
+      ],
+      "namespace": "commands/bind-original/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:08:15.885349+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386168948478828",
+            "pid": 8380,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 11512,
+          "pid": 8380
+        },
+        {
+          "identity": {
+            "created": "134386168949604821",
+            "pid": 19892,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 12380,
+          "pid": 19892
+        },
+        {
+          "identity": {
+            "created": "134386168948923772",
+            "pid": 12380,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 8380,
+          "pid": 12380
+        },
+        {
+          "identity": {
+            "created": "134386168949712903",
+            "pid": 464,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19892,
+          "pid": 464
+        }
+      ],
+      "namespace": "commands/bind-original/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:08:17.187586+00:00",
+      "members": [],
+      "namespace": "commands/bind-original/attempt-1/artifacts/",
+      "phase": "owned-tree-finished",
+      "root_exit_code": 0
+    }
+  ],
+  "ownership": "windows-job",
+  "root_exit_code": 0,
+  "root_identity": {
+    "created": "134386168948478828",
+    "pid": 8380,
+    "running": true
+  },
+  "schema": "cv-owned-process-observations/v1",
+  "status": "completed",
+  "whole_tree_exited": true
+}

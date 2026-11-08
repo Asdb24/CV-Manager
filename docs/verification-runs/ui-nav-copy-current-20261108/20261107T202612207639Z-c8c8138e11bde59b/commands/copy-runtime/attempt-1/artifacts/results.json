@@ -1,0 +1,26 @@
+{
+  "checks": [
+    "desktop-login-copy",
+    "desktop-authenticated-header-copy",
+    {
+      "id": "exact-api-usernames-and-separate-action",
+      "usernames": [
+        "slave",
+        "synthetic-admin",
+        "synthetic-business-ce6cab87d3114f588ff674e7fb016ed7"
+      ],
+      "selected": "slave"
+    },
+    "desktop-preview-header",
+    "desktop-preview-login",
+    {
+      "id": "web-copy",
+      "path": "/"
+    },
+    {
+      "id": "web-copy",
+      "path": "/design-preview"
+    }
+  ],
+  "scope": "Actual API username readback; UI copy inspection, not a new account/AI/product qualification"
+}

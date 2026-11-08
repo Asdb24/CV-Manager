@@ -1,0 +1,7 @@
+{
+  "attempt": 1,
+  "command": "copy-runtime",
+  "namespace": "commands/copy-runtime/attempt-1/artifacts/",
+  "registered_at": "2026-11-07T20:18:43.125032+00:00",
+  "role": "child"
+}

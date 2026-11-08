@@ -1,0 +1,20 @@
+{
+  "actual_exit_code": 0,
+  "finished_at": "2026-11-08T13:08:48.662808+00:00",
+  "owned_tree_exited": true,
+  "phase": "postseal",
+  "remaining_owned": [],
+  "root_identity": {
+    "created": "134386169229011357",
+    "pid": 18152,
+    "running": true
+  },
+  "run": "docs/verification-runs/ui-nav-copy-finalization-20261108/20261108T130731434261Z-eac1fcc05fa25667",
+  "schema": "cv-actual-verifier-exit/v1",
+  "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9",
+  "spawn_sha256": "de288fd12cab36485d1ec816d9af20fd619b6ae95635d8b2d1b641fc96a6b98c",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_sha256": "cf3bbc26324e3fd344468a5ba112135f94c23f19f8d114593444c1c2391e0c8d",
+  "terminated_root_exit_code": null,
+  "timeout": false
+}

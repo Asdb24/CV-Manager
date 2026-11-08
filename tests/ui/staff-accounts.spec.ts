@@ -407,12 +407,21 @@ for (const width of [1280, 1024]) {
         .getByRole("button", { name: "Tải thêm tài khoản", exact: true })
         .click();
       await page
-        .getByRole("button", { name: `Sửa ${target.login_name}`, exact: true })
+        .getByRole("button", {
+          name: `Chỉnh sửa tài khoản ${target.login_name}`,
+          exact: true,
+        })
         .click();
       const dialog = page.getByRole("dialog", {
-        name: `Sửa tài khoản ${target.login_name}`,
+        name: "Chỉnh sửa tài khoản",
         exact: true,
       });
+      await expect(
+        dialog.getByLabel("Tên đăng nhập", { exact: true }),
+      ).toHaveValue(target.login_name);
+      await expect(
+        dialog.getByLabel("Tên đăng nhập", { exact: true }),
+      ).toHaveAttribute("readonly", "");
       await dialog.getByLabel("Vai trò", { exact: true }).selectOption("admin");
       await dialog
         .getByRole("button", { name: "Lưu tài khoản", exact: true })

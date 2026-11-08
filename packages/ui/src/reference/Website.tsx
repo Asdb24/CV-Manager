@@ -54,7 +54,7 @@ export default function Website() {
         apply: "Ứng tuyển",
         receipt: "Biên nhận",
         tracking: "Tra cứu hồ sơ",
-      }[route] + " — Website tuyển dụng";
+      }[route] + " — Hồ sơ";
   }, [route]);
   return (
     <div className="new-workspace public-website">
@@ -62,7 +62,7 @@ export default function Website() {
         Đến nội dung chính
       </a>
       <div className="demo-strip">
-        <span>Website tuyển dụng · Bản thiết kế với dữ liệu mẫu</span>
+        <span>Bản thiết kế với dữ liệu mẫu</span>
         <span>Không tiếp nhận hồ sơ thật</span>
       </div>
       <PublicPages

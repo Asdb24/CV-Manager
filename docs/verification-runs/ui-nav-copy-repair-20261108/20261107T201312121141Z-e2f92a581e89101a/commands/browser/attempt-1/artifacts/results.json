@@ -1,0 +1,572 @@
+{
+  "scope": "Chromium + real API/SQL",
+  "environment": {
+    "width": 1440,
+    "height": 900,
+    "dpr": 1
+  },
+  "checks": [
+    {
+      "id": "1280x800/overview",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Tổng quan"
+      }
+    },
+    {
+      "id": "1280x800/candidates",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Ứng viên"
+      }
+    },
+    {
+      "id": "1280x800/companies",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Công ty"
+      }
+    },
+    {
+      "id": "1280x800/positions",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Vị trí tuyển dụng"
+      }
+    },
+    {
+      "id": "1280x800/review",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Đánh giá hồ sơ"
+      }
+    },
+    {
+      "id": "1280x800/compare",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Đối chiếu"
+      }
+    },
+    {
+      "id": "1280x800/reports",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Báo cáo"
+      }
+    },
+    {
+      "id": "1280x800/settings",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Cài đặt"
+      }
+    },
+    {
+      "id": "1280x800/coherent-icons",
+      "icons": [
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        }
+      ]
+    },
+    {
+      "id": "1280x800/candidates-form",
+      "bounds": {
+        "left": 248.5,
+        "right": 1016.5,
+        "top": 24,
+        "bottom": 776,
+        "width": 1280,
+        "height": 800,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "1280x800/companies-form",
+      "bounds": {
+        "left": 280.5,
+        "right": 984.5,
+        "top": 155.515625,
+        "bottom": 644.484375,
+        "width": 1280,
+        "height": 800,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "1280x800/settings-form",
+      "bounds": {
+        "left": 312.5,
+        "right": 952.5,
+        "top": 113.90625,
+        "bottom": 686.09375,
+        "width": 1280,
+        "height": 800,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "1024x768/overview",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Tổng quan"
+      }
+    },
+    {
+      "id": "1024x768/candidates",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Ứng viên"
+      }
+    },
+    {
+      "id": "1024x768/companies",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Công ty"
+      }
+    },
+    {
+      "id": "1024x768/positions",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Vị trí tuyển dụng"
+      }
+    },
+    {
+      "id": "1024x768/review",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Đánh giá hồ sơ"
+      }
+    },
+    {
+      "id": "1024x768/compare",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Đối chiếu"
+      }
+    },
+    {
+      "id": "1024x768/reports",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Báo cáo"
+      }
+    },
+    {
+      "id": "1024x768/settings",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Cài đặt"
+      }
+    },
+    {
+      "id": "1024x768/coherent-icons",
+      "icons": [
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        }
+      ]
+    },
+    {
+      "id": "1024x768/candidates-form",
+      "bounds": {
+        "left": 120.5,
+        "right": 888.5,
+        "top": 24,
+        "bottom": 744,
+        "width": 1024,
+        "height": 768,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "1024x768/companies-form",
+      "bounds": {
+        "left": 152.5,
+        "right": 856.5,
+        "top": 139.515625,
+        "bottom": 628.484375,
+        "width": 1024,
+        "height": 768,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "1024x768/settings-form",
+      "bounds": {
+        "left": 184.5,
+        "right": 824.5,
+        "top": 97.90625,
+        "bottom": 670.09375,
+        "width": 1024,
+        "height": 768,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "1440x900/overview",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Tổng quan"
+      }
+    },
+    {
+      "id": "1440x900/candidates",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Ứng viên"
+      }
+    },
+    {
+      "id": "1440x900/companies",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Công ty"
+      }
+    },
+    {
+      "id": "1440x900/positions",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Vị trí tuyển dụng"
+      }
+    },
+    {
+      "id": "1440x900/review",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Đánh giá hồ sơ"
+      }
+    },
+    {
+      "id": "1440x900/compare",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Đối chiếu"
+      }
+    },
+    {
+      "id": "1440x900/reports",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Báo cáo"
+      }
+    },
+    {
+      "id": "1440x900/settings",
+      "geometry": {
+        "overflow": -15,
+        "top": 117.171875,
+        "parentTop": 117.171875,
+        "heading": "Cài đặt"
+      }
+    },
+    {
+      "id": "1440x900/coherent-icons",
+      "icons": [
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        },
+        {
+          "width": 20,
+          "height": 20,
+          "stroke": "1.75",
+          "hidden": "true"
+        }
+      ]
+    },
+    {
+      "id": "1440x900/candidates-form",
+      "bounds": {
+        "left": 328.5,
+        "right": 1096.5,
+        "top": 24,
+        "bottom": 876,
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "1440x900/companies-form",
+      "bounds": {
+        "left": 360.5,
+        "right": 1064.5,
+        "top": 205.515625,
+        "bottom": 694.484375,
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "1440x900/settings-form",
+      "bounds": {
+        "left": 392.5,
+        "right": 1032.5,
+        "top": 163.90625,
+        "bottom": 736.09375,
+        "width": 1440,
+        "height": 900,
+        "overflow": 0
+      }
+    },
+    {
+      "id": "gray-indicator-intermediate-frame",
+      "start": "matrix(1, 0, 0, 1, 0, 0)",
+      "intermediate": "matrix(1, 0, 0, 1, 0, 6.06242)",
+      "duration": "0.25s",
+      "background": "rgb(236, 238, 242)",
+      "running": true,
+      "time": 16.59399999981659,
+      "frames": [
+        {
+          "start": "matrix(1, 0, 0, 1, 0, 0)",
+          "intermediate": "matrix(1, 0, 0, 1, 0, 0)",
+          "duration": "0.25s",
+          "background": "rgb(236, 238, 242)",
+          "running": true,
+          "time": 0
+        },
+        {
+          "start": "matrix(1, 0, 0, 1, 0, 0)",
+          "intermediate": "matrix(1, 0, 0, 1, 0, 0)",
+          "duration": "0.25s",
+          "background": "rgb(236, 238, 242)",
+          "running": true,
+          "time": 0
+        },
+        {
+          "start": "matrix(1, 0, 0, 1, 0, 0)",
+          "intermediate": "matrix(1, 0, 0, 1, 0, 6.06242)",
+          "duration": "0.25s",
+          "background": "rgb(236, 238, 242)",
+          "running": true,
+          "time": 16.59399999981659
+        }
+      ]
+    },
+    {
+      "id": "reduced-motion",
+      "duration": "0s"
+    },
+    {
+      "id": "actual-position-jd-rubric-detail",
+      "overflow": -15,
+      "headings": [
+        {
+          "text": "Vị trí tuyển dụng",
+          "height": 40
+        },
+        {
+          "text": "DOANH NGHIỆP KIỂM THỬ GIAO DIỆN",
+          "height": 26.25
+        },
+        {
+          "text": "Danh sách vị trí",
+          "height": 18.75
+        },
+        {
+          "text": "Chuyên viên vận hành — dữ liệu tổng hợp",
+          "height": 37.5
+        },
+        {
+          "text": "Mô tả công việc hiện tại",
+          "height": 20
+        },
+        {
+          "text": "Vị trí và tiêu chí đánh giá",
+          "height": 31.1875
+        },
+        {
+          "text": "Chuyên viên vận hành — dữ liệu tổng hợp",
+          "height": 21.25
+        }
+      ]
+    },
+    {
+      "id": "live-authority-refresh-stable-history",
+      "before": {
+        "top": 2170.671875,
+        "scrollY": 1851,
+        "height": 2870
+      },
+      "during": {
+        "top": 2171.375,
+        "scrollY": 1852,
+        "height": 2871
+      },
+      "after": {
+        "top": 2170.671875,
+        "scrollY": 1851,
+        "height": 2870
+      },
+      "headingGap": 16
+    },
+    {
+      "id": "overview-keyboard-navigation",
+      "hash": "#candidates"
+    }
+  ],
+  "errors": []
+}

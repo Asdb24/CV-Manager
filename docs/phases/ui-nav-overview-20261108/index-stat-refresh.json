@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-08T13:13:09.873638+00:00",
+  "scope": "Original index bytes fully available and restored; current index differed only in stat cache and index checksum. No staged tuple or extension changes. Cause not attributed.",
+  "original_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "observed_sha256": "3b422cfe5e1b41dfd4e4aa30de171425ebaa9f470fe54bd7653cd1c0965c5745",
+  "restored_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "index_version": 2,
+  "entries": 1634,
+  "nonstat_bytes_equal": true,
+  "original_backup_verified": true,
+  "observed_bytes_retained_privately": true,
+  "head_unchanged": true,
+  "baseline_refreshed": false
+}

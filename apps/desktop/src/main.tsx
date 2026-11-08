@@ -29,6 +29,7 @@ import {
 } from "./unavailable-views";
 import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
+import { OverviewDesk } from "./overview";
 
 const configuration = __CLIENT_CONFIGURATION__;
 const access = new DesktopAccess(configuration);
@@ -206,57 +207,12 @@ function Shell() {
             </>
           )}
           {page === "overview" && (
-            <>
-              <Heading
-                route={page}
-                description="Quản lý hồ sơ ứng viên và theo dõi công việc tuyển dụng."
-              />
-              <section
-                className="work-priority overview-readiness"
-                aria-labelledby="workspace-start"
-              >
-                <div className="priority-lead">
-                  <h2 id="workspace-start">Bắt đầu công việc</h2>
-                  <p>
-                    Xem hồ sơ ứng viên hoặc chuẩn bị vị trí và bộ tiêu chí tuyển
-                    dụng.
-                  </p>
-                  <div className="overview-actions">
-                    <Button
-                      onClick={() => {
-                        navigate("candidates");
-                      }}
-                    >
-                      Xem ứng viên
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        navigate("positions");
-                      }}
-                    >
-                      Quản lý vị trí tuyển dụng
-                    </Button>
-                    <Button
-                      variant="link"
-                      onClick={() => {
-                        navigate("companies");
-                      }}
-                    >
-                      Xem công ty
-                    </Button>
-                  </div>
-                </div>
-                <div className="priority-context">
-                  <h3>Chức năng đang hoàn thiện</h3>
-                  <p>
-                    Chấm điểm, phân công hồ sơ và thống kê theo người phụ trách
-                    chưa sẵn sàng. Hiện chưa có điểm đánh giá hoặc danh sách hồ
-                    sơ được giao.
-                  </p>
-                </div>
-              </section>
-            </>
+            <OverviewDesk
+              navigate={navigate}
+              account={snapshot.identity?.login_name ?? ""}
+              role={role}
+              connection={connection}
+            />
           )}
           {page === "settings" && (
             <>

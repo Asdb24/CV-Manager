@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    ".local/nav-overview-20261107/copy-final-verify.py",
+    "docs/verification-runs/ui-nav-copy-finalization-20261108/20261108T130731434261Z-eac1fcc05fa25667",
+    "--sealed"
+  ],
+  "cwd": ".",
+  "phase": "independent-postseal",
+  "run": "docs/verification-runs/ui-nav-copy-finalization-20261108/20261108T130731434261Z-eac1fcc05fa25667",
+  "schema": "cv-actual-verifier-invocation/v1",
+  "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9",
+  "started_at": "2026-11-08T13:08:48.669431+00:00",
+  "streams": "actual captured byte streams; no reconstructed output",
+  "timeout_seconds": 600
+}

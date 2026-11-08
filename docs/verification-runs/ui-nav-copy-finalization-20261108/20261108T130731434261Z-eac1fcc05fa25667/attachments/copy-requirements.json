@@ -1,0 +1,57 @@
+{
+  "schema": "cv-acceptance/v1",
+  "owner": "ui-nav-copy-current-20261108",
+  "review_required": true,
+  "independent_verifier": {
+    "argv": [
+      "{python}",
+      "-B",
+      ".local/nav-overview-20261107/verify-copy-current.py",
+      "{run}"
+    ]
+  },
+  "commands": [
+    {
+      "id": "core-admission",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        ".local/nav-overview-20261107/copy-core-bind.py"
+      ],
+      "required_artifacts": [
+        "core-binding.json"
+      ]
+    },
+    {
+      "id": "copy-runtime",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        ".local/nav-overview-20261107/copy-check-retry.mjs"
+      ],
+      "required_artifacts": [
+        "results.json",
+        "accounts-copy.png",
+        "web-copy.png",
+        "web-preview-copy.png"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "CURRENT_SOURCE_CORE_AND_CORRECT_COPY",
+      "commands": [
+        "core-admission",
+        "copy-runtime"
+      ]
+    }
+  ],
+  "selected_private_runners": {
+    ".local/nav-overview-20261107/copy-core-bind.py": "61b99d1400a87863a99bb2f6fa72bbbb978dca17093213330733507ed3d17fb0",
+    ".local/nav-overview-20261107/copy-check-retry.mjs": "6caa971dba2f7e7bdce5e155a9fc46370f92bf19d8a3e6017316a23e592e18c9",
+    ".local/nav-overview-20261107/verify-copy-current.py": "1ecb3c570fedb5105f1848c7ae09ad4c63b092ff69795a34c71f78af68216e51"
+  }
+}

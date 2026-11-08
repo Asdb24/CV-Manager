@@ -1,0 +1,7 @@
+{
+  "attempt": 1,
+  "command": "python-lint",
+  "namespace": "commands/python-lint/attempt-1/artifacts/",
+  "registered_at": "2026-11-07T20:15:34.404845+00:00",
+  "role": "child"
+}

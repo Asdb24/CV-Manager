@@ -1,0 +1,33 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": []
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "core-admission",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "copy-runtime",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "core-admission",
+        "copy-runtime"
+      ],
+      "id": "CURRENT_SOURCE_CORE_AND_CORRECT_COPY"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [],
+  "outcome": "PASS"
+}

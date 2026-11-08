@@ -1,0 +1,79 @@
+{
+  "schema": "cv-acceptance/v1",
+  "owner": "ui-nav-copy-finalization-20261108",
+  "review_required": true,
+  "independent_verifier": {
+    "argv": [
+      "{python}",
+      "-B",
+      ".local/nav-overview-20261107/copy-final-verify.py",
+      "{run}"
+    ]
+  },
+  "commands": [
+    {
+      "id": "generic-original",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.verify",
+        "--root",
+        ".",
+        "--run",
+        "docs/verification-runs/ui-nav-copy-current-20261108/20261107T202612207639Z-c8c8138e11bde59b",
+        "--settings",
+        ".local/ui-reference-20261031/baseline-settings.json",
+        "--checkpoint"
+      ]
+    },
+    {
+      "id": "owner-original",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        ".local/nav-overview-20261107/verify-copy-current.py",
+        "docs/verification-runs/ui-nav-copy-current-20261108/20261107T202612207639Z-c8c8138e11bde59b"
+      ]
+    },
+    {
+      "id": "bind-original",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        ".local/nav-overview-20261107/copy-final-bind.py"
+      ],
+      "required_artifacts": [
+        "original-binding.json",
+        "original-main-checks.json",
+        "original-readbacks/run.json",
+        "original-readbacks/main-checkpoint-manifest.json",
+        "original-readbacks/outcome.json",
+        "original-readbacks/writers-closed.json"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "UNCHANGED_SAME_SOURCE_ORIGINAL_OBSERVATION_ADMISSION",
+      "commands": [
+        "generic-original",
+        "owner-original",
+        "bind-original"
+      ]
+    }
+  ],
+  "original_snapshot": ".local/nav-overview-20261107/copy-final-original-snapshot.json",
+  "original_snapshot_sha256": "c65c83f7fa4316f23a3d729fc51eff9d6163423218f845feba9ca43dab139fc8",
+  "selected_private_runners": {
+    ".local/nav-overview-20261107/copy-final-bind.py": "ae02d8f917780db73407b78f9f1d5b3eb664c2be1c04478cfdccacc857a909af",
+    ".local/nav-overview-20261107/copy-final-verify.py": "0f659c570d05c11fa731e542e8a35cf7c4e490d60472d556932d21bdfcac9f64",
+    ".local/nav-overview-20261107/verify-copy-current.py": "1ecb3c570fedb5105f1848c7ae09ad4c63b092ff69795a34c71f78af68216e51"
+  }
+}

@@ -1,6 +1,8 @@
 /* Live controllers keep their existing DOM and authorization behavior.
    Load after the supplied reference cascade and legacy workflow styles. */
 .live-workspace {
+  --navigation-selection: #eceef2;
+  --font-sans: Arial, "Segoe UI", sans-serif;
   --cv-text: var(--foreground);
   --cv-muted: var(--readable-muted);
   --cv-surface: var(--card);
@@ -28,6 +30,46 @@
   --colorCompoundBrandForeground1: var(--action-background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+/* Keep content width steady when routes gain or lose a vertical scrollbar. */
+html:has(.live-workspace) {
+  scrollbar-gutter: stable;
+}
+
+.live-workspace .global-header {
+  height: auto;
+  min-height: 82px;
+  gap: 16px;
+  padding-block: 12px;
+}
+.live-workspace .account-button {
+  min-width: 0;
+  max-width: 40%;
+}
+.live-workspace .account-button > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.live-workspace .cv-dialog .fui-Field,
+.live-workspace .cv-dialog .fui-Select,
+.live-workspace .cv-dialog .fui-Select__select {
+  min-width: 0;
+  max-width: 100%;
+}
+.live-workspace .cv-dialog .fui-Select,
+.live-workspace .cv-dialog .fui-Select__select {
+  width: 100%;
+}
+.live-workspace .animated-navigation > button:not(:disabled):active {
+  scale: 1;
+}
+@media (hover: hover) {
+  .live-workspace .animated-navigation > button:not([aria-current]):hover,
+  .live-workspace .animated-navigation > button:hover > svg {
+    translate: none;
+  }
 }
 
 /* Reference Login composition; the realm card is configured, not a switch. */
@@ -369,6 +411,14 @@
   min-width: 0;
   padding-block-start: 24px;
   border-block-start: 1px solid var(--border);
+}
+.live-workspace :is(.candidate-detail, .company-detail) > section > h3 {
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+.live-workspace .candidate-history li > strong {
+  display: block;
+  line-height: 1.6;
 }
 .live-workspace :is(.candidate-history, .candidate-policy-list) {
   gap: 20px;

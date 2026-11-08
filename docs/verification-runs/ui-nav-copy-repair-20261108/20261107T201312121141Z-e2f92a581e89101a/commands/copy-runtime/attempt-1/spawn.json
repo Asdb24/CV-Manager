@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-07T20:18:43.214351+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/copy-runtime/attempt-1/artifacts/",
+  "pid": 17008,
+  "root_identity": {
+    "created": "134385563231743471",
+    "pid": 17008,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

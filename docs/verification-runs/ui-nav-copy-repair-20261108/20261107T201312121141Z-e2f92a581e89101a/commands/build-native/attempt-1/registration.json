@@ -1,0 +1,7 @@
+{
+  "attempt": 1,
+  "command": "build-native",
+  "namespace": "commands/build-native/attempt-1/artifacts/",
+  "registered_at": "2026-11-07T20:16:43.766523+00:00",
+  "role": "child"
+}

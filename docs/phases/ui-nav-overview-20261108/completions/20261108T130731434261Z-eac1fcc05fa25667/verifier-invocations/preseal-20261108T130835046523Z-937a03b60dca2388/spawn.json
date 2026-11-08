@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-08T13:08:35.087639+00:00",
+  "identity": {
+    "created": "134386169150542468",
+    "pid": 9104,
+    "running": true
+  },
+  "ownership": "windows-job",
+  "phase": "preseal",
+  "release": "after-ownership-before-command",
+  "run": "docs/verification-runs/ui-nav-copy-finalization-20261108/20261108T130731434261Z-eac1fcc05fa25667",
+  "schema": "cv-owned-verifier-spawn/v1",
+  "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9"
+}

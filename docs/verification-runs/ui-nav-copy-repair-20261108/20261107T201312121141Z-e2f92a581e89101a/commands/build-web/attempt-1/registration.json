@@ -1,0 +1,7 @@
+{
+  "attempt": 1,
+  "command": "build-web",
+  "namespace": "commands/build-web/attempt-1/artifacts/",
+  "registered_at": "2026-11-07T20:18:05.854854+00:00",
+  "role": "child"
+}

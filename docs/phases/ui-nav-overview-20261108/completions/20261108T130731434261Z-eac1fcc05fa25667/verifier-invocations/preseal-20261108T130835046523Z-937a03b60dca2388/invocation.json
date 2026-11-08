@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "scripts.verification.verify",
+    "--root",
+    "<project>/.",
+    "--run",
+    "docs/verification-runs/ui-nav-copy-finalization-20261108/20261108T130731434261Z-eac1fcc05fa25667",
+    "--settings",
+    "<project>/.local/ui-reference-20261031/baseline-settings.json"
+  ],
+  "cwd": ".",
+  "phase": "preseal",
+  "run": "docs/verification-runs/ui-nav-copy-finalization-20261108/20261108T130731434261Z-eac1fcc05fa25667",
+  "schema": "cv-actual-verifier-invocation/v1",
+  "source_digest": "9077faf37c635ee991345faf636fc39096dd12af371d406fc0be36743adb31b9",
+  "started_at": "2026-11-08T13:08:35.047972+00:00",
+  "streams": "actual captured byte streams; no reconstructed output",
+  "timeout_seconds": 600
+}

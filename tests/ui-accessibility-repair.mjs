@@ -353,7 +353,10 @@ try {
             .waitFor();
           // The control appears when rights load, before its separate list read.
           await page
-            .getByRole("button", { name: `Sửa ${fixture.login}`, exact: true })
+            .getByRole("button", {
+              name: `Chỉnh sửa tài khoản ${fixture.login}`,
+              exact: true,
+            })
             .waitFor();
         }
         await page.evaluate(() => document.activeElement?.blur());

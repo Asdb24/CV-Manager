@@ -86,7 +86,6 @@ export default function PublicShell() {
         Đến nội dung chính
       </a>
       <div className="demo-strip">
-        <span>Website tuyển dụng</span>
         <span>Chưa tiếp nhận hồ sơ</span>
       </div>
       <main className="careers-main">

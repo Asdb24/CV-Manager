@@ -91,7 +91,6 @@ export function CompanyLogin({
             });
           }}
         >
-          <span className="signin-label">Phần mềm quản lý tuyển dụng</span>
           <h2 id={`${id}-heading`}>Đăng nhập phần mềm</h2>
           <p>Nhập tài khoản nhân viên để tiếp tục.</p>
           <div
