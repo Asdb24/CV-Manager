@@ -61,7 +61,7 @@
 [data-slot=dialog-content] [data-slot=button]:is(:disabled,[aria-disabled=true]) {
   background: var(--control-disabled-background)!important;
   color: var(--control-disabled-foreground)!important;
-  border: 1px dashed var(--control-disabled-border)!important;
+  border: 1px solid transparent!important;
   opacity: 1!important;
   cursor: not-allowed;
   translate: none!important;
@@ -172,6 +172,11 @@
     --control-disabled-background: Canvas;
     --control-disabled-foreground: GrayText;
     --control-disabled-border: GrayText;
+  }
+  [data-slot=button]:is(:disabled,[aria-disabled=true]),
+  .new-workspace [data-slot=button]:is(:disabled,[aria-disabled=true]),
+  [data-slot=dialog-content] [data-slot=button]:is(:disabled,[aria-disabled=true]) {
+    border-color: var(--control-disabled-border)!important;
   }
   .new-workspace :is(.position-description,.application-fields,.tracking-fields,.receipt-redesign,.evaluation-column,.signin-story,.application-guide,.work-priority) { outline: 1px solid CanvasText; }
 }
