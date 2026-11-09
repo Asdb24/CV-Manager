@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-08T14:08:27.424617+00:00",
+  "commit": "3a0fb7f63b912e523606b079a9ef4cbb85b621f9",
+  "branch": "codex/button-border-20261108",
+  "source_css_sha256": "33e35db94dda7193c0c2ab214afb2b8d6b4d548cad71c70a82d0e01f57eec825",
+  "checkout": "C:\\Users\\DHTT\\cv-ui-verify-20261108",
+  "render_exit_code": 0,
+  "observations": 24,
+  "stdout_sha256": "5e57f2538a488f14b9dfd275feb633f3b469c2f8d5ff1ddc408ac27e937fa344",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "scope": "Controlled CSS fixture in exact remote-commit checkout; not native/business acceptance.",
+  "dependencies": "Existing locked install in independent checkout; manifests unchanged, no new install.",
+  "actions_dispatched": false
+}

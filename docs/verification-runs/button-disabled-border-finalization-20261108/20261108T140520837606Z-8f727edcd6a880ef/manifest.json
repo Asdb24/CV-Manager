@@ -1,0 +1,133 @@
+{
+  "exclusions": [
+    "manifest.json",
+    "seal.json"
+  ],
+  "files": {
+    "attachments/closure-header-failure.json": {
+      "sha256": "0338495269e1c9a1cda231b85c7787fff561ddba47ed6dd117472ec9b680f681",
+      "size": 627
+    },
+    "attachments/finalization-requirements.json": {
+      "sha256": "084b482a538045c98cdc99a771c40a728ecca02a4674af8a784d40720997c593",
+      "size": 1302
+    },
+    "attachments/main-self-review.json": {
+      "sha256": "f7acdfdf65fc3eca7734df74a390265ad3b6456acf73b47a26d370f044d5d4aa",
+      "size": 2127
+    },
+    "attachments/reproduction/current-admit.py": {
+      "sha256": "c96de5fb0b0f48684218fee457d773cbb7b9e7552d96d3acdf1c85004113f46f",
+      "size": 1446
+    },
+    "attachments/reproduction/current-inspect.mjs": {
+      "sha256": "30e291509b3f32b27f09fd493be34516eed824a34625bec0ef18e42c71406a07",
+      "size": 5507
+    },
+    "attachments/reproduction/current-runtime-probe.py": {
+      "sha256": "f379fe57f45f2d86a8e275f5107ec3d2daa2907d52d13a84e5aa143b8fccbb40",
+      "size": 2256
+    },
+    "attachments/reproduction/current-verify.py": {
+      "sha256": "ac6644be7b18090315dbef5fd2803adb79cdbcf9f0e9456e022efc958bd50397",
+      "size": 3447
+    },
+    "attachments/reproduction/final-admit.py": {
+      "sha256": "b645cbfb40e8d80b86111eac4a69e181eba2ab05c2d640f0c4796f30a737a95b",
+      "size": 988
+    },
+    "attachments/reproduction/final-verify.py": {
+      "sha256": "4657eea9a89d1bce9f926405641de318effcb91fbfff341ada4318c1216df083",
+      "size": 1750
+    },
+    "attachments/review.json": {
+      "sha256": "c500016dae92ff5b55d82c59ab752920a2d760eac16d04010b2bb46130de41a4",
+      "size": 8450
+    },
+    "attachments/semantic-requirements.json": {
+      "sha256": "c3a540d86c387156585e1fd3fdcddc17a08422c3028249d478a94795a7856954",
+      "size": 1939
+    },
+    "commands/admit/attempt-1/artifacts/.writers/10d2ec074d2130e55810c14c4ec7eb79/done.json": {
+      "sha256": "0c6eed2b3808c58cdba514e0efea1839d7ca966e8ec6db07b671908605a0dccd",
+      "size": 164
+    },
+    "commands/admit/attempt-1/artifacts/.writers/10d2ec074d2130e55810c14c4ec7eb79/start.json": {
+      "sha256": "bfdcf73e00680e9cbadf3475ee52c69ca825adb78bceff90e9b9b2bc00f25242",
+      "size": 143
+    },
+    "commands/admit/attempt-1/artifacts/.writers/5c0a1c05d731e730abe7389d3ca80c53/done.json": {
+      "sha256": "204692c5cc3e2b9eb67cace83d86744232c9277cfbf38f0eb9d6f01a9029950b",
+      "size": 164
+    },
+    "commands/admit/attempt-1/artifacts/.writers/5c0a1c05d731e730abe7389d3ca80c53/start.json": {
+      "sha256": "bfe092eb9fd66b566571ac0ae0da6629a2762e1c143b47f3aca234a6eec4f8c8",
+      "size": 143
+    },
+    "commands/admit/attempt-1/artifacts/admission.json": {
+      "sha256": "210d66bd44700c6a2b6d3aa64a378b012322fee6b7dfd55ba6f376d0ab1b4c7f",
+      "size": 20652
+    },
+    "commands/admit/attempt-1/artifacts/process-tree.json": {
+      "sha256": "f4c7b0d0c7bb53f156bec113beb939dd5ae58f22595be8230b569a2522aa8a7b",
+      "size": 29050
+    },
+    "commands/admit/attempt-1/artifacts/semantic-readback.json": {
+      "sha256": "3ac3f30e8f17045a0fad98aca4afb3eaa69ae81fb479b5f7b7f834324613cc29",
+      "size": 329
+    },
+    "commands/admit/attempt-1/child-context.json": {
+      "sha256": "3d8a8bce73a05636189f9072f7d37ac3d04bdcf56ac589786372f4b9c6eaa198",
+      "size": 544
+    },
+    "commands/admit/attempt-1/end.json": {
+      "sha256": "d076446a2e4e2b60984c7d90b92a4ca437a31dc6149f24ee6bd8d45f3a2ba65e",
+      "size": 101033
+    },
+    "commands/admit/attempt-1/registration.json": {
+      "sha256": "d1ad40b981a3eec7e0bf728f8fe2a15b669ef4189a98427bb597140dfe7d87ee",
+      "size": 169
+    },
+    "commands/admit/attempt-1/spawn.json": {
+      "sha256": "9d6e5e3dd0bd79f1edca80eeeef06e5e3ab6c44eb72981a91da2866f55eb8527",
+      "size": 305
+    },
+    "commands/admit/attempt-1/start.json": {
+      "sha256": "895466b5efe1670ea58eb098eda0a7de5d38f9a3c8d960324adac12ad0140a8d",
+      "size": 100656
+    },
+    "commands/admit/attempt-1/stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    "commands/admit/attempt-1/stdout.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    "coordinator.json": {
+      "sha256": "8a594b6356de08de7b8fdf306bd77a0bf2d3b01200d01e55245e5f5bc7ff5105",
+      "size": 274
+    },
+    "main-checkpoint-manifest.json": {
+      "sha256": "6bbd9e8eee85fae8ff4e1078a2913582a4caeadf83d7f772693050a35881a48d",
+      "size": 3024
+    },
+    "outcome.json": {
+      "sha256": "47d9a40ecd6557cbb6d7fb10f84b30121ee63b6b8eb2aa952b80ca2e31795f27",
+      "size": 570
+    },
+    "report.md": {
+      "sha256": "16a44ace0a6ed3e1df563173d4d4d88440deca6ba3cd2eccd9d4ad34e0451330",
+      "size": 2999
+    },
+    "run.json": {
+      "sha256": "131616d69140b7e4be148593ad75e62a3280dd1ec8fe5081f36a9d7496a9568b",
+      "size": 124458
+    },
+    "writers-closed.json": {
+      "sha256": "9607eebc36c881c153a32df8d1900ced8ad54cac7e5bbc0fd7faa6979e130227",
+      "size": 57
+    }
+  },
+  "schema": "cv-artifact-manifest/v1"
+}

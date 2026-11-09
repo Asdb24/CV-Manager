@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 4532,
+  "namespace": "commands/build-web/attempt-1/artifacts/",
+  "project_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "registration": "commands/build-web/attempt-1/registration.json",
+  "role": "child",
+  "run_relative": "docs/verification-runs/button-disabled-border-20261108/20261108T134819486758Z-9c3913c92db42416",
+  "schema": "cv-evidence/v1",
+  "scratch_relative": ".local/evidence-scratch/button-disabled-border-20261108/20261108T134819486758Z-9c3913c92db42416/build-web/attempt-1"
+}

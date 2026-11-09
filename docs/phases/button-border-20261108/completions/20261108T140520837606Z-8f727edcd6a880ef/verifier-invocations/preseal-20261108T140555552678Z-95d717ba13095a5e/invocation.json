@@ -1,0 +1,22 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "scripts.verification.verify",
+    "--root",
+    "<project>/.",
+    "--run",
+    "docs/verification-runs/button-disabled-border-finalization-20261108/20261108T140520837606Z-8f727edcd6a880ef",
+    "--settings",
+    "<project>/.local/ui-reference-20261031/baseline-settings.json"
+  ],
+  "cwd": ".",
+  "phase": "preseal",
+  "run": "docs/verification-runs/button-disabled-border-finalization-20261108/20261108T140520837606Z-8f727edcd6a880ef",
+  "schema": "cv-actual-verifier-invocation/v1",
+  "source_digest": "54ac55275d21f6120051ed5b477be6678a45718254a4849fda3e8341f403bec7",
+  "started_at": "2026-11-08T14:05:55.554175+00:00",
+  "streams": "actual captured byte streams; no reconstructed output",
+  "timeout_seconds": 600
+}

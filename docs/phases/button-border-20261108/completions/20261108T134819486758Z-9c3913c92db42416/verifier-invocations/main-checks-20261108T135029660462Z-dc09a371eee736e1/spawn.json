@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-08T13:50:29.709783+00:00",
+  "identity": {
+    "created": "134386194296689918",
+    "pid": 11708,
+    "running": true
+  },
+  "ownership": "windows-job",
+  "phase": "main-checks",
+  "release": "after-ownership-before-command",
+  "run": "docs/verification-runs/button-disabled-border-20261108/20261108T134819486758Z-9c3913c92db42416",
+  "schema": "cv-owned-verifier-spawn/v1",
+  "source_digest": "54ac55275d21f6120051ed5b477be6678a45718254a4849fda3e8341f403bec7"
+}

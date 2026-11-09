@@ -1,0 +1,145 @@
+{
+  "kind": "actual-built-next-website",
+  "checks": [
+    {
+      "id": "web-390-apply",
+      "styles": [
+        {
+          "disabled": true,
+          "ariaDisabled": null,
+          "borderStyle": "solid",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "borderWidth": "1px",
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "oklab(0.556511 -0.0340008 -0.240588 / 0.5)",
+          "background": "rgb(241, 241, 248)",
+          "color": "rgb(13, 13, 18)",
+          "cursor": "not-allowed",
+          "opacity": "1",
+          "width": 100.09375,
+          "height": 46,
+          "x": 36,
+          "y": 1201.453125
+        }
+      ]
+    },
+    {
+      "id": "web-390-receipt",
+      "styles": [
+        {
+          "disabled": true,
+          "ariaDisabled": null,
+          "borderStyle": "solid",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "borderWidth": "1px",
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "oklab(0.556511 -0.0340008 -0.240588 / 0.5)",
+          "background": "rgb(241, 241, 248)",
+          "color": "rgb(13, 13, 18)",
+          "cursor": "not-allowed",
+          "opacity": "1",
+          "width": 126.921875,
+          "height": 46,
+          "x": 40,
+          "y": 457.65625
+        }
+      ]
+    },
+    {
+      "id": "web-390-tracking",
+      "styles": [
+        {
+          "disabled": true,
+          "ariaDisabled": null,
+          "borderStyle": "solid",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "borderWidth": "1px",
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "oklab(0.556511 -0.0340008 -0.240588 / 0.5)",
+          "background": "rgb(241, 241, 248)",
+          "color": "rgb(13, 13, 18)",
+          "cursor": "not-allowed",
+          "opacity": "1",
+          "width": 127.484375,
+          "height": 46,
+          "x": 36,
+          "y": 824.9375
+        }
+      ]
+    },
+    {
+      "id": "web-360-apply",
+      "styles": [
+        {
+          "disabled": true,
+          "ariaDisabled": null,
+          "borderStyle": "solid",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "borderWidth": "1px",
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "oklab(0.556511 -0.0340008 -0.240588 / 0.5)",
+          "background": "rgb(241, 241, 248)",
+          "color": "rgb(13, 13, 18)",
+          "cursor": "not-allowed",
+          "opacity": "1",
+          "width": 100.09375,
+          "height": 46,
+          "x": 36,
+          "y": 1201.453125
+        }
+      ]
+    },
+    {
+      "id": "web-360-receipt",
+      "styles": [
+        {
+          "disabled": true,
+          "ariaDisabled": null,
+          "borderStyle": "solid",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "borderWidth": "1px",
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "oklab(0.556511 -0.0340008 -0.240588 / 0.5)",
+          "background": "rgb(241, 241, 248)",
+          "color": "rgb(13, 13, 18)",
+          "cursor": "not-allowed",
+          "opacity": "1",
+          "width": 126.921875,
+          "height": 46,
+          "x": 40,
+          "y": 457.65625
+        }
+      ]
+    },
+    {
+      "id": "web-360-tracking",
+      "styles": [
+        {
+          "disabled": true,
+          "ariaDisabled": null,
+          "borderStyle": "solid",
+          "borderColor": "rgba(0, 0, 0, 0)",
+          "borderWidth": "1px",
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "oklab(0.556511 -0.0340008 -0.240588 / 0.5)",
+          "background": "rgb(241, 241, 248)",
+          "color": "rgb(13, 13, 18)",
+          "cursor": "not-allowed",
+          "opacity": "1",
+          "width": 127.484375,
+          "height": 46,
+          "x": 36,
+          "y": 845.734375
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "postRequests": 0
+}

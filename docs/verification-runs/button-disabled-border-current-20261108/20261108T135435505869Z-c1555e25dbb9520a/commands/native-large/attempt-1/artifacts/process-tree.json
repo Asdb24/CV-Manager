@@ -1,0 +1,2792 @@
+{
+  "auxiliary_actions": [],
+  "cleanup": "owned tree only; kill-on-close retained; no breakaway",
+  "limit_seconds": 600,
+  "observation_limit": "Samples; processes that exit between samples may be absent. Kernel active count governs completion.",
+  "observations": [
+    {
+      "at": "2026-11-08T13:54:59.527853+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "released",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:54:59.536887+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:54:59.646769+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:54:59.868670+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:54:59.979801+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:00.092489+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:00.205844+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:00.430860+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386197003518527",
+            "pid": 23892,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 23892
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:00.887613+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        },
+        {
+          "identity": {
+            "created": "134386197003518527",
+            "pid": 23892,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 23892
+        },
+        {
+          "identity": {
+            "created": "134386197007882438",
+            "pid": 24984,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23892,
+          "pid": 24984
+        },
+        {
+          "identity": {
+            "created": "134386197007989822",
+            "pid": 23644,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 24984,
+          "pid": 23644
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:00.998826+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        },
+        {
+          "identity": {
+            "created": "134386197003518527",
+            "pid": 23892,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 23892
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:01.554177+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        },
+        {
+          "identity": {
+            "created": "134386197003518527",
+            "pid": 23892,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 23892
+        },
+        {
+          "identity": {
+            "created": "134386197014793451",
+            "pid": 25384,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23892,
+          "pid": 25384
+        },
+        {
+          "identity": {
+            "created": "134386197014903859",
+            "pid": 4752,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 25384,
+          "pid": 4752
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:01.777372+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        },
+        {
+          "identity": {
+            "created": "134386197003518527",
+            "pid": 23892,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 23892
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:02.110153+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        },
+        {
+          "identity": {
+            "created": "134386197003518527",
+            "pid": 23892,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 23892
+        },
+        {
+          "identity": {
+            "created": "134386197020555653",
+            "pid": 23484,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23892,
+          "pid": 23484
+        },
+        {
+          "identity": {
+            "created": "134386197020670937",
+            "pid": 25100,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23484,
+          "pid": 25100
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:02.335244+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        },
+        {
+          "identity": {
+            "created": "134386197003518527",
+            "pid": 23892,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 23892
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:02.557871+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        },
+        {
+          "identity": {
+            "created": "134386197003518527",
+            "pid": 23892,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 23892
+        },
+        {
+          "identity": {
+            "created": "134386197024826177",
+            "pid": 25232,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23892,
+          "pid": 25232
+        },
+        {
+          "identity": {
+            "created": "134386197024944114",
+            "pid": 25108,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 25232,
+          "pid": 25108
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:02.783217+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        },
+        {
+          "identity": {
+            "created": "134386197003518527",
+            "pid": 23892,
+            "running": true
+          },
+          "image": "node.exe",
+          "image_path": "C:\\Program Files\\nodejs\\node.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 23892
+        },
+        {
+          "identity": {
+            "created": "134386197027323700",
+            "pid": 22376,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23892,
+          "pid": 22376
+        },
+        {
+          "identity": {
+            "created": "134386197027435401",
+            "pid": 15916,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 22376,
+          "pid": 15916
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:03.011700+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": true
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": true
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386197030004306",
+            "pid": 4828,
+            "running": true
+          },
+          "image": "taskkill.exe",
+          "image_path": "C:\\Windows\\System32\\taskkill.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 4828
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": true
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:03.123843+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196997920839",
+            "pid": 21912,
+            "running": false
+          },
+          "image": "agency-cv-shell.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\apps\\desktop\\src-tauri\\target\\debug\\agency-cv-shell.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 21912
+        },
+        {
+          "identity": {
+            "created": "134386196997969846",
+            "pid": 23480,
+            "running": false
+          },
+          "image": "conhost.exe",
+          "image_path": "C:\\Windows\\System32\\conhost.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 23480
+        },
+        {
+          "identity": {
+            "created": "134386196998710741",
+            "pid": 19260,
+            "running": false
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21912,
+          "pid": 19260
+        },
+        {
+          "identity": {
+            "created": "134386196998893373",
+            "pid": 18848,
+            "running": false
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 18848
+        },
+        {
+          "identity": {
+            "created": "134386197030004306",
+            "pid": 4828,
+            "running": false
+          },
+          "image": "taskkill.exe",
+          "image_path": "C:\\Windows\\System32\\taskkill.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 23728,
+          "pid": 4828
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        },
+        {
+          "identity": {
+            "created": "134386196999825512",
+            "pid": 7408,
+            "running": false
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 7408
+        },
+        {
+          "identity": {
+            "created": "134386196999855874",
+            "pid": 22288,
+            "running": false
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\156.0.4314.58\\msedgewebview2.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22288
+        },
+        {
+          "identity": {
+            "created": "134386197000409131",
+            "pid": 15496,
+            "running": false
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": null,
+          "image_query_error": 5,
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 15496
+        },
+        {
+          "identity": {
+            "created": "134386197001341022",
+            "pid": 22712,
+            "running": false
+          },
+          "image": "msedgewebview2.exe",
+          "image_path": null,
+          "image_query_error": 5,
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 19260,
+          "pid": 22712
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:03.236664+00:00",
+      "members": [
+        {
+          "identity": {
+            "created": "134386196994720463",
+            "pid": 9512,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 6348,
+          "pid": 9512
+        },
+        {
+          "identity": {
+            "created": "134386196995820505",
+            "pid": 13340,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.venv\\Scripts\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 21132,
+          "pid": 13340
+        },
+        {
+          "identity": {
+            "created": "134386196995189012",
+            "pid": 21132,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 9512,
+          "pid": 21132
+        },
+        {
+          "identity": {
+            "created": "134386196995939567",
+            "pid": 23728,
+            "running": true
+          },
+          "image": "python.exe",
+          "image_path": "C:\\Users\\DHTT\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Roaming\\uv\\python\\cpython-3.13.15-windows-x86_64-none\\python.exe",
+          "in_owned_job": true,
+          "membership": "kernel-owned-job-list",
+          "parent_pid": 13340,
+          "pid": 23728
+        }
+      ],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "running",
+      "root_exit_code": null
+    },
+    {
+      "at": "2026-11-08T13:55:03.346369+00:00",
+      "members": [],
+      "namespace": "commands/native-large/attempt-1/artifacts/",
+      "phase": "owned-tree-finished",
+      "root_exit_code": 0
+    }
+  ],
+  "ownership": "windows-job",
+  "root_exit_code": 0,
+  "root_identity": {
+    "created": "134386196994720463",
+    "pid": 9512,
+    "running": true
+  },
+  "schema": "cv-owned-process-observations/v1",
+  "status": "completed",
+  "whole_tree_exited": true
+}

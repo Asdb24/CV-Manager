@@ -1,0 +1,10 @@
+{
+  "coordinator_pid": 9432,
+  "namespace": "commands/admit/attempt-1/artifacts/",
+  "project_root": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn",
+  "registration": "commands/admit/attempt-1/registration.json",
+  "role": "child",
+  "run_relative": "docs/verification-runs/button-disabled-border-finalization-20261108/20261108T140520837606Z-8f727edcd6a880ef",
+  "schema": "cv-evidence/v1",
+  "scratch_relative": ".local/evidence-scratch/button-disabled-border-finalization-20261108/20261108T140520837606Z-8f727edcd6a880ef/admit/attempt-1"
+}

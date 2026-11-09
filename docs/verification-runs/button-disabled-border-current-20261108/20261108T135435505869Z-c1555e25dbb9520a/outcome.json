@@ -1,0 +1,40 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": []
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "admit",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "native-large",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "native-small",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "admit",
+        "native-large",
+        "native-small"
+      ],
+      "id": "SETTLED_DISABLED_BORDER_AND_UNCHANGED_BUILD_WEB"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [],
+  "outcome": "PASS"
+}

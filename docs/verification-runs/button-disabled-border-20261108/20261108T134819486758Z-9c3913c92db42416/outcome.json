@@ -1,0 +1,61 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": []
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "build-desktop",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "build-native",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "build-web",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "native-large",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "native-small",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "public-web",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "build-desktop",
+        "build-native",
+        "build-web",
+        "native-large",
+        "native-small",
+        "public-web"
+      ],
+      "id": "DISABLED_BORDER_NATIVE_WEB_AND_FOCUS"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [],
+  "outcome": "PASS"
+}

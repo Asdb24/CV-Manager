@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-08T13:48:31.785812+00:00",
+  "host_release": "after-ownership-before-command",
+  "namespace": "commands/build-desktop/attempt-1/artifacts/",
+  "pid": 23844,
+  "root_identity": {
+    "created": "134386193116976606",
+    "pid": 23844,
+    "running": true
+  },
+  "tree_ownership": "windows-job"
+}

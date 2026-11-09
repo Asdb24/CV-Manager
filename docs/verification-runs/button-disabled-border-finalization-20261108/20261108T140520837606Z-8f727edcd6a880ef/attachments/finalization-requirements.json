@@ -1,0 +1,43 @@
+{
+  "schema": "cv-acceptance/v1",
+  "owner": "button-disabled-border-finalization-20261108",
+  "review_required": true,
+  "independent_verifier": {
+    "argv": [
+      "{python}",
+      "-B",
+      ".local/button-border-20261108/final/verify.py",
+      "{run}"
+    ]
+  },
+  "commands": [
+    {
+      "id": "admit",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        ".local/button-border-20261108/final/admit.py"
+      ],
+      "required_artifacts": [
+        "admission.json",
+        "semantic-readback.json"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "PRESERVED_CURRENT_OBSERVATIONS_AND_CORRECT_VERIFIER_CONTRACT",
+      "commands": [
+        "admit"
+      ]
+    }
+  ],
+  "selected_private_runners": {
+    ".local/button-border-20261108/final/verify.py": "4657eea9a89d1bce9f926405641de318effcb91fbfff341ada4318c1216df083",
+    ".local/button-border-20261108/final/admit.py": "b645cbfb40e8d80b86111eac4a69e181eba2ab05c2d640f0c4796f30a737a95b",
+    ".local/button-border-20261108/final/snapshot.json": "bdd62a8b8f2d8f27292a6658d417bb4077b699fa728f471abbf53c405a16bff0",
+    ".local/button-border-20261108/current/verify.py": "ac6644be7b18090315dbef5fd2803adb79cdbcf9f0e9456e022efc958bd50397"
+  }
+}

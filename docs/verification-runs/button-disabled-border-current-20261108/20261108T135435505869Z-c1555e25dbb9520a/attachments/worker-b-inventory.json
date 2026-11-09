@@ -1,0 +1,135 @@
+{
+  "scope": "Read-only source/saved-screenshot inspection. No product/test edits, runtime/browser attachment, build, service or agent.",
+  "product_owner": "Worker A: packages/ui/src/reference/refinement.css only",
+  "observed_before_main_build": {
+    "shared_rule": {
+      "file": "packages/ui/src/reference/refinement.css",
+      "line": 64,
+      "declaration": "border: 1px dashed var(--control-disabled-border)!important",
+      "selectors": [
+        "[data-slot=button]:is(:disabled,[aria-disabled=true])",
+        ".new-workspace [data-slot=button]:is(:disabled,[aria-disabled=true])",
+        "[data-slot=dialog-content] [data-slot=button]:is(:disabled,[aria-disabled=true])"
+      ]
+    },
+    "tokens": {
+      "ordinary": {
+        "background": "var(--muted)",
+        "foreground": "var(--foreground)",
+        "border": "var(--control-border)"
+      },
+      "light_base": {
+        "muted": "rgb(241,241,248)",
+        "foreground": "rgb(13,13,18)"
+      },
+      "dark_base": {
+        "muted": "rgb(26,26,36)",
+        "foreground": "rgb(248,248,252)"
+      },
+      "forced_colors": {
+        "background": "Canvas",
+        "foreground": "GrayText",
+        "border": "GrayText"
+      }
+    },
+    "cascade": [
+      "The explicit disabled !important rule overrides flat-ui border:0!important and primary button colors.",
+      "brand.css adds solid ButtonText control borders in forced colors; disabled selector has greater specificity and uses GrayText.",
+      "Focus indicators are independent outline declarations in flat-ui.css:31/34; do not remove or compare them as disabled borders."
+    ],
+    "shared_consumers": [
+      "packages/ui/src/reference/staff.css",
+      "packages/ui/src/reference/website.css",
+      "packages/ui/src/reference/Workspace.tsx",
+      "packages/ui/src/reference/Website.tsx"
+    ]
+  },
+  "representatives": [
+    {
+      "surface": "actual desktop login",
+      "source": "apps/desktop/src/companies/login.tsx",
+      "selector": ".signin-submit[data-slot=button]",
+      "label": "Đăng nhập",
+      "state": "snapshot.pending || !login || !password; no credential values recorded"
+    },
+    {
+      "surface": "actual desktop review",
+      "source": "apps/desktop/src/unavailable-views.tsx",
+      "labels": [
+        "Sửa đánh giá",
+        "Tạo phiên bản mới"
+      ],
+      "state": "native disabled",
+      "description": "review-unavailable-reason"
+    },
+    {
+      "surface": "actual desktop reports",
+      "source": "apps/desktop/src/unavailable-views.tsx",
+      "label": "Tải báo cáo CSV",
+      "state": "native disabled",
+      "description": "report-unavailable-reason"
+    },
+    {
+      "surface": "actual desktop account paging",
+      "source": "apps/desktop/src/accounts/workspace.tsx",
+      "label": "Tải thêm tài khoản",
+      "state": "!more || reading; compare enabled Tải lại danh sách only after settled fixture reads"
+    },
+    {
+      "surface": "desktop reference preview",
+      "source": "packages/ui/src/reference/Workspace.tsx",
+      "label": "Đổi người phụ trách",
+      "state": "disabled when !admin; preview only, not server role evidence"
+    },
+    {
+      "surface": "actual public website",
+      "source": "apps/web/app/PublicViews.tsx",
+      "labels": [
+        "Gửi hồ sơ",
+        "Tải biên nhận",
+        "Tra cứu hồ sơ"
+      ],
+      "state": "native disabled; no actual intake/tracking capability",
+      "enabled_comparison": "Về danh sách việc làm on receipt; Kiểm tra kết nối on jobs when not loading"
+    },
+    {
+      "surface": "portal",
+      "source": "packages/ui/src/reference/components/ui/dialog.tsx",
+      "state": "Shared disabled selector also covers buttons outside .new-workspace; main may use an already-owned isolated component fixture"
+    }
+  ],
+  "upload_zone": {
+    "file": "apps/web/app/accessibility.css",
+    "line": 36,
+    "selector": ".public-website .public-file-control",
+    "classification": "Upload presentation zone around disabled input[type=file], NOT a shared button",
+    "expected": "Preserve existing dashed border, PDF input disabled/accept/accessible name and status. Do not count this zone as a button-border failure."
+  },
+  "saved_screenshot": {
+    "pointer": ".local/nav-overview-20261107/open-native-current.json",
+    "captured_at": "2026-11-08T13:35:54.860577+00:00",
+    "path": ".local/nav-overview-20261107/open-native-20261108T133419/opened-native.png",
+    "sha256": "eb3b0e7eb5a7d6be4d284dd1211e2549ad3fc3723f2a01460afe1d884d41fb4e",
+    "view": ".local/nav-overview-20261107/open-native-20261108T133419/view.json",
+    "url": "http://tauri.localhost/",
+    "title": "Đăng nhập — Hồ sơ tuyển dụng",
+    "finding": "Saved login image visibly shows dashed disabled shared submit and separate solid focused username outline.",
+    "limit": "Inspected saved files only. No new live screenshot/connection; current dist contents do not alone prove executable asset identity."
+  },
+  "existing_test_search": {
+    "paths": [
+      "tests/",
+      "scripts/"
+    ],
+    "query": "dashed|borderStyle|border-style|control-disabled-border",
+    "mandatory_dashed_expectations": 0,
+    "existing_focus_check": {
+      "path": "tests/ui-accessibility-repair.mjs",
+      "line": 435,
+      "behavior": "Reads outlineStyle and borderStyle, asserts outline or border is not none; does not require dashed."
+    },
+    "recommendation": "No existing test source adjustment identified. Do not change unrelated focus assertion or upload-zone dashed presentation. Old private exploratory artifacts are not acceptance expectations."
+  },
+  "computed_runtime_observations": "NOT RUN; no fresh light/dark/forced-color measurements or keyboard claims",
+  "existing_focused_script": "None created or executed; main checklist supplied instead."
+}

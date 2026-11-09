@@ -1,0 +1,23 @@
+{
+  "argv": [
+    "<locked-python>",
+    "-B",
+    "-m",
+    "scripts.verification.verify",
+    "--root",
+    "<project>/.",
+    "--run",
+    "docs/verification-runs/button-disabled-border-20261108/20261108T134819486758Z-9c3913c92db42416",
+    "--settings",
+    "<project>/.local/ui-reference-20261031/baseline-settings.json",
+    "--checkpoint"
+  ],
+  "cwd": ".",
+  "phase": "main-checks",
+  "run": "docs/verification-runs/button-disabled-border-20261108/20261108T134819486758Z-9c3913c92db42416",
+  "schema": "cv-actual-verifier-invocation/v1",
+  "source_digest": "54ac55275d21f6120051ed5b477be6678a45718254a4849fda3e8341f403bec7",
+  "started_at": "2026-11-08T13:50:29.662245+00:00",
+  "streams": "actual captured byte streams; no reconstructed output",
+  "timeout_seconds": 600
+}

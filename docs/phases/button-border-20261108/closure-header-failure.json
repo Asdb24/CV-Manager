@@ -1,0 +1,9 @@
+{
+  "at": "2026-11-08T14:05:19.956083+00:00",
+  "run": "docs/verification-runs/button-disabled-border-current-20261108/20261108T135435505869Z-c1555e25dbb9520a",
+  "failure": "Owner process verified persisted semantics but returned source instead of required source_digest/run/sealed fields; closure raised KeyError source_digest before seal.",
+  "sealed": false,
+  "product_source_changed": false,
+  "original_program_and_run_preserved": true,
+  "continuation": "Separate finalization admits exact observations, adapts verifier envelope to actual declared framework contract and runs independent pre/post programs."
+}

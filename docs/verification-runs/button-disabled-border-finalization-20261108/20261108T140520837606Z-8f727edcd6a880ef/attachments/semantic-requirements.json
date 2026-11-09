@@ -1,0 +1,73 @@
+{
+  "schema": "cv-acceptance/v1",
+  "owner": "button-disabled-border-current-20261108",
+  "review_required": true,
+  "independent_verifier": {
+    "argv": [
+      "{python}",
+      "-B",
+      ".local/button-border-20261108/current/verify.py",
+      "{run}"
+    ]
+  },
+  "commands": [
+    {
+      "id": "admit",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        ".local/button-border-20261108/current/admit.py"
+      ],
+      "required_artifacts": [
+        "admission.json",
+        "web-results.json"
+      ]
+    },
+    {
+      "id": "native-large",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        ".local/button-border-20261108/current/runtime-probe.py",
+        "large"
+      ],
+      "required_artifacts": [
+        "results.json"
+      ]
+    },
+    {
+      "id": "native-small",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        ".local/button-border-20261108/current/runtime-probe.py",
+        "small"
+      ],
+      "required_artifacts": [
+        "results.json"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "SETTLED_DISABLED_BORDER_AND_UNCHANGED_BUILD_WEB",
+      "commands": [
+        "admit",
+        "native-large",
+        "native-small"
+      ]
+    }
+  ],
+  "selected_private_runners": {
+    ".local/button-border-20261108/current/inspect.mjs": "30e291509b3f32b27f09fd493be34516eed824a34625bec0ef18e42c71406a07",
+    ".local/button-border-20261108/current/runtime-probe.py": "f379fe57f45f2d86a8e275f5107ec3d2daa2907d52d13a84e5aa143b8fccbb40",
+    ".local/button-border-20261108/current/verify.py": "ac6644be7b18090315dbef5fd2803adb79cdbcf9f0e9456e022efc958bd50397",
+    ".local/button-border-20261108/current/admit.py": "c96de5fb0b0f48684218fee457d773cbb7b9e7552d96d3acdf1c85004113f46f"
+  }
+}

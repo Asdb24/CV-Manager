@@ -1,0 +1,115 @@
+{
+  "kind": "actual-built-native",
+  "viewport": {
+    "width": 1024,
+    "height": 768,
+    "dpr": 2
+  },
+  "checks": [
+    {
+      "id": "native-disabled-border-and-geometry",
+      "before": {
+        "disabled": true,
+        "ariaDisabled": null,
+        "borderStyle": "dashed",
+        "borderColor": "rgba(104, 104, 128, 0.04)",
+        "borderWidth": "1px",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "oklab(0.556511 -0.0340008 -0.240588 / 0.5)",
+        "background": "rgb(241, 241, 248)",
+        "color": "rgb(13, 13, 18)",
+        "cursor": "wait",
+        "opacity": "1",
+        "width": 410,
+        "height": 46,
+        "x": 551.75,
+        "y": 713.9453125
+      },
+      "after": {
+        "disabled": true,
+        "ariaDisabled": null,
+        "borderStyle": "solid",
+        "borderColor": "rgba(104, 104, 128, 0.114)",
+        "borderWidth": "1px",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "oklab(0.556511 -0.0340008 -0.240588 / 0.5)",
+        "background": "rgb(241, 241, 248)",
+        "color": "rgb(13, 13, 18)",
+        "cursor": "wait",
+        "opacity": "1",
+        "width": 410,
+        "height": 46,
+        "x": 551.75,
+        "y": 713.9453125
+      },
+      "comparison": "Previous published CSS temporarily appended to same isolated built native page; not an old binary execution."
+    },
+    {
+      "id": "native-disabled-hover",
+      "style": {
+        "disabled": true,
+        "ariaDisabled": null,
+        "borderStyle": "solid",
+        "borderColor": "rgba(0, 0, 0, 0)",
+        "borderWidth": "1px",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "oklab(0.556511 -0.0340008 -0.240588 / 0.5)",
+        "background": "rgb(241, 241, 248)",
+        "color": "rgb(13, 13, 18)",
+        "cursor": "wait",
+        "opacity": "1",
+        "width": 410,
+        "height": 46,
+        "x": 551.75,
+        "y": 697.9453125
+      }
+    },
+    {
+      "id": "native-enabled-keyboard-focus",
+      "style": {
+        "disabled": false,
+        "ariaDisabled": null,
+        "borderStyle": "none",
+        "borderColor": "rgb(243, 244, 246)",
+        "borderWidth": "0px",
+        "outlineStyle": "solid",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(0, 62, 184)",
+        "background": "rgb(141, 162, 211)",
+        "color": "rgb(243, 244, 246)",
+        "cursor": "pointer",
+        "opacity": "1",
+        "width": 410,
+        "height": 46,
+        "x": 551.75,
+        "y": 697.529541015625
+      }
+    },
+    {
+      "id": "native-forced-colors",
+      "style": {
+        "disabled": true,
+        "ariaDisabled": null,
+        "borderStyle": "solid",
+        "borderColor": "rgb(96, 0, 0)",
+        "borderWidth": "1px",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px",
+        "outlineColor": "rgb(96, 0, 0)",
+        "background": "rgb(255, 255, 255)",
+        "color": "rgb(96, 0, 0)",
+        "cursor": "wait",
+        "opacity": "1",
+        "width": 410,
+        "height": 46,
+        "x": 551.75,
+        "y": 697.9453125
+      }
+    }
+  ],
+  "errors": [],
+  "postRequests": 0
+}

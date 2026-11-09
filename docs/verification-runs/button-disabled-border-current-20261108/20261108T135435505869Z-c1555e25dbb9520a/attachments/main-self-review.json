@@ -1,0 +1,27 @@
+{
+  "source_digest": "54ac55275d21f6120051ed5b477be6678a45718254a4849fda3e8341f403bec7",
+  "candidate_tree": "5d1439313c506ffaf68125220d916188f92572d9",
+  "owned_product_files": [
+    "packages/ui/src/reference/refinement.css"
+  ],
+  "main_checks": "Current run admission+twoactualnative probecommands pass. Oldbuild/web successes readback separately; no duplicateexecution counted.",
+  "actual_native_observations": [
+    4,
+    4
+  ],
+  "actual_website_route_viewport_observations": 6,
+  "worker_a_component_checks": "24 style and24 focus fixture observations; separate from native/business tests.",
+  "worker_b_inventory": "No product changes; classified shared button consumers, preserved upload-label border and existing focus requirement.",
+  "visual_review": "Main inspected actual native disabled-button crop: no visible border, original shape/text/arrow preserved.",
+  "limits": "No business/API/DB/model/AA certification. Previous native process was unavailable for old-binary precheck; matched before/after geometry uses explicit temporary published-CSS comparison on isolated current native render.",
+  "conclusion": "Mainchecks and selfreview complete for current settled-observation definition; SAMEreview pending.",
+  "actual_current_run": "docs/verification-runs/button-disabled-border-current-20261108/20261108T135435505869Z-c1555e25dbb9520a",
+  "owner_verifier": "Current independent read-only program exited0 afteractualfile readback.",
+  "correction": "Original owner verifier rejected a border-color sample taken mid-transition; originalrun remains unsealed. New harness waits for settled color; unchanged threebuild+sixweb observations admitted, onlynative probes rerun.",
+  "final_visible_user_window": {
+    "crop": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\button-border-20261108\\user-open-135739\\button.png",
+    "sha256": "31efdba421e4132c0d491b93517c05aedb3a622b08c2aae501bc0350037596f8",
+    "native_pid": 23632,
+    "observed": "Main inspected settled reopened .exe: readable Đăng nhập label and arrow, no visible border; no login submitted."
+  }
+}

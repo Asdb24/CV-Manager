@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-08T13:53:43.269210+00:00",
+  "run": "docs/verification-runs/button-disabled-border-20261108/20261108T134819486758Z-9c3913c92db42416",
+  "reason": "Separate owner verifier rejected native after-comparison color sampled during an existing CSS transition. Final transparency was checked initially and on hover, but matched comparison row was not settled. Original result is not accepted as full proof.",
+  "coordinator_pid": 4532,
+  "source": "54ac55275d21f6120051ed5b477be6678a45718254a4849fda3e8341f403bec7",
+  "sealed": false
+}

@@ -1,0 +1,154 @@
+{
+  "actual_response_text": "CLOSED / PASS — supplemental review preserves the original completed one-file CSS review and approval of source 54ac55275d21f6120051ed5b477be6678a45718254a4849fda3e8341f403bec7 / candidate 5d1439313c506ffaf68125220d916188f92572d9. Verified the self-review change is only appended final_visible_user_window; without that field its reconstructed bytes match the original pinned SHA-256. The supplemental crop is byte-identical to a previously inspected current native image. Updated input_pins.main_self_review to f7acdfdf65fc3eca7734df74a390265ad3b6456acf73b47a26d370f044d5d4aa. Original review preserved at C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\button-border-20261108\\reviewer\\fermat-20261108T135811132970Z\\review.json with SHA-256 7277fde972e976c52dd7bb5561c14f08ac9a2268c0d97a084692d06d97ef4525. No new product tests or source changes; exact sealed evidence delivery remains separate.",
+  "at": "2026-11-08T14:01:34.984849+00:00",
+  "candidate_tree": "5d1439313c506ffaf68125220d916188f92572d9",
+  "confirmed_critical_or_high_open": [],
+  "findings": [],
+  "findings_and_responses": [
+    {
+      "finding": "Original native after-comparison sample was read during an existing border-color transition",
+      "response": "Preserved original unsealed run. New pinned private harness waits for settled style and freshly records both native sizes. Current persisted values and admission readbacks independently verified.",
+      "reviewer_disposition": "CLOSED; evidence correction, no product CSS correction needed"
+    },
+    {
+      "finding": "No actionable product defect found in bounded CSS delta",
+      "response": "Exact diff, source pins, current native images, settled geometry/state, focus, forced colors and unchanged upload-label rule reviewed.",
+      "reviewer_disposition": "CLOSED"
+    }
+  ],
+  "input_pins": {
+    "candidate_json": "972069049f079825ee24fe8b0365f49da5c66f243939c2937c480083af1cf827",
+    "current_inspector": "30e291509b3f32b27f09fd493be34516eed824a34625bec0ef18e42c71406a07",
+    "current_owner_verifier": "ac6644be7b18090315dbef5fd2803adb79cdbcf9f0e9456e022efc958bd50397",
+    "current_report": "e193d1857bd1b39d49fdaab2a4ed64284fa3824a2a7a50bfe45455db11b0dc71",
+    "current_requirements": "c3a540d86c387156585e1fd3fdcddc17a08422c3028249d478a94795a7856954",
+    "failure_disclosure": "ec0ee0c39556f7cb0f94e2ee8ac71481dcef078aba941e5efa788cb1587466d7",
+    "main_self_review": "f7acdfdf65fc3eca7734df74a390265ad3b6456acf73b47a26d370f044d5d4aa",
+    "product_css": "33e35db94dda7193c0c2ab214afb2b8d6b4d548cad71c70a82d0e01f57eec825"
+  },
+  "limits": [
+    "Only shared disabled-button border styling; no global application, API/DB/model/phase/release acceptance",
+    "Before/after comparison uses prior published CSS in current native render; no old-binary execution claimed",
+    "No cross-suite grand total; old rejected native samples and synthetic fixture rows are not extra accepted product tests",
+    "Reviewer recomputed persisted acceptance checks read-only; did not execute owner program or any Git command",
+    "Sanitized evidence delivery scope may include exact original/current raw observations, failure disclosure, reproduction definitions, review/report and completion readbacks; no private config, runtime credentials, database/model/binary payloads",
+    "Exact sealed evidence payload tree and private remote delivery not yet reviewed"
+  ],
+  "outcome": "CLOSED",
+  "owned_product_files": [
+    "packages/ui/src/reference/refinement.css"
+  ],
+  "parent": "55dcbf452a779e9595acdbf39d36237d900fe37c",
+  "read_only": true,
+  "reviewer": "Fermat",
+  "reviewer_ids": [
+    "01a1acf5-e38f-79c2-8564-c6d866db5df5"
+  ],
+  "run": "docs/verification-runs/button-disabled-border-current-20261108/20261108T135435505869Z-c1555e25dbb9520a",
+  "source_digest": "54ac55275d21f6120051ed5b477be6678a45718254a4849fda3e8341f403bec7",
+  "supplement": {
+    "crop_byte_identical_to_previously_inspected": [
+      {
+        "path": "docs\\verification-runs\\button-disabled-border-current-20261108\\20261108T135435505869Z-c1555e25dbb9520a\\commands\\native-large\\attempt-1\\artifacts\\disabled.png",
+        "sha256": "31efdba421e4132c0d491b93517c05aedb3a622b08c2aae501bc0350037596f8"
+      }
+    ],
+    "current_main_self_review_sha256": "f7acdfdf65fc3eca7734df74a390265ad3b6456acf73b47a26d370f044d5d4aa",
+    "kind": "Nonproduct self-review input-pin supplement",
+    "new_product_test_executions": 0,
+    "only_appended_field": "final_visible_user_window",
+    "original_main_self_review_sha256": "e2a590a0af624a8a833c67775bca80192b4b6b52ce837c977205d03c9f62cd78",
+    "original_review_path": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\button-border-20261108\\reviewer\\fermat-20261108T135811132970Z\\review.json",
+    "original_review_sha256": "7277fde972e976c52dd7bb5561c14f08ac9a2268c0d97a084692d06d97ef4525",
+    "prior_self_review_bytes_reconstructed_hash_matches": true,
+    "source_and_candidate_approval_unchanged": true,
+    "supplemental_crop": {
+      "crop": "C:\\Users\\DHTT\\Downloads\\Download\\do an cn\\.local\\button-border-20261108\\user-open-135739\\button.png",
+      "native_pid": 23632,
+      "observed": "Main inspected settled reopened .exe: readable Đăng nhập label and arrow, no visible border; no login submitted.",
+      "sha256": "31efdba421e4132c0d491b93517c05aedb3a622b08c2aae501bc0350037596f8"
+    }
+  },
+  "verification": {
+    "admitted_builds": 3,
+    "admitted_next_route_viewport_observations": 6,
+    "admitted_web_and_end_receipts_byte_identical": true,
+    "current_commands": [
+      {
+        "command": "admit",
+        "exit_code": 0,
+        "source_drift": false
+      },
+      {
+        "command": "native-large",
+        "exit_code": 0,
+        "source_drift": false
+      },
+      {
+        "command": "native-small",
+        "exit_code": 0,
+        "source_drift": false
+      }
+    ],
+    "current_private_code_pins_match": true,
+    "fresh_native_observations": [
+      {
+        "command": "native-large",
+        "geometry_and_state_unchanged": true,
+        "observations": 4,
+        "posts": 0,
+        "transparent_after": true,
+        "viewport": {
+          "dpr": 2,
+          "height": 800,
+          "width": 1280
+        }
+      },
+      {
+        "command": "native-small",
+        "geometry_and_state_unchanged": true,
+        "observations": 4,
+        "posts": 0,
+        "transparent_after": true,
+        "viewport": {
+          "dpr": 2,
+          "height": 768,
+          "width": 1024
+        }
+      }
+    ],
+    "independently_recomputed_candidate_tree": "5d1439313c506ffaf68125220d916188f92572d9",
+    "main_checkpoint_manifest_files_match": true,
+    "migration_directory_files_preserved": 114,
+    "new_build_or_web_executions_in_current_run": 0,
+    "new_reviewer_product_test_executions": 0,
+    "old_native_rows_not_accepted": true,
+    "original_files_unchanged": 104,
+    "original_hash_size_mtime_mismatches": [],
+    "original_run": "docs/verification-runs/button-disabled-border-20261108/20261108T134819486758Z-9c3913c92db42416",
+    "original_run_remains_unsealed": true,
+    "product_delta_exact": [
+      "packages/ui/src/reference/refinement.css"
+    ],
+    "root_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+    "source_map_files": 812,
+    "source_mismatches": [],
+    "worker_focus_observations": 24,
+    "worker_scope": "Synthetic isolated Chromium fixture; separate from actual native/Next observations",
+    "worker_style_observations": 24
+  },
+  "visually_inspected": [
+    {
+      "path": "docs\\verification-runs\\button-disabled-border-current-20261108\\20261108T135435505869Z-c1555e25dbb9520a\\commands\\native-large\\attempt-1\\artifacts\\disabled.png",
+      "sha256": "31efdba421e4132c0d491b93517c05aedb3a622b08c2aae501bc0350037596f8"
+    },
+    {
+      "path": "docs\\verification-runs\\button-disabled-border-current-20261108\\20261108T135435505869Z-c1555e25dbb9520a\\commands\\native-small\\attempt-1\\artifacts\\keyboard-focus.png",
+      "sha256": "33cbde2e5d6809d4fe66748cce0394884f67fd56f1ecc6742be479bdf6821137"
+    },
+    {
+      "path": "docs\\verification-runs\\button-disabled-border-20261108\\20261108T134819486758Z-9c3913c92db42416\\commands\\public-web\\attempt-1\\artifacts\\web-390.png",
+      "sha256": "a0daf3eb274415b88411a0e3bb80ecfaf99a7d8876f5bfd61f667240ff2ead0f"
+    }
+  ]
+}
