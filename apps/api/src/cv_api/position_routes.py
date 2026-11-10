@@ -16,6 +16,7 @@ from cv_foundation.position_contracts import (
     PositionQuery,
     PositionRead,
     PositionRecord,
+    PositionRestoreResult,
     PositionResult,
 )
 from fastapi import APIRouter, Query
@@ -75,6 +76,20 @@ def router(positions: Positions) -> APIRouter:
         key: OperationKey,
     ) -> PositionResult:
         return positions.command("archive", token, key, company_id, body, position_id)
+
+    @routes.post(
+        "/{position_id}/restore",
+        response_model=PositionRestoreResult,
+        operation_id="restorePosition",
+    )
+    def restore(
+        company_id: UUID,
+        position_id: UUID,
+        body: PositionGuard,
+        token: StaffProof,
+        key: OperationKey,
+    ) -> PositionRestoreResult:
+        return positions.restore(token, key, company_id, position_id, body)
 
     @routes.get("/{position_id}/jd-versions", response_model=JDPage, operation_id="listJDVersions")
     def jds(

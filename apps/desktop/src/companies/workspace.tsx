@@ -14,10 +14,14 @@ import {
   type CompanyOwner,
   type CompanyFailure,
   type CompanyCommand,
+  type CompanyRestoreCommand,
 } from "@cv/api-client/company";
+import { Button as RestoreButton } from "@cv/ui/reference/components/ui/button";
+import { DialogFooter } from "@cv/ui/reference/components/ui/dialog";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "./access";
-import { CompanyDialog } from "./dialog";
+import { CompanyDialog, RestoreDialog } from "./dialog";
+import { describeRestore } from "../restore-summary";
 import { CompanyForm, draftOf, type CompanyDraft } from "./form";
 import { PositionWorkspace } from "../positions/workspace";
 import "./reference-layout.css";
@@ -28,7 +32,7 @@ import {
   type PendingCompanyCommand as Pending,
 } from "./commands";
 
-type Editor = { kind: "create" | "edit" | "archive"; base: Company | null };
+type Editor = { kind: Pending["kind"]; base: Company | null };
 export function CompanyWorkspace({
   session,
   access,
@@ -72,10 +76,19 @@ export function CompanyWorkspace({
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<CompanyFailure | null>(null);
   const [success, setSuccess] = useState("");
+  const [restoreSummary, setRestoreSummary] = useState<
+    CompanyRestoreCommand["restore"] | null
+  >(null);
   const [suggestions, setSuggestions] = useState<
     CompanyCommand["duplicate_suggestions"]
   >([]);
   const successTarget = useRef<string | null>(null);
+  const successMessage =
+    selectedId === successTarget.current
+      ? restoreSummary && company?.id === selectedId
+        ? describeRestore(restoreSummary, company.archived_at !== null)
+        : success
+      : "";
   const [editor, setEditor] = useState<Editor | null>(null);
   const [draft, setDraft] = useState<CompanyDraft>(draftOf(null));
   const [formError, setFormError] = useState<CompanyFailure | null>(null);
@@ -91,7 +104,7 @@ export function CompanyWorkspace({
   const writeAllowed = useRef(canWrite);
   writeAllowed.current = canWrite;
   const submitting = useRef(false);
-  const activeMutation = useRef<string | null>(null);
+  const activeMutation = useRef<symbol | null>(null);
   const alive = useRef(true);
   const editorRef = useRef(editor);
   editorRef.current = editor;
@@ -116,6 +129,7 @@ export function CompanyWorkspace({
     setEditor(null);
     if (selectedId !== successTarget.current) {
       setSuccess("");
+      setRestoreSummary(null);
       setSuggestions([]);
     }
     setConflict(null);
@@ -270,7 +284,7 @@ export function CompanyWorkspace({
           setCompany(value);
           const editing = editorRef.current;
           if (
-            editing?.kind === "edit" &&
+            editing &&
             editing.base &&
             value.revision !== editing.base.revision
           )
@@ -316,7 +330,7 @@ export function CompanyWorkspace({
   ]);
 
   function closeEditor() {
-    if (submitting.current || pending) return;
+    if (editor?.kind !== "restore" && (submitting.current || pending)) return;
     mutations.clear();
     command.current = null;
     submitting.current = false;
@@ -346,11 +360,22 @@ export function CompanyWorkspace({
       void submit(false, previous);
       return;
     }
+    if (remembered.size > 0) {
+      setFailure({
+        code: "COMMAND_UNCONFIRMED",
+        message:
+          "Tiếp tục thao tác đang chờ xác nhận trước khi gửi yêu cầu khác.",
+        field: null,
+        action: "retry_same_key",
+      });
+      return;
+    }
     command.current = null;
     setFormError(null);
     setConflict(null);
     setUncertain(false);
     setSuccess("");
+    setRestoreSummary(null);
     setDraft(draftOf(kind === "create" ? null : company));
     setEditor({ kind, base: kind === "create" ? null : company });
   }
@@ -359,7 +384,13 @@ export function CompanyWorkspace({
       ? { kind: recovered.kind, base: recovered.base }
       : editor;
     if (!editing || !page || submitting.current || !canWrite) return;
-    if (!recovered && editing.kind !== "archive" && !draft.name.trim()) return;
+    if (
+      !recovered &&
+      editing.kind !== "archive" &&
+      editing.kind !== "restore" &&
+      !draft.name.trim()
+    )
+      return;
     if (conflict && !reapply) return;
     const choice =
       reapply && conflict ? { ...editing, base: conflict } : editing;
@@ -381,7 +412,8 @@ export function CompanyWorkspace({
     command.current = operation;
     remembered.set(operation.target, operation);
     submitting.current = true;
-    activeMutation.current = operation.key;
+    const owner = Symbol();
+    activeMutation.current = owner;
     setPending(true);
     setFormError(null);
     const ticket = operation.ticket;
@@ -391,7 +423,8 @@ export function CompanyWorkspace({
       currentAuthority.current === operation.scope &&
       currentSelected.current === expectedSelected &&
       writeAllowed.current &&
-      command.current === operation;
+      command.current === operation &&
+      remembered.get(operation.target) === operation;
     try {
       if (!operation.completion || (!operation.active && !recovered)) {
         operation.active = true;
@@ -401,12 +434,19 @@ export function CompanyWorkspace({
         operation.completion = (async () => {
           if (operation.kind === "create")
             return repository.create(operation.body, operation.key, signal);
-          if (!operation.id || operation.revision === null)
+          if (!operation.id || operation.revision === null || !operation.guard)
             throw new Error("REVISION_REQUIRED");
+          if (operation.kind === "restore")
+            return repository.restore(
+              operation.id,
+              operation.guard,
+              operation.key,
+              signal,
+            );
           if (operation.kind === "archive")
             return repository.archive(
               operation.id,
-              { expected_revision: operation.revision },
+              operation.guard,
               operation.key,
               signal,
             );
@@ -427,8 +467,9 @@ export function CompanyWorkspace({
           },
         );
       }
-      const outcome = await operation.completion;
-      if (!isCurrent()) return;
+      const attempt = operation.completion;
+      const outcome = await attempt;
+      if (!isCurrent() || operation.completion !== attempt) return;
       if (!outcome.ok) throw outcome.error;
       const result = outcome.value;
       remembered.delete(operation.target);
@@ -437,11 +478,8 @@ export function CompanyWorkspace({
       if (!isCurrent()) return;
       const failure = companyFailure(error);
       setFormError(failure.record);
-      if (
-        failure.status === 409 &&
-        failure.record.code === "COMPANY_REVISION_CONFLICT" &&
-        operation.id
-      ) {
+      if (failure.status > 0 && failure.status < 500) setUncertain(false);
+      if (failure.status === 409 && operation.id) {
         const companyId = operation.id;
         try {
           const current = await mutations.run(
@@ -460,7 +498,7 @@ export function CompanyWorkspace({
         if (command.current === operation) command.current = null;
         if (remembered.get(operation.target) === operation)
           remembered.delete(operation.target);
-      } else if (failure.status === 0 || failure.status === 503) {
+      } else if (failure.status === 0 || failure.status >= 500) {
         setUncertain(true);
       } else {
         command.current = null;
@@ -472,7 +510,7 @@ export function CompanyWorkspace({
         session.isCurrent(ticket) &&
         currentAuthority.current === operation.scope &&
         currentSelected.current === expectedSelected &&
-        activeMutation.current === operation.key
+        activeMutation.current === owner
       ) {
         activeMutation.current = null;
         submitting.current = false;
@@ -480,21 +518,30 @@ export function CompanyWorkspace({
       }
     }
   }
-  function confirmed(result: CompanyCommand, kind: Editor["kind"]) {
+  function confirmed(
+    result: CompanyCommand | CompanyRestoreCommand,
+    kind: Editor["kind"],
+  ) {
+    scope.clear();
     successTarget.current = result.company.id;
     command.current = null;
     setUncertain(false);
     setEditor(null);
     setConflict(null);
     setCompany(result.company);
+    setRestoreSummary("restore" in result ? result.restore : null);
     setSuccess(
-      kind === "create"
-        ? "Đã tạo công ty."
-        : kind === "archive"
-          ? "Đã lưu trữ công ty."
-          : "Đã cập nhật công ty.",
+      "restore" in result
+        ? describeRestore(result.restore, result.company.archived_at !== null)
+        : kind === "create"
+          ? "Đã tạo công ty."
+          : kind === "archive"
+            ? "Đã lưu trữ công ty."
+            : "Đã cập nhật công ty.",
     );
-    setSuggestions(result.duplicate_suggestions);
+    setSuggestions(
+      "duplicate_suggestions" in result ? result.duplicate_suggestions : [],
+    );
     if (selectedId !== result.company.id) onSelect(result.company.id);
     else setQuery((previous) => ({ ...previous, serial: previous.serial + 1 }));
   }
@@ -596,7 +643,7 @@ export function CompanyWorkspace({
           </Button>
         </StateNotice>
       )}
-      {success && <StateNotice kind="success" title={success} />}
+      {successMessage && <StateNotice kind="success" title={successMessage} />}
       {suggestions.length > 0 && (
         <StateNotice kind="info" title="Có công ty trùng tên">
           Các công ty vẫn được lưu riêng. Mở từng công ty để kiểm tra thông tin:
@@ -700,6 +747,14 @@ export function CompanyWorkspace({
                       <StateNotice kind="info" title="Công ty đã lưu trữ">
                         Bạn vẫn có thể xem chi tiết nếu có quyền. Lịch sử được
                         giữ nguyên.
+                        <RestoreButton
+                          disabled={!canWrite || loading}
+                          onClick={() => {
+                            open("restore");
+                          }}
+                        >
+                          Khôi phục công ty
+                        </RestoreButton>
                       </StateNotice>
                     ) : (
                       <div className="company-actions">
@@ -903,7 +958,82 @@ export function CompanyWorkspace({
           )}
         </>
       )}
-      {editor && page && canWrite && (
+      {editor?.kind === "restore" && page && canWrite && (
+        <RestoreDialog
+          title="Khôi phục công ty"
+          description={`Xác nhận khôi phục ${editor.base?.name ?? "công ty đã chọn"} ở phiên bản ${String(editor.base?.revision)}. Các vị trí liên quan giữ trạng thái riêng.`}
+          onClose={closeEditor}
+        >
+          {pending && (
+            <p role="status">
+              Đang chờ máy chủ xác nhận. Có thể đóng hộp thoại và tiếp tục thao
+              tác sau.
+            </p>
+          )}
+          {uncertain && (
+            <p role="status">
+              Chưa xác nhận kết quả. Thử lại sẽ dùng đúng nội dung và khóa của
+              lần gửi trước.
+            </p>
+          )}
+          {formError && <p role="alert">{formError.message}</p>}
+          {formError && !conflict && (
+            <RestoreButton
+              variant="outline"
+              disabled={pending}
+              onClick={() => {
+                closeEditor();
+                void load();
+              }}
+            >
+              Tải lại công ty
+            </RestoreButton>
+          )}
+          {conflict && (
+            <div role="status">
+              <p>
+                Công ty đã có phiên bản mới. Đọc lại trạng thái trước khi xác
+                nhận.
+              </p>
+              <RestoreButton
+                variant="outline"
+                disabled={pending}
+                onClick={() => {
+                  setEditor({ ...editor, base: conflict });
+                  setCompany(conflict);
+                  setConflict(null);
+                  setFormError(null);
+                  command.current = null;
+                  setUncertain(false);
+                }}
+              >
+                Đọc bản mới
+              </RestoreButton>
+            </div>
+          )}
+          {editor.base?.archived_at === null && (
+            <p>Công ty hiện đang hoạt động.</p>
+          )}
+          <DialogFooter>
+            <RestoreButton variant="outline" onClick={closeEditor}>
+              Đóng
+            </RestoreButton>
+            <RestoreButton
+              disabled={pending || !!conflict || !editor.base?.archived_at}
+              onClick={() => {
+                void submit();
+              }}
+            >
+              {pending
+                ? "Đang khôi phục…"
+                : uncertain
+                  ? "Thử lại cùng thao tác"
+                  : "Xác nhận khôi phục công ty"}
+            </RestoreButton>
+          </DialogFooter>
+        </RestoreDialog>
+      )}
+      {editor && editor.kind !== "restore" && page && canWrite && (
         <CompanyDialog
           pending={pending}
           title={

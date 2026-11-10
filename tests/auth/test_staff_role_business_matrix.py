@@ -73,9 +73,7 @@ def matrix_workspace(
     request: pytest.FixtureRequest,
     tmp_path: Path,
 ) -> Iterator[AuthWorkspace]:
-    with make_workspace(
-        pytestconfig, monkeypatch, str(request.param), tmp_path, migration_revision=HEAD
-    ) as value:
+    with make_workspace(pytestconfig, monkeypatch, str(request.param), tmp_path) as value:
         yield value
 
 
@@ -1044,10 +1042,25 @@ def test_role_public_final_expiry_rolls_back_intake(matrix_workspace: AuthWorksp
     report("PUBLIC_FINAL_CLOCK_ROLLBACK", before_sha256=digest(before), after_sha256=digest(after))
 
 
+@pytest.fixture(params=["local", "server"])
+def legacy_intake_review_workspace(
+    pytestconfig: pytest.Config,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+) -> Iterator[AuthWorkspace]:
+    """Exercise the historical 0040 intake command before its runtime revocation."""
+    with make_workspace(
+        pytestconfig, monkeypatch, str(request.param), tmp_path, migration_revision=HEAD
+    ) as workspace:
+        select_head(monkeypatch)
+        yield workspace
+
+
 def test_role_public_review_requires_finalized_file_and_explicit_link(
-    matrix_workspace: AuthWorkspace,
+    legacy_intake_review_workspace: AuthWorkspace,
 ) -> None:
-    w = matrix_workspace
+    w = legacy_intake_review_workspace
     f = bootstrap_business(w)
     person = create_candidate(w, f)
     publication = public_fixture(w, f)

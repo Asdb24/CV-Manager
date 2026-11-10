@@ -1,0 +1,6 @@
+{
+  "code": "EVIDENCE_JSON_MISSING_OR_INVALID",
+  "outcome": "INCOMPLETE_OR_FAILED",
+  "schema": "cv-run-failure/v1",
+  "successful_seal": false
+}

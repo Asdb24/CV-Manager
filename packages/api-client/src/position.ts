@@ -3,6 +3,9 @@ import type { components } from "./generated/staff";
 
 export type Position = components["schemas"]["PositionRecord"];
 export type PositionPage = components["schemas"]["PositionPage"];
+export type PositionRestore = components["schemas"]["PositionGuard"];
+export type PositionRestoreCommand =
+  components["schemas"]["PositionRestoreResult"];
 export type JD = components["schemas"]["JDRecord"];
 export type Rubric = components["schemas"]["RubricRecord"];
 export type Definition = components["schemas"]["RubricDefinition"];

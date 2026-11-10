@@ -22,6 +22,7 @@ from cv_foundation.candidate_contracts import (
     CandidatePage,
     CandidateQuery,
     CandidateRecord,
+    CandidateRestoreResult,
     CandidateResult,
     candidate_constraints,
 )
@@ -61,7 +62,7 @@ def persistence_error(error: PersistenceError) -> CandidateError:
         return CandidateError("CANDIDATE_ACCESS_DENIED", 403, "Quyền hoặc đồng ý đã hết hiệu lực.")
     if code == "CANDIDATE_NOT_FOUND":
         return CandidateError(code, 404, "Không tìm thấy ứng viên trong phạm vi được phép.")
-    if code == "CANDIDATE_IDEMPOTENCY_CONFLICT":
+    if code in {"CANDIDATE_IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_CONFLICT"}:
         return CandidateError(
             "IDEMPOTENCY_CONFLICT", 409, "Khóa thao tác đã dùng cho nội dung khác."
         )
@@ -218,8 +219,9 @@ class Candidates:
                     "CANDIDATE_INPUT_INVALID", 422, "Kiểm tra giới hạn trường.", name
                 )
         payload = body.model_dump(mode="json", exclude={"expected_revision"})
+        model = CandidateRestoreResult if op == "restore" else CandidateResult
         with self.transaction(proof) as tx:
-            result = CandidateResult.model_validate(
+            result = model.model_validate(
                 self.value(
                     tx,
                     "SELECT cv.candidate_write_v2(%s,%s,%s,%s,%s,%s)",
@@ -234,3 +236,8 @@ class Candidates:
                 )
             )
         return result
+
+    def restore(
+        self, proof: str, key: UUID, candidate: UUID, body: CandidateGuard
+    ) -> CandidateRestoreResult:
+        return cast(CandidateRestoreResult, self.command("restore", proof, key, body, candidate))

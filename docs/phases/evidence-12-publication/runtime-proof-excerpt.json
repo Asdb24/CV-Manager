@@ -1,0 +1,95 @@
+{
+  "schema": "cv-phase12-completion-proof/v1",
+  "verified": true,
+  "scope": "Archived evidence integrity and current applicability reconciliation",
+  "current_source_digest": "66a700b382e5b8521f68163fbe46ea0a5c05d8523dce0ee8bfd31a48c720d6cd",
+  "backend_applicability": {
+    "matched_existing_inputs": 297,
+    "scoped_inputs_sha256": "e4afa9826f434a4adf0678f2c69a761462c813eac6edf740f555be57147e9265",
+    "new_readonly_tools": [
+      "scripts/phase12_completion_verify.py",
+      "scripts/phase12_final_verify.py",
+      "tests/verification/test_phase12_completion_proof.py"
+    ],
+    "exact_global_equality": false,
+    "scope": "Backend dependency applicability recomputed from source inventories"
+  },
+  "backend": {
+    "counts": {
+      "backend-http-postgresql": 20,
+      "company-position-regression": 36,
+      "candidate-regression": 32,
+      "role-business-regression": 86,
+      "configuration-regression": 41,
+      "verification-regression": 71
+    },
+    "identities_sha256": "c73f8ba2b2c4319570bef1cd9bd3676833d873ebb81fd52f607d9e47b5b8b1d2",
+    "artifact_count": 183,
+    "backend_readback_count": 15
+  },
+  "ui": {
+    "counts": {
+      "browser-http-postgresql-public": 10
+    },
+    "identities_sha256": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+    "artifact_count": 195,
+    "backend_readback_count": 0
+  },
+  "ui_current_source": {
+    "exact_global_equality": false,
+    "new_readonly_tools": [
+      "scripts/phase12_completion_verify.py",
+      "scripts/phase12_final_verify.py",
+      "tests/verification/test_phase12_completion_proof.py"
+    ],
+    "metadata_changes": [
+      {
+        "after_sha256": "d93cfb1e6708e9ee182abc2a33d248e1fcf28fa21da77f987cbb432f09a63f4d",
+        "before_sha256": "ec6e096c4a5a0ef7e8eea7a5f69e329c0c5213bfc025da390e07689c6bcf70cb",
+        "path": "docs/verification/phase-12/WRITE_GUARD_REVIEW.md",
+        "reason": "Current feedback and completion call review with native observations"
+      },
+      {
+        "after_sha256": "9b3e62feeb7b2920fd2593730fb9c067c928d4b16201c60393da2ae08b580045",
+        "before_sha256": "cc9ceebfb3b21e0f5c49dd3cfb26ed5193582732f572cd6df38145ed954317e5",
+        "path": "infra/verification/write-exceptions.json",
+        "reason": "Six manually reviewed proof and test call keys, existing entries unchanged"
+      }
+    ],
+    "matched_existing_files": 847
+  },
+  "native": {
+    "independent_applications": 2,
+    "independent_events": 4,
+    "competing_committed_events": 1,
+    "refusal_side_effects": 0,
+    "company_revision_before": 3,
+    "company_revision_after": 4,
+    "archived_child_revision": 7,
+    "recovery_side_effects": 0,
+    "corrected_application_count": 1,
+    "corrected_side_effects": 0,
+    "identities_sha256": "88123828526f80b7c1e5e9faf0bc7be3b930f0190599adf11aca1160357cb269",
+    "bound_private_inputs": 55,
+    "declared_index_inputs": 48,
+    "input_identities_sha256": "eeca786d30bcd1683d490a1a20c67cdeb84c7ecb41ddbeecae1e647fa9fb9e5e",
+    "corrected_files": [
+      "apps/desktop/src/applications/workspace.tsx",
+      "tests/ui/phase12.spec.ts"
+    ],
+    "native_current_source_files": 357,
+    "visual_limit": "Image bytes and metadata are bound. Text, focus, layout and pixels require manual main/reviewer inspection.",
+    "history_limit": "Native snapshots retain attributed audit history. Company change-row history is covered by the accepted backend readbacks.",
+    "public_capture_count": 12
+  },
+  "generic_current_source_verification": "Not asserted for the historical runs",
+  "phase_gate": "Final main acceptance, reviewer and delivery are separately owned",
+  "plan_sha256": "78eeaf64cc17aab3120b5f31b3f128e5d602d32afb5bc726d12ecdd2c4eb6348",
+  "source_proof_stdout_sha256": "4f101b37bc1dbf99634f70bb740ab0e63d234f107e0352f7e42f14a16f9f1ab8",
+  "visibility": "Private repository. This excerpt contains synthetic counts and hashes. Full local command and capture records are retained separately.",
+  "publication_excerpt": {
+    "source_sealed_member": "attachments/runtime-proof.json",
+    "source_sealed_member_sha256": "52092a5b264440d351f184367965735660190d810ac688c7ffd527d72042b1c1",
+    "omission": "Removed the precise location of one ignored historical Phase 08 file from the publicable excerpt. The source-bound proof and sealed original remain byte-for-byte available in the local archive."
+  }
+}

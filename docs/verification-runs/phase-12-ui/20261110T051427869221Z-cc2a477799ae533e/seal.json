@@ -1,0 +1,9 @@
+{
+  "coordinator_pid": 10340,
+  "manifest_sha256": "018967dec0ec8c219207e14292a05e50585d4b52198d5490d1fe92b862b59698",
+  "outcome": "PASS",
+  "payload_sha256": "fffcf040cdb73b014042e424c3f02c2528d4375f276bf5d65fbf93bfcaa7a408",
+  "preseal_verifier_output_sha256": "ecb9fa8715700c753709ce6ef786bc683e88067f7e4fb65a6fbca067ef05d51f",
+  "schema": "cv-run-seal/v1",
+  "sealed_at": "2026-11-10T05:23:01.616957+00:00"
+}

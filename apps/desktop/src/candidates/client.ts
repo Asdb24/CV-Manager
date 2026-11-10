@@ -9,6 +9,15 @@ export type CandidateGuard = components["schemas"]["CandidateGuard"];
 export type CandidateMetadata = components["schemas"]["CandidateMetadata"];
 export type CandidatePage = components["schemas"]["CandidatePage"];
 export type CandidateResult = components["schemas"]["CandidateResult"];
+export type CandidateRestoreResult =
+  components["schemas"]["CandidateRestoreResult"];
+export type CandidateMutationResult = CandidateResult | CandidateRestoreResult;
+
+export function hasRestoreSummary(
+  value: CandidateMutationResult,
+): value is CandidateRestoreResult {
+  return "restore" in value;
+}
 export type CandidateHistory = components["schemas"]["CandidateHistoryPage"];
 export type CandidateDuplicates = components["schemas"]["CandidateDuplicates"];
 export type CandidateFailure = components["schemas"]["CandidateErrorRecord"];
@@ -79,7 +88,7 @@ export interface CandidateClient {
     body: CandidateGuard,
     key: string,
     signal: AbortSignal,
-  ): Promise<CandidateResult>;
+  ): Promise<CandidateRestoreResult>;
   withdraw(
     id: string,
     body: CandidateGuard,

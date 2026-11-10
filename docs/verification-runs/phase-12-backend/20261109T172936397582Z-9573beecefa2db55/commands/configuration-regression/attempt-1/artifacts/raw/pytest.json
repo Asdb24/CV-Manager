@@ -1,0 +1,789 @@
+{
+  "collection": [
+    "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[test]",
+    "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[development]",
+    "tests/python/test_candidate_configuration.py::test_a_second_valid_limit_combination_is_not_replaced_with_defaults",
+    "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_name_characters]",
+    "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_email_characters]",
+    "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_phone_characters]",
+    "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_source_characters]",
+    "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_reason_characters]",
+    "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_page_size]",
+    "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_max_page_size]",
+    "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_search_characters]",
+    "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_duplicate_limit]",
+    "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[None]",
+    "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[True]",
+    "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[False]",
+    "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[0]",
+    "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[-1]",
+    "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[1.5]",
+    "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[20]",
+    "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[]",
+    "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change0]",
+    "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change1]",
+    "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change2]",
+    "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change3]",
+    "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change4]",
+    "tests/python/test_candidate_configuration.py::test_public_contract_excludes_private_candidate_schemas_and_job_fields",
+    "tests/python/test_candidate_configuration.py::test_anonymous_jobs_and_candidate_denial_disclose_no_person_projection",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_limit-0]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_ttl_seconds-0]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[account_attempt_limit-0]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[global_attempt_limit-0]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[startup_ttl_seconds-901]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_memory_kib-100]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_time_cost-1]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[password_min_characters-1]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[hash_concurrency-0]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[request_max_bytes-0]",
+    "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[owner-anyone]",
+    "tests/python/test_auth_configuration.py::test_public_schema_has_no_authentication_graph",
+    "tests/python/test_auth_configuration.py::test_request_limits_and_validation_never_echo_secrets",
+    "tests/python/test_auth_configuration.py::test_personal_policy_and_missing_retention_rejected"
+  ],
+  "collection_id": "19997764c1e757880192cc474c493e2acb1f16311111e330cd88c29d6d125b4f",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[test]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[test]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[test]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[development]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[development]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_candidate_limits_admit_explicit_component_profiles[development]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_a_second_valid_limit_combination_is_not_replaced_with_defaults",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_a_second_valid_limit_combination_is_not_replaced_with_defaults",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_a_second_valid_limit_combination_is_not_replaced_with_defaults",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_name_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_name_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_name_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_email_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_email_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_email_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_phone_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_phone_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_phone_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_source_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_source_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_source_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_reason_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_reason_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_reason_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_page_size]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_page_size]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_page_size]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_max_page_size]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_max_page_size]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_max_page_size]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_search_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_search_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_search_characters]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_duplicate_limit]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_duplicate_limit]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_missing_candidate_limit_fails_before_api_action[candidate_duplicate_limit]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[None]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[None]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[None]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[1.5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[1.5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[1.5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[20]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[20]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[20]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_raw_candidate_limit_types_are_not_coerced[]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_incompatible_or_unbounded_limits_are_rejected[change4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_public_contract_excludes_private_candidate_schemas_and_job_fields",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_public_contract_excludes_private_candidate_schemas_and_job_fields",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_public_contract_excludes_private_candidate_schemas_and_job_fields",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_anonymous_jobs_and_candidate_denial_disclose_no_person_projection",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_anonymous_jobs_and_candidate_denial_disclose_no_person_projection",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_candidate_configuration.py::test_anonymous_jobs_and_candidate_denial_disclose_no_person_projection",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_limit-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_limit-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_limit-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_ttl_seconds-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_ttl_seconds-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[session_ttl_seconds-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[account_attempt_limit-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[account_attempt_limit-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[account_attempt_limit-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[global_attempt_limit-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[global_attempt_limit-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[global_attempt_limit-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[startup_ttl_seconds-901]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[startup_ttl_seconds-901]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[startup_ttl_seconds-901]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_memory_kib-100]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_memory_kib-100]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_memory_kib-100]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_time_cost-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_time_cost-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[argon_time_cost-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[password_min_characters-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[password_min_characters-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[password_min_characters-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[hash_concurrency-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[hash_concurrency-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[hash_concurrency-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[request_max_bytes-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[request_max_bytes-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[request_max_bytes-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[owner-anyone]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[owner-anyone]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_authentication_policy_rejects_unsafe_values[owner-anyone]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_public_schema_has_no_authentication_graph",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_public_schema_has_no_authentication_graph",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_public_schema_has_no_authentication_graph",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_request_limits_and_validation_never_echo_secrets",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_request_limits_and_validation_never_echo_secrets",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_request_limits_and_validation_never_echo_secrets",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_personal_policy_and_missing_retention_rejected",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_personal_policy_and_missing_retention_rejected",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/python/test_auth_configuration.py::test_personal_policy_and_missing_retention_rejected",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

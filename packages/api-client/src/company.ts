@@ -9,6 +9,9 @@ export type CompanyCreate = components["schemas"]["CompanyCreate"];
 export type CompanyUpdate = components["schemas"]["CompanyUpdate"];
 export type CompanyArchive = components["schemas"]["CompanyArchive"];
 export type CompanyCommand = components["schemas"]["CompanyCommandResult"];
+export type CompanyRestore = components["schemas"]["CompanyArchive"];
+export type CompanyRestoreCommand =
+  components["schemas"]["CompanyRestoreResult"];
 export type CompanyFailure = components["schemas"]["CompanyErrorRecord"];
 
 /** Central key includes authority as well as realm. No durable company cache. */
@@ -226,6 +229,26 @@ export class CompanyRepository {
       await this.session
         .client()
         .POST("/staff/v1/companies/{company_id}/archive", {
+          signal,
+          body,
+          params: {
+            path: { company_id: id },
+            header: { "Idempotency-Key": key },
+          },
+        }),
+    );
+  }
+
+  async restore(
+    id: string,
+    body: CompanyRestore,
+    key: string,
+    signal: AbortSignal,
+  ) {
+    return this.#unwrap(
+      await this.session
+        .client()
+        .POST("/staff/v1/companies/{company_id}/restore", {
           signal,
           body,
           params: {

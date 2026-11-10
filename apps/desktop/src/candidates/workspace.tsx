@@ -10,6 +10,7 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "../companies/access";
 import {
   candidateFailure,
+  hasRestoreSummary,
   type Candidate,
   type CandidateClient,
   type CandidateFailure,
@@ -29,6 +30,8 @@ import {
 } from "./form";
 import { CandidateDetail, actionLabels, consentLabels } from "./detail";
 import "./style.css";
+import { ApplicationsWorkspace } from "../applications/workspace";
+import { describeRestore } from "../restore-summary";
 
 type Editor = { kind: CandidateCommand["kind"]; base: Candidate | null };
 
@@ -443,11 +446,16 @@ export function CandidateWorkspace({
       }
       successTarget.current = result.value.candidate.id;
       setSuccess(
-        operation.kind === "create"
-          ? "Đã tạo ứng viên."
-          : operation.kind === "edit"
-            ? "Đã lưu hiệu chỉnh ứng viên."
-            : `Đã ghi nhận: ${actionLabels[operation.kind].toLocaleLowerCase("vi")}.`,
+        operation.kind === "restore" && hasRestoreSummary(result.value)
+          ? describeRestore(
+              result.value.restore,
+              result.value.candidate.archived_at !== null,
+            )
+          : operation.kind === "create"
+            ? "Đã tạo ứng viên."
+            : operation.kind === "edit"
+              ? "Đã lưu hiệu chỉnh ứng viên."
+              : `Đã ghi nhận: ${actionLabels[operation.kind].toLocaleLowerCase("vi")}.`,
       );
       if (operation.kind === "create") onSelect(result.value.candidate.id);
       else void load();
@@ -727,7 +735,18 @@ export function CandidateWorkspace({
               onHistoryMore={() => {
                 void moreHistory();
               }}
-            />
+            >
+              <ApplicationsWorkspace
+                key={
+                  detail.id + ":" + detail.scope_id + ":" + detail.privacy_epoch
+                }
+                session={session}
+                candidate={detail}
+                access={roleAccess}
+                blocked={blocked}
+                onOpenCandidate={select}
+              />
+            </CandidateDetail>
           )}
           <form
             className="candidate-search"

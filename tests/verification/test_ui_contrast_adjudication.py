@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -9,7 +10,7 @@ from scripts.verification.core import EvidenceError
 from scripts.verify_ui_audit_repair import read_array, verify_scrolled_contrast
 
 
-def example() -> tuple[dict, dict]:
+def example() -> tuple[dict[str, Any], dict[str, Any]]:
     target = ["td > button"]
     cause = {
         "id": "color-contrast",

@@ -3,7 +3,7 @@ import type {
   CandidateCreate,
   CandidateEdit,
   CandidateGuard,
-  CandidateResult,
+  CandidateMutationResult,
 } from "./client";
 import type { CandidateDraft } from "./form";
 import { CandidateCommandVault } from "./lifecycle";
@@ -16,7 +16,7 @@ export type CandidateCommand = {
   draft: CandidateDraft;
   active: boolean;
   completion: Promise<
-    { ok: true; value: CandidateResult } | { ok: false; error: unknown }
+    { ok: true; value: CandidateMutationResult } | { ok: false; error: unknown }
   > | null;
 } & (
   | { kind: "create"; id: null; body: CandidateCreate }

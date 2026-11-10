@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import AfterValidator, BeforeValidator, Field
 from pydantic_core import PydanticCustomError
 
+from cv_foundation.application_contracts import RestoreSummary
 from cv_foundation.company_contracts import DisplayText
 from cv_foundation.settings import ClosedModel
 
@@ -175,6 +176,12 @@ class PositionResult(ClosedModel):
     position: PositionRecord
     jd: JDRecord | None
     replayed: bool
+
+
+class PositionRestoreResult(ClosedModel):
+    position: PositionRecord
+    replayed: bool
+    restore: RestoreSummary
 
 
 class PositionErrorRecord(ClosedModel):

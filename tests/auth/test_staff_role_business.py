@@ -34,9 +34,7 @@ def business_workspace(
     request: pytest.FixtureRequest,
     tmp_path: Path,
 ) -> Iterator[AuthWorkspace]:
-    with make_workspace(
-        pytestconfig, monkeypatch, str(request.param), tmp_path, migration_revision=HEAD
-    ) as value:
+    with make_workspace(pytestconfig, monkeypatch, str(request.param), tmp_path) as value:
         yield value
 
 

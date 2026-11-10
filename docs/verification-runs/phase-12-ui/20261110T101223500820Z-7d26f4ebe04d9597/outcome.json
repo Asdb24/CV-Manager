@@ -1,0 +1,279 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": [
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 10,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+        "flaky_ids": [],
+        "framework": "playwright",
+        "retry_observations": 0,
+        "suite": "phase12.spec.ts",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 10,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 10
+      }
+    ]
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "preservation-pre",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "browser-http-postgresql-public",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "ui-test-types",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "ui-lint",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "ui-format",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "python-ui-format",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "desktop-types",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "client-types",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "ui-lifecycle-regression",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "python-ui-types",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "python-ui-lint",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "generated-clients",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "write-guard",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "preservation-post",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "browser-http-postgresql-public",
+        "desktop-types",
+        "client-types"
+      ],
+      "id": "P12-BROWSER-APPLICATIONS-AND-STAGES"
+    },
+    {
+      "commands": [
+        "browser-http-postgresql-public"
+      ],
+      "id": "P12-BROWSER-RESTORE"
+    },
+    {
+      "commands": [
+        "browser-http-postgresql-public",
+        "ui-lifecycle-regression"
+      ],
+      "id": "P12-BROWSER-FAULTS-AND-AUTHORITY"
+    },
+    {
+      "commands": [
+        "browser-http-postgresql-public"
+      ],
+      "id": "P12-PUBLIC-UNCHANGED-MOBILE-SHELL"
+    },
+    {
+      "commands": [
+        "python-ui-types",
+        "python-ui-lint",
+        "generated-clients",
+        "write-guard",
+        "ui-test-types",
+        "ui-lint",
+        "ui-format",
+        "python-ui-format"
+      ],
+      "id": "P12-UI-TOOLING-QUALITY"
+    },
+    {
+      "commands": [
+        "preservation-pre",
+        "preservation-post"
+      ],
+      "id": "P12-UI-PRESERVATION"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-337f49b2f36a1f3eb873:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-b5870aaac5e78bdbc384:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-39da7fc64a730a2aa1ce:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-79fa2759c8082cea6a42:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-b60fafb821245ac91c41:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-543c99657997c383dbba:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-05ba0ef613fbaf15b751:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-20a9633dde77c024998c:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-5e3ffbcf5212c0c46b5d:"
+    },
+    {
+      "attempt": 1,
+      "collection_id": "e1287e8464f94b1d403e53647d6bf69b25b4435e7276f0f4355b6c53248e20f4",
+      "command": "browser-http-postgresql-public",
+      "command_attempt": 1,
+      "evidence": "commands/browser-http-postgresql-public/attempt-1/artifacts/raw/playwright.json",
+      "framework": "playwright",
+      "status": "passed",
+      "suite": "phase12.spec.ts",
+      "test_id": "75881452727ae762f163-5bb1168242583cee4420:"
+    }
+  ],
+  "outcome": "PASS"
+}

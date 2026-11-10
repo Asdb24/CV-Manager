@@ -1,0 +1,314 @@
+{
+  "schema": "cv-acceptance/v1",
+  "review_required": false,
+  "commands": [
+    {
+      "id": "preservation-pre",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.cli",
+        "baseline-check",
+        "--root",
+        ".",
+        "--settings",
+        ".local/ui-reference-20261031/baseline-settings.json"
+      ]
+    },
+    {
+      "id": "browser-http-postgresql-public",
+      "kind": "test",
+      "framework": "playwright",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.phase12_ui_tests",
+        "browser",
+        "--assignment",
+        "browser",
+        "--db-port",
+        "65228",
+        "--seconds",
+        "1800",
+        "--public-web"
+      ],
+      "raw_report": "raw/playwright.json",
+      "required_artifacts": [
+        "raw/playwright.json",
+        "phase12-ui-source.json",
+        "phase12-ui-seed.json",
+        "phase12-ui-postgresql.json",
+        "phase12-ui-postgresql-cleanup.json",
+        "phase12-ui-api-lifetime.json",
+        "phase12-ui-vite-lifetime.json",
+        "phase12-ui-browser-lifetime.json",
+        "phase12-ui-public-web-lifetime.json",
+        "phase12-ui-report-sanitization.json",
+        "browser-readback-phase12-ui-fixture-readback.json",
+        "browser-readback-phase12-ui-independent-applications.json",
+        "browser-readback-phase12-ui-response-loss.json",
+        "browser-readback-phase12-ui-real-conflict.json",
+        "browser-readback-phase12-ui-late-responses.json",
+        "browser-readback-phase12-ui-revocation.json",
+        "browser-readback-phase12-ui-refusal-outage.json",
+        "browser-readback-phase12-ui-restores.json",
+        "browser-readback-phase12-public-390.json",
+        "browser-readback-phase12-public-360.json",
+        "browser-readback-phase12-ui-candidate-restore.json",
+        "phase12-ui-public-binding.json"
+      ],
+      "required_test_ids": [
+        "75881452727ae762f163-337f49b2f36a1f3eb873:",
+        "75881452727ae762f163-b5870aaac5e78bdbc384:",
+        "75881452727ae762f163-39da7fc64a730a2aa1ce:",
+        "75881452727ae762f163-79fa2759c8082cea6a42:",
+        "75881452727ae762f163-b60fafb821245ac91c41:",
+        "75881452727ae762f163-543c99657997c383dbba:",
+        "75881452727ae762f163-05ba0ef613fbaf15b751:",
+        "75881452727ae762f163-20a9633dde77c024998c:",
+        "75881452727ae762f163-5e3ffbcf5212c0c46b5d:",
+        "75881452727ae762f163-5bb1168242583cee4420:"
+      ]
+    },
+    {
+      "id": "ui-test-types",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "-p",
+        "tests/ui/tsconfig.json"
+      ]
+    },
+    {
+      "id": "ui-lint",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        "node_modules/eslint/bin/eslint.js",
+        "apps/desktop/src/applications",
+        "apps/desktop/src/candidate-adapter.ts",
+        "apps/desktop/src/candidates/client.ts",
+        "apps/desktop/src/candidates/commands.ts",
+        "apps/desktop/src/candidates/detail.tsx",
+        "apps/desktop/src/candidates/workspace.tsx",
+        "apps/desktop/src/companies/commands.ts",
+        "apps/desktop/src/companies/dialog.tsx",
+        "apps/desktop/src/companies/workspace.tsx",
+        "apps/desktop/src/positions/workspace.tsx",
+        "apps/desktop/src/restore-summary.ts",
+        "packages/api-client/src/application.ts",
+        "packages/api-client/src/company.ts",
+        "packages/api-client/src/position.ts",
+        "tests/ui/phase12.spec.ts",
+        "tests/ui/playwright.phase12.config.ts"
+      ]
+    },
+    {
+      "id": "ui-format",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        "node_modules/prettier/bin/prettier.cjs",
+        "--check",
+        "apps/desktop/src/applications",
+        "apps/desktop/src/candidate-adapter.ts",
+        "apps/desktop/src/candidates/client.ts",
+        "apps/desktop/src/candidates/commands.ts",
+        "apps/desktop/src/candidates/detail.tsx",
+        "apps/desktop/src/candidates/workspace.tsx",
+        "apps/desktop/src/companies/commands.ts",
+        "apps/desktop/src/companies/dialog.tsx",
+        "apps/desktop/src/companies/workspace.tsx",
+        "apps/desktop/src/positions/workspace.tsx",
+        "apps/desktop/src/restore-summary.ts",
+        "packages/api-client/src/application.ts",
+        "packages/api-client/src/company.ts",
+        "packages/api-client/src/position.ts",
+        "tests/ui/phase12.spec.ts",
+        "tests/ui/playwright.phase12.config.ts",
+        "packages/api-client/package.json",
+        "docs/verification/phase-12/UI_ACCEPTANCE.json"
+      ]
+    },
+    {
+      "id": "python-ui-format",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "ruff",
+        "format",
+        "--check",
+        "scripts/phase12_ui_fixture.py",
+        "scripts/phase12_ui_tests.py",
+        "scripts/phase12_native.py"
+      ]
+    },
+    {
+      "id": "desktop-types",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "-p",
+        "apps/desktop/tsconfig.json"
+      ]
+    },
+    {
+      "id": "client-types",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "-p",
+        "packages/api-client/tsconfig.json"
+      ]
+    },
+    {
+      "id": "ui-lifecycle-regression",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        "--test",
+        "tests/candidate-contracts.mjs",
+        "tests/candidate-read-retry.mjs",
+        "tests/company-state.mjs"
+      ]
+    },
+    {
+      "id": "python-ui-types",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "mypy",
+        "packages/foundation/src",
+        "apps/api/src",
+        "apps/worker/src",
+        "tests/python",
+        "tests/database",
+        "tests/auth",
+        "scripts/database_cluster.py",
+        "scripts/database_migrate.py",
+        "scripts/database_migration_check.py",
+        "scripts/database_query_evidence.py",
+        "scripts/database_catalog.py",
+        "scripts/database_legacy_precision_check.py",
+        "scripts/verification",
+        "scripts/evidence_pytest.py",
+        "tests/verification",
+        "scripts/phase12_ui_fixture.py",
+        "scripts/phase12_ui_tests.py",
+        "scripts/phase12_native.py"
+      ]
+    },
+    {
+      "id": "python-ui-lint",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "ruff",
+        "check",
+        "scripts/phase12_ui_fixture.py",
+        "scripts/phase12_ui_tests.py",
+        "scripts/phase12_native.py"
+      ]
+    },
+    {
+      "id": "generated-clients",
+      "kind": "check",
+      "cwd": ".",
+      "argv": ["node", "scripts/clients.mjs", "check"],
+      "required_artifacts": ["client-check-results.json"]
+    },
+    {
+      "id": "write-guard",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.guard",
+        "--root",
+        ".",
+        "--exceptions",
+        "infra/verification/write-exceptions.json"
+      ]
+    },
+    {
+      "id": "preservation-post",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.cli",
+        "baseline-check",
+        "--root",
+        ".",
+        "--settings",
+        ".local/ui-reference-20261031/baseline-settings.json"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "P12-BROWSER-APPLICATIONS-AND-STAGES",
+      "commands": [
+        "browser-http-postgresql-public",
+        "desktop-types",
+        "client-types"
+      ]
+    },
+    {
+      "id": "P12-BROWSER-RESTORE",
+      "commands": ["browser-http-postgresql-public"]
+    },
+    {
+      "id": "P12-BROWSER-FAULTS-AND-AUTHORITY",
+      "commands": ["browser-http-postgresql-public", "ui-lifecycle-regression"]
+    },
+    {
+      "id": "P12-PUBLIC-UNCHANGED-MOBILE-SHELL",
+      "commands": ["browser-http-postgresql-public"]
+    },
+    {
+      "id": "P12-UI-TOOLING-QUALITY",
+      "commands": [
+        "python-ui-types",
+        "python-ui-lint",
+        "generated-clients",
+        "write-guard",
+        "ui-test-types",
+        "ui-lint",
+        "ui-format",
+        "python-ui-format"
+      ]
+    },
+    {
+      "id": "P12-UI-PRESERVATION",
+      "commands": ["preservation-pre", "preservation-post"]
+    }
+  ]
+}

@@ -1,0 +1,329 @@
+{
+  "schema": "cv-acceptance/v1",
+  "review_required": false,
+  "independent_verifier": {
+    "argv": [
+      "{python}",
+      "-B",
+      "-m",
+      "scripts.phase12_backend_verify",
+      "--root",
+      ".",
+      "--run",
+      "{run}",
+      "--settings",
+      ".local/ui-reference-20261031/baseline-settings.json"
+    ]
+  },
+  "commands": [
+    {
+      "id": "preservation-pre",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.cli",
+        "baseline-check",
+        "--root",
+        ".",
+        "--settings",
+        ".local/ui-reference-20261031/baseline-settings.json"
+      ]
+    },
+    {
+      "id": "migration-graph",
+      "kind": "check",
+      "cwd": ".",
+      "argv": ["{python}", "-B", "scripts/migration_check.py"]
+    },
+    {
+      "id": "backend-http-postgresql",
+      "kind": "test",
+      "framework": "pytest",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "scripts/phase12_backend_tests.py",
+        "--",
+        "-p",
+        "scripts.evidence_pytest"
+      ],
+      "raw_report": "raw/pytest.json",
+      "required_artifacts": [
+        "raw/pytest.json",
+        "phase12-readback/two-application-histories.json",
+        "phase12-readback/manual-stage-paths.json",
+        "phase12-readback/response-loss-and-concurrency.json",
+        "phase12-readback/concurrent-duplicate-commands.json",
+        "phase12-readback/company-position-restore.json",
+        "phase12-readback/candidate-restore-privacy.json",
+        "phase12-readback/populated-upgrade.json",
+        "phase12-readback/ambiguous-upgrade-refusal.json",
+        "phase12-readback/empty-migration-lifecycle.json",
+        "phase12-readback/sql-negative-guards.json",
+        "phase12-readback/before-commit-rollback.json",
+        "phase12-readback/final-session-expiry.json",
+        "phase12-readback/final-consent-expiry.json",
+        "phase12-readback/restore-policy-and-revocation.json",
+        "phase12-readback/legacy-intake-runtime-denial.json"
+      ],
+      "required_test_ids": [
+        "tests/auth/test_phase12_backend.py::test_application_settings_validate_and_drive_two_http_profiles",
+        "tests/auth/test_phase12_backend.py::test_expired_revoked_inactive_and_foreign_agency_are_atomic",
+        "tests/auth/test_phase12_backend.py::test_fixture_smoke",
+        "tests/auth/test_phase12_backend.py::test_invalid_raw_requests_binding_and_nonstaff_are_atomic",
+        "tests/auth/test_phase12_backend.py::test_lost_response_retry_and_competing_revision",
+        "tests/auth/test_phase12_backend.py::test_simultaneous_same_key_create_and_stage_commit_once",
+        "tests/auth/test_phase12_backend.py::test_stage_rules_and_every_manual_path",
+        "tests/auth/test_phase12_backend.py::test_two_applications_keep_distinct_pins_stages_and_histories",
+        "tests/auth/test_phase12_backend.py::test_wrong_realm_bearer_never_reads_or_mutates_local_application",
+        "tests/auth/test_phase12_migration.py::test_0041_refuses_ambiguous_legacy_application_identity_atomically",
+        "tests/auth/test_phase12_migration.py::test_empty_database_downgrade_reupgrade_lifecycle",
+        "tests/auth/test_phase12_migration.py::test_populated_0040_upgrade_retains_stage_history_and_never_invents_pins",
+        "tests/auth/test_phase12_restore.py::test_candidate_restore_policy_and_current_authority_are_rechecked",
+        "tests/auth/test_phase12_restore.py::test_candidate_restore_retains_history_and_refuses_withdrawn_or_erased_candidate",
+        "tests/auth/test_phase12_restore.py::test_company_position_restore_retains_history_refuses_wrong_parent_and_replays",
+        "tests/auth/test_phase12_transactions.py::test_current_legacy_intake_review_denied_without_writes",
+        "tests/auth/test_phase12_transactions.py::test_http_failure_before_commit_rolls_back_receipt_event_and_audit",
+        "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[consent]",
+        "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[session]",
+        "tests/auth/test_phase12_transactions.py::test_sql_guards_deny_direct_writes_and_immutable_pin_history_changes"
+      ]
+    },
+    {
+      "id": "company-position-regression",
+      "kind": "test",
+      "framework": "pytest",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "scripts/phase12_backend_tests.py",
+        "--test-path",
+        "tests/auth/test_companies.py",
+        "--test-path",
+        "tests/auth/test_positions.py",
+        "--test-path",
+        "tests/auth/test_company_ui_context.py",
+        "--timeout-seconds",
+        "540",
+        "--",
+        "-p",
+        "scripts.evidence_pytest"
+      ],
+      "raw_report": "raw/pytest.json",
+      "required_artifacts": ["raw/pytest.json"]
+    },
+    {
+      "id": "candidate-regression",
+      "kind": "test",
+      "framework": "pytest",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "scripts/phase12_backend_tests.py",
+        "--test-path",
+        "tests/auth/test_candidates.py",
+        "--test-path",
+        "tests/auth/test_candidate_search.py",
+        "--timeout-seconds",
+        "540",
+        "--",
+        "-p",
+        "scripts.evidence_pytest"
+      ],
+      "raw_report": "raw/pytest.json",
+      "required_artifacts": ["raw/pytest.json"]
+    },
+    {
+      "id": "role-business-regression",
+      "kind": "test",
+      "framework": "pytest",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "scripts/phase12_backend_tests.py",
+        "--test-path",
+        "tests/auth/test_staff_role_business.py",
+        "--test-path",
+        "tests/auth/test_staff_role_business_matrix.py",
+        "--timeout-seconds",
+        "540",
+        "--",
+        "-p",
+        "scripts.evidence_pytest"
+      ],
+      "raw_report": "raw/pytest.json",
+      "required_artifacts": ["raw/pytest.json"]
+    },
+    {
+      "id": "configuration-regression",
+      "kind": "test",
+      "framework": "pytest",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/python/test_candidate_configuration.py",
+        "tests/python/test_auth_configuration.py",
+        "-p",
+        "scripts.evidence_pytest"
+      ],
+      "raw_report": "raw/pytest.json",
+      "required_artifacts": ["raw/pytest.json"]
+    },
+    {
+      "id": "verification-regression",
+      "kind": "test",
+      "framework": "pytest",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/verification/test_ui_writer_exit.py",
+        "tests/verification/test_ui_contrast_adjudication.py",
+        "tests/verification/test_phase12_backend_proof.py",
+        "-p",
+        "scripts.evidence_pytest"
+      ],
+      "raw_report": "raw/pytest.json",
+      "required_artifacts": ["raw/pytest.json"]
+    },
+    {
+      "id": "generated-clients",
+      "kind": "check",
+      "cwd": ".",
+      "argv": ["node", "scripts/clients.mjs", "check"],
+      "required_artifacts": ["client-check-results.json"]
+    },
+    {
+      "id": "python-types",
+      "kind": "check",
+      "cwd": ".",
+      "argv": ["{python}", "-B", "-m", "mypy"]
+    },
+    {
+      "id": "python-lint",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "ruff",
+        "check",
+        "apps/api",
+        "packages/foundation",
+        "tests/auth",
+        "scripts/migration_check.py",
+        "scripts/database_migration_check.py",
+        "scripts/phase12_backend_tests.py",
+        "scripts/phase12_backend_verify.py"
+      ]
+    },
+    {
+      "id": "client-types",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        "node_modules/typescript/bin/tsc",
+        "-p",
+        "packages/api-client/tsconfig.json"
+      ]
+    },
+    {
+      "id": "write-guard",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.guard",
+        "--root",
+        ".",
+        "--exceptions",
+        "infra/verification/write-exceptions.json"
+      ]
+    },
+    {
+      "id": "preservation-post",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.cli",
+        "baseline-check",
+        "--root",
+        ".",
+        "--settings",
+        ".local/ui-reference-20261031/baseline-settings.json"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "P12-BACKEND-APPLICATIONS",
+      "commands": [
+        "backend-http-postgresql",
+        "generated-clients",
+        "client-types"
+      ]
+    },
+    {
+      "id": "P12-BACKEND-STAGES",
+      "commands": ["backend-http-postgresql"]
+    },
+    {
+      "id": "P12-BACKEND-RESTORE",
+      "commands": ["backend-http-postgresql"]
+    },
+    {
+      "id": "P12-BACKEND-AUTHORITY-AND-TRANSACTIONS",
+      "commands": ["backend-http-postgresql"]
+    },
+    {
+      "id": "P12-BACKEND-FORWARD-UPGRADE",
+      "commands": ["migration-graph", "backend-http-postgresql"]
+    },
+    {
+      "id": "P12-BACKEND-RESOURCES",
+      "commands": ["backend-http-postgresql", "configuration-regression"]
+    },
+    {
+      "id": "P12-BACKEND-QUALITY",
+      "commands": [
+        "python-types",
+        "python-lint",
+        "write-guard",
+        "verification-regression"
+      ]
+    },
+    {
+      "id": "P12-BACKEND-PRESERVATION",
+      "commands": ["preservation-pre", "preservation-post"]
+    },
+    {
+      "id": "P12-EXISTING-BUSINESS-CALLERS",
+      "commands": [
+        "company-position-regression",
+        "candidate-regression",
+        "role-business-regression"
+      ]
+    }
+  ]
+}

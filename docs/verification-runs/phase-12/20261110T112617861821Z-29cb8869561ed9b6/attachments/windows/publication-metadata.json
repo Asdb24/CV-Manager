@@ -1,0 +1,236 @@
+{
+  "schema": "cv-phase12-native-publication-metadata/v1",
+  "prepared_at_utc": "2026-11-10T10:43:19.166542+00:00",
+  "scope": "Twelve visually inspected original JPEG captures from two synthetic native runs. Captions describe visible contents and retain original capture timestamps.",
+  "preparation_role": "implementation_helper_a",
+  "source_runs": [
+    {
+      "run_id": "20261110T051429191730Z-bb2c0c3186",
+      "source_inventory_digest": "eadc64e2e93bce89de37f50e225f236322192da37cb636ac0080bffff7e823de",
+      "source_file_count": 358,
+      "source_before_after_equal": true,
+      "capture_period": "pre_correction_full_workflow"
+    },
+    {
+      "run_id": "20261110T053151265957Z-5e7f4c9da5",
+      "source_inventory_digest": "3dbbc2e5b39a0ac1dfea31852c1491ff871b98102ff94f0be60ee6e8bca60456",
+      "source_file_count": 358,
+      "source_before_after_equal": true,
+      "capture_period": "corrected_feedback_regression"
+    }
+  ],
+  "captures": [
+    {
+      "artifact": "windows/001-independent-stage-list.jpg",
+      "sha256": "15666773b7921c0d3e85acc059ee517dbefd86396031b28f266691a869efa658",
+      "byte_length": 105897,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 1440,
+        "height": 900
+      },
+      "observed_at_utc": "2026-11-10T05:21:42.873Z",
+      "source_run_id": "20261110T051429191730Z-bb2c0c3186",
+      "source_inventory_digest": "eadc64e2e93bce89de37f50e225f236322192da37cb636ac0080bffff7e823de",
+      "observation_kind": "pre_correction_workflow_observation",
+      "observed_content": "The synthetic application list shows position B at Không tiếp tục and position A at Đang đánh giá.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/002-stale-stage-refused.jpg",
+      "sha256": "d2e7e1baf19163688f53e52016884a51da10d325f5b20e3a4390bfda47cfc76d",
+      "byte_length": 69274,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 1440,
+        "height": 900
+      },
+      "observed_at_utc": "2026-11-10T05:22:48.591Z",
+      "source_run_id": "20261110T051429191730Z-bb2c0c3186",
+      "source_inventory_digest": "eadc64e2e93bce89de37f50e225f236322192da37cb636ac0080bffff7e823de",
+      "observation_kind": "pre_correction_workflow_observation",
+      "observed_content": "The stage dialog displays the stale-revision refusal and an explicit reload control.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/003-stale-stage-reloaded.jpg",
+      "sha256": "5cc24d4fb1343e4e0f39f8bdd3a32296ca2fd7936a9cdaf244b513419403be69",
+      "byte_length": 98895,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 1440,
+        "height": 900
+      },
+      "observed_at_utc": "2026-11-10T05:22:59.496Z",
+      "source_run_id": "20261110T051429191730Z-bb2c0c3186",
+      "source_inventory_digest": "eadc64e2e93bce89de37f50e225f236322192da37cb636ac0080bffff7e823de",
+      "observation_kind": "pre_correction_workflow_observation",
+      "observed_content": "The selected application shows Phỏng vấn, revision 3, pinned JD version 1 and rubric version 2; B remains Không tiếp tục.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/004-minimum-scroll-submit-focus.jpg",
+      "sha256": "6f48093c76257fc9dece5df7b80d44874b4ba907044bdb002bbee84855520c44",
+      "byte_length": 50127,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 642,
+        "height": 510
+      },
+      "observed_at_utc": "2026-11-10T05:25:39.294Z",
+      "source_run_id": "20261110T051429191730Z-bb2c0c3186",
+      "source_inventory_digest": "eadc64e2e93bce89de37f50e225f236322192da37cb636ac0080bffff7e823de",
+      "observation_kind": "pre_correction_workflow_observation",
+      "observed_content": "The compact create dialog shows synthetic company and unbound-position selectors with the submit button visible and focused.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/005-historical-defect-stale-success.jpg",
+      "sha256": "9c6f85e947f627d38eef302c0978b16aaec066c3cc898308763f7bb46a51409c",
+      "byte_length": 47190,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 642,
+        "height": 510
+      },
+      "observed_at_utc": "2026-11-10T05:26:08.246Z",
+      "source_run_id": "20261110T051429191730Z-bb2c0c3186",
+      "source_inventory_digest": "eadc64e2e93bce89de37f50e225f236322192da37cb636ac0080bffff7e823de",
+      "observation_kind": "historical_failed_feedback_observation",
+      "observed_content": "Historical defect. After the dialog closes, the prior success message remains above the newer binding refusal; the create opener has visible focus.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/006-company-restored.jpg",
+      "sha256": "5fd956035353a089f8b1c6c3af50e2c42eec06e3311f0474484eea276a09977d",
+      "byte_length": 50418,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 642,
+        "height": 510
+      },
+      "observed_at_utc": "2026-11-10T05:27:27.365Z",
+      "source_run_id": "20261110T051429191730Z-bb2c0c3186",
+      "source_inventory_digest": "eadc64e2e93bce89de37f50e225f236322192da37cb636ac0080bffff7e823de",
+      "observation_kind": "pre_correction_workflow_observation",
+      "observed_content": "The compact company view shows active status and a restore summary for revision 4, retained history and one related position still archived.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/007-owned-api-outage.jpg",
+      "sha256": "8bc9cbfc240f25f26e54a4b389804ea77effc7d166846c784d9602f1ef2a9534",
+      "byte_length": 38546,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 642,
+        "height": 510
+      },
+      "observed_at_utc": "2026-11-10T05:27:52.191Z",
+      "source_run_id": "20261110T051429191730Z-bb2c0c3186",
+      "source_inventory_digest": "eadc64e2e93bce89de37f50e225f236322192da37cb636ac0080bffff7e823de",
+      "observation_kind": "pre_correction_workflow_observation",
+      "observed_content": "The compact company view shows a connection-interruption notice and retry control while protected company detail is hidden.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/008-owned-api-recovered.jpg",
+      "sha256": "5fd956035353a089f8b1c6c3af50e2c42eec06e3311f0474484eea276a09977d",
+      "byte_length": 50418,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 642,
+        "height": 510
+      },
+      "observed_at_utc": "2026-11-10T05:28:17.564Z",
+      "source_run_id": "20261110T051429191730Z-bb2c0c3186",
+      "source_inventory_digest": "eadc64e2e93bce89de37f50e225f236322192da37cb636ac0080bffff7e823de",
+      "observation_kind": "pre_correction_workflow_observation",
+      "observed_content": "The compact company view again shows active status and the same restore summary. Its JPEG bytes equal the earlier restore image, with distinct capture metadata and timestamp.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true,
+      "byte_identical_to": "windows/006-company-restored.jpg"
+    },
+    {
+      "artifact": "windows/009-corrected-create-success.jpg",
+      "sha256": "4f6f3ea27eb1994f9c8fed350544586371753580d031eeae5ed3eb5feb59d02b",
+      "byte_length": 100898,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 1440,
+        "height": 900
+      },
+      "observed_at_utc": "2026-11-10T05:35:44.933Z",
+      "source_run_id": "20261110T053151265957Z-5e7f4c9da5",
+      "source_inventory_digest": "3dbbc2e5b39a0ac1dfea31852c1491ff871b98102ff94f0be60ee6e8bca60456",
+      "observation_kind": "corrected_feedback_observation",
+      "observed_content": "The corrected-source application view shows a success message after creation and one selected application at Đã nhận.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/010-corrected-refusal-dialog.jpg",
+      "sha256": "2eaac1107d841c9be5d7a96d7d8bd882f493540b64520078b9dc059bc03539e6",
+      "byte_length": 70759,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 1440,
+        "height": 900
+      },
+      "observed_at_utc": "2026-11-10T05:36:40.006Z",
+      "source_run_id": "20261110T053151265957Z-5e7f4c9da5",
+      "source_inventory_digest": "3dbbc2e5b39a0ac1dfea31852c1491ff871b98102ff94f0be60ee6e8bca60456",
+      "observation_kind": "corrected_feedback_observation",
+      "observed_content": "The corrected-source create dialog displays refusal for the synthetic position without approved definitions.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/011-corrected-refusal-after-escape.jpg",
+      "sha256": "1b40e704ce871656da84ce3fde3d4d51d13b469c80d6594dd61c7a48c34b4e7d",
+      "byte_length": 103716,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 1440,
+        "height": 900
+      },
+      "observed_at_utc": "2026-11-10T05:36:57.221Z",
+      "source_run_id": "20261110T053151265957Z-5e7f4c9da5",
+      "source_inventory_digest": "3dbbc2e5b39a0ac1dfea31852c1491ff871b98102ff94f0be60ee6e8bca60456",
+      "observation_kind": "corrected_feedback_observation",
+      "observed_content": "The corrected-source view shows only the current refusal after Escape, visible focus on the create opener and the existing application at Đã nhận.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    },
+    {
+      "artifact": "windows/012-corrected-explicit-reload.jpg",
+      "sha256": "d240d1a15ca19234199abec1909112fae242f3c429238d6b0830bbbdb0258778",
+      "byte_length": 98660,
+      "format": "JPEG",
+      "dimensions_pixels": {
+        "width": 1440,
+        "height": 900
+      },
+      "observed_at_utc": "2026-11-10T05:37:19.545Z",
+      "source_run_id": "20261110T053151265957Z-5e7f4c9da5",
+      "source_inventory_digest": "3dbbc2e5b39a0ac1dfea31852c1491ff871b98102ff94f0be60ee6e8bca60456",
+      "observation_kind": "corrected_feedback_observation",
+      "observed_content": "The corrected-source view shows the saved application at Đã nhận, revision 1, after reload, with earlier command feedback absent.",
+      "publication_safety": "suitable_for_private_synthetic_evidence",
+      "visually_inspected": true
+    }
+  ],
+  "limits": [
+    "Static captures require the associated run metadata and persisted readbacks to support sequence and stored-state claims.",
+    "The historical stale-success capture records the pre-correction defect and remains distinct from the corrected-source regression.",
+    "Restore and recovery captures are byte-identical images with different original timestamps.",
+    "Image pixel dimensions include the captured window frame and are separate from logical client dimensions or display scale.",
+    "Final reviewer image inspection and final Windows/phase acceptance remain with their assigned owners."
+  ]
+}

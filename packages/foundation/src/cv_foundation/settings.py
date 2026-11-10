@@ -170,6 +170,9 @@ class Resources(ClosedModel):
     candidate_max_page_size: int = Field(gt=0, le=1000, strict=True)
     candidate_search_characters: int = Field(gt=0, le=1000, strict=True)
     candidate_duplicate_limit: int = Field(gt=0, le=100, strict=True)
+    application_page_size: int = Field(gt=0, le=1000, strict=True)
+    application_max_page_size: int = Field(gt=0, le=1000, strict=True)
+    application_reason_characters: int = Field(gt=0, le=10000, strict=True)
 
     @model_validator(mode="after")
     def company_bounds(self) -> Resources:
@@ -182,6 +185,8 @@ class Resources(ClosedModel):
             or self.candidate_duplicate_limit > self.candidate_max_page_size
         ):
             raise ValueError("CANDIDATE_PAGE_CONFIGURATION_INVALID")
+        if self.application_page_size > self.application_max_page_size:
+            raise ValueError("APPLICATION_PAGE_CONFIGURATION_INVALID")
         return self
 
 

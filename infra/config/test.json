@@ -79,7 +79,10 @@
     "candidate_page_size": 20,
     "candidate_max_page_size": 200,
     "candidate_search_characters": 120,
-    "candidate_duplicate_limit": 5
+    "candidate_duplicate_limit": 5,
+    "application_page_size": 20,
+    "application_max_page_size": 200,
+    "application_reason_characters": 1000
   },
   "dependencies": {
     "database_secret_env": null,

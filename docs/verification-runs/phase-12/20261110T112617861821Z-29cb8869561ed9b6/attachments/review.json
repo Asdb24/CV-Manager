@@ -1,0 +1,31 @@
+{
+  "candidate_diff_sha256": "28b70ade76fa8b6f19e4e194ff2c79d9332474e15d74e6703c2c1afb536b8394",
+  "candidate_tree": "0a60c6347eec2fd8d3098238061c282deae91cb5",
+  "confirmed_critical_or_high_open": [],
+  "findings_and_responses": [
+    {
+      "finding": "No confirmed open defect in the exact engineering scope and 122-path delivery proposal",
+      "response": "Engineering review closed on exact source, with delivery metadata review and executed post-delivery checks remaining"
+    }
+  ],
+  "limits": [
+    "Reviewer inspected observed native workflow and did not replay Tauri controls",
+    "Earlier 8/10 browser failure remains preserved and the blocking transaction is unknown",
+    "Delivery and later phases have their own acceptance"
+  ],
+  "outcome": "CLOSED",
+  "read_only": true,
+  "review_checks": {
+    "original_review_report_retained": true,
+    "real_http_postgresql_cases": 20,
+    "verifier_cases": 58,
+    "windows_captures_inspected": 16
+  },
+  "reviewer_ids": [
+    "01a1c538-e187-7190-8a6c-880a992854b0"
+  ],
+  "reviewer_report_sha256": "22f2404812826e9bfac2a5b8b534363cd0dfb069b9b9d360a8e2a38300265061",
+  "schema": "cv-phase12-distinct-review/v1",
+  "source_digest": "66a700b382e5b8521f68163fbe46ea0a5c05d8523dce0ee8bfd31a48c720d6cd",
+  "verdict": "PASS NO BUG"
+}

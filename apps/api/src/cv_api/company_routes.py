@@ -14,6 +14,7 @@ from cv_foundation.company_contracts import (
     CompanyQuery,
     CompanyReadQuery,
     CompanyRecord,
+    CompanyRestoreResult,
     CompanyUpdate,
 )
 from fastapi import APIRouter, Query
@@ -65,6 +66,14 @@ def router(companies: Companies) -> APIRouter:
         company_id: UUID, body: CompanyArchive, token: StaffProof, key: OperationKey
     ) -> CompanyCommandResult:
         return companies.command("archive", token, key, body, company_id)
+
+    @routes.post(
+        "/{company_id}/restore", response_model=CompanyRestoreResult, operation_id="restoreCompany"
+    )
+    def restore(
+        company_id: UUID, body: CompanyArchive, token: StaffProof, key: OperationKey
+    ) -> CompanyRestoreResult:
+        return companies.restore(token, key, company_id, body)
 
     return routes
 

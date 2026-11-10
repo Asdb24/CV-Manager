@@ -1,0 +1,20 @@
+{
+  "schema": "cv-phase12-failed-browser-publication-summary/v1",
+  "scope": "Sanitized report excerpt. Original archive remains local.",
+  "source_report_sha256": "a35348aa460f030f6e56c3f89ab5249f29c86f097066e6b8f8efb15b49a4b493",
+  "source_run": "docs/verification-runs/phase-12-ui/20261110T053150402662Z-a900eb2534bf4aeb",
+  "stats": {
+    "duration": 135404.088,
+    "expected": 8,
+    "flaky": 0,
+    "skipped": 0,
+    "startTime": "2026-11-10T05:37:32.640Z",
+    "unexpected": 2
+  },
+  "terminal": {
+    "code": "EVIDENCE_INPUT_INVALID",
+    "outcome": "INCOMPLETE_OR_FAILED",
+    "schema": "cv-run-failure/v1",
+    "successful_seal": false
+  }
+}

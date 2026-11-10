@@ -1,0 +1,28 @@
+{
+  "after_sha256": "72a0669e186c188de60d21a95c1aea1151c58329b4aab44b11d35a945f770a79",
+  "application_rows": 0,
+  "authenticated_roles": [
+    "admin",
+    "recruiter"
+  ],
+  "before_sha256": "72a0669e186c188de60d21a95c1aea1151c58329b4aab44b11d35a945f770a79",
+  "decisions": [
+    "create",
+    "link"
+  ],
+  "effective_runtime_execute": false,
+  "finalized_source": true,
+  "head": "0042_guard_legacy_intake",
+  "intake_review_rows": 0,
+  "pending_intake_rows": 1,
+  "rejected_side_effects": 0,
+  "retained_function": true,
+  "sqlstate": "42501",
+  "sqlstates": [
+    "42501",
+    "42501",
+    "42501",
+    "42501"
+  ],
+  "stage_event_rows": 0
+}

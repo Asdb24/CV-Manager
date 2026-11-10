@@ -1,0 +1,1359 @@
+{
+  "collection": [
+    "tests/verification/test_ui_writer_exit.py::test_transient_query_failure_needs_a_later_exit_observation",
+    "tests/verification/test_ui_writer_exit.py::test_unavailable_state_at_deadline_is_not_treated_as_exit",
+    "tests/verification/test_ui_writer_exit.py::test_live_writer_at_deadline_still_refuses_closure",
+    "tests/verification/test_ui_writer_exit.py::test_other_process_errors_are_never_retried",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-0-True]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524712421210\"}-0-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524722421210\"}-0-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":13,\"created\":\"134383528759726730\"}-0-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":true,\"created\":\"134383528759726730\"}-0-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":null}-0-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"unknown\"}-0-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\",\"extra\":1}-0-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[[]-0-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[not-json-0-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-2-False]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure0]",
+    "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure1]",
+    "tests/verification/test_ui_writer_exit.py::test_confirmed_reused_protected_pid_can_close_original_writer",
+    "tests/verification/test_ui_writer_exit.py::test_unproven_protected_pid_still_refuses_at_deadline",
+    "tests/verification/test_ui_writer_exit.py::test_invalid_pid_never_enters_a_command",
+    "tests/verification/test_ui_contrast_adjudication.py::test_actual_matching_keyboard_recheck_is_admissible",
+    "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[{}]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[null]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[42]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[\"array\"]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[not-json]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_declared_array_artifact_is_read_without_object_coercion",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[missing]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[duplicate]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-rule]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-cause]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[wrong-target]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unfocused]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-scroll]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[still-clipped]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[different-url]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-pass]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unresolved]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[fake-ratio]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[nonfinite]",
+    "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-overflow]",
+    "tests/verification/test_phase12_backend_proof.py::test_consistent_backend_readbacks_are_admitted",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[two-application-histories]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[manual-stage-paths]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[response-loss-and-concurrency]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[concurrent-duplicate-commands]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[company-position-restore]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[candidate-restore-privacy]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[populated-upgrade]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[ambiguous-upgrade-refusal]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[empty-migration-lifecycle]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[sql-negative-guards]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[before-commit-rollback]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[final-session-expiry]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[final-consent-expiry]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[restore-policy-and-revocation]",
+    "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[legacy-intake-runtime-denial]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[two-application-histories-sibling_revision-2]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[manual-stage-paths-history_rows-8]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[response-loss-and-concurrency-lost_response_receipts-2]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[concurrent-duplicate-commands-stage_receipts-True]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[company-position-restore-archived_positions-0]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[candidate-restore-privacy-erased_profile_rows-1]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[populated-upgrade-preserved_stage_events-0]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[populated-upgrade-legacy_rubric_pin-invented]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[ambiguous-upgrade-refusal-installed_revision-0042_guard_legacy_intake]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[empty-migration-lifecycle-agency_rows-False]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[final-session-expiry-rejection_status-200]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[final-consent-expiry-application_revision-2]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[legacy-intake-runtime-denial-effective_runtime_execute-True]",
+    "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[legacy-intake-runtime-denial-after_sha256-2222222222222222222222222222222222222222222222222222222222222222]"
+  ],
+  "collection_id": "78e4e30da1ee4393f0bbb0a87c563ecd40221f928ee9e42dc818e4941ebca4e7",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_transient_query_failure_needs_a_later_exit_observation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_transient_query_failure_needs_a_later_exit_observation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_transient_query_failure_needs_a_later_exit_observation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_unavailable_state_at_deadline_is_not_treated_as_exit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_unavailable_state_at_deadline_is_not_treated_as_exit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_unavailable_state_at_deadline_is_not_treated_as_exit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_live_writer_at_deadline_still_refuses_closure",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_live_writer_at_deadline_still_refuses_closure",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_live_writer_at_deadline_still_refuses_closure",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_other_process_errors_are_never_retried",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_other_process_errors_are_never_retried",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_other_process_errors_are_never_retried",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-0-True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-0-True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-0-True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524712421210\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524712421210\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524712421210\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524722421210\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524722421210\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383524722421210\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":13,\"created\":\"134383528759726730\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":13,\"created\":\"134383528759726730\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":13,\"created\":\"134383528759726730\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":true,\"created\":\"134383528759726730\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":true,\"created\":\"134383528759726730\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":true,\"created\":\"134383528759726730\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":null}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":null}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":null}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"unknown\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"unknown\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"unknown\"}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\",\"extra\":1}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\",\"extra\":1}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\",\"extra\":1}-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[[]-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[[]-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[[]-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[not-json-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[not-json-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[not-json-0-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-2-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-2-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_requires_actual_different_local_birth_time[{\"pid\":12,\"created\":\"134383528759726730\"}-2-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_cim_query_failure_never_proves_exit[failure1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_confirmed_reused_protected_pid_can_close_original_writer",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_confirmed_reused_protected_pid_can_close_original_writer",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_confirmed_reused_protected_pid_can_close_original_writer",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_unproven_protected_pid_still_refuses_at_deadline",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_unproven_protected_pid_still_refuses_at_deadline",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_unproven_protected_pid_still_refuses_at_deadline",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_invalid_pid_never_enters_a_command",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_invalid_pid_never_enters_a_command",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_writer_exit.py::test_invalid_pid_never_enters_a_command",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_actual_matching_keyboard_recheck_is_admissible",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_actual_matching_keyboard_recheck_is_admissible",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_actual_matching_keyboard_recheck_is_admissible",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[{}]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[{}]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[{}]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[null]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[42]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[42]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[42]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[\"array\"]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[\"array\"]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[\"array\"]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[not-json]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[not-json]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_array_artifacts_refuse_other_json_shapes[not-json]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_declared_array_artifact_is_read_without_object_coercion",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_declared_array_artifact_is_read_without_object_coercion",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_declared_array_artifact_is_read_without_object_coercion",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[missing]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[duplicate]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[duplicate]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[duplicate]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-rule]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-rule]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-rule]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-cause]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-cause]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[other-cause]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[wrong-target]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[wrong-target]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[wrong-target]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unfocused]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unfocused]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unfocused]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-scroll]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-scroll]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-scroll]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[still-clipped]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[still-clipped]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[still-clipped]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[different-url]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[different-url]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[different-url]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-pass]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-pass]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-pass]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unresolved]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unresolved]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[unresolved]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[fake-ratio]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[fake-ratio]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[fake-ratio]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[nonfinite]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[nonfinite]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[nonfinite]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-overflow]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-overflow]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_ui_contrast_adjudication.py::test_incomplete_or_inconsistent_rechecks_are_rejected[no-overflow]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_consistent_backend_readbacks_are_admitted",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_consistent_backend_readbacks_are_admitted",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_consistent_backend_readbacks_are_admitted",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[two-application-histories]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[two-application-histories]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[two-application-histories]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[manual-stage-paths]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[manual-stage-paths]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[manual-stage-paths]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[response-loss-and-concurrency]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[response-loss-and-concurrency]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[response-loss-and-concurrency]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[concurrent-duplicate-commands]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[concurrent-duplicate-commands]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[concurrent-duplicate-commands]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[company-position-restore]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[company-position-restore]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[company-position-restore]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[candidate-restore-privacy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[candidate-restore-privacy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[candidate-restore-privacy]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[populated-upgrade]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[populated-upgrade]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[populated-upgrade]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[ambiguous-upgrade-refusal]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[ambiguous-upgrade-refusal]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[ambiguous-upgrade-refusal]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[empty-migration-lifecycle]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[empty-migration-lifecycle]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[empty-migration-lifecycle]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[sql-negative-guards]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[sql-negative-guards]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[sql-negative-guards]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[before-commit-rollback]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[before-commit-rollback]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[before-commit-rollback]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[final-session-expiry]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[final-session-expiry]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[final-session-expiry]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[final-consent-expiry]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[final-consent-expiry]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[final-consent-expiry]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[restore-policy-and-revocation]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[restore-policy-and-revocation]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[restore-policy-and-revocation]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[legacy-intake-runtime-denial]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[legacy-intake-runtime-denial]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_a_pass_label_cannot_replace_a_required_readback[legacy-intake-runtime-denial]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[two-application-histories-sibling_revision-2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[two-application-histories-sibling_revision-2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[two-application-histories-sibling_revision-2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[manual-stage-paths-history_rows-8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[manual-stage-paths-history_rows-8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[manual-stage-paths-history_rows-8]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[response-loss-and-concurrency-lost_response_receipts-2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[response-loss-and-concurrency-lost_response_receipts-2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[response-loss-and-concurrency-lost_response_receipts-2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[concurrent-duplicate-commands-stage_receipts-True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[concurrent-duplicate-commands-stage_receipts-True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[concurrent-duplicate-commands-stage_receipts-True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[company-position-restore-archived_positions-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[company-position-restore-archived_positions-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[company-position-restore-archived_positions-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[candidate-restore-privacy-erased_profile_rows-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[candidate-restore-privacy-erased_profile_rows-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[candidate-restore-privacy-erased_profile_rows-1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[populated-upgrade-preserved_stage_events-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[populated-upgrade-preserved_stage_events-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[populated-upgrade-preserved_stage_events-0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[populated-upgrade-legacy_rubric_pin-invented]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[populated-upgrade-legacy_rubric_pin-invented]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[populated-upgrade-legacy_rubric_pin-invented]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[ambiguous-upgrade-refusal-installed_revision-0042_guard_legacy_intake]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[ambiguous-upgrade-refusal-installed_revision-0042_guard_legacy_intake]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[ambiguous-upgrade-refusal-installed_revision-0042_guard_legacy_intake]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[empty-migration-lifecycle-agency_rows-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[empty-migration-lifecycle-agency_rows-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[empty-migration-lifecycle-agency_rows-False]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[final-session-expiry-rejection_status-200]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[final-session-expiry-rejection_status-200]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[final-session-expiry-rejection_status-200]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[final-consent-expiry-application_revision-2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[final-consent-expiry-application_revision-2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[final-consent-expiry-application_revision-2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[legacy-intake-runtime-denial-effective_runtime_execute-True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[legacy-intake-runtime-denial-effective_runtime_execute-True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[legacy-intake-runtime-denial-effective_runtime_execute-True]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[legacy-intake-runtime-denial-after_sha256-2222222222222222222222222222222222222222222222222222222222222222]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[legacy-intake-runtime-denial-after_sha256-2222222222222222222222222222222222222222222222222222222222222222]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/verification/test_phase12_backend_proof.py::test_changed_observations_refuse_despite_pass_label[legacy-intake-runtime-denial-after_sha256-2222222222222222222222222222222222222222222222222222222222222222]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

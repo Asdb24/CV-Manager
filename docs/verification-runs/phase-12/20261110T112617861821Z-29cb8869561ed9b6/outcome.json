@@ -1,0 +1,396 @@
+{
+  "accounting": {
+    "count_rule": "Distinct identities within matching framework/suite/collection only; observations/readbacks/screenshots are separate.",
+    "cross_framework_grand_total": null,
+    "groups": [
+      {
+        "attempt_statuses": {
+          "failed": 0,
+          "passed": 28,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+        "flaky_ids": [],
+        "framework": "pytest",
+        "retry_observations": 0,
+        "suite": "project-pytest",
+        "unique_final_statuses": {
+          "failed": 0,
+          "passed": 28,
+          "skipped": 0,
+          "xfailed": 0,
+          "xpassed": 0
+        },
+        "unique_tests": 28
+      }
+    ]
+  },
+  "commands": [
+    {
+      "attempt": 1,
+      "command": "preservation-pre",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "runtime-proof",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "proof-integrity-tests",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "completion-lint",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "completion-format",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "completion-types",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "generated-clients",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "write-guard",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "attempt": 1,
+      "command": "preservation-post",
+      "exit_code": 0,
+      "status": "completed"
+    }
+  ],
+  "coverage": [
+    {
+      "commands": [
+        "runtime-proof",
+        "generated-clients"
+      ],
+      "id": "P12-FINAL-RUNTIME-APPLICABILITY"
+    },
+    {
+      "commands": [
+        "proof-integrity-tests",
+        "completion-lint",
+        "completion-format",
+        "completion-types",
+        "write-guard"
+      ],
+      "id": "P12-FINAL-PROOF-INTEGRITY"
+    },
+    {
+      "commands": [
+        "preservation-pre",
+        "preservation-post"
+      ],
+      "id": "P12-FINAL-PRESERVATION"
+    }
+  ],
+  "errors": [],
+  "normalized_results": [
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_authorized_ui_metadata_delta_is_reported"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_catalog_delta_requires_exact_hashes_and_reason"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_arbitrary_extra_tool_path_is_rejected"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_current_ui_runtime_or_test_drift_is_rejected[apps/desktop/src/applications/workspace.tsx]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_current_ui_runtime_or_test_drift_is_rejected[packages/api-client/src/application.ts]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_current_ui_runtime_or_test_drift_is_rejected[tests/ui/phase12.spec.ts]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_current_ui_runtime_or_test_drift_is_rejected[infra/config/test.json]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_metadata_exceptions_are_narrow_and_exact[unlisted]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_metadata_exceptions_are_narrow_and_exact[before]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_metadata_exceptions_are_narrow_and_exact[reason]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_metadata_exceptions_are_narrow_and_exact[missing]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_metadata_exceptions_are_narrow_and_exact[generic-exclusion]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_backend_dependency_drift_is_rejected[changed]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_backend_dependency_drift_is_rejected[missing]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_backend_dependency_drift_is_rejected[new]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_wrong_run_and_tampered_archive_are_rejected[owner]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_wrong_run_and_tampered_archive_are_rejected[metadata]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_wrong_run_and_tampered_archive_are_rejected[artifact]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_wrong_run_and_tampered_archive_are_rejected[seal]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_missing_or_tampered_private_input_is_rejected"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_forged_postseal_result_is_rejected"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_synthetic_native_state_reconciliation"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_native_state_changes_cannot_be_hidden_by_summary_flags[refusal]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_native_state_changes_cannot_be_hidden_by_summary_flags[recovery]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_native_state_changes_cannot_be_hidden_by_summary_flags[reload]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_native_state_changes_cannot_be_hidden_by_summary_flags[history]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_native_state_changes_cannot_be_hidden_by_summary_flags[child]"
+    },
+    {
+      "collection_id": "751da8e28fdab032aa2c88048daa96c315c13d70b1cf9af97cf2298fe18d0d0b",
+      "command": "proof-integrity-tests",
+      "command_attempt": 1,
+      "evidence": "commands/proof-integrity-tests/attempt-1/artifacts/raw/pytest.json",
+      "framework": "pytest",
+      "status": "passed",
+      "suite": "project-pytest",
+      "test_id": "tests/verification/test_phase12_completion_proof.py::test_native_state_changes_cannot_be_hidden_by_summary_flags[actor]"
+    }
+  ],
+  "outcome": "PASS"
+}

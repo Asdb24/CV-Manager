@@ -17,6 +17,7 @@ from cv_foundation.candidate_contracts import (
     CandidateQuery,
     CandidateRead,
     CandidateRecord,
+    CandidateRestoreResult,
     CandidateResult,
 )
 from fastapi import APIRouter, Query
@@ -71,12 +72,14 @@ def router(candidates: Candidates) -> APIRouter:
         return candidates.command("archive", token, key, body, candidate_id)
 
     @routes.post(
-        "/{candidate_id}/restore", response_model=CandidateResult, operation_id="restoreCandidate"
+        "/{candidate_id}/restore",
+        response_model=CandidateRestoreResult,
+        operation_id="restoreCandidate",
     )
     def restore(
         candidate_id: UUID, body: CandidateGuard, token: StaffProof, key: OperationKey
-    ) -> CandidateResult:
-        return candidates.command("restore", token, key, body, candidate_id)
+    ) -> CandidateRestoreResult:
+        return candidates.restore(token, key, candidate_id, body)
 
     @routes.post(
         "/{candidate_id}/withdraw", response_model=CandidateResult, operation_id="withdrawCandidate"

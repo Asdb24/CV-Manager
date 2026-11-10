@@ -555,11 +555,18 @@ def test_jd_sql_immutability_and_no_history_rebinding(
                 "SELECT to_jsonb(r) FROM cv.rubric_version r WHERE id=%s", (rubric,)
             ).fetchone()
         history_before = add_legacy_history(w, a, p["id"], j["id"], rubric)
+        expected_upgraded_history = {
+            **history_before,
+            "application": [
+                ({**record, "jd_id": None, "rubric_definition_id": None},)
+                for (record,) in history_before["application"]
+            ],
+        }
         migrate(w, "upgrade", CURRENT_HEAD)
         for module in [database, companies, positions]:
             monkeypatch.setattr(module, "SCHEMA_REVISION", CURRENT_HEAD)
         current = RoleAuthority(a.token, a.tenant, a.user)
-        assert snapshot(w) == history_before
+        assert snapshot(w) == expected_upgraded_history
         with w.connect() as db:
             before = db.execute(
                 "SELECT to_jsonb(j) FROM cv.jd_version j WHERE id=%s", (j["id"],)
@@ -591,7 +598,7 @@ def test_jd_sql_immutability_and_no_history_rebinding(
             )
             assert db.execute("SELECT count(*) FROM cv.evaluation").fetchone() == (1,)
             assert db.execute("SELECT count(*) FROM cv.application").fetchone() == (1,)
-        assert snapshot(w) == history_before
+        assert snapshot(w) == expected_upgraded_history
 
 
 def test_literal_search_pagination_and_effective_limits(

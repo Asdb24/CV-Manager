@@ -201,4 +201,41 @@ def current_migrations(root: Path) -> dict[str, Any]:
         or any(business["files_sha256"].get(n) != h for n, h in role["files_sha256"].items())
     ):
         raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
-    return dict(business)
+    phase12_path = root / "contracts/migration-state-12.json"
+    phase12 = json.loads(phase12_path.read_bytes())
+    added_phase12 = {
+        "apps/api/migrations/versions/0041_application_restore.py",
+        "apps/api/migrations/versions/0041_application_restore.sql",
+        "apps/api/migrations/versions/0041_application_restore_down.sql",
+    }
+    if (
+        phase12.get("base_manifest") != business_path.relative_to(root).as_posix()
+        or phase12.get("base_sha256") != hashlib.sha256(business_path.read_bytes()).hexdigest()
+        or phase12.get("owner_phase") != "12"
+        or phase12.get("state") != "implemented"
+        or phase12.get("head") != "0041_application_restore"
+        or phase12["expected_revisions"] != [*business["expected_revisions"], phase12["head"]]
+        or set(phase12["files_sha256"]) != set(business["files_sha256"]) | added_phase12
+        or any(phase12["files_sha256"].get(n) != h for n, h in business["files_sha256"].items())
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    intake_guard_path = root / "contracts/migration-state-12-intake-guard.json"
+    intake_guard = json.loads(intake_guard_path.read_bytes())
+    added_intake_guard = {
+        "apps/api/migrations/versions/0042_guard_legacy_intake.py",
+        "apps/api/migrations/versions/0042_guard_legacy_intake.sql",
+        "apps/api/migrations/versions/0042_guard_legacy_intake_down.sql",
+    }
+    if (
+        intake_guard.get("base_manifest") != phase12_path.relative_to(root).as_posix()
+        or intake_guard.get("base_sha256") != hashlib.sha256(phase12_path.read_bytes()).hexdigest()
+        or intake_guard.get("owner_phase") != "12"
+        or intake_guard.get("state") != "implemented"
+        or intake_guard.get("head") != "0042_guard_legacy_intake"
+        or intake_guard["expected_revisions"]
+        != [*phase12["expected_revisions"], intake_guard["head"]]
+        or set(intake_guard["files_sha256"]) != set(phase12["files_sha256"]) | added_intake_guard
+        or any(intake_guard["files_sha256"].get(n) != h for n, h in phase12["files_sha256"].items())
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    return dict(intake_guard)

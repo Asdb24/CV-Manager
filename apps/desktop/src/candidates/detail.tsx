@@ -1,5 +1,5 @@
 import { Button, StateNotice } from "@cv/ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type {
   Candidate,
   CandidateDuplicates,
@@ -36,6 +36,7 @@ export function CandidateDetail({
   onSelect,
   onHistoryMore,
   disabled,
+  children,
 }: {
   record: Candidate;
   history: CandidateHistory | null;
@@ -45,6 +46,7 @@ export function CandidateDetail({
   onSelect: (id: string) => void;
   onHistoryMore: () => void;
   disabled: boolean;
+  children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -135,6 +137,7 @@ export function CandidateDetail({
           </p>
         </section>
       </div>
+      {children}
       {record.consent_status !== "active" && (
         <StateNotice
           kind="denied"

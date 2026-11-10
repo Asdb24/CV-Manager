@@ -1,6 +1,7 @@
 """UI closure must reobserve transient PID failures and keep failing closed."""
 
 import subprocess
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -21,7 +22,7 @@ def observations(monkeypatch: pytest.MonkeyPatch, values: list[Any]) -> list[flo
         return bool(value)
 
     monkeypatch.setattr(runner, "writer_is_running", observe)
-    monkeypatch.setattr(runner.time, "sleep", sleeps.append)
+    monkeypatch.setattr(time, "sleep", sleeps.append)
     return sleeps
 
 
@@ -31,7 +32,7 @@ def test_transient_query_failure_needs_a_later_exit_observation(
     sleeps = observations(
         monkeypatch, [EvidenceError("WRITER_PROCESS_STATE_UNAVAILABLE"), True, False]
     )
-    monkeypatch.setattr(runner.time, "monotonic", lambda: 1.0)
+    monkeypatch.setattr(time, "monotonic", lambda: 1.0)
     runner.wait_for_writer_exit({"pid": 12, "created": "original"}, 2.0, 0.1)
     assert sleeps == [0.1, 0.1]
 
@@ -40,7 +41,7 @@ def test_unavailable_state_at_deadline_is_not_treated_as_exit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     sleeps = observations(monkeypatch, [EvidenceError("WRITER_PROCESS_STATE_UNAVAILABLE")])
-    monkeypatch.setattr(runner.time, "monotonic", lambda: 2.0)
+    monkeypatch.setattr(time, "monotonic", lambda: 2.0)
     with pytest.raises(EvidenceError, match="WRITER_PROCESS_STATE_UNAVAILABLE"):
         runner.wait_for_writer_exit({"pid": 12, "created": "original"}, 2.0, 0.1)
     assert not sleeps
@@ -48,7 +49,7 @@ def test_unavailable_state_at_deadline_is_not_treated_as_exit(
 
 def test_live_writer_at_deadline_still_refuses_closure(monkeypatch: pytest.MonkeyPatch) -> None:
     observations(monkeypatch, [True])
-    monkeypatch.setattr(runner.time, "monotonic", lambda: 2.0)
+    monkeypatch.setattr(time, "monotonic", lambda: 2.0)
     with pytest.raises(EvidenceError, match="WRITERS_STILL_ACTIVE"):
         runner.wait_for_writer_exit({"pid": 12, "created": "original"}, 2.0, 0.1)
 
@@ -86,7 +87,7 @@ def test_cim_requires_actual_different_local_birth_time(
         assert "Get-CimInstance Win32_Process" in argv[-1]
         return subprocess.CompletedProcess(argv, code, stdout, "")
 
-    monkeypatch.setattr(processes.subprocess, "run", run)
+    monkeypatch.setattr(subprocess, "run", run)
     assert (
         processes.cim_proves_pid_reuse({"pid": 12, "created": "134383524712421215"}, 1.0)
         is expected
@@ -100,7 +101,7 @@ def test_cim_query_failure_never_proves_exit(
     def unavailable(*args: Any, **kwargs: Any) -> None:
         raise failure
 
-    monkeypatch.setattr(processes.subprocess, "run", unavailable)
+    monkeypatch.setattr(subprocess, "run", unavailable)
     assert not processes.cim_proves_pid_reuse({"pid": 12, "created": "134383524712421215"}, 1)
 
 
@@ -117,7 +118,7 @@ def test_confirmed_reused_protected_pid_can_close_original_writer(
         return True
 
     monkeypatch.setattr(processes, "cim_proves_pid_reuse", confirm)
-    monkeypatch.setattr(processes.time, "monotonic", lambda: 1.0)
+    monkeypatch.setattr(time, "monotonic", lambda: 1.0)
     identity = {"pid": 12, "created": "original"}
     processes.wait_for_writer_exit(identity, 2.0, 0.1, observe=denied)
     assert calls == [(identity, 1.0)]
@@ -130,8 +131,8 @@ def test_unproven_protected_pid_still_refuses_at_deadline(
         raise processes.WindowsProcessUnavailable(5)
 
     clock = iter([1.0, 1.1, 2.0])
-    monkeypatch.setattr(processes.time, "monotonic", lambda: next(clock))
-    monkeypatch.setattr(processes.time, "sleep", lambda _: None)
+    monkeypatch.setattr(time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(time, "sleep", lambda _: None)
     monkeypatch.setattr(processes, "cim_proves_pid_reuse", lambda *_: False)
     with pytest.raises(EvidenceError, match="WRITER_PROCESS_STATE_UNAVAILABLE"):
         processes.wait_for_writer_exit({"pid": 12, "created": "original"}, 2.0, 0.1, observe=denied)
@@ -141,6 +142,10 @@ def test_invalid_pid_never_enters_a_command(monkeypatch: pytest.MonkeyPatch) -> 
     def forbidden(*args: Any, **kwargs: Any) -> None:
         pytest.fail("Invalid identity must not launch PowerShell")
 
-    monkeypatch.setattr(processes.subprocess, "run", forbidden)
-    for identity in [{"pid": "12;other", "created": "1"}, {"pid": True, "created": "1"}]:
+    monkeypatch.setattr(subprocess, "run", forbidden)
+    invalid: list[dict[str, Any]] = [
+        {"pid": "12;other", "created": "1"},
+        {"pid": True, "created": "1"},
+    ]
+    for identity in invalid:
         assert not processes.cim_proves_pid_reuse(identity, 1)

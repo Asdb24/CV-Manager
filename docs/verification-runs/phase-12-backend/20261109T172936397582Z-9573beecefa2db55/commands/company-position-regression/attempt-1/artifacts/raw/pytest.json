@@ -1,0 +1,694 @@
+{
+  "collection": [
+    "tests/auth/test_company_ui_context.py::test_metadata_authentication_tenant_and_closed_query",
+    "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+    "tests/auth/test_company_ui_context.py::test_metadata_bound_pagination_and_two_settings",
+    "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[local]",
+    "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[server]",
+    "tests/auth/test_companies.py::test_company_search_literal_unicode_and_keyset",
+    "tests/auth/test_companies.py::test_company_validation_owner_and_no_tenant_input",
+    "tests/auth/test_companies.py::test_company_foreign_tenant_retired_input_and_membership_revocation",
+    "tests/auth/test_companies.py::test_company_concurrent_create_and_revision",
+    "tests/auth/test_companies.py::test_company_archive_positions_history_and_parent_guard",
+    "tests/auth/test_companies.py::test_company_two_configurations_and_required_missing_invalid",
+    "tests/auth/test_companies.py::test_company_interruption_rolls_back_all_related_rows",
+    "tests/auth/test_positions.py::test_position_jd_history_and_idempotency[local]",
+    "tests/auth/test_positions.py::test_position_jd_history_and_idempotency[server]",
+    "tests/auth/test_positions.py::test_scope_parent_and_archive",
+    "tests/auth/test_positions.py::test_recruiter_revocation_and_replay",
+    "tests/auth/test_positions.py::test_position_lock_timeout_and_same_key_recovery",
+    "tests/auth/test_positions.py::test_invalid_position_inputs[body0]",
+    "tests/auth/test_positions.py::test_invalid_position_inputs[body1]",
+    "tests/auth/test_positions.py::test_invalid_position_inputs[body2]",
+    "tests/auth/test_positions.py::test_invalid_position_inputs[body3]",
+    "tests/auth/test_positions.py::test_invalid_position_inputs[body4]",
+    "tests/auth/test_positions.py::test_invalid_position_inputs[body5]",
+    "tests/auth/test_positions.py::test_invalid_jd_inputs[changes0]",
+    "tests/auth/test_positions.py::test_invalid_jd_inputs[changes1]",
+    "tests/auth/test_positions.py::test_invalid_jd_inputs[changes2]",
+    "tests/auth/test_positions.py::test_invalid_jd_inputs[changes3]",
+    "tests/auth/test_positions.py::test_invalid_jd_inputs[changes4]",
+    "tests/auth/test_positions.py::test_invalid_jd_inputs[changes5]",
+    "tests/auth/test_positions.py::test_invalid_jd_inputs[changes6]",
+    "tests/auth/test_positions.py::test_concurrent_keys_revision_and_lineage",
+    "tests/auth/test_positions.py::test_final_revoke_and_restricted_sql",
+    "tests/auth/test_positions.py::test_jd_sql_immutability_and_no_history_rebinding",
+    "tests/auth/test_positions.py::test_literal_search_pagination_and_effective_limits",
+    "tests/auth/test_positions.py::test_model_free_core_and_actual_http_socket",
+    "tests/auth/test_positions.py::test_actual_scoped_query_plans"
+  ],
+  "collection_id": "7e57d55ac902d67df22846e099d5fe27f2dc57893ad10a0fd5c83f2d0ec7bef7",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_authentication_tenant_and_closed_query",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_authentication_tenant_and_closed_query",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_authentication_tenant_and_closed_query",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_role_access_recruiter_owners_and_account_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_bound_pagination_and_two_settings",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_bound_pagination_and_two_settings",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_company_ui_context.py::test_metadata_bound_pagination_and_two_settings",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_http_history_duplicates_revision_and_archive[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_search_literal_unicode_and_keyset",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_search_literal_unicode_and_keyset",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_search_literal_unicode_and_keyset",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_validation_owner_and_no_tenant_input",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_validation_owner_and_no_tenant_input",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_validation_owner_and_no_tenant_input",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_foreign_tenant_retired_input_and_membership_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_foreign_tenant_retired_input_and_membership_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_foreign_tenant_retired_input_and_membership_revocation",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_concurrent_create_and_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_concurrent_create_and_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_concurrent_create_and_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_archive_positions_history_and_parent_guard",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_archive_positions_history_and_parent_guard",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_archive_positions_history_and_parent_guard",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_two_configurations_and_required_missing_invalid",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_two_configurations_and_required_missing_invalid",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_two_configurations_and_required_missing_invalid",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_interruption_rolls_back_all_related_rows",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_interruption_rolls_back_all_related_rows",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_companies.py::test_company_interruption_rolls_back_all_related_rows",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_position_jd_history_and_idempotency[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_position_jd_history_and_idempotency[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_position_jd_history_and_idempotency[local]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_position_jd_history_and_idempotency[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_position_jd_history_and_idempotency[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_position_jd_history_and_idempotency[server]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_scope_parent_and_archive",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_scope_parent_and_archive",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_scope_parent_and_archive",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_recruiter_revocation_and_replay",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_recruiter_revocation_and_replay",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_recruiter_revocation_and_replay",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_position_lock_timeout_and_same_key_recovery",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_position_lock_timeout_and_same_key_recovery",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_position_lock_timeout_and_same_key_recovery",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_position_inputs[body5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes0]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes1]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes2]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes3]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes4]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes5]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_invalid_jd_inputs[changes6]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_concurrent_keys_revision_and_lineage",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_concurrent_keys_revision_and_lineage",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_concurrent_keys_revision_and_lineage",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_final_revoke_and_restricted_sql",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_final_revoke_and_restricted_sql",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_final_revoke_and_restricted_sql",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_jd_sql_immutability_and_no_history_rebinding",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_jd_sql_immutability_and_no_history_rebinding",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_jd_sql_immutability_and_no_history_rebinding",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_literal_search_pagination_and_effective_limits",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_literal_search_pagination_and_effective_limits",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_literal_search_pagination_and_effective_limits",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_model_free_core_and_actual_http_socket",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_model_free_core_and_actual_http_socket",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_model_free_core_and_actual_http_socket",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_actual_scoped_query_plans",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_actual_scoped_query_plans",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_positions.py::test_actual_scoped_query_plans",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

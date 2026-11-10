@@ -13,8 +13,9 @@ from uuid import uuid4
 
 from conftest import AuthWorkspace
 from cv_foundation.candidate_contracts import candidate_constraints
+from cv_foundation.database import SCHEMA_REVISION
 from psycopg.types.json import Jsonb
-from role_business_fixture import HEAD, bootstrap_business
+from role_business_fixture import bootstrap_business
 
 from scripts.verification.core import private_path, read_json
 from scripts.verification.storage import Child
@@ -209,7 +210,9 @@ class CandidateFixture:
 def candidate_fixture(workspace: AuthWorkspace) -> CandidateFixture:
     """Current role-only fixture; historical schemas require the explicit legacy helper."""
     with workspace.connect() as db:
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == (HEAD,)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone() == (
+            SCHEMA_REVISION,
+        )
     fixture = bootstrap_business(workspace)
     session = fixture.admin
     identity = session["identity"]

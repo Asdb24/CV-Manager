@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Field, Input, StateNotice, Textarea } from "@cv/ui";
+import { Button as RestoreButton } from "@cv/ui/reference/components/ui/button";
+import { DialogFooter } from "@cv/ui/reference/components/ui/dialog";
 import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
 import type {
   Bounds,
@@ -8,6 +10,8 @@ import type {
   JobSource,
   Position,
   PositionPage,
+  PositionRestore,
+  PositionRestoreCommand,
   Quality,
   Rubric,
   RubricWrite,
@@ -23,6 +27,8 @@ import {
 import "./style.css";
 import { LivePositionDetails } from "./reference-details";
 import { formatDate, formatTimestamp } from "../format";
+import { describeRestore } from "../restore-summary";
+import { RestoreDialog } from "../companies/dialog";
 
 class RequestFailure extends Error {
   constructor(
@@ -77,6 +83,7 @@ type CommandResult = {
   created?: true;
   source?: JobSource;
   rubric?: Rubric;
+  restore?: PositionRestoreCommand["restore"];
 };
 type TransportResult = {
   position?: Parameters<typeof positionRecord>[0];
@@ -84,6 +91,7 @@ type TransportResult = {
   created?: true;
   source?: JobSource;
   rubric?: Parameters<typeof rubricRecord>[0];
+  restore?: PositionRestoreCommand["restore"];
 };
 type Completion =
   { ok: true; value: CommandResult } | { ok: false; error: unknown };
@@ -95,6 +103,7 @@ type Pending = {
   execute: () => Promise<TransportResult>;
   completion: Promise<Completion> | null;
   active: boolean;
+  kind: "write" | "restore";
 };
 // Memory-only commands stay bound to the exact session generation and company/record authority.
 // Leaving this view cannot accidentally mint a new key after an uncertain response.
@@ -214,6 +223,14 @@ export function PositionWorkspace({
   const [uncertain, setUncertain] = useState(() => map.has(scopeKey));
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState("");
+  const [restoredResult, setRestoredResult] = useState<{
+    id: string;
+    summary: PositionRestoreCommand["restore"];
+  } | null>(null);
+  const successMessage =
+    restoredResult && position?.id === restoredResult.id
+      ? describeRestore(restoredResult.summary, position.archived_at !== null)
+      : success;
   const [conflict, setConflict] = useState(initial?.conflict ?? false);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [jdContent, setJdContent] = useState(initial?.jdContent ?? "");
@@ -239,8 +256,14 @@ export function PositionWorkspace({
     initial?.rubricEditor ?? false,
   );
   const [archiveAsked, setArchiveAsked] = useState(false);
+  const [restoreAsked, setRestoreAsked] = useState(false);
+  const [restoreConflict, setRestoreConflict] = useState(false);
   const alive = useRef(true);
   const operation = useRef<Pending | null>(null);
+  const currentSelected = useRef(selected);
+  currentSelected.current = selected;
+  const writeAllowed = useRef(canWrite);
+  writeAllowed.current = canWrite;
   const creationFormRef = useRef<HTMLFormElement>(null);
   const focusCreation = useRef(false);
   const view = useRef(0);
@@ -470,13 +493,17 @@ export function PositionWorkspace({
         !alive.current ||
         !session.isCurrent(command.ticket) ||
         command.authority !== staffAuthorityKey(session) ||
-        map.get(scopeKey) !== command
+        map.get(scopeKey) !== command ||
+        !writeAllowed.current ||
+        currentSelected.current !== command.position
       )
         return;
       setBusy(false);
       if (operation.current === command) operation.current = null;
       if (outcome.ok) {
         const saved = outcome.value;
+        view.current += 1;
+        setLoading(false);
         map.delete(scopeKey);
         restored.current = undefined;
         const snapshot = store.get(scopeKey);
@@ -524,9 +551,23 @@ export function PositionWorkspace({
           setReviewed([]);
         }
         setConflict(false);
+        setRestoreConflict(false);
+        setRestoreAsked(false);
         setUncertain(false);
         setMessage("");
-        setSuccess("Đã lưu thay đổi.");
+        setRestoredResult(
+          saved.restore && saved.position
+            ? { id: saved.position.id, summary: saved.restore }
+            : null,
+        );
+        setSuccess(
+          saved.restore && saved.position
+            ? describeRestore(
+                saved.restore,
+                saved.position.archived_at !== null,
+              )
+            : "Đã lưu thay đổi.",
+        );
         setSerial((value) => value + 1);
       } else {
         const error = outcome.error;
@@ -542,10 +583,15 @@ export function PositionWorkspace({
         if (error instanceof RequestFailure) {
           setReport(error.quality ?? null);
           setConflict(error.status === 409);
+          if (command.kind === "restore" && error.status === 409) {
+            setRestoreConflict(true);
+            setRestoreAsked(false);
+            setSerial((value) => value + 1);
+          }
         }
       }
     },
-    [map, scopeKey, session, store],
+    [map, scopeKey, session, store, canWrite],
   );
 
   useEffect(() => {
@@ -557,7 +603,10 @@ export function PositionWorkspace({
       });
   }, [map, scopeKey, reconcile]);
 
-  async function send(execute?: (key: string) => Promise<TransportResult>) {
+  async function send(
+    execute?: (key: string) => Promise<TransportResult>,
+    kind: Pending["kind"] = "write",
+  ) {
     if (!canWrite) return;
     if (conflict && execute) {
       setMessage(
@@ -596,6 +645,7 @@ export function PositionWorkspace({
         execute: () => execute(key),
         completion: null,
         active: false,
+        kind,
       };
       map.set(scopeKey, command);
     }
@@ -604,6 +654,7 @@ export function PositionWorkspace({
     setBusy(true);
     setMessage("");
     setSuccess("");
+    setRestoredResult(null);
     setConflict(false);
     const pending = command;
     const completion: Promise<Completion> = Promise.resolve()
@@ -629,7 +680,8 @@ export function PositionWorkspace({
         },
       );
     pending.completion = completion;
-    reconcile(pending, await completion);
+    const outcome = await completion;
+    if (pending.completion === completion) reconcile(pending, outcome);
   }
 
   function choose(id: string | null) {
@@ -664,8 +716,11 @@ export function PositionWorkspace({
     setJdSource("");
     setReferenceDate("");
     setSuccess("");
+    setRestoredResult(null);
     setConflict(false);
     setArchiveAsked(false);
+    setRestoreAsked(false);
+    setRestoreConflict(false);
     return true;
   }
 
@@ -825,8 +880,10 @@ export function PositionWorkspace({
           : "Vị trí và tiêu chí đánh giá"}
       </h2>
       {message && <StateNotice kind="error" title={message} />}
-      {success && <StateNotice kind="success" title={success} />}
-      {uncertain && (
+      {successMessage && appearance === "authoring" && (
+        <StateNotice kind="success" title={successMessage} />
+      )}
+      {uncertain && appearance === "authoring" && (
         <Button
           disabled={busy}
           onClick={() => {
@@ -836,11 +893,12 @@ export function PositionWorkspace({
           Kiểm tra lại thao tác
         </Button>
       )}
-      {conflict && (
+      {conflict && !(appearance === "reference" && restoreConflict) && (
         <StateNotice kind="info" title="Dữ liệu đã thay đổi">
           <p>
-            Nội dung đang sửa được giữ lại. Chọn “Đọc bản mới”, đối chiếu thay
-            đổi rồi chọn “Áp dụng lại” nếu muốn lưu bản sửa của bạn.
+            {restoreConflict
+              ? "Vị trí đã thay đổi. Đọc bản mới và kiểm tra trạng thái trước khi xác nhận khôi phục."
+              : "Nội dung đang sửa được giữ lại. Chọn “Đọc bản mới”, đối chiếu thay đổi rồi chọn “Áp dụng lại” nếu muốn lưu bản sửa của bạn."}
           </p>
           <Button
             disabled={busy}
@@ -856,6 +914,7 @@ export function PositionWorkspace({
               if (rubricEditor) setDefinitionBase(rubrics.at(-1)?.id ?? null);
               setReviewed([]);
               setConflict(false);
+              setRestoreConflict(false);
               setMessage(
                 "Đã chọn áp dụng lại trên phiên bản đang hiển thị. Kiểm tra nội dung rồi bấm lưu.",
               );
@@ -1033,9 +1092,111 @@ export function PositionWorkspace({
               </form>
               {position.archived_at && (
                 <StateNotice kind="info" title="Vị trí đã lưu trữ">
-                  Lịch sử vẫn đọc được theo quyền hiện tại; không tạo phiên bản
-                  mới.
+                  <p>
+                    Lịch sử được giữ theo quyền hiện tại. Hồ sơ ứng tuyển liên
+                    quan giữ trạng thái riêng.
+                  </p>
+                  {archived && (
+                    <p>Cần khôi phục công ty trước khi khôi phục vị trí.</p>
+                  )}
+                  {appearance === "authoring" && (
+                    <RestoreButton
+                      disabled={
+                        !canWrite ||
+                        busy ||
+                        uncertain ||
+                        loading ||
+                        conflict ||
+                        archived
+                      }
+                      onClick={() => {
+                        setRestoreAsked(true);
+                      }}
+                    >
+                      Khôi phục vị trí
+                    </RestoreButton>
+                  )}
                 </StateNotice>
+              )}
+              {restoreAsked && (
+                <RestoreDialog
+                  title="Khôi phục vị trí"
+                  description={`Xác nhận khôi phục ${position.title} ở phiên bản ${String(position.revision)}. Hồ sơ ứng tuyển liên quan giữ trạng thái riêng.`}
+                  onClose={() => {
+                    setRestoreAsked(false);
+                  }}
+                >
+                  {busy && (
+                    <p role="status">
+                      Đang chờ máy chủ xác nhận. Có thể đóng hộp thoại và tiếp
+                      tục thao tác sau.
+                    </p>
+                  )}
+                  {uncertain && (
+                    <p role="status">
+                      Chưa xác nhận kết quả. Thử lại dùng đúng nội dung và khóa
+                      của lần gửi trước.
+                    </p>
+                  )}
+                  {message && <p role="alert">{message}</p>}
+                  <DialogFooter>
+                    <RestoreButton
+                      variant="outline"
+                      onClick={() => {
+                        setRestoreAsked(false);
+                      }}
+                    >
+                      Đóng
+                    </RestoreButton>
+                    <RestoreButton
+                      disabled={
+                        !canWrite ||
+                        busy ||
+                        loading ||
+                        conflict ||
+                        archived ||
+                        !position.archived_at
+                      }
+                      onClick={() => {
+                        if (map.has(scopeKey)) {
+                          void send();
+                          return;
+                        }
+                        const path = {
+                          company_id: companyId,
+                          position_id: position.id,
+                        };
+                        const body: PositionRestore = {
+                          expected_revision: position.revision,
+                        };
+                        void send(
+                          (key) =>
+                            read(
+                              session
+                                .client()
+                                .POST(
+                                  "/staff/v1/companies/{company_id}/positions/{position_id}/restore",
+                                  {
+                                    params: {
+                                      path,
+                                      header: { "Idempotency-Key": key },
+                                    },
+                                    body,
+                                  },
+                                ),
+                            ),
+                          "restore",
+                        );
+                      }}
+                    >
+                      {busy
+                        ? "Đang khôi phục…"
+                        : uncertain
+                          ? "Thử lại cùng thao tác"
+                          : "Xác nhận khôi phục vị trí"}
+                    </RestoreButton>
+                  </DialogFooter>
+                </RestoreDialog>
               )}
               {!position.archived_at && (
                 <div className="position-actions">
@@ -1624,6 +1785,66 @@ export function PositionWorkspace({
   return appearance === "reference" ? (
     <>
       {message && <StateNotice kind="error" title={message} />}
+      {successMessage && <StateNotice kind="success" title={successMessage} />}
+      {uncertain && (
+        <StateNotice kind="info" title="Thao tác đang chờ xác nhận">
+          <p>Kiểm tra lại bằng đúng nội dung và khóa đã gửi.</p>
+          <RestoreButton
+            disabled={busy}
+            onClick={() => {
+              void send();
+            }}
+          >
+            Kiểm tra lại thao tác
+          </RestoreButton>
+        </StateNotice>
+      )}
+      {restoreConflict && (
+        <StateNotice kind="info" title="Vị trí đã thay đổi">
+          <p>Đọc lại và kiểm tra trạng thái trước khi xác nhận khôi phục.</p>
+          <div className="position-actions">
+            <RestoreButton
+              variant="outline"
+              disabled={busy || loading}
+              onClick={() => {
+                setSerial((value) => value + 1);
+              }}
+            >
+              Đọc bản mới
+            </RestoreButton>
+            <RestoreButton
+              disabled={
+                busy || loading || readFailed || position?.id !== selected
+              }
+              onClick={() => {
+                setConflict(false);
+                setRestoreConflict(false);
+                setMessage("");
+              }}
+            >
+              Dùng phiên bản đang hiển thị
+            </RestoreButton>
+          </div>
+        </StateNotice>
+      )}
+      {!loading &&
+        !readFailed &&
+        position?.id === selected &&
+        position.archived_at && (
+          <div className="position-actions">
+            {archived && (
+              <p>Cần khôi phục công ty trước khi khôi phục vị trí.</p>
+            )}
+            <RestoreButton
+              disabled={!canWrite || busy || uncertain || conflict || archived}
+              onClick={() => {
+                setRestoreAsked(true);
+              }}
+            >
+              Khôi phục vị trí
+            </RestoreButton>
+          </div>
+        )}
       <LivePositionDetails
         page={page}
         position={position}

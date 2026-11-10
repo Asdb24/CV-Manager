@@ -1,0 +1,390 @@
+{
+  "collection": [
+    "tests/auth/test_phase12_backend.py::test_fixture_smoke",
+    "tests/auth/test_phase12_backend.py::test_two_applications_keep_distinct_pins_stages_and_histories",
+    "tests/auth/test_phase12_backend.py::test_stage_rules_and_every_manual_path",
+    "tests/auth/test_phase12_backend.py::test_invalid_raw_requests_binding_and_nonstaff_are_atomic",
+    "tests/auth/test_phase12_backend.py::test_lost_response_retry_and_competing_revision",
+    "tests/auth/test_phase12_backend.py::test_simultaneous_same_key_create_and_stage_commit_once",
+    "tests/auth/test_phase12_backend.py::test_expired_revoked_inactive_and_foreign_agency_are_atomic",
+    "tests/auth/test_phase12_backend.py::test_wrong_realm_bearer_never_reads_or_mutates_local_application",
+    "tests/auth/test_phase12_backend.py::test_application_settings_validate_and_drive_two_http_profiles",
+    "tests/auth/test_phase12_migration.py::test_populated_0040_upgrade_retains_stage_history_and_never_invents_pins",
+    "tests/auth/test_phase12_migration.py::test_0041_refuses_ambiguous_legacy_application_identity_atomically",
+    "tests/auth/test_phase12_migration.py::test_empty_database_downgrade_reupgrade_lifecycle",
+    "tests/auth/test_phase12_restore.py::test_company_position_restore_retains_history_refuses_wrong_parent_and_replays",
+    "tests/auth/test_phase12_restore.py::test_candidate_restore_retains_history_and_refuses_withdrawn_or_erased_candidate",
+    "tests/auth/test_phase12_restore.py::test_candidate_restore_policy_and_current_authority_are_rechecked",
+    "tests/auth/test_phase12_transactions.py::test_current_legacy_intake_review_denied_without_writes",
+    "tests/auth/test_phase12_transactions.py::test_sql_guards_deny_direct_writes_and_immutable_pin_history_changes",
+    "tests/auth/test_phase12_transactions.py::test_http_failure_before_commit_rolls_back_receipt_event_and_audit",
+    "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[session]",
+    "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[consent]"
+  ],
+  "collection_id": "b678c805768164cef5e3c29ce945fe13a394b4916d4f52cd7195bb89d5947ca6",
+  "exitstatus": 0,
+  "reports": [
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_fixture_smoke",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_fixture_smoke",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_fixture_smoke",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_two_applications_keep_distinct_pins_stages_and_histories",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_two_applications_keep_distinct_pins_stages_and_histories",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_two_applications_keep_distinct_pins_stages_and_histories",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_stage_rules_and_every_manual_path",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_stage_rules_and_every_manual_path",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_stage_rules_and_every_manual_path",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_invalid_raw_requests_binding_and_nonstaff_are_atomic",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_invalid_raw_requests_binding_and_nonstaff_are_atomic",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_invalid_raw_requests_binding_and_nonstaff_are_atomic",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_lost_response_retry_and_competing_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_lost_response_retry_and_competing_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_lost_response_retry_and_competing_revision",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_simultaneous_same_key_create_and_stage_commit_once",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_simultaneous_same_key_create_and_stage_commit_once",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_simultaneous_same_key_create_and_stage_commit_once",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_expired_revoked_inactive_and_foreign_agency_are_atomic",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_expired_revoked_inactive_and_foreign_agency_are_atomic",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_expired_revoked_inactive_and_foreign_agency_are_atomic",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_wrong_realm_bearer_never_reads_or_mutates_local_application",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_wrong_realm_bearer_never_reads_or_mutates_local_application",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_wrong_realm_bearer_never_reads_or_mutates_local_application",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_application_settings_validate_and_drive_two_http_profiles",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_application_settings_validate_and_drive_two_http_profiles",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_backend.py::test_application_settings_validate_and_drive_two_http_profiles",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_migration.py::test_populated_0040_upgrade_retains_stage_history_and_never_invents_pins",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_migration.py::test_populated_0040_upgrade_retains_stage_history_and_never_invents_pins",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_migration.py::test_populated_0040_upgrade_retains_stage_history_and_never_invents_pins",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_migration.py::test_0041_refuses_ambiguous_legacy_application_identity_atomically",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_migration.py::test_0041_refuses_ambiguous_legacy_application_identity_atomically",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_migration.py::test_0041_refuses_ambiguous_legacy_application_identity_atomically",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_migration.py::test_empty_database_downgrade_reupgrade_lifecycle",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_migration.py::test_empty_database_downgrade_reupgrade_lifecycle",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_migration.py::test_empty_database_downgrade_reupgrade_lifecycle",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_restore.py::test_company_position_restore_retains_history_refuses_wrong_parent_and_replays",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_restore.py::test_company_position_restore_retains_history_refuses_wrong_parent_and_replays",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_restore.py::test_company_position_restore_retains_history_refuses_wrong_parent_and_replays",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_restore.py::test_candidate_restore_retains_history_and_refuses_withdrawn_or_erased_candidate",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_restore.py::test_candidate_restore_retains_history_and_refuses_withdrawn_or_erased_candidate",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_restore.py::test_candidate_restore_retains_history_and_refuses_withdrawn_or_erased_candidate",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_restore.py::test_candidate_restore_policy_and_current_authority_are_rechecked",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_restore.py::test_candidate_restore_policy_and_current_authority_are_rechecked",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_restore.py::test_candidate_restore_policy_and_current_authority_are_rechecked",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_current_legacy_intake_review_denied_without_writes",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_current_legacy_intake_review_denied_without_writes",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_current_legacy_intake_review_denied_without_writes",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_sql_guards_deny_direct_writes_and_immutable_pin_history_changes",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_sql_guards_deny_direct_writes_and_immutable_pin_history_changes",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_sql_guards_deny_direct_writes_and_immutable_pin_history_changes",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_http_failure_before_commit_rolls_back_receipt_event_and_audit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_http_failure_before_commit_rolls_back_receipt_event_and_audit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_http_failure_before_commit_rolls_back_receipt_event_and_audit",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[session]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "setup"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "call"
+    },
+    {
+      "nodeid": "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage[consent]",
+      "outcome": "passed",
+      "wasxfail": false,
+      "when": "teardown"
+    }
+  ],
+  "schema": "cv-pytest/v1",
+  "suite": "project-pytest"
+}

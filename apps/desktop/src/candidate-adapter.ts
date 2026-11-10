@@ -6,6 +6,7 @@ import {
   type CandidateClient,
   type CandidateFailure,
   type CandidateResult,
+  type CandidateRestoreResult,
 } from "./candidates/client";
 
 type Wire = ReturnType<MemorySessionState["client"]>;
@@ -41,6 +42,29 @@ function checkedResult(
     candidate: Omit<Candidate, "score">;
   },
 ): CandidateResult {
+  return { ...value, candidate: checkedCandidate(value.candidate) };
+}
+
+function checkedRestoreResult(
+  value: Omit<CandidateRestoreResult, "candidate"> & {
+    candidate: Omit<Candidate, "score">;
+  },
+): CandidateRestoreResult {
+  const summary: unknown = value.restore;
+  if (
+    !summary ||
+    typeof summary !== "object" ||
+    !("history_retained" in summary) ||
+    summary.history_retained !== true
+  )
+    throw new CandidateRequestError(502, {
+      code: "CANDIDATE_RESTORE_RESPONSE_INVALID",
+      message:
+        "Chưa đọc được kết quả khôi phục. Thử lại để xác nhận lần gửi trước.",
+      field: null,
+      action: "retry_same_command",
+      errors: [],
+    });
   return { ...value, candidate: checkedCandidate(value.candidate) };
 }
 
@@ -207,7 +231,7 @@ export function candidateAdapter(
             header: { "Idempotency-Key": key },
           },
         }),
-      ).then(checkedResult),
+      ).then(checkedRestoreResult),
     withdraw: (id, body, key, signal) =>
       execute((wire) =>
         wire.POST("/staff/v1/candidates/{candidate_id}/withdraw", {

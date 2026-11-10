@@ -23,6 +23,7 @@ from cv_foundation.position_contracts import (
     PositionPage,
     PositionQuery,
     PositionRecord,
+    PositionRestoreResult,
     PositionResult,
 )
 from cv_foundation.settings import Resources
@@ -72,7 +73,7 @@ def persistence_error(error: PersistenceError) -> PositionError:
         return PositionError("POSITION_ACCESS_DENIED", 403, "Quyền truy cập không còn hợp lệ.")
     if code in {"POSITION_NOT_FOUND", "POSITION_PARENT_NOT_FOUND"}:
         return PositionError(code, 404, "Không tìm thấy bản ghi trong phạm vi được phép.")
-    if code == "POSITION_IDEMPOTENCY_CONFLICT":
+    if code in {"POSITION_IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_CONFLICT"}:
         return PositionError(
             "IDEMPOTENCY_CONFLICT", 409, "Khóa thao tác đã dùng cho nội dung khác."
         )
@@ -84,6 +85,10 @@ def persistence_error(error: PersistenceError) -> PositionError:
         )
     if code in {"POSITION_INPUT_INVALID", "REFERENCE_INVALID", "CONSTRAINT_REJECTED"}:
         return PositionError("POSITION_INPUT_INVALID", 422, "Kiểm tra nội dung vị trí và JD.")
+    if code == "APPLICATION_LIFECYCLE_CONFLICT":
+        return PositionError(
+            "POSITION_NOT_ARCHIVED", 409, "Chỉ có thể khôi phục vị trí đã lưu trữ."
+        )
     return PositionError(
         code, 503, "Chưa hoàn tất. Kiểm tra kết nối rồi thử lại cùng khóa thao tác."
     )
@@ -141,6 +146,18 @@ class Positions:
             self.parent(tx, tenant, company)
             result = self.record(tx, tenant, company, position)
         return result
+
+    def restore(
+        self, proof: str, key: UUID, company: UUID, position: UUID, body: PositionGuard
+    ) -> PositionRestoreResult:
+        with self.transaction(proof) as (tx, _):
+            row = tx.execute(
+                "SELECT cv.position_restore_v1(%s,%s,%s,%s,%s)",
+                (company, position, body.expected_revision, key, self.resources.position_page_size),
+            ).fetchone()
+            if row is None:
+                raise PositionError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được khôi phục.")
+            return PositionRestoreResult.model_validate(row[0])
 
     def limit(self, requested: int | None) -> int:
         limit = requested if requested is not None else self.resources.position_page_size

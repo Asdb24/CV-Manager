@@ -1,0 +1,741 @@
+{
+  "schema": "cv-phase12-proposed-delivery-allowlist/v1",
+  "parent": "94c09f9164fb9674a82de155890a698c6b0c08e1",
+  "reviewed_candidate_tree": "0a60c6347eec2fd8d3098238061c282deae91cb5",
+  "candidate_diff_sha256": "28b70ade76fa8b6f19e4e194ff2c79d9332474e15d74e6703c2c1afb536b8394",
+  "entries": {
+    "apps/api/migrations/versions/0041_application_restore.py": {
+      "sha256": "c011a5e6dea91ea89ac482f4e95abd57f4b300d89c422b3cf4f5c8b7f06eaa69",
+      "blob": "6d20f245882a8c998390b527a0e9cc8b66d9d615",
+      "group": "schema",
+      "reason": "Forward application and restore schema, safe rollback and legacy intake restriction."
+    },
+    "apps/api/migrations/versions/0041_application_restore.sql": {
+      "sha256": "4d635f250d30fc5b09aa1498040971fb4c1e94b2a087e75e3505ad83bdeb3380",
+      "blob": "be61747a824baa13f90013612ac576564b35712d",
+      "group": "schema",
+      "reason": "Forward application and restore schema, safe rollback and legacy intake restriction."
+    },
+    "apps/api/migrations/versions/0041_application_restore_down.sql": {
+      "sha256": "f0350087c2fe788891be51f0631ba785f247bd5a8105ce677916183d80658804",
+      "blob": "bb76fc8377aadced1f36d515754126ad567421e3",
+      "group": "schema",
+      "reason": "Forward application and restore schema, safe rollback and legacy intake restriction."
+    },
+    "apps/api/migrations/versions/0042_guard_legacy_intake.py": {
+      "sha256": "a44bc0a3833d4a054e35d08cf3893c4dbda9dd4bdb1bc1216c6fad79ef06ba3f",
+      "blob": "1d24af018b19d46883c326840f95902fb367cdf1",
+      "group": "schema",
+      "reason": "Forward application and restore schema, safe rollback and legacy intake restriction."
+    },
+    "apps/api/migrations/versions/0042_guard_legacy_intake.sql": {
+      "sha256": "ee7fbaea44f2ecec52d4fe10707b0dd2214704465b909dfa788a1891eaf12da2",
+      "blob": "f3308f87a65969800d08d07c588cc2df0b60999d",
+      "group": "schema",
+      "reason": "Forward application and restore schema, safe rollback and legacy intake restriction."
+    },
+    "apps/api/migrations/versions/0042_guard_legacy_intake_down.sql": {
+      "sha256": "9a604fa0117d024a9c842e53e61ca6ffc4ae167df80b9f19fbbd4a4571b06d56",
+      "blob": "6f191996a59aab3946a4069916e6916456a717c5",
+      "group": "schema",
+      "reason": "Forward application and restore schema, safe rollback and legacy intake restriction."
+    },
+    "apps/api/src/cv_api/app.py": {
+      "sha256": "58c8e0cb8657e3ade035cfdbb383f8b50bf8eeb4ebbea280fa10e713afa6b059",
+      "blob": "972f37bc6614457450cc4e5b58bd6ba62e558eb2",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/application_routes.py": {
+      "sha256": "50b662a5778b8a6cc189f9dc611f17d573c9a42abb9e321e6a5bac8f9757fb32",
+      "blob": "294a1c5762e94384de380fee962c350573031b23",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/application_validation.py": {
+      "sha256": "67aa585b992319daf3ced14bd5dcec1ae09bebc01bf5126c943868a3fa2d9585",
+      "blob": "b95c3110b71fb56c05d88b300ac1a4c3e9a6d321",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/applications.py": {
+      "sha256": "809e68f266ded9124e4cd0c651a035858fca2c5c039b2e77c5424d59606f2762",
+      "blob": "d85cbb1a58dff007bfc3c5566d0358adedfadb78",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/candidate_routes.py": {
+      "sha256": "6172ab9cc8aa51d7ca0174566539c5449b56a9225a460ed1a45a153eded3d9df",
+      "blob": "790991733c45409e8484edac1469b90751599eee",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/candidates.py": {
+      "sha256": "eccc641b9a498c71dfc59dd07806ea9c5a7eb66875a22ca3a76eb5a6b5244888",
+      "blob": "ab25246e3f3e4757cdda8a8e17b07bbdc3840b21",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/companies.py": {
+      "sha256": "d64427bc2cbf7bf10e1f15ba2ccce2705c1be1434368a9424a361b03fa23fe81",
+      "blob": "bf37b1ebf3b3eb9b84a147a6ec23bf6acc944fba",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/company_routes.py": {
+      "sha256": "073ac6c087518d40143836b7c9a205bc424a5274916ea1ee07577fdad13770cb",
+      "blob": "3779cdad196edc25d27069cf4ddea7dfd8442c7c",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/position_routes.py": {
+      "sha256": "a59dd97db6e734ff63bbb71a9647006ac9daae72b8a34181aab50126a128da94",
+      "blob": "24e3d5cc3854f39a4869f2cfd10aaf58c7ec5409",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/position_validation.py": {
+      "sha256": "f1a651c916a6c9b35d2ff68af7ff34fde5da63088e50ca19d7e1a3ad09b98240",
+      "blob": "6f9cee9da41ae6b94534c5aec2f3b1dec5ef7754",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/api/src/cv_api/positions.py": {
+      "sha256": "d0cdab033b903b81e42e884f3dbfb38cda6ebadf67f64b18033c1c93d7562a14",
+      "blob": "f243ad7c8a92a260a9e57bac7baf84d8db04374d",
+      "group": "http",
+      "reason": "Staff application, stage and restore routes and API validation."
+    },
+    "apps/desktop/src/applications/commands.ts": {
+      "sha256": "86f2de85955fb64b1af854899d6a732a9bdb0826c3818c8590eff273e5e98ca3",
+      "blob": "cc9a3cdb2df140909f33c955794b330a4dafb670",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/applications/create-dialog.tsx": {
+      "sha256": "bf5055cd96a37c330a0046a364e6f36427df21e226566cf3ced0dcf8c3cfa2fb",
+      "blob": "c6204430768eb85c1fc79d2bb2ab0d21cfef0e07",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/applications/stage-dialog.tsx": {
+      "sha256": "b28a6c4956c15f5174cd5c5d0b3f4a773d34888d0f5f45d7b9d2d1bfa3213b27",
+      "blob": "372f5dd6ae383ada99bc74330e1fd923385fec07",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/applications/style.css": {
+      "sha256": "42b4b1434ed75fb3d304863b439d8cd93d7929678f8061396d8ea20200fca26c",
+      "blob": "64b4e15e958ba9f503878e8010f352d3b776ca3d",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/applications/workspace.tsx": {
+      "sha256": "d5cbfce98e4317ef3716cba61d3025bd8bcc3eae6b3e31c84a082bb6aa5bb643",
+      "blob": "1de378eda67c31735902fa69c3c3268d438b4d08",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/candidate-adapter.ts": {
+      "sha256": "3a0e62f63fbfded605459def99ff05360b74f93761dab5fc4f934dc6d3ac0bec",
+      "blob": "5e0aaee025ee4a7b1982d9721925b9f30711ce7a",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/candidates/client.ts": {
+      "sha256": "9c49a30315f03d2b2870ea9db303a84cb4a9a54b74ad10232068363782655cca",
+      "blob": "ab26d8f955cd2a81b11451942712876470bc1d56",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/candidates/commands.ts": {
+      "sha256": "2fa21db2e1a436788ad23e5b3d1829a5c724994e16f12d745d5b4eba8c219f76",
+      "blob": "1278b3a209c8731d2748ec916cd7a8417645f27a",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/candidates/detail.tsx": {
+      "sha256": "315b6abd380af4dec0978650feedb13c3ba7760b2236ea958effa388facf1631",
+      "blob": "342a9b70cbbc691e3372138797cd7e36f2e7c8e8",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/candidates/workspace.tsx": {
+      "sha256": "ca8a476c585f0c2b64b8e2baf8292ad18aa7ac9bcc686de3d625b40d2bc4063c",
+      "blob": "69e2d4b3b6028e83bb397fa073eefbed6fd962de",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/companies/commands.ts": {
+      "sha256": "51f604a22e6876efe69d077482097f83cd1ee138bb7ce2eb6c428776744cdf03",
+      "blob": "ec5ed6c8b51d067fbffed8cdf0c1a5fb7753b61d",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/companies/dialog.tsx": {
+      "sha256": "7dd4289bf129364a0f8073fc49a906229331bd0bdf2564a3795aa9c91961e067",
+      "blob": "5e62818e0c3dde072fcca5979997785e51f4b958",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/companies/workspace.tsx": {
+      "sha256": "02a52111a8d53d349bb107150192a43b4853558808e36e9974d837e7c42a09cf",
+      "blob": "4c739bf7ca0ef546f8d2aa15961fd98d2202fa88",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/positions/workspace.tsx": {
+      "sha256": "7be066b01629262b1bb6ab9c3a69f987266dcc1f6304c2565d66e592cdf05800",
+      "blob": "8ea152b8c57a54ec9d19f25b065c559324325f55",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "apps/desktop/src/restore-summary.ts": {
+      "sha256": "7d0b028f9e1504e09a2d565b24f6e7f2a21050dfe96d27199923292e79ec99c5",
+      "blob": "2bcf0a40c3ee2b4418d48e3b24c5ffcb2e2a1167",
+      "group": "desktop",
+      "reason": "Application lifecycle, transport adaptation and restore controls in staff screens."
+    },
+    "contracts/generated/full.openapi.json": {
+      "sha256": "e1107183b1309dcc4f0694a30f5a9704bea80c1b469016beea3081c6115b4cad",
+      "blob": "a0da4656db036ea8d64612810e02da42c0b27b26",
+      "group": "generated",
+      "reason": "Actual generated full and staff OpenAPI contracts."
+    },
+    "contracts/generated/staff.openapi.json": {
+      "sha256": "94c835696bbe86737368a0033bb209ff91a9fff02b0215a6650f3cdb87adc9fa",
+      "blob": "0a7c8683ee14bbe27485c12d50027b8f6382b105",
+      "group": "generated",
+      "reason": "Actual generated full and staff OpenAPI contracts."
+    },
+    "contracts/migration-state-12-intake-guard.json": {
+      "sha256": "f327894527a3954dab36654deefd2be753fcee2c022b357daa76c759b2d53264",
+      "blob": "db96a1edf21f77a2c1f8716258e83d48b1bd3fdd",
+      "group": "migration-ledger",
+      "reason": "Pin exact newly owned migration bytes and head."
+    },
+    "contracts/migration-state-12.json": {
+      "sha256": "1baafb4af9b6bbb61f0680b6a64ad22b1ad7d6ccbf3b98e233909a5c6f477c45",
+      "blob": "64cf1a74af059c219097e3418a7e6cf1bee6671d",
+      "group": "migration-ledger",
+      "reason": "Pin exact newly owned migration bytes and head."
+    },
+    "docs/api/APPLICATION_STAGES_AND_RESTORE.md": {
+      "sha256": "e9fd4d7a15bf412d16b628bde2fdb0be8217ed45fd767641f9bb9404302e534f",
+      "blob": "711031436c27346499326526ec5983e0b36d19ac",
+      "group": "contract",
+      "reason": "Application stage and restore contract."
+    },
+    "docs/phases/PHASE_12_BACKEND_REPORT.md": {
+      "sha256": "d429f9dbf607c0050c8aa1317a39f986fcd1135eb6fe61f37b5aecb23b8e2f2f",
+      "blob": "65e7d66bd9d1a4bf81d3a5fe3827af6a86f76ed3",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/PHASE_12_BAO_CAO_QUA_TRINH.md": {
+      "sha256": "9dda1ebdbd156f676a79201d03a5038f215dcfa4b16dfc554582c92d1e87fd36",
+      "blob": "b0b60226f2fd180a7a5c753016e8b6fa75eefdf5",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/PHASE_12_ENTRY_MATRIX.md": {
+      "sha256": "052a5e101ad298b39666ac6d6cc6566f7c1676fd6fe1168a939b56e2ff6534c4",
+      "blob": "8b3217ecd47f5034bfb76c8131a582e71b86bb28",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/PHASE_12_HARDCODE_REVIEW.md": {
+      "sha256": "2021e89419728288b195d5d194c7f4308b30320d465dd2460ac81212f99da165",
+      "blob": "4f8aa850b839bc82abab73e495402eb2347ed791",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/PHASE_12_MAIN_SELF_REVIEW.md": {
+      "sha256": "9c5087cbb34998dc97cc33fa5c816583b5ba5c30e375e01aa773b046ea30b3d2",
+      "blob": "504ccbb4985474300eb87eb87ad38092a69fb2dc",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/PHASE_12_NATIVE_REPORT.md": {
+      "sha256": "ff0102b76af9935916cfcc83753b9ce249cf2e2351be8f8d694cbec67c413ac6",
+      "blob": "3b7f0afc28242822f34fea4d14a8674b4422465e",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/PHASE_12_REVIEW.md": {
+      "sha256": "c2fed06515e57f697a072e6fe8f99e9389cf8769e11465d98521cf9123248186",
+      "blob": "b74119c3978f8befd4d19a263eba22b5bd015903",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/PHASE_12_STATUS.md": {
+      "sha256": "1621b6cb6329c54a6a62a27a5517e422d89ce3d5a089de06498aa714e3e324df",
+      "blob": "da1438796c5bcace3608a068dfee276b7f70944a",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/PHASE_12_UI_REPORT.md": {
+      "sha256": "205dc3af40c3f508cf51b168d85dd9d9a219fe09f0a4883ca65a2bebfb8d8716",
+      "blob": "301fab15154271c4ee1b46cada14cdbafae99b94",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/PHASE_12_VERIFICATION.md": {
+      "sha256": "fcc0e31a3263f8d98a62aea6de853d65255d522aa5feb62420ec3d1f983a3654",
+      "blob": "27f7964029d44b047ff42790c29e3fb903b828f9",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/phases/evidence-12-publication/failed-browser-summary.json": {
+      "sha256": "1d9c50685b471ae2f3485cc54cdd1c8ebb415bb6677e73929500115613565620",
+      "blob": "57d816eceb0f7bc46b66a86e79126ce90ce119e1",
+      "group": "phase-report",
+      "reason": "Phase 12 report, evidence pointer or sanitized failed-run excerpt."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T132503620321Z-293c0236a8a5a3fe/outcome.json": {
+      "sha256": "249baa60d78891721d72f591f4fa8bc7d6104c03f009e3c6b0a3e14571808beb",
+      "blob": "da4614b91410e5851701b307c5c53a2ec10be0c1",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/commands/backend-http-postgresql/attempt-1/artifacts/phase12-readback/legacy-intake-runtime-denial.json": {
+      "sha256": "69786431914a9f6a63aa0ed72060d1f387b0f0ca405d714c9619e2954e47addf",
+      "blob": "b066b459c463d5b7bcae17153d4290c65f369a5d",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/commands/backend-http-postgresql/attempt-1/artifacts/phase12-readback/two-application-histories.json": {
+      "sha256": "91d9812f6d7476c6f63da0f95c83d011e39f3431964a06b9218e650f920922c3",
+      "blob": "1a05208e7d32d045e692cc99f154e4a66bcb21b4",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/commands/backend-http-postgresql/attempt-1/artifacts/raw/pytest.json": {
+      "sha256": "21f048d8418e1feb64fdd9b5fe73bee8ad84e036d78a66a1f1c580e31acc7c2d",
+      "blob": "df86d687f1118e5d9931a7f0f389957accf65bb1",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/commands/candidate-regression/attempt-1/artifacts/raw/pytest.json": {
+      "sha256": "27a529329bc9a14fa953c7f6c6bcc8e6c2de7f802b916d469b058493e69b1477",
+      "blob": "62a3d82d7a0caeab56eb9f8805c16437ce1314d1",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/commands/company-position-regression/attempt-1/artifacts/raw/pytest.json": {
+      "sha256": "960c22e3da23e72ea7873425b42a9d8a0b1ec851880a8a68d6db3fc4ae14562e",
+      "blob": "c84b846994de53e28e7a0b8a39dbf0cea993290c",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/commands/configuration-regression/attempt-1/artifacts/raw/pytest.json": {
+      "sha256": "fbded9ca34faf751723d9e7fea57306d9820672e087f6fe6f8062ea8b9792115",
+      "blob": "8429e874fab61afebc2ca7543c6526b07e53679c",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/commands/role-business-regression/attempt-1/artifacts/raw/pytest.json": {
+      "sha256": "ca4d36abfeaac1660458a33c384583649fa9e94551f3ab8ff7a054737ec240a7",
+      "blob": "4f71776f622ae91297cc5a9342d9fee17e183cfd",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/commands/verification-regression/attempt-1/artifacts/raw/pytest.json": {
+      "sha256": "108ae12f1a3c841f7b09c0c54d2bf4ff63de6fc08c6979228cf724fdb0cfd159",
+      "blob": "1f7a9389004c5119b6f433f8438dc8727acc1313",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/commands/write-guard/attempt-1/stdout.log": {
+      "sha256": "cb1a873fc7b958cb89e26bd16ee7cc1731554b5b382d90397d428e0160ac7f57",
+      "blob": "88d15305ed62ff30c9515620b526d03e8aef66b9",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T172936397582Z-9573beecefa2db55/run.json": {
+      "sha256": "2654f503fe5cc8594a7501121e8914dca858dc8f62e0c36149e4fbe48eb64329",
+      "blob": "ec403b1723d630242332839822b4c1987b944bb5",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T182303102703Z-7c83313dea41ece7/outcome.json": {
+      "sha256": "9db655ec2843a7a71aa019c112a39f7e84fd391ebe7ff6c03e461049d01ee8f4",
+      "blob": "66cb648a5fb0d278c9b57b8c77943826b1f24bc3",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T182303102703Z-7c83313dea41ece7/run.json": {
+      "sha256": "79a7eb8081b198b890cc5be3fffaf41a02ea116398dea4732fa6cef26ce02dc4",
+      "blob": "cc2349d44ca9d326fc6de0096b2c07775c300e8d",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-backend/20261109T182303102703Z-7c83313dea41ece7/seal.json": {
+      "sha256": "95aff626319f65a302797dfc9c5bf731d9c3b3031430dcf07c5df543b0470205",
+      "blob": "0493c029a4f0619f4624a90fd806e61934fc7e0f",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-ui/20261110T044227052393Z-89eb5889aca08054/failure.json": {
+      "sha256": "261f148b1bf2eb3664cd9f1f25c07f6a36436563ba3fad9afd860f09790105f9",
+      "blob": "2da7fd1ed17d59c2c570788f10c9925dd570420b",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-ui/20261110T051427869221Z-cc2a477799ae533e/outcome.json": {
+      "sha256": "698c6050f5c1644fa721ad411efc61c75e679ffbf62ff997ae08b4cd6c0a57b8",
+      "blob": "a33242cb12ca662e77043556c51ca450556ee016",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-ui/20261110T051427869221Z-cc2a477799ae533e/seal.json": {
+      "sha256": "9053f25292c37c4898ed57526367fb976841f257e0836e50b40b8735ecc4c3c6",
+      "blob": "47fdb266c32cccd36644ea852850a83d7e7f246f",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-ui/20261110T053150402662Z-a900eb2534bf4aeb/failure.json": {
+      "sha256": "bfd4511aa2c55277f488e4dc68a8d9db76e23cebf7e3e2e2eefa2d92d96287aa",
+      "blob": "41cd687f73f14fbc2f8b499cba4b4c57b713702b",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-ui/20261110T101223500820Z-7d26f4ebe04d9597/outcome.json": {
+      "sha256": "698c6050f5c1644fa721ad411efc61c75e679ffbf62ff997ae08b4cd6c0a57b8",
+      "blob": "a33242cb12ca662e77043556c51ca450556ee016",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12-ui/20261110T101223500820Z-7d26f4ebe04d9597/seal.json": {
+      "sha256": "57537132b1d615bac608c1f99567cab794ae79ebe44779b862341c80a076350d",
+      "blob": "209ba92ad5bfc6b81cd42330659258cb5fb054d6",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/001-independent-stage-list.jpg": {
+      "sha256": "15666773b7921c0d3e85acc059ee517dbefd86396031b28f266691a869efa658",
+      "blob": "01904d09d63234fd839400366233e12353b3f73f",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/002-stale-stage-refused.jpg": {
+      "sha256": "d2e7e1baf19163688f53e52016884a51da10d325f5b20e3a4390bfda47cfc76d",
+      "blob": "7c46f5d22b868b0de316da1a9e20dc7a316692d3",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/003-stale-stage-reloaded.jpg": {
+      "sha256": "5cc24d4fb1343e4e0f39f8bdd3a32296ca2fd7936a9cdaf244b513419403be69",
+      "blob": "ad8bd142aeac2bb61dd5f0f5f9e0cad546842699",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/004-minimum-scroll-submit-focus.jpg": {
+      "sha256": "6f48093c76257fc9dece5df7b80d44874b4ba907044bdb002bbee84855520c44",
+      "blob": "cbcb79ecd253fc59ca07cbbd09b7d08a7031a251",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/005-historical-defect-stale-success.jpg": {
+      "sha256": "9c6f85e947f627d38eef302c0978b16aaec066c3cc898308763f7bb46a51409c",
+      "blob": "fd09c5b37ac9ed3254238b8fb2dcd02cf9ebbe8b",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/006-company-restored.jpg": {
+      "sha256": "5fd956035353a089f8b1c6c3af50e2c42eec06e3311f0474484eea276a09977d",
+      "blob": "38e6a8332b566465656167128d05d23093719c8d",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/007-owned-api-outage.jpg": {
+      "sha256": "8bc9cbfc240f25f26e54a4b389804ea77effc7d166846c784d9602f1ef2a9534",
+      "blob": "573210d11aa9529a0b343427dd33175073b3dece",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/008-owned-api-recovered.jpg": {
+      "sha256": "5fd956035353a089f8b1c6c3af50e2c42eec06e3311f0474484eea276a09977d",
+      "blob": "38e6a8332b566465656167128d05d23093719c8d",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/009-corrected-create-success.jpg": {
+      "sha256": "4f6f3ea27eb1994f9c8fed350544586371753580d031eeae5ed3eb5feb59d02b",
+      "blob": "6ee89f4866028f5675f8c2ba82955f56ec904738",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/010-corrected-refusal-dialog.jpg": {
+      "sha256": "2eaac1107d841c9be5d7a96d7d8bd882f493540b64520078b9dc059bc03539e6",
+      "blob": "628f32c05d9d465ee49674a7efd021954be2fffd",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/011-corrected-refusal-after-escape.jpg": {
+      "sha256": "1b40e704ce871656da84ce3fde3d4d51d13b469c80d6594dd61c7a48c34b4e7d",
+      "blob": "986d874fdc017409a33528784fe5ac7cc02262a0",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/012-corrected-explicit-reload.jpg": {
+      "sha256": "d240d1a15ca19234199abec1909112fae242f3c429238d6b0830bbbdb0258778",
+      "blob": "c4f58ce23643192bd52bd81075ea5416af6997c1",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/windows/publication-metadata.json": {
+      "sha256": "52dacad26876648a5322c7c66b571f1b93a16649333f218642fa3139ac54a2b9",
+      "blob": "8d2e8a6b083c86c715f05c54bc27943ba3a298d1",
+      "group": "evidence-excerpt",
+      "reason": "Linked synthetic result excerpt or original screenshot with bound provenance."
+    },
+    "docs/verification/phase-12/BACKEND_ACCEPTANCE.json": {
+      "sha256": "8855dc13c258b8313535824d954e0afdfacb95ee636332c2d1dc87de2de5ff19",
+      "blob": "62adc05b5d4e8cb6cb08d81e74fd44bd43a67ea4",
+      "group": "acceptance",
+      "reason": "Owned requirements and guard review for repeatable verification."
+    },
+    "docs/verification/phase-12/UI_ACCEPTANCE.json": {
+      "sha256": "b843c91582b1e6da8e3230b741a0f105df64095ae7d0286fe7e51c313ee67f27",
+      "blob": "d690d6c3434495aee712cb901377864e7f7937f8",
+      "group": "acceptance",
+      "reason": "Owned requirements and guard review for repeatable verification."
+    },
+    "docs/verification/phase-12/WRITE_GUARD_REVIEW.md": {
+      "sha256": "d93cfb1e6708e9ee182abc2a33d248e1fcf28fa21da77f987cbb432f09a63f4d",
+      "blob": "3112022c91440af00a0aa932574cf8066abef4d3",
+      "group": "acceptance",
+      "reason": "Owned requirements and guard review for repeatable verification."
+    },
+    "infra/config/development.json": {
+      "sha256": "975a2e77757beb70ae9785cae2a583bc3726ec6e6e7c93655f46ee5d9619c2e3",
+      "blob": "67fa19bb453e978064be6ec11d8ac2643a9e0cb9",
+      "group": "settings",
+      "reason": "Validated application limits in admitted development and test profiles."
+    },
+    "infra/config/test.json": {
+      "sha256": "2067e224a5231a813249db1760e2723324e62f11de914c1c36d5308fbb8dbdd3",
+      "blob": "734a0fdad50537fde9e8a3200e57d7eb5cc8e553",
+      "group": "settings",
+      "reason": "Validated application limits in admitted development and test profiles."
+    },
+    "infra/verification/write-exceptions.json": {
+      "sha256": "9b3e62feeb7b2920fd2593730fb9c067c928d4b16201c60393da2ae08b580045",
+      "blob": "d192c1b24cd8cd364db13d488b00fbe027b70d34",
+      "group": "write-guard",
+      "reason": "Reviewed call and dependency hashes for in-scope fixtures and proof tooling."
+    },
+    "packages/api-client/package.json": {
+      "sha256": "6200ab41024837d4fa401f3423a0e38b590cc5c2f53cf13fdbf0c4f33718da3a",
+      "blob": "c3142ce61b1b421f85eff320c0d88d9129317af6",
+      "group": "staff-client",
+      "reason": "Generated staff types and actual authenticated transport."
+    },
+    "packages/api-client/src/application.ts": {
+      "sha256": "e904adb641c199c3b74eef1888140ed55c0bb13de8bcad160bdf1766ae4de0af",
+      "blob": "da6eea2fae32009b49114328455241632049ec34",
+      "group": "staff-client",
+      "reason": "Generated staff types and actual authenticated transport."
+    },
+    "packages/api-client/src/company.ts": {
+      "sha256": "0b3bf6054c8e3e4f79caa378a158532ddf9d662e8dda5afe8f85bb4a5fb3fecb",
+      "blob": "52f0ad7a8dab9f6313b1847a09bee034af04bff7",
+      "group": "staff-client",
+      "reason": "Generated staff types and actual authenticated transport."
+    },
+    "packages/api-client/src/generated/staff.ts": {
+      "sha256": "038d6a64935a4ff0c342dfdc540207e213d7adc6b8c8635041526b989fcb5ef6",
+      "blob": "c5c9d56c6e46f8e44c377111f7ad6c763f434f80",
+      "group": "staff-client",
+      "reason": "Generated staff types and actual authenticated transport."
+    },
+    "packages/api-client/src/position.ts": {
+      "sha256": "835c2fdafce350ad155ffa7e3d314a1d9beb4abb2c32c1fc0d09a837904a3202",
+      "blob": "bc914b5db6a29dde11a1041e88904ca698c7a1ae",
+      "group": "staff-client",
+      "reason": "Generated staff types and actual authenticated transport."
+    },
+    "packages/foundation/src/cv_foundation/application_contracts.py": {
+      "sha256": "41ad2bf69a63a2ec939d4cbe98261fc1541c4972ba9f12a51e0a44fe6c5ef3fc",
+      "blob": "e07a7adb24771a3544d3268357409ad1afb22562",
+      "group": "foundation",
+      "reason": "Typed business contracts, settings, error mapping and migration head."
+    },
+    "packages/foundation/src/cv_foundation/candidate_contracts.py": {
+      "sha256": "d3120c52e6ba20b5ed13ada68cd24b5c6c7e460e5bda63d4aac03535af9ae5b3",
+      "blob": "497aabddfb0aac935000716e7c2b15805f376cfe",
+      "group": "foundation",
+      "reason": "Typed business contracts, settings, error mapping and migration head."
+    },
+    "packages/foundation/src/cv_foundation/company_contracts.py": {
+      "sha256": "2a915cf05317769711347c9c773848bdaad98353d6722ae79e1592db97f2b52b",
+      "blob": "4ed1b9e863b544add4eb321d954bc5c6fc27a080",
+      "group": "foundation",
+      "reason": "Typed business contracts, settings, error mapping and migration head."
+    },
+    "packages/foundation/src/cv_foundation/database.py": {
+      "sha256": "55cffd85e45c4ee0d4e1269db77f4a86f90f13bf27367eb32ad28b1007964228",
+      "blob": "73a33d1857c1b50a167a40a98895a6cd22008d6e",
+      "group": "foundation",
+      "reason": "Typed business contracts, settings, error mapping and migration head."
+    },
+    "packages/foundation/src/cv_foundation/migration_ledger.py": {
+      "sha256": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+      "blob": "3e4908a47576cbc656b736f27b08b9a3ea5a0eea",
+      "group": "foundation",
+      "reason": "Typed business contracts, settings, error mapping and migration head."
+    },
+    "packages/foundation/src/cv_foundation/position_contracts.py": {
+      "sha256": "1b688fe9091878b82bccd4a2f6c68148de4bf64dcd68b8ae46d0926b201fa787",
+      "blob": "56ccf16f47a4f6718c556fd59342563bc5e8adc0",
+      "group": "foundation",
+      "reason": "Typed business contracts, settings, error mapping and migration head."
+    },
+    "packages/foundation/src/cv_foundation/settings.py": {
+      "sha256": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+      "blob": "a36e2c3c79f9929ac5ddadb12c2936d41cc04b96",
+      "group": "foundation",
+      "reason": "Typed business contracts, settings, error mapping and migration head."
+    },
+    "scripts/migration_check.py": {
+      "sha256": "fa683da4bdfc40eb60858c43b65792cb3e1f2a47ddb9b14666d8d3e367493d77",
+      "blob": "a441bfa017f01bfe13d2cb48372b658a08863d4a",
+      "group": "verification",
+      "reason": "Executable Phase 12 verification, native fixtures, or migration admission."
+    },
+    "scripts/phase12_backend_tests.py": {
+      "sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b",
+      "blob": "163d003d9ca0c904129c93bf3d9f48c451a3618f",
+      "group": "verification",
+      "reason": "Executable Phase 12 verification, native fixtures, or migration admission."
+    },
+    "scripts/phase12_backend_verify.py": {
+      "sha256": "169246c42fc82d7619fdb01b8afbb2807e944f6e83529633a8d703c4e46f5005",
+      "blob": "1e624371fec01960b8efa181da39d6667d874906",
+      "group": "verification",
+      "reason": "Executable Phase 12 verification, native fixtures, or migration admission."
+    },
+    "scripts/phase12_completion_verify.py": {
+      "sha256": "6af0e76ebd71b2b1d541d578ee9d09081060d7ca915224ce49294a7d701c2ab1",
+      "blob": "8f0ac001456567089a82b9f7a4a8bf0de2d725aa",
+      "group": "verification",
+      "reason": "Executable Phase 12 verification, native fixtures, or migration admission."
+    },
+    "scripts/phase12_final_verify.py": {
+      "sha256": "aa1ce5615136652ce9187033da2465b9275146d9b03ad235b434aa70fe84a4c6",
+      "blob": "9f1429e3f4dcd2d4703f7f60c2a55e22ed313232",
+      "group": "verification",
+      "reason": "Executable Phase 12 verification, native fixtures, or migration admission."
+    },
+    "scripts/phase12_native.py": {
+      "sha256": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
+      "blob": "f7e927885a3aec942571b7e2e4b562f44191c5c0",
+      "group": "verification",
+      "reason": "Executable Phase 12 verification, native fixtures, or migration admission."
+    },
+    "scripts/phase12_ui_fixture.py": {
+      "sha256": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
+      "blob": "b7fe3de81b4d81408b74b1bf48b3c4707312874d",
+      "group": "verification",
+      "reason": "Executable Phase 12 verification, native fixtures, or migration admission."
+    },
+    "scripts/phase12_ui_tests.py": {
+      "sha256": "2be52a7da8387c7ccf59b89fe7631bff159450ee12c16f178b80fddea74e61db",
+      "blob": "bc11999f6ce9035bf5edfa394e401fc03930246d",
+      "group": "verification",
+      "reason": "Executable Phase 12 verification, native fixtures, or migration admission."
+    },
+    "tests/auth/candidate_fixture.py": {
+      "sha256": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
+      "blob": "0c2c0c3aac821045990d59ebd6c8cef7b4fa5a2c",
+      "group": "runtime-tests",
+      "reason": "Real HTTP/PostgreSQL business matrix or fixture compatibility needed for revision 0042."
+    },
+    "tests/auth/phase12_fixture.py": {
+      "sha256": "914be8506336592ebc83f3371c269a189e0b89e3f7ef53343e35766c48542f21",
+      "blob": "3c3b8a07f66c0f30b100303c9416fc6513a88fca",
+      "group": "runtime-tests",
+      "reason": "Real HTTP/PostgreSQL business matrix or fixture compatibility needed for revision 0042."
+    },
+    "tests/auth/test_phase12_backend.py": {
+      "sha256": "cb91d39799ef295fee26b903193cbf0973f66dfc01997582d0a7d2b94dc7c319",
+      "blob": "9e1b4081d4ae954e8ad306cfb9cf814f5e745c15",
+      "group": "runtime-tests",
+      "reason": "Real HTTP/PostgreSQL business matrix or fixture compatibility needed for revision 0042."
+    },
+    "tests/auth/test_phase12_migration.py": {
+      "sha256": "e853ebc4dbe411e17329bea85ce9175b4383913e86890ff8f45ec5ddfe6d59c6",
+      "blob": "df52f9e499245d3918e0b232a0aa4c69d063f9ce",
+      "group": "runtime-tests",
+      "reason": "Real HTTP/PostgreSQL business matrix or fixture compatibility needed for revision 0042."
+    },
+    "tests/auth/test_phase12_restore.py": {
+      "sha256": "789591a143aafa77e27f5828fac95b3122da2193126c938ab8965384b7cf0d72",
+      "blob": "16eb877da97d3f77619f81456b38c8a3648fde11",
+      "group": "runtime-tests",
+      "reason": "Real HTTP/PostgreSQL business matrix or fixture compatibility needed for revision 0042."
+    },
+    "tests/auth/test_phase12_transactions.py": {
+      "sha256": "e0d0b9d0191a48dea89402395f6903311b6362cb7c3c7cfb946633ceacdf9de5",
+      "blob": "20a05c9f5aa1c9620c4b4673d70b844120cdf0d0",
+      "group": "runtime-tests",
+      "reason": "Real HTTP/PostgreSQL business matrix or fixture compatibility needed for revision 0042."
+    },
+    "tests/auth/test_positions.py": {
+      "sha256": "8ff79bb83895163784c2299d8362303146bd2301f04c0a3662ea1afe049a4e57",
+      "blob": "d8020824e2342c69ce6c6badde12c7e8ac8b821d",
+      "group": "runtime-tests",
+      "reason": "Real HTTP/PostgreSQL business matrix or fixture compatibility needed for revision 0042."
+    },
+    "tests/auth/test_staff_role_business.py": {
+      "sha256": "59af1838669c457a07168060c42ea509d11ed8f30f1b290de2cc21d5202b4bae",
+      "blob": "b5b106c9ff79c7a13d56674d1f23e65254ea2349",
+      "group": "runtime-tests",
+      "reason": "Real HTTP/PostgreSQL business matrix or fixture compatibility needed for revision 0042."
+    },
+    "tests/auth/test_staff_role_business_matrix.py": {
+      "sha256": "b101aea3b44a39303666cd8fb1afcc0cf704cf214365993936a9233e9b927d6e",
+      "blob": "075ed74f0d56249b94305f1397eaa3966e779f4d",
+      "group": "runtime-tests",
+      "reason": "Real HTTP/PostgreSQL business matrix or fixture compatibility needed for revision 0042."
+    },
+    "tests/ui/phase12.spec.ts": {
+      "sha256": "9f67e10cfe8b21c97c0375a6401cb97b623c7c4a1141ae741b15237ef3c35a9b",
+      "blob": "8cde932b325191ebe9307326868bfa41a6ed539f",
+      "group": "browser-tests",
+      "reason": "Real application and restore browser coverage."
+    },
+    "tests/ui/playwright.phase12.config.ts": {
+      "sha256": "d60c7147d1e763760a7fc8dcb9a2edd984f56db5194bfe808e31e3007c23ec07",
+      "blob": "0a09c57c4f0913149338ae637f1dd1d3ca2995b0",
+      "group": "browser-tests",
+      "reason": "Real application and restore browser coverage."
+    },
+    "tests/verification/test_phase12_backend_proof.py": {
+      "sha256": "c9d51bf19b4db1f75b1ae8e4f370addbeec1bd11bb78669ff0ccd4ad1709d499",
+      "blob": "7cd899cc111fc0cc8949f3e29614775946f43a23",
+      "group": "proof-tests",
+      "reason": "Evidence invariants or required verification regression compatibility."
+    },
+    "tests/verification/test_phase12_completion_proof.py": {
+      "sha256": "7dd30146d0979135e42dd7b6c1433d196153dd503423ab60e293e66328eede39",
+      "blob": "4bbb5523d08d1a25298edc9d92d3ee3190d0f4fb",
+      "group": "proof-tests",
+      "reason": "Evidence invariants or required verification regression compatibility."
+    },
+    "tests/verification/test_ui_contrast_adjudication.py": {
+      "sha256": "5abf6900edf94ee6dbeaebd5fe17ba4d4639e6e652f07577fee9d57a7e5c3e2c",
+      "blob": "27671921ab24601201d0efd8fafdb83f6ac3e64b",
+      "group": "proof-tests",
+      "reason": "Evidence invariants or required verification regression compatibility."
+    },
+    "tests/verification/test_ui_writer_exit.py": {
+      "sha256": "98afc89279b58cd802ff7729cf6de6bc01cf0482579c27d94914e1e6228bd592",
+      "blob": "fa30c481fa81a96908802abeb643c066ddda711b",
+      "group": "proof-tests",
+      "reason": "Evidence invariants or required verification regression compatibility."
+    }
+  },
+  "scope": "Review proposal. Later review, seal and delivery metadata are separately projected and checked. Only original synthetic evidence excerpts are present."
+}

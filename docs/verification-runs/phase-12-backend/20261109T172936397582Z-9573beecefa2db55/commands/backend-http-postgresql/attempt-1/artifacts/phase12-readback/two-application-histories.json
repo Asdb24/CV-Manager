@@ -1,0 +1,13 @@
+{
+  "application_rows": 2,
+  "evaluation_rows": 0,
+  "first_history_rows": 2,
+  "first_revision": 2,
+  "first_stage": "evaluating",
+  "intake_rows": 0,
+  "rejected_and_replayed_side_effects": 0,
+  "sibling_history_rows": 1,
+  "sibling_revision": 1,
+  "sibling_stage": "received",
+  "sibling_unchanged": true
+}

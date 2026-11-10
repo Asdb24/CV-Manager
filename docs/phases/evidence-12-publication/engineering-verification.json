@@ -1,0 +1,61 @@
+{
+  "actual_receipts": [
+    {
+      "kind": "generic",
+      "manifest_sha256": "091f0a6fcd87dfcbe4caa207eefe0882dbf0944acb2a4a76e500d638374c36e4",
+      "receipt": "preseal.json",
+      "run": "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6",
+      "sealed": false,
+      "sha256": "c95aa32de84196fd3877ededc1050eb904af0a4953d84f757842490435417a9f",
+      "source_digest": "66a700b382e5b8521f68163fbe46ea0a5c05d8523dce0ee8bfd31a48c720d6cd",
+      "verified": true
+    },
+    {
+      "kind": "generic",
+      "manifest_sha256": "091f0a6fcd87dfcbe4caa207eefe0882dbf0944acb2a4a76e500d638374c36e4",
+      "receipt": "sealed.json",
+      "run": "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6",
+      "sealed": true,
+      "sha256": "9263277b381de9fd05a402961e127a7c58106731afa2dfb453da54f8a5f20cd6",
+      "source_digest": "66a700b382e5b8521f68163fbe46ea0a5c05d8523dce0ee8bfd31a48c720d6cd",
+      "verified": true
+    },
+    {
+      "kind": "runtime-proof",
+      "manifest_sha256": "091f0a6fcd87dfcbe4caa207eefe0882dbf0944acb2a4a76e500d638374c36e4",
+      "receipt": "independent-preseal.json",
+      "run": "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6",
+      "sealed": false,
+      "sha256": "f3987df2f32e52f9be78a5f92edb78d73c64044245fcdf140b544f2c95c69bdf",
+      "source_digest": "66a700b382e5b8521f68163fbe46ea0a5c05d8523dce0ee8bfd31a48c720d6cd",
+      "verified": true
+    },
+    {
+      "kind": "runtime-proof",
+      "manifest_sha256": "091f0a6fcd87dfcbe4caa207eefe0882dbf0944acb2a4a76e500d638374c36e4",
+      "receipt": "independent-postseal.json",
+      "run": "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6",
+      "sealed": true,
+      "sha256": "dd78322c5b3f143b2bcfe85d005188626b8468aeef59a4f458cff6e1c7b3bd83",
+      "source_digest": "66a700b382e5b8521f68163fbe46ea0a5c05d8523dce0ee8bfd31a48c720d6cd",
+      "verified": true
+    }
+  ],
+  "checked_at": "2026-11-10T11:41:01.099370+00:00",
+  "coordinator_exit": 0,
+  "manifest_sha256": "091f0a6fcd87dfcbe4caa207eefe0882dbf0944acb2a4a76e500d638374c36e4",
+  "native_images_and_caption_matched_to_reviewed_projection": 13,
+  "protected_baseline": {
+    "files": 657,
+    "inventory_sha256": "00d41b438008b7657724c15ef36f8b39a27019c38f9e852b623a7430e349ec3c",
+    "original07_bytes_restored": false,
+    "snapshot_id": "20261031T060042984721Z-708256ff01cf2ac4",
+    "unchanged": true
+  },
+  "run": "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6",
+  "schema": "cv-phase12-final-evidence-publication/v1",
+  "scope": "Sanitized engineering excerpt. The complete immutable command archive, raw fixtures, and four original receipts remain local. Selected publicable synthetic artifacts retain exact bytes.",
+  "seal_outcome": "PASS",
+  "seal_sha256": "12f703b947ffd282e4bd70fb95cb65db2cfda00e1ad1e305c2f31261bb45732d",
+  "source_digest": "66a700b382e5b8521f68163fbe46ea0a5c05d8523dce0ee8bfd31a48c720d6cd"
+}

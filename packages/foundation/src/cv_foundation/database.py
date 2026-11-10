@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0040_staff_role_business"
+SCHEMA_REVISION = "0042_guard_legacy_intake"
 
 
 class PersistenceError(RuntimeError):
@@ -63,6 +63,16 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1108": "CANDIDATE_NOT_FOUND",
         "P1109": "CANDIDATE_LIFECYCLE_CONFLICT",
         "P1110": "CANDIDATE_POLICY_INVALID",
+        "P1201": "APPLICATION_INPUT_INVALID",
+        "P1202": "APPLICATION_ACCESS_DENIED",
+        "P1203": "APPLICATION_REVISION_CONFLICT",
+        "P1204": "APPLICATION_DUPLICATE",
+        "P1205": "IDEMPOTENCY_CONFLICT",
+        "P1206": "APPLICATION_BINDING_INVALID",
+        "P1207": "STAGE_TRANSITION_DENIED",
+        "P1208": "APPLICATION_NOT_FOUND",
+        "P1209": "APPLICATION_LIFECYCLE_CONFLICT",
+        "P1210": "STAGE_REASON_REQUIRED",
         "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",

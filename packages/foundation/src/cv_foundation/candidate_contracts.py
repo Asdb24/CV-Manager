@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from cv_foundation.application_contracts import RestoreSummary
 from cv_foundation.company_contracts import DisplayText
 from cv_foundation.position_contracts import Revision
 from cv_foundation.settings import ClosedModel, Resources
@@ -226,6 +227,10 @@ class CandidatePage(ClosedModel):
 class CandidateResult(ClosedModel):
     candidate: CandidateRecord
     replayed: bool
+
+
+class CandidateRestoreResult(CandidateResult):
+    restore: RestoreSummary
 
 
 class CandidateChange(ClosedModel):

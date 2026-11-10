@@ -2,16 +2,19 @@ import type {
   Company,
   CompanyCommand,
   CompanyCreate,
+  CompanyRestore,
+  CompanyRestoreCommand,
 } from "@cv/api-client/company";
 import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
 import type { CompanyDraft } from "./form";
 import { staffAuthorityKey } from "@cv/api-client/company";
 
 export type PendingCompanyCommand = {
-  kind: "create" | "edit" | "archive";
+  kind: "create" | "edit" | "archive" | "restore";
   id: string | null;
   body: CompanyCreate;
   revision: number | null;
+  guard: CompanyRestore | null;
   key: string;
   scope: string;
   target: string;
@@ -20,7 +23,8 @@ export type PendingCompanyCommand = {
   ticket: SessionTicket;
   active: boolean;
   completion: Promise<
-    { ok: true; value: CompanyCommand } | { ok: false; error: unknown }
+    | { ok: true; value: CompanyCommand | CompanyRestoreCommand }
+    | { ok: false; error: unknown }
   > | null;
 };
 
@@ -73,6 +77,7 @@ export function newCompanyCommand(
     kind,
     id: base?.id ?? null,
     revision: base?.revision ?? null,
+    guard: base ? { expected_revision: base.revision } : null,
     key,
     scope,
     target: base?.id ?? key,

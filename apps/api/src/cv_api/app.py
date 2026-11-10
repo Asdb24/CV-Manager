@@ -22,6 +22,9 @@ from fastapi.security import HTTPBearer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from cv_api.application_routes import router as application_router
+from cv_api.application_validation import project_validation as application_validation
+from cv_api.applications import ApplicationError, Applications
 from cv_api.auth_boundary import AuthenticationBoundary
 from cv_api.auth_routes import proof, router
 from cv_api.authentication import Authentication, AuthenticationError
@@ -69,6 +72,11 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(position_router(Positions(authentication, settings.resources)))
     app.include_router(rubric_router(Rubrics(Positions(authentication, settings.resources))))
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
+    app.include_router(application_router(Applications(authentication, settings.resources)))
+
+    @app.exception_handler(ApplicationError)
+    async def application_error(_: Request, exc: ApplicationError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status, content=exc.record.model_dump())
 
     @app.exception_handler(CandidateError)
     async def candidate_error(_: Request, exc: CandidateError) -> JSONResponse:
@@ -164,6 +172,9 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def safe_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+        application = application_validation(request.scope.get("route"), exc)
+        if application is not None:
+            return JSONResponse(status_code=422, content=application.model_dump())
         candidate = candidate_validation(
             request.scope.get("route"), exc, settings.resources.validation_error_limit
         )

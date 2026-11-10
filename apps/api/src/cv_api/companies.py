@@ -18,6 +18,7 @@ from cv_foundation.company_contracts import (
     CompanyPage,
     CompanyQuery,
     CompanyRecord,
+    CompanyRestoreResult,
     CompanyUpdate,
     validate_values,
 )
@@ -86,7 +87,7 @@ def persistence_error(error: PersistenceError) -> CompanyError:
             "Công ty có thay đổi mới. Đọc lại trước khi sửa.",
             action="reload_current_revision",
         )
-    if code == "COMPANY_IDEMPOTENCY_CONFLICT":
+    if code in {"COMPANY_IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_CONFLICT"}:
         return CompanyError(
             "IDEMPOTENCY_CONFLICT",
             409,
@@ -104,6 +105,8 @@ def persistence_error(error: PersistenceError) -> CompanyError:
             "Công ty còn vị trí đang hoạt động. Kiểm tra vị trí trước khi lưu trữ.",
             action="review_related_positions",
         )
+    if code == "APPLICATION_LIFECYCLE_CONFLICT":
+        return CompanyError("COMPANY_NOT_ARCHIVED", 409, "Chỉ có thể khôi phục công ty đã lưu trữ.")
     if code == "COMPANY_OWNER_INVALID":
         return CompanyError(
             code,
@@ -189,6 +192,18 @@ class Companies:
                 )
             result = CompanyRecord.model_validate(row[0])
         return result
+
+    def restore(
+        self, proof: str, key: UUID, company: UUID, body: CompanyArchive
+    ) -> CompanyRestoreResult:
+        with self.transaction(proof) as (tx, _):
+            row = tx.execute(
+                "SELECT cv.company_restore_v1(%s,%s,%s,%s)",
+                (company, body.expected_revision, key, self.resources.company_page_size),
+            ).fetchone()
+            if row is None:
+                raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được khôi phục.")
+            return CompanyRestoreResult.model_validate(row[0])
 
     def query(self, proof: str, query: CompanyQuery) -> CompanyPage:
         limit = query.limit if query.limit is not None else self.resources.company_page_size

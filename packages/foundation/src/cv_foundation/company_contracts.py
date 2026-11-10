@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, Field, field_validator
 
+from cv_foundation.application_contracts import RestoreSummary
 from cv_foundation.settings import ClosedModel, Resources
 
 
@@ -108,6 +109,12 @@ class CompanyCommandResult(ClosedModel):
     company: CompanyRecord
     duplicate_suggestions: list[CompanyDuplicate]
     replayed: bool
+
+
+class CompanyRestoreResult(ClosedModel):
+    company: CompanyRecord
+    replayed: bool
+    restore: RestoreSummary
 
 
 class CompanyErrorRecord(ClosedModel):

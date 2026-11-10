@@ -10,7 +10,8 @@
     "./configuration": "./src/configuration.ts",
     "./session": "./src/session.ts",
     "./company": "./src/company.ts",
-    "./position": "./src/position.ts"
+    "./position": "./src/position.ts",
+    "./application": "./src/application.ts"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"
