@@ -1,6 +1,6 @@
 # Phase 12 · Applications, manual stages and operational restore
 
-On 10 November 2026, backend and browser acceptance, actual Windows workflows with persisted readback, and engineering review are complete. Kant returned **PASS NO BUG** for the declared engineering scope. Both verifiers passed before and after the final seal. The private branch delivery and its isolated source checks remain open. Phase 11 admission is complete. Its operational record identifies the reviewed private delivery at `920f2e1ff9314d009c383b60910dcdb429a3e607`. The selected delivery parent `94c09f9164fb9674a82de155890a698c6b0c08e1` includes the reviewed role access and UI repairs in its ancestry. [Phase 11 result](PHASE_11_STATUS.md) · [Entry matrix](PHASE_12_ENTRY_MATRIX.md).
+On 10 November 2026, backend and browser acceptance, actual Windows workflows with persisted readback, and engineering review are complete. Kant returned **PASS NO BUG** for the declared engineering scope. Both verifiers passed before and after the final seal. The private branch delivery and its isolated source checks passed. Phase 11 admission is complete. Its operational record identifies the reviewed private delivery at `920f2e1ff9314d009c383b60910dcdb429a3e607`. The selected delivery parent `94c09f9164fb9674a82de155890a698c6b0c08e1` includes the reviewed role access and UI repairs in its ancestry. [Phase 11 result](PHASE_11_STATUS.md) · [Entry matrix](PHASE_12_ENTRY_MATRIX.md).
 
 [Vietnamese process report](PHASE_12_BAO_CAO_QUA_TRINH.md) tracks the work and separates observed results from pending acceptance.
 
@@ -30,4 +30,8 @@ The final main checkpoint `20261110T112617861821Z-29cb8869561ed9b6` completed ni
 
 Engineering run `20261110T112617861821Z-29cb8869561ed9b6` sealed after distinct review. Main matched the run path, source digest, seal state and manifest in the generic and Phase 12 verifier receipts for both stages. All 657 baseline files and the original Git index passed preservation checks. [Engineering closure](evidence-12-publication/engineering-closure.md) · [Verifier receipt summary](evidence-12-publication/engineering-verification.json).
 
-Gate decision: STOP
+Delivered code commit `982a859c2fd701c83209e7c779953d709ae017ac` on private branch `codex/phase-12-application-stage-restore` and read back the exact SHA. From an isolated export of that commit, main executed 20 HTTP/PostgreSQL cases, eight affected browser cases, 18 lifecycle tests and the desktop type check. The export used its own project sources and retained the reviewed file bytes. The two unchanged public mobile shell cases remain covered by the ten-case browser checkpoint. [Delivered code](https://github.com/Asdb24/CV-Manager/commit/982a859c2fd701c83209e7c779953d709ae017ac) · [Delivery receipt](evidence-12-publication/delivery.json) · [Reviewed publication paths](evidence-12-publication/delivery-metadata-allowlist.json).
+
+Phase 13 requires its separately supplied prompt `PHASE_13_PROTECTED_DOCUMENT_STORAGE.md`.
+
+Gate decision: PASS

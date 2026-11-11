@@ -1,0 +1,110 @@
+{
+  "schema": "cv-phase12-approved-c1-metadata-paths/v1",
+  "base_tree": "0a60c6347eec2fd8d3098238061c282deae91cb5",
+  "reviewed_delivery_tree": "afd81ab80c0df8872bd05283e715472894b88aa0",
+  "binary_diff_sha256": "2841ed793bc5067c3fbd535f0936fd3a45dff5c935336307cd3ad38b522d8e79",
+  "files": {
+    "docs/phases/PHASE_12_STATUS.md": {
+      "sha256": "cfb47786bfbe58aa4205e3be12807e3ad4beea501efe0e6ca0ca538d05cec51a",
+      "oid": "3db3854827cfc7382f764b5220f5ca7ea9a3e855",
+      "size": 9091,
+      "reason": "Path-free Phase 12 publication and navigable links after same-reviewer finding C1-01"
+    },
+    "docs/phases/PHASE_12_REVIEW.md": {
+      "sha256": "f620caa09548d61e91be38fd906c31f16e227a4aa6684aa5ef5f9517e4d7d907",
+      "oid": "c661ecdec4b9f19f4a26cbf37f0412a7d58a0cb8",
+      "size": 7597,
+      "reason": "Current Phase 12 engineering and independent-review report"
+    },
+    "docs/phases/PHASE_12_VERIFICATION.md": {
+      "sha256": "f14193f0934caa3dd5a41a1875680c410ae852a4bfbaf6c62cb4417e671d2b6d",
+      "oid": "028c0768177f28c3ad24932b700d520836436c12",
+      "size": 28878,
+      "reason": "Path-free Phase 12 publication and navigable links after same-reviewer finding C1-01"
+    },
+    "docs/phases/PHASE_12_NATIVE_REPORT.md": {
+      "sha256": "34259f02267d88c99b12abe220d6f72f409bb55c90424473f8683ec594c3e81d",
+      "oid": "28d2cfbf5fe2b680646612afd62b9622bae944d4",
+      "size": 7272,
+      "reason": "Current Phase 12 engineering and independent-review report"
+    },
+    "docs/phases/PHASE_12_BAO_CAO_QUA_TRINH.md": {
+      "sha256": "f3906bbcc5609c20410e93703d3a58bceb901a217bd7d245a54dedade0b7ea71",
+      "oid": "017c937a7b503c0e4035c4fedbe66a1b408f5fe6",
+      "size": 60528,
+      "reason": "Current Phase 12 engineering and independent-review report"
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/seal.json": {
+      "sha256": "12f703b947ffd282e4bd70fb95cb65db2cfda00e1ad1e305c2f31261bb45732d",
+      "oid": "aae43a6d7ee2e6f5ce604ec2221e5779cc5ee1fb",
+      "size": 530,
+      "reason": "Exact selected sealed evidence record with synthetic or hashed content"
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/manifest.json": {
+      "sha256": "091f0a6fcd87dfcbe4caa207eefe0882dbf0944acb2a4a76e500d638374c36e4",
+      "oid": "36e69eb9d163af1a6b47b8573ec1ca034ce01533",
+      "size": 17207,
+      "reason": "Exact selected sealed evidence record with synthetic or hashed content"
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/outcome.json": {
+      "sha256": "c82b0a157c824e616ba7d4bf77dae4cddca72ee7e123db2bbb43a3e932f48223",
+      "oid": "e6f93d2c9a336885e91cd8cda6b6884ef201a0ea",
+      "size": 15992,
+      "reason": "Exact selected sealed evidence record with synthetic or hashed content"
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/review.json": {
+      "sha256": "b4dd7e4a7040fda7c6cf6c54399280b15b558d4fa15beb86705b87f31e62367a",
+      "oid": "f22de6b7c0cf96c2ab2d6d7a20a51fb12fa0f5dc",
+      "size": 1290,
+      "reason": "Exact selected sealed evidence record with synthetic or hashed content"
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/review-publication.md": {
+      "sha256": "9a4cf0ac2ee3dfd90e5b5c76c4e5a477580890c955253162cd6978ba17cc9b89",
+      "oid": "97a44785648a2693818bc3fb00b65e74685caffd",
+      "size": 9868,
+      "reason": "Exact selected sealed evidence record with synthetic or hashed content"
+    },
+    "docs/verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/command-summary.json": {
+      "sha256": "fa3896b0dd194c3e8f04f30db7aa25f749a7e44d56f9657b65dbea72cb6231d0",
+      "oid": "7b06812d704994b996942f8223717fddbb6e4bb0",
+      "size": 3182,
+      "reason": "Exact selected sealed evidence record with synthetic or hashed content"
+    },
+    "docs/phases/evidence-12-publication/engineering-verification.json": {
+      "sha256": "8586d07c08288e07a72ab5f525be06facc858f346c17efd36dc7e673f2581018",
+      "oid": "050b6122a4c62bcfa16cc2988d98d67e3c57136e",
+      "size": 2991,
+      "reason": "Sanitized evidence receipt projection or exact candidate path rationale"
+    },
+    "docs/phases/evidence-12-publication/reviewed-allowlist.json": {
+      "sha256": "1c3ec734d61eff1485fef3de1ee8f69206a30a57f42a4f96ae6236ad5e631673",
+      "oid": "cf7e321ee54af61c6a90d19fb9e88de386caa0dd",
+      "size": 42238,
+      "reason": "Sanitized evidence receipt projection or exact candidate path rationale"
+    },
+    "docs/phases/evidence-12-publication/engineering-closure.md": {
+      "sha256": "b49d9c0106a24ffb8985a91cf80f6f7bca94f5be7788cc6bc2a5071256465a60",
+      "oid": "cfc3f20943a45d3fb05cff7460d15d33be75fd87",
+      "size": 1793,
+      "reason": "Path-free Phase 12 publication and navigable links after same-reviewer finding C1-01"
+    },
+    "docs/phases/evidence-12-publication/runtime-proof-excerpt.json": {
+      "sha256": "0716777d60aaf034e5e3304319c86551398c8b75bd74f715693a885edb194086",
+      "oid": "0a751ec59adaebefa4a9b3259b6958225981244d",
+      "size": 4390,
+      "reason": "Path-free Phase 12 publication and navigable links after same-reviewer finding C1-01"
+    },
+    "docs/phases/PHASE_12_ENTRY_MATRIX.md": {
+      "sha256": "ce0491cfa46f5fabdf4d178b1f0643a315efdedd480649185d27a650839463f0",
+      "oid": "a3c37d569e81475ffd279dc470f735e249dcf300",
+      "size": 8626,
+      "reason": "Generalize fixture storage references in the delivery report"
+    },
+    "docs/phases/PHASE_12_HARDCODE_REVIEW.md": {
+      "sha256": "4e4dea7bc909251cb75fc90fd060243f9c64d08b70fd7426c0e7397e182a4944",
+      "oid": "9f6e3b2080f8d9cc7442de0a14179e1115fe320a",
+      "size": 7394,
+      "reason": "Generalize fixture storage references in the delivery report"
+    }
+  }
+}

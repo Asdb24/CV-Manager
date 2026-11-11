@@ -1,6 +1,6 @@
 # Phase 12 review
 
-Backend and current-source browser checkpoints are accepted. Actual Windows proof includes the corrected feedback recheck. Kant returned **PASS NO BUG** on 10 November 2026 for the declared engineering scope after main's integrated self-review. The final delivery delta and remote execution checks remain open. [Current status](PHASE_12_STATUS.md).
+Backend and current-source browser checkpoints are accepted. Actual Windows proof includes the corrected feedback recheck. Kant returned **PASS NO BUG** on 10 November 2026 for the declared engineering scope after main's integrated self-review. The delivery delta and remote execution checks passed. [Current status](PHASE_12_STATUS.md).
 
 The two implementation identities are Avicenna (`01a1c04d-2558-7462-8e34-e828c21112a8`) and Parfit (`01a1c04d-27b4-7660-87f0-121f117da0ef`). Both were interrupted by the usage limit and resumed under their original identities on 9 November 2026. Their source and private fixture boundaries remain as recorded in the entry matrix.
 
@@ -30,6 +30,8 @@ Main assigned Kant (`01a1c538-e187-7190-8a6c-880a992854b0`) after closing its se
 
 Kant ran 20 real HTTP/PostgreSQL cases from the candidate export and 58 verifier regression cases. Kant inspected 16 original Windows captures and independently reconciled persisted restore and stage actors, the archived child, refusal and recovery. The 122-path proposed delivery tree and its linked synthetic evidence passed the scoped review. Kant disclosed the first verifier replay's test-profile mismatch and a disposable fixture created outside the assigned reviewer directory. The reviewer preserved those attempts, moved the exact fixture into the reviewer namespace and completed the credited reruns in the correct environment. The durable engineering review SHA-256 is `22f2404812826e9bfac2a5b8b534363cd0dfb069b9b9d360a8e2a38300265061`. [Engineering review summary](../verification-runs/phase-12/20261110T112617861821Z-29cb8869561ed9b6/attachments/review-publication.md).
 
-The earlier 8/10 browser observation remains available. The blocking database transaction was not identified. The reviewer verdict applies to the named tests, source, and inspected Windows workflow. The same reviewer will check the delivery delta.
+The earlier 8/10 browser observation remains available. The blocking database transaction was not identified. The reviewer verdict applies to the named tests, source, and inspected Windows workflow. The same reviewer found and closed C1-01 after main removed local evidence path references from the publication excerpts and rechecked their links.
 
-Gate decision: STOP
+The same tester-reviewer approved the exact engineering publication delta before the code push. The independently reviewed source, four verifier receipts and executed delivery checks are linked in the phase status and delivery receipt.
+
+Gate decision: PASS

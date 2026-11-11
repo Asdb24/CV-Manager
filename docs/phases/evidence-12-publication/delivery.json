@@ -1,0 +1,78 @@
+{
+  "schema": "cv-phase12-delivery-closeout/v1",
+  "recorded_at": "2026-11-10T11:56:03.433236+00:00",
+  "repository": "Asdb24/CV-Manager",
+  "private": true,
+  "branch": "codex/phase-12-application-stage-restore",
+  "code_commit": "982a859c2fd701c83209e7c779953d709ae017ac",
+  "code_tree": "afd81ab80c0df8872bd05283e715472894b88aa0",
+  "remote_code_commit_verified": true,
+  "code_delivery_receipt_sha256": "7a80ad72f8c96e538cbb2b6ef7335a9fcd3563b8c5ed9112fd0d3eaf373e5a5a",
+  "executed_export_receipt_sha256": "96cfebced59dd326ed114d3fb204ae46b3e923d1068c6a91c31486e993896b96",
+  "reviewer_id": "01a1c538-e187-7190-8a6c-880a992854b0",
+  "same_reviewer_pre_push_approval_sha256": "9b8669bfd807ee3700d018429b5e8539d3ea555ed2288c7aedf2803ad07119bd",
+  "same_reviewer_closed_publication_finding": "C1-01",
+  "reviewed_pre_push_metadata_delta_sha256": "2841ed793bc5067c3fbd535f0936fd3a45dff5c935336307cd3ad38b522d8e79",
+  "reviewed_parent_to_delivery_diff_sha256": "e664edb12d3dd87dec9a73bf1d6934bc78ced6552365cf047dd37c6be77b954c",
+  "original_index_sha256": "0190370d3ae8459ec297c2ce43529c2e387640e9fdb120fde505b0310da13b6b",
+  "original_head": "a01f42f117073cfacbddb22fd10b81a719e29f61",
+  "export_manifest_sha256": "e69c6fa63666f92fd5a414f2759af12f09d9b9b445b0dbf99e6ef8374144c5f2",
+  "exported_file_count": 5172,
+  "isolated_project_imports": {
+    "cv_api.app": "apps/api/src/cv_api/app.py",
+    "cv_foundation.settings": "packages/foundation/src/cv_foundation/settings.py",
+    "cv_worker": "apps/worker/src/cv_worker/__init__.py",
+    "scripts.phase12_ui_tests": "scripts/phase12_ui_tests.py"
+  },
+  "counts": {
+    "backend": {
+      "collected": 20,
+      "passed": 20,
+      "failed_or_skipped": 0,
+      "import_leaks": 0
+    },
+    "browser": {
+      "expected": 8,
+      "unexpected": 0,
+      "flaky": 0,
+      "skipped": 0
+    },
+    "lifecycle": {
+      "passed": 18,
+      "failed": 0
+    }
+  },
+  "commands": [
+    {
+      "id": "private-venv",
+      "exit_code": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "backend-http-postgresql",
+      "exit_code": 0,
+      "stdout_sha256": "6539bb557ea830b92c0ff0f68e13a2ccb6cfb29dff6aa89874b4bc420765515f",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "desktop-types",
+      "exit_code": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "lifecycle-units",
+      "exit_code": 0,
+      "stdout_sha256": "772e5feaf41311381d0494a411dfcaf33ceb87da1ac48bfd669eea0848cf5890",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "application-browser",
+      "exit_code": 0,
+      "stdout_sha256": "2d754133c0f58eebd1ab71dfe2c9f9d44d90a4604227750e48c3ab0beba8fca8",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "scope": "Delivered Windows staff workflow. Two unchanged public mobile-shell cases are covered by the source-bound ten-case browser checkpoint."
+}
