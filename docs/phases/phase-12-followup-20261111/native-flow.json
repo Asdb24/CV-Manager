@@ -1,0 +1,105 @@
+{
+  "records": [
+    {
+      "name": "native-keyboard",
+      "escapeClosed": true,
+      "focusReturned": true
+    },
+    {
+      "name": "native-companies-minimum",
+      "width": 640,
+      "height": 480,
+      "scale": 2,
+      "scrollWidth": 625,
+      "mainWidth": 625,
+      "mainScrollWidth": 625,
+      "wide": [],
+      "focus": "BODY"
+    },
+    {
+      "name": "native-positions-minimum",
+      "width": 640,
+      "height": 480,
+      "scale": 2,
+      "scrollWidth": 625,
+      "mainWidth": 625,
+      "mainScrollWidth": 625,
+      "wide": [],
+      "focus": "BODY"
+    },
+    {
+      "name": "native-overview-minimum",
+      "width": 640,
+      "height": 480,
+      "scale": 2,
+      "scrollWidth": 625,
+      "mainWidth": 625,
+      "mainScrollWidth": 625,
+      "wide": [],
+      "focus": "BODY"
+    },
+    {
+      "name": "native-settings-minimum",
+      "width": 640,
+      "height": 480,
+      "scale": 2,
+      "scrollWidth": 625,
+      "mainWidth": 625,
+      "mainScrollWidth": 625,
+      "wide": [],
+      "focus": "BODY"
+    },
+    {
+      "name": "native-candidates-minimum",
+      "width": 640,
+      "height": 480,
+      "scale": 2,
+      "scrollWidth": 625,
+      "mainWidth": 625,
+      "mainScrollWidth": 625,
+      "wide": [],
+      "focus": "BODY"
+    },
+    {
+      "name": "native-fluid-resize",
+      "width": 768,
+      "overflow": 0,
+      "buttonWidths": [
+        112.6640625,
+        112.6640625
+      ],
+      "maxDelta": 0
+    },
+    {
+      "name": "native-fluid-resize",
+      "width": 920,
+      "overflow": 0,
+      "buttonWidths": [
+        112.6640625,
+        112.6640625
+      ],
+      "maxDelta": 0
+    },
+    {
+      "name": "native-fluid-resize",
+      "width": 1130,
+      "overflow": 0,
+      "buttonWidths": [
+        112.6640625,
+        112.6640625
+      ],
+      "maxDelta": 0
+    },
+    {
+      "name": "native-fluid-resize",
+      "width": 640,
+      "overflow": 0,
+      "buttonWidths": [
+        112.6640625,
+        112.6640625
+      ],
+      "maxDelta": 0
+    }
+  ],
+  "pageErrors": []
+}

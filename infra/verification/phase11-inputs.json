@@ -1,0 +1,79 @@
+{
+  "append_only": [
+    "docs/DECISIONS.md",
+    "docs/STATUS.md",
+    "docs/product/ACCEPTANCE_LEDGER.md"
+  ],
+  "append_prefixes": {
+    "docs/DECISIONS.md": "main/normative-prefixes/docs__DECISIONS.md",
+    "docs/STATUS.md": "main/normative-prefixes/docs__STATUS.md",
+    "docs/product/ACCEPTANCE_LEDGER.md": "main/normative-prefixes/docs__product__ACCEPTANCE_LEDGER.md"
+  },
+  "baseline_settings": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/baseline-settings.json",
+  "baseline_settings_sha256": "9a8a40f334e29062632b93a62c38e447c76a1b4e55be4b44ccaa50c5717ebea2",
+  "database_assignments": {
+    "main": {
+      "cluster_directory": ".local/phase03/phase11/20261024T125018852897Z-8472084dcf8247bd/main/postgres",
+      "config": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/fixture-slots/main-database.json",
+      "credential_file": ".local/phase03/phase11/20261024T125018852897Z-8472084dcf8247bd/main/credentials.json",
+      "database": "cv_phase03_candidate_main",
+      "owner": "phase-11",
+      "port": 63223,
+      "sha256": "782a01c0e18b83394f40a68ef4a5f3adfa7c76965dc11e079dcc2ba7458b6cd3"
+    },
+    "reviewer": {
+      "cluster_directory": ".local/phase03/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/postgres",
+      "config": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/fixture-slots/reviewer-database.json",
+      "credential_file": ".local/phase03/phase11/20261024T125018852897Z-8472084dcf8247bd/reviewer/credentials.json",
+      "database": "cv_phase03_candidate_reviewer",
+      "owner": "phase-11-reviewer",
+      "port": 63224,
+      "sha256": "3562793780f24bbf4aa54b3fb1648f2334fb5d7013ba9b598bd98f739fd4e5e4"
+    },
+    "worker-a": {
+      "cluster_directory": ".local/phase03/phase11/20261024T125018852897Z-8472084dcf8247bd/worker-a/postgres",
+      "config": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/fixture-slots/worker-a-database.json",
+      "credential_file": ".local/phase03/phase11/20261024T125018852897Z-8472084dcf8247bd/worker-a/credentials.json",
+      "database": "cv_phase03_candidate_worker_a",
+      "owner": "phase-11-worker-a",
+      "port": 63221,
+      "sha256": "087667354b6dc120c6048e445e27dbc575aec389c3f485de8fdcb81723eb00ab"
+    },
+    "worker-b": {
+      "cluster_directory": ".local/phase03/phase11/20261024T125018852897Z-8472084dcf8247bd/worker-b/postgres",
+      "config": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/main/fixture-slots/worker-b-database.json",
+      "credential_file": ".local/phase03/phase11/20261024T125018852897Z-8472084dcf8247bd/worker-b/credentials.json",
+      "database": "cv_phase03_candidate_worker_b",
+      "owner": "phase-11-worker-b",
+      "port": 63222,
+      "sha256": "b9f6b4d1823a12acefe47e88bb23bf1f4e9c893d79135c630a2137e2c005c9d0"
+    }
+  },
+  "entry": ".local/phase11/20261024T125018852897Z-8472084dcf8247bd/entry.json",
+  "entry_sha256": "b412e860d628ac04b6e5e05835a28ad50fa9d0404d2e3e417094ab683f460c04",
+  "owned_changed_paths": [
+    "apps/api/src/cv_api/app.py",
+    "apps/api/src/cv_api/authentication.py",
+    "apps/desktop/src/companies/login.tsx",
+    "apps/desktop/src/main.tsx",
+    "contracts/generated/configuration.openapi.json",
+    "contracts/generated/full.openapi.json",
+    "contracts/generated/staff.openapi.json",
+    "docs/DECISIONS.md",
+    "docs/STATUS.md",
+    "docs/product/ACCEPTANCE_LEDGER.md",
+    "infra/config/development.json",
+    "infra/config/test.json",
+    "infra/verification/write-exceptions.json",
+    "packages/api-client/src/generated/configuration.ts",
+    "packages/api-client/src/generated/staff.ts",
+    "packages/foundation/src/cv_foundation/auth_contracts.py",
+    "packages/foundation/src/cv_foundation/database.py",
+    "packages/foundation/src/cv_foundation/migration_ledger.py",
+    "packages/foundation/src/cv_foundation/settings.py",
+    "tests/auth/conftest.py"
+  ],
+  "raw_index_sha256": "c03fc070aa6a3dc23eb70bd43e0d187c77e82584e0090481c2bd2faa95e98864",
+  "schema": "cv-phase11-inputs/v1",
+  "staged_entries_sha256": "d0c1322e7914580f34b3030688833c0aa3d2f2a829712edfb6b4b7bfc8ce6c73"
+}

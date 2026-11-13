@@ -1,0 +1,96 @@
+.position-workspace {
+  margin-block-start: var(--cv-space-6);
+  border-block-start: 1px solid var(--cv-border);
+  padding-block-start: var(--cv-space-6);
+}
+.position-create {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 16px 24px;
+}
+.position-create > :first-child {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.position-create > button {
+  flex: 0 0 auto;
+}
+.record-technical-details {
+  margin-block: 12px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.record-technical-details > summary {
+  cursor: pointer;
+}
+.record-technical-details > summary:focus-visible {
+  outline: 3px solid var(--focus-color, var(--colorBrandStroke1));
+  outline-offset: 3px;
+}
+.position-heading,
+.position-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-block: 16px;
+}
+.position-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 16px;
+}
+.position-fields > *,
+.level-authors > * {
+  min-width: 0;
+}
+.position-workspace fieldset {
+  border: 1px solid var(--cv-border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-block: 16px;
+  min-width: 0;
+}
+.position-workspace legend {
+  font-weight: 600;
+  padding-inline: 6px;
+}
+.level-authors {
+  display: grid;
+  gap: 12px;
+}
+.position-workspace textarea {
+  min-height: 96px;
+}
+.position-workspace .policy-intervals {
+  padding-inline-start: 24px;
+}
+.position-workspace li {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
+.position-list {
+  width: 100%;
+  border-collapse: collapse;
+}
+.position-list th,
+.position-list td {
+  text-align: start;
+  padding: 12px 8px;
+  border-block-end: 1px solid var(--cv-border);
+}
+.position-saved {
+  overflow-wrap: anywhere;
+}
+.position-saved pre {
+  white-space: pre-wrap;
+  font: inherit;
+}
+@media (max-width: 767px) {
+  .position-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

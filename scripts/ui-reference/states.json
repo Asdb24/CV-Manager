@@ -1,0 +1,1964 @@
+[
+  {
+    "file": "software/login.png",
+    "surface": "software",
+    "start_hash": "login",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/overview.png",
+    "surface": "software",
+    "start_hash": "overview",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/candidates.png",
+    "surface": "software",
+    "start_hash": "candidates",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/profile.png",
+    "surface": "software",
+    "start_hash": "profile",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/positions.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/companies.png",
+    "surface": "software",
+    "start_hash": "companies",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/review.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/compare.png",
+    "surface": "software",
+    "start_hash": "compare",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/reports.png",
+    "surface": "software",
+    "start_hash": "reports",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/settings.png",
+    "surface": "software",
+    "start_hash": "settings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software/login-local.png",
+    "surface": "software",
+    "start_hash": "login",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "check",
+        "role": "radio",
+        "name": "Cục bộ",
+        "value": true,
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "check",
+          "role": "radio",
+          "name": "Cục bộ",
+          "value": true,
+          "exact": false
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/login-visible-password.png",
+    "surface": "software",
+    "start_hash": "login",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "check",
+        "role": "radio",
+        "name": "Cục bộ",
+        "value": true,
+        "exact": false
+      },
+      {
+        "op": "fill",
+        "label": "Tên đăng nhập",
+        "value": "linh.demo"
+      },
+      {
+        "op": "fill",
+        "label": "Mật khẩu",
+        "value": "mat-khau-mau"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Hiện mật khẩu"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "fill",
+          "label": "Tên đăng nhập",
+          "value": "linh.demo"
+        },
+        {
+          "op": "fill",
+          "label": "Mật khẩu",
+          "value": "mat-khau-mau"
+        },
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Hiện mật khẩu"
+        }
+      ],
+      "previous_file": "software/login-local.png"
+    }
+  },
+  {
+    "file": "software/candidates-empty.png",
+    "surface": "software",
+    "start_hash": "candidates",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "fill",
+        "label": "Tìm ứng viên",
+        "value": "khong-co-ho-so"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "fill",
+          "label": "Tìm ứng viên",
+          "value": "khong-co-ho-so"
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/review-questions.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Câu hỏi"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "click",
+          "role": "tab",
+          "name": "Câu hỏi",
+          "exact": true
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/review-history.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Câu hỏi"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Lịch sử"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "tab",
+          "name": "Lịch sử",
+          "exact": true
+        }
+      ],
+      "previous_file": "software/review-questions.png"
+    }
+  },
+  {
+    "file": "software/review-typescript.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Câu hỏi"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Lịch sử"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Đánh giá"
+      },
+      {
+        "op": "cssClick",
+        "selector": ".evidence-card",
+        "index": 1
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "tab",
+          "name": "Đánh giá",
+          "exact": true
+        },
+        {
+          "op": "cssClick",
+          "selector": ".evidence-card",
+          "index": 1
+        }
+      ],
+      "previous_file": "software/review-history.png"
+    }
+  },
+  {
+    "file": "software/dialog-edit.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Câu hỏi"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Lịch sử"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Đánh giá"
+      },
+      {
+        "op": "cssClick",
+        "selector": ".evidence-card",
+        "index": 1
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Sửa đánh giá"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Sửa đánh giá",
+          "exact": true
+        }
+      ],
+      "previous_file": "software/review-typescript.png"
+    }
+  },
+  {
+    "file": "software/dialog-revision.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Câu hỏi"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Lịch sử"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Đánh giá"
+      },
+      {
+        "op": "cssClick",
+        "selector": ".evidence-card",
+        "index": 1
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Sửa đánh giá"
+      },
+      {
+        "op": "key",
+        "value": "Escape"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Tạo phiên bản mới"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "key",
+          "value": "Escape"
+        },
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Tạo phiên bản mới",
+          "exact": true
+        }
+      ],
+      "previous_file": "software/dialog-edit.png"
+    }
+  },
+  {
+    "file": "software/review-approved.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "select",
+        "label": "Chọn hồ sơ đánh giá",
+        "value": "HS-0038"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "select",
+          "label": "Chọn hồ sơ đánh giá",
+          "value": "HS-0038"
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/review-incomplete.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "select",
+        "label": "Chọn hồ sơ đánh giá",
+        "value": "HS-0038"
+      },
+      {
+        "op": "select",
+        "label": "Chọn hồ sơ đánh giá",
+        "value": "HS-0039"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "select",
+          "label": "Chọn hồ sơ đánh giá",
+          "value": "HS-0039"
+        }
+      ],
+      "previous_file": "software/review-approved.png"
+    }
+  },
+  {
+    "file": "software/review-keyboard-focus.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "focus",
+        "role": "tab",
+        "name": "Đánh giá"
+      },
+      {
+        "op": "key",
+        "value": "ArrowRight"
+      }
+    ],
+    "keep_focus": true,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "focus",
+          "role": "tab",
+          "name": "Đánh giá"
+        },
+        {
+          "op": "key",
+          "value": "ArrowRight"
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/settings-admin.png",
+    "surface": "software",
+    "start_hash": "settings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "select",
+        "label": "Vai trò mẫu",
+        "value": "admin",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Áp dụng cho phiên mẫu"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "select",
+          "label": "Vai trò mẫu",
+          "value": "admin",
+          "exact": false
+        },
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Áp dụng cho phiên mẫu"
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/dialog-assign.png",
+    "surface": "software",
+    "start_hash": "settings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "select",
+        "label": "Vai trò mẫu",
+        "value": "admin",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Áp dụng cho phiên mẫu"
+      },
+      {
+        "op": "nav",
+        "name": "Ứng viên",
+        "exact": true
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Xem hồ sơ Nguyễn Minh An"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Đổi người phụ trách"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "nav",
+          "name": "Ứng viên",
+          "exact": true
+        },
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Xem hồ sơ Nguyễn Minh An"
+        },
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Đổi người phụ trách"
+        }
+      ],
+      "previous_file": "software/settings-admin.png"
+    }
+  },
+  {
+    "file": "software/review-offline-expired.png",
+    "surface": "software",
+    "start_hash": "settings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "select",
+        "label": "Trạng thái kết nối",
+        "value": "expired",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Áp dụng cho phiên mẫu"
+      },
+      {
+        "op": "nav",
+        "name": "Đánh giá hồ sơ",
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "select",
+          "label": "Trạng thái kết nối",
+          "value": "expired",
+          "exact": false
+        },
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Áp dụng cho phiên mẫu"
+        },
+        {
+          "op": "nav",
+          "name": "Đánh giá hồ sơ",
+          "exact": false
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/review-offline-valid.png",
+    "surface": "software",
+    "start_hash": "settings",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "select",
+        "label": "Trạng thái kết nối",
+        "value": "offline",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Áp dụng cho phiên mẫu"
+      },
+      {
+        "op": "nav",
+        "name": "Đánh giá hồ sơ",
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "select",
+          "label": "Trạng thái kết nối",
+          "value": "offline",
+          "exact": false
+        },
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Áp dụng cho phiên mẫu"
+        },
+        {
+          "op": "nav",
+          "name": "Đánh giá hồ sơ",
+          "exact": false
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/positions-criteria.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "click",
+          "role": "tab",
+          "name": "Tiêu chí",
+          "exact": true
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/positions-applicants.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Hồ sơ (3)"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "tab",
+          "name": "Hồ sơ (3)",
+          "exact": true
+        }
+      ],
+      "previous_file": "software/positions-criteria.png"
+    }
+  },
+  {
+    "file": "software/positions-backend.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Hồ sơ (3)"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Backend Developer",
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Backend Developer",
+          "exact": false
+        }
+      ],
+      "previous_file": "software/positions-applicants.png"
+    }
+  },
+  {
+    "file": "software/positions-backend-criteria.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Hồ sơ (3)"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Backend Developer",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "tab",
+          "name": "Tiêu chí",
+          "exact": true
+        }
+      ],
+      "previous_file": "software/positions-backend.png"
+    }
+  },
+  {
+    "file": "software/positions-backend-applicants.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Hồ sơ (3)"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Backend Developer",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Hồ sơ (1)"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "tab",
+          "name": "Hồ sơ (1)",
+          "exact": true
+        }
+      ],
+      "previous_file": "software/positions-backend-criteria.png"
+    }
+  },
+  {
+    "file": "software/positions-qa.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Hồ sơ (3)"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Backend Developer",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Hồ sơ (1)"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "QA Engineer",
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "button",
+          "name": "QA Engineer",
+          "exact": false
+        }
+      ],
+      "previous_file": "software/positions-backend-applicants.png"
+    }
+  },
+  {
+    "file": "software/positions-empty.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Hồ sơ (3)"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Backend Developer",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      },
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Hồ sơ (1)"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "QA Engineer",
+        "exact": false
+      },
+      {
+        "op": "fill",
+        "role": "searchbox",
+        "name": "Tìm vị trí tuyển dụng",
+        "value": "khong-co-vi-tri"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "fill",
+          "role": "searchbox",
+          "name": "Tìm vị trí tuyển dụng",
+          "value": "khong-co-vi-tri"
+        }
+      ],
+      "previous_file": "software/positions-qa.png"
+    }
+  },
+  {
+    "file": "software/compare-three.png",
+    "surface": "software",
+    "start_hash": "compare",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Đặng Tuấn Kiệt",
+        "value": true,
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "check",
+          "role": "checkbox",
+          "name": "Đặng Tuấn Kiệt",
+          "value": true,
+          "exact": false
+        }
+      ]
+    }
+  },
+  {
+    "file": "software/compare-differences.png",
+    "surface": "software",
+    "start_hash": "compare",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Đặng Tuấn Kiệt",
+        "value": true,
+        "exact": false
+      },
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Nguyễn Minh An",
+        "value": false,
+        "exact": false
+      },
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Chỉ xem điểm khác nhau",
+        "value": true
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "check",
+          "role": "checkbox",
+          "name": "Nguyễn Minh An",
+          "exact": false,
+          "value": false
+        },
+        {
+          "op": "check",
+          "role": "checkbox",
+          "name": "Chỉ xem điểm khác nhau",
+          "exact": true,
+          "value": true
+        }
+      ],
+      "previous_file": "software/compare-three.png"
+    }
+  },
+  {
+    "file": "software/compare-one.png",
+    "surface": "software",
+    "start_hash": "compare",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Đặng Tuấn Kiệt",
+        "value": true,
+        "exact": false
+      },
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Nguyễn Minh An",
+        "value": false,
+        "exact": false
+      },
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Chỉ xem điểm khác nhau",
+        "value": true
+      },
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Trần Thu Hà",
+        "value": false,
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "check",
+          "role": "checkbox",
+          "name": "Trần Thu Hà",
+          "exact": false,
+          "value": false
+        }
+      ],
+      "previous_file": "software/compare-differences.png"
+    }
+  },
+  {
+    "file": "software/compare-empty.png",
+    "surface": "software",
+    "start_hash": "compare",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Đặng Tuấn Kiệt",
+        "value": true,
+        "exact": false
+      },
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Nguyễn Minh An",
+        "value": false,
+        "exact": false
+      },
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Chỉ xem điểm khác nhau",
+        "value": true
+      },
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Trần Thu Hà",
+        "value": false,
+        "exact": false
+      },
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Đặng Tuấn Kiệt",
+        "value": false,
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "check",
+          "role": "checkbox",
+          "name": "Đặng Tuấn Kiệt",
+          "exact": false,
+          "value": false
+        }
+      ],
+      "previous_file": "software/compare-one.png"
+    }
+  },
+  {
+    "file": "website/jobs.png",
+    "surface": "website",
+    "start_hash": "jobs",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "website/apply.png",
+    "surface": "website",
+    "start_hash": "apply",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "website/receipt.png",
+    "surface": "website",
+    "start_hash": "receipt",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "website/tracking.png",
+    "surface": "website",
+    "start_hash": "tracking",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "website/jobs-backend.png",
+    "surface": "website",
+    "start_hash": "jobs",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Backend Developer",
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Backend Developer",
+          "exact": false
+        }
+      ]
+    }
+  },
+  {
+    "file": "website/jobs-qa.png",
+    "surface": "website",
+    "start_hash": "jobs",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Backend Developer",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "QA Engineer",
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "button",
+          "name": "QA Engineer",
+          "exact": false
+        }
+      ],
+      "previous_file": "website/jobs-backend.png"
+    }
+  },
+  {
+    "file": "website/apply-general.png",
+    "surface": "website",
+    "start_hash": "jobs",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "button",
+        "name": "QA Engineer",
+        "exact": false
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Ứng tuyển tự do"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Ứng tuyển tự do",
+          "exact": true
+        }
+      ],
+      "previous_file": "website/jobs-qa.png"
+    }
+  },
+  {
+    "file": "website/jobs-empty.png",
+    "surface": "website",
+    "start_hash": "jobs",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "fill",
+        "label": "Tìm theo chức danh hoặc kỹ năng",
+        "value": "khong-co-vi-tri"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "fill",
+          "label": "Tìm theo chức danh hoặc kỹ năng",
+          "value": "khong-co-vi-tri"
+        }
+      ]
+    }
+  },
+  {
+    "file": "website/tracking-error.png",
+    "surface": "website",
+    "start_hash": "tracking",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "fill",
+        "label": "Mã hồ sơ",
+        "value": "MA-SAI"
+      },
+      {
+        "op": "fill",
+        "label": "Khóa tra cứu",
+        "value": "khoa-sai"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Tra cứu mẫu"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "fill",
+          "label": "Mã hồ sơ",
+          "value": "MA-SAI"
+        },
+        {
+          "op": "fill",
+          "label": "Khóa tra cứu",
+          "value": "khoa-sai"
+        },
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Tra cứu mẫu"
+        }
+      ]
+    }
+  },
+  {
+    "file": "website/tracking-result.png",
+    "surface": "website",
+    "start_hash": "tracking",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "fill",
+        "label": "Mã hồ sơ",
+        "value": "MA-SAI"
+      },
+      {
+        "op": "fill",
+        "label": "Khóa tra cứu",
+        "value": "khoa-sai"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Tra cứu mẫu"
+      },
+      {
+        "op": "fill",
+        "label": "Mã hồ sơ",
+        "value": "BN-MAU-0028"
+      },
+      {
+        "op": "fill",
+        "label": "Khóa tra cứu",
+        "value": "khoa-mau-28"
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Tra cứu mẫu"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "fill",
+          "label": "Mã hồ sơ",
+          "value": "BN-MAU-0028"
+        },
+        {
+          "op": "fill",
+          "label": "Khóa tra cứu",
+          "value": "khoa-mau-28"
+        },
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Tra cứu mẫu"
+        }
+      ],
+      "previous_file": "website/tracking-error.png"
+    }
+  },
+  {
+    "file": "website/apply-filled.png",
+    "surface": "website",
+    "start_hash": "apply",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "fill",
+        "label": "Họ và tên (bắt buộc)",
+        "value": "Nguyễn Ánh Hồng"
+      },
+      {
+        "op": "fill",
+        "label": "Email liên hệ (bắt buộc)",
+        "value": "demo@example.test"
+      },
+      {
+        "op": "file",
+        "selector": "#applicant-cv",
+        "name": "cv-minh-hoa.pdf",
+        "mimeType": "application/pdf",
+        "text": "%PDF-1.4 synthetic UI fixture"
+      },
+      {
+        "op": "cssCheck",
+        "selector": ".consent-field input",
+        "value": true
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "fill",
+          "label": "Họ và tên (bắt buộc)",
+          "value": "Nguyễn Ánh Hồng"
+        },
+        {
+          "op": "fill",
+          "label": "Email liên hệ (bắt buộc)",
+          "value": "demo@example.test"
+        },
+        {
+          "op": "file",
+          "selector": "#applicant-cv",
+          "name": "cv-minh-hoa.pdf",
+          "mimeType": "application/pdf",
+          "text": "%PDF-1.4 synthetic UI fixture"
+        },
+        {
+          "op": "cssCheck",
+          "selector": ".consent-field input",
+          "value": true
+        }
+      ]
+    }
+  },
+  {
+    "file": "website/receipt-after-application.png",
+    "surface": "website",
+    "start_hash": "apply",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "steps": [
+      {
+        "op": "fill",
+        "label": "Họ và tên (bắt buộc)",
+        "value": "Nguyễn Ánh Hồng"
+      },
+      {
+        "op": "fill",
+        "label": "Email liên hệ (bắt buộc)",
+        "value": "demo@example.test"
+      },
+      {
+        "op": "file",
+        "selector": "#applicant-cv",
+        "name": "cv-minh-hoa.pdf",
+        "mimeType": "application/pdf",
+        "text": "%PDF-1.4 synthetic UI fixture"
+      },
+      {
+        "op": "cssCheck",
+        "selector": ".consent-field input",
+        "value": true
+      },
+      {
+        "op": "click",
+        "role": "button",
+        "name": "Xem biên nhận mẫu"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": false,
+      "steps": [
+        {
+          "op": "click",
+          "role": "button",
+          "name": "Xem biên nhận mẫu",
+          "exact": true
+        }
+      ],
+      "previous_file": "website/apply-filled.png"
+    }
+  },
+  {
+    "file": "software-mobile/login.png",
+    "surface": "software",
+    "start_hash": "login",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/overview.png",
+    "surface": "software",
+    "start_hash": "overview",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/candidates.png",
+    "surface": "software",
+    "start_hash": "candidates",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/profile.png",
+    "surface": "software",
+    "start_hash": "profile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/positions.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/companies.png",
+    "surface": "software",
+    "start_hash": "companies",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/review.png",
+    "surface": "software",
+    "start_hash": "review",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/compare.png",
+    "surface": "software",
+    "start_hash": "compare",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/reports.png",
+    "surface": "software",
+    "start_hash": "reports",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/settings.png",
+    "surface": "software",
+    "start_hash": "settings",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "website-mobile/jobs.png",
+    "surface": "website",
+    "start_hash": "jobs",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "website-mobile/apply.png",
+    "surface": "website",
+    "start_hash": "apply",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "website-mobile/receipt.png",
+    "surface": "website",
+    "start_hash": "receipt",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "website-mobile/tracking.png",
+    "surface": "website",
+    "start_hash": "tracking",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": []
+    }
+  },
+  {
+    "file": "software-mobile/positions-criteria.png",
+    "surface": "software",
+    "start_hash": "positions",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [
+      {
+        "op": "click",
+        "role": "tab",
+        "name": "Tiêu chí"
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "click",
+          "role": "tab",
+          "name": "Tiêu chí"
+        }
+      ]
+    }
+  },
+  {
+    "file": "software-mobile/compare-three.png",
+    "surface": "software",
+    "start_hash": "compare",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "steps": [
+      {
+        "op": "check",
+        "role": "checkbox",
+        "name": "Đặng Tuấn Kiệt",
+        "value": true,
+        "exact": false
+      }
+    ],
+    "keep_focus": false,
+    "producer": {
+      "navigate": true,
+      "steps": [
+        {
+          "op": "check",
+          "role": "checkbox",
+          "name": "Đặng Tuấn Kiệt",
+          "value": true,
+          "exact": false
+        }
+      ]
+    }
+  }
+]

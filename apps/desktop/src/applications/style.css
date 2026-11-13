@@ -1,0 +1,208 @@
+.application-workspace {
+  min-width: 0;
+  padding: 24px;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--foreground);
+}
+.application-workspace h3,
+.application-workspace h4 {
+  margin-block: 0 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.application-workspace h3 {
+  font-size: 1.125rem;
+}
+.application-workspace h4 {
+  font-size: 1rem;
+}
+.application-heading,
+.application-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.application-heading {
+  margin-block-end: 20px;
+}
+.application-heading > div {
+  min-width: 0;
+}
+.application-heading p {
+  margin: 0;
+  color: var(--readable-muted);
+}
+.application-actions {
+  justify-content: start;
+}
+.application-workspace [data-slot="button"],
+.application-dialog [data-slot="button"] {
+  min-height: 40px;
+  height: auto;
+  padding-block: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.application-workspace :is(p, h3, h4, td, dd),
+.application-dialog :is(p, label, h2) {
+  overflow-wrap: anywhere;
+}
+.application-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 20px;
+}
+.application-table {
+  width: 100%;
+  min-width: 420px;
+  border-collapse: collapse;
+  text-align: start;
+}
+.application-table caption {
+  text-align: start;
+  margin-block-end: 12px;
+  color: var(--readable-muted);
+}
+.application-table :is(th, td) {
+  padding: 12px;
+  text-align: start;
+}
+.application-table th {
+  font-weight: 600;
+  background: var(--muted);
+}
+.application-table :is(th, td):last-child {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
+}
+.application-table td:last-child > [data-slot="button"] {
+  inline-size: 100%;
+  justify-content: center;
+  white-space: nowrap;
+}
+.application-table tr[aria-selected="true"] {
+  background: var(--accent);
+}
+.application-table td > span {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--readable-muted);
+}
+.application-detail {
+  padding-block-start: 24px;
+}
+.application-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin-block: 20px;
+}
+.application-facts dt {
+  color: var(--readable-muted);
+}
+.application-facts dd {
+  margin: 4px 0 0;
+}
+.application-history {
+  margin: 0;
+  padding-inline-start: 24px;
+}
+.application-history li {
+  padding-block: 8px;
+}
+.application-history p {
+  margin: 4px 0;
+}
+.application-reason {
+  white-space: pre-wrap;
+}
+.application-pending {
+  margin-block: 16px;
+  padding: 16px;
+  background: var(--muted);
+  border-radius: var(--radius-control);
+}
+.application-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 24px;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+.application-form,
+.application-field {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.application-form {
+  gap: 20px;
+}
+.application-field label {
+  font-weight: 600;
+}
+.application-dialog .application-field [data-slot="select-trigger"] {
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  min-width: 0;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+}
+.application-dialog [data-slot="select-value"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.application-options {
+  max-width: calc(100vw - 2rem);
+  font-size: 0.875rem;
+}
+.application-options [data-slot="select-item"] {
+  min-height: 40px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.application-dialog .application-field textarea {
+  min-height: 96px;
+  max-height: 40dvh;
+  margin: 0;
+  resize: vertical;
+}
+.application-help {
+  color: var(--readable-muted);
+}
+.application-feedback {
+  color: var(--destructive);
+}
+.application-workspace :focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}
+.application-dialog [data-slot="dialog-footer"] {
+  flex-wrap: wrap;
+}
+@media (max-width: 767px) {
+  .application-workspace {
+    padding: 20px;
+  }
+  .application-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .application-dialog {
+    padding: 20px;
+  }
+}
+@media (forced-colors: active) {
+  .application-table tr[aria-selected="true"] {
+    outline: 2px solid Highlight;
+  }
+}

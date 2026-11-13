@@ -1,0 +1,57 @@
+[
+  {
+    "name": "direct_help",
+    "exit": 0,
+    "passed": true
+  },
+  {
+    "name": "module_help",
+    "exit": 0,
+    "passed": true
+  },
+  {
+    "name": "direct_full_suite",
+    "exit": 2,
+    "passed": true
+  },
+  {
+    "name": "direct_full_path",
+    "exit": 2,
+    "passed": true
+  },
+  {
+    "name": "forwarded_auth_parent",
+    "exit": 2,
+    "passed": true
+  },
+  {
+    "name": "inherited_auth_dir",
+    "exit": 2,
+    "passed": true
+  },
+  {
+    "name": "inherited_quoted_path",
+    "exit": 2,
+    "passed": true
+  },
+  {
+    "name": "inherited_project_path",
+    "exit": 2,
+    "passed": true
+  },
+  {
+    "name": "inherited_invalid_syntax",
+    "exit": 2,
+    "passed": true
+  },
+  {
+    "name": "direct_override_addopts",
+    "exit": 2,
+    "passed": true
+  },
+  {
+    "name": "inherited_override_addopts",
+    "exit": 2,
+    "passed": true
+  }
+]

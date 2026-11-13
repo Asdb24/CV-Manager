@@ -1,0 +1,52 @@
+[
+  {
+    "checkpoint": "updated-revision-while-reply-missing",
+    "falseConflict": false,
+    "retryEnabled": true
+  },
+  {
+    "checkpoint": "company-locked-expanded",
+    "width": 1000,
+    "height": 760,
+    "scale": 2,
+    "overflow": 0,
+    "focus": "Tiếp tục thao tác",
+    "textToButtonGap": 12,
+    "editDisabled": true,
+    "archiveDisabled": true,
+    "describedByNotice": true
+  },
+  {
+    "checkpoint": "company-locked-minimum",
+    "width": 640,
+    "height": 480,
+    "scale": 2,
+    "overflow": 0,
+    "focus": "Tiếp tục thao tác",
+    "textToButtonGap": 12,
+    "editDisabled": true,
+    "archiveDisabled": true,
+    "describedByNotice": true
+  },
+  {
+    "checkpoint": "recovery-keyboard",
+    "focusRetained": true,
+    "blockedWhileLoading": true,
+    "activatedWithoutRefocus": true
+  },
+  {
+    "checkpoint": "restored",
+    "sameKey": true,
+    "sends": 2,
+    "firstRevisionDelta": 1,
+    "secondRevisionDelta": 0,
+    "controlsUnlocked": true,
+    "errors": []
+  },
+  {
+    "checkpoint": "create-keyboard",
+    "openedWithEnter": true,
+    "initialFieldFocused": true,
+    "closedWithEscape": true
+  }
+]

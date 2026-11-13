@@ -1,0 +1,298 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+from cv_foundation.contracts import (
+    AdvisoryAttachment,
+    JobProjection,
+    Liveness,
+    PublicCapabilities,
+    PublicSubmissionContract,
+    Readiness,
+    SafeError,
+    StaffCapabilities,
+    SubmissionReceipt,
+)
+from cv_foundation.database import PersistenceError, configured_database, database_readiness
+from cv_foundation.settings import ClientConfiguration, Settings
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPBearer
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+
+from cv_api.application_routes import router as application_router
+from cv_api.application_validation import project_validation as application_validation
+from cv_api.applications import ApplicationError, Applications
+from cv_api.auth_boundary import AuthenticationBoundary
+from cv_api.auth_routes import proof, router
+from cv_api.authentication import Authentication, AuthenticationError
+from cv_api.candidate_routes import router as candidate_router
+from cv_api.candidate_validation import project_validation as candidate_validation
+from cv_api.candidates import CandidateError, Candidates
+from cv_api.companies import Companies, CompanyError
+from cv_api.company_routes import metadata_router as company_metadata_router
+from cv_api.company_routes import router as company_router
+from cv_api.position_routes import router as position_router
+from cv_api.position_validation import project_validation
+from cv_api.positions import PositionError, Positions
+from cv_api.rubric_routes import router as rubric_router
+from cv_api.rubrics import RubricError, Rubrics
+
+bearer = HTTPBearer(auto_error=False)
+
+
+def create_app(settings: Settings) -> FastAPI:
+    database = configured_database(settings)
+    authentication = Authentication(database, settings)
+
+    def staff_authority(token: Annotated[str, Depends(proof)]) -> None:
+        authentication.current(token)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+
+    app = FastAPI(title="Agency CV API", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.network.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Bootstrap-Authority"],
+    )
+    app.add_middleware(
+        AuthenticationBoundary, settings=settings, max_bytes=authentication.policy.request_max_bytes
+    )
+    app.include_router(router(authentication))
+    companies = Companies(authentication, settings.resources)
+    app.include_router(company_router(companies))
+    app.include_router(company_metadata_router(companies))
+    app.include_router(position_router(Positions(authentication, settings.resources)))
+    app.include_router(rubric_router(Rubrics(Positions(authentication, settings.resources))))
+    app.include_router(candidate_router(Candidates(authentication, settings.resources)))
+    app.include_router(application_router(Applications(authentication, settings.resources)))
+
+    @app.exception_handler(ApplicationError)
+    async def application_error(_: Request, exc: ApplicationError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status, content=exc.record.model_dump())
+
+    @app.exception_handler(CandidateError)
+    async def candidate_error(_: Request, exc: CandidateError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(RubricError)
+    async def rubric_error(_: Request, exc: RubricError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(PositionError)
+    async def position_error(request: Request, exc: PositionError) -> JSONResponse:
+        operation = getattr(request.scope.get("route"), "operation_id", None)
+        if operation in {
+            "listRubricDefinitions",
+            "getRubricDefinition",
+            "writeRubricDefinition",
+            "listJobSourceVersions",
+            "writeJobSourceVersion",
+        }:
+            return JSONResponse(
+                status_code=exc.status,
+                content={
+                    "code": str(exc),
+                    "message": exc.record.message,
+                    "field": None,
+                    "quality": None,
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(CompanyError)
+    async def company_error(_: Request, exc: CompanyError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(AuthenticationError)
+    @app.exception_handler(PersistenceError)
+    async def authentication_error(_: Request, exc: Exception) -> JSONResponse:
+        code = str(exc)
+        unavailable = {
+            "AUTH_UNAVAILABLE",
+            "AUTH_POLICY_MISMATCH",
+            "DATABASE_UNAVAILABLE",
+            "AUTH_BUSY",
+            "DATABASE_BUSY",
+            "DATABASE_TIMEOUT",
+        }
+        conflict = {"CONFLICT", "CONSTRAINT_REJECTED", "REVISION_CONFLICT", "RETRY_TRANSACTION"}
+        status = (
+            503
+            if code in unavailable
+            else 409
+            if code in conflict
+            else 422
+            if code == "PASSWORD_POLICY"
+            else 401
+        )
+        return JSONResponse(
+            status_code=status,
+            content={
+                "code": code,
+                "message": "Kiểm tra thông tin đăng nhập, quyền hoặc trạng thái kết nối.",
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(HTTPException)
+    async def safe_exception(_: Request, exc: HTTPException) -> JSONResponse:
+        code = str(exc.detail) if isinstance(exc.detail, str) else "REQUEST_REJECTED"
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "code": code,
+                "message": "Chức năng chưa khả dụng hoặc quyền truy cập không hợp lệ.",
+            },
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def safe_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+        application = application_validation(request.scope.get("route"), exc)
+        if application is not None:
+            return JSONResponse(status_code=422, content=application.model_dump())
+        candidate = candidate_validation(
+            request.scope.get("route"), exc, settings.resources.validation_error_limit
+        )
+        if candidate is not None:
+            return JSONResponse(
+                status_code=422,
+                content=candidate.model_dump(),
+                headers={"Cache-Control": "no-store"},
+            )
+        operation = getattr(request.scope.get("route"), "operation_id", None)
+        if operation in {
+            "listRubricDefinitions",
+            "getRubricDefinition",
+            "writeRubricDefinition",
+            "listJobSourceVersions",
+            "writeJobSourceVersion",
+        }:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "code": "RUBRIC_INPUT_INVALID",
+                    "message": "Kiểm tra trường bắt buộc, kiểu dữ liệu và định dạng số chính xác.",
+                    "field": None,
+                    "quality": None,
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+        projected = project_validation(
+            request.scope.get("route"), exc, settings.resources.validation_error_limit
+        )
+        return JSONResponse(
+            status_code=422,
+            content=projected.model_dump()
+            if projected is not None
+            else {
+                "code": "INPUT_INVALID",
+                "message": "Kiểm tra các trường bắt buộc và định dạng dữ liệu.",
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/live", response_model=Liveness, tags=["system"], operation_id="apiLiveness")
+    def live() -> Liveness:
+        return Liveness(component="api", alive=True)
+
+    @app.get(
+        "/ready",
+        response_model=Readiness,
+        tags=["system"],
+        operation_id="apiReadiness",
+        responses={503: {"model": Readiness}},
+    )
+    def ready() -> JSONResponse:
+        state = database_readiness("api", database)
+        return JSONResponse(status_code=503, content=state.model_dump())
+
+    @app.get(
+        "/public/capabilities",
+        response_model=PublicCapabilities,
+        tags=["public"],
+        operation_id="publicCapabilities",
+    )
+    def public_capabilities() -> PublicCapabilities:
+        return PublicCapabilities(
+            jobs="unavailable", applications="unavailable", code="PUBLIC_FEATURES_NOT_IMPLEMENTED"
+        )
+
+    @app.get(
+        "/public/jobs",
+        response_model=list[JobProjection],
+        tags=["public"],
+        operation_id="publicJobs",
+        responses={503: {"model": SafeError}},
+    )
+    def public_jobs() -> None:
+        raise HTTPException(status_code=503, detail="JOBS_NOT_IMPLEMENTED")
+
+    @app.post(
+        "/public/applications",
+        response_model=SubmissionReceipt,
+        tags=["public"],
+        operation_id="publicApplication",
+        responses={503: {"model": SafeError}},
+    )
+    def public_application(_: PublicSubmissionContract) -> None:
+        # No accepted receipt or file/candidate creation exists in this phase.
+        raise HTTPException(status_code=503, detail="PUBLIC_INTAKE_NOT_IMPLEMENTED")
+
+    @app.get(
+        "/staff/capabilities",
+        response_model=StaffCapabilities,
+        tags=["staff"],
+        operation_id="staffCapabilities",
+        dependencies=[Depends(staff_authority)],
+        responses={401: {"model": SafeError}},
+    )
+    def staff_capabilities() -> StaffCapabilities:
+        return StaffCapabilities(authentication="ready", code="AUTHENTICATED")
+
+    @app.post(
+        "/staff/advisory-attachments",
+        tags=["staff"],
+        operation_id="attachAdvisory",
+        dependencies=[Depends(staff_authority)],
+        responses={401: {"model": SafeError}, 503: {"model": SafeError}},
+    )
+    def attach_advisory(_: AdvisoryAttachment) -> None:
+        raise HTTPException(status_code=503, detail="ADVISORY_ATTACHMENT_NOT_IMPLEMENTED")
+
+    # Projection schema is generated from the same authoritative model, not a second validator.
+    @app.get(
+        "/contracts/client-configuration",
+        response_model=ClientConfiguration,
+        tags=["contract"],
+        operation_id="clientConfigurationContract",
+        include_in_schema=True,
+    )
+    def config_contract() -> None:
+        raise HTTPException(status_code=503, detail="SCHEMA_ONLY")
+
+    return app

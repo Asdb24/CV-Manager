@@ -1,0 +1,243 @@
+"""Candidate commands complete only after fresh database final authorization."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any, Literal, cast, get_args
+from uuid import UUID
+
+from cv_foundation.candidate_contracts import (
+    CandidateCreate,
+    CandidateDuplicates,
+    CandidateEdit,
+    CandidateErrorRecord,
+    CandidateField,
+    CandidateFieldError,
+    CandidateGuard,
+    CandidateHistoryPage,
+    CandidateHistoryQuery,
+    CandidateMetadata,
+    CandidateMetadataQuery,
+    CandidatePage,
+    CandidateQuery,
+    CandidateRecord,
+    CandidateRestoreResult,
+    CandidateResult,
+    candidate_constraints,
+)
+from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
+from cv_foundation.settings import Resources
+from psycopg.types.json import Jsonb
+from pydantic import ValidationError
+
+from cv_api.authentication import Authentication
+
+
+class CandidateError(RuntimeError):
+    def __init__(self, code: str, status: int, message: str, field: str | None = None) -> None:
+        super().__init__(code)
+        self.status = status
+        safe = cast(CandidateField, field) if field in get_args(CandidateField) else None
+        self.record = CandidateErrorRecord(
+            code=code,
+            message=message,
+            field=safe,
+            action="reload_current_revision"
+            if code == "CANDIDATE_REVISION_CONFLICT"
+            else "retry_same_command"
+            if status == 503
+            else None,
+            errors=[CandidateFieldError(field=safe, code="VALUE_INVALID", message=message)]
+            if safe is not None and status == 422
+            else [],
+        )
+
+
+def persistence_error(error: PersistenceError) -> CandidateError:
+    code = str(error)
+    if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
+        return CandidateError(code, 409, "Thao tác cũ cần được đối soát trước khi gửi lại.")
+    if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED", "CANDIDATE_ACCESS_DENIED"}:
+        return CandidateError("CANDIDATE_ACCESS_DENIED", 403, "Quyền hoặc đồng ý đã hết hiệu lực.")
+    if code == "CANDIDATE_NOT_FOUND":
+        return CandidateError(code, 404, "Không tìm thấy ứng viên trong phạm vi được phép.")
+    if code in {"CANDIDATE_IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_CONFLICT"}:
+        return CandidateError(
+            "IDEMPOTENCY_CONFLICT", 409, "Khóa thao tác đã dùng cho nội dung khác."
+        )
+    if code in {"CANDIDATE_REVISION_CONFLICT", "REVISION_CONFLICT"}:
+        return CandidateError("CANDIDATE_REVISION_CONFLICT", 409, "Đọc lại phiên bản hiện tại.")
+    if code == "CANDIDATE_LIFECYCLE_CONFLICT":
+        return CandidateError(code, 409, "Trạng thái hiện tại không cho phép thao tác này.")
+    if code in {"CANDIDATE_INPUT_INVALID", "CONSTRAINT_REJECTED", "REFERENCE_INVALID"}:
+        return CandidateError("CANDIDATE_INPUT_INVALID", 422, "Kiểm tra thông tin ứng viên.")
+    if code == "CANDIDATE_POLICY_INVALID":
+        return CandidateError(code, 422, "Chọn chính sách và thời hạn còn hiệu lực.")
+    if code == "CANDIDATE_CONFIGURATION_INVALID":
+        return CandidateError(code, 503, "Cấu hình giới hạn ứng viên chưa phù hợp.")
+    return CandidateError(code, 503, "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa.")
+
+
+class Candidates:
+    def __init__(self, authentication: Authentication, resources: Resources) -> None:
+        self.authentication = authentication
+        try:
+            self.constraints = candidate_constraints(resources)
+        except ValidationError:
+            raise CandidateError(
+                "CANDIDATE_CONFIGURATION_INVALID", 503, "Thiếu cấu hình giới hạn ứng viên."
+            ) from None
+
+    @contextmanager
+    def transaction(self, proof: str) -> Iterator[Transaction]:
+        try:
+            with self.authentication.staff(proof) as tx:
+                if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
+                    raise CandidateError(
+                        "DATABASE_MIGRATIONS_REQUIRED", 503, "Cần migration hiện tại."
+                    )
+                installed = self.value(tx, "SELECT cv.candidate_installed_limits()", ())
+                if (
+                    not isinstance(installed, dict)
+                    or set(installed) != {"revision", "definition"}
+                    or type(installed["revision"]) is not int
+                    or installed["revision"] < 1
+                    or installed["definition"] != self.constraints.model_dump()
+                ):
+                    raise CandidateError(
+                        "CANDIDATE_CONFIGURATION_INVALID",
+                        503,
+                        "Cấu hình giới hạn ứng viên chưa phù hợp.",
+                    )
+                yield tx
+        except PersistenceError as error:
+            raise persistence_error(error) from None
+
+    def limit(self, value: int | None) -> int:
+        value = self.constraints.page_size if value is None else value
+        if value > self.constraints.max_page_size:
+            raise CandidateError(
+                "CANDIDATE_INPUT_INVALID", 422, "Giới hạn trang vượt cấu hình.", "limit"
+            )
+        return value
+
+    @staticmethod
+    def value(tx: Transaction, statement: str, parameters: tuple[Any, ...]) -> Any:
+        row = tx.execute(statement, parameters).fetchone()
+        if row is None:
+            raise CandidateError("DATABASE_UNAVAILABLE", 503, "Chưa đọc được kết quả ứng viên.")
+        return row[0]
+
+    def query(self, proof: str, query: CandidateQuery) -> CandidatePage:
+        limit = self.limit(query.limit)
+        if query.q is not None and len(query.q) > self.constraints.search_characters:
+            raise CandidateError("CANDIDATE_INPUT_INVALID", 422, "Từ khóa vượt giới hạn.", "q")
+        with self.transaction(proof) as tx:
+            result = self.value(
+                tx,
+                "SELECT cv.candidate_page_v2(%s,%s,%s,%s,%s)",
+                (
+                    query.after,
+                    query.q,
+                    query.include_archived,
+                    limit,
+                    Jsonb(self.constraints.model_dump()),
+                ),
+            )
+            page = CandidatePage.model_validate(result)
+        return page
+
+    def get(self, proof: str, candidate: UUID) -> CandidateRecord:
+        with self.transaction(proof) as tx:
+            result = CandidateRecord.model_validate(
+                self.value(tx, "SELECT cv.candidate_get_v2(%s)", (candidate,))
+            )
+        return result
+
+    def history(
+        self, proof: str, candidate: UUID, query: CandidateHistoryQuery
+    ) -> CandidateHistoryPage:
+        limit = self.limit(query.limit)
+        with self.transaction(proof) as tx:
+            result = CandidateHistoryPage.model_validate(
+                self.value(
+                    tx,
+                    "SELECT cv.candidate_history_v2(%s,%s,%s)",
+                    (candidate, query.after_revision, limit),
+                )
+            )
+        return result
+
+    def duplicates(self, proof: str, candidate: UUID) -> CandidateDuplicates:
+        with self.transaction(proof) as tx:
+            result = CandidateDuplicates.model_validate(
+                self.value(
+                    tx,
+                    "SELECT cv.candidate_duplicates_v2(%s,%s)",
+                    (candidate, self.constraints.duplicate_limit),
+                )
+            )
+        return result
+
+    def metadata(self, proof: str, query: CandidateMetadataQuery) -> CandidateMetadata:
+        limit = self.limit(query.limit)
+        with self.transaction(proof) as tx:
+            value = self.value(
+                tx,
+                "SELECT cv.candidate_metadata_v2(%s,%s)",
+                (query.after, limit),
+            )
+            result = CandidateMetadata.model_validate(
+                {
+                    **value,
+                    "constraints": self.constraints.model_dump(),
+                }
+            )
+        return result
+
+    def command(
+        self,
+        op: Literal["create", "edit", "archive", "restore", "withdraw"],
+        proof: str,
+        key: UUID,
+        body: CandidateCreate | CandidateEdit | CandidateGuard,
+        candidate: UUID | None = None,
+    ) -> CandidateResult:
+        bounds = self.constraints.model_dump()
+        for name, cap in (
+            ("display_name", self.constraints.name_characters),
+            ("email", self.constraints.email_characters),
+            ("phone", self.constraints.phone_characters),
+            ("source_description", self.constraints.source_characters),
+            ("correction_reason", self.constraints.reason_characters),
+            ("reason", self.constraints.reason_characters),
+        ):
+            value = getattr(body, name, None)
+            if value is not None and (not value.strip() or len(value) > cap):
+                raise CandidateError(
+                    "CANDIDATE_INPUT_INVALID", 422, "Kiểm tra giới hạn trường.", name
+                )
+        payload = body.model_dump(mode="json", exclude={"expected_revision"})
+        model = CandidateRestoreResult if op == "restore" else CandidateResult
+        with self.transaction(proof) as tx:
+            result = model.model_validate(
+                self.value(
+                    tx,
+                    "SELECT cv.candidate_write_v2(%s,%s,%s,%s,%s,%s)",
+                    (
+                        op,
+                        candidate,
+                        getattr(body, "expected_revision", None),
+                        key,
+                        Jsonb(payload),
+                        Jsonb(bounds),
+                    ),
+                )
+            )
+        return result
+
+    def restore(
+        self, proof: str, key: UUID, candidate: UUID, body: CandidateGuard
+    ) -> CandidateRestoreResult:
+        return cast(CandidateRestoreResult, self.command("restore", proof, key, body, candidate))

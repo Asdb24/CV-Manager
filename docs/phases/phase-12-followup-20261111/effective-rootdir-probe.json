@@ -1,0 +1,7 @@
+{
+  "rootdir": ".",
+  "suite": "phase12",
+  "evidence_context": false,
+  "bounded_selection_accepted": true,
+  "postgres_started": false
+}

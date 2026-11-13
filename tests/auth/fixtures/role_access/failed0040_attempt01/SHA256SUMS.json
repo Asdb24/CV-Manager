@@ -1,0 +1,9 @@
+{
+  "kind": "FAILED_UNAPPLIED_0040_EXACT_BYTES",
+  "files_sha256": {
+    "0040_staff_role_business.py": "3b9c897dc76f5200dcd4a8187e668d15ef9ef4a972f36dc607851f64e37b9d2c",
+    "0040_staff_role_business.sql": "b147bc4342c1a619079fa8edd50977a7ae37e28c769b73a45095f0d08ef3e10f",
+    "0040_staff_role_business_down.sql": "ed294fdb4ffabd7b508616d7328c7f9c4cdb30de2e2099c897c32008831be0b6",
+    "BUSINESS0040_SMOKE_FREEZE_01.json": "712c2731407dd4f97c780325e49b298be69050b11c1612d3eb6b99a1533774d4"
+  }
+}

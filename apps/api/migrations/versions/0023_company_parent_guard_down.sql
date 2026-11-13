@@ -1,0 +1,14 @@
+GRANT CREATE ON SCHEMA cv TO cv_guard;
+SET ROLE cv_guard;
+CREATE OR REPLACE FUNCTION cv.position_company_active() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+BEGIN
+ IF NEW.removed_at IS NULL THEN
+  PERFORM 1 FROM cv.company WHERE (tenant_id,id)=(NEW.tenant_id,NEW.company_id)
+   AND removed_at IS NULL FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'COMPANY_ARCHIVED_OR_UNKNOWN' USING ERRCODE='P0710'; END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+RESET ROLE;
+REVOKE CREATE ON SCHEMA cv FROM cv_guard;

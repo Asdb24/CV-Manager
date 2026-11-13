@@ -1,0 +1,56 @@
+[
+  {
+    "hash": "#companies",
+    "title": "Công ty",
+    "selected": 1,
+    "overflow": 0
+  },
+  {
+    "hash": "#positions",
+    "title": "Vị trí tuyển dụng",
+    "selected": 1,
+    "overflow": 0
+  },
+  {
+    "hash": "#candidates",
+    "title": "Ứng viên",
+    "selected": 1,
+    "overflow": 0
+  },
+  {
+    "hash": "#overview",
+    "title": "Tổng quan",
+    "selected": 1,
+    "overflow": 0
+  },
+  {
+    "hash": "#candidates",
+    "title": "Ứng viên",
+    "selected": 1,
+    "overflow": 0
+  },
+  {
+    "hash": "#companies",
+    "title": "Công ty",
+    "selected": 1,
+    "overflow": 0
+  },
+  {
+    "hash": "#candidates",
+    "title": "Ứng viên",
+    "selected": 1,
+    "overflow": 0
+  },
+  {
+    "hash": "#positions",
+    "title": "Vị trí tuyển dụng",
+    "selected": 1,
+    "overflow": 0
+  },
+  {
+    "hash": "#overview",
+    "title": "Tổng quan",
+    "selected": 1,
+    "overflow": 0
+  }
+]
