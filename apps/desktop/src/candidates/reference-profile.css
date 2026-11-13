@@ -1,0 +1,92 @@
+.live-workspace .candidate-detail.live-profile-detail {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none !important;
+}
+.live-workspace .live-profile-detail .profile-banner {
+  justify-content: flex-start;
+  padding: 24px 28px;
+  border-radius: var(--radius-surface);
+  background: var(--accent);
+}
+.live-workspace .live-profile-title {
+  flex: 1;
+  min-width: 0;
+}
+.live-workspace .live-profile-detail .record-technical-details {
+  margin-block: 12px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.live-workspace .live-profile-detail .record-technical-details > summary {
+  cursor: pointer;
+  color: var(--readable-muted);
+}
+.live-workspace
+  .live-profile-detail
+  .record-technical-details
+  > summary:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}
+.live-workspace .live-profile-title p {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: var(--readable-muted);
+  overflow-wrap: anywhere;
+}
+.live-workspace .live-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  min-width: 0;
+}
+.live-workspace .live-profile-grid > section {
+  min-width: 0;
+  padding: 28px;
+  background: var(--card);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--elevation-panel) !important;
+}
+.live-workspace .live-profile-grid h3 {
+  margin: 0 0 16px;
+  font-size: 1.125rem;
+}
+.live-workspace .live-profile-grid .candidate-facts > div {
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 8px 16px;
+  align-items: start;
+}
+.live-workspace .live-profile-grid .candidate-facts {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.live-workspace .live-profile-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.live-workspace .live-profile-grid dt {
+  color: var(--readable-muted);
+  font-size: 0.8125rem;
+}
+@media (max-width: 1023px) {
+  .live-workspace .live-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .live-workspace .live-profile-detail .profile-banner,
+  .live-workspace .live-profile-grid > section {
+    padding: 20px;
+  }
+  .live-workspace .live-profile-grid .candidate-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+@media (forced-colors: active) {
+  .live-workspace .live-profile-grid > section {
+    border: 1px solid CanvasText;
+  }
+}

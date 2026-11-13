@@ -1,0 +1,16 @@
+{
+  "cluster_directory": ".local/phase03/rubric-sql-repair/postgres",
+  "connect_timeout_seconds": 5,
+  "credential_file": ".local/phase03/rubric-sql-repair/credentials.json",
+  "database": "cv_phase03_rubric_sql_repair",
+  "host": "127.0.0.1",
+  "lock_timeout_ms": 3000,
+  "port": 5453,
+  "profile": "test",
+  "query_page_size": 50,
+  "seed_validity_seconds": 86400,
+  "startup_timeout_seconds": 30,
+  "statement_timeout_ms": 10000,
+  "synthetic_company_count": 2000,
+  "synthetic_person_count": 3000
+}

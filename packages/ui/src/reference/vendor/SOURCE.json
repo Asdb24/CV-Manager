@@ -1,0 +1,8 @@
+{
+  "package": "shadcn",
+  "version": "4.23.0",
+  "source": "dist/tailwind.css",
+  "sha256": "4c371f7a1ff5d219ae2f7ff28bd256b4346fd546fe46fbae22092e57db2f0fae",
+  "license": "MIT",
+  "reason": "Preserve exact supplied CSS without shipping unrelated CLI dependencies"
+}

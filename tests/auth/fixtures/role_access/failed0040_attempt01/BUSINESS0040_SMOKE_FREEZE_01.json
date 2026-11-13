@@ -1,0 +1,54 @@
+{
+  "at": "2026-11-01T07:05:00.201274+00:00",
+  "owner": "same-worker-b",
+  "status": "FROZEN_FOR_MAIN_0040_FIRST_APPLY_SMOKE_NOT_RUNTIME_PASS",
+  "revision": "0040_staff_role_business",
+  "down_revision": "0039_staff_role_access",
+  "file_sha256": {
+    "apps/api/migrations/versions/0040_staff_role_business.py": "3b9c897dc76f5200dcd4a8187e668d15ef9ef4a972f36dc607851f64e37b9d2c",
+    "apps/api/migrations/versions/0040_staff_role_business.sql": "b147bc4342c1a619079fa8edd50977a7ae37e28c769b73a45095f0d08ef3e10f",
+    "apps/api/migrations/versions/0040_staff_role_business_down.sql": "ed294fdb4ffabd7b508616d7328c7f9c4cdb30de2e2099c897c32008831be0b6",
+    "tests/auth/role_business_fixture.py": "42d99b16ff1818b7037454206452afdde2341b80d4ff881fe96130643745aac0",
+    "tests/auth/test_staff_role_business.py": "b2b8b581abbf5516443f7815a1d58bfbe49a9ab51996da3e47a935504d96f105"
+  },
+  "0039FrozenFilesMatch": true,
+  "pythonRuffCheck": {
+    "exit": 0,
+    "files": 3
+  },
+  "pythonRuffFormatCheck": {
+    "exit": 0,
+    "files": 3
+  },
+  "mypy": {
+    "exit": 0,
+    "files": 3,
+    "cache": "worker-b/mypy0040-smoke01"
+  },
+  "collectedOnly": 2,
+  "nodes": [
+    "tests/auth/test_staff_role_business.py::test_role_business_smoke_no_purpose[local]",
+    "tests/auth/test_staff_role_business.py::test_role_business_smoke_no_purpose[server]"
+  ],
+  "SQLParserOrDatabaseExecuted": false,
+  "installedSQLParserAvailable": false,
+  "databaseOrServiceStarted": false,
+  "knownUnfinished": [
+    "Full upgrade/refusal/reconciliation/privacy/finalizer/public-acceptance tests not yet added or executed.",
+    "Only 2 smoke cases collected; no database result claimed.",
+    "SQL catalog/ACL/function dependencies and syntax require main first disposable application.",
+    "Protected bounded inventory currently supplies ambiguous context IDs/counts; invalid-profile operator inventory still requires completion in test helper."
+  ],
+  "fixedBeforeFreeze": [
+    "Fixed stable-order writer-exclusion locks before preflight/backfill under configured runner timeout.",
+    "Four direct Python SQL entrypoints granted only cv_runtime.",
+    "scope_policy_check replacement retains original migration owner/invoker rights.",
+    "Retained latest0011 stage/intake validation and0015 profile-required evaluation overloads.",
+    "New-only ACL list preserves predecessor calculation_snapshot_v2 runtime privilege.",
+    "Final five-policy read clock checked again after nested validators."
+  ],
+  "retainedStaticFailures": [
+    "Initial ruff E501/F401 observed; split adjacent Python SQL literals and removed unused imports.",
+    "Initial literal-format helper refused an unsplittable segment before writing; next helper preserved strings by adjacent literal concatenation."
+  ]
+}

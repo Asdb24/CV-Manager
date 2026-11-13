@@ -1,0 +1,174 @@
+.live-workspace .staff-accounts {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  margin-block: 32px;
+}
+.live-workspace .staff-accounts-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.live-workspace .staff-accounts-heading h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+}
+.live-workspace .staff-accounts-heading p {
+  margin: 0;
+  color: var(--readable-muted);
+  font-size: 0.875rem;
+}
+.live-workspace .staff-accounts-table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+  border-radius: var(--radius-inset);
+}
+.live-workspace .staff-accounts table {
+  width: 100%;
+  min-width: 580px;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+  text-align: start;
+}
+.live-workspace .staff-accounts caption {
+  padding-block: 0 12px;
+  text-align: start;
+  color: var(--readable-muted);
+  font-size: 0.8125rem;
+}
+.live-workspace .staff-accounts th {
+  padding: 13px 18px;
+  background: var(--muted);
+  color: var(--readable-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.live-workspace .staff-accounts td {
+  padding: 16px 18px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.live-workspace .staff-accounts tbody tr:nth-child(odd) {
+  background: var(--sidebar);
+}
+.live-workspace .staff-accounts td small {
+  display: block;
+  font-size: 0.8125rem;
+  margin-top: 4px;
+}
+.live-workspace .staff-account-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.live-workspace .staff-account-notice {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 20px;
+  background: var(--muted);
+  border-radius: var(--radius-inset);
+}
+.live-workspace .staff-account-notice p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.live-workspace .staff-account-dialog {
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  padding: 28px;
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--elevation-feature) !important;
+  font-family: var(--font-sans);
+}
+.live-workspace .staff-account-dialog::backdrop {
+  background: color-mix(in srgb, var(--foreground) 25%, transparent);
+}
+.live-workspace .staff-account-dialog h3 {
+  margin: 0 0 24px;
+  font-size: 24px;
+}
+.live-workspace .staff-account-form {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.live-workspace .staff-account-form label {
+  margin-bottom: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.live-workspace .staff-account-form :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  font: 400 1rem/1.6 var(--font-sans);
+}
+.live-workspace .staff-account-form p {
+  margin-block: 12px 0;
+  font-size: 0.875rem;
+  color: var(--readable-muted);
+  overflow-wrap: anywhere;
+}
+.live-workspace .staff-accounts [role="alert"] {
+  color: var(--foreground);
+  border-inline-start: 3px solid var(--action-background);
+  padding-inline-start: 12px;
+}
+.live-workspace .staff-account-form .staff-account-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 400;
+}
+.live-workspace .staff-account-check [data-slot="checkbox"] {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  background: var(--card);
+  color: var(--foreground);
+}
+.live-workspace
+  .staff-account-check
+  [data-slot="checkbox"][data-state="checked"] {
+  background: var(--action-background);
+  border-color: var(--action-background);
+  color: var(--primary-foreground);
+}
+.live-workspace .staff-account-check [data-slot="checkbox"]:focus-visible {
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .live-workspace .staff-account-dialog {
+    padding: 20px;
+  }
+}
+@media (forced-colors: active) {
+  .live-workspace .staff-account-dialog {
+    outline: 1px solid CanvasText;
+  }
+  .live-workspace .staff-account-check [data-slot="checkbox"] {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .live-workspace
+    .staff-account-check
+    [data-slot="checkbox"][data-state="checked"] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+}

@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import test from "node:test";
+import {
+  candidateHistoryReason,
+  formatDate,
+  formatTimestamp,
+  policyOwnerRoleLabel,
+  staffRoleLabel,
+} from "../apps/desktop/src/format.ts";
+
+const source = new URL("../apps/desktop/src/format.ts", import.meta.url).href;
+const timestamp = "2026-11-04T18:30:45Z";
+
+for (const [zone, date, time, offset] of [
+  ["UTC", "04/11/2026", "18:30:45", "GMT"],
+  ["Asia/Ho_Chi_Minh", "05/11/2026", "01:30:45", "GMT+7"],
+  ["America/Los_Angeles", "04/11/2026", "10:30:45", "GMT-8"],
+  ["Pacific/Kiritimati", "05/11/2026", "08:30:45", "GMT+14"],
+]) {
+  test(`calendar date stays fixed and timestamp follows OS zone ${zone}`, () => {
+    const output = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `const {formatDate,formatTimestamp}=await import(${JSON.stringify(source)}); console.log(JSON.stringify({date:formatDate('2026-11-05'),stamp:formatTimestamp(${JSON.stringify(timestamp)})}));`,
+        ],
+        { encoding: "utf8", env: { ...process.env, TZ: zone } },
+      ),
+    );
+    assert.equal(output.date, "05/11/2026");
+    assert(output.stamp.includes(date), output.stamp);
+    assert(output.stamp.includes(time), output.stamp);
+    assert(output.stamp.includes(offset), output.stamp);
+  });
+}
+
+test("calendar dates validate leap days without normalizing invalid days", () => {
+  assert.equal(formatDate("2000-02-29"), "29/02/2000");
+  assert.equal(formatDate("2024-02-29"), "29/02/2024");
+  for (const value of ["1900-02-29", "2026-02-29", "2026-02-31", "2026-13-01"])
+    assert.equal(formatDate(value), "Chưa xác định");
+});
+
+test("missing and invalid dates keep explicit unavailable labels", () => {
+  for (const value of [null, undefined, ""]) {
+    assert.equal(formatDate(value), "Chưa ghi nhận");
+    assert.equal(formatTimestamp(value), "Chưa ghi nhận");
+  }
+  assert.equal(formatDate("05/11/2026"), "Chưa xác định");
+  for (const value of [
+    "bad",
+    "2026-11-05T01:30:45",
+    "2026-11-05T01:30:45 Invalid/Zone",
+    "2026-11-05T01:30:45+99:99",
+    "2026-02-31T01:30:45Z",
+    "2026-11-05T24:00:00Z",
+  ])
+    assert.equal(formatTimestamp(value), "Chưa xác định");
+});
+
+test("invalid process timezone keeps a readable timestamp with explicit offset", () => {
+  const output = execFileSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `const {formatTimestamp}=await import(${JSON.stringify(source)}); console.log(formatTimestamp(${JSON.stringify(timestamp)}));`,
+    ],
+    { encoding: "utf8", env: { ...process.env, TZ: "Invalid/Zone" } },
+  ).trim();
+  assert.match(output, /\d{2}\/\d{2}\/2026/u);
+  assert.match(output, /GMT(?:[+-]\d{1,2}(?::\d{2})?)?/u);
+});
+
+test("formatting is display only and roles do not invent identity or authority", () => {
+  const original = Object.freeze({ date: "2026-11-05", stamp: timestamp });
+  formatDate(original.date);
+  formatTimestamp(original.stamp);
+  assert.deepEqual(original, { date: "2026-11-05", stamp: timestamp });
+  assert.equal(staffRoleLabel("admin"), "Quản trị viên");
+  assert.equal(staffRoleLabel("recruiter"), "Nhân viên tuyển dụng");
+  assert.equal(staffRoleLabel("unrecognized"), "Vai trò chưa xác định");
+});
+
+test("privacy owner roles use their own labels without granting staff authority", () => {
+  assert.equal(
+    policyOwnerRoleLabel("workspace-admin"),
+    "Quản trị viên không gian làm việc",
+  );
+  assert.equal(
+    policyOwnerRoleLabel("agency-admin"),
+    "Quản trị viên đơn vị tuyển dụng",
+  );
+  for (const role of ["workspace-admin", "agency-admin"])
+    assert.equal(staffRoleLabel(role), "Vai trò chưa xác định");
+  for (const role of ["admin", "recruiter", "server-operator", "", "__proto__"])
+    assert.equal(
+      policyOwnerRoleLabel(role),
+      "Vai trò chính sách chưa xác định",
+    );
+});
+
+test("only the exact server-generated creation reason receives a display label", () => {
+  const event = Object.freeze({ action: "create", reason: "staff_entry" });
+  assert.equal(
+    candidateHistoryReason(event.action, event.reason),
+    "Nhân viên tạo hồ sơ.",
+  );
+  assert.deepEqual(event, { action: "create", reason: "staff_entry" });
+});
+
+test("human correction and lifecycle reasons retain every character, including code-like text", () => {
+  for (const action of [
+    "edit",
+    "archive",
+    "restore",
+    "withdraw",
+    "future_action",
+  ])
+    for (const reason of [
+      "staff_entry",
+      "  Hiệu chỉnh nguồn theo xác nhận của ứng viên.\nGiữ nguyên lý do.  ",
+      "Ứng viên yêu cầu cập nhật staff_entry trong ghi chú.",
+      "Liên hệ được ghi nhận lại",
+    ])
+      assert.equal(candidateHistoryReason(action, reason), reason);
+});
+
+test("other creation reasons remain verbatim rather than being guessed or normalized", () => {
+  for (const reason of [
+    "staff_entry ",
+    " staff_entry",
+    "STAFF_ENTRY",
+    "candidate_provided",
+    "referral",
+    "Lý do tạo hồ sơ do nhân viên ghi rõ.",
+  ])
+    assert.equal(candidateHistoryReason("create", reason), reason);
+});

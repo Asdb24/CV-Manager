@@ -1,0 +1,292 @@
+"""Position commands share the existing authenticated whole-transaction owner."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any, Literal, cast, get_args
+from uuid import UUID
+
+from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
+from cv_foundation.position_contracts import (
+    JDCreate,
+    JDPage,
+    JDPageQuery,
+    JDRecord,
+    PositionConstraints,
+    PositionCreate,
+    PositionEdit,
+    PositionErrorRecord,
+    PositionField,
+    PositionFieldError,
+    PositionGuard,
+    PositionPage,
+    PositionQuery,
+    PositionRecord,
+    PositionRestoreResult,
+    PositionResult,
+)
+from cv_foundation.settings import Resources
+from psycopg.types.json import Jsonb
+
+from cv_api.authentication import Authentication
+
+ACTIVE_PAGE_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
+ WHERE p.tenant_id=%s AND p.company_id=%s AND p.removed_at IS NULL
+ AND (%s::uuid IS NULL OR p.id>%s::uuid) ORDER BY p.id LIMIT %s"""
+ACTIVE_SEARCH_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
+ WHERE p.tenant_id=%s AND p.company_id=%s AND p.removed_at IS NULL
+ AND (%s::uuid IS NULL OR p.id>%s::uuid) AND p.title_comparison LIKE %s
+ ORDER BY p.id LIMIT %s"""
+ALL_PAGE_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
+ WHERE p.tenant_id=%s AND p.company_id=%s
+ AND (%s::uuid IS NULL OR p.id>%s::uuid) ORDER BY p.id LIMIT %s"""
+ALL_SEARCH_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
+ WHERE p.tenant_id=%s AND p.company_id=%s
+ AND (%s::uuid IS NULL OR p.id>%s::uuid) AND p.title_comparison LIKE %s
+ ORDER BY p.id LIMIT %s"""
+JD_PAGE_SQL = """SELECT cv.jd_record_json(j) FROM cv.jd_version j
+ WHERE j.tenant_id=%s AND j.position_id=%s
+ AND (%s::integer IS NULL OR j.version>%s::integer) ORDER BY j.version LIMIT %s"""
+
+
+class PositionError(RuntimeError):
+    def __init__(self, code: str, status: int, message: str, field: str | None = None) -> None:
+        super().__init__(code)
+        self.status = status
+        safe_field = cast(PositionField, field) if field in get_args(PositionField) else None
+        errors = (
+            [PositionFieldError(field=safe_field, code="VALUE_INVALID", message=message)]
+            if status == 422 and safe_field is not None
+            else []
+        )
+        self.record = PositionErrorRecord(
+            code=code, message=message, field=safe_field, errors=errors
+        )
+
+
+def persistence_error(error: PersistenceError) -> PositionError:
+    code = str(error)
+    if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
+        return PositionError(code, 409, "Thao tác cũ cần được đối soát trước khi gửi lại.")
+    if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED"}:
+        return PositionError("POSITION_ACCESS_DENIED", 403, "Quyền truy cập không còn hợp lệ.")
+    if code in {"POSITION_NOT_FOUND", "POSITION_PARENT_NOT_FOUND"}:
+        return PositionError(code, 404, "Không tìm thấy bản ghi trong phạm vi được phép.")
+    if code in {"POSITION_IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_CONFLICT"}:
+        return PositionError(
+            "IDEMPOTENCY_CONFLICT", 409, "Khóa thao tác đã dùng cho nội dung khác."
+        )
+    if code in {"POSITION_REVISION_CONFLICT", "JD_LINEAGE_CONFLICT"}:
+        return PositionError(code, 409, "Bản ghi đã thay đổi. Đọc lại phiên bản hiện tại.")
+    if code in {"POSITION_ARCHIVED", "POSITION_PARENT_ARCHIVED"}:
+        return PositionError(
+            code, 409, "Vị trí hoặc công ty đã được lưu trữ; không thể tạo việc mới."
+        )
+    if code in {"POSITION_INPUT_INVALID", "REFERENCE_INVALID", "CONSTRAINT_REJECTED"}:
+        return PositionError("POSITION_INPUT_INVALID", 422, "Kiểm tra nội dung vị trí và JD.")
+    if code == "APPLICATION_LIFECYCLE_CONFLICT":
+        return PositionError(
+            "POSITION_NOT_ARCHIVED", 409, "Chỉ có thể khôi phục vị trí đã lưu trữ."
+        )
+    return PositionError(
+        code, 503, "Chưa hoàn tất. Kiểm tra kết nối rồi thử lại cùng khóa thao tác."
+    )
+
+
+class Positions:
+    def __init__(self, authentication: Authentication, resources: Resources) -> None:
+        self.authentication = authentication
+        self.resources = resources
+
+    @contextmanager
+    def transaction(self, proof: str) -> Iterator[tuple[Transaction, UUID]]:
+        try:
+            with self.authentication.staff(proof) as tx:
+                if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
+                    raise PositionError(
+                        "DATABASE_MIGRATIONS_REQUIRED", 503, "Cần hoàn tất migration."
+                    )
+                row = tx.execute("SELECT cv.staff_require_v2(%s)", ("position.read",)).fetchone()
+                if row is None:
+                    raise PositionError(
+                        "POSITION_ACCESS_DENIED", 403, "Quyền truy cập không hợp lệ."
+                    )
+                yield tx, UUID(row[0]["tenant_id"])
+        except PersistenceError as error:
+            raise persistence_error(error) from None
+
+    @staticmethod
+    def parent(tx: Transaction, tenant: UUID, company: UUID) -> None:
+        if (
+            tx.execute(
+                "SELECT id FROM cv.company WHERE (tenant_id,id)=(%s,%s)", (tenant, company)
+            ).fetchone()
+            is None
+        ):
+            raise PositionError(
+                "POSITION_PARENT_NOT_FOUND", 404, "Không tìm thấy công ty trong phạm vi được phép."
+            )
+
+    @staticmethod
+    def record(tx: Transaction, tenant: UUID, company: UUID, position: UUID) -> PositionRecord:
+        row = tx.execute(
+            "SELECT cv.position_record_json(p) FROM cv.position p "
+            "WHERE (tenant_id,company_id,id)=(%s,%s,%s)",
+            (tenant, company, position),
+        ).fetchone()
+        if row is None:
+            raise PositionError(
+                "POSITION_NOT_FOUND", 404, "Không tìm thấy vị trí trong phạm vi được phép."
+            )
+        return PositionRecord.model_validate(row[0])
+
+    def get(self, proof: str, company: UUID, position: UUID) -> PositionRecord:
+        with self.transaction(proof) as (tx, tenant):
+            self.parent(tx, tenant, company)
+            result = self.record(tx, tenant, company, position)
+        return result
+
+    def restore(
+        self, proof: str, key: UUID, company: UUID, position: UUID, body: PositionGuard
+    ) -> PositionRestoreResult:
+        with self.transaction(proof) as (tx, _):
+            row = tx.execute(
+                "SELECT cv.position_restore_v1(%s,%s,%s,%s,%s)",
+                (company, position, body.expected_revision, key, self.resources.position_page_size),
+            ).fetchone()
+            if row is None:
+                raise PositionError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được khôi phục.")
+            return PositionRestoreResult.model_validate(row[0])
+
+    def limit(self, requested: int | None) -> int:
+        limit = requested if requested is not None else self.resources.position_page_size
+        if limit > self.resources.position_max_page_size:
+            raise PositionError(
+                "POSITION_INPUT_INVALID", 422, "Giới hạn trang vượt cấu hình.", "limit"
+            )
+        return limit
+
+    def query(self, proof: str, company: UUID, query: PositionQuery) -> PositionPage:
+        limit = self.limit(query.limit)
+        if query.q is not None and len(query.q) > self.resources.position_search_characters:
+            raise PositionError(
+                "POSITION_INPUT_INVALID", 422, "Từ khóa vượt giới hạn cấu hình.", "q"
+            )
+        with self.transaction(proof) as (tx, tenant):
+            self.parent(tx, tenant, company)
+            parameters: list[Any] = [tenant, company, query.after, query.after]
+            search = query.q is not None and query.q != ""
+            if search:
+                normalized = tx.execute(
+                    "SELECT cv.company_comparison_v1(%s)", (query.q,)
+                ).fetchone()
+                if normalized is None:
+                    raise PositionError("POSITION_INPUT_INVALID", 422, "Từ khóa không hợp lệ.", "q")
+                literal = (
+                    str(normalized[0]).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                )
+                parameters.append("%" + literal + "%")
+            parameters.append(limit + 1)
+            statement = (
+                (ALL_SEARCH_SQL if query.include_archived else ACTIVE_SEARCH_SQL)
+                if search
+                else (ALL_PAGE_SQL if query.include_archived else ACTIVE_PAGE_SQL)
+            )
+            rows = [
+                PositionRecord.model_validate(row[0])
+                for row in tx.execute(statement, parameters).fetchall()
+            ]
+            items = rows[:limit]
+            r = self.resources
+            result = PositionPage(
+                items=items,
+                next_after=items[-1].id if len(rows) > limit else None,
+                limit=limit,
+                constraints=PositionConstraints(
+                    version=r.policy_version,
+                    title_characters=r.position_title_characters,
+                    jd_content_characters=r.jd_content_characters,
+                    jd_source_characters=r.jd_source_characters,
+                    page_size=r.position_page_size,
+                    max_page_size=r.position_max_page_size,
+                    search_characters=r.position_search_characters,
+                ),
+            )
+        return result
+
+    def jds(self, proof: str, company: UUID, position: UUID, query: JDPageQuery) -> JDPage:
+        limit = self.limit(query.limit)
+        with self.transaction(proof) as (tx, tenant):
+            self.record(tx, tenant, company, position)
+            rows = [
+                JDRecord.model_validate(row[0])
+                for row in tx.execute(
+                    JD_PAGE_SQL,
+                    (tenant, position, query.after_version, query.after_version, limit + 1),
+                ).fetchall()
+            ]
+            items = rows[:limit]
+            result = JDPage(
+                items=items,
+                next_after_version=items[-1].version if len(rows) > limit else None,
+                limit=limit,
+            )
+        return result
+
+    def jd(self, proof: str, company: UUID, position: UUID, jd: UUID) -> JDRecord:
+        with self.transaction(proof) as (tx, tenant):
+            self.record(tx, tenant, company, position)
+            row = tx.execute(
+                "SELECT cv.jd_record_json(j) FROM cv.jd_version j "
+                "WHERE (tenant_id,position_id,id)=(%s,%s,%s)",
+                (tenant, position, jd),
+            ).fetchone()
+            if row is None:
+                raise PositionError(
+                    "JD_NOT_FOUND", 404, "Không tìm thấy JD trong phạm vi được phép."
+                )
+            result = JDRecord.model_validate(row[0])
+        return result
+
+    def command(
+        self,
+        op: Literal["create", "edit", "archive", "jd"],
+        proof: str,
+        key: UUID,
+        company: UUID,
+        body: PositionCreate | PositionEdit | PositionGuard | JDCreate,
+        position: UUID | None = None,
+    ) -> PositionResult:
+        for field, bound in (
+            ("title", self.resources.position_title_characters),
+            ("content", self.resources.jd_content_characters),
+            ("source", self.resources.jd_source_characters),
+        ):
+            value = getattr(body, field, None)
+            if value is not None and (not value.strip() or len(value) > bound):
+                raise PositionError(
+                    "POSITION_INPUT_INVALID", 422, "Kiểm tra nội dung và giới hạn trường.", field
+                )
+        payload = body.model_dump(mode="json", exclude={"expected_revision"})
+        expected = getattr(body, "expected_revision", None)
+        bounds = self.resources.model_dump(
+            include={"position_title_characters", "jd_content_characters", "jd_source_characters"}
+        )
+        with self.transaction(proof) as (tx, _):
+            row = tx.execute(
+                "SELECT cv.position_write_v2(%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    op,
+                    company,
+                    position,
+                    expected,
+                    key,
+                    Jsonb(payload),
+                    Jsonb(bounds),
+                ),
+            ).fetchone()
+            if row is None:
+                raise PositionError("DATABASE_UNAVAILABLE", 503, "Chưa hoàn tất thao tác vị trí.")
+            result = PositionResult.model_validate(row[0])
+        return result

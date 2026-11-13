@@ -1,0 +1,222 @@
+{
+  "schema": "cv-acceptance/v1",
+  "commands": [
+    {
+      "id": "format",
+      "kind": "check",
+      "cwd": ".",
+      "argv": ["node", "scripts/tasks.mjs", "format:check"]
+    },
+    {
+      "id": "desktop-assets",
+      "kind": "check",
+      "cwd": "apps/desktop",
+      "argv": ["node", "../../node_modules/vite/bin/vite.js", "build"]
+    },
+    {
+      "id": "lint",
+      "kind": "check",
+      "cwd": ".",
+      "argv": ["node", "scripts/tasks.mjs", "lint"]
+    },
+    {
+      "id": "types",
+      "kind": "check",
+      "cwd": ".",
+      "argv": ["node", "scripts/tasks.mjs", "typecheck"]
+    },
+    {
+      "id": "foundation-runtime-client",
+      "kind": "test",
+      "framework": "pytest",
+      "raw_report": "raw/pytest.json",
+      "cwd": ".",
+      "argv": ["node", "scripts/tasks.mjs", "test"],
+      "required_artifacts": [
+        "runtime-contract-check.json",
+        "client-check-results.json"
+      ]
+    },
+    {
+      "id": "evidence-unit-and-process",
+      "kind": "test",
+      "framework": "pytest",
+      "raw_report": "raw/pytest.json",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-m",
+        "pytest",
+        "tests/verification",
+        "-p",
+        "scripts.evidence_pytest",
+        "-q",
+        "--tb=short"
+      ],
+      "required_test_ids": [
+        "tests/verification/test_execution.py::test_real_successful_run_uses_fresh_readonly_verifier",
+        "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[report]",
+        "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[inventory]",
+        "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[outcome]",
+        "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[seal]",
+        "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[profile]",
+        "tests/verification/test_execution.py::test_separate_verifier_rejects_disposable_sealed_corruption[missing-receipt]",
+        "tests/verification/test_execution.py::test_verifier_reads_actual_read_only_output_without_repairing_it",
+        "tests/verification/test_execution.py::test_fake_zero_without_required_machine_report_fails",
+        "tests/verification/test_execution.py::test_removed_mandatory_test_id_cannot_be_hidden_by_a_passing_report",
+        "tests/verification/test_execution.py::test_new_successful_run_does_not_modify_the_preceding_completed_run",
+        "tests/verification/test_execution.py::test_nonzero_command_keeps_actual_logs_and_no_pass_seal",
+        "tests/verification/test_execution.py::test_bounded_interruption_keeps_output_and_redacts_synthetic_sentinel",
+        "tests/verification/test_execution.py::test_sensitive_argv_is_rejected_before_any_command_receipt",
+        "tests/verification/test_execution.py::test_exited_parent_cannot_leave_an_unregistered_descendant_writer[0.4-5-completed]",
+        "tests/verification/test_execution.py::test_exited_parent_cannot_leave_an_unregistered_descendant_writer[20-2-timeout]",
+        "tests/verification/test_execution.py::test_scratch_export_rejects_links_created_after_allocation[file-reparse-attribute]",
+        "tests/verification/test_execution.py::test_scratch_export_rejects_links_created_after_allocation[directory-junction]",
+        "tests/verification/test_execution.py::test_source_mutation_during_command_is_detected",
+        "tests/verification/test_execution.py::test_another_process_cannot_close_the_creator_coordinator",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[from pathlib import Path\\nPath('docs/phases/evidence-08/x').write_text('bad')\\n]",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[from pathlib import Path\\nbase=Path('docs')/'phases'; target=base/'evidence-07'/'x'\\ntarget.write_bytes(b'bad')\\n]",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[import shutil\\nshutil.copyfile('new','docs/phases/evidence-04/x')\\n]",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[import os\\nos.rename('new','docs/phases/evidence-08/x')\\n]",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[open('docs/phases/evidence-03/x','a').write('bad')\\n]",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[import subprocess\\nsubprocess.run('echo bad > docs/phases/evidence-08/x',shell=True)\\n]",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[target='docs/phases/evidence-08/x';mode='w';open(target,mode).close()\\n]",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[from pathlib import Path\\ntarget=Path('docs/phases/evidence-08/x');mode='w';target.open(mode).close()\\n]",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[import os\\ntarget='docs/phases/evidence-08/x';flags=os.O_WRONLY|os.O_TRUNC;os.open(target,flags)\\n]",
+        "tests/verification/test_guard.py::test_python_direct_bypass_refused[from os import open as fd\\ntarget='docs/phases/evidence-08/x';flags=1;fd(target,flags)\\n]",
+        "tests/verification/test_guard.py::test_node_alias_constructed_path_and_shell_bypass_refused[import {writeFileSync as put} from 'node:fs';put('docs/phases/evidence-08/x','bad');]",
+        "tests/verification/test_guard.py::test_node_alias_constructed_path_and_shell_bypass_refused[import fs from 'node:fs';const target=['docs','phases','evidence-07','x'].join('/');fs.appendFileSync(target,'bad');]",
+        "tests/verification/test_guard.py::test_node_alias_constructed_path_and_shell_bypass_refused[import fs from 'node:fs';fs['truncateSync']('docs/phases/evidence-08/x',0);]",
+        "tests/verification/test_guard.py::test_node_alias_constructed_path_and_shell_bypass_refused[import {spawnSync} from 'node:child_process';spawnSync('echo bad > docs/phases/evidence-08/x',{shell:true});]",
+        "tests/verification/test_guard.py::test_framework_report_path_bypassing_adapter_is_rejected",
+        "tests/verification/test_guard.py::test_reviewed_call_is_invalidated_when_its_constructed_destination_changes",
+        "tests/verification/test_guard.py::test_workflow_redirection_and_cmdlet_writes_are_syntax_inspected[echo bad > docs/phases/evidence-08/x]",
+        "tests/verification/test_guard.py::test_workflow_redirection_and_cmdlet_writes_are_syntax_inspected[Set-Content -LiteralPath docs/phases/evidence-08/x -Value bad]",
+        "tests/verification/test_policy_and_lifetime.py::test_closed_history_cannot_be_a_low_level_publication_root",
+        "tests/verification/test_policy_and_lifetime.py::test_private_runtime_output_cannot_alias_published_evidence",
+        "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[0]",
+        "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[-1]",
+        "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[True]",
+        "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[1000]",
+        "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[inf]",
+        "tests/verification/test_policy_and_lifetime.py::test_invalid_integrity_policy_is_rejected[1.5]",
+        "tests/verification/test_policy_and_lifetime.py::test_missing_integrity_policy_member_is_rejected",
+        "tests/verification/test_policy_and_lifetime.py::test_two_valid_log_limits_change_real_command_outcome",
+        "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[0]",
+        "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[-1]",
+        "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[True]",
+        "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[10]",
+        "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[inf]",
+        "tests/verification/test_policy_and_lifetime.py::test_command_timeout_cannot_escape_the_central_process_bound[601]",
+        "tests/verification/test_policy_and_lifetime.py::test_registered_child_still_alive_prevents_closure",
+        "tests/verification/test_results.py::test_every_status_is_counted_separately_and_reruns_are_not_new_tests",
+        "tests/verification/test_results.py::test_retry_flakiness_is_visible",
+        "tests/verification/test_results.py::test_skipped_lifecycle_cannot_be_normalized_as_passed[False-setup]",
+        "tests/verification/test_results.py::test_skipped_lifecycle_cannot_be_normalized_as_passed[False-teardown]",
+        "tests/verification/test_results.py::test_skipped_lifecycle_cannot_be_normalized_as_passed[True-setup]",
+        "tests/verification/test_results.py::test_skipped_lifecycle_cannot_be_normalized_as_passed[True-teardown]",
+        "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[missing-id]",
+        "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[duplicate-collection]",
+        "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[unknown-status]",
+        "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[incomplete-lifecycle]",
+        "tests/verification/test_results.py::test_incomplete_or_forged_raw_reports_are_refused[wrong-collection-digest]",
+        "tests/verification/test_storage.py::test_duplicate_snapshot_identifier_refused_without_new_baseline",
+        "tests/verification/test_storage.py::test_actual_windows_unwritable_baseline_is_refused",
+        "tests/verification/test_storage.py::test_concurrent_coordinator_processes_cannot_reopen_one_run",
+        "tests/verification/test_storage.py::test_unsafe_child_paths_refused[../escape]",
+        "tests/verification/test_storage.py::test_unsafe_child_paths_refused[/absolute]",
+        "tests/verification/test_storage.py::test_unsafe_child_paths_refused[C:/absolute]",
+        "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a/../../b]",
+        "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a\\\\b]",
+        "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a/./b]",
+        "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a//b]",
+        "tests/verification/test_storage.py::test_unsafe_child_paths_refused[a:]",
+        "tests/verification/test_storage.py::test_unsafe_child_paths_refused[trailing. ]",
+        "tests/verification/test_storage.py::test_publication_never_replaces_and_identical_is_read_only",
+        "tests/verification/test_storage.py::test_low_level_nested_root_cannot_bypass_a_parent_run_seal",
+        "tests/verification/test_storage.py::test_occupied_corrupt_artifact_remains_unchanged",
+        "tests/verification/test_storage.py::test_interrupted_publication_retains_partial_and_prior",
+        "tests/verification/test_storage.py::test_concurrent_processes_have_one_winner",
+        "tests/verification/test_storage.py::test_missing_child_context_fails_before_writing",
+        "tests/verification/test_storage.py::test_missing_or_invalid_owner_refused[]",
+        "tests/verification/test_storage.py::test_missing_or_invalid_owner_refused[../phase-07]",
+        "tests/verification/test_storage.py::test_missing_or_invalid_owner_refused[Phase08]",
+        "tests/verification/test_storage.py::test_missing_or_invalid_owner_refused[/absolute]",
+        "tests/verification/test_storage.py::test_legacy_output_root_refused",
+        "tests/verification/test_storage.py::test_duplicate_coordinator_run_id_refused",
+        "tests/verification/test_storage.py::test_child_cannot_finalize_or_escape_namespace",
+        "tests/verification/test_storage.py::test_external_baseline_corruption_is_not_refreshed",
+        "tests/verification/test_storage.py::test_baseline_cannot_be_inside_worktree_or_reuse_settings",
+        "tests/verification/test_storage.py::test_external_baseline_requires_explicit_setting",
+        "tests/verification/test_storage.py::test_windows_junction_rejected_for_child_and_external_root"
+      ]
+    },
+    {
+      "id": "bypass-guard",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.guard",
+        "--root",
+        ".",
+        "--exceptions",
+        "infra/verification/write-exceptions.json"
+      ]
+    },
+    {
+      "id": "historical-preservation",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "{python}",
+        "-B",
+        "-m",
+        "scripts.verification.cli",
+        "baseline-check",
+        "--root",
+        ".",
+        "--settings",
+        ".local/verification/baseline-settings.json"
+      ]
+    },
+    {
+      "id": "workflow-contract",
+      "kind": "check",
+      "cwd": ".",
+      "argv": [
+        "node",
+        "scripts/quality-ci.mjs",
+        "validate",
+        "--manifest",
+        "contracts/quality-ci.json"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "FIX-LOCKED-QUALITY",
+      "commands": [
+        "format",
+        "desktop-assets",
+        "lint",
+        "types",
+        "foundation-runtime-client"
+      ]
+    },
+    {
+      "id": "FIX-IMMUTABLE-EVIDENCE",
+      "commands": [
+        "evidence-unit-and-process",
+        "bypass-guard",
+        "historical-preservation"
+      ]
+    },
+    {
+      "id": "FIX-CI-WIRING",
+      "commands": ["workflow-contract"]
+    }
+  ]
+}
