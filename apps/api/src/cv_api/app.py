@@ -34,6 +34,7 @@ from cv_api.candidates import CandidateError, Candidates
 from cv_api.companies import Companies, CompanyError
 from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
+from cv_api.documents import configured_documents
 from cv_api.position_routes import router as position_router
 from cv_api.position_validation import project_validation
 from cv_api.positions import PositionError, Positions
@@ -55,6 +56,7 @@ def create_app(settings: Settings) -> FastAPI:
         yield
 
     app = FastAPI(title="Agency CV API", version="0.1.0", lifespan=lifespan)
+    app.state.documents = configured_documents(authentication, settings)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.network.cors_origins,
