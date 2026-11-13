@@ -12,6 +12,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pytest
 import uvicorn
@@ -21,7 +22,8 @@ from cv_foundation.database import SCHEMA_REVISION
 from cv_foundation.settings import Settings
 from test_companies import create, role_authority, set_staff_active
 
-from scripts.verification.core import private_path
+from scripts.verification.completion import atomic_new
+from scripts.verification.core import encoded, private_path
 from scripts.verification.storage import Child
 
 
@@ -153,101 +155,110 @@ def main() -> None:
                 ),
                 encoding="utf-8",
             )
-            handled = ""
+            handled: set[Path] = set()
             try:
                 while True:
-                    command_path = directory / "command.json"
-                    if command_path.exists():
-                        command = json.loads(command_path.read_text(encoding="utf-8-sig"))
-                        if command["id"] != handled:
-                            handled = command["id"]
-                            action = command["action"]
-                            result: dict[str, Any] = {"id": handled, "action": action}
-                            if action == "stop":
-                                break
-                            if action == "api-stop":
-                                stop()
-                            elif action == "api-start":
-                                start()
-                            elif action == "edit-contact":
-                                company_id = command["company_id"]
-                                current = workspace.client.get(
-                                    "/staff/v1/companies/" + company_id,
-                                    headers=a.headers(),
-                                ).json()
-                                response = workspace.client.post(
-                                    "/staff/v1/companies/" + company_id,
-                                    headers=a.headers(),
-                                    json={
-                                        **{
-                                            key: current[key]
-                                            for key in [
-                                                "name",
-                                                "office_location",
-                                                "contact_phone",
-                                                "recruiter_owner_id",
-                                            ]
-                                        },
-                                        "expected_revision": current["revision"],
-                                        "contact_email": command["email"],
-                                    },
-                                )
-                                result.update(status=response.status_code, body=response.json())
-                            elif action == "position-lock":
-                                response = workspace.client.post(
-                                    "/staff/v1/companies/" + command["company_id"] + "/positions",
-                                    headers=a.headers(),
-                                    json={"title": "SYNTHETIC archive guard"},
-                                )
-                                assert response.status_code == 201
-                                result.update(status=response.status_code, body=response.json())
-                            elif action in {"account-disable", "account-enable"}:
-                                set_staff_active(
-                                    workspace,
-                                    a,
-                                    command.get("user_id", recruiter),
-                                    action == "account-enable",
-                                )
-                            elif action == "expire":
-                                with workspace.connect() as connection:
-                                    connection.execute(
-                                        "UPDATE cv.staff_session SET expires_at=clock_timestamp() "
-                                        "WHERE tenant_id=%s AND user_id=%s",
-                                        (a.tenant, command.get("user_id", recruiter)),
-                                    )
-                            elif action == "close-recruiter-sessions":
-                                with workspace.connect() as connection:
-                                    connection.execute(
-                                        "UPDATE cv.staff_session SET revoked_at=clock_timestamp() "
-                                        "WHERE tenant_id=%s AND user_id=%s AND revoked_at IS NULL",
-                                        (a.tenant, recruiter),
-                                    )
-                            elif action == "read-back":
-                                response = workspace.client.get(
-                                    "/staff/v1/companies/" + command["company_id"],
-                                    headers=a.headers(),
-                                )
-                                result.update(status=response.status_code, body=response.json())
-                            elif action == "audit-count":
-                                with workspace.connect() as connection:
-                                    row = connection.execute(
-                                        "SELECT count(*) FROM cv.company_change "
-                                        "WHERE tenant_id=%s AND company_id=%s",
-                                        (a.tenant, command["company_id"]),
-                                    ).fetchone()
-                                result["count"] = row[0] if row else None
-                            else:
-                                raise ValueError("UNKNOWN_ACCEPTANCE_OPERATION")
-                            events.append({**result, "at": datetime.now(UTC).isoformat()})
-                            (directory / "result.json").write_text(
-                                json.dumps(result), encoding="utf-8"
+                    command_path = next(
+                        (
+                            path
+                            for path in sorted(directory.glob("*.company-command.json"))
+                            if path not in handled
+                        ),
+                        None,
+                    )
+                    if command_path is None:
+                        time.sleep(0.05)
+                        continue
+                    command = json.loads(command_path.read_text(encoding="utf-8"))
+                    identity = str(UUID(command["id"]))
+                    if command_path.name != f"{identity}.company-command.json":
+                        raise ValueError("COMPANY_OPERATOR_ID_MISMATCH")
+                    handled.add(command_path)
+                    action = command["action"]
+                    result: dict[str, Any] = {"id": identity, "action": action}
+                    if action == "stop":
+                        break
+                    if action == "api-stop":
+                        stop()
+                    elif action == "api-start":
+                        start()
+                    elif action == "edit-contact":
+                        company_id = command["company_id"]
+                        current = workspace.client.get(
+                            "/staff/v1/companies/" + company_id,
+                            headers=a.headers(),
+                        ).json()
+                        response = workspace.client.post(
+                            "/staff/v1/companies/" + company_id,
+                            headers=a.headers(),
+                            json={
+                                **{
+                                    key: current[key]
+                                    for key in [
+                                        "name",
+                                        "office_location",
+                                        "contact_phone",
+                                        "recruiter_owner_id",
+                                    ]
+                                },
+                                "expected_revision": current["revision"],
+                                "contact_email": command["email"],
+                            },
+                        )
+                        result.update(status=response.status_code, body=response.json())
+                    elif action == "position-lock":
+                        response = workspace.client.post(
+                            "/staff/v1/companies/" + command["company_id"] + "/positions",
+                            headers=a.headers(),
+                            json={"title": "SYNTHETIC archive guard"},
+                        )
+                        assert response.status_code == 201
+                        result.update(status=response.status_code, body=response.json())
+                    elif action in {"account-disable", "account-enable"}:
+                        set_staff_active(
+                            workspace,
+                            a,
+                            command.get("user_id", recruiter),
+                            action == "account-enable",
+                        )
+                    elif action == "expire":
+                        with workspace.connect() as connection:
+                            connection.execute(
+                                "UPDATE cv.staff_session SET expires_at=clock_timestamp() "
+                                "WHERE tenant_id=%s AND user_id=%s",
+                                (a.tenant, command.get("user_id", recruiter)),
                             )
-                            (directory / "events.json").write_text(
-                                json.dumps(events, indent=2), encoding="utf-8"
+                    elif action == "close-recruiter-sessions":
+                        with workspace.connect() as connection:
+                            connection.execute(
+                                "UPDATE cv.staff_session SET revoked_at=clock_timestamp() "
+                                "WHERE tenant_id=%s AND user_id=%s AND revoked_at IS NULL",
+                                (a.tenant, recruiter),
                             )
-                    time.sleep(0.05)
+                    elif action == "read-back":
+                        response = workspace.client.get(
+                            "/staff/v1/companies/" + command["company_id"],
+                            headers=a.headers(),
+                        )
+                        result.update(status=response.status_code, body=response.json())
+                    elif action == "audit-count":
+                        with workspace.connect() as connection:
+                            row = connection.execute(
+                                "SELECT count(*) FROM cv.company_change "
+                                "WHERE tenant_id=%s AND company_id=%s",
+                                (a.tenant, command["company_id"]),
+                            ).fetchone()
+                        result["count"] = row[0] if row else None
+                    else:
+                        raise ValueError("UNKNOWN_ACCEPTANCE_OPERATION")
+                    events.append({**result, "at": datetime.now(UTC).isoformat()})
+                    atomic_new(directory / f"{identity}.company-result.json", encoded(result))
             finally:
-                stop()
+                try:
+                    stop()
+                finally:
+                    if events:
+                        atomic_new(directory / "events.json", encoded(events))
     print("OWNED_UI_DATABASE_REMOVED", flush=True)
 
 

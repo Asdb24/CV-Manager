@@ -1,0 +1,102 @@
+{
+  "records": [
+    {
+      "name": "native-login",
+      "actualApi": 200,
+      "noExistingApplications": true
+    },
+    {
+      "name": "native-create-two",
+      "scoreNull": true,
+      "distinct": true
+    },
+    {
+      "name": "native-stage-readback",
+      "updated": "evaluating",
+      "other": "received"
+    },
+    {
+      "name": "action-column-expanded",
+      "alignment": "center",
+      "center": 852.66796875,
+      "buttons": [
+        {
+          "center": 852.66796875,
+          "width": 112.6640625,
+          "height": 46,
+          "text": "Đang xem"
+        },
+        {
+          "center": 852.66796875,
+          "width": 112.6640625,
+          "height": 46,
+          "text": "Xem chi tiết"
+        }
+      ]
+    },
+    {
+      "name": "candidate-expanded-after",
+      "width": 1000,
+      "height": 760,
+      "scale": 2,
+      "scrollWidth": 985,
+      "mainWidth": 985,
+      "mainScrollWidth": 985,
+      "wide": [],
+      "focus": "H3"
+    },
+    {
+      "name": "action-column-minimum",
+      "alignment": "center",
+      "center": 508.66796875,
+      "buttons": [
+        {
+          "center": 508.66796875,
+          "width": 112.6640625,
+          "height": 46,
+          "text": "Đang xem"
+        },
+        {
+          "center": 508.66796875,
+          "width": 112.6640625,
+          "height": 46,
+          "text": "Xem chi tiết"
+        }
+      ]
+    },
+    {
+      "name": "candidate-minimum-after",
+      "width": 640,
+      "height": 480,
+      "scale": 2,
+      "scrollWidth": 625,
+      "mainWidth": 625,
+      "mainScrollWidth": 625,
+      "wide": [],
+      "focus": "H3"
+    },
+    {
+      "name": "dialog-minimum",
+      "width": 640,
+      "height": 480,
+      "scale": 2,
+      "scrollWidth": 625,
+      "mainWidth": 610,
+      "mainScrollWidth": 610,
+      "wide": [],
+      "focus": "BUTTON"
+    },
+    {
+      "name": "native-verified-interrupted",
+      "width": 640,
+      "height": 480,
+      "scale": 2,
+      "scrollWidth": 625,
+      "mainWidth": 610,
+      "mainScrollWidth": 610,
+      "wide": [],
+      "focus": "BUTTON"
+    }
+  ],
+  "pageErrors": []
+}

@@ -8,10 +8,13 @@ from pathlib import Path
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
+import cv_foundation.database as database
 import psycopg
 import pytest
 from cv_foundation.settings import DatabaseTestSettings
 from psycopg.types.json import Jsonb
+
+LEGACY_REVISION = "0017_used_definition_seals"
 
 
 def identity(name: str) -> UUID:
@@ -73,7 +76,17 @@ def connect(
 
 
 @pytest.fixture(scope="session", autouse=True)
-def seed(db_config: DatabaseTestSettings, passwords: dict[str, str]) -> None:
+def seed(db_config: DatabaseTestSettings, passwords: dict[str, str]) -> Iterator[None]:
+    with connect(db_config, passwords, "cv_cluster_admin") as c:
+        directory = c.execute("SHOW data_directory").fetchone()
+        if (
+            not directory
+            or Path(directory[0]).resolve() != Path(db_config.cluster_directory).resolve()
+        ):
+            pytest.fail("LEGACY_DATABASE_CLUSTER_MISMATCH")
+        revision = c.execute("SELECT version_num FROM public.alembic_version").fetchall()
+        if revision != [(LEGACY_REVISION,)]:
+            pytest.fail(f"LEGACY_DATABASE_REVISION_REQUIRED: {LEGACY_REVISION}")
     seed_synthetic(db_config, passwords)
     with connect(db_config, passwords, "cv_cluster_admin") as c:
         for label in ("a/person1", "a/person2", "b/person1", "b/person2"):
@@ -87,6 +100,9 @@ def seed(db_config: DatabaseTestSettings, passwords: dict[str, str]) -> None:
                 (profile, identity(label + "/profile")),
             )
             synthetic_source(c, identity(label[0]), identity(label + "/scope"), profile, label)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(database, "SCHEMA_REVISION", LEGACY_REVISION)
+        yield
 
 
 def synthetic_source(

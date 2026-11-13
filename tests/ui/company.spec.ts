@@ -3,7 +3,7 @@ import {
   evidenceScratch,
 } from "../../scripts/evidence.mjs";
 import { test, expect, type Page } from "@playwright/test";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, renameSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { Company, CompanyCommand } from "@cv/api-client/company";
@@ -43,21 +43,24 @@ test.beforeEach(async () => {
 });
 async function operator(action: string, values: Record<string, string> = {}) {
   const id = randomUUID();
+  const request = path.join(directory, `${id}.company-command.json`);
+  const pending = request + ".pending";
+  const result = path.join(directory, `${id}.company-result.json`);
   writeFileSync(
-    path.join(directory, "command.json"),
+    pending,
     JSON.stringify({ id, action, user_id: fixture.recruiter, ...values }),
+    { flag: "wx" },
   );
-  await expect
-    .poll(() => {
-      const result = path.join(directory, "result.json");
-      return existsSync(result)
-        ? (JSON.parse(readFileSync(result, "utf8")) as { id: string }).id
-        : "";
-    })
-    .toBe(id);
-  return JSON.parse(
-    readFileSync(path.join(directory, "result.json"), "utf8"),
-  ) as { status?: number; body?: Company; count?: number };
+  renameSync(pending, request);
+  await expect.poll(() => existsSync(result)).toBe(true);
+  const reply = JSON.parse(readFileSync(result, "utf8")) as {
+    id: string;
+    status?: number;
+    body?: Company;
+    count?: number;
+  };
+  expect(reply.id).toBe(id);
+  return reply;
 }
 async function login(page: Page) {
   await page.goto("/#companies");
@@ -120,13 +123,38 @@ for (const [width, height] of [
       await page
         .getByRole("button", { name: "Trang tiếp", exact: true })
         .click();
-      await page
-        .getByRole("button", { name: "Về trang đầu", exact: true })
-        .click();
-      await page
-        .getByRole("button", { name: "Thêm công ty", exact: true })
-        .focus();
-      await page.keyboard.press("Enter");
+      const add = page.getByRole("button", {
+        name: "Thêm công ty",
+        exact: true,
+      });
+      const firstPage = page.getByRole("button", {
+        name: "Về trang đầu",
+        exact: true,
+      });
+      const list = (url: URL) =>
+        url.origin === fixture.api_origin &&
+        url.pathname === "/staff/v1/companies" &&
+        !url.searchParams.has("after");
+      const release = Promise.withResolvers<undefined>();
+      const loaded = Promise.withResolvers<number>();
+      await page.route(list, async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        const response = await route.fetch();
+        loaded.resolve(response.status());
+        await release.promise;
+        await route.fulfill({ response });
+      });
+      try {
+        await firstPage.click();
+        expect(await loaded.promise).toBe(200);
+        await expect(add).toBeDisabled();
+      } finally {
+        release.resolve(undefined);
+        await page.unrouteAll({ behavior: "wait" });
+      }
+      await expect(firstPage).toBeDisabled();
+      await expect(add).toBeEnabled();
+      await add.press("Enter");
       await expect(
         page.getByLabel("Tên công ty", { exact: true }),
       ).toBeFocused();
@@ -263,13 +291,25 @@ test("real dependencies: archive guard, duplicate pending, lost committed reply 
     await page
       .getByRole("button", { name: "Lưu trữ công ty", exact: true })
       .click();
-    await page.getByRole("button", { name: "Lưu trữ", exact: true }).click();
-    await expect(page.getByRole("dialog")).toContainText("vị trí");
+    const archiveDialog = page.getByRole("dialog", {
+      name: "Lưu trữ công ty",
+      exact: true,
+    });
+    await archiveDialog
+      .getByRole("button", { name: "Lưu trữ", exact: true })
+      .click();
+    await expect(archiveDialog.getByRole("alert")).toContainText(
+      "Công ty còn vị trí đang hoạt động",
+    );
+    await expect(
+      archiveDialog.getByRole("button", { name: "Đóng", exact: true }),
+    ).toBeEnabled();
     expect(
       (await operator("read-back", { company_id: record.id })).body
         ?.archived_at,
     ).toBeNull();
     await page.keyboard.press("Escape");
+    await expect(archiveDialog).toHaveCount(0);
     await page
       .getByRole("button", { name: "Sửa công ty", exact: true })
       .click();
@@ -318,6 +358,21 @@ test("real dependencies: archive guard, duplicate pending, lost committed reply 
     await expect(
       page.getByRole("button", { name: "Thử lại thao tác", exact: true }),
     ).toBeVisible();
+    const freshRead = await page.waitForResponse(
+      (reply) =>
+        reply.url() ===
+          `${fixture.api_origin}/staff/v1/companies/${record.id}` &&
+        reply.request().method() === "GET" &&
+        reply.status() === 200,
+    );
+    const updated = (await freshRead.json()) as Company;
+    expect(updated.revision).toBe(2);
+    await expect(page.locator(".company-detail")).toContainText(
+      "retry@synthetic.example.invalid",
+    );
+    await expect(
+      page.getByRole("region", { name: "So sánh thay đổi", exact: true }),
+    ).toHaveCount(0);
     await expect(
       page.getByText("Đã cập nhật công ty.", { exact: true }),
     ).toHaveCount(0);
@@ -369,130 +424,193 @@ test("connection loss and actual account revocation clear protected data", async
   }
 });
 
-test("late real mutation cannot toast another company or release its pending submit", async ({
+test("an unresolved company update blocks other actions until the same command is reconciled", async ({
   page,
 }) => {
-  const first = await apiCreate(`SYNTHETIC late A ${randomUUID()}`);
-  const second = await apiCreate(`SYNTHETIC late B ${randomUUID()}`);
-  await page.addInitScript((origin) => {
-    const original = window.fetch.bind(window);
-    window.fetch = async (...args: Parameters<typeof fetch>) => {
-      const request = args[0];
-      if (
-        request instanceof Request &&
-        request.url.startsWith(`${origin}/staff/v1/companies/`) &&
-        request.method === "POST"
-      ) {
-        const response = await original(request, {
-          ...args[1],
-          signal: new AbortController().signal,
-        });
-        document.documentElement.dataset["lastCommandSettled"] = request.url;
-        return response;
-      }
-      return original(...args);
-    };
-  }, fixture.api_origin);
-  let releaseA: (() => void) | undefined;
-  let releaseB: (() => void) | undefined;
-  let startedA: (() => void) | undefined;
-  let startedB: (() => void) | undefined;
-  const heldA = new Promise<void>((resolve) => {
-    releaseA = resolve;
+  const first = await apiCreate(`SYNTHETIC pending A ${randomUUID()}`);
+  const second = await apiCreate(`SYNTHETIC pending B ${randomUUID()}`);
+  const archived = await apiCreate(
+    `SYNTHETIC pending archived ${randomUUID()}`,
+  );
+  const firstEmail = "pending-a@synthetic.example.invalid";
+  const secondEmail = "pending-b@synthetic.example.invalid";
+  const companyEndpoint = `${fixture.api_origin}/staff/v1/companies`;
+  const firstUpdate = `${companyEndpoint}/${first.id}`;
+  const secondUpdate = `${companyEndpoint}/${second.id}`;
+  const writes: string[] = [];
+  const responseHeld = Promise.withResolvers<undefined>();
+  const firstCommitted = Promise.withResolvers<number>();
+  const recoveryReadStarted = Promise.withResolvers<undefined>();
+  const releaseRecoveryRead = Promise.withResolvers<undefined>();
+  let holdRecoveryRead = false;
+  const detail = page.getByRole("article", {
+    name: "Thông tin công ty đã lưu",
   });
-  const heldB = new Promise<void>((resolve) => {
-    releaseB = resolve;
+  const edit = detail.getByRole("button", { name: "Sửa công ty", exact: true });
+  const archive = detail.getByRole("button", {
+    name: "Lưu trữ công ty",
+    exact: true,
   });
-  const committedA = new Promise<void>((resolve) => {
-    startedA = resolve;
+  const restore = detail.getByRole("button", {
+    name: "Khôi phục công ty",
+    exact: true,
   });
-  const committedB = new Promise<void>((resolve) => {
-    startedB = resolve;
+  const create = page.getByRole("button", {
+    name: "Thêm công ty",
+    exact: true,
   });
-  for (const [record, held, started] of [
-    [
-      first,
-      heldA,
-      () => {
-        startedA?.();
-      },
-    ],
-    [
-      second,
-      heldB,
-      () => {
-        startedB?.();
-      },
-    ],
-  ] as const) {
-    await page.route(
-      `${fixture.api_origin}/staff/v1/companies/${record.id}`,
-      async (route) => {
-        if (route.request().method() !== "POST") return route.continue();
-        const response = await route.fetch();
-        expect(response.status()).toBe(200);
-        started();
-        await held;
-        await route.fulfill({ response });
-      },
-    );
+  const back = page.getByRole("button", { name: "Về danh sách", exact: true });
+  const save = page.getByRole("button", { name: "Lưu công ty", exact: true });
+  const email = page.getByLabel("Email liên hệ", { exact: true });
+  const success = page.getByText("Đã cập nhật công ty.", { exact: true });
+  const recovery = page.getByRole("status").filter({
+    has: page.getByText("Chưa xác nhận kết quả lưu", { exact: true }),
+  });
+  const resume = recovery.getByRole("button", {
+    name: "Tiếp tục thao tác",
+    exact: true,
+  });
+
+  async function showCompany(company: Company) {
+    await page.evaluate((id) => {
+      location.hash = `companies/${encodeURIComponent(id)}`;
+    }, company.id);
+    await expect(
+      detail.getByRole("heading", { name: company.name, exact: true }),
+    ).toBeVisible();
   }
+
   try {
     await login(page);
-    await page.evaluate((id) => {
-      location.hash = `companies/${id}`;
-    }, first.id);
-    await expect(page.getByRole("article")).toContainText(first.name);
-    await page
-      .getByRole("button", { name: "Sửa công ty", exact: true })
-      .click();
-    await page
-      .getByLabel("Email liên hệ", { exact: true })
-      .fill("late-a@synthetic.example.invalid");
-    await page
-      .getByRole("button", { name: "Lưu công ty", exact: true })
-      .click();
-    await committedA;
-    await page.keyboard.press("Escape");
-    await page.evaluate((id) => {
-      location.hash = `companies/${id}`;
-    }, second.id);
-    await expect(page.getByRole("article")).toContainText(second.name);
-    await page
-      .getByRole("button", { name: "Sửa công ty", exact: true })
-      .click();
-    await page
-      .getByLabel("Email liên hệ", { exact: true })
-      .fill("late-b@synthetic.example.invalid");
-    await page
-      .getByRole("button", { name: "Lưu công ty", exact: true })
-      .click();
-    await committedB;
-    releaseA?.();
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-last-command-settled",
-      `${fixture.api_origin}/staff/v1/companies/${first.id}`,
+    await showCompany(archived);
+    await archive.click();
+    await page.getByRole("button", { name: "Lưu trữ", exact: true }).click();
+    await expect(restore).toBeEnabled();
+
+    page.on("request", (request) => {
+      const url = request.url();
+      if (
+        request.method() === "POST" &&
+        (url === companyEndpoint || url.startsWith(`${companyEndpoint}/`))
+      )
+        writes.push(url);
+    });
+    await page.route(firstUpdate, async (route) => {
+      if (holdRecoveryRead && route.request().method() === "GET") {
+        recoveryReadStarted.resolve(undefined);
+        await releaseRecoveryRead.promise;
+      }
+      if (route.request().method() !== "POST") return route.continue();
+      const response = await route.fetch();
+      firstCommitted.resolve(response.status());
+      await responseHeld.promise;
+      await route.fulfill({ response });
+    });
+
+    await showCompany(first);
+    await edit.click();
+    await email.fill(firstEmail);
+    await save.click();
+    expect(await firstCommitted.promise).toBe(200);
+
+    await showCompany(second);
+    await expect(edit).toBeDisabled();
+    await expect(archive).toBeDisabled();
+    await expect(recovery).toBeVisible();
+    await expect(recovery).toContainText(
+      "Xác nhận lần lưu trước để mở các thao tác còn lại.",
     );
-    await expect(
-      page.getByRole("button", { name: "Đang lưu…", exact: true }),
-    ).toBeDisabled();
-    await expect(
-      page.getByText("Đã cập nhật công ty.", { exact: true }),
-    ).toHaveCount(0);
-    releaseB?.();
-    await expect(
-      page.getByText("Đã cập nhật công ty.", { exact: true }),
-    ).toBeVisible();
-    await expect(page.getByRole("article")).toContainText(second.name);
+    await expect(edit).toHaveAccessibleDescription(
+      "Xác nhận lần lưu trước để mở các thao tác còn lại.",
+    );
+    await expect(resume).toBeEnabled();
+
+    // Deliver A's real reply while B is selected, before using either recovery action.
+    const delivered = page.waitForResponse(
+      (reply) =>
+        reply.url() === firstUpdate && reply.request().method() === "POST",
+    );
+    responseHeld.resolve(undefined);
+    const firstReply = await delivered;
+    expect(firstReply.status()).toBe(200);
+    expect(await firstReply.finished()).toBeNull();
+    await expect(success).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await back.click();
+    await expect(create).toBeDisabled();
+    await showCompany(archived);
+    await expect(restore).toBeDisabled();
+    await showCompany(second);
+    await expect(edit).toBeDisabled();
+    await expect(archive).toBeDisabled();
+    await expect(success).toHaveCount(0);
+    expect(writes).toEqual([firstUpdate]);
     expect(
       (await operator("audit-count", { company_id: first.id })).count,
     ).toBe(2);
     expect(
       (await operator("audit-count", { company_id: second.id })).count,
+    ).toBe(1);
+
+    holdRecoveryRead = true;
+    await resume.focus();
+    await page.keyboard.press("Enter");
+    await recoveryReadStarted.promise;
+    await expect(resume).toBeDisabled();
+    await expect(resume).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(writes).toEqual([firstUpdate]);
+    releaseRecoveryRead.resolve(undefined);
+    await expect(
+      detail.getByRole("heading", { name: first.name, exact: true }),
+    ).toBeVisible();
+    await expect(resume).toBeEnabled();
+    await expect(resume).toBeFocused();
+    await expect(edit).toBeEnabled();
+    await expect(archive).toBeDisabled();
+    await expect(success).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(success).toBeVisible();
+    await expect(detail).toContainText(firstEmail);
+    await expect(recovery).toHaveCount(0);
+    await expect(archive).toBeEnabled();
+    expect(writes).toEqual([firstUpdate]);
+
+    await back.click();
+    await expect(create).toBeEnabled();
+    await showCompany(archived);
+    await expect(restore).toBeEnabled();
+    await showCompany(second);
+    await expect(edit).toBeEnabled();
+    await expect(archive).toBeEnabled();
+    await expect(success).toHaveCount(0);
+    await edit.click();
+    await email.fill(secondEmail);
+    await save.click();
+    await expect(success).toBeVisible();
+    await expect(detail).toContainText(secondEmail);
+    expect(writes).toEqual([firstUpdate, secondUpdate]);
+
+    for (const [company, expectedEmail] of [
+      [first, firstEmail],
+      [second, secondEmail],
+    ] as const) {
+      const read = await operator("read-back", { company_id: company.id });
+      expect(read.status).toBe(200);
+      expect(read.body?.revision).toBe(company.revision + 1);
+      expect(read.body?.contact_email).toBe(expectedEmail);
+      expect(
+        (await operator("audit-count", { company_id: company.id })).count,
+      ).toBe(2);
+    }
+    expect(
+      (await operator("audit-count", { company_id: archived.id })).count,
     ).toBe(2);
   } finally {
-    releaseA?.();
-    releaseB?.();
+    responseHeld.resolve(undefined);
+    releaseRecoveryRead.resolve(undefined);
     await close(page);
   }
 });

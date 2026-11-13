@@ -15,6 +15,7 @@ import httpx
 from cv_foundation.settings import Settings
 
 from scripts.verification.command_process import OwnedTree
+from scripts.verification.completion import atomic_new
 from scripts.verification.core import encoded, executable, fail, policy, private_path, read_json
 from scripts.verification.storage import Child
 
@@ -165,8 +166,11 @@ def main() -> int:
             if vite is not None:
                 vite_tree.stop(vite, limits["process_grace_seconds"])
             if fixture is not None and fixture.poll() is None:
-                command = directory / "command.json"
-                command.write_bytes(encoded({"id": str(uuid4()), "action": "stop"}))
+                identity = str(uuid4())
+                atomic_new(
+                    directory / f"{identity}.company-command.json",
+                    encoded({"id": identity, "action": "stop"}),
+                )
                 try:
                     fixture.wait(timeout=limits["process_grace_seconds"])
                 except subprocess.TimeoutExpired:

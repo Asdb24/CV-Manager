@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button, Field, Input, Checkbox, StateNotice } from "@cv/ui";
 import {
   CompanyRepository,
@@ -97,6 +97,9 @@ export function CompanyWorkspace({
   const [uncertain, setUncertain] = useState(false);
   const command = useRef<Pending | null>(null);
   const remembered = companyCommands(session);
+  const unresolved = remembered.values().next().value;
+  const pendingNoticeId = useId();
+  const showPendingNotice = !editor && canWrite && unresolved !== undefined;
   const currentAuthority = useRef(authority);
   currentAuthority.current = authority;
   const currentSelected = useRef(selectedId);
@@ -283,9 +286,11 @@ export function CompanyWorkspace({
         if ("id" in value) {
           setCompany(value);
           const editing = editorRef.current;
+          // A newer revision may be our own write with an unconfirmed reply.
           if (
             editing &&
             editing.base &&
+            !command.current &&
             value.revision !== editing.base.revision
           )
             setConflict(value);
@@ -342,15 +347,36 @@ export function CompanyWorkspace({
     setConflict(null);
     header.current?.focus();
   }
+  function matchesAction(operation: Pending, kind: Editor["kind"]) {
+    return (
+      operation.kind === kind &&
+      operation.id === (kind === "create" ? null : selectedId)
+    );
+  }
+  function actionProps(kind: Editor["kind"]) {
+    const waiting =
+      unresolved !== undefined && !matchesAction(unresolved, kind);
+    return {
+      disabled:
+        !canWrite ||
+        !page ||
+        loading ||
+        waiting ||
+        (kind !== "create" && company?.id !== selectedId),
+      "aria-describedby":
+        waiting && showPendingNotice ? pendingNoticeId : undefined,
+    };
+  }
   function open(kind: Editor["kind"]) {
-    if (!canWrite) return;
-    const previous =
-      kind === "create"
-        ? [...remembered.values()].find((operation) => operation.id === null)
-        : company
-          ? remembered.get(company.id)
-          : undefined;
-    if (previous && session.isCurrent(previous.ticket)) {
+    if (
+      !canWrite ||
+      !page ||
+      loading ||
+      (kind !== "create" && company?.id !== selectedId)
+    )
+      return;
+    const previous = pendingCompanyCommand(session);
+    if (previous && matchesAction(previous, kind)) {
       command.current = previous;
       setDraft(previous.draft);
       setEditor({ kind: previous.kind, base: previous.base });
@@ -360,7 +386,7 @@ export function CompanyWorkspace({
       void submit(false, previous);
       return;
     }
-    if (remembered.size > 0) {
+    if (previous) {
       setFailure({
         code: "COMMAND_UNCONFIRMED",
         message:
@@ -617,9 +643,10 @@ export function CompanyWorkspace({
               : "Thông tin doanh nghiệp khách hàng và nhân viên phụ trách tuyển dụng."}
           </p>
         </div>
-        {page && !selectedId && canWrite && (
+        {!selectedId && canWrite && (
           <Button
             appearance="primary"
+            {...actionProps("create")}
             onClick={() => {
               open("create");
             }}
@@ -628,15 +655,24 @@ export function CompanyWorkspace({
           </Button>
         )}
       </section>
-      {!editor && canWrite && remembered.size > 0 && (
+      {showPendingNotice && (
         <StateNotice kind="info" title="Chưa xác nhận kết quả lưu">
-          Chọn “Tiếp tục thao tác” để tiếp tục lần lưu đang chờ xác nhận.
+          <p id={pendingNoticeId}>
+            Xác nhận lần lưu trước để mở các thao tác còn lại.
+          </p>
           <Button
+            disabledFocusable={
+              (unresolved.id === null || unresolved.id === selectedId) &&
+              (!page ||
+                loading ||
+                (unresolved.id !== null && company?.id !== selectedId))
+            }
             onClick={() => {
               const previous = pendingCompanyCommand(session);
-              if (previous?.id && previous.id !== selectedId)
+              if (!previous) return;
+              if (previous.id !== null && previous.id !== selectedId)
                 onSelect(previous.id);
-              else open(previous?.kind ?? "create");
+              else open(previous.kind);
             }}
           >
             Tiếp tục thao tác
@@ -748,7 +784,7 @@ export function CompanyWorkspace({
                         Bạn vẫn có thể xem chi tiết nếu có quyền. Lịch sử được
                         giữ nguyên.
                         <RestoreButton
-                          disabled={!canWrite || loading}
+                          {...actionProps("restore")}
                           onClick={() => {
                             open("restore");
                           }}
@@ -760,7 +796,7 @@ export function CompanyWorkspace({
                       <div className="company-actions">
                         <Button
                           appearance="primary"
-                          disabled={!canWrite}
+                          {...actionProps("edit")}
                           onClick={() => {
                             open("edit");
                           }}
@@ -768,7 +804,7 @@ export function CompanyWorkspace({
                           Sửa công ty
                         </Button>
                         <Button
-                          disabled={!canWrite}
+                          {...actionProps("archive")}
                           onClick={() => {
                             open("archive");
                           }}

@@ -74,6 +74,16 @@
   font-weight: 600;
   background: var(--muted);
 }
+.application-table :is(th, td):last-child {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
+}
+.application-table td:last-child > [data-slot="button"] {
+  inline-size: 100%;
+  justify-content: center;
+  white-space: nowrap;
+}
 .application-table tr[aria-selected="true"] {
   background: var(--accent);
 }

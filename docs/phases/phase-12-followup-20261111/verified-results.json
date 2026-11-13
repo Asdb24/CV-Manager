@@ -1,0 +1,51 @@
+{
+  "companies": {
+    "path": "docs/verification-runs/phase-12-company-pending-fix/20261111T112843460096Z-838012c6c1daeb51/commands/companies/attempt-1/artifacts/raw/playwright.json",
+    "passed": 7,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "companies_repeat": {
+    "path": "docs/verification-runs/phase-12-company-pending-fix/20261111T113015248302Z-c15765698ef43f4f/commands/companies/attempt-1/artifacts/raw/playwright.json",
+    "passed": 7,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "position_rubric": {
+    "path": "docs/verification-runs/phase-12-company-pending-fix/20261111T112843460096Z-838012c6c1daeb51/commands/position-jd-and-rubric/attempt-1/artifacts/raw/playwright.json",
+    "passed": 19,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "applications_restore": {
+    "path": "docs/verification-runs/phase-12-company-pending-fix/20261111T112843460096Z-838012c6c1daeb51/commands/application-and-restore/attempt-1/artifacts/raw/playwright.json",
+    "passed": 8,
+    "skipped": 2,
+    "flaky": 0
+  },
+  "public_and_staff_replay": {
+    "path": "docs/verification-runs/phase-12-company-pending-fix/20261111T112418736284Z-a6d6af0a157ddd1d/commands/browser-public-and-staff/attempt-1/artifacts/raw/playwright.json",
+    "passed": 10,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "phase12-backend": {
+    "path": "docs/verification-runs/phase-12-company-pending-fix/20261111T113652996016Z-426af6a1412262db/commands/phase12-backend/attempt-1/artifacts/raw/pytest.json",
+    "passed": 20
+  },
+  "auth-registered-preflight": {
+    "path": "docs/verification-runs/phase-12-company-pending-fix/20261111T113652996016Z-426af6a1412262db/commands/auth-registered-preflight/attempt-1/artifacts/raw/pytest.json",
+    "passed": 1
+  },
+  "historical_sql": {
+    "path": "docs/verification-runs/phase-12-company-pending-tooling/20261111T113213684945Z-e80ba30cd66d3531/commands/legacy-sql-and-plans/attempt-1/stdout.log",
+    "passed": 94,
+    "query_plans": 3
+  },
+  "controls": {
+    "backend_entry_probes": 11,
+    "rootdir_probe": true,
+    "native": ".local/phase12-pending-company-fix/native-focus-112843/native-results.json",
+    "matching_source_files": 8
+  }
+}

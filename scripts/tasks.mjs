@@ -5,13 +5,22 @@ import { python, projection, root } from "./config.mjs";
 import { requireEvidenceContext } from "./evidence.mjs";
 
 const [task, ...args] = process.argv.slice(2);
-function run(command, argv, cwd = root, env = process.env) {
-  const result = spawnSync(command, argv, {
+function invoke(
+  command,
+  argv,
+  cwd = root,
+  env = process.env,
+  stdio = "inherit",
+) {
+  return spawnSync(command, argv, {
     cwd,
     env,
-    stdio: "inherit",
+    stdio,
     shell: false,
   });
+}
+function run(command, argv, cwd = root, env = process.env) {
+  const result = invoke(command, argv, cwd, env);
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 // Use Node entry points directly on Windows, never a string-composed cmd invocation.
@@ -151,6 +160,7 @@ switch (task) {
   case "auth:check":
     if (positions.config < 0 || !args[positions.config + 1])
       throw new Error("EXPLICIT_DATABASE_TEST_CONFIG_REQUIRED");
+    requireEvidenceContext();
     run(python, [
       "-m",
       "pytest",
@@ -165,23 +175,61 @@ switch (task) {
     run(python, ["scripts/database_migration_check.py", ...args]);
     run(python, ["scripts/database_legacy_precision_check.py", ...args]);
     break;
-  case "database:check":
-    run(python, ["scripts/migration_check.py"]);
-    run(python, ["scripts/database_cluster.py", "start", ...args]);
-    run(python, ["scripts/database_migrate.py", "upgrade", "head", ...args]);
+  case "database:check": {
     if (positions.config < 0 || !args[positions.config + 1])
       throw new Error("EXPLICIT_DATABASE_TEST_CONFIG_REQUIRED");
-    run(python, [
-      "-m",
-      "pytest",
-      "tests/database",
-      "--database-config",
-      args[positions.config + 1],
-      "-q",
-    ]);
-    run(python, ["scripts/database_query_evidence.py", ...args]);
-    run(python, ["scripts/database_catalog.py", ...args]);
+    requireEvidenceContext();
+    run(python, ["scripts/migration_check.py"]);
+    const cluster = "scripts/database_cluster.py";
+    function clusterIsRunning() {
+      const result = invoke(
+        python,
+        [cluster, "status", ...args],
+        root,
+        process.env,
+        ["ignore", "pipe", "inherit"],
+      );
+      if (result.status !== 0)
+        throw new Error("DATABASE_CLUSTER_STATUS_FAILED");
+      return JSON.parse(result.stdout.toString()).running === true;
+    }
+    const wasRunning = clusterIsRunning();
+    let code = 0;
+    try {
+      for (const command of [
+        [cluster, "start", ...args],
+        [
+          "scripts/database_migrate.py",
+          "upgrade",
+          "0017_used_definition_seals",
+          ...args,
+        ],
+        [
+          "-m",
+          "pytest",
+          "tests/database",
+          "--database-config",
+          args[positions.config + 1],
+          "-q",
+        ],
+        ["scripts/database_query_evidence.py", ...args],
+        ["scripts/database_catalog.py", ...args],
+      ]) {
+        const result = invoke(python, command);
+        if (result.status !== 0) {
+          code = result.status ?? 1;
+          break;
+        }
+      }
+    } finally {
+      if (!wasRunning && clusterIsRunning()) {
+        const stopped = invoke(python, [cluster, "stop", ...args]);
+        if (stopped.status !== 0 && code === 0) code = stopped.status ?? 1;
+      }
+    }
+    if (code !== 0) process.exit(code);
     break;
+  }
   case "infra:check":
     run(python, ["-m", "scripts.infra_check"]);
     break;

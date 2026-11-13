@@ -1,0 +1,34 @@
+[
+  {
+    "file": "apps/desktop/src/companies/workspace.tsx",
+    "hash": "14fb0be120b0df266b4da4fd98f41e376c3b216d786d1aade655ffec976d1eb3"
+  },
+  {
+    "file": "scripts/tasks.mjs",
+    "hash": "6e6f9addce27c2657f6973527d427d1434478995480f71805cd1a904982fe5d0"
+  },
+  {
+    "file": "tests/auth/company_ui_environment.py",
+    "hash": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360"
+  },
+  {
+    "file": "tests/database/conftest.py",
+    "hash": "272ba04cf475aa13b6c0a19e5cec4f130f0e2cee9f5d5a1fc666c3c0aab920c3"
+  },
+  {
+    "file": "tests/ui/company.spec.ts",
+    "hash": "d569e167010970f00f55926c838e4f43825cf265a89641bfa3a0ab95996e650d"
+  },
+  {
+    "file": "docs/ci/QUALITY_WORKFLOW.md",
+    "hash": "df8cf2a8f4747ae6cd2b3a5d84a63109549ed0beb057e0ab315bbbeb88435232"
+  },
+  {
+    "file": "scripts/phase12_backend_tests.py",
+    "hash": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
+  },
+  {
+    "file": "scripts/role_company_ui.py",
+    "hash": "32b396fbe4f5d1fcc6073a683fd11353f69fbd0a0969b665743b93c44fcf1d49"
+  }
+]

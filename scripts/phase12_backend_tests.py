@@ -13,10 +13,12 @@ import socket
 import subprocess
 import sys
 import tempfile
+from contextlib import chdir
 from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
+import pytest
 from cv_foundation.settings import DatabaseTestSettings
 from cv_foundation.windows_privacy import protect_directory
 from psycopg import sql
@@ -56,6 +58,23 @@ def source_files() -> dict[str, str]:
     }
 
 
+class PytestSelection:
+    includes_full_auth: bool | None = None
+
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_cmdline_main(self, config: pytest.Config) -> pytest.ExitCode:
+        # Pytest has resolved its configuration and CLI, but no session has started.
+        auth = ROOT / "tests/auth"
+        selectors = [argument.partition("::")[0] for argument in config.args]
+        directories = [(ROOT / selector).resolve() for selector in selectors]
+        self.includes_full_auth = any(path == auth or path in auth.parents for path in directories)
+        if config.getoption("pyargs"):
+            self.includes_full_auth |= any(
+                selector in {"tests", "tests.auth"} for selector in selectors
+            )
+        return pytest.ExitCode.OK
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=("phase12", "auth"), default="phase12")
@@ -68,9 +87,6 @@ def main() -> int:
     args = options.pytest_args
     if args[:1] == ["--"]:
         args = args[1:]
-    sample = DatabaseTestSettings.model_validate_json(
-        (ROOT / "infra/config/database-test.json").read_bytes()
-    )
     selected_paths = list(options.test_path)
     forwarded: list[str] = []
     for argument in args:
@@ -80,6 +96,45 @@ def main() -> int:
         else:
             forwarded.append(argument)
     args = forwarded
+    if selected_paths:
+        cases = []
+        selected_roots: list[Path] = []
+        for selected in sorted(set(selected_paths), key=lambda path: len(path.parts)):
+            candidate = (ROOT / selected).resolve(strict=True)
+            if not candidate.is_relative_to(ROOT / "tests/auth"):
+                raise RuntimeError("AUTH_REGRESSION_PATH_OUTSIDE_TEST_SCOPE")
+            if any(candidate.is_relative_to(parent) for parent in selected_roots):
+                continue
+            selected_roots.append(candidate)
+            cases.append(candidate.relative_to(ROOT).as_posix())
+    elif options.suite == "auth":
+        cases = ["tests/auth"]
+    else:
+        cases = sorted(
+            path.relative_to(ROOT).as_posix()
+            for path in (ROOT / "tests/auth").glob("test_phase12_*.py")
+        )
+    template = ROOT / "infra/config/database-test.json"
+    selection = PytestSelection()
+    try:
+        with chdir(ROOT):
+            parsed = pytest.main(
+                ["--database-config", str(template), "-p", "no:cacheprovider", *cases, *args],
+                plugins=[selection],
+            )
+    except ValueError as error:
+        parser.error(f"invalid pytest options ({error})")
+    if parsed != pytest.ExitCode.OK or selection.includes_full_auth is None:
+        parser.error("unable to resolve pytest selection")
+    if selection.includes_full_auth:
+        from scripts.verification.core import EvidenceError
+        from scripts.verification.storage import Child
+
+        try:
+            Child.from_environment()
+        except EvidenceError as error:
+            parser.error(f"full auth suite requires a registered evidence command ({error})")
+    sample = DatabaseTestSettings.model_validate_json(template.read_bytes())
     binaries = {name: shutil.which(name) for name in ("initdb", "pg_ctl")}
     if any(path is None for path in binaries.values()):
         raise RuntimeError("Worker B requires the installed PostgreSQL initdb and pg_ctl")
@@ -213,24 +268,6 @@ def main() -> int:
                 )
             db.execute("CREATE ROLE cv_guard NOLOGIN NOINHERIT")
             db.execute("GRANT cv_guard TO cv_migrator WITH INHERIT TRUE, SET TRUE")
-        if selected_paths:
-            cases = []
-            selected_roots: list[Path] = []
-            for selected in sorted(set(selected_paths), key=lambda path: len(path.parts)):
-                candidate = (ROOT / selected).resolve(strict=True)
-                if not candidate.is_relative_to(ROOT / "tests/auth"):
-                    raise RuntimeError("AUTH_REGRESSION_PATH_OUTSIDE_TEST_SCOPE")
-                if any(candidate.is_relative_to(parent) for parent in selected_roots):
-                    continue
-                selected_roots.append(candidate)
-                cases.append(candidate.relative_to(ROOT).as_posix())
-        elif options.suite == "auth":
-            cases = ["tests/auth"]
-        else:
-            cases = sorted(
-                path.relative_to(ROOT).as_posix()
-                for path in (ROOT / "tests/auth").glob("test_phase12_*.py")
-            )
         environment = os.environ.copy()
         environment["GIT_OPTIONAL_LOCKS"] = "0"
         environment["PYTHONPATH"] = os.pathsep.join(
@@ -305,4 +342,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if not __package__:
+        sys.path.insert(0, str(ROOT))
     raise SystemExit(main())
