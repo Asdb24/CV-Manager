@@ -190,10 +190,19 @@ class Resources(ClosedModel):
         return self
 
 
+class DocumentStoragePolicy(ClosedModel):
+    staging_capacity_bytes: int = Field(gt=0, le=2**63 - 1, strict=True)
+    free_reserve_bytes: int = Field(ge=0, le=2**63 - 1, strict=True)
+    intent_ttl_seconds: int = Field(gt=0, le=86400, strict=True)
+    cleanup_batch_size: int = Field(gt=0, le=1000, strict=True)
+    scanner_required: bool = Field(strict=True)
+
+
 class Dependencies(ClosedModel):
     authentication_policy_file: str = Field(min_length=1)
     database_secret_env: str | None = Field(pattern=r"^[A-Z][A-Z0-9_]*$")
     document_root: str | None = Field(min_length=1)
+    document_storage: DocumentStoragePolicy | None = None
     temporary_root: str = Field(min_length=1)
     model_manifest: str = Field(min_length=1)
 
@@ -337,6 +346,17 @@ class Settings(ClosedModel):
             not self.dependencies.database_secret_env or not self.dependencies.document_root
         ):
             raise ValueError("SERVER_PERSISTENCE_SETTINGS_REQUIRED")
+        storage = self.dependencies.document_storage
+        if storage is not None:
+            root = self.dependencies.document_root
+            if self.profile == Profile.CONNECTED:
+                raise ValueError("DOCUMENT_STORAGE_PROFILE_INVALID")
+            if not root or not Path(root).is_absolute():
+                raise ValueError("DOCUMENT_STORAGE_ROOT_REQUIRED")
+            if not self.dependencies.database_secret_env:
+                raise ValueError("DOCUMENT_STORAGE_DATABASE_REQUIRED")
+            if storage.staging_capacity_bytes < self.resources.max_pdf_bytes:
+                raise ValueError("DOCUMENT_STORAGE_CAPACITY_INVALID")
         if self.profile in {Profile.CONNECTED, Profile.STANDALONE} and not self.release_manifest:
             raise ValueError("NATIVE_RELEASE_MANIFEST_REQUIRED")
         if self.realm == "local" and self.network.approved_server_origin is not None:

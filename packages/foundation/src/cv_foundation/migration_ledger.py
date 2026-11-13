@@ -238,4 +238,25 @@ def current_migrations(root: Path) -> dict[str, Any]:
         or any(intake_guard["files_sha256"].get(n) != h for n, h in phase12["files_sha256"].items())
     ):
         raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
-    return dict(intake_guard)
+    storage_path = root / "contracts/migration-state-13.json"
+    storage = json.loads(storage_path.read_bytes())
+    added_storage = {
+        "apps/api/migrations/versions/0043_document_storage.py",
+        "apps/api/migrations/versions/0043_document_storage.sql",
+        "apps/api/migrations/versions/0043_document_storage_down.sql",
+    }
+    if (
+        storage.get("base_manifest") != intake_guard_path.relative_to(root).as_posix()
+        or storage.get("base_sha256") != hashlib.sha256(intake_guard_path.read_bytes()).hexdigest()
+        or storage.get("owner_phase") != "13"
+        or storage.get("state") != "implemented"
+        or storage.get("head") != "0043_document_storage"
+        or storage["expected_revisions"] != [*intake_guard["expected_revisions"], storage["head"]]
+        or set(storage["files_sha256"]) != set(intake_guard["files_sha256"]) | added_storage
+        or any(
+            storage["files_sha256"].get(name) != digest
+            for name, digest in intake_guard["files_sha256"].items()
+        )
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    return dict(storage)

@@ -423,7 +423,7 @@
       "call_sha256": "759262bc6dcec72b1b4b0093e8cad1d283c3cc9ce034a7608d770606a81d98bf",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
@@ -455,7 +455,7 @@
       "call_sha256": "0e7a1c92099b87d12e5c03d57e3c3f5ce14bca7ed09464d643e4ddb8a755c735",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
@@ -487,7 +487,7 @@
       "call_sha256": "ded9c9399b87dfad6f86b41264b5d4e3c23177651d5aca1460a8920c5e1f949b",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
@@ -518,7 +518,7 @@
       "call_sha256": "f1570e00f140dffc71e0e214fb21460c8d373880aa14cbecb7a52272197929a0",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
@@ -2183,17 +2183,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 89,
+      "line": 144,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "mkdtemp",
@@ -2201,17 +2204,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 92,
+      "line": 147,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "write_text",
@@ -2219,17 +2225,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 96,
+      "line": 151,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "write_text",
@@ -2237,17 +2246,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 97,
+      "line": 152,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "write_text",
@@ -2255,17 +2267,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 120,
+      "line": 175,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "write_text",
@@ -2273,17 +2288,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 122,
+      "line": 177,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "open",
@@ -2291,17 +2309,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 147,
+      "line": 202,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "write_text",
@@ -2309,17 +2330,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 160,
+      "line": 215,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "unlink",
@@ -2327,17 +2351,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 177,
+      "line": 232,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "open",
@@ -2345,17 +2372,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 178,
+      "line": 233,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "write",
@@ -2363,17 +2393,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 179,
+      "line": 234,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "copy",
@@ -2381,17 +2414,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 234,
+      "line": 271,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "os.environ.copy creates an in-memory environment mapping for the owned subprocess. This call copies no filesystem path.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "open",
@@ -2399,17 +2435,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 261,
+      "line": 298,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "write_text",
@@ -2417,17 +2456,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 277,
+      "line": 314,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "write_text",
@@ -2435,17 +2477,20 @@
       "category": "disposable-fixture",
       "imports": [
         "__future__",
+        "contextlib",
         "cv_foundation.settings",
         "cv_foundation.windows_privacy",
         "datetime",
         "pathlib",
-        "psycopg"
+        "psycopg",
+        "scripts.verification.core",
+        "scripts.verification.storage"
       ],
-      "line": 278,
+      "line": 315,
       "path": "scripts/phase12_backend_tests.py",
       "reason": "Isolated synthetic PostgreSQL runner creates an exclusive randomized directory under .local/phase03/phase12-worker-b and protects credentials before use. It loads configured synthetic fixture counts, reserves its port, verifies the physical data directory and stops its own cluster. Run evidence uses Child.",
       "regression_test": "tests/auth/test_phase12_backend.py; tests/auth/test_phase12_migration.py; tests/verification/test_guard.py",
-      "source_sha256": "8ab4b2b4fc25c8c56dfdd538a139317972637c040b8c0278eec2fc398d37e84b"
+      "source_sha256": "365ed150b816bb67a0162ec825c7ac8fd830459bcb83b90a4c99dbe75780f48e"
     },
     {
       "api": "write_text",
@@ -3557,7 +3602,7 @@
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
-        "tests/auth/company_ui_environment.py": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc",
+        "tests/auth/company_ui_environment.py": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
       },
@@ -3565,17 +3610,18 @@
         "__future__",
         "cv_foundation.settings",
         "scripts.verification.command_process",
+        "scripts.verification.completion",
         "scripts.verification.core",
         "scripts.verification.storage",
         "typing",
         "urllib.parse",
         "uuid"
       ],
-      "line": 34,
+      "line": 35,
       "path": "scripts/role_company_ui.py",
       "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
       "regression_test": "tests/ui/company.spec.ts",
-      "source_sha256": "35e89dc9c1b3caa97c84458891fd0d441a52fe96965de272f2a415e5cfa6a2f9"
+      "source_sha256": "32b396fbe4f5d1fcc6073a683fd11353f69fbd0a0969b665743b93c44fcf1d49"
     },
     {
       "api": "open",
@@ -3586,7 +3632,7 @@
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
-        "tests/auth/company_ui_environment.py": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc",
+        "tests/auth/company_ui_environment.py": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
       },
@@ -3594,35 +3640,7 @@
         "__future__",
         "cv_foundation.settings",
         "scripts.verification.command_process",
-        "scripts.verification.core",
-        "scripts.verification.storage",
-        "typing",
-        "urllib.parse",
-        "uuid"
-      ],
-      "line": 42,
-      "path": "scripts/role_company_ui.py",
-      "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
-      "regression_test": "tests/ui/company.spec.ts",
-      "source_sha256": "35e89dc9c1b3caa97c84458891fd0d441a52fe96965de272f2a415e5cfa6a2f9"
-    },
-    {
-      "api": "open",
-      "call_sha256": "664813c32d1d68a6589fe6459c65e6b8c2999c04e90a59683ffc5fe61edfd128",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
-        "tests/auth/company_ui_environment.py": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc",
-        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
-        "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
-      },
-      "imports": [
-        "__future__",
-        "cv_foundation.settings",
-        "scripts.verification.command_process",
+        "scripts.verification.completion",
         "scripts.verification.core",
         "scripts.verification.storage",
         "typing",
@@ -3633,7 +3651,37 @@
       "path": "scripts/role_company_ui.py",
       "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
       "regression_test": "tests/ui/company.spec.ts",
-      "source_sha256": "35e89dc9c1b3caa97c84458891fd0d441a52fe96965de272f2a415e5cfa6a2f9"
+      "source_sha256": "32b396fbe4f5d1fcc6073a683fd11353f69fbd0a0969b665743b93c44fcf1d49"
+    },
+    {
+      "api": "open",
+      "call_sha256": "664813c32d1d68a6589fe6459c65e6b8c2999c04e90a59683ffc5fe61edfd128",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/company_ui_environment.py": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
+      },
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "scripts.verification.command_process",
+        "scripts.verification.completion",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "typing",
+        "urllib.parse",
+        "uuid"
+      ],
+      "line": 44,
+      "path": "scripts/role_company_ui.py",
+      "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
+      "regression_test": "tests/ui/company.spec.ts",
+      "source_sha256": "32b396fbe4f5d1fcc6073a683fd11353f69fbd0a0969b665743b93c44fcf1d49"
     },
     {
       "api": "write",
@@ -3644,7 +3692,7 @@
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
-        "tests/auth/company_ui_environment.py": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc",
+        "tests/auth/company_ui_environment.py": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
       },
@@ -3652,17 +3700,18 @@
         "__future__",
         "cv_foundation.settings",
         "scripts.verification.command_process",
+        "scripts.verification.completion",
         "scripts.verification.core",
         "scripts.verification.storage",
         "typing",
         "urllib.parse",
         "uuid"
       ],
-      "line": 64,
+      "line": 65,
       "path": "scripts/role_company_ui.py",
       "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
       "regression_test": "tests/ui/company.spec.ts",
-      "source_sha256": "35e89dc9c1b3caa97c84458891fd0d441a52fe96965de272f2a415e5cfa6a2f9"
+      "source_sha256": "32b396fbe4f5d1fcc6073a683fd11353f69fbd0a0969b665743b93c44fcf1d49"
     },
     {
       "api": "open",
@@ -3673,7 +3722,7 @@
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
-        "tests/auth/company_ui_environment.py": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc",
+        "tests/auth/company_ui_environment.py": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
       },
@@ -3681,35 +3730,7 @@
         "__future__",
         "cv_foundation.settings",
         "scripts.verification.command_process",
-        "scripts.verification.core",
-        "scripts.verification.storage",
-        "typing",
-        "urllib.parse",
-        "uuid"
-      ],
-      "line": 100,
-      "path": "scripts/role_company_ui.py",
-      "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
-      "regression_test": "tests/ui/company.spec.ts",
-      "source_sha256": "35e89dc9c1b3caa97c84458891fd0d441a52fe96965de272f2a415e5cfa6a2f9"
-    },
-    {
-      "api": "open",
-      "call_sha256": "ae72f7ace93c83c7d375f82421a946a864ed644b2147684ab1abf3552d682b8d",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
-        "tests/auth/company_ui_environment.py": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc",
-        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
-        "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
-      },
-      "imports": [
-        "__future__",
-        "cv_foundation.settings",
-        "scripts.verification.command_process",
+        "scripts.verification.completion",
         "scripts.verification.core",
         "scripts.verification.storage",
         "typing",
@@ -3720,7 +3741,37 @@
       "path": "scripts/role_company_ui.py",
       "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
       "regression_test": "tests/ui/company.spec.ts",
-      "source_sha256": "35e89dc9c1b3caa97c84458891fd0d441a52fe96965de272f2a415e5cfa6a2f9"
+      "source_sha256": "32b396fbe4f5d1fcc6073a683fd11353f69fbd0a0969b665743b93c44fcf1d49"
+    },
+    {
+      "api": "open",
+      "call_sha256": "ae72f7ace93c83c7d375f82421a946a864ed644b2147684ab1abf3552d682b8d",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
+        "tests/auth/company_ui_environment.py": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360",
+        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
+        "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
+      },
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "scripts.verification.command_process",
+        "scripts.verification.completion",
+        "scripts.verification.core",
+        "scripts.verification.storage",
+        "typing",
+        "urllib.parse",
+        "uuid"
+      ],
+      "line": 102,
+      "path": "scripts/role_company_ui.py",
+      "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
+      "regression_test": "tests/ui/company.spec.ts",
+      "source_sha256": "32b396fbe4f5d1fcc6073a683fd11353f69fbd0a0969b665743b93c44fcf1d49"
     },
     {
       "api": "write",
@@ -3731,7 +3782,7 @@
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
-        "tests/auth/company_ui_environment.py": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc",
+        "tests/auth/company_ui_environment.py": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
       },
@@ -3739,46 +3790,18 @@
         "__future__",
         "cv_foundation.settings",
         "scripts.verification.command_process",
+        "scripts.verification.completion",
         "scripts.verification.core",
         "scripts.verification.storage",
         "typing",
         "urllib.parse",
         "uuid"
       ],
-      "line": 117,
+      "line": 118,
       "path": "scripts/role_company_ui.py",
       "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
       "regression_test": "tests/ui/company.spec.ts",
-      "source_sha256": "35e89dc9c1b3caa97c84458891fd0d441a52fe96965de272f2a415e5cfa6a2f9"
-    },
-    {
-      "api": "write_bytes",
-      "call_sha256": "1da60a71ac85d27aad31bc9a7ae4cc0693bba2aca82b47816a9d7655047270d5",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/verification/command_process.py": "03550d400761d72bec64bf50f8a6e9bb1432c5ae82f108db2fb84b10ac402ee7",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2",
-        "tests/auth/company_ui_environment.py": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc",
-        "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
-        "tests/auth/test_companies.py": "696e6b93c00ebb00e9edd1ad0bc0d31432040317607ee96e2d7182d026191819"
-      },
-      "imports": [
-        "__future__",
-        "cv_foundation.settings",
-        "scripts.verification.command_process",
-        "scripts.verification.core",
-        "scripts.verification.storage",
-        "typing",
-        "urllib.parse",
-        "uuid"
-      ],
-      "line": 169,
-      "path": "scripts/role_company_ui.py",
-      "reason": "Exclusive current-run company fixture and child scratch logs; fixed child-host stdin. Only private owned command.json stop control may be rewritten; lifetime and ports are read back before closure.",
-      "regression_test": "tests/ui/company.spec.ts",
-      "source_sha256": "35e89dc9c1b3caa97c84458891fd0d441a52fe96965de272f2a415e5cfa6a2f9"
+      "source_sha256": "32b396fbe4f5d1fcc6073a683fd11353f69fbd0a0969b665743b93c44fcf1d49"
     },
     {
       "api": "mkdir",
@@ -4018,11 +4041,11 @@
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
       },
       "imports": [],
-      "line": 216,
+      "line": 264,
       "path": "scripts/tasks.mjs",
       "reason": "Build overlay and directory fixed under .local; no evidence output here. Tests/acceptance exports forward registered context.",
       "regression_test": "tests/verification/test_guard.py",
-      "source_sha256": "1940d6f1922d7440190adb31f37ba2a986ca5e2e75e49c7f732a59e1067ac0d3"
+      "source_sha256": "6e6f9addce27c2657f6973527d427d1434478995480f71805cd1a904982fe5d0"
     },
     {
       "api": "writeFileSync",
@@ -4035,11 +4058,11 @@
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
       },
       "imports": [],
-      "line": 222,
+      "line": 270,
       "path": "scripts/tasks.mjs",
       "reason": "Build overlay and directory fixed under .local; no evidence output here. Tests/acceptance exports forward registered context.",
       "regression_test": "tests/verification/test_guard.py",
-      "source_sha256": "1940d6f1922d7440190adb31f37ba2a986ca5e2e75e49c7f732a59e1067ac0d3"
+      "source_sha256": "6e6f9addce27c2657f6973527d427d1434478995480f71805cd1a904982fe5d0"
     },
     {
       "api": "mkdirSync",
@@ -6541,16 +6564,18 @@
         "cv_foundation.settings",
         "datetime",
         "pathlib",
+        "scripts.verification.completion",
         "scripts.verification.core",
         "scripts.verification.storage",
         "test_companies",
-        "typing"
+        "typing",
+        "uuid"
       ],
-      "line": 36,
+      "line": 38,
       "path": "tests/auth/company_ui_environment.py",
       "reason": "Private credentials/operator channels confined by private_path under ignored .local; exports must be explicitly sanitized.",
       "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc"
+      "source_sha256": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360"
     },
     {
       "api": "write_text",
@@ -6569,16 +6594,18 @@
         "cv_foundation.settings",
         "datetime",
         "pathlib",
+        "scripts.verification.completion",
         "scripts.verification.core",
         "scripts.verification.storage",
         "test_companies",
-        "typing"
+        "typing",
+        "uuid"
       ],
-      "line": 84,
+      "line": 86,
       "path": "tests/auth/company_ui_environment.py",
       "reason": "Private credentials/operator channels confined by private_path under ignored .local; exports must be explicitly sanitized.",
       "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc"
+      "source_sha256": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360"
     },
     {
       "api": "write_text",
@@ -6597,16 +6624,18 @@
         "cv_foundation.settings",
         "datetime",
         "pathlib",
+        "scripts.verification.completion",
         "scripts.verification.core",
         "scripts.verification.storage",
         "test_companies",
-        "typing"
+        "typing",
+        "uuid"
       ],
-      "line": 103,
+      "line": 105,
       "path": "tests/auth/company_ui_environment.py",
       "reason": "Private credentials/operator channels confined by private_path under ignored .local; exports must be explicitly sanitized.",
       "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc"
+      "source_sha256": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360"
     },
     {
       "api": "write_text",
@@ -6624,72 +6653,18 @@
         "cv_foundation.settings",
         "datetime",
         "pathlib",
+        "scripts.verification.completion",
         "scripts.verification.core",
         "scripts.verification.storage",
         "test_companies",
-        "typing"
+        "typing",
+        "uuid"
       ],
-      "line": 141,
+      "line": 143,
       "path": "tests/auth/company_ui_environment.py",
       "reason": "Owned private current-run ready metadata contains selected ports/settings and schema only; paired actual API/operator fixture with measured cleanup.",
       "regression_test": "tests/ui/company.spec.ts",
-      "source_sha256": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc"
-    },
-    {
-      "api": "write_text",
-      "call_sha256": "2eb7a027f8bd866b5867f2f827ad60f4f1d16fecfef9307a4eafeaba92888192",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "conftest",
-        "cv_api.app",
-        "cv_foundation.database",
-        "cv_foundation.settings",
-        "datetime",
-        "pathlib",
-        "scripts.verification.core",
-        "scripts.verification.storage",
-        "test_companies",
-        "typing"
-      ],
-      "line": 242,
-      "path": "tests/auth/company_ui_environment.py",
-      "reason": "Private credentials/operator channels confined by private_path under ignored .local; exports must be explicitly sanitized.",
-      "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc"
-    },
-    {
-      "api": "write_text",
-      "call_sha256": "3aedb71c4a8c516dc03a7f7a3cea736ff9183b0e35177b29a15099b344f939c7",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [
-        "conftest",
-        "cv_api.app",
-        "cv_foundation.database",
-        "cv_foundation.settings",
-        "datetime",
-        "pathlib",
-        "scripts.verification.core",
-        "scripts.verification.storage",
-        "test_companies",
-        "typing"
-      ],
-      "line": 245,
-      "path": "tests/auth/company_ui_environment.py",
-      "reason": "Private credentials/operator channels confined by private_path under ignored .local; exports must be explicitly sanitized.",
-      "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "e468be81899589934ebf5bf4101abf230e3a92f31a20b2871acf9e027b3e71bc"
+      "source_sha256": "a6ab251432860138c7599b162cdb9540f1eaeb274c3c7b0a73b66c69d02eb360"
     },
     {
       "api": "write_text",
@@ -6814,7 +6789,7 @@
       "call_sha256": "4708179ed747429e6c508cc09cce4b3c2e1dd0c206b34043e1a1500a31d29bf4",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6847,7 +6822,7 @@
       "call_sha256": "2f72a187a75898cddc7a42260f843534de874b8c922b5c1f1de2531d89d1edcc",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6880,7 +6855,7 @@
       "call_sha256": "582e7a7c2a8d987fce43813e138e3819ba33ecb2a14ad903b7424b4d1a90f4f5",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6913,7 +6888,7 @@
       "call_sha256": "5a0dd2a60c9e372383e98ae3fd7d47387a85eec618c6eb6d1f3284fb4d8c6a0f",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6946,7 +6921,7 @@
       "call_sha256": "eeb9d9e9e4f9ac3d5216305142adc68a55d10e906273720c98c55582c5209d29",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6979,7 +6954,7 @@
       "call_sha256": "d62000469dc1a607260928a0003f46b035caa7e981b3ee784079e4b879f9ad3c",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -7012,7 +6987,7 @@
       "call_sha256": "c1e26a540108f38775d098675e2757b39c3c5e69b8aea5ca2103bc22e062816d",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "ebf4e3e4801a1e0b574b468d62173063cb244f98154181ed203774a7f0701b47",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -7734,7 +7709,7 @@
     },
     {
       "api": "writeFileSync",
-      "call_sha256": "62b8656ea90a0b423444098b4325372cbf20c8a22623939f81d72de7aa2eeab6",
+      "call_sha256": "a9707d8ef6a7ea1b98b7f91dbbc3270ef072921efe21571b30a6fc2227abe609",
       "category": "private-runtime",
       "dependencies": {
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
@@ -7743,11 +7718,28 @@
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
       },
       "imports": [],
-      "line": 46,
+      "line": 49,
       "path": "tests/ui/company.spec.ts",
-      "reason": "Operator file lives in validated ignored-local directory; screenshot in command-private scratch then owned export.",
+      "reason": "Write a uniquely named pending command with exclusive creation in the validated synthetic company fixture directory.",
       "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "ea9de497ec9c915ab182a27df9e381fd1553eddfe5abb281fb5cb1e7f1cf32c3"
+      "source_sha256": "d569e167010970f00f55926c838e4f43825cf265a89641bfa3a0ab95996e650d"
+    },
+    {
+      "api": "renameSync",
+      "call_sha256": "08a8cf3e519d7723b84b65b8bae5ffbdd85c61a6d59b9b78a59f1aa52d5940ae",
+      "category": "private-runtime",
+      "dependencies": {
+        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
+        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
+        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
+        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
+      },
+      "imports": [],
+      "line": 54,
+      "path": "tests/ui/company.spec.ts",
+      "reason": "Publish the uniquely named pending synthetic command atomically within the same fixture directory so the operator never reads a partial command.",
+      "regression_test": "tests/verification/test_policy_and_lifetime.py",
+      "source_sha256": "d569e167010970f00f55926c838e4f43825cf265a89641bfa3a0ab95996e650d"
     },
     {
       "api": "screenshot",
@@ -7760,11 +7752,11 @@
         "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
       },
       "imports": [],
-      "line": 236,
+      "line": 264,
       "path": "tests/ui/company.spec.ts",
       "reason": "Operator file lives in validated ignored-local directory; screenshot in command-private scratch then owned export.",
       "regression_test": "tests/verification/test_policy_and_lifetime.py",
-      "source_sha256": "ea9de497ec9c915ab182a27df9e381fd1553eddfe5abb281fb5cb1e7f1cf32c3"
+      "source_sha256": "d569e167010970f00f55926c838e4f43825cf265a89641bfa3a0ab95996e650d"
     },
     {
       "api": "screenshot",
@@ -11620,7 +11612,7 @@
       "call_sha256": "7cbe725a1a7dab8a25e8c267501af890f7ecaa97bf3b5a3b4f6873782df240e1",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -11659,7 +11651,7 @@
       "call_sha256": "77d54708971fdfa35e1d41cf613d8709454826c38ddb227d9048c5727a793f41",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -11698,7 +11690,7 @@
       "call_sha256": "6b9a6f9ece4325a66ee9bf9e6739514631d5636489d9262c407a0de2a13f49c8",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -11737,7 +11729,7 @@
       "call_sha256": "5daa891c0ee323e63070a1e21e01995d923f09ad5d79ccba1026dfaf3345b187",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -11776,7 +11768,7 @@
       "call_sha256": "f2dd7e8eb4802d54aef0cf51f1baec4d5c18f2b5f247f1be9d3632b2587f61af",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -11815,7 +11807,7 @@
       "call_sha256": "b94cfb57e761780bd5cebef7217c7502f9d500a8275b42b313a6ac6d86253384",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -11860,7 +11852,7 @@
       "call_sha256": "16f51d320dd993ad39c7b67fdc6b39dbb519ebefb85fb3d1bbf465d40842c94b",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -11905,7 +11897,7 @@
       "call_sha256": "cf9029b3a2b6290b06d0d2ca86673b554df1f5aa94c413a3f5321b5ef72d9e15",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -11950,7 +11942,7 @@
       "call_sha256": "f656df693e9033e4f75d93b6016d2dcd1a561ed85c4aa24d52ce4802475e1045",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -11995,7 +11987,7 @@
       "call_sha256": "8e468fe5c7178d95c05942b6f7e68ef0186e6f5fb309fef5fb8ee93602a0faf4",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12040,7 +12032,7 @@
       "call_sha256": "a33c75c1d34a1783a32898dfdae144cc2ca531cad9e02e724ed567c0a5010e16",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12085,7 +12077,7 @@
       "call_sha256": "d06aa5b8c32dd449083b694948de54dc2aa3bc21b9177babbe3cfc8d1f24aa4d",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12130,7 +12122,7 @@
       "call_sha256": "9f02cc5c7f488afcf2ce71c685c215059656e63b21c30d647e108af844492842",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12175,7 +12167,7 @@
       "call_sha256": "9179410f80c49a2fc4bdf52c140611865d20fa848f0d26b91be01349ded13cdb",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12220,7 +12212,7 @@
       "call_sha256": "f01eddafef464af3506792ee74569b912f135917caedcb6cad3e08e8410e15a2",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12265,7 +12257,7 @@
       "call_sha256": "f21e079ddf946c32abc5f23942830163235222bba6d2a5ea7f21415206e5d020",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12310,7 +12302,7 @@
       "call_sha256": "89079a4afa64528905c4e5cf48d4c3bbca0afdd4374474dba62125d1343d51bf",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12355,7 +12347,7 @@
       "call_sha256": "90a47992c49a38a6ef7b64fe702b98e973ef1a0c267bf5d2299980d66f8089f7",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12393,7 +12385,7 @@
       "call_sha256": "d07ee624436ffb6793acd681c849851c0f03cb0b20c9ec7e5c02166d24b6bcb8",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12431,7 +12423,7 @@
       "call_sha256": "12f9f7553d1fa4ca5dab79e8c4a8cd181388e9f76503158cc06087b70d7a4f25",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12469,7 +12461,7 @@
       "call_sha256": "c4e027824491c02386e715880f3e744e57a2feb29b96b19c020c3671ba063298",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12507,7 +12499,7 @@
       "call_sha256": "6fe01acbd852be818dca11a1f9bf90830e9e6aba4e6b175fc13d419695f6cb85",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12545,7 +12537,7 @@
       "call_sha256": "08a8cf3e519d7723b84b65b8bae5ffbdd85c61a6d59b9b78a59f1aa52d5940ae",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12571,7 +12563,7 @@
       "call_sha256": "25ef97efc03c4cfb6230d7b7fb8e7aa6e5c6ea72b19f2204ad67fb382a537359",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12597,7 +12589,7 @@
       "call_sha256": "a69d6f96805c1542b235ae50fadd8303f740b830c22c266cbf61e5cc47df93d5",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12623,7 +12615,7 @@
       "call_sha256": "d6c7ecb75fd005252ac7e21d3615fb5939c552ead8533710093d6bc2f90a0c03",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12649,7 +12641,7 @@
       "call_sha256": "2bf2715fe6b0392b71872c4be6d271453b739d2270c3cf0265bf362612390530",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12675,7 +12667,7 @@
       "call_sha256": "64bd439a2b22e490130031ba24ffc3ae9fc969aba1e906ae24ad71a3d596b6a6",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/settings.py": "8d9d6f33feb71a64a6f038b36ec49c6631c2e273b87a27a0697c418c8d200792",
+        "packages/foundation/src/cv_foundation/settings.py": "4fedfd586990988320198dbb0699e45d96c53fe133dc0a76254c27d244fa8122",
         "packages/foundation/src/cv_foundation/windows_privacy.py": "07805014f2078a40bfaa168182063349ff882b405777c72ec84e8e61cae7f932",
         "scripts/phase12_native.py": "5197cc925992f76d534a1656b5ea34b631121c12c209669b67bb3648a200f094",
         "scripts/phase12_ui_fixture.py": "9995af3df8002697a4c47997847e46c3e99dfe69e202e7b31ba61399528ba33a",
@@ -12868,6 +12860,1839 @@
       "reason": "Exclusive timestamp/UUID test namespace below .local/phase12/worker-b; put callers use fixed synthetic relative filenames inside the owned case directory. replace is in-memory wrong-owner input mutation. No credentials, original run mutation, database or global source write.",
       "regression_test": "tests/verification/test_phase12_completion_proof.py",
       "source_sha256": "7dd30146d0979135e42dd7b6c1433d196153dd503423ab60e293e66328eede39"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "open",
+      "line": 46,
+      "call_sha256": "2e9b464a16dacded8bb1b316aa658b6f475d19464d6993d97a4d96e5d3d46779",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "mkdir",
+      "line": 82,
+      "call_sha256": "858bd3176fc6e812c24e81bef8c0669702699787a35797c56371b63155b2cb2b",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "mkdtemp",
+      "line": 83,
+      "call_sha256": "a6db6a11679546798d6aeafd881f32ccfef66046dd643c723634a5b8405b90b5",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "write_text",
+      "line": 107,
+      "call_sha256": "8949431a500f8e4694da031a6de21f2f35a4a9991c25d4f7b448d17e7cf5f33f",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "write_text",
+      "line": 108,
+      "call_sha256": "2907d6c4e1337b448956d4f7ad63ed2ac8ac53e178f48124cb2f45c91ace4cc3",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Writes validated settings for the exclusive synthetic database cluster in the current private fixture directory.",
+      "regression_test": "tests/auth/test_phase12_transactions.py::test_http_final_expiry_rolls_back_provisional_stage"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "write_text",
+      "line": 109,
+      "call_sha256": "3c437a73c025c9b6bcb186abc22d71e7889afe36c622d0cf98b3451d9ae3d284",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "unlink",
+      "line": 133,
+      "call_sha256": "b6718bc76f1eb9ea5def23f662fecd2b962379defba8e09fab7282fdf863a2e9",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "open",
+      "line": 134,
+      "call_sha256": "d45a1a01127ad5d7d7bcea15b17448f326ff8dd40b2e82e2a75b6f4ed002e935",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "write",
+      "line": 135,
+      "call_sha256": "cc9e948e2aa0ef234617a7a268a96b72d27165702eea667173bc046cfcabab64",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "write_text",
+      "line": 168,
+      "call_sha256": "56743f44a176fac26fbbf398e4165bc931f850c461f792b790def45ea17910b9",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "scripts/phase13_acceptance.py",
+      "api": "copy",
+      "line": 169,
+      "call_sha256": "9614234cdfa133e9abffbb748dd1963e527765976ad2aaba61353e025b81c052",
+      "source_sha256": "71f3d6df4e163b2caa7129836fc7d1438aeaa6d26297e580f3d39047752b092d",
+      "imports": [
+        "__future__",
+        "cv_foundation.settings",
+        "cv_foundation.windows_privacy",
+        "pathlib",
+        "psycopg",
+        "scripts.verification.storage"
+      ],
+      "category": "private-runtime",
+      "reason": "Exclusive owned synthetic PostgreSQL cluster and private acceptance outputs. Public proof is published by the current evidence Child. The env.copy call copies a mapping.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/python/test_document_storage_configuration.py",
+      "api": "write_text",
+      "line": 34,
+      "call_sha256": "df5df50fdabe70fb992904db75a306f3060d974b1e8eeeedb3535bb66cd63075",
+      "source_sha256": "ce4e610e444225c33e7d2defeed29bd6577328036e0c57485737cc17e74ebbaf",
+      "imports": [
+        "cv_foundation.settings",
+        "pathlib",
+        "pydantic",
+        "typing"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Creates synthetic settings and release manifest under pytest temporary storage.",
+      "regression_test": "tests/python/test_document_storage_configuration.py"
+    },
+    {
+      "path": "tests/python/test_document_storage_configuration.py",
+      "api": "write_text",
+      "line": 59,
+      "call_sha256": "bfd22d269de4645df4c9348cdacdbd09d60ed3583863968420672448cca122d6",
+      "source_sha256": "ce4e610e444225c33e7d2defeed29bd6577328036e0c57485737cc17e74ebbaf",
+      "imports": [
+        "cv_foundation.settings",
+        "pathlib",
+        "pydantic",
+        "typing"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Creates synthetic settings and release manifest under pytest temporary storage.",
+      "regression_test": "tests/python/test_document_storage_configuration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "mkdir",
+      "line": 102,
+      "call_sha256": "02e6caebc6b09f6a6a65d2e811ba7846a59b33fb080ded7c897b1b75c3cf2c8d",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "write_text",
+      "line": 104,
+      "call_sha256": "fef0299af4ff33bf81fd612f9f5cd7109cf741b1f1352d97317fd5c7f6f4eb42",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "mkdir",
+      "line": 122,
+      "call_sha256": "770ef9e38aa55c6f156da4e7e5f0e96dd15cd4f49c1af386326d011bc81142f3",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "open",
+      "line": 123,
+      "call_sha256": "6c653bc1fa91fbe47ae7f1ca2971c549f5cf23c5e34c1c4e42a1871e4859dad8",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "dump",
+      "line": 124,
+      "call_sha256": "247636ca4fb7c0550e29a49bbcddb6e3de1a35890687d54b4e0703d17f09ac0c",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "write",
+      "line": 125,
+      "call_sha256": "3a23591d76cdf19c95d26ff8395a86806987319e69cccf3f31115b4e5f5d5180",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "write_bytes",
+      "line": 217,
+      "call_sha256": "f21b5745916be8d3aac18db5220a6c1b50c259a375294b1d44b8ed24aef703f3",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "remove",
+      "line": 434,
+      "call_sha256": "d7a8b57778ee550553f60fd192194ae203c061e03b76dac12d26b5d0347332e9",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "unlink",
+      "line": 454,
+      "call_sha256": "eab6c98d1a5b735a93873a58371e8eeb4deae08f3db5bfb2ce92ac046957cdb7",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "write_bytes",
+      "line": 456,
+      "call_sha256": "5fe74fcbd45fe958e358bd1333b48344f31be8281d7bdf48a0eaf8cbcae1e0d5",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "write_bytes",
+      "line": 557,
+      "call_sha256": "aecc8c3c9e7f5632d667b86a59791bef862798d4e911953cd67714d5da10f9ca",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "remove",
+      "line": 558,
+      "call_sha256": "b91eb5557339128138531a784180934a6c229c39f1a1fddcd13b9e3b828b02d6",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "remove",
+      "line": 566,
+      "call_sha256": "9d7ddf117b9cfecbdc559398e54ce1d91e348243476fb21e2e43cb2464a5862c",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "write_bytes",
+      "line": 686,
+      "call_sha256": "edc94a84407da50f462a7061b160ec5ba8daf7d4330a01e318db1a6eca456311",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "rename",
+      "line": 767,
+      "call_sha256": "0003da3626d49cc556807511a236d6c9ee250354af391a72851ff50efc80bb9e",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Preserve the original synthetic storage root while simulating recreation at the same path.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py::test_phase13_wrong_root_cannot_acknowledge_erasure"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "mkdir",
+      "line": 770,
+      "call_sha256": "6165af6f2789973d705c216bd046f6b79bd9e45a3ee632a9a9fd4ea787d17484",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Create an isolated empty replacement for the test storage root.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py::test_phase13_wrong_root_cannot_acknowledge_erasure"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "rename",
+      "line": 781,
+      "call_sha256": "3e273e37073ec959d5fe2069427219d4d5b8a5077b6f31575265207db13af272",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Move the rejected synthetic replacement aside without deleting its bytes.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py::test_phase13_wrong_root_cannot_acknowledge_erasure"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "rename",
+      "line": 782,
+      "call_sha256": "a1d7929fd33850622cbbce8f859a32f8b63ec8d21f7566ee87c0c8452484e31d",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Restore the retained synthetic root to its original path for the positive control.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py::test_phase13_wrong_root_cannot_acknowledge_erasure"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "mkdir",
+      "line": 805,
+      "call_sha256": "6165af6f2789973d705c216bd046f6b79bd9e45a3ee632a9a9fd4ea787d17484",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Create a second empty synthetic storage root to verify first-use pinning survives the failed operation.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py::test_phase13_first_use_pins_before_failed_operation"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "remove",
+      "line": 823,
+      "call_sha256": "b91eb5557339128138531a784180934a6c229c39f1a1fddcd13b9e3b828b02d6",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "unlink",
+      "line": 826,
+      "call_sha256": "eab6c98d1a5b735a93873a58371e8eeb4deae08f3db5bfb2ce92ac046957cdb7",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "write_bytes",
+      "line": 828,
+      "call_sha256": "5fe74fcbd45fe958e358bd1333b48344f31be8281d7bdf48a0eaf8cbcae1e0d5",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "rmdir",
+      "line": 878,
+      "call_sha256": "68fcde51ed1836611586d61e205c4192b4aa1a4e33c2a6c60a8c011b99bf32c0",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "unlink",
+      "line": 928,
+      "call_sha256": "eab6c98d1a5b735a93873a58371e8eeb4deae08f3db5bfb2ce92ac046957cdb7",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "write_bytes",
+      "line": 930,
+      "call_sha256": "5fe74fcbd45fe958e358bd1333b48344f31be8281d7bdf48a0eaf8cbcae1e0d5",
+      "source_sha256": "abcc019d7ce699e59a5a850fdc2db95fb50fdd98514efaf9e73b21944b98eb77",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_sql.py",
+      "api": "replace",
+      "line": 1226,
+      "call_sha256": "cff8251bd6489c142fd54840ce47c49c3f01712a36a096b682ae6ad1a3e40c48",
+      "source_sha256": "047eb9f4c959e1342a512798d25cd56b57af80f819e8554a95997ef01023c9b0",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "conftest",
+        "contextlib",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "psycopg",
+        "queue",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "test_phase12_migration",
+        "threading",
+        "time",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Exact call in isolated synthetic SQL fixture. No shared or production database or external evidence path.",
+      "regression_test": "tests/auth/test_phase13_storage_sql.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "unlink",
+      "line": 94,
+      "call_sha256": "cad4eda11e1714dbc0d32f7b523988be8defc4e99b5b8a4b67b5021801507821",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Remove only the marker from the empty synthetic namespace to exercise initialization.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_can_initialize_an_empty_unmarked_namespace"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "mkdir",
+      "line": 110,
+      "call_sha256": "e59b594842a9f1eb463c18f08846f9a410f0ff9cda47d233c2639e806f5ce293",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Create an isolated private root with a different identity.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_differs_on_wrong_root_with_copied_marker"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 115,
+      "call_sha256": "824fd1e9a7b45f11a6b620fd620583003d0185acee22c8227df534785091b611",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Plant an exact copy of the original synthetic marker in the alternate test namespace.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_differs_on_wrong_root_with_copied_marker"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "rename",
+      "line": 125,
+      "call_sha256": "077e8ad78a60333cdf49752631aa6b2675e982f4ba490d340e49a2bb5643a9de",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Retain the original synthetic root before recreating its pathname.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_differs_after_same_path_recreation"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "mkdir",
+      "line": 126,
+      "call_sha256": "93ac708b6aed0be158f67c48477ceae6a302a35acac00d7305930ede59be5db2",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Recreate the original test pathname with a different physical directory identity.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_differs_after_same_path_recreation"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 129,
+      "call_sha256": "824fd1e9a7b45f11a6b620fd620583003d0185acee22c8227df534785091b611",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Plant the retained marker in the recreated test directory.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_differs_after_same_path_recreation"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "rename",
+      "line": 140,
+      "call_sha256": "3d32e36ab7d4c596f393626882eb3b3484e17a243965eb14b70ea013c4f63144",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Retain a synthetic staging or object directory while testing identity replacement.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_pins_document_directories"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "mkdir",
+      "line": 141,
+      "call_sha256": "632f5ef6c04f125b9220540fb45a5aa23fd190c55d7e7af5a2dc2a5b8aa8d7b9",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Create the replacement synthetic staging or object directory at the retained pathname.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_pins_document_directories"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "rename",
+      "line": 159,
+      "call_sha256": "85c3531404633cc003a910529ac7b05fcb0e944b0f760257b31c8132bc516f02",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Move the synthetic marker to the partial name to exercise missing committed-marker handling.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_marker_damage_fails_closed"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 161,
+      "call_sha256": "ce704f20e5a6fd676b3040513da1721b3c9cc22664f9df7b1ba30a5e74afff4f",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Replace the marker terminator with an invalid byte inside the fixture.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_marker_damage_fails_closed"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 163,
+      "call_sha256": "46d892cc3ce167cfd6698b14e662e8491603e1159cb007ad5f9420e933a2763f",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Append an extra byte to the synthetic marker to exercise the exact-size check.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_marker_damage_fails_closed"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "link",
+      "line": 165,
+      "call_sha256": "9baff97112a2f522cde48be219baacd37caa58ed42cb408a76fe9c65740677f9",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Create a second link to the synthetic marker and verify rejection.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_marker_damage_fails_closed"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 187,
+      "call_sha256": "3c870858ff0919fa3e21c384e09073c3f06a071245b38a8b938100f58457d5c1",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Plant owned fixture bytes at the selected managed storage location.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_rejects_unmarked_populated_namespace"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "unlink",
+      "line": 195,
+      "call_sha256": "cad4eda11e1714dbc0d32f7b523988be8defc4e99b5b8a4b67b5021801507821",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Remove the synthetic root marker to verify populated namespaces cannot reinitialize.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_rejects_unmarked_populated_namespace"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "mkdir",
+      "line": 206,
+      "call_sha256": "a4cedfc8162838b17c002b9f37d9aa3d5f4503ec494f59c8f435789c8e77f1dd",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Create a private synthetic root for the child process interruption fixture.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_recovers_after_process_exits_mid_marker_write"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "unlink",
+      "line": 242,
+      "call_sha256": "cad4eda11e1714dbc0d32f7b523988be8defc4e99b5b8a4b67b5021801507821",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Remove the synthetic marker so recovery encounters the test-owned foreign partial link.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_refuses_foreign_hard_link_at_partial_name"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 244,
+      "call_sha256": "42aad9cbee08f3f00b4c9df70576d1b233bfeb557b55af45d1268e55e67a8e0a",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "link",
+      "line": 246,
+      "call_sha256": "29e1e8995420648c9dd2d480d01f263acbfbb8fdf255e32f59b8d6185e513d75",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "mkdir",
+      "line": 259,
+      "call_sha256": "a4cedfc8162838b17c002b9f37d9aa3d5f4503ec494f59c8f435789c8e77f1dd",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Create one private synthetic root shared only by the competing test constructors.",
+      "regression_test": "tests/python/test_document_storage.py::test_root_binding_simultaneous_first_constructors_share_one_binding"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "open",
+      "line": 359,
+      "call_sha256": "d41f370a4289bef4c20b0fca643fd86c34557c45f81e5979e32edc57921c00fe",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write",
+      "line": 360,
+      "call_sha256": "f861f90b9374c5411c1cf8534ecd749df0764ad45d8d63ac7a9a95a0138a4c8d",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 414,
+      "call_sha256": "a8940e6469b01dc9adc1c62fd5fbe4e6559224c1e02881478683046e96d02c82",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "mkdir",
+      "line": 434,
+      "call_sha256": "cfec29c4a9e3c39fa4661c383067aa7bf3ee927b39d286b65dd2b8589fbc6b10",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "mkdir",
+      "line": 435,
+      "call_sha256": "fd461df055fc9e4716efd0a0faff95913bcae404bb40f1007d1fa9b2f0316f5c",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 437,
+      "call_sha256": "9be5589df95471dadbd33e6c9038ea7b3ebf6965c6f13fe62a79be4f8770df75",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "unlink",
+      "line": 459,
+      "call_sha256": "8bd13bddb94732148e5cb0c9ff22ffc4963501dde994e7c73c1e3ecbe0857d2d",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "rmdir",
+      "line": 459,
+      "call_sha256": "ba3f779fc6645d7c57c9f5ec20e33509da1100e60bafb9f17df27a9491704111",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "rmdir",
+      "line": 461,
+      "call_sha256": "2a46ded784a6f820814a00fc73b651d0a56619af6cf3b019a2387fb2ed4578f5",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "unlink",
+      "line": 461,
+      "call_sha256": "2db2249bb6e89e89f07f360cbcc6ad6b208eda1ac8700a1831ba787794690bff",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "rename",
+      "line": 468,
+      "call_sha256": "ad68b6d0a3aeb75ddc46bdda95f19bc3eb6a3b860681828ce61492cf6c53b0eb",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "mkdir",
+      "line": 469,
+      "call_sha256": "0fbd64194cbe7c7cdb92510d20b6fcb86b6b52c71206d9bab75b5ba12e1dde04",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 470,
+      "call_sha256": "2e198ee46fadb3f5a8386bf1c587cc8b0f490136802c91fe81e09f20e33d9c5a",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "rename",
+      "line": 486,
+      "call_sha256": "16d76239e09d2284503ce52a25bc88d2074ce47f31e7705cc6d6624d6a267ec5",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "rename",
+      "line": 488,
+      "call_sha256": "16d76239e09d2284503ce52a25bc88d2074ce47f31e7705cc6d6624d6a267ec5",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "mkdir",
+      "line": 489,
+      "call_sha256": "0fbd64194cbe7c7cdb92510d20b6fcb86b6b52c71206d9bab75b5ba12e1dde04",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 490,
+      "call_sha256": "2e198ee46fadb3f5a8386bf1c587cc8b0f490136802c91fe81e09f20e33d9c5a",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 508,
+      "call_sha256": "42aad9cbee08f3f00b4c9df70576d1b233bfeb557b55af45d1268e55e67a8e0a",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "link",
+      "line": 511,
+      "call_sha256": "29e1e8995420648c9dd2d480d01f263acbfbb8fdf255e32f59b8d6185e513d75",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "unlink",
+      "line": 521,
+      "call_sha256": "e947d95510b1f238a23ed7803a95db47aec3ba739daa1be4f166bafcba87d82a",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "link",
+      "line": 522,
+      "call_sha256": "6e3f838099305b439fa36677ae82ab9c57ddd3f3f0d45ee9cb7c0c0fd190c05f",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 630,
+      "call_sha256": "ee960f697a03d8196268b61541e9ae57e2904f16258bdc4a6420e9d03d567390",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 730,
+      "call_sha256": "ced221356e96992801e9fcfcf99142e6dcfb4ad8e1d15c3c80d8f629c191ef77",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write_bytes",
+      "line": 739,
+      "call_sha256": "d9bf4cd5779dc8338a5053b6fc15cad16d9e0d112c163b8f580c1c5ce64eba82",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/python/test_document_storage.py",
+      "api": "write",
+      "line": 797,
+      "call_sha256": "95963e0a1869e6de645ab4e270695b17ff59ee063e4c6895a75c55c1476f036d",
+      "source_sha256": "7a4be6d6b7868e0b58f50c3bfebfc20d7e25da256a85ca3bcbc37908fe10fa75",
+      "imports": [
+        "__future__",
+        "collections.abc",
+        "concurrent.futures",
+        "contextlib",
+        "cv_foundation.document_storage",
+        "cv_foundation.document_storage_fs",
+        "pathlib",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
+      "regression_test": "tests/python/test_document_storage.py"
     }
   ],
   "review": "Main manual per-call classification for UI role integration2026-11-02. Exact source/helper hashes; inherited classifications retained, changed dependencies explicitly reviewed. No broad path exception or OS-wide interception. SAME reviewer must assess current diff.",
