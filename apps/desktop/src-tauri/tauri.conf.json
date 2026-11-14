@@ -8,6 +8,9 @@
     "windows": [
       {
         "title": "Quản lý hồ sơ tuyển dụng",
+        "center": true,
+        "preventOverflow": true,
+        "visible": false,
         "width": 1280,
         "height": 800,
         "minWidth": 640,
