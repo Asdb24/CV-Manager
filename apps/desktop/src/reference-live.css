@@ -75,10 +75,37 @@ html:has(.live-workspace) {
 /* Reference Login composition; the realm card is configured, not a switch. */
 .live-workspace .company-login {
   min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.live-workspace .company-login > section {
+  min-width: 0;
 }
 .live-workspace .company-login-form {
   display: block;
   width: 100%;
+}
+@media (max-width: 760px) {
+  .live-workspace .company-login {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-workspace .company-login .signin-side {
+    grid-row: 1;
+    padding-block: 0;
+  }
+  .live-workspace .company-login .signin-form h2 {
+    margin-block: 0 var(--cv-space-3);
+  }
+  .live-workspace .company-login .configured-realm {
+    margin-block-start: var(--cv-space-4);
+  }
+  .live-workspace .company-login .realm-help {
+    min-height: 0;
+    margin-block: var(--cv-space-2) var(--cv-space-4);
+  }
+  .live-workspace .company-login .signin-field {
+    margin-block-end: var(--cv-space-4);
+  }
 }
 .live-workspace .company-login-brand {
   display: inline-flex;
