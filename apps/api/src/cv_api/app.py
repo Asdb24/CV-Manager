@@ -25,7 +25,7 @@ from starlette.responses import JSONResponse
 from cv_api.application_routes import router as application_router
 from cv_api.application_validation import project_validation as application_validation
 from cv_api.applications import ApplicationError, Applications
-from cv_api.auth_boundary import AuthenticationBoundary
+from cv_api.auth_boundary import AuthenticationBoundary, pdf_slots
 from cv_api.auth_routes import proof, router
 from cv_api.authentication import Authentication, AuthenticationError
 from cv_api.candidate_routes import router as candidate_router
@@ -34,7 +34,10 @@ from cv_api.candidates import CandidateError, Candidates
 from cv_api.companies import Companies, CompanyError
 from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
-from cv_api.documents import configured_documents
+from cv_api.documents import DocumentError, configured_documents
+from cv_api.pdf_routes import pdf_error
+from cv_api.pdf_routes import router as pdf_router
+from cv_api.pdf_validation import PdfValidationError
 from cv_api.position_routes import router as position_router
 from cv_api.position_validation import project_validation
 from cv_api.positions import PositionError, Positions
@@ -56,18 +59,36 @@ def create_app(settings: Settings) -> FastAPI:
         yield
 
     app = FastAPI(title="Agency CV API", version="0.1.0", lifespan=lifespan)
-    app.state.documents = configured_documents(authentication, settings)
+    documents = configured_documents(authentication, settings)
+    app.state.documents = documents
+    pdf_requests = pdf_slots(settings.resources)
+    app.add_middleware(
+        AuthenticationBoundary,
+        settings=settings,
+        max_bytes=authentication.policy.request_max_bytes,
+        pdf_requests=pdf_requests,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.network.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Bootstrap-Authority"],
-    )
-    app.add_middleware(
-        AuthenticationBoundary, settings=settings, max_bytes=authentication.policy.request_max_bytes
+        allow_methods=["GET", "POST", "PUT"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Idempotency-Key",
+            "X-Bootstrap-Authority",
+            "Range",
+            "If-Range",
+        ],
+        expose_headers=["Accept-Ranges", "Content-Range", "Content-Disposition"],
     )
     app.include_router(router(authentication))
+    app.include_router(
+        pdf_router(documents, settings.resources, settings.network.request_timeout_ms, pdf_requests)
+    )
+    app.add_exception_handler(DocumentError, pdf_error)
+    app.add_exception_handler(PdfValidationError, pdf_error)
     companies = Companies(authentication, settings.resources)
     app.include_router(company_router(companies))
     app.include_router(company_metadata_router(companies))

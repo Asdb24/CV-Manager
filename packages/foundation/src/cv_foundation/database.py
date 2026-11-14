@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0043_document_storage"
+SCHEMA_REVISION = "0044_staff_pdf_upload"
 
 
 class PersistenceError(RuntimeError):
@@ -77,6 +77,7 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1309": "STORAGE_CONFLICT",
         "P1310": "STORAGE_UNAVAILABLE",
         "P1311": "STORAGE_ROOT_MISMATCH",
+        "P1401": "PDF_DUPLICATE_REVIEW",
         "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",

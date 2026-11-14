@@ -19,7 +19,7 @@ from cv_foundation.document_storage import (
     StorageError,
 )
 from cv_foundation.settings import ClosedModel, DocumentStoragePolicy, Settings
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from cv_api.authentication import Authentication, AuthenticationError
 
@@ -46,6 +46,17 @@ class DocumentReceipt(ClosedModel):
     invalidated_at: datetime | None
 
 
+class PdfRecord(DocumentReceipt):
+    file_name: str
+    page_count: int = Field(gt=0)
+    version_number: int = Field(gt=0)
+
+
+class PdfPage(ClosedModel):
+    items: list[PdfRecord]
+    next_after: int | None
+
+
 class _OwnedDocument(DocumentReceipt):
     object_key: UUID
 
@@ -67,6 +78,7 @@ _DB_ERRORS = {
     "STORAGE_CONFLICT": "STORAGE_CONFLICT",
     "STORAGE_UNAVAILABLE": "STORAGE_UNAVAILABLE",
     "STORAGE_ROOT_MISMATCH": "STORAGE_ROOT_MISMATCH",
+    "PDF_DUPLICATE_REVIEW": "PDF_DUPLICATE_REVIEW",
 }
 _INTEGRITY_ERRORS = {"STORAGE_MISSING", "STORAGE_INTEGRITY_FAILED"}
 
@@ -172,6 +184,8 @@ class Documents:
         operation: UUID,
         size: int,
         digest: str,
+        *,
+        pdf_source: tuple[str, bool] | None = None,
     ) -> DocumentReceipt:
         if (
             type(size) is not int
@@ -180,10 +194,13 @@ class Documents:
             or re.fullmatch("[0-9a-f]{64}", digest) is None
         ):
             raise DocumentError("STORAGE_INPUT_INVALID")
+        statement = "SELECT cv.storage_reserve_v1(%s,%s,%s,%s,%s,%s::cv.digest,%s,%s)"
+        if pdf_source is not None:
+            statement = "SELECT cv.staff_pdf_reserve_v1(%s,%s,%s,%s,%s,%s::cv.digest,%s,%s,%s,%s)"
         with self._staff(proof) as tx:
             record = self._document(
                 tx,
-                "SELECT cv.storage_reserve_v1(%s,%s,%s,%s,%s,%s::cv.digest,%s,%s)",
+                statement,
                 candidate,
                 candidate_revision,
                 operation,
@@ -191,10 +208,27 @@ class Documents:
                 digest,
                 self.policy.intent_ttl_seconds,
                 self.policy.scanner_required,
+                *(pdf_source or ()),
             )
             if record.state == "finalized":
                 self._verify_replay(record)
         return self._receipt(record)
+
+    def pending_pdf(
+        self, proof: str, candidate: UUID, candidate_revision: int, operation: UUID
+    ) -> DocumentReceipt:
+        with self._staff(proof) as tx:
+            record = self._intent(tx, candidate, candidate_revision, operation)
+            # Only a Phase 14 reservation may be finalized by the PDF transport.
+            self._one(
+                tx,
+                "SELECT cv.staff_pdf_registered_v1(%s,%s,%s,%s)",
+                self.realm,
+                candidate,
+                candidate_revision,
+                operation,
+            )
+            return self._receipt(record)
 
     def stage(
         self,
@@ -247,9 +281,20 @@ class Documents:
         return self._receipt(record)
 
     def finalize(
-        self, proof: str, candidate: UUID, candidate_revision: int, operation: UUID
+        self,
+        proof: str,
+        candidate: UUID,
+        candidate_revision: int,
+        operation: UUID,
+        *,
+        pdf_pages: int | None = None,
     ) -> DocumentReceipt:
         with self._staff(proof) as tx:
+            if pdf_pages is not None:
+                tx.execute(
+                    "SELECT cv.staff_pdf_admit_v1(%s,%s,%s,%s,%s)",
+                    (self.realm, candidate, candidate_revision, operation, pdf_pages),
+                )
             record = self._intent(tx, candidate, candidate_revision, operation)
             if record.state == "finalized":
                 self._verify_replay(record)
@@ -271,8 +316,63 @@ class Documents:
                 raise DocumentError("STORAGE_CONFLICT")
         return self._receipt(record)
 
-    def read(self, proof: str, candidate: UUID, candidate_revision: int, document: UUID) -> bytes:
+    def _pdf_page(
+        self,
+        tx: Transaction,
+        candidate: UUID,
+        candidate_revision: int,
+        after: int | None = None,
+        target: UUID | None = None,
+    ) -> PdfPage:
+        raw = self._one(
+            tx,
+            "SELECT cv.staff_pdf_list_v1(%s,%s,%s,%s,%s)",
+            self.realm,
+            candidate,
+            candidate_revision,
+            after,
+            target,
+        )
+        try:
+            page = PdfPage.model_validate(raw)
+        except ValidationError:
+            raise DocumentError("STORAGE_UNAVAILABLE") from None
+        if target is not None and not page.items:
+            raise DocumentError("STORAGE_NOT_FOUND")
+        if self.policy.scanner_required:
+            return PdfPage(
+                items=[
+                    item.model_copy(update={"security_state": "quarantined"}) for item in page.items
+                ],
+                next_after=page.next_after,
+            )
+        return page
+
+    def pdf_page(
+        self, proof: str, candidate: UUID, candidate_revision: int, after: int | None = None
+    ) -> PdfPage:
         with self._staff(proof) as tx:
+            return self._pdf_page(tx, candidate, candidate_revision, after)
+
+    def pdf_record(
+        self, proof: str, candidate: UUID, candidate_revision: int, document: UUID
+    ) -> PdfRecord:
+        with self._staff(proof) as tx:
+            return self._pdf_page(tx, candidate, candidate_revision, target=document).items[0]
+
+    def read(
+        self,
+        proof: str,
+        candidate: UUID,
+        candidate_revision: int,
+        document: UUID,
+        *,
+        admitted_pdf: bool = False,
+        max_read_bytes: int | None = None,
+    ) -> bytes:
+        with self._staff(proof) as tx:
+            if admitted_pdf:
+                self._pdf_page(tx, candidate, candidate_revision, target=document)
             record = self._document(
                 tx,
                 "SELECT cv.storage_document_v1(%s,%s,%s,%s,%s)",
@@ -283,6 +383,8 @@ class Documents:
             )
             if self.policy.scanner_required:
                 raise DocumentError("STORAGE_SECURITY_CHECK_REQUIRED")
+            if record.byte_count > (self.max_bytes if max_read_bytes is None else max_read_bytes):
+                raise DocumentError("PDF_UPLOAD_LIMIT" if admitted_pdf else "STORAGE_UNAVAILABLE")
             try:
                 data = self.files.read_verified(
                     record.object_key, record.byte_count, record.content_digest

@@ -32,6 +32,7 @@ import { CandidateDetail, actionLabels, consentLabels } from "./detail";
 import "./style.css";
 import { ApplicationsWorkspace } from "../applications/workspace";
 import { describeRestore } from "../restore-summary";
+import { CandidatePdfs } from "../documents/workspace";
 
 type Editor = { kind: CandidateCommand["kind"]; base: Candidate | null };
 
@@ -736,6 +737,12 @@ export function CandidateWorkspace({
                 void moreHistory();
               }}
             >
+              <CandidatePdfs
+                key={`${authority}:${detail.id}:${detail.revision}:${detail.privacy_epoch}`}
+                session={session}
+                candidate={detail}
+                canWrite={canWrite}
+              />
               <ApplicationsWorkspace
                 key={
                   detail.id + ":" + detail.scope_id + ":" + detail.privacy_epoch

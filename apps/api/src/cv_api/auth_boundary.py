@@ -1,17 +1,40 @@
 """Origin, transport and bounded-body admission before private route execution."""
 
 import asyncio
+import re
 
-from cv_foundation.settings import Profile, Settings
+from cv_foundation.settings import Profile, Resources, Settings
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from cv_api.pdf_validation import MAX_PDF_INPUT_BYTES
+
+PDF_CONTENT_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/[^/]+/content\Z")
+PDF_BODY_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/uploads/[^/]+/bytes\Z")
+
+
+def pdf_byte_limit(resources: Resources) -> int:
+    return min(resources.max_pdf_bytes, resources.temp_capacity_bytes, MAX_PDF_INPUT_BYTES)
+
+
+def pdf_slots(resources: Resources) -> asyncio.Semaphore:
+    return asyncio.Semaphore(
+        min(
+            resources.worker_concurrency, resources.temp_capacity_bytes // pdf_byte_limit(resources)
+        )
+    )
+
 
 class AuthenticationBoundary:
-    def __init__(self, app: ASGIApp, settings: Settings, max_bytes: int) -> None:
+    def __init__(
+        self, app: ASGIApp, settings: Settings, max_bytes: int, pdf_requests: asyncio.Semaphore
+    ) -> None:
         self.app = app
         self.settings = settings
         self.max_bytes = max_bytes
+        self.pdf_requests = pdf_requests
+        self.waiting_pdf_reads = 0
+        self.pdf_queue_size = settings.resources.worker_queue_size
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -51,8 +74,52 @@ class AuthenticationBoundary:
                 headers={"Cache-Control": "no-store"},
             )(scope, receive, send)
             return
+        pdf_upload = scope["method"] == "PUT" and PDF_BODY_PATH.fullmatch(path) is not None
+        pdf_read = scope["method"] == "GET" and PDF_CONTENT_PATH.fullmatch(path) is not None
+        if pdf_read:
+            waiting = self.pdf_requests.locked()
+            if waiting and self.waiting_pdf_reads >= self.pdf_queue_size:
+                await self._busy(receive, send, scope)
+                return
+            if waiting:
+                self.waiting_pdf_reads += 1
+            try:
+                await asyncio.wait_for(
+                    self.pdf_requests.acquire(), self.settings.network.request_timeout_ms / 1000
+                )
+            except TimeoutError:
+                await self._busy(receive, send, scope)
+                return
+            finally:
+                if waiting:
+                    self.waiting_pdf_reads -= 1
+            try:
+                await self._dispatch(scope, receive, send, private, public)
+            finally:
+                self.pdf_requests.release()
+            return
+        await self._dispatch(scope, receive, send, private, public, buffer_body=not pdf_upload)
+
+    @staticmethod
+    async def _busy(receive: Receive, send: Send, scope: Scope) -> None:
+        await JSONResponse(
+            {"code": "PDF_UPLOAD_BUSY", "message": "Đang xử lý tài liệu khác. Hãy thử lại."},
+            status_code=503,
+            headers={"Cache-Control": "no-store"},
+        )(scope, receive, send)
+
+    async def _dispatch(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+        private: bool,
+        public: bool,
+        *,
+        buffer_body: bool = True,
+    ) -> None:
         replay = receive
-        if private and scope["method"] in {"POST", "PUT", "PATCH"}:
+        if buffer_body and private and scope["method"] in {"POST", "PUT", "PATCH"}:
             data = bytearray()
             deadline = (
                 asyncio.get_running_loop().time() + self.settings.network.request_timeout_ms / 1000
@@ -71,23 +138,26 @@ class AuthenticationBoundary:
                     return
                 if message["type"] == "http.disconnect":
                     return
-                data.extend(message.get("body", b""))
-                if len(data) > self.max_bytes:
+                chunk = message.get("body", b"")
+                if len(data) + len(chunk) > self.max_bytes:
                     await JSONResponse(
                         {"code": "REQUEST_LIMIT", "message": "Yêu cầu vượt giới hạn kích thước."},
                         status_code=413,
                         headers={"Cache-Control": "no-store"},
                     )(scope, receive, send)
                     return
+                data.extend(chunk)
                 if not message.get("more_body", False):
                     break
-            delivered = False
+            payload: bytes | None = bytes(data)
+            del data
 
             async def body_receive() -> Message:
-                nonlocal delivered
-                if not delivered:
-                    delivered = True
-                    return {"type": "http.request", "body": bytes(data), "more_body": False}
+                nonlocal payload
+                if payload is not None:
+                    body = payload
+                    payload = None
+                    return {"type": "http.request", "body": body, "more_body": False}
                 return await receive()
 
             replay = body_receive

@@ -1,0 +1,64 @@
+.pdf-section-heading,
+.pdf-row,
+.pdf-actions,
+.pdf-viewer-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.candidate-pdfs {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.candidate-pdfs p {
+  margin: 0;
+}
+.pdf-row-details {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+.pdf-file-name {
+  overflow-wrap: anywhere;
+  padding-inline-end: 1.5rem;
+}
+.pdf-list,
+.pdf-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pdf-list > li {
+  border-top: 1px solid var(--border);
+  padding-block: 0.625rem;
+}
+.pdf-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.pdf-viewer-dialog {
+  max-width: min(54rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  gap: 0.75rem;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.pdf-viewer-pages {
+  width: 100%;
+  overflow: auto;
+  min-height: 4rem;
+  max-height: 68dvh;
+  background: var(--muted);
+}
+.pdf-viewer-pages canvas {
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+.pdf-viewer-pages canvas:not([hidden]) {
+  display: block;
+}

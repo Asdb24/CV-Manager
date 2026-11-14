@@ -259,4 +259,25 @@ def current_migrations(root: Path) -> dict[str, Any]:
         )
     ):
         raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
-    return dict(storage)
+    pdf_path = root / "contracts/migration-state-14.json"
+    pdf = json.loads(pdf_path.read_bytes())
+    added_pdf = {
+        "apps/api/migrations/versions/0044_staff_pdf_upload.py",
+        "apps/api/migrations/versions/0044_staff_pdf_upload.sql",
+        "apps/api/migrations/versions/0044_staff_pdf_upload_down.sql",
+    }
+    if (
+        pdf.get("base_manifest") != storage_path.relative_to(root).as_posix()
+        or pdf.get("base_sha256") != hashlib.sha256(storage_path.read_bytes()).hexdigest()
+        or pdf.get("owner_phase") != "14"
+        or pdf.get("state") != "implemented"
+        or pdf.get("head") != "0044_staff_pdf_upload"
+        or pdf["expected_revisions"] != [*storage["expected_revisions"], pdf["head"]]
+        or set(pdf["files_sha256"]) != set(storage["files_sha256"]) | added_pdf
+        or any(
+            pdf["files_sha256"].get(name) != digest
+            for name, digest in storage["files_sha256"].items()
+        )
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    return dict(pdf)
