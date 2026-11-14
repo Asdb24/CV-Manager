@@ -423,7 +423,7 @@
       "call_sha256": "759262bc6dcec72b1b4b0093e8cad1d283c3cc9ce034a7608d770606a81d98bf",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
@@ -455,7 +455,7 @@
       "call_sha256": "0e7a1c92099b87d12e5c03d57e3c3f5ce14bca7ed09464d643e4ddb8a755c735",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
@@ -487,7 +487,7 @@
       "call_sha256": "ded9c9399b87dfad6f86b41264b5d4e3c23177651d5aca1460a8920c5e1f949b",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
@@ -518,7 +518,7 @@
       "call_sha256": "f1570e00f140dffc71e0e214fb21460c8d373880aa14cbecb7a52272197929a0",
       "category": "private-runtime",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
         "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
         "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
@@ -6789,7 +6789,7 @@
       "call_sha256": "4708179ed747429e6c508cc09cce4b3c2e1dd0c206b34043e1a1500a31d29bf4",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6822,7 +6822,7 @@
       "call_sha256": "2f72a187a75898cddc7a42260f843534de874b8c922b5c1f1de2531d89d1edcc",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6855,7 +6855,7 @@
       "call_sha256": "582e7a7c2a8d987fce43813e138e3819ba33ecb2a14ad903b7424b4d1a90f4f5",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6888,7 +6888,7 @@
       "call_sha256": "5a0dd2a60c9e372383e98ae3fd7d47387a85eec618c6eb6d1f3284fb4d8c6a0f",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6921,7 +6921,7 @@
       "call_sha256": "eeb9d9e9e4f9ac3d5216305142adc68a55d10e906273720c98c55582c5209d29",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6954,7 +6954,7 @@
       "call_sha256": "d62000469dc1a607260928a0003f46b035caa7e981b3ee784079e4b879f9ad3c",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -6987,7 +6987,7 @@
       "call_sha256": "c1e26a540108f38775d098675e2757b39c3c5e69b8aea5ca2103bc22e062816d",
       "category": "disposable-fixture",
       "dependencies": {
-        "packages/foundation/src/cv_foundation/migration_ledger.py": "0884fd66389f4c2cc172ef7c0315c109365ab94f07f61414af2d602168f30604",
+        "packages/foundation/src/cv_foundation/migration_ledger.py": "06898ad1a204a34ada900ebbdd6e30755317c4729d5399a88a2363c86b9d9842",
         "tests/auth/candidate_fixture.py": "157f778837307db725b4497486da48e8390f9c8745bc6c888b5ff0ecea866eff",
         "tests/auth/conftest.py": "0f2eec7005ed41d6f87cd21635656c8d97c67e5cc691da0881412296c8a02570",
         "tests/auth/test_candidate_limits_configuration.py": "1dfd9c66b6f45a2f45ac372e4928d890a7b2016222e416cab4850ee8ee1e7a0d"
@@ -13746,7 +13746,7 @@
       "api": "replace",
       "line": 1226,
       "call_sha256": "cff8251bd6489c142fd54840ce47c49c3f01712a36a096b682ae6ad1a3e40c48",
-      "source_sha256": "047eb9f4c959e1342a512798d25cd56b57af80f819e8554a95997ef01023c9b0",
+      "source_sha256": "05af0a5dbb30be068c944caa965f731a28b629b6b416707951e01da255ee50c8",
       "imports": [
         "__future__",
         "collections.abc",
@@ -14693,6 +14693,229 @@
       "category": "disposable-fixture",
       "reason": "Writes only synthetic fixture files and links below pytest-owned roots to test native storage containment and recovery.",
       "regression_test": "tests/python/test_document_storage.py"
+    },
+    {
+      "path": "tests/auth/test_phase14_pdf.py",
+      "api": "write",
+      "line": 51,
+      "call_sha256": "f66eb3c540184d2157d79ee9e0397c49d814cd4d1f92f579a3d8238ad65027b3",
+      "source_sha256": "571aecb4c04e211492f849f3942ea5a1065c65b911847cc68e5ca5cc0e0e04aa",
+      "imports": [
+        "collections.abc",
+        "conftest",
+        "cv_api.app",
+        "fastapi.testclient",
+        "hashlib",
+        "httpx",
+        "io",
+        "pypdf",
+        "pypdf.generic",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "test_phase12_migration",
+        "test_phase13_storage_integration",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Serialize a synthetic PDF to an in-memory BytesIO fixture.",
+      "regression_test": "tests/auth/test_phase14_pdf.py"
+    },
+    {
+      "path": "tests/auth/test_phase14_pdf.py",
+      "api": "replace",
+      "line": 137,
+      "call_sha256": "47d52749546a37213506597bf69fb07a36169dc6b6f80621bccf63525fbef00e",
+      "source_sha256": "571aecb4c04e211492f849f3942ea5a1065c65b911847cc68e5ca5cc0e0e04aa",
+      "imports": [
+        "collections.abc",
+        "conftest",
+        "cv_api.app",
+        "fastapi.testclient",
+        "hashlib",
+        "httpx",
+        "io",
+        "pypdf",
+        "pypdf.generic",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "test_phase12_migration",
+        "test_phase13_storage_integration",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Replace an isolated test URL candidate ID in memory to assert a denied foreign-record request.",
+      "regression_test": "tests/auth/test_phase14_pdf.py"
+    },
+    {
+      "path": "tests/python/test_pdf_validation.py",
+      "api": "write",
+      "line": 123,
+      "call_sha256": "f66eb3c540184d2157d79ee9e0397c49d814cd4d1f92f579a3d8238ad65027b3",
+      "source_sha256": "b2640597e6101741c941ae84ef5dc2850ad13362a4cece23b4fa1d94838a29ac",
+      "imports": [
+        "__future__",
+        "cv_api.pdf_validation",
+        "io",
+        "pypdf",
+        "pypdf.actions",
+        "pypdf.generic",
+        "struct"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Serialize a synthetic PDF to an in-memory BytesIO fixture.",
+      "regression_test": "tests/python/test_pdf_validation.py"
+    },
+    {
+      "path": "tests/python/test_pdf_validation.py",
+      "api": "replace",
+      "line": 184,
+      "call_sha256": "de17d9d9d863658079b55e085f55fdaf8d85396748283a868811f459a0b0c27c",
+      "source_sha256": "b2640597e6101741c941ae84ef5dc2850ad13362a4cece23b4fa1d94838a29ac",
+      "imports": [
+        "__future__",
+        "cv_api.pdf_validation",
+        "io",
+        "pypdf",
+        "pypdf.actions",
+        "pypdf.generic",
+        "struct"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Mutate synthetic PDF fixture bytes in memory to exercise malformed content rejection.",
+      "regression_test": "tests/python/test_pdf_validation.py"
+    },
+    {
+      "path": "tests/python/test_pdf_validation.py",
+      "api": "replace",
+      "line": 185,
+      "call_sha256": "1852ced71f0dd0be39771f600e010dbfecdef8662a453eeb22afacc2c2f62be6",
+      "source_sha256": "b2640597e6101741c941ae84ef5dc2850ad13362a4cece23b4fa1d94838a29ac",
+      "imports": [
+        "__future__",
+        "cv_api.pdf_validation",
+        "io",
+        "pypdf",
+        "pypdf.actions",
+        "pypdf.generic",
+        "struct"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Mutate synthetic PDF fixture bytes in memory to exercise malformed content rejection.",
+      "regression_test": "tests/python/test_pdf_validation.py"
+    },
+    {
+      "path": "tests/python/test_pdf_validation.py",
+      "api": "replace",
+      "line": 187,
+      "call_sha256": "06524be0e8e9847ed3773d99b4b33d3864f3da0c6b4d515fa50fe063bba1959a",
+      "source_sha256": "b2640597e6101741c941ae84ef5dc2850ad13362a4cece23b4fa1d94838a29ac",
+      "imports": [
+        "__future__",
+        "cv_api.pdf_validation",
+        "io",
+        "pypdf",
+        "pypdf.actions",
+        "pypdf.generic",
+        "struct"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Mutate synthetic PDF fixture bytes in memory to exercise malformed content rejection.",
+      "regression_test": "tests/python/test_pdf_validation.py"
+    },
+    {
+      "path": "tests/python/test_pdf_validation.py",
+      "api": "replace",
+      "line": 188,
+      "call_sha256": "74e7c0c351ed54ba0464fc4e56e41ffea07ff8e6bd1ae5af949c133ff2831a37",
+      "source_sha256": "b2640597e6101741c941ae84ef5dc2850ad13362a4cece23b4fa1d94838a29ac",
+      "imports": [
+        "__future__",
+        "cv_api.pdf_validation",
+        "io",
+        "pypdf",
+        "pypdf.actions",
+        "pypdf.generic",
+        "struct"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Mutate synthetic PDF fixture bytes in memory to exercise malformed content rejection.",
+      "regression_test": "tests/python/test_pdf_validation.py"
+    },
+    {
+      "path": "tests/python/test_pdf_validation.py",
+      "api": "replace",
+      "line": 205,
+      "call_sha256": "04de2eb08dd37b7a5ed6aeb58b7e527dffed73e82deed721112bd89f0b91a789",
+      "source_sha256": "b2640597e6101741c941ae84ef5dc2850ad13362a4cece23b4fa1d94838a29ac",
+      "imports": [
+        "__future__",
+        "cv_api.pdf_validation",
+        "io",
+        "pypdf",
+        "pypdf.actions",
+        "pypdf.generic",
+        "struct"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Mutate synthetic PDF fixture bytes in memory to exercise malformed content rejection.",
+      "regression_test": "tests/python/test_pdf_validation.py"
+    },
+    {
+      "path": "tests/python/test_pdf_validation.py",
+      "api": "write",
+      "line": 294,
+      "call_sha256": "f66eb3c540184d2157d79ee9e0397c49d814cd4d1f92f579a3d8238ad65027b3",
+      "source_sha256": "b2640597e6101741c941ae84ef5dc2850ad13362a4cece23b4fa1d94838a29ac",
+      "imports": [
+        "__future__",
+        "cv_api.pdf_validation",
+        "io",
+        "pypdf",
+        "pypdf.actions",
+        "pypdf.generic",
+        "struct"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Serialize a synthetic PDF to an in-memory BytesIO fixture.",
+      "regression_test": "tests/python/test_pdf_validation.py"
+    },
+    {
+      "path": "tests/python/test_pdf_validation.py",
+      "api": "write",
+      "line": 330,
+      "call_sha256": "f66eb3c540184d2157d79ee9e0397c49d814cd4d1f92f579a3d8238ad65027b3",
+      "source_sha256": "b2640597e6101741c941ae84ef5dc2850ad13362a4cece23b4fa1d94838a29ac",
+      "imports": [
+        "__future__",
+        "cv_api.pdf_validation",
+        "io",
+        "pypdf",
+        "pypdf.actions",
+        "pypdf.generic",
+        "struct"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Serialize a synthetic PDF to an in-memory BytesIO fixture.",
+      "regression_test": "tests/python/test_pdf_validation.py"
+    },
+    {
+      "path": "tests/python/test_pdf_validation.py",
+      "api": "write",
+      "line": 342,
+      "call_sha256": "f66eb3c540184d2157d79ee9e0397c49d814cd4d1f92f579a3d8238ad65027b3",
+      "source_sha256": "b2640597e6101741c941ae84ef5dc2850ad13362a4cece23b4fa1d94838a29ac",
+      "imports": [
+        "__future__",
+        "cv_api.pdf_validation",
+        "io",
+        "pypdf",
+        "pypdf.actions",
+        "pypdf.generic",
+        "struct"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Serialize a synthetic PDF to an in-memory BytesIO fixture.",
+      "regression_test": "tests/python/test_pdf_validation.py"
     }
   ],
   "review": "Main manual per-call classification for UI role integration2026-11-02. Exact source/helper hashes; inherited classifications retained, changed dependencies explicitly reviewed. No broad path exception or OS-wide interception. SAME reviewer must assess current diff.",

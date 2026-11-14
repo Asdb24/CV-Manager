@@ -30,6 +30,7 @@ import {
 import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
 import { OverviewDesk } from "./overview";
+import { PdfUploads } from "./documents/uploads";
 
 const configuration = __CLIENT_CONFIGURATION__;
 const access = new DesktopAccess(configuration);
@@ -103,6 +104,17 @@ function Heading({
         <p>{description}</p>
       </div>
     </header>
+  );
+}
+function ActiveShell() {
+  useSyncExternalStore(access.subscribe, access.snapshot);
+  return (
+    <PdfUploads
+      session={access.session}
+      progressIntervalMs={configuration.company_ui.session_recheck_ms}
+    >
+      <Shell />
+    </PdfUploads>
   );
 }
 function Shell() {
@@ -298,7 +310,7 @@ createRoot(element).render(
       </Suspense>
     ) : (
       <UIProvider appearance="reference">
-        <Shell />
+        <ActiveShell />
       </UIProvider>
     )}
   </StrictMode>,

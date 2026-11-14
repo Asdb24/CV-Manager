@@ -1253,8 +1253,14 @@ def test_populated_legacy_storage_upgrade_keeps_positional_writes(
             ).fetchone() == (None, None)
 
 
-def test_empty_down_then_up_storage_catalog(workspace: AuthWorkspace) -> None:
-    w = workspace
+def test_empty_down_then_up_storage_catalog(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    with make_workspace(pytestconfig, monkeypatch, "local", tmp_path, migration_revision=HEAD) as w:
+        check_empty_storage_catalog(w)
+
+
+def check_empty_storage_catalog(w: AuthWorkspace) -> None:
     assert migration_revision(w) == HEAD
     migrate(w, "downgrade", PREDECESSOR)
     assert migration_revision(w) == PREDECESSOR
