@@ -377,6 +377,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["candidatePdfExtractionStatus"];
+        put?: never;
+        /** Run */
+        post: operations["runCandidatePdfExtraction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/assertions/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assertion */
+        get: operations["candidatePdfExtractionAssertion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/pages/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page */
+        get: operations["candidatePdfExtractionPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/remove": {
         parameters: {
             query?: never;
@@ -1092,6 +1144,42 @@ export interface components {
             /** Realm Key */
             realm_key: string;
         };
+        /** Assertion */
+        Assertion: {
+            /** Alias */
+            alias?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "skill" | "quantity" | "work_period" | "education" | "job_text" | "contact" | "private";
+            locator: components["schemas"]["Span"];
+            /** Normalized Value */
+            normalized_value?: string | null;
+            period?: components["schemas"]["Period"] | null;
+            /**
+             * Polarity
+             * @enum {string}
+             */
+            polarity: "asserted" | "negated" | "unknown";
+            /**
+             * Provenance
+             * @default unconfirmed_source
+             * @constant
+             */
+            provenance: "unconfirmed_source";
+            quantity?: components["schemas"]["Quantity"] | null;
+            /** Quote */
+            quote: string;
+            /** Section */
+            section: string;
+            /**
+             * Semantic Support
+             * @default unassessed
+             * @constant
+             */
+            semantic_support: "unassessed";
+        };
         /** BootstrapCreate */
         BootstrapCreate: {
             /** Agency Name */
@@ -1701,6 +1789,43 @@ export interface components {
              */
             committed: true;
         };
+        /** Coverage */
+        Coverage: {
+            /** Assertion Limit Reached */
+            assertion_limit_reached: boolean;
+            /**
+             * Authenticity
+             * @default verified_pdf_bytes_and_text_spans
+             * @constant
+             */
+            authenticity: "verified_pdf_bytes_and_text_spans";
+            /** Omitted Assertion Lines */
+            omitted_assertion_lines: number;
+            /** Omitted Pages */
+            omitted_pages: number;
+            /** Processed Pages */
+            processed_pages: number;
+            /** Reference Date */
+            reference_date?: null;
+            /** Sections */
+            sections: {
+                [key: string]: "observed" | "repeated" | "absent" | "unknown";
+            };
+            /**
+             * Semantic Support
+             * @default unassessed
+             * @constant
+             */
+            semantic_support: "unassessed";
+            /** Textless Pages */
+            textless_pages: number;
+            /**
+             * Version
+             * @default coverage-v1
+             * @constant
+             */
+            version: "coverage-v1";
+        };
         /** CriterionDefinition */
         CriterionDefinition: {
             /** Description */
@@ -1724,6 +1849,22 @@ export interface components {
             title: string;
             /** Weight */
             weight: string;
+        };
+        /** DatePart */
+        DatePart: {
+            /** Day */
+            day?: number | null;
+            /** Month */
+            month?: number | null;
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision: "year" | "month" | "day" | "ambiguous" | "open";
+            /** Source */
+            source: string;
+            /** Year */
+            year?: number | null;
         };
         /** DeclaredEngine */
         DeclaredEngine: {
@@ -1815,6 +1956,56 @@ export interface components {
             page: number;
             /** Start */
             start: number;
+        };
+        /** ExtractionAssertion */
+        ExtractionAssertion: {
+            assertion: components["schemas"]["Assertion"];
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Version Number */
+            version_number: number;
+        };
+        /** ExtractionPage */
+        ExtractionPage: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            page: components["schemas"]["Page"];
+            /** Version Number */
+            version_number: number;
+        };
+        /** ExtractionStatus */
+        ExtractionStatus: {
+            /** Assertion Count */
+            assertion_count: number;
+            /** Content Digest */
+            content_digest: string;
+            coverage: components["schemas"]["Coverage"] | null;
+            /** Definition Digest */
+            definition_digest: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Page Count */
+            page_count: number;
+            /** Result Digest */
+            result_digest: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "running" | "complete" | "partial" | "unreadable" | "failed";
+            /** Version Number */
+            version_number: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2024,6 +2215,20 @@ export interface components {
             /** Level */
             level: number;
         };
+        /** Page */
+        Page: {
+            /** Page */
+            page: number;
+            /** Reason */
+            reason: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "extracted" | "textless" | "omitted";
+            /** Text */
+            text: string;
+        };
         /** PdfLifecycle */
         PdfLifecycle: {
             /** Document Revision */
@@ -2095,6 +2300,18 @@ export interface components {
         PdfUploadProgress: {
             /** Received Bytes */
             received_bytes: number;
+        };
+        /** Period */
+        Period: {
+            /**
+             * Chronology
+             * @enum {string}
+             */
+            chronology: "ordered" | "reversed" | "unknown";
+            /** Elapsed Days */
+            elapsed_days?: number | null;
+            end: components["schemas"]["DatePart"];
+            start: components["schemas"]["DatePart"];
         };
         /** PolicyActivate */
         PolicyActivate: {
@@ -2364,6 +2581,21 @@ export interface components {
              * @enum {string}
              */
             severity: "error" | "warning";
+        };
+        /** Quantity */
+        Quantity: {
+            /** Decimal Places */
+            decimal_places: number;
+            /** Decimal Value */
+            decimal_value: string;
+            /** Months Denominator */
+            months_denominator: string | null;
+            /** Months Numerator */
+            months_numerator: string | null;
+            /** Source Unit */
+            source_unit: string;
+            /** Source Value */
+            source_value: string;
         };
         /** Readiness */
         Readiness: {
@@ -2666,6 +2898,25 @@ export interface components {
             status: "draft" | "approved";
             /** Title */
             title: string;
+        };
+        /** Span */
+        Span: {
+            /** Content Digest */
+            content_digest: string;
+            /** End */
+            end: number;
+            /**
+             * Namespace
+             * @default candidate_pdf
+             * @constant
+             */
+            namespace: "candidate_pdf";
+            /** Page */
+            page: number;
+            /** Quote Digest */
+            quote_digest: string;
+            /** Start */
+            start: number;
         };
         /** StaffAccess */
         StaffAccess: {
@@ -4436,6 +4687,324 @@ export interface operations {
             };
             /** @description Range Not Satisfiable */
             416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    candidatePdfExtractionStatus: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                candidate_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    runCandidatePdfExtraction: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                candidate_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    candidatePdfExtractionAssertion: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                candidate_id: string;
+                document_id: string;
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionAssertion"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    candidatePdfExtractionPage: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                candidate_id: string;
+                document_id: string;
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

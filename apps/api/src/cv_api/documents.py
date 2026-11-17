@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hmac
 import re
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
@@ -98,6 +100,7 @@ class Documents:
         self.max_bytes = max_bytes
         self.realm = realm
         self._root_registered = False
+        self._extraction_signing_key: bytes | None = None
 
     @staticmethod
     def _require_schema(tx: Transaction) -> None:
@@ -397,6 +400,75 @@ class Documents:
         if data is None:
             raise DocumentError("STORAGE_UNAVAILABLE")
         return data
+
+    def with_verified_pdf(
+        self,
+        proof: str,
+        candidate: UUID,
+        candidate_revision: int,
+        document: UUID,
+        action: Callable[[Transaction], object],
+        *,
+        max_bytes: int,
+    ) -> object:
+        """Verify the current occurrence while its database row is locked."""
+        with self._staff(proof) as tx:
+            self._pdf_page(tx, candidate, candidate_revision, target=document)
+            record = self._document(
+                tx,
+                "SELECT cv.storage_document_v1(%s,%s,%s,%s,%s)",
+                candidate,
+                candidate_revision,
+                document,
+                "read",
+            )
+            self._require_current_scanner_policy(record)
+            if record.byte_count > max_bytes:
+                raise DocumentError("STORAGE_UNAVAILABLE")
+            try:
+                valid = (
+                    self.files.probe_final(
+                        record.object_key, record.byte_count, record.content_digest
+                    )
+                    == FileProbe.VALID
+                )
+            except StorageError as error:
+                if str(error) not in _INTEGRITY_ERRORS:
+                    raise
+                valid = False
+            if valid:
+                return action(tx)
+            self._invalidate(tx, candidate, candidate_revision, document, record.revision)
+        raise DocumentError("STORAGE_UNAVAILABLE")
+
+    def finish_verified_pdf(
+        self,
+        proof: str,
+        candidate: UUID,
+        candidate_revision: int,
+        document: UUID,
+        lease: UUID,
+        definition: str,
+        result_digest: str,
+        complete: Callable[[Transaction, str], None],
+        *,
+        max_bytes: int,
+    ) -> None:
+        key = self._extraction_signing_key
+
+        def attest(tx: Transaction) -> None:
+            nonlocal key
+            if key is None:
+                material = self.files.extraction_root_proof()
+                tx.execute("SELECT cv.staff_pdf_enroll_signer_v1(%s,%s)", (self.realm, material))
+                key = sha256(b"cv-pdf-extraction-key-v1" + material).digest()
+            message = f"cv-pdf-extraction-result-v1:{lease}:{definition}:{result_digest}"
+            complete(tx, hmac.digest(key, message.encode("ascii"), "sha256").hex())
+
+        self.with_verified_pdf(
+            proof, candidate, candidate_revision, document, attest, max_bytes=max_bytes
+        )
+        self._extraction_signing_key = key
 
     def _invalidate(
         self,

@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0044_staff_pdf_upload"
+SCHEMA_REVISION = "0045_pdf_extraction"
 
 
 class PersistenceError(RuntimeError):

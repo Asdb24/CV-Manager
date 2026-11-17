@@ -1,0 +1,42 @@
+# PDF text extraction and evidence
+
+The staff API runs extraction against a Phase 14 PDF admitted to protected storage. The requester needs current candidate access, the current candidate revision, and active source and consent policies. Requesting a run also needs candidate write authority. The server opens verified bytes under the configured storage root, then sends those bytes to a bounded local worker process over stdin. The publication transaction checks the original actor, session, candidate scope, document revision, and deadline and verifies the protected file again. Staff reads also confirm the current file before returning extracted data.
+
+The service authenticates successful completion with a message authentication code bound to the lease, parser definition and result digest. Its key derives from private storage root material confirmed against the existing root binding. A database runtime caller who has the public-facing result digest and the storage binding digest alone cannot publish a run. The key is unavailable to staff, the parser subprocess, and ordinary database runtime queries. The database verifies result hashes, spans, coverage, and occurrence state at finalization.
+
+The worker uses the locked parser and a deterministic text layout. It uses no model, OCR, external service, or file-backed scratch copy of the document. Only the Python installation and the pinned worker code are needed for extraction. The database limits active runs per installation. Worker interruption expires the claim and allows a new attempt. The worker process has a time limit and receives only operating-system variables required to launch.
+
+## Staff contract and provenance
+
+The generated staff contract contains these operations.
+
+| Operation | Path below `/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction` |
+| --- | --- |
+| Request parsing or verified reuse | `POST` |
+| Read current status and coverage | `GET` |
+| Read one numbered page | `GET /pages/{item}` |
+| Read one numbered source assertion | `GET /assertions/{item}` |
+
+All four require the current candidate revision. Page and assertion numbers start at one. The containing response identifies the requested document and its immutable CV version number. Candidate locators carry the content SHA-256 and use zero-based Unicode code-point offsets in the canonical NFC page text. The start is inclusive and the end is exclusive. The quote digest is SHA-256 over the UTF-8 bytes of that slice. The worker response and database boundary check the slice, digest, page order, and source identity. Byte identity establishes the source that was processed. Assertions remain unconfirmed and their semantic support is unassessed.
+
+Approved job knowledge and approved domain knowledge have their own typed locator namespaces, each with a version, content digest, and passage identifier. Neither variant can occupy an assertion's candidate locator. All three namespaces are available as contracts in Python for downstream integration. No knowledge retrieval or model input is executed in this phase.
+
+## Normalization and coverage
+
+Section heading and skill aliases come from a versioned Vietnamese and English table shared across occupations. Repeated headings remain represented in coverage. Assertions retain the actual quoted spans and the observed positive, negative, or uncertain wording. Missing evidence yields no assertion. Contradictory source mentions coexist. A conservative skill-signal projection contains the fixed alias, polarity, unconfirmed provenance and locator. It excludes raw quotes, contact details, protected fields, and free text. It is a source signal with no connected scoring consumer.
+
+Explicit decimals retain their source spelling, precision, and unit. Years and months have an exact rational month representation using twelve months per year. The numerator and denominator travel as decimal strings so JavaScript can read them without rounding. Thus `1.999 years` remains below `2 years`. Days and weeks remain in their original unit. Duration ranges, alternatives, bounds, approximations and ambiguous grouping stay in the source text without a scalar conversion. A dash or sign immediately before a duration also leaves the value as source text when the marker could change its meaning. Unqualified, fully specified ISO intervals support elapsed calendar days between endpoints. Approximate and alternative intervals remain source text. Education dates retain the education assertion type. Partial dates retain their precision. Numeric slash dates with two possible day/month positions retain ambiguity. Present remains open. Overlapping periods stay as independent assertions.
+
+An extracted page has canonical text in layout order. A blank or image-only page has no text. Unsupported layouts and configured page or text limits produce explicit omissions. The layout check withholds pages where PDF operators or coordinates make text visibility uncertain. Contact context can continue across pages. An unlabeled segment after a contact field can remain in that private context. The parser separates clear sentences and supported local qualifiers in non-private fields. For example, `Used Python without SQL` yields separate source mentions with their own polarity and page spans. Explicit skill alternatives use Unknown and retain the qualifying text in their source span when it is outside private fields. Field separators inside balanced parentheses retain the surrounding context. A conflicting clause inside a qualified group remains Unknown. Ambiguous columns, multiline parenthetical groups and visible line breaks through an alternative or qualifying phrase withhold assertions. Recognized conjunctions and list delimiters can extend a qualified list across page and line breaks until a list terminator or recognized heading. The staff route retains the original page text and each locator remains local to its page. Source-assertion limits can also yield partial coverage. `complete` describes coverage of the supported representation. `partial` records some readable text with omissions or limits, and `unreadable` records no retained page text. Pending, running, and failed states represent the task lifecycle. An omitted or incomplete section can remain unknown. Human review has its own workflow.
+
+An exception governed by a negated or uncertain premise retains the complete source sentence and uses Unknown for affected skills. The parser still distinguishes a supported local exclusion inside an affirmative statement from an exception to a negative statement.
+
+Evidence-quality statements use Unknown when the source describes evidence as inadequate, uncertain or evaluates it without a recognized positive claim. In a statement of certainty, a proposition such as “I have no doubt that SQL was used” supplies a source assertion. An embedded question such as “I have no doubt as to whether SQL was used” gives no answer about use, so the skill remains Unknown. A recognized clause about one skill does not change a separate assertion in the same layout line.
+
+## Reuse and erasure
+
+The content result is keyed by installation, agency, candidate privacy scope, PDF SHA-256, and parser definition digest. The definition pins the parser, Unicode and Python versions, configured content limits, and worker source fingerprints. The result digest covers canonical JSON and excludes the filename, upload identifier, time, and run identity. A second version can use the same content result only after the API independently verifies that version's protected bytes and records a successful run for that occurrence. Separate privacy scopes and installations do not share results.
+
+Migration `0045_pdf_extraction` stores canonical pages and normalized assertions together under the privacy scope. Run attempts reference their CV occurrence and are deleted with the scope. Current consent and storage lifecycle also gate reads. This phase creates no other chunks, caches, or indexes containing extracted text. The scope erasure deletes the result, run history, and their database index entries. Physical PDF erasure remains on the protected storage reconciliation path.
+
+The [parser manifest](../../contracts/pdf-extraction-manifest.json) pins the implementation and dependency. The Windows verification uses synthetic data and the installed private Python runtime. Installer and recipient-host qualification have separate owners.

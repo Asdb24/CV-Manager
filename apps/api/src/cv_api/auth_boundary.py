@@ -11,6 +11,9 @@ from cv_api.pdf_validation import MAX_PDF_INPUT_BYTES
 
 PDF_CONTENT_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/[^/]+/content\Z")
 PDF_BODY_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/uploads/[^/]+/bytes\Z")
+PDF_EXTRACTION_PATH = re.compile(
+    r"/staff/v1/candidates/[^/]+/pdfs/[^/]+/extraction(?:/(?:pages|assertions)/[^/]+)?\Z"
+)
 
 
 def pdf_byte_limit(resources: Resources) -> int:
@@ -75,7 +78,13 @@ class AuthenticationBoundary:
             )(scope, receive, send)
             return
         pdf_upload = scope["method"] == "PUT" and PDF_BODY_PATH.fullmatch(path) is not None
-        pdf_read = scope["method"] == "GET" and PDF_CONTENT_PATH.fullmatch(path) is not None
+        pdf_read = (
+            scope["method"] == "GET"
+            and (
+                PDF_CONTENT_PATH.fullmatch(path) is not None
+                or PDF_EXTRACTION_PATH.fullmatch(path) is not None
+            )
+        ) or (scope["method"] == "POST" and PDF_EXTRACTION_PATH.fullmatch(path) is not None)
         if pdf_read:
             waiting = self.pdf_requests.locked()
             if waiting and self.waiting_pdf_reads >= self.pdf_queue_size:

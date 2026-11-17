@@ -35,6 +35,7 @@ class FileStorage(Protocol):
     """An adapter for keys that have already passed the owning transaction's checks."""
 
     def root_binding(self) -> str: ...
+    def extraction_root_proof(self) -> bytes: ...
 
     def stage(
         self,
@@ -221,7 +222,7 @@ class _ProtectedFileStorage:
             raise StorageError("STORAGE_INTEGRITY_FAILED")
         return marker
 
-    def _verified_binding(self, dirs: _Directories, *, initialize: bool = False) -> str:
+    def _root_material(self, dirs: _Directories, *, initialize: bool = False) -> bytes:
         marker = self._read_marker(dirs.namespace)
         if (
             marker is None
@@ -246,13 +247,20 @@ class _ProtectedFileStorage:
             # participate in the live descriptor checks above.
             path = "/" + path.lstrip("/")
             identities = tuple((inode,) for _, inode in dirs.identities)
-        material = b"\0".join((marker, os.fsencode(path), repr(identities).encode("ascii")))
-        return hashlib.sha256(material).hexdigest()
+        return b"\0".join((marker, os.fsencode(path), repr(identities).encode("ascii")))
+
+    def _verified_binding(self, dirs: _Directories, *, initialize: bool = False) -> str:
+        return hashlib.sha256(self._root_material(dirs, initialize=initialize)).hexdigest()
 
     def root_binding(self) -> str:
         """Return the verified namespace identity for comparison with its database binding."""
         with self._operation():
             return self._binding
+
+    def extraction_root_proof(self) -> bytes:
+        """Present private root material only to the extraction verifier enrollment."""
+        with self._operation() as dirs:
+            return self._root_material(dirs)
 
     @staticmethod
     def _key(key: UUID) -> str:

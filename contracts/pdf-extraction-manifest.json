@@ -1,0 +1,34 @@
+{
+  "distribution": {
+    "license": "BSD-3-Clause",
+    "name": "pypdf",
+    "version": "7.0.1",
+    "wheel_sha256": "6131b764b046282357037309e7ef2a1b7679d4a5c53eed3db2bfbf7c673ddc2b"
+  },
+  "schema": "cv-pdf-extraction-manifest/v1",
+  "scope": "Windows private development Python, text layer only",
+  "test_profile_definition": {
+    "layout": "pypdf-layout-nfc-v1",
+    "max_pages": 100,
+    "max_text_characters": 500000,
+    "normalization": "pdf-normalization-v1",
+    "ontology": "pdf-ontology-v1",
+    "parser": "pypdf-7.0.1",
+    "python": [
+      3,
+      13,
+      15
+    ],
+    "reference_date": null,
+    "source": {
+      "cv_api.pdf_validation": "be10adfb3b52750f8056ec1abe92f29de30551ef86c72c949c13651f96024a18",
+      "cv_worker.pdf_extract": "b7f12fc83d08f4c385860ccff15da56ebda474c592ecf7be9a949e3521274489",
+      "cv_worker.pdf_normalization": "3bdef654fafcb3dfe3fda51b7637a2fd45cc19aa5c6311753354ca5e29c06805",
+      "cv_worker.pdf_ontology": "b43c6ded0070b9b5631664773405dd2490ee169be5f945a085e108fbf335314c",
+      "cv_worker.pdf_text": "7a2cdae3ddf105d976c3cb64e7317957f682e303e55bfc92d591d0b1a5a204a3"
+    },
+    "unicode": "15.1.0"
+  },
+  "test_profile_definition_sha256": "0339991f8261eb18f5b3e4563daff79750337264c6ed36c05ce32a936d67b85e",
+  "verification_profile": "test"
+}

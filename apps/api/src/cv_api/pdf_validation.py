@@ -7,6 +7,8 @@ import re
 import unicodedata
 import zlib
 from base64 import a85decode
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from io import BytesIO
 from math import isfinite
@@ -172,6 +174,7 @@ for _module in (
     "_encryption",
     "_page",
     "_reader",
+    "_text_extraction._layout_mode._fixed_width_page",
     "_utils",
     "filters",
     "generic._base",
@@ -802,7 +805,9 @@ class _TextProbe:
         self.visit(obj, form_resources, reader, (*forms, id(obj)))
 
 
-def _validate(data: bytes, max_pages: int, max_text_characters: int) -> int:
+@contextmanager
+def strict_pdf_reader(data: bytes) -> Iterator[_StrictReader]:
+    """Open the bounded reader used by staff upload and extraction."""
     header = _HEADER.match(data)
     if header is None:
         raise PdfValidationError("PDF_SIGNATURE_INVALID")
@@ -822,6 +827,11 @@ def _validate(data: bytes, max_pages: int, max_text_characters: int) -> int:
         raise PdfValidationError("PDF_CORRUPT")
 
     with BytesIO(data) as stream, _StrictReader(stream, data, startxref, footer.start()) as reader:
+        yield reader
+
+
+def _validate(data: bytes, max_pages: int, max_text_characters: int) -> int:
+    with strict_pdf_reader(data) as reader:
         count = _page_count(reader, max_pages)
         _inspect_objects(reader)
         probe = _TextProbe(max_text_characters)
