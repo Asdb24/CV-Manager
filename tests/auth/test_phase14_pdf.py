@@ -1,7 +1,7 @@
 """Synthetic staff PDF tests through FastAPI and a disposable real database."""
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from hashlib import sha256
 from io import BytesIO
 from uuid import UUID, uuid4
@@ -22,7 +22,13 @@ from test_phase13_storage_integration import Scenario, readback, scenario
 assert scenario is not None
 
 
-def pdf(*, pages: int = 1, encrypted: bool = False, text: bool = True) -> bytes:
+def pdf(
+    *,
+    pages: int = 1,
+    encrypted: bool = False,
+    text: bool = True,
+    message: bytes = b"SYNTHETIC resume",
+) -> bytes:
     writer = PdfWriter()
     for _ in range(pages):
         page = writer.add_blank_page(width=300, height=300)
@@ -43,7 +49,7 @@ def pdf(*, pages: int = 1, encrypted: bool = False, text: bool = True) -> bytes:
                 }
             )
             content = DecodedStreamObject()
-            content.set_data(b"BT /F1 14 Tf 20 250 Td (SYNTHETIC resume) Tj ET")
+            content.set_data(b"BT /F1 14 Tf 20 250 Td (" + message + b") Tj ET")
             page[NameObject("/Contents")] = writer._add_object(content)
     if encrypted:
         writer.encrypt("synthetic fixture only")
@@ -288,13 +294,13 @@ def test_inflight_progress_is_scoped_and_anonymous_body_is_never_read(
         started = asyncio.Event()
         release = asyncio.Event()
 
-        async def stalled():
+        async def stalled() -> AsyncIterator[bytes]:
             yield data[:27]
             started.set()
             await release.wait()
             yield data[27:]
 
-        async def forbidden_body():
+        async def forbidden_body() -> AsyncIterator[bytes]:
             pytest.fail("anonymous PDF body was read")
             yield b""
 
@@ -364,6 +370,7 @@ def test_removed_restorable_pdf_still_requires_duplicate_confirmation(
 
 def test_pdf_migration_empty_down_up_and_runtime_privileges(workspace: AuthWorkspace) -> None:
     head = "0044_staff_pdf_upload"
+    migrate(workspace, "downgrade", head)
     assert migration_revision(workspace) == head
     with workspace.connect() as db:
         assert db.execute(

@@ -24,6 +24,7 @@ Ngày nghiệm thu và ngày merge dùng giờ Việt Nam. PR #1 tổng hợp Ph
 | [12](docs/phases/PHASE_12_STATUS.md) | 10/11/2026 | Quản lý hồ sơ ứng tuyển theo vị trí, chuyển trạng thái thủ công và khôi phục doanh nghiệp, vị trí hoặc ứng viên trên desktop. | [13/11/2026](https://github.com/Asdb24/CV-Manager/pull/1) |
 | [13](https://github.com/Asdb24/CV-Manager/pull/2) | 13/11/2026 | Hoàn thành lớp lưu tệp cục bộ và máy chủ, gồm ghi an toàn, phục hồi sau gián đoạn và xác nhận xóa đúng vùng lưu trữ. | [13/11/2026](https://github.com/Asdb24/CV-Manager/pull/2) |
 | [14](https://github.com/Asdb24/CV-Manager/pull/4) | 14/11/2026 | Kiểm chứng tải và xem trước PDF theo quyền, thử lại sau gián đoạn, xác nhận tệp trùng, gỡ và khôi phục tài liệu trên Windows. | [14/11/2026](https://github.com/Asdb24/CV-Manager/pull/4) |
+| [15](docs/phases/PHASE_15_STATUS.md) | Chờ nghiệm thu | Trích xuất lớp văn bản PDF trong môi trường phát triển Windows. Kiểm tra đoạn trích theo phiên bản, số trang và phạm vi truy cập. | Chờ xác minh |
 
 Các mốc trên xác nhận phần việc của từng phase. AI chấm điểm vẫn chưa đạt nghiệm thu. Bộ cài và luồng nộp CV công khai vẫn thuộc các mốc sau.
 

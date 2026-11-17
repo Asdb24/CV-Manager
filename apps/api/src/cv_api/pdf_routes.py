@@ -81,6 +81,8 @@ _ERRORS = {
     "PDF_UNSUPPORTED": (422, "Tệp PDF có nội dung hoặc cấu trúc chưa được hỗ trợ."),
     "PDF_COMPLEXITY_LIMIT": (422, "Tệp PDF vượt giới hạn xử lý nội dung."),
     "PDF_STORAGE_DISABLED": (503, "Kho PDF chưa được cấu hình."),
+    "PDF_EXTRACTION_BUSY": (503, "Đang trích xuất tài liệu khác. Hãy thử lại."),
+    "PDF_EXTRACTION_UNAVAILABLE": (503, "Hiện chưa thể trích xuất tài liệu."),
 }
 
 

@@ -94,8 +94,7 @@ class Scenario:
         return namespace / directory / key.hex
 
 
-@pytest.fixture
-def scenario(workspace: AuthWorkspace, tmp_path: Path) -> Scenario:
+def make_scenario(workspace: AuthWorkspace, tmp_path: Path) -> Scenario:
     business = bootstrap_business(workspace)
     candidate = create_candidate(workspace, business)
     root = tmp_path / "phase13 documents"
@@ -112,6 +111,11 @@ def scenario(workspace: AuthWorkspace, tmp_path: Path) -> Scenario:
             encoding="utf-8",
         )
     return Scenario(workspace, business, candidate, root)
+
+
+@pytest.fixture
+def scenario(workspace: AuthWorkspace, tmp_path: Path) -> Scenario:
+    return make_scenario(workspace, tmp_path)
 
 
 def readback(name: str, **observations: object) -> None:

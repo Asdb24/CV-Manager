@@ -280,4 +280,25 @@ def current_migrations(root: Path) -> dict[str, Any]:
         )
     ):
         raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
-    return dict(pdf)
+    extraction_path = root / "contracts/migration-state-15.json"
+    extraction = json.loads(extraction_path.read_bytes())
+    added_extraction = {
+        "apps/api/migrations/versions/0045_pdf_extraction.py",
+        "apps/api/migrations/versions/0045_pdf_extraction.sql",
+        "apps/api/migrations/versions/0045_pdf_extraction_down.sql",
+    }
+    if (
+        extraction.get("base_manifest") != pdf_path.relative_to(root).as_posix()
+        or extraction.get("base_sha256") != hashlib.sha256(pdf_path.read_bytes()).hexdigest()
+        or extraction.get("owner_phase") != "15"
+        or extraction.get("state") != "implemented"
+        or extraction.get("head") != "0045_pdf_extraction"
+        or extraction["expected_revisions"] != [*pdf["expected_revisions"], extraction["head"]]
+        or set(extraction["files_sha256"]) != set(pdf["files_sha256"]) | added_extraction
+        or any(
+            extraction["files_sha256"].get(name) != digest
+            for name, digest in pdf["files_sha256"].items()
+        )
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    return dict(extraction)
