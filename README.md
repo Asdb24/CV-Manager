@@ -4,7 +4,7 @@
 
 ## Tiến độ trên `main`
 
-**Phase 14 đã hoàn thành và merge ngày 14/11/2026.** Nhân viên có thể tải, xem trước, gỡ và khôi phục PDF theo quyền. Mốc tiếp theo trong lộ trình là Phase 15, trích xuất văn bản và dẫn chứng từ PDF.
+**Phase 15 đã hoàn thành và merge ngày 17/11/2026.** Mốc tiếp theo trong lộ trình là Phase 16, duyệt dữ kiện CV và chuẩn bị đầu vào AI.
 
 Ngày nghiệm thu và ngày merge dùng giờ Việt Nam. PR #1 tổng hợp Phase 01–12 và giao diện. PR #2 bàn giao riêng Phase 13.
 
@@ -24,7 +24,7 @@ Ngày nghiệm thu và ngày merge dùng giờ Việt Nam. PR #1 tổng hợp Ph
 | [12](docs/phases/PHASE_12_STATUS.md) | 10/11/2026 | Quản lý hồ sơ ứng tuyển theo vị trí, chuyển trạng thái thủ công và khôi phục doanh nghiệp, vị trí hoặc ứng viên trên desktop. | [13/11/2026](https://github.com/Asdb24/CV-Manager/pull/1) |
 | [13](https://github.com/Asdb24/CV-Manager/pull/2) | 13/11/2026 | Hoàn thành lớp lưu tệp cục bộ và máy chủ, gồm ghi an toàn, phục hồi sau gián đoạn và xác nhận xóa đúng vùng lưu trữ. | [13/11/2026](https://github.com/Asdb24/CV-Manager/pull/2) |
 | [14](https://github.com/Asdb24/CV-Manager/pull/4) | 14/11/2026 | Kiểm chứng tải và xem trước PDF theo quyền, thử lại sau gián đoạn, xác nhận tệp trùng, gỡ và khôi phục tài liệu trên Windows. | [14/11/2026](https://github.com/Asdb24/CV-Manager/pull/4) |
-| [15](docs/phases/PHASE_15_STATUS.md) | Chờ nghiệm thu | Trích xuất lớp văn bản PDF trong môi trường phát triển Windows. Kiểm tra đoạn trích theo phiên bản, số trang và phạm vi truy cập. | Chờ xác minh |
+| [15](docs/phases/PHASE_15_STATUS.md) | 17/11/2026 | Trích xuất lớp văn bản PDF trong môi trường phát triển Windows. Kiểm tra đoạn trích theo phiên bản, số trang và phạm vi truy cập. | [17/11/2026](https://github.com/Asdb24/CV-Manager/pull/7) |
 
 Các mốc trên xác nhận phần việc của từng phase. AI chấm điểm vẫn chưa đạt nghiệm thu. Bộ cài và luồng nộp CV công khai vẫn thuộc các mốc sau.
 
