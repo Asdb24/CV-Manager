@@ -178,13 +178,13 @@ def unavailable_capabilities() -> dict[str, Capability]:
         "authentication": Capability(
             state="unavailable",
             required_dependencies=["database"],
-            code="AUTH_NOT_IMPLEMENTED",
+            code="AUTH_API_REQUIRED",
             owner_phase="04",
         ),
         "document": Capability(
             state="unavailable",
             required_dependencies=["database", "document_storage", "document_runner"],
-            code="DOCUMENT_NOT_IMPLEMENTED",
+            code="DOCUMENT_API_REQUIRED",
             owner_phase="08",
         ),
         "local_ai": Capability(
