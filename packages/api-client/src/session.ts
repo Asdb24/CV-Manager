@@ -15,6 +15,9 @@ export type SessionTicket = Readonly<{
   instanceId: string;
 }>;
 
+/** Upper bound for one long transfer such as a PDF byte upload. */
+export const MAX_TRANSFER_TIMEOUT_MS = 30 * 60_000;
+
 /** Development memory only. Native Credential Manager is owned by Phase 15. */
 export class MemorySessionState {
   readonly context: RealmTransport;
@@ -201,7 +204,18 @@ export class MemorySessionState {
     }
   }
 
-  client() {
+  /**
+   * Protected client. `timeoutMs` lets a long transfer (PDF bytes) use its own
+   * bounded deadline instead of the short control-request timeout.
+   */
+  client(options: Readonly<{ timeoutMs?: number }> = {}) {
+    const timeoutMs = options.timeoutMs ?? this.context.timeoutMs;
+    if (
+      !Number.isInteger(timeoutMs) ||
+      timeoutMs <= 0 ||
+      timeoutMs > MAX_TRANSFER_TIMEOUT_MS
+    )
+      throw new Error("SESSION_TIMEOUT_INVALID");
     return createClient<paths>({
       baseUrl: this.context.origin,
       fetch: async (request: Request) => {
@@ -220,7 +234,7 @@ export class MemorySessionState {
           signal: AbortSignal.any([
             request.signal,
             this.#abort.signal,
-            AbortSignal.timeout(this.context.timeoutMs),
+            AbortSignal.timeout(timeoutMs),
           ]),
         });
         if (!this.isCurrent(ticket)) throw new Error("STALE_SESSION_REPLY");

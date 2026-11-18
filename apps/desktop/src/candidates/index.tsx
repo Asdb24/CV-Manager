@@ -4,6 +4,7 @@ import type { DesktopAccess } from "../companies/access";
 import { CompanyLogin } from "../companies/login";
 import type { CandidateClient } from "./client";
 import { CandidateWorkspace } from "./workspace";
+import { staffRoleLabel } from "../format";
 
 export function CandidateArea({
   access,
@@ -31,11 +32,7 @@ export function CandidateArea({
       {showIdentity && (
         <div className="candidate-identity">
           <span>{snapshot.identity.login_name}</span>
-          <span>
-            {snapshot.identity.role === "admin"
-              ? "Quản trị viên"
-              : "Nhân viên tuyển dụng"}
-          </span>
+          <span>{staffRoleLabel(snapshot.identity.role)}</span>
           <Button
             appearance="subtle"
             onClick={() => {

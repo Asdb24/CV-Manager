@@ -3,6 +3,7 @@ import { Button } from "@cv/ui";
 import { DesktopAccess } from "./access";
 import { CompanyLogin } from "./login";
 import { CompanyWorkspace } from "./workspace";
+import { staffRoleLabel } from "../format";
 import "./style.css";
 
 export function CompanyArea({
@@ -29,11 +30,7 @@ export function CompanyArea({
       {showIdentity && (
         <div className="company-identity">
           <span>{snapshot.identity.login_name}</span>
-          <span>
-            {snapshot.identity.role === "admin"
-              ? "Quản trị viên"
-              : "Nhân viên tuyển dụng"}
-          </span>
+          <span>{staffRoleLabel(snapshot.identity.role)}</span>
           <Button
             appearance="subtle"
             onClick={() => {

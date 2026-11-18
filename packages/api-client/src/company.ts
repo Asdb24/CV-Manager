@@ -51,6 +51,16 @@ export function staffAccessMatches(
   );
 }
 
+/** Keeps the HTTP status so callers can tell a dead session from an outage. */
+export class StaffAccessUnavailable extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super("STAFF_ACCESS_UNAVAILABLE");
+    this.name = "StaffAccessUnavailable";
+    this.status = status;
+  }
+}
+
 export async function readStaffAccess(
   session: MemorySessionState,
   signal: AbortSignal,
@@ -66,7 +76,7 @@ export async function readStaffAccess(
   )
     throw new DOMException("AUTHORITY_CHANGED", "AbortError");
   if (!result.response.ok || !result.data)
-    throw new Error("STAFF_ACCESS_UNAVAILABLE");
+    throw new StaffAccessUnavailable(result.response.status);
   if (!staffAccessMatches(session, result.data)) {
     session.clear();
     throw new DOMException("AUTHORITY_CHANGED", "AbortError");

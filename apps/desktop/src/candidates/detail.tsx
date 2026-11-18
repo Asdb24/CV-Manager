@@ -190,11 +190,6 @@ export function CandidateDetail({
           ? "Hồ sơ đáp ứng điều kiện yêu cầu xóa theo chính sách hiện tại."
           : "Hồ sơ chưa đáp ứng điều kiện yêu cầu xóa theo chính sách hiện tại."}
       </p>
-      <details className="record-technical-details">
-        <summary>Thông tin kỹ thuật của hồ sơ</summary>
-        <p>Mã hồ sơ: {record.id}</p>
-        <p>Thời hạn đồng ý gốc: {record.consent_expires_at}</p>
-      </details>
       <section aria-label="Nguồn và chính sách đã ghi nhận">
         <h3>Nguồn và phiên bản chính sách</h3>
         <p className="cv-muted">
@@ -212,14 +207,8 @@ export function CandidateDetail({
                 <time dateTime={pin.expires_at}>
                   {formatTimestamp(pin.expires_at)}
                 </time>
-                <details className="record-technical-details">
-                  <summary>Thông tin phiên bản và chủ sở hữu</summary>
-                  <p>Phiên bản: {pin.version}</p>
-                  <p>Chưa có tên hiển thị của chủ sở hữu.</p>
-                  <p>Mã chủ sở hữu: {pin.owner_user_id}</p>
-                  <p>Mã vai trò: {pin.owner_role}</p>
-                  <p>Thời hạn gốc: {pin.expires_at}</p>
-                </details>
+                <br />
+                Phiên bản: {pin.version}
               </dd>
             </div>
           ))}

@@ -252,7 +252,7 @@ export function StaffAccounts({
     const refresh = () => {
       void refreshAccess();
     };
-    // recheckMs is supplied by validated central configuration, never defaulted.
+    // recheckMs is the data-refresh interval (refresh.ts), separate from session checks.
     const timer = setInterval(refresh, recheckMs);
     const identity = session.identity();
     const expiry = identity
