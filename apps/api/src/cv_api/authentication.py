@@ -267,6 +267,11 @@ class Authentication:
 
     def list_staff(self, proof: str, after: UUID | None) -> list[StaffRecord]:
         with self.staff(proof) as tx:
+            # The SQL guard reports a non-admin as AUTH_REQUIRED, which is
+            # indistinguishable from a dead session. Decide the permission here.
+            current = tx.execute("SELECT cv.auth_current()").fetchone()
+            if current is None or current[0]["role"] != "admin":
+                raise AuthenticationError("ACCESS_DENIED")
             row = tx.execute("SELECT cv.auth_staff_list(%s)", (after,)).fetchone()
             if row is None:
                 raise AuthenticationError("AUTH_DENIED")

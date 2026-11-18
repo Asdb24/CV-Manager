@@ -738,7 +738,12 @@ export function CandidateWorkspace({
               }}
             >
               <CandidatePdfs
-                key={`${authority}:${detail.id}:${detail.revision}:${detail.privacy_epoch}`}
+                key={[
+                  authority ?? "",
+                  detail.id,
+                  String(detail.revision),
+                  detail.privacy_epoch,
+                ].join(":")}
                 session={session}
                 candidate={detail}
                 canWrite={canWrite}

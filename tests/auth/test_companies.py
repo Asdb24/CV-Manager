@@ -416,14 +416,15 @@ def test_company_foreign_tenant_retired_input_and_membership_revocation(
             "UPDATE cv.membership SET active=false WHERE (tenant_id,user_id)=(%s,%s)",
             (a.tenant, a.user),
         )
-    assert workspace.client.get(PREFIX, headers=a.headers(), params={}).status_code == 403
+    # An inactive membership ends the session: 401 makes the desktop sign out.
+    assert workspace.client.get(PREFIX, headers=a.headers(), params={}).status_code == 401
     assert (
         workspace.client.post(
             PREFIX + "/" + record["id"],
             headers=a.headers(),
             json={"name": "denied", "expected_revision": 1},
         ).status_code
-        == 403
+        == 401
     )
     with workspace.connect() as connection:
         assert connection.execute(
@@ -629,3 +630,22 @@ def test_company_interruption_rolls_back_all_related_rows(
         ).company.revision
         == 1
     )
+
+
+def test_closed_session_is_401_on_every_domain_route(workspace: AuthWorkspace) -> None:
+    """A dead session must sign the desktop out; 403 would leave it stuck."""
+    a = role_authority(workspace)
+    record = create(workspace, a, "SYNTHETIC session close")
+    closed = workspace.client.post("/auth/v1/logout", headers=a.headers())
+    assert closed.status_code == 200
+    routes = [
+        PREFIX,
+        PREFIX + "/" + record["id"],
+        PREFIX + "/" + record["id"] + "/positions",
+        "/staff/v1/candidates",
+        "/staff/v1/applications",
+    ]
+    for path in routes:
+        response = workspace.client.get(path, headers=a.headers())
+        assert response.status_code == 401, (path, response.json().get("code"))
+        assert response.json()["code"] == "AUTH_DENIED"

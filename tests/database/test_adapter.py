@@ -56,7 +56,9 @@ def test_api_actual_database_readiness(
     app = create_app(Settings.model_validate(settings))
     with TestClient(app) as client:
         response = client.get("/ready")
-        assert response.status_code == 503
+        # A migrated database under cv_runtime is a serving API.
+        assert response.status_code == 200
+        assert response.json()["ready"] is True
         assert response.json()["implemented_dependencies"] == ["database"]
         assert response.json()["capabilities"]["database"]["state"] == "ready"
         assert response.json()["capabilities"]["document"]["state"] == "unavailable"

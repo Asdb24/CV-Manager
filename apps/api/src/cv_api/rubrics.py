@@ -289,6 +289,11 @@ class Rubrics:
                     "Khóa thao tác đã dùng cho nội dung khác.",
                     None,
                 ),
+                "RUBRIC_ENGINE_UNQUALIFIED": (
+                    409,
+                    "Bộ máy chấm khai báo chưa được kiểm định. Lưu rubric không kèm bộ máy chấm.",
+                    "declared_engine",
+                ),
             }
             if str(error) in messages:
                 status, message, field = messages[str(error)]

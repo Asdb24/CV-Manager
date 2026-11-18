@@ -30,6 +30,7 @@ from cv_foundation.settings import Resources
 from psycopg.types.json import Jsonb
 
 from cv_api.authentication import Authentication
+from cv_api.errors import STATUS_MESSAGES, classify, session_lost
 
 ACTIVE_PAGE_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
  WHERE p.tenant_id=%s AND p.company_id=%s AND p.removed_at IS NULL
@@ -67,6 +68,8 @@ class PositionError(RuntimeError):
 
 def persistence_error(error: PersistenceError) -> PositionError:
     code = str(error)
+    if session_lost(error):
+        return PositionError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
     if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
         return PositionError(code, 409, "Thao tác cũ cần được đối soát trước khi gửi lại.")
     if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED"}:
@@ -89,9 +92,15 @@ def persistence_error(error: PersistenceError) -> PositionError:
         return PositionError(
             "POSITION_NOT_ARCHIVED", 409, "Chỉ có thể khôi phục vị trí đã lưu trữ."
         )
-    return PositionError(
-        code, 503, "Chưa hoàn tất. Kiểm tra kết nối rồi thử lại cùng khóa thao tác."
-    )
+    if code.startswith("RUBRIC_"):
+        # Rubric routes share this transaction owner; rubrics.py maps these codes.
+        return PositionError(code, 422, "Kiểm tra nội dung rubric.")
+    status, public = classify(error)
+    if status == 503:
+        return PositionError(
+            public, 503, "Chưa hoàn tất. Kiểm tra kết nối rồi thử lại cùng khóa thao tác."
+        )
+    return PositionError(public, status, STATUS_MESSAGES[status])
 
 
 class Positions:

@@ -81,7 +81,7 @@ def test_bootstrap_invalid_authority_cannot_create_account(
             "agency_name": "SYNTHETIC",
         },
     )
-    assert response.status_code == 401
+    assert response.status_code == 403
     with workspace.connect() as connection:
         assert connection.execute("SELECT count(*) FROM cv.staff_user").fetchone() == (0,)
     assert (
@@ -134,7 +134,7 @@ def test_self_escalation_foreign_scope_and_public_database_grants(workspace: Aut
             headers=headers,
             json={"expected_revision": 1, "role": "recruiter", "active": False},
         ).status_code
-        == 401
+        == 403
     )
     created = workspace.client.post(
         "/staff/v1/users",
@@ -153,7 +153,7 @@ def test_self_escalation_foreign_scope_and_public_database_grants(workspace: Aut
             headers=denied_headers,
             json={"expected_revision": 1, "role": "admin", "active": True},
         ).status_code
-        == 401
+        == 403
     )
     assert (
         workspace.client.post(
@@ -161,9 +161,11 @@ def test_self_escalation_foreign_scope_and_public_database_grants(workspace: Aut
             headers=denied_headers,
             json={"session_id": admin["identity"]["session_id"]},
         ).status_code
-        == 401
+        == 403
     )
-    assert workspace.client.get("/staff/v1/policies", headers=denied_headers).status_code == 401
+    assert workspace.client.get("/staff/v1/policies", headers=denied_headers).status_code == 403
+    # Forbidden administration leaves the recruiter signed in.
+    assert workspace.client.get("/auth/v1/session", headers=denied_headers).status_code == 200
     with workspace.connect("cv_public") as connection:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute("SELECT cv.auth_current()")

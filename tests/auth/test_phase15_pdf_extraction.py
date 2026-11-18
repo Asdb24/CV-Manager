@@ -164,7 +164,8 @@ def test_verified_duplicate_is_bound_to_each_cv_version(
         assert db.execute("SELECT count(*) FROM cv.staff_pdf_extraction").fetchone() == (1,)
         assert db.execute("SELECT count(*) FROM cv.staff_pdf_parse_attempt").fetchone() == (2,)
     ready = client.get("/ready")
-    assert ready.status_code == 503
+    assert ready.status_code == 200
+    assert ready.json()["ready"] is True
     capabilities = ready.json()["capabilities"]
     assert capabilities["database"]["state"] == "ready"
     assert capabilities["authentication"]["code"] == "AUTH_REQUIRES_CURRENT_AUTHORITY"

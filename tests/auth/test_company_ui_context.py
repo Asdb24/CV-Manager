@@ -89,7 +89,7 @@ def test_role_access_recruiter_owners_and_account_revocation(
     assert "company.read" in access.json()["permissions"]
     assert "staff.manage" not in access.json()["permissions"]
     forbidden = workspace.client.get("/staff/v1/users", headers=r.headers())
-    assert forbidden.status_code == 401 and forbidden.json()["code"] == "ACCESS_DENIED"
+    assert forbidden.status_code == 403 and forbidden.json()["code"] == "ACCESS_DENIED"
     assert set(forbidden.json()) == {"code", "message"}
     assert {part.strip().lower() for part in forbidden.headers["cache-control"].split(",")} == {
         "no-store"
@@ -114,7 +114,7 @@ def test_role_access_recruiter_owners_and_account_revocation(
     disable_staff(workspace, a, user)
     for route in ["/auth/v1/session", "/staff/v1/access", "/staff/v1/users"]:
         disabled = workspace.client.get(route, headers=r.headers())
-        assert disabled.status_code == 401 and disabled.json()["code"] == "ACCESS_DENIED"
+        assert disabled.status_code == 401 and disabled.json()["code"] == "AUTH_DENIED"
         assert set(disabled.json()) == {"code", "message"}
         assert {part.strip().lower() for part in disabled.headers["cache-control"].split(",")} == {
             "no-store"

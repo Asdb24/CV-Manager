@@ -120,7 +120,8 @@ def test_bootstrap_rechecks_expiry_after_actual_hash(
             "agency_name": "SYNTHETIC delayed bootstrap",
         },
     )
-    assert response.status_code == 401
+    # A refused bootstrap is forbidden, not an expired staff session.
+    assert response.status_code == 403
     with workspace.connect() as connection:
         assert connection.execute("SELECT count(*) FROM cv.agency").fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM cv.auth_audit").fetchone() == (0,)
@@ -163,7 +164,7 @@ def test_bootstrap_denial_precedes_password_hash(
             "agency_name": "SYNTHETIC authority admission",
         },
     )
-    assert response.status_code == 401 and calls == []
+    assert response.status_code == 403 and calls == []
     with workspace.connect() as connection:
         assert connection.execute("SELECT count(*) FROM cv.staff_user").fetchone() == (
             1 if reason == "closed" else 0,

@@ -52,7 +52,7 @@ Canonical calculation identity includes confirmed factual/evidence content, comp
 
 ## Health and lifecycle
 
-`/live` confirms the actual API/worker process can respond. `/ready` returns 503, `ready=false`, and `implemented_dependencies=[]`. It distinguishes shell, database-backed company/authentication, document and Windows-AI capabilities. No database/storage/model adapter is marked ready.
+`/live` confirms the actual API/worker process can respond. API `/ready` returns 200 with `ready=true` only when the migrated database answers at the expected schema revision under the least-privilege `cv_runtime` role; otherwise it returns 503 with `ready=false`. A supervisor or load balancer can therefore use it as a real serving probe. The worker has no serving dependency yet and stays 503. Per-capability entries (shell, company/authentication, document, Windows AI) stay `unavailable` with a reason code, because they depend on the caller's current authority, which an anonymous probe cannot establish.
 
 Future company commands require their own database/implementation capability; authentication requires its database/identity capability. Neither may depend on the future document runner or local model. Document readiness separately requires database, protected storage and a real document runner. Consumers must check the relevant capability; the aggregate readiness response cannot be a universal screen-unlock switch. Public capability responses currently state jobs/application unavailable. Staff requests always deny unauthenticated/unimplemented identity before tenant context.
 

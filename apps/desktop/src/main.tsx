@@ -33,6 +33,9 @@ import { OverviewDesk } from "./overview";
 import { PdfUploads } from "./documents/uploads";
 
 const configuration = __CLIENT_CONFIGURATION__;
+const developmentBuild = ["development", "test"].includes(
+  configuration.profile,
+);
 const access = new DesktopAccess(configuration);
 const ReferenceWorkspace = lazy(() => import("@cv/ui/reference/Workspace"));
 window.addEventListener("beforeunload", () => {
@@ -180,7 +183,7 @@ function Shell() {
       account={snapshot.identity?.login_name ?? null}
       role={role}
       connection={connection}
-      notice="Bản phát triển"
+      notice={developmentBuild ? "Bản phát triển" : null}
       logout={() => {
         void access.logout();
       }}
@@ -300,8 +303,7 @@ function Shell() {
 const element = document.getElementById("root");
 if (!element) throw new Error("SHELL_ROOT_MISSING");
 const referenceOnly =
-  ["development", "test"].includes(configuration.profile) &&
-  window.location.hash === "#design-preview";
+  developmentBuild && window.location.hash === "#design-preview";
 createRoot(element).render(
   <StrictMode>
     {referenceOnly ? (

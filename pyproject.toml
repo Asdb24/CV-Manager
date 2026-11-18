@@ -58,7 +58,7 @@ select = ["E", "F", "I", "UP", "B", "ASYNC", "S"]
 
 [tool.ruff.format]
 # Applied bytes are frozen and checked by the migration hash ledger.
-exclude = ["apps/api/migrations/versions/0005_public_advisory.py", "apps/api/migrations/versions/0013_transaction_finalization.py", "apps/api/migrations/versions/0023_company_parent_guard.py", "apps/api/migrations/versions/0027_rubric_authoring_validation.py", "apps/api/migrations/versions/0028_rubric_reference_binding.py"]
+exclude = ["apps/api/migrations/versions/0005_public_advisory.py", "apps/api/migrations/versions/0013_transaction_finalization.py", "apps/api/migrations/versions/0023_company_parent_guard.py", "apps/api/migrations/versions/0027_rubric_authoring_validation.py", "apps/api/migrations/versions/0028_rubric_reference_binding.py", "apps/api/migrations/versions/0044_staff_pdf_upload.py"]
 
 [tool.mypy]
 python_version = "3.13"

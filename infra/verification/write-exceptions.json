@@ -6778,11 +6778,11 @@
         "pydantic",
         "uuid"
       ],
-      "line": 199,
+      "line": 201,
       "path": "tests/auth/test_acceptance.py",
       "reason": "Temporary synthetic settings below pytest tmp_path for actual socket tests, no historical receipt.",
       "regression_test": "tests/verification/test_guard.py",
-      "source_sha256": "5a643a4547e03d0dd7f3942bcd83af4efb79275beaf5f4938fb4738ff18388d9"
+      "source_sha256": "84b3509e2f539754cf57e43d4eb8357a910f53a47ca962469c96037f154cc5f5"
     },
     {
       "api": "copy",
@@ -7110,9 +7110,9 @@
     {
       "path": "tests/auth/test_phase15_pdf_extraction.py",
       "api": "open",
-      "line": 212,
+      "line": 222,
       "call_sha256": "6df8e854b8fbd1665b8200516489aac36a13daa45ea2c42826eaa2bbe02d8ae6",
-      "source_sha256": "7627cd0849b0c77796480a629f52869700e297f12fa6085c8e25b756af58862c",
+      "source_sha256": "0e73dd54ed765604a614e742e769830d1767162629b75c8b78f308195d4e1abd",
       "imports": [
         "collections.abc",
         "conftest",
@@ -7141,9 +7141,9 @@
     {
       "path": "tests/auth/test_phase15_pdf_extraction.py",
       "api": "write",
-      "line": 213,
+      "line": 223,
       "call_sha256": "393789ad5efa6e94a9e62909ce047172edba18a2e74d880a127d3c6fef0bbecc",
-      "source_sha256": "7627cd0849b0c77796480a629f52869700e297f12fa6085c8e25b756af58862c",
+      "source_sha256": "0e73dd54ed765604a614e742e769830d1767162629b75c8b78f308195d4e1abd",
       "imports": [
         "collections.abc",
         "conftest",
@@ -7172,9 +7172,9 @@
     {
       "path": "tests/auth/test_phase15_pdf_extraction.py",
       "api": "open",
-      "line": 247,
+      "line": 257,
       "call_sha256": "6df8e854b8fbd1665b8200516489aac36a13daa45ea2c42826eaa2bbe02d8ae6",
-      "source_sha256": "7627cd0849b0c77796480a629f52869700e297f12fa6085c8e25b756af58862c",
+      "source_sha256": "0e73dd54ed765604a614e742e769830d1767162629b75c8b78f308195d4e1abd",
       "imports": [
         "collections.abc",
         "conftest",
@@ -7203,9 +7203,9 @@
     {
       "path": "tests/auth/test_phase15_pdf_extraction.py",
       "api": "write",
-      "line": 248,
+      "line": 258,
       "call_sha256": "393789ad5efa6e94a9e62909ce047172edba18a2e74d880a127d3c6fef0bbecc",
-      "source_sha256": "7627cd0849b0c77796480a629f52869700e297f12fa6085c8e25b756af58862c",
+      "source_sha256": "0e73dd54ed765604a614e742e769830d1767162629b75c8b78f308195d4e1abd",
       "imports": [
         "collections.abc",
         "conftest",
@@ -7234,9 +7234,9 @@
     {
       "path": "tests/auth/test_phase15_pdf_extraction.py",
       "api": "open",
-      "line": 274,
+      "line": 284,
       "call_sha256": "6df8e854b8fbd1665b8200516489aac36a13daa45ea2c42826eaa2bbe02d8ae6",
-      "source_sha256": "7627cd0849b0c77796480a629f52869700e297f12fa6085c8e25b756af58862c",
+      "source_sha256": "0e73dd54ed765604a614e742e769830d1767162629b75c8b78f308195d4e1abd",
       "imports": [
         "collections.abc",
         "conftest",
@@ -7265,9 +7265,9 @@
     {
       "path": "tests/auth/test_phase15_pdf_extraction.py",
       "api": "write",
-      "line": 275,
+      "line": 285,
       "call_sha256": "393789ad5efa6e94a9e62909ce047172edba18a2e74d880a127d3c6fef0bbecc",
-      "source_sha256": "7627cd0849b0c77796480a629f52869700e297f12fa6085c8e25b756af58862c",
+      "source_sha256": "0e73dd54ed765604a614e742e769830d1767162629b75c8b78f308195d4e1abd",
       "imports": [
         "collections.abc",
         "conftest",
@@ -7296,9 +7296,9 @@
     {
       "path": "tests/auth/test_phase15_pdf_extraction.py",
       "api": "write",
-      "line": 444,
+      "line": 454,
       "call_sha256": "1d3f0b4432442cbaa4b0d2eb98c520d040d6cc376a17bdab59fce5295bee5e3a",
-      "source_sha256": "7627cd0849b0c77796480a629f52869700e297f12fa6085c8e25b756af58862c",
+      "source_sha256": "0e73dd54ed765604a614e742e769830d1767162629b75c8b78f308195d4e1abd",
       "imports": [
         "collections.abc",
         "conftest",

@@ -24,6 +24,7 @@ from cv_foundation.settings import ClosedModel, DocumentStoragePolicy, Settings
 from pydantic import Field, ValidationError
 
 from cv_api.authentication import Authentication, AuthenticationError
+from cv_api.errors import classify, session_lost
 
 
 class DocumentStorageUnavailable(RuntimeError):
@@ -127,9 +128,22 @@ class Documents:
                 )
                 yield tx
         except PersistenceError as error:
-            raise DocumentError(_DB_ERRORS.get(str(error), "STORAGE_UNAVAILABLE")) from None
-        except AuthenticationError:
-            raise DocumentError("STORAGE_DENIED") from None
+            if session_lost(error):
+                raise DocumentError("AUTH_DENIED") from None
+            if str(error) in _DB_ERRORS:
+                raise DocumentError(_DB_ERRORS[str(error)]) from None
+            status, _ = classify(error)
+            # An unknown outcome is retryable; anything else is a server defect.
+            raise DocumentError(
+                "DATABASE_UNAVAILABLE" if status == 503 else "INTERNAL_ERROR"
+            ) from None
+        except AuthenticationError as error:
+            if session_lost(error):
+                raise DocumentError("AUTH_DENIED") from None
+            status, _ = classify(error)
+            raise DocumentError(
+                "DATABASE_UNAVAILABLE" if status == 503 else "STORAGE_DENIED"
+            ) from None
         except StorageError as error:
             raise DocumentError(str(error)) from None
 

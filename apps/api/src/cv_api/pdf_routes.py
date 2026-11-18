@@ -19,6 +19,7 @@ from cv_api.auth_boundary import pdf_byte_limit
 from cv_api.auth_routes import OperationKey, StaffProof
 from cv_api.authentication import token_digest
 from cv_api.documents import DocumentError, DocumentReceipt, Documents, PdfPage, PdfRecord
+from cv_api.errors import STATUS_MESSAGES
 from cv_api.pdf_validation import validate_pdf
 
 Revision = Annotated[int, Query(ge=1, le=2**31 - 1)]
@@ -58,6 +59,18 @@ class PdfLifecycle(ClosedModel):
 
 
 _ERRORS = {
+    "AUTH_DENIED": (401, STATUS_MESSAGES[401]),
+    "DATABASE_UNAVAILABLE": (503, STATUS_MESSAGES[503]),
+    "DATABASE_MIGRATIONS_REQUIRED": (503, "Cơ sở dữ liệu cần cập nhật trước khi dùng tài liệu."),
+    "INTERNAL_ERROR": (500, STATUS_MESSAGES[500]),
+    "STORAGE_BUSY": (503, "Kho tài liệu đang bận. Hãy thử lại sau ít phút."),
+    "STORAGE_IO_FAILED": (503, "Không đọc hoặc ghi được kho tài liệu. Liên hệ quản trị viên."),
+    "STORAGE_ACCESS_DENIED": (503, "Máy chủ không có quyền truy cập kho tài liệu."),
+    "STORAGE_INTEGRITY_FAILED": (
+        409,
+        "Tệp đã lưu không khớp dữ liệu kiểm tra. Liên hệ quản trị viên trước khi dùng tiếp.",
+    ),
+    "STORAGE_MISSING": (409, "Không tìm thấy tệp đã lưu. Liên hệ quản trị viên."),
     "STORAGE_DENIED": (403, "Bạn không có quyền với tài liệu này."),
     "STORAGE_NOT_FOUND": (404, "Không tìm thấy tài liệu trong hồ sơ này."),
     "STORAGE_CONFLICT": (409, "Hồ sơ hoặc thao tác đã thay đổi. Hãy tải lại rồi thử lại."),
@@ -89,7 +102,8 @@ _ERRORS = {
 async def pdf_error(_: Request, exc: Exception) -> JSONResponse:
     code = str(exc)
     if code not in _ERRORS:
-        code = "PDF_STORAGE_DISABLED"
+        # Never mislabel an unclassified failure as missing configuration.
+        code = "INTERNAL_ERROR"
     status, message = _ERRORS[code]
     return JSONResponse(status_code=status, content={"code": code, "message": message})
 

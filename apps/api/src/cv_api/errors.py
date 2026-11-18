@@ -1,0 +1,99 @@
+"""One HTTP classification for authentication and persistence failures.
+
+The desktop ends a session on 401, so 401 is reserved for a dead session. A valid
+session that lacks a permission gets 403 and keeps working. Only an unknown
+outcome (lost connection, timeout, busy) is 503, which tells the client that
+resending the same idempotency key is safe. A code nobody classified is a
+server defect and returns 500, never a reason to sign out or retry blindly.
+"""
+
+from __future__ import annotations
+
+from cv_foundation.database import PersistenceError
+
+SESSION_INVALID = frozenset(
+    {
+        "AUTH_DENIED",
+        "AUTH_REQUIRED",
+        "AUTH_REVOKED",
+        "AUTH_CONTEXT_INVALID",
+        "STAFF_SESSION_REQUIRED",
+    }
+)
+UNAVAILABLE = frozenset(
+    {
+        "AUTH_UNAVAILABLE",
+        "AUTH_POLICY_MISMATCH",
+        "AUTH_POLICY_OWNER_MISMATCH",
+        "AUTH_BUSY",
+        "DATABASE_UNAVAILABLE",
+        "DATABASE_BUSY",
+        "DATABASE_TIMEOUT",
+        "DATABASE_ROLE_UNSAFE",
+        "DATABASE_CONFIGURATION_REQUIRED",
+        "DATABASE_CONFIGURATION_INVALID",
+        "DATABASE_MIGRATIONS_REQUIRED",
+    }
+)
+CONFLICT = frozenset(
+    {
+        "CONFLICT",
+        "CONSTRAINT_REJECTED",
+        "REVISION_CONFLICT",
+        "RETRY_TRANSACTION",
+        "IDEMPOTENCY_CONFLICT",
+        "STAFF_LIMIT",
+        "USE_LOGOUT",
+        "ROLE_COMMAND_RECONCILIATION_REQUIRED",
+    }
+)
+INVALID = frozenset({"PASSWORD_POLICY", "INPUT_INVALID", "POLICY_INVALID", "REFERENCE_INVALID"})
+FORBIDDEN = frozenset({"ACCESS_DENIED", "BOOTSTRAP_DENIED"})
+
+STATUS_MESSAGES = {
+    401: "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại để tiếp tục.",
+    403: "Tài khoản hiện tại không có quyền thực hiện thao tác này.",
+    404: "Không tìm thấy dữ liệu trong phạm vi được phép.",
+    409: "Dữ liệu đã thay đổi hoặc vượt giới hạn cho phép. Tải lại rồi thử lại.",
+    422: "Kiểm tra lại các trường đã nhập.",
+    500: "Máy chủ gặp lỗi không mong đợi. Thử lại sau hoặc liên hệ quản trị viên.",
+    503: "Chưa kết nối được dịch vụ. Kiểm tra kết nối rồi thử lại cùng thao tác.",
+}
+
+
+def session_lost(exc: Exception) -> bool:
+    """True when the failure proves the caller's session is absent or dead."""
+    code = str(exc)
+    if isinstance(exc, PersistenceError) and code == "ACCESS_DENIED":
+        return exc.detail in SESSION_INVALID
+    return code in SESSION_INVALID
+
+
+def classify(exc: Exception) -> tuple[int, str]:
+    """Return the HTTP status and public code for a safe failure code."""
+    code = str(exc)
+    detail = exc.detail if isinstance(exc, PersistenceError) else None
+    if code == "ACCESS_DENIED" and detail is not None:
+        # SQLSTATE 42501 covers both a dead session and a missing permission.
+        return (401, "AUTH_DENIED") if detail in SESSION_INVALID else (403, "ACCESS_DENIED")
+    if code == "CONSTRAINT_REJECTED" and detail in CONFLICT | INVALID:
+        code = detail or code
+    if code in SESSION_INVALID:
+        return 401, code
+    if code in UNAVAILABLE:
+        return 503, code
+    if code in CONFLICT:
+        return 409, code
+    if code in INVALID:
+        return 422, code
+    if code in FORBIDDEN or code.endswith("_ACCESS_DENIED"):
+        return 403, code
+    # Domain codes from the shared SQLSTATE table that escaped a domain mapper.
+    if code.endswith("_NOT_FOUND"):
+        return 404, code
+    if code.endswith(("_CONFLICT", "_DUPLICATE")):
+        return 409, code
+    if code.endswith(("_INPUT_INVALID", "_POLICY_INVALID")):
+        return 422, code
+    # Misconfiguration and unclassified codes are server defects.
+    return 500, "INTERNAL_ERROR"

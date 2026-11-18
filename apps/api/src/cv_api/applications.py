@@ -22,6 +22,7 @@ from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transactio
 from cv_foundation.settings import Resources
 
 from cv_api.authentication import Authentication
+from cv_api.errors import STATUS_MESSAGES, classify, session_lost
 
 
 class ApplicationError(RuntimeError):
@@ -75,12 +76,19 @@ class Applications:
                     )
                 yield tx
         except PersistenceError as error:
+            if session_lost(error):
+                raise ApplicationError("AUTH_DENIED", 401, STATUS_MESSAGES[401]) from None
             code = "APPLICATION_ACCESS_DENIED" if str(error) == "ACCESS_DENIED" else str(error)
-            status, message, field = APPLICATION_ERRORS.get(
-                code,
-                (503, "Chưa xác nhận được kết quả. Kiểm tra kết nối và thử lại cùng khóa.", None),
+            if code in APPLICATION_ERRORS:
+                status, message, field = APPLICATION_ERRORS[code]
+                raise ApplicationError(code, status, message, field) from None
+            status, code = classify(error)
+            message = (
+                "Chưa xác nhận được kết quả. Kiểm tra kết nối và thử lại cùng khóa."
+                if status == 503
+                else STATUS_MESSAGES[status]
             )
-            raise ApplicationError(code, status, message, field) from None
+            raise ApplicationError(code, status, message) from None
 
     def limit(self, requested: int | None) -> int:
         if requested is None:

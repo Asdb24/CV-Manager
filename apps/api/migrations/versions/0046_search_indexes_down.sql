@@ -1,0 +1,9 @@
+DROP INDEX cv.application_stage_page;
+DROP INDEX cv.candidate_phone_trgm;
+DROP INDEX cv.candidate_email_trgm;
+DROP INDEX cv.candidate_name_trgm;
+DROP INDEX cv.position_title_trgm;
+DROP INDEX cv.company_location_trgm;
+DROP INDEX cv.company_name_trgm;
+DROP EXTENSION pg_trgm;
+DROP SCHEMA cv_ext;

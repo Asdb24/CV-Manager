@@ -301,4 +301,47 @@ def current_migrations(root: Path) -> dict[str, Any]:
         )
     ):
         raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
-    return dict(extraction)
+    return _follow_chain(root, extraction_path, extraction)
+
+
+MIGRATION_CHAIN = "contracts/migration-chain.json"
+
+
+def _follow_chain(root: Path, base_path: Path, base: dict[str, Any]) -> dict[str, Any]:
+    """Apply later forward revisions listed in one chain file.
+
+    Every step adds exactly one head revision and only that revision's own
+    files, and never changes the bytes of an earlier applied migration.
+    """
+    chain_path = root / MIGRATION_CHAIN
+    if not chain_path.exists():
+        return dict(base)
+    chain = json.loads(chain_path.read_bytes())
+    if (
+        chain.get("schema") != "cv-migration-chain/v1"
+        or chain.get("base") != base_path.relative_to(root).as_posix()
+    ):
+        raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+    previous_path, previous = base_path, base
+    for step_name in chain["steps"]:
+        step_path = root / step_name
+        step = json.loads(step_path.read_bytes())
+        head = step.get("head")
+        prefix = f"apps/api/migrations/versions/{head}"
+        added = set(step["files_sha256"]) - set(previous["files_sha256"])
+        if (
+            step.get("base_manifest") != previous_path.relative_to(root).as_posix()
+            or step.get("base_sha256") != hashlib.sha256(previous_path.read_bytes()).hexdigest()
+            or step.get("state") != "implemented"
+            or not isinstance(head, str)
+            or step["expected_revisions"] != [*previous["expected_revisions"], head]
+            or not added
+            or any(not name.startswith(prefix) for name in added)
+            or any(
+                step["files_sha256"].get(name) != digest
+                for name, digest in previous["files_sha256"].items()
+            )
+        ):
+            raise ValueError("MIGRATION_LEDGER_LINEAGE_INVALID")
+        previous_path, previous = step_path, step
+    return dict(previous)

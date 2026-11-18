@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from threading import BoundedSemaphore
@@ -14,14 +15,29 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0045_pdf_extraction"
+SCHEMA_REVISION = "0046_search_indexes"
+
+
+SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
 
 
 class PersistenceError(RuntimeError):
-    """Safe code only; database diagnostics must not cross the API boundary."""
+    """Safe code only; database diagnostics must not cross the API boundary.
+
+    ``detail`` carries the project-owned reason a guarded function raised (for
+    example ``AUTH_REVOKED`` versus ``ACCESS_DENIED`` under the same SQLSTATE).
+    It is set only when the server message is exactly such an uppercase code,
+    so PostgreSQL's own diagnostic sentences never leave this module.
+    """
+
+    def __init__(self, code: str, detail: str | None = None) -> None:
+        super().__init__(code)
+        self.detail = detail
 
 
 def _safe_error(error: psycopg.Error) -> PersistenceError:
+    primary = error.diag.message_primary if error.diag is not None else None
+    detail = primary if primary is not None and SAFE_DETAIL.fullmatch(primary) else None
     code = {
         "42501": "ACCESS_DENIED",
         "23503": "REFERENCE_INVALID",
@@ -82,7 +98,7 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",
     }.get(error.sqlstate or "", "DATABASE_UNAVAILABLE")
-    return PersistenceError(code)
+    return PersistenceError(code, detail)
 
 
 class QueryResult:
@@ -275,9 +291,19 @@ def database_readiness(
         capabilities["document"] = capabilities["document"].model_copy(
             update={"code": document_code}
         )
+    # Aggregate readiness answers one operational question: can this process
+    # serve its own requests now? For the API that needs the migrated database
+    # under the least-privilege runtime role. Per-caller authority is never part
+    # of it; consumers still check the individual capability they need.
+    serving = (
+        available
+        and component == "api"
+        and database is not None
+        and database.settings.user == "cv_runtime"
+    )
     return Readiness(
         component=component,
-        ready=False,
+        ready=serving,
         implemented_dependencies=["database"],
         capabilities=capabilities,
     )

@@ -146,9 +146,9 @@ def test_recruiter_cannot_forge_staff_create_or_role_update_api(
             headers={**headers(recruiter), "Idempotency-Key": str(uuid4())},
             json=body,
         )
-        assert response.status_code == 401
+        assert response.status_code == 403
         assert counts(w) == before
-    assert w.client.get("/staff/v1/users", headers=headers(recruiter)).status_code == 401
+    assert w.client.get("/staff/v1/users", headers=headers(recruiter)).status_code == 403
     assert w.client.get("/staff/v1/access", headers=headers(recruiter)).status_code == 200
 
 
@@ -263,7 +263,7 @@ def test_foreign_agency_target_and_tenant_assertion_are_denied(
         headers={**headers(admin), "Idempotency-Key": str(uuid4())},
         json={"expected_revision": 1, "role": "recruiter", "active": False},
     )
-    assert denied.status_code == 401
+    assert denied.status_code == 403
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         with w.connect("cv_runtime") as connection:
             connection.execute("SELECT cv.auth_bind(%s,%s)", (w.instance_id, admin["token"]))
@@ -314,3 +314,32 @@ def test_access_result_cannot_escape_final_session_expiry(role_workspace: AuthWo
             tx.validate_constraints()
             tx.execute("SELECT pg_sleep(1.1)")
     assert w.client.get("/staff/v1/access", headers=headers(admin)).status_code == 401
+
+
+def test_forbidden_staff_administration_keeps_the_recruiter_session(
+    role_workspace: AuthWorkspace,
+) -> None:
+    """403, not 401: the desktop ends a session on 401 and would sign the user out."""
+    w = role_workspace
+    w.bootstrap()
+    admin = w.login()
+    record, recruiter = employee(w, admin)
+    listed = w.client.get("/staff/v1/users", headers=headers(recruiter))
+    assert listed.status_code == 403
+    assert listed.json()["code"] == "ACCESS_DENIED"
+    created = w.client.post(
+        "/staff/v1/users",
+        headers={**headers(recruiter), "Idempotency-Key": str(uuid4())},
+        json={"login_name": "synthetic-forbidden", "password": w.password, "role": "recruiter"},
+    )
+    assert created.status_code == 403
+    session = w.client.get("/auth/v1/session", headers=headers(recruiter))
+    assert session.status_code == 200
+    assert session.json()["session_id"] == recruiter["identity"]["session_id"]
+    duplicate = w.client.post(
+        "/staff/v1/users",
+        headers={**headers(admin), "Idempotency-Key": str(uuid4())},
+        json={"login_name": record["login_name"], "password": w.password, "role": "recruiter"},
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["code"] == "CONFLICT"

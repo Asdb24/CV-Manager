@@ -38,8 +38,8 @@ def test_bootstrap_race_and_no_reentry(workspace: AuthWorkspace) -> None:
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: attempt(), range(2)))
-    assert sorted(results) == [200, 401]
-    assert attempt() == 401
+    assert sorted(results) == [200, 403]
+    assert attempt() == 403
     with workspace.connect() as connection:
         assert connection.execute("SELECT count(*) FROM cv.agency").fetchone() == (1,)
         assert connection.execute("SELECT count(*) FROM cv.membership").fetchone() == (1,)
@@ -107,10 +107,11 @@ def test_staff_administration_and_idempotency(workspace: AuthWorkspace) -> None:
         "Authorization": "Bearer " + recruiter["token"],
         "Idempotency-Key": str(uuid4()),
     }
-    assert workspace.client.get("/staff/v1/users", headers=recruiter_headers).status_code == 401
+    # A recruiter keeps a valid session; staff administration is forbidden, not unauthenticated.
+    assert workspace.client.get("/staff/v1/users", headers=recruiter_headers).status_code == 403
     assert (
         workspace.client.post("/staff/v1/users", headers=recruiter_headers, json=body).status_code
-        == 401
+        == 403
     )
     update_headers = {**headers, "Idempotency-Key": str(uuid4())}
     update = workspace.client.post(
@@ -126,7 +127,7 @@ def test_staff_administration_and_idempotency(workspace: AuthWorkspace) -> None:
             headers={**headers, "Idempotency-Key": str(uuid4())},
             json={"expected_revision": 1, "role": "admin", "active": True},
         ).status_code
-        == 401
+        == 403
     )
 
 

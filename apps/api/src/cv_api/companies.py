@@ -27,6 +27,7 @@ from cv_foundation.settings import Resources
 from psycopg.types.json import Jsonb
 
 from cv_api.authentication import Authentication
+from cv_api.errors import STATUS_MESSAGES, classify, session_lost
 
 ACTIVE_PAGE_SQL = """SELECT cv.company_record_json(c) FROM cv.company c
  WHERE c.tenant_id=%s AND c.removed_at IS NULL
@@ -64,6 +65,10 @@ class CompanyError(RuntimeError):
 
 def persistence_error(error: PersistenceError) -> CompanyError:
     code = str(error)
+    if session_lost(error):
+        return CompanyError(
+            "AUTH_DENIED", 401, STATUS_MESSAGES[401], action="sign_in_or_review_rights"
+        )
     if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
         return CompanyError(
             code,
@@ -118,12 +123,17 @@ def persistence_error(error: PersistenceError) -> CompanyError:
         return CompanyError(
             "COMPANY_INPUT_INVALID", 422, "Kiểm tra các trường công ty.", action="correct_fields"
         )
-    return CompanyError(
-        code,
-        503,
-        "Chưa hoàn tất thao tác. Kiểm tra kết nối và thử lại cùng khóa thao tác.",
-        action="retry_same_key",
-    )
+    status, public = classify(error)
+    if status == 503:
+        return CompanyError(
+            public,
+            503,
+            "Chưa hoàn tất thao tác. Kiểm tra kết nối và thử lại cùng khóa thao tác.",
+            action="retry_same_key",
+        )
+    if status == 409:
+        return CompanyError(public, 409, STATUS_MESSAGES[409], action="reload_current_revision")
+    return CompanyError(public, status, STATUS_MESSAGES[status])
 
 
 class Companies:

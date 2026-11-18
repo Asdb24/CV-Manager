@@ -32,6 +32,7 @@ from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 from cv_api.authentication import Authentication
+from cv_api.errors import STATUS_MESSAGES, classify, session_lost
 
 
 class CandidateError(RuntimeError):
@@ -56,6 +57,8 @@ class CandidateError(RuntimeError):
 
 def persistence_error(error: PersistenceError) -> CandidateError:
     code = str(error)
+    if session_lost(error):
+        return CandidateError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
     if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
         return CandidateError(code, 409, "Thao tác cũ cần được đối soát trước khi gửi lại.")
     if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED", "CANDIDATE_ACCESS_DENIED"}:
@@ -75,8 +78,12 @@ def persistence_error(error: PersistenceError) -> CandidateError:
     if code == "CANDIDATE_POLICY_INVALID":
         return CandidateError(code, 422, "Chọn chính sách và thời hạn còn hiệu lực.")
     if code == "CANDIDATE_CONFIGURATION_INVALID":
-        return CandidateError(code, 503, "Cấu hình giới hạn ứng viên chưa phù hợp.")
-    return CandidateError(code, 503, "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa.")
+        # Server misconfiguration: resending the same command cannot succeed.
+        return CandidateError(code, 500, "Cấu hình giới hạn ứng viên chưa phù hợp.")
+    status, public = classify(error)
+    if status == 503:
+        return CandidateError(public, 503, "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa.")
+    return CandidateError(public, status, STATUS_MESSAGES[status])
 
 
 class Candidates:

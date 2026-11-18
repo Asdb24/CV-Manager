@@ -23,6 +23,7 @@ class BoundedWorker:
         self.tasks: list[asyncio.Task[None]] = []
         self.runner: DocumentRunner | None = None
         self.stopping = False
+        self.failures = 0
 
     async def start(self) -> None:
         self.tasks = [asyncio.create_task(self.consume()) for _ in range(self.concurrency)]
@@ -40,9 +41,14 @@ class BoundedWorker:
                     raise RuntimeError("DOCUMENT_RUNNER_UNAVAILABLE")
                 async with asyncio.timeout(self.timeout_seconds):
                     await self.runner.execute(item.manifest, item.cancelled)
-            except (asyncio.CancelledError, TimeoutError):
+            except asyncio.CancelledError:
+                # Shutdown: release the item, then let the consumer task end.
                 item.cancelled.set()
                 raise
+            except Exception:
+                # One failed or timed-out item must not stop this consumer for good.
+                item.cancelled.set()
+                self.failures += 1
             finally:
                 self.queue.task_done()
 
