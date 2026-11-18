@@ -1,0 +1,15 @@
+{
+  "postgres_port": 56891,
+  "database": "cv_phase03_development",
+  "database_secret_env": "CV_DEV_DATABASE",
+  "connection_limit": 8,
+  "document_storage": {
+    "staging_capacity_bytes": 268435456,
+    "free_reserve_bytes": 0,
+    "intent_ttl_seconds": 900,
+    "cleanup_batch_size": 20,
+    "scanner_required": false
+  },
+  "admin_login": "quantri",
+  "agency_name": "Cơ quan tuyển dụng (dữ liệu tổng hợp)"
+}

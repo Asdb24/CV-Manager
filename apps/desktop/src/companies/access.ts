@@ -141,7 +141,7 @@ export class DesktopAccess {
         !result.response.ok ||
         !session.accept(ticket, result.data)
       )
-        this.#refuseLogin();
+        this.#refuseLogin(result.error);
     } catch {
       if (operation.signal.aborted) return;
       // A wrong-credential 401 clears the (empty) session, which also aborts
@@ -157,12 +157,17 @@ export class DesktopAccess {
       if (this.#request === operation) this.#request = undefined;
     }
   }
-  #refuseLogin(): void {
+  #refuseLogin(error?: unknown): void {
     if (this.session?.identity()) return;
+    const reply = error as { code?: unknown; message?: unknown } | undefined;
+    // The session limit is the one refusal a staff member can resolve alone.
+    const limited =
+      reply?.code === "AUTH_SESSION_LIMIT" && typeof reply.message === "string";
     this.#publish({
       state: "login",
-      message:
-        "Không đăng nhập được. Kiểm tra thông tin hoặc liên hệ quản trị viên.",
+      message: limited
+        ? String(reply.message)
+        : "Không đăng nhập được. Kiểm tra thông tin hoặc liên hệ quản trị viên.",
       pending: false,
     });
   }

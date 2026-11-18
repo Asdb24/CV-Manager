@@ -35,7 +35,7 @@ from cv_api.companies import Companies, CompanyError
 from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
 from cv_api.documents import DocumentError, configured_documents
-from cv_api.errors import STATUS_MESSAGES, classify
+from cv_api.errors import classify, message
 from cv_api.pdf_extraction import router as pdf_extraction_router
 from cv_api.pdf_routes import pdf_error
 from cv_api.pdf_routes import router as pdf_router
@@ -169,7 +169,7 @@ def create_app(settings: Settings) -> FastAPI:
         status, code = classify(exc)
         return JSONResponse(
             status_code=status,
-            content={"code": code, "message": STATUS_MESSAGES[status]},
+            content={"code": code, "message": message(status, code)},
             headers={"Cache-Control": "no-store"},
         )
 

@@ -188,7 +188,7 @@ class Authentication:
             ).fetchone()
         reservation: dict[str, Any] | None = row[0] if row else None
         candidate = reservation.get("credential") if reservation else None
-        valid = False
+        valid = limited = False
         if reservation and reservation.get("admitted") is True:
             # Argon2 runs with no database lock held, so it cannot stall other staff.
             valid = self.passwords.verify(
@@ -208,13 +208,16 @@ class Authentication:
                         token_digest(proof),
                     ),
                 ).fetchone()
+                # NULL arrives only after every account check passed: the session limit.
+                limited = row is not None and row[0] is None
                 if row and row[0]:
                     result = LoginResult(token=proof, identity=StaffIdentity.model_validate(row[0]))
                     tx.execute("SELECT cv.auth_bind(%s,%s)", (body.instance_id, proof))
                     tx.validate_constraints()
                     tx.execute("SELECT cv.auth_validate_transaction()")
         if result is None:
-            raise AuthenticationError("AUTH_DENIED")
+            # Only a caller who proved the password learns about the limit.
+            raise AuthenticationError("AUTH_SESSION_LIMIT" if limited else "AUTH_DENIED")
         return result
 
     def _administration_lock_available(self, tx: Transaction) -> bool:

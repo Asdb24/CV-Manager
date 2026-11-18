@@ -37,6 +37,35 @@ Không commit dữ liệu thật, mật khẩu, khóa, file mô hình hay thư m
 - **Chữ trên giao diện là tiếng Việt**, nói đúng điều đang xảy ra. Không để màn hình hay nút
   giả: chức năng chưa có thì ghi rõ "chưa khả dụng".
 
+## Chạy ứng dụng ở máy (dữ liệu tổng hợp)
+
+Terminal 1, API cùng database phát triển có dữ liệu giữ lại giữa các lần chạy:
+
+```bash
+uv run python -m scripts.dev_stack
+```
+
+Lần đầu, script tạo tài khoản quản trị và ghi thông tin đăng nhập vào `.local/dev/admin.json`
+(không in ra màn hình). Tên database, cổng PostgreSQL và chính sách kho tài liệu nằm trong
+`infra/config/development-stack.json`. Thêm `--reset` để xóa database phát triển và
+`.local/dev` rồi bắt đầu lại.
+
+Khi API đang chạy, nạp một bộ dữ liệu mẫu (công ty, vị trí có bộ tiêu chí đã duyệt, hai ứng
+viên và hồ sơ ứng tuyển) qua chính API:
+
+```bash
+uv run python -m scripts.dev_seed
+```
+
+Terminal 2, ứng dụng desktop ở chế độ phát triển:
+
+```bash
+npm run dev:desktop -- --config infra/config/development.json --profile development
+```
+
+Mở địa chỉ desktop trong `infra/config/development.json` (mặc định `http://127.0.0.1:1427`),
+chọn "Cục bộ" và đăng nhập bằng tài khoản trong `.local/dev/admin.json`.
+
 ## Kiểm tra ở máy
 
 Cần Node 26.8.2, Python 3.13 qua `uv`, Rust 1.98.1 và PostgreSQL 18 có trong `PATH`.

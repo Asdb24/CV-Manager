@@ -1,7 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from uuid import uuid4
 
 from conftest import AuthWorkspace
+from cv_foundation.auth_contracts import AuthenticationPolicy
 
 
 def test_bootstrap_login_logout_and_argon2(workspace: AuthWorkspace) -> None:
@@ -167,3 +169,37 @@ def test_expiry_revocation_and_public_isolation(workspace: AuthWorkspace) -> Non
             (first["identity"]["session_id"],),
         )
     assert workspace.client.get("/auth/v1/session", headers=headers).status_code == 401
+
+
+def test_session_limit_is_named_only_after_the_password_is_proven(
+    workspace: AuthWorkspace,
+) -> None:
+    workspace.bootstrap()
+    limit = AuthenticationPolicy.model_validate_json(
+        Path(workspace.settings.dependencies.authentication_policy_file).read_bytes()
+    ).session_limit
+    sessions = [workspace.login() for _ in range(limit)]
+
+    def attempt(password: str) -> tuple[int, str, str]:
+        response = workspace.client.post(
+            "/auth/v1/login",
+            json={
+                "instance_id": workspace.instance_id,
+                "login_name": "synthetic-admin",
+                "password": password,
+            },
+        )
+        body = response.json()
+        return response.status_code, body["code"], body["message"]
+
+    status, code, message = attempt(workspace.password)
+    assert (status, code) == (409, "AUTH_SESSION_LIMIT")
+    assert "Đăng xuất ở thiết bị khác" in message
+    # A wrong password at the limit learns nothing about the account's sessions.
+    assert attempt("wrong synthetic password")[:2] == (401, "AUTH_DENIED")
+    headers = {"Authorization": "Bearer " + sessions[0]["token"]}
+    assert workspace.client.post("/auth/v1/logout", headers=headers).status_code == 200
+    with workspace.connect() as connection:
+        # Six attempts exceed the account window; this test is about sessions, not attempts.
+        connection.execute("DELETE FROM cv.auth_attempt")
+    assert workspace.login()["identity"]["role"] == "admin"

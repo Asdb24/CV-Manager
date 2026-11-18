@@ -43,6 +43,7 @@ CONFLICT = frozenset(
         "RETRY_TRANSACTION",
         "IDEMPOTENCY_CONFLICT",
         "STAFF_LIMIT",
+        "AUTH_SESSION_LIMIT",
         "USE_LOGOUT",
         "ROLE_COMMAND_RECONCILIATION_REQUIRED",
     }
@@ -59,6 +60,16 @@ STATUS_MESSAGES = {
     500: "Máy chủ gặp lỗi không mong đợi. Thử lại sau hoặc liên hệ quản trị viên.",
     503: "Chưa kết nối được dịch vụ. Kiểm tra kết nối rồi thử lại cùng thao tác.",
 }
+
+# Codes whose meaning the status message would misstate.
+CODE_MESSAGES = {
+    "AUTH_SESSION_LIMIT": "Tài khoản đã mở đủ số phiên cho phép. Đăng xuất ở thiết bị khác "
+    "hoặc chờ phiên cũ hết hạn rồi đăng nhập lại.",
+}
+
+
+def message(status: int, code: str) -> str:
+    return CODE_MESSAGES.get(code, STATUS_MESSAGES[status])
 
 
 def session_lost(exc: Exception) -> bool:
