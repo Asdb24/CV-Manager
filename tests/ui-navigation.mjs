@@ -29,7 +29,9 @@ const labels = declaration(
 );
 const parser = declaration(
   "apps/desktop/src/main.tsx",
-  (node) => ts.isFunctionDeclaration(node) && node.name?.text === "readRoute",
+  (node) =>
+    ts.isFunctionDeclaration(node) &&
+    ["parseRoute", "readRoute"].includes(node.name?.text ?? ""),
 );
 assert(labels && parser, "Actual route definitions must remain discoverable");
 const context = vm.createContext({ window: { location: { hash: "" } } });
@@ -83,6 +85,9 @@ test("deep-link IDs stay scoped and malformed escaping stays on the list", () =>
     assert.equal(malformed.candidateId, null);
   }
   assert.equal(read("#reports/ignored").candidateId, null);
+  // One source: a selected candidate is always the profile view.
+  assert.equal(read("#candidates/synthetic-id").page, "profile");
+  assert.equal(read("#candidates").page, "candidates");
 });
 test("skip link focuses the current main without changing the route", () => {
   const code = declaration(

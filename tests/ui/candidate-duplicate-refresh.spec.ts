@@ -35,13 +35,16 @@ async function refresh(
   await page.evaluate((value) => {
     window.duplicateRefreshProbe.refresh(value);
   }, mode);
-  await expect(suggestions(page)).toHaveCount(0);
   await page.waitForFunction(
     () =>
       window.duplicateRefreshProbe.calls.filter(
         (call) =>
           call.method === "duplicates" && call.id === "synthetic-stable",
       ).length === 2,
+  );
+  // No flicker: the last authorized suggestions stay until the refresh answers.
+  await expect(suggestions(page)).toContainText(
+    "SYNTHETIC withdrawn suggestion",
   );
 }
 for (const mode of ["empty", "failed"] as const) {
@@ -159,5 +162,28 @@ test("duplicate authority denial clears private views and the editor", async ({
     page.getByText("SYNTHETIC authority denied", { exact: true }),
   ).toBeVisible();
   await expect(suggestions(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+test("background refresh outage keeps the draft and the last view", async ({
+  page,
+}) => {
+  const errors = await mount(page);
+  await page.getByRole("button", { name: "Sửa hồ sơ", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Hiệu chỉnh ứng viên" });
+  const name = editor.getByRole("textbox", { name: "Họ và tên", exact: true });
+  await name.fill("SYNTHETIC draft during outage");
+  await page.evaluate(() => {
+    window.duplicateRefreshProbe.refresh("outage");
+  });
+  await expect(
+    editor.getByText("Chưa làm mới được dữ liệu.", { exact: false }),
+  ).toBeVisible();
+  await expect(name).toHaveValue("SYNTHETIC draft during outage");
+  await expect(suggestions(page)).toContainText(
+    "SYNTHETIC withdrawn suggestion",
+  );
+  await expect(page.getByText("SYNTHETIC outage", { exact: true })).toHaveCount(
+    0,
+  );
   expect(errors).toEqual([]);
 });

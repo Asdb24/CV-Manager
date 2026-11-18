@@ -1,0 +1,231 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { DesktopAccess } from "../apps/desktop/src/companies/access.ts";
+import {
+  authorityLost,
+  dataRefreshMs,
+  developmentProfile,
+  DEFAULT_DATA_REFRESH_MS,
+} from "../apps/desktop/src/refresh.ts";
+import {
+  localDateTimeOf,
+  zonedTimestampOf,
+} from "../apps/desktop/src/format.ts";
+import { pdfUploadTimeoutMs } from "../apps/desktop/src/documents/timeouts.ts";
+import {
+  MAX_TRANSFER_TIMEOUT_MS,
+  MemorySessionState,
+} from "../packages/api-client/src/session.ts";
+import {
+  readStaffAccess,
+  StaffAccessUnavailable,
+} from "../packages/api-client/src/company.ts";
+import { previewAllowed } from "../packages/ui/src/presentation.ts";
+
+// Data refresh is separate from the 1 s session recheck.
+const base = { company_ui: { session_recheck_ms: 1000 } };
+assert.equal(dataRefreshMs(base), DEFAULT_DATA_REFRESH_MS);
+assert.equal(DEFAULT_DATA_REFRESH_MS, 30_000);
+assert.equal(
+  dataRefreshMs({
+    company_ui: { session_recheck_ms: 1000, data_refresh_ms: 45_000 },
+  }),
+  45_000,
+);
+for (const invalid of [0, 999, 1.5, "30000", null, 2_147_483_648])
+  assert.equal(
+    dataRefreshMs({
+      company_ui: { session_recheck_ms: 1000, data_refresh_ms: invalid },
+    }),
+    DEFAULT_DATA_REFRESH_MS,
+  );
+
+// Synthetic attestation only for development and test builds.
+for (const profile of ["development", "test"])
+  assert.equal(developmentProfile({ profile }), true);
+for (const profile of ["standalone", "server", "connected"])
+  assert.equal(developmentProfile({ profile }), false);
+
+// Only 401/403/authority change discard a draft; outages do not.
+assert.equal(authorityLost({ status: 401 }), true);
+assert.equal(authorityLost({ status: 403 }), true);
+assert.equal(
+  authorityLost(new DOMException("AUTHORITY_CHANGED", "AbortError")),
+  true,
+);
+for (const status of [0, 408, 429, 500, 503])
+  assert.equal(authorityLost({ status }), false, `status ${status}`);
+assert.equal(authorityLost(new Error("offline")), false);
+assert.equal(authorityLost(new StaffAccessUnavailable(503)), false);
+assert.equal(authorityLost(new StaffAccessUnavailable(403)), true);
+
+// Web design preview: 404 (false) instead of throwing for unknown profiles.
+assert.equal(previewAllowed("development"), true);
+assert.equal(previewAllowed("test"), true);
+for (const value of ["server", "standalone", "connected", undefined, "", 1])
+  assert.equal(previewAllowed(value), false);
+
+// Consent expiry date input round-trips to an offset ISO timestamp.
+const wire = zonedTimestampOf("2027-03-04T05:06:07");
+assert.match(wire, /^2027-03-04T05:06:07[+-]\d{2}:\d{2}$/u);
+assert.equal(localDateTimeOf(wire), "2027-03-04T05:06:07");
+assert.equal(new Date(wire).getFullYear(), 2027);
+assert.match(zonedTimestampOf("2027-03-04T05:06"), /T05:06:00[+-]/u);
+for (const invalid of ["", "2027-02-30T10:00", "2027-03-04", "nonsense"])
+  assert.equal(zonedTimestampOf(invalid), "");
+assert.equal(localDateTimeOf("not a timestamp"), "");
+assert.equal(localDateTimeOf(""), "");
+
+// PDF bytes get their own, larger, bounded deadline.
+assert.ok(pdfUploadTimeoutMs(0, 10_000) >= 120_000);
+assert.ok(pdfUploadTimeoutMs(20 * 1024 * 1024, 10_000) > 600_000);
+assert.equal(
+  pdfUploadTimeoutMs(Number.MAX_SAFE_INTEGER, 10_000),
+  MAX_TRANSFER_TIMEOUT_MS,
+);
+const transport = new MemorySessionState({
+  instanceId: "synthetic-instance",
+  realmKey: "synthetic-realm",
+  mode: "standalone",
+  origin: "http://127.0.0.1:9",
+  timeoutMs: 1000,
+});
+assert.throws(
+  () => transport.client({ timeoutMs: 0 }),
+  /SESSION_TIMEOUT_INVALID/,
+);
+assert.throws(
+  () => transport.client({ timeoutMs: MAX_TRANSFER_TIMEOUT_MS + 1 }),
+  /SESSION_TIMEOUT_INVALID/,
+);
+assert.ok(transport.client({ timeoutMs: 600_000 }));
+
+// Access lifecycle over owned HTTP.
+const instance = randomUUID();
+const realm = "synthetic-access-repairs";
+const identity = {
+  instance_id: instance,
+  tenant_id: randomUUID(),
+  user_id: randomUUID(),
+  session_id: randomUUID(),
+  login_name: "synthetic-employee",
+  role: "recruiter",
+  expires_at: new Date(Date.now() + 120_000).toISOString(),
+};
+let sessionStatus = 200;
+let loginStatus = 200;
+let accessStatus = 200;
+const server = createServer((request, response) => {
+  response.setHeader("Content-Type", "application/json");
+  if (request.url === "/auth/v1/instance") {
+    response.end(
+      JSON.stringify({
+        version: "auth-v1",
+        instance_id: instance,
+        realm: "local",
+        realm_key: realm,
+        state: "initialized",
+      }),
+    );
+  } else if (request.url === "/auth/v1/login") {
+    response.statusCode = loginStatus;
+    response.end(
+      JSON.stringify(
+        loginStatus === 200
+          ? { token: "synthetic-owned-http-token", identity }
+          : { code: "LOGIN_REFUSED" },
+      ),
+    );
+  } else if (request.url === "/auth/v1/session") {
+    response.statusCode = sessionStatus;
+    response.end(JSON.stringify(sessionStatus === 200 ? identity : {}));
+  } else if (request.url === "/staff/v1/access") {
+    response.statusCode = accessStatus;
+    response.end("{}");
+  } else if (request.url === "/auth/v1/logout") {
+    response.end(JSON.stringify({ committed: true }));
+  } else {
+    response.statusCode = 404;
+    response.end("{}");
+  }
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const address = server.address();
+assert(address && typeof address !== "string");
+const configuration = {
+  profile: "test",
+  realm_key: realm,
+  execution_mode: "standalone",
+  api_origin: `http://127.0.0.1:${address.port}`,
+  request_timeout_ms: 1000,
+  company_ui: { session_recheck_ms: 60_000 },
+};
+try {
+  // Release profile: accurate message, no request.
+  const release = new DesktopAccess({
+    ...configuration,
+    profile: "standalone",
+  });
+  await release.initialize();
+  assert.equal(release.snapshot().state, "error");
+  assert.match(release.snapshot().message, /chưa hỗ trợ đăng nhập/u);
+  release.dispose();
+
+  const access = new DesktopAccess(configuration);
+  try {
+    await access.initialize();
+    // Wrong credentials (401) still explain themselves.
+    loginStatus = 401;
+    await access.login("synthetic-employee", "wrong-password");
+    assert.equal(access.snapshot().state, "login");
+    assert.match(access.snapshot().message, /Không đăng nhập được/u);
+    loginStatus = 200;
+    await access.login("synthetic-employee", "synthetic-unit-password-only");
+    assert.equal(access.snapshot().state, "active");
+
+    // 503 and 429 keep the session and show a non-fatal message.
+    for (const status of [503, 429, 500]) {
+      sessionStatus = status;
+      assert.equal(await access.recheck(), false);
+      assert.deepEqual(
+        access.session.identity(),
+        identity,
+        `${status} keeps session`,
+      );
+      assert.match(access.snapshot().message, /Kết nối gián đoạn/u);
+    }
+    sessionStatus = 200;
+    assert.equal(await access.recheck(), true);
+    assert.equal(access.snapshot().message, "");
+
+    // Staff access outage keeps the status for the caller.
+    accessStatus = 503;
+    await assert.rejects(
+      readStaffAccess(access.session, new AbortController().signal),
+      (error) =>
+        error instanceof StaffAccessUnavailable && error.status === 503,
+    );
+    accessStatus = 200;
+
+    // A deliberate logout is not an error.
+    await access.logout();
+    assert.equal(access.snapshot().state, "login");
+    assert.equal(access.snapshot().message, "");
+
+    // An unexpected 401 on an active session explains itself.
+    await access.login("synthetic-employee", "synthetic-unit-password-only");
+    sessionStatus = 401;
+    assert.equal(await access.recheck(), false);
+    assert.equal(access.session.identity(), undefined);
+    assert.equal(access.snapshot().state, "login");
+    assert.match(access.snapshot().message, /Phiên đã đóng/u);
+  } finally {
+    access.dispose();
+  }
+} finally {
+  await new Promise((resolve) => server.close(resolve));
+}
+console.log(
+  "DESKTOP_FRONTEND_REPAIRS: refresh interval, attestation profile, outage vs authority, preview gate, consent input, upload timeout, access lifecycle PASS",
+);
