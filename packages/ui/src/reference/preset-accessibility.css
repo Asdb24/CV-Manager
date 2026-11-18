@@ -1,24 +1,112 @@
 /* User-supplied vivid blue theme raw tokens live in index.css. These named semantic
    adaptations retain the preset palette while meeting stronger contrast. */
-:root{--canvas:var(--background);--navy:var(--primary);--ink-soft:var(--readable-muted);--rule:var(--border);--action-background:rgb(0, 62, 184);--action-hover:rgb(0, 50, 160);--readable-muted:rgb(69, 69, 91);--focus-color:rgb(0, 62, 184);--control-border:rgb(104, 104, 128)}
-.new-workspace h1,.new-workspace h2,.new-workspace h3,.new-workspace h4,.new-workspace [data-slot=dialog-title]{font-family:var(--font-heading);letter-spacing:0}
-.new-workspace{font-family:var(--font-sans)}
-.new-workspace .workspace-nav{background:var(--sidebar);color:var(--sidebar-foreground)}
-.new-workspace .workspace-nav nav button[aria-current]{background:var(--action-background);color:var(--primary-foreground)}
-.new-workspace [data-slot=button][data-variant=default]{background:var(--action-background);color:var(--primary-foreground);border-color:var(--action-background)}
-.new-workspace [data-slot=button][data-variant=default]:hover:not(:disabled){background:var(--action-hover);color:var(--primary-foreground)}
-.new-workspace [data-slot=button],.new-workspace input,.new-workspace textarea,.new-workspace select{border-radius:var(--radius-2xl)}
-.new-workspace .public-form input[type=checkbox],.compare-select input{accent-color:var(--action-background)}
-.new-workspace input::placeholder,.new-workspace textarea::placeholder{color:var(--readable-muted);opacity:1}
-.new-workspace input,.new-workspace textarea,.new-workspace select{border-color:var(--control-border)}
-.new-workspace .job-list button.active,.new-workspace .evidence-card.chosen{border-color:var(--action-background)}
-.new-workspace .logo-mark{border-color:var(--action-background);color:var(--action-background)}
-.new-workspace .public-intro h1{max-width:950px}
-.new-workspace .login-editorial h1{font-size:38px}
-@media(max-width:600px){.new-workspace .login-editorial h1{font-size:29px}.new-workspace .public-intro h1{font-size:28px}}
-.new-workspace .initial-circle,.new-workspace .small-count,.new-workspace .text-primary{color:var(--action-background)}.new-workspace .eyebrow{color:var(--readable-muted)}@media(min-width:1201px){.workspace-layout{grid-template-columns:236px minmax(0,1fr)}}
+:root {
+  --canvas: var(--background);
+  --navy: var(--primary);
+  --ink-soft: var(--readable-muted);
+  --rule: var(--border);
+  --action-background: rgb(0, 62, 184);
+  --action-hover: rgb(0, 50, 160);
+  --readable-muted: rgb(69, 69, 91);
+  --focus-color: rgb(0, 62, 184);
+  --control-border: rgb(104, 104, 128);
+}
+.new-workspace h1,
+.new-workspace h2,
+.new-workspace h3,
+.new-workspace h4,
+.new-workspace [data-slot="dialog-title"] {
+  font-family: var(--font-heading);
+  letter-spacing: 0;
+}
+.new-workspace {
+  font-family: var(--font-sans);
+}
+.new-workspace .workspace-nav {
+  background: var(--sidebar);
+  color: var(--sidebar-foreground);
+}
+.new-workspace .workspace-nav nav button[aria-current] {
+  background: var(--action-background);
+  color: var(--primary-foreground);
+}
+.new-workspace [data-slot="button"][data-variant="default"] {
+  background: var(--action-background);
+  color: var(--primary-foreground);
+  border-color: var(--action-background);
+}
+.new-workspace
+  [data-slot="button"][data-variant="default"]:hover:not(:disabled) {
+  background: var(--action-hover);
+  color: var(--primary-foreground);
+}
+.new-workspace [data-slot="button"],
+.new-workspace input,
+.new-workspace textarea,
+.new-workspace select {
+  border-radius: var(--radius-2xl);
+}
+.new-workspace .public-form input[type="checkbox"],
+.compare-select input {
+  accent-color: var(--action-background);
+}
+.new-workspace input::placeholder,
+.new-workspace textarea::placeholder {
+  color: var(--readable-muted);
+  opacity: 1;
+}
+.new-workspace input,
+.new-workspace textarea,
+.new-workspace select {
+  border-color: var(--control-border);
+}
+.new-workspace .job-list button.active,
+.new-workspace .evidence-card.chosen {
+  border-color: var(--action-background);
+}
+.new-workspace .logo-mark {
+  border-color: var(--action-background);
+  color: var(--action-background);
+}
+.new-workspace .public-intro h1 {
+  max-width: 950px;
+}
+.new-workspace .login-editorial h1 {
+  font-size: 38px;
+}
+@media (max-width: 600px) {
+  .new-workspace .login-editorial h1 {
+    font-size: 29px;
+  }
+  .new-workspace .public-intro h1 {
+    font-size: 28px;
+  }
+}
+.new-workspace .initial-circle,
+.new-workspace .small-count,
+.new-workspace .text-primary {
+  color: var(--action-background);
+}
+.new-workspace .eyebrow {
+  color: var(--readable-muted);
+}
+@media (min-width: 1201px) {
+  .workspace-layout {
+    grid-template-columns: 236px minmax(0, 1fr);
+  }
+}
 
 /* Extra contrast on sage selected surfaces; preserve the raw theme tokens. */
-.new-workspace .initial-circle,.new-workspace .selection-text,.new-workspace .realm-options .is-selected small,.new-workspace .evidence-card.chosen small,.new-workspace .job-list button.active small{color:var(--foreground)}
-.new-workspace h1,.new-workspace h2,.new-workspace h3,.new-workspace h4{font-family:var(--font-sans)}
-
+.new-workspace .initial-circle,
+.new-workspace .selection-text,
+.new-workspace .realm-options .is-selected small,
+.new-workspace .evidence-card.chosen small,
+.new-workspace .job-list button.active small {
+  color: var(--foreground);
+}
+.new-workspace h1,
+.new-workspace h2,
+.new-workspace h3,
+.new-workspace h4 {
+  font-family: var(--font-sans);
+}
