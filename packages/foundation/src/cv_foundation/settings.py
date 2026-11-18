@@ -69,6 +69,8 @@ class DatabaseConnectionSettings(ClosedModel):
     statement_timeout_ms: int = Field(gt=0, le=120000, strict=True)
     lock_timeout_ms: int = Field(gt=0, le=120000, strict=True)
     connection_limit: int = Field(gt=0, le=64, strict=True)
+    # Idle pooled connections are closed after this many seconds (minimum psycopg_pool allows).
+    pool_idle_seconds: int = Field(default=60, ge=10, le=3600, strict=True)
 
     @model_validator(mode="after")
     def secure_connection(self) -> DatabaseConnectionSettings:

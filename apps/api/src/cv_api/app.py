@@ -69,7 +69,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        yield
+        try:
+            yield
+        finally:
+            if database is not None:
+                database.close()
 
     app = FastAPI(title="Agency CV API", version="0.1.0", lifespan=lifespan)
     documents = configured_documents(authentication, settings)

@@ -175,6 +175,8 @@ class Authentication:
     def login(self, body: LoginRequest) -> LoginResult:
         result = None
         proof = secrets.token_urlsafe(32)
+        # Transaction 1 admits the attempt and commits its counters. It holds the
+        # installation lock only for these statements, not for the password hash.
         with self.transaction() as tx:
             self.configuration(tx)
             status = self.descriptor(tx)
@@ -183,15 +185,19 @@ class Authentication:
             row = tx.execute(
                 "SELECT cv.auth_login_begin(%s,%s)", (body.instance_id, body.login_name)
             ).fetchone()
-            reservation: dict[str, Any] | None = row[0] if row else None
-            candidate = reservation.get("credential") if reservation else None
-            valid = False
-            if reservation and reservation.get("admitted") is True:
-                valid = self.passwords.verify(
-                    candidate["credential_hash"] if candidate else None,
-                    body.password.get_secret_value(),
-                )
-            if valid and candidate:
+        reservation: dict[str, Any] | None = row[0] if row else None
+        candidate = reservation.get("credential") if reservation else None
+        valid = False
+        if reservation and reservation.get("admitted") is True:
+            # Argon2 runs with no database lock held, so it cannot stall other staff.
+            valid = self.passwords.verify(
+                candidate["credential_hash"] if candidate else None,
+                body.password.get_secret_value(),
+            )
+        if valid and candidate:
+            # Transaction 2: auth_login_finish re-checks installation state, account,
+            # membership and that the verified hash is still the current credential.
+            with self.transaction() as tx:
                 row = tx.execute(
                     "SELECT cv.auth_login_finish(%s,%s,%s,%s)",
                     (
@@ -211,12 +217,15 @@ class Authentication:
         return result
 
     @contextmanager
-    def staff(self, proof: str) -> Iterator[Transaction]:
+    def staff(self, proof: str, *, administration: bool = False) -> Iterator[Transaction]:
         if self.database is None:
             raise AuthenticationError("AUTH_DENIED")
         with self.transaction() as tx:
             instance = self.descriptor(tx)
             self.configuration(tx)
+            if administration:
+                # Take the write lock first; never upgrade auth_bind's shared lock.
+                tx.execute("SELECT cv.auth_lock_installation()")
             tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))
             yield tx
             tx.validate_constraints()
@@ -281,7 +290,7 @@ class Authentication:
     def write_staff(
         self, proof: str, key: UUID, body: StaffCreate | StaffUpdate, user_id: UUID | None = None
     ) -> StaffRecord:
-        with self.staff(proof) as tx:
+        with self.staff(proof, administration=True) as tx:
             row = tx.execute("SELECT cv.auth_current()").fetchone()
             if row is None or row[0]["role"] != "admin":
                 raise AuthenticationError("ACCESS_DENIED")
@@ -328,7 +337,7 @@ class Authentication:
         body: PolicyActivate | PolicyRevoke,
         policy_id: UUID | None = None,
     ) -> dict[str, Any]:
-        with self.staff(proof) as tx:
+        with self.staff(proof, administration=True) as tx:
             payload = policy_command_payload(body)
             if isinstance(body, PolicyActivate):
                 operation = "policy-activate"

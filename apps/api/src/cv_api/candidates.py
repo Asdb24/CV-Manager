@@ -34,6 +34,9 @@ from pydantic import ValidationError
 from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
 
+# Unavailable states that a client retry cannot resolve.
+NOT_RETRYABLE = frozenset({"CANDIDATE_CONFIGURATION_INVALID", "DATABASE_MIGRATIONS_REQUIRED"})
+
 
 class CandidateError(RuntimeError):
     def __init__(self, code: str, status: int, message: str, field: str | None = None) -> None:
@@ -47,7 +50,7 @@ class CandidateError(RuntimeError):
             action="reload_current_revision"
             if code == "CANDIDATE_REVISION_CONFLICT"
             else "retry_same_command"
-            if status == 503
+            if status == 503 and code not in NOT_RETRYABLE
             else None,
             errors=[CandidateFieldError(field=safe, code="VALUE_INVALID", message=message)]
             if safe is not None and status == 422
@@ -78,8 +81,10 @@ def persistence_error(error: PersistenceError) -> CandidateError:
     if code == "CANDIDATE_POLICY_INVALID":
         return CandidateError(code, 422, "Chọn chính sách và thời hạn còn hiệu lực.")
     if code == "CANDIDATE_CONFIGURATION_INVALID":
-        # Server misconfiguration: resending the same command cannot succeed.
-        return CandidateError(code, 500, "Cấu hình giới hạn ứng viên chưa phù hợp.")
+        # Unavailable until an operator configures limits; resending cannot help.
+        return CandidateError(
+            code, 503, "Cấu hình giới hạn ứng viên chưa phù hợp. Liên hệ quản trị viên."
+        )
     status, public = classify(error)
     if status == 503:
         return CandidateError(public, 503, "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa.")

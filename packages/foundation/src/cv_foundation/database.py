@@ -6,16 +6,18 @@ import os
 import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from threading import BoundedSemaphore
+from threading import Lock
 from typing import Any, Literal
+from weakref import WeakSet, finalize
 
 import psycopg
+from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import ValidationError
 
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0046_search_indexes"
+SCHEMA_REVISION = "0047_shared_session_lock"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -158,40 +160,80 @@ class Transaction:
 
 
 class Database:
+    """Bounded connection pool for one least-privilege role.
+
+    A pooled connection carries no request state between transactions: session
+    binding (`cv.transaction_context`) and obligation tables are keyed by the
+    transaction id or dropped on commit. Leaving the pool's context commits, or
+    rolls back after an exception, before reuse; a broken connection is discarded.
+    """
+
     def __init__(self, settings: DatabaseConnectionSettings) -> None:
         self.settings = settings
-        self._slots = BoundedSemaphore(settings.connection_limit)
+        self._pool: ConnectionPool[psycopg.Connection[Any]] | None = None
+        self._pool_lock = Lock()
+        self._verified: WeakSet[psycopg.Connection[Any]] = WeakSet()
+
+    def _verify_role(self, connection: psycopg.Connection[Any]) -> None:
+        # Once per physical connection, on its first use by a caller.
+        if connection in self._verified:
+            return
+        properties = connection.execute(
+            "SELECT rolsuper,rolbypassrls,rolcreatedb,rolcreaterole,"
+            "pg_has_role(current_user,'cv_guard','MEMBER'),"
+            "pg_has_role(current_user,'cv_migrator','MEMBER') "
+            "FROM pg_roles WHERE rolname=current_user"
+        ).fetchone()
+        if properties != (False, False, False, False, False, False):
+            raise PersistenceError("DATABASE_ROLE_UNSAFE")
+        self._verified.add(connection)
+
+    def _opened_pool(self) -> ConnectionPool[psycopg.Connection[Any]]:
+        with self._pool_lock:
+            if self._pool is None:
+                s = self.settings
+                pool: ConnectionPool[psycopg.Connection[Any]] = ConnectionPool(
+                    kwargs={
+                        "host": s.host,
+                        "port": s.port,
+                        "dbname": s.database,
+                        "user": s.user,
+                        "password": s.password.get_secret_value(),
+                        "sslmode": s.sslmode,
+                        "sslrootcert": s.sslrootcert,
+                        "connect_timeout": s.connect_timeout_seconds,
+                        "options": f"-c statement_timeout={s.statement_timeout_ms} "
+                        f"-c lock_timeout={s.lock_timeout_ms} -c timezone=UTC",
+                    },
+                    min_size=0,
+                    max_size=s.connection_limit,
+                    max_idle=s.pool_idle_seconds,
+                    timeout=s.connect_timeout_seconds,
+                    num_workers=1,
+                    open=False,
+                )
+                pool.open()
+                # Release server processes when this Database is garbage collected.
+                finalize(self, pool.close)
+                self._pool = pool
+            return self._pool
+
+    def close(self) -> None:
+        with self._pool_lock:
+            if self._pool is not None:
+                self._pool.close()
+                self._pool = None
 
     @contextmanager
     def _connection(self) -> Iterator[psycopg.Connection[Any]]:
-        if not self._slots.acquire(timeout=self.settings.connect_timeout_seconds):
-            raise PersistenceError("DATABASE_BUSY")
         try:
-            with psycopg.connect(
-                host=self.settings.host,
-                port=self.settings.port,
-                dbname=self.settings.database,
-                user=self.settings.user,
-                password=self.settings.password.get_secret_value(),
-                sslmode=self.settings.sslmode,
-                sslrootcert=self.settings.sslrootcert,
-                connect_timeout=self.settings.connect_timeout_seconds,
-                options=f"-c statement_timeout={self.settings.statement_timeout_ms} "
-                f"-c lock_timeout={self.settings.lock_timeout_ms} -c timezone=UTC",
-            ) as connection:
-                properties = connection.execute(
-                    "SELECT rolsuper,rolbypassrls,rolcreatedb,rolcreaterole,"
-                    "pg_has_role(current_user,'cv_guard','MEMBER'),"
-                    "pg_has_role(current_user,'cv_migrator','MEMBER') "
-                    "FROM pg_roles WHERE rolname=current_user"
-                ).fetchone()
-                if properties != (False, False, False, False, False, False):
-                    raise PersistenceError("DATABASE_ROLE_UNSAFE")
+            with self._opened_pool().connection() as connection:
+                self._verify_role(connection)
                 yield connection
+        except PoolTimeout:
+            raise PersistenceError("DATABASE_BUSY") from None
         except psycopg.Error as error:
             raise _safe_error(error) from None
-        finally:
-            self._slots.release()
 
     @contextmanager
     def staff_transaction(self, proof: str) -> Iterator[Transaction]:

@@ -121,8 +121,9 @@ def test_role_access_recruiter_owners_and_account_revocation(
         }
         assert r.token not in disabled.text
     denied_owners = workspace.client.get("/staff/v1/company-owners", headers=r.headers())
-    assert denied_owners.status_code == 403
-    assert denied_owners.json()["code"] == "COMPANY_ACCESS_DENIED"
+    # The disabled account has no live session: every staff route answers 401.
+    assert denied_owners.status_code == 401
+    assert denied_owners.json()["code"] == "AUTH_DENIED"
     remaining = workspace.client.get("/staff/v1/company-owners", headers=a.headers())
     assert remaining.status_code == 200 and {item["id"] for item in remaining.json()["items"]} == {
         a.user

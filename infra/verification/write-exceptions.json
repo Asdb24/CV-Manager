@@ -6815,7 +6815,7 @@
       "path": "tests/auth/test_candidate_search.py",
       "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
       "regression_test": "tests/auth/test_candidate_search.py",
-      "source_sha256": "e49d5bfc1daa8f528fdb5f9dd6b942e24b60b923a310da0b303c98dab99854f7"
+      "source_sha256": "ad44366fca02ffb0f0bbb7f1e1728f23961804e8d9ac58e4b0b534d9ecc10002"
     },
     {
       "api": "copy",
@@ -6848,7 +6848,7 @@
       "path": "tests/auth/test_candidate_search.py",
       "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
       "regression_test": "tests/auth/test_candidate_search.py",
-      "source_sha256": "e49d5bfc1daa8f528fdb5f9dd6b942e24b60b923a310da0b303c98dab99854f7"
+      "source_sha256": "ad44366fca02ffb0f0bbb7f1e1728f23961804e8d9ac58e4b0b534d9ecc10002"
     },
     {
       "api": "copy",
@@ -6881,7 +6881,7 @@
       "path": "tests/auth/test_candidate_search.py",
       "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
       "regression_test": "tests/auth/test_candidate_search.py",
-      "source_sha256": "e49d5bfc1daa8f528fdb5f9dd6b942e24b60b923a310da0b303c98dab99854f7"
+      "source_sha256": "ad44366fca02ffb0f0bbb7f1e1728f23961804e8d9ac58e4b0b534d9ecc10002"
     },
     {
       "api": "copy",
@@ -6914,7 +6914,7 @@
       "path": "tests/auth/test_candidate_search.py",
       "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
       "regression_test": "tests/auth/test_candidate_search.py",
-      "source_sha256": "e49d5bfc1daa8f528fdb5f9dd6b942e24b60b923a310da0b303c98dab99854f7"
+      "source_sha256": "ad44366fca02ffb0f0bbb7f1e1728f23961804e8d9ac58e4b0b534d9ecc10002"
     },
     {
       "api": "copy",
@@ -6947,7 +6947,7 @@
       "path": "tests/auth/test_candidate_search.py",
       "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
       "regression_test": "tests/auth/test_candidate_search.py",
-      "source_sha256": "e49d5bfc1daa8f528fdb5f9dd6b942e24b60b923a310da0b303c98dab99854f7"
+      "source_sha256": "ad44366fca02ffb0f0bbb7f1e1728f23961804e8d9ac58e4b0b534d9ecc10002"
     },
     {
       "api": "copy",
@@ -6980,7 +6980,7 @@
       "path": "tests/auth/test_candidate_search.py",
       "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
       "regression_test": "tests/auth/test_candidate_search.py",
-      "source_sha256": "e49d5bfc1daa8f528fdb5f9dd6b942e24b60b923a310da0b303c98dab99854f7"
+      "source_sha256": "ad44366fca02ffb0f0bbb7f1e1728f23961804e8d9ac58e4b0b534d9ecc10002"
     },
     {
       "api": "copy",
@@ -7013,7 +7013,7 @@
       "path": "tests/auth/test_candidate_search.py",
       "reason": "The source-local copy helper executes parameterized INSERT SELECT into a newly owned synthetic foreign-tenant fixture using fixed source-owned table/predicate arguments. It is not a filesystem copy and never operates original development data. Exact helper and call body reviewed by main.",
       "regression_test": "tests/auth/test_candidate_search.py",
-      "source_sha256": "e49d5bfc1daa8f528fdb5f9dd6b942e24b60b923a310da0b303c98dab99854f7"
+      "source_sha256": "ad44366fca02ffb0f0bbb7f1e1728f23961804e8d9ac58e4b0b534d9ecc10002"
     },
     {
       "api": "copy",
@@ -7045,7 +7045,7 @@
       "path": "tests/auth/test_candidate_search.py",
       "reason": "Nested copy helper inserts explicit synthetic foreign-tenant SQL rows for isolation checks; not a filesystem copy API. Scope is disposable AuthWorkspace only.",
       "regression_test": "tests/auth/test_candidate_search.py",
-      "source_sha256": "e49d5bfc1daa8f528fdb5f9dd6b942e24b60b923a310da0b303c98dab99854f7"
+      "source_sha256": "ad44366fca02ffb0f0bbb7f1e1728f23961804e8d9ac58e4b0b534d9ecc10002"
     },
     {
       "api": "mkdir",
@@ -13328,7 +13328,7 @@
       "api": "mkdir",
       "line": 101,
       "call_sha256": "02e6caebc6b09f6a6a65d2e811ba7846a59b33fb080ded7c897b1b75c3cf2c8d",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13354,7 +13354,7 @@
       "api": "write_text",
       "line": 103,
       "call_sha256": "fef0299af4ff33bf81fd612f9f5cd7109cf741b1f1352d97317fd5c7f6f4eb42",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13380,7 +13380,7 @@
       "api": "mkdir",
       "line": 126,
       "call_sha256": "770ef9e38aa55c6f156da4e7e5f0e96dd15cd4f49c1af386326d011bc81142f3",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13406,7 +13406,7 @@
       "api": "open",
       "line": 127,
       "call_sha256": "6c653bc1fa91fbe47ae7f1ca2971c549f5cf23c5e34c1c4e42a1871e4859dad8",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13432,7 +13432,7 @@
       "api": "dump",
       "line": 128,
       "call_sha256": "247636ca4fb7c0550e29a49bbcddb6e3de1a35890687d54b4e0703d17f09ac0c",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13458,7 +13458,7 @@
       "api": "write",
       "line": 129,
       "call_sha256": "3a23591d76cdf19c95d26ff8395a86806987319e69cccf3f31115b4e5f5d5180",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13484,7 +13484,7 @@
       "api": "write_bytes",
       "line": 221,
       "call_sha256": "f21b5745916be8d3aac18db5220a6c1b50c259a375294b1d44b8ed24aef703f3",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13510,7 +13510,7 @@
       "api": "remove",
       "line": 438,
       "call_sha256": "d7a8b57778ee550553f60fd192194ae203c061e03b76dac12d26b5d0347332e9",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13536,7 +13536,7 @@
       "api": "unlink",
       "line": 458,
       "call_sha256": "eab6c98d1a5b735a93873a58371e8eeb4deae08f3db5bfb2ce92ac046957cdb7",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13562,7 +13562,7 @@
       "api": "write_bytes",
       "line": 460,
       "call_sha256": "5fe74fcbd45fe958e358bd1333b48344f31be8281d7bdf48a0eaf8cbcae1e0d5",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13586,35 +13586,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "write_bytes",
-      "line": 561,
-      "call_sha256": "aecc8c3c9e7f5632d667b86a59791bef862798d4e911953cd67714d5da10f9ca",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
-      "imports": [
-        "__future__",
-        "concurrent.futures",
-        "conftest",
-        "cv_api.app",
-        "cv_api.documents",
-        "cv_foundation.document_storage",
-        "cv_foundation.settings",
-        "dataclasses",
-        "datetime",
-        "pathlib",
-        "role_business_fixture",
-        "role_business_matrix_fixture",
-        "typing",
-        "uuid"
-      ],
-      "category": "disposable-fixture",
-      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
-      "regression_test": "tests/auth/test_phase13_storage_integration.py"
-    },
-    {
-      "path": "tests/auth/test_phase13_storage_integration.py",
-      "api": "remove",
       "line": 562,
-      "call_sha256": "b91eb5557339128138531a784180934a6c229c39f1a1fddcd13b9e3b828b02d6",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "call_sha256": "aecc8c3c9e7f5632d667b86a59791bef862798d4e911953cd67714d5da10f9ca",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13638,9 +13612,35 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "remove",
-      "line": 570,
+      "line": 563,
+      "call_sha256": "b91eb5557339128138531a784180934a6c229c39f1a1fddcd13b9e3b828b02d6",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
+      "imports": [
+        "__future__",
+        "concurrent.futures",
+        "conftest",
+        "cv_api.app",
+        "cv_api.documents",
+        "cv_foundation.document_storage",
+        "cv_foundation.settings",
+        "dataclasses",
+        "datetime",
+        "pathlib",
+        "role_business_fixture",
+        "role_business_matrix_fixture",
+        "typing",
+        "uuid"
+      ],
+      "category": "disposable-fixture",
+      "reason": "Runs only synthetic API/storage fixtures and owned test files. Writes test-only damage, erasure and receipt fixtures under current owned pytest or private run directories.",
+      "regression_test": "tests/auth/test_phase13_storage_integration.py"
+    },
+    {
+      "path": "tests/auth/test_phase13_storage_integration.py",
+      "api": "remove",
+      "line": 571,
       "call_sha256": "9d7ddf117b9cfecbdc559398e54ce1d91e348243476fb21e2e43cb2464a5862c",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13664,9 +13664,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "write_bytes",
-      "line": 690,
+      "line": 691,
       "call_sha256": "edc94a84407da50f462a7061b160ec5ba8daf7d4330a01e318db1a6eca456311",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13690,9 +13690,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "rename",
-      "line": 771,
+      "line": 772,
       "call_sha256": "0003da3626d49cc556807511a236d6c9ee250354af391a72851ff50efc80bb9e",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13716,9 +13716,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "mkdir",
-      "line": 774,
+      "line": 775,
       "call_sha256": "6165af6f2789973d705c216bd046f6b79bd9e45a3ee632a9a9fd4ea787d17484",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13742,9 +13742,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "rename",
-      "line": 785,
+      "line": 786,
       "call_sha256": "3e273e37073ec959d5fe2069427219d4d5b8a5077b6f31575265207db13af272",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13768,9 +13768,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "rename",
-      "line": 786,
+      "line": 787,
       "call_sha256": "a1d7929fd33850622cbbce8f859a32f8b63ec8d21f7566ee87c0c8452484e31d",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13794,9 +13794,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "mkdir",
-      "line": 809,
+      "line": 810,
       "call_sha256": "6165af6f2789973d705c216bd046f6b79bd9e45a3ee632a9a9fd4ea787d17484",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13820,9 +13820,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "remove",
-      "line": 827,
+      "line": 828,
       "call_sha256": "b91eb5557339128138531a784180934a6c229c39f1a1fddcd13b9e3b828b02d6",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13846,9 +13846,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "unlink",
-      "line": 830,
+      "line": 831,
       "call_sha256": "eab6c98d1a5b735a93873a58371e8eeb4deae08f3db5bfb2ce92ac046957cdb7",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13872,9 +13872,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "write_bytes",
-      "line": 832,
+      "line": 833,
       "call_sha256": "5fe74fcbd45fe958e358bd1333b48344f31be8281d7bdf48a0eaf8cbcae1e0d5",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13898,9 +13898,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "rmdir",
-      "line": 882,
+      "line": 883,
       "call_sha256": "68fcde51ed1836611586d61e205c4192b4aa1a4e33c2a6c60a8c011b99bf32c0",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13924,9 +13924,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "unlink",
-      "line": 932,
+      "line": 933,
       "call_sha256": "eab6c98d1a5b735a93873a58371e8eeb4deae08f3db5bfb2ce92ac046957cdb7",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",
@@ -13950,9 +13950,9 @@
     {
       "path": "tests/auth/test_phase13_storage_integration.py",
       "api": "write_bytes",
-      "line": 934,
+      "line": 935,
       "call_sha256": "5fe74fcbd45fe958e358bd1333b48344f31be8281d7bdf48a0eaf8cbcae1e0d5",
-      "source_sha256": "1add155450e30c36cd2cc549c86021df07a0f74fd1cf52c693bfcc6d1040610c",
+      "source_sha256": "12ba789d5d13bac48cc09b58cb4a3e46f785642174199a56178ec06351b9083a",
       "imports": [
         "__future__",
         "concurrent.futures",

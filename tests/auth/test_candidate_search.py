@@ -374,13 +374,14 @@ def test_phone_search_excludes_withdrawn_expired_or_revoked_scopes(
     before = snapshot(workspace)
     for term in (PHONE, CANONICAL):
         if revocation == "account":
+            # A disabled account has no live session left: 401 signs the desktop out.
             assert (
                 workspace.client.get(
                     PREFIX,
                     headers=authority.headers(),
                     params={"q": term},
                 ).status_code
-                == 403
+                == 401
             )
             with pytest.raises(psycopg.Error) as denied:
                 sql_page(workspace, fixture, term)

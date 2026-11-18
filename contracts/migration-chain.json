@@ -2,6 +2,7 @@
   "schema": "cv-migration-chain/v1",
   "base": "contracts/migration-state-15.json",
   "steps": [
-    "contracts/migration-state-16-search.json"
+    "contracts/migration-state-16-search.json",
+    "contracts/migration-state-17-session-lock.json"
   ]
 }

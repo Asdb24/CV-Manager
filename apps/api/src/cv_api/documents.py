@@ -83,6 +83,15 @@ _DB_ERRORS = {
     "STORAGE_ROOT_MISMATCH": "STORAGE_ROOT_MISMATCH",
     "PDF_DUPLICATE_REVIEW": "PDF_DUPLICATE_REVIEW",
 }
+# Codes outside _DB_ERRORS, by HTTP class. A conflict or serialization failure keeps
+# the existing "reload the document state" outcome; an unknown outcome is retryable.
+_STATUS_ERRORS = {
+    403: "STORAGE_DENIED",
+    404: "STORAGE_NOT_FOUND",
+    409: "STORAGE_UNAVAILABLE",
+    422: "STORAGE_INPUT_INVALID",
+    503: "DATABASE_UNAVAILABLE",
+}
 _INTEGRITY_ERRORS = {"STORAGE_MISSING", "STORAGE_INTEGRITY_FAILED"}
 
 
@@ -133,10 +142,7 @@ class Documents:
             if str(error) in _DB_ERRORS:
                 raise DocumentError(_DB_ERRORS[str(error)]) from None
             status, _ = classify(error)
-            # An unknown outcome is retryable; anything else is a server defect.
-            raise DocumentError(
-                "DATABASE_UNAVAILABLE" if status == 503 else "INTERNAL_ERROR"
-            ) from None
+            raise DocumentError(_STATUS_ERRORS.get(status, "INTERNAL_ERROR")) from None
         except AuthenticationError as error:
             if session_lost(error):
                 raise DocumentError("AUTH_DENIED") from None
