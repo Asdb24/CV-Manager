@@ -253,7 +253,9 @@ def create_app(settings: Settings) -> FastAPI:
         responses={503: {"model": Readiness}},
     )
     def ready() -> JSONResponse:
-        state = database_readiness("api", database)
+        state = database_readiness(
+            "api", database, document_storage_configured=documents is not None
+        )
         return JSONResponse(status_code=503, content=state.model_dump())
 
     @app.get(

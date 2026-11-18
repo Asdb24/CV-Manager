@@ -232,7 +232,12 @@ def configured_database(settings: Settings) -> Database | None:
     return Database(connection_settings)
 
 
-def database_readiness(component: Literal["api", "worker"], database: Database | None) -> Readiness:
+def database_readiness(
+    component: Literal["api", "worker"],
+    database: Database | None,
+    *,
+    document_storage_configured: bool = False,
+) -> Readiness:
     available = database is not None and database.ready()
     capabilities = unavailable_capabilities()
     capabilities["database"] = Capability(
@@ -252,6 +257,24 @@ def database_readiness(component: Literal["api", "worker"], database: Database |
         ),
         owner_phase="07",
     )
+    if component == "api":
+        auth_code = (
+            "AUTH_REQUIRES_CURRENT_AUTHORITY"
+            if available and database is not None and database.settings.user == "cv_runtime"
+            else "AUTH_RUNTIME_DATABASE_REQUIRED"
+        )
+        if auth_code == "AUTH_RUNTIME_DATABASE_REQUIRED":
+            document_code = "DOCUMENT_RUNTIME_DATABASE_REQUIRED"
+        elif not document_storage_configured:
+            document_code = "DOCUMENT_STORAGE_CONFIGURATION_REQUIRED"
+        else:
+            document_code = "DOCUMENT_REQUIRES_CURRENT_AUTHORITY"
+        capabilities["authentication"] = capabilities["authentication"].model_copy(
+            update={"code": auth_code}
+        )
+        capabilities["document"] = capabilities["document"].model_copy(
+            update={"code": document_code}
+        )
     return Readiness(
         component=component,
         ready=False,
