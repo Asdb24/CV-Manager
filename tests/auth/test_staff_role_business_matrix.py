@@ -474,10 +474,11 @@ def test_role_current_authority_cutoff_denies_business(
                 "UPDATE cv.membership SET active=false WHERE (tenant_id,user_id)=(%s,%s)",
                 (f.recruiter["identity"]["tenant_id"], f.recruiter["identity"]["user_id"]),
             )
+    # Each cutoff ends the session: 401 makes the desktop sign out.
     denied = w.client.get(PREFIX + "/" + record["id"], headers=headers(f.recruiter))
-    assert denied.status_code == 403
+    assert denied.status_code == 401
     write = w.client.post(PREFIX, headers=headers(f.recruiter), json=f.body)
-    assert write.status_code == 403
+    assert write.status_code == 401
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         with w.connect("cv_runtime") as db:
             bind(db, w, f.recruiter)
@@ -504,7 +505,8 @@ def test_role_staff_management_and_retired_sql_acl(matrix_workspace: AuthWorkspa
             {"expected_revision": 1, "role": "recruiter", "active": True},
         ),
     ):
-        assert w.client.post(path, headers=headers(f.recruiter), json=body).status_code == 401
+        # A live recruiter session lacking staff.manage is forbidden, not signed out.
+        assert w.client.post(path, headers=headers(f.recruiter), json=body).status_code == 403
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         with w.connect("cv_runtime") as db:
             bind(db, w, f.recruiter)
@@ -880,7 +882,8 @@ def test_role_final_commit_rechecks_clock_after_early_checks(
             tx.validate_constraints()
             tx.execute("SELECT cv.auth_validate_transaction()")
             wait_until(tx, expires)
-    assert caught.value.status == 403
+    # Session expiry ends the session (401); consent or policy expiry is a refusal (403).
+    assert caught.value.status == (401 if clock == "session" else 403)
     after = snapshot(w)
     assert after == before
     report(

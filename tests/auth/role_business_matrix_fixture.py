@@ -228,9 +228,9 @@ def assert_resource_unavailable(response: httpx2.Response, f: BusinessFixture) -
     assert response.status_code == 503
     assert body == {
         "code": "CANDIDATE_CONFIGURATION_INVALID",
-        "message": "Cấu hình giới hạn ứng viên chưa phù hợp.",
+        "message": "Cấu hình giới hạn ứng viên chưa phù hợp. Liên hệ quản trị viên.",
         "field": None,
-        "action": "retry_same_command",
+        "action": None,
         "errors": [],
     }
     for name in ("display_name", "email", "phone", "source_description"):

@@ -15,6 +15,7 @@ from conftest import AuthWorkspace, make_workspace
 from cv_api import candidates, documents, pdf_extraction
 from cv_api.app import create_app
 from cv_foundation import database
+from cv_foundation.migration_ledger import current_migrations
 from cv_worker.pdf_extract import canonical_result, run_pdf_extraction
 from cv_worker.pdf_normalization import Extraction
 from fastapi.testclient import TestClient
@@ -79,7 +80,7 @@ def test_live_fixture_keeps_existing_pdf_through_forward_upgrade(
     predecessor_case: Scenario,
 ) -> None:
     case = predecessor_case
-    head = "0045_pdf_extraction"
+    head = current_migrations(Path.cwd())["head"]  # current head; fixtures patch the constant
     original = pdf(message=b"SYNTHETIC Python")
     auth = headers(case.business.recruiter)
     with pytest.MonkeyPatch.context() as patch:
@@ -849,7 +850,7 @@ def test_interrupted_lease_is_recoverable_and_erasure_cascades(
 def test_forward_migration_retains_predecessor_and_denies_direct_reads(
     workspace: AuthWorkspace,
 ) -> None:
-    head = "0045_pdf_extraction"
+    head = current_migrations(Path.cwd())["head"]  # current head; fixtures patch the constant
     assert migration_revision(workspace) == head
     with workspace.connect() as db:
         assert db.execute(

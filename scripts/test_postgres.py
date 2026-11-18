@@ -49,10 +49,25 @@ def tool(name: str) -> str:
 
 
 def run(arguments: list[str]) -> None:
+    # On Windows the long-lived server inherits pg_ctl's handles. Writing to a file
+    # instead of the caller's pipe keeps a reader (a shell pipe, CI) from waiting
+    # until the server exits.
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-    subprocess.run(  # noqa: S603 - resolved PostgreSQL binary, no shell
-        arguments, check=True, stdin=subprocess.DEVNULL, creationflags=flags
-    )
+    log = OWNER / "control-command.log"
+    with log.open("w", encoding="utf-8") as output:
+        result = subprocess.run(  # noqa: S603 - resolved PostgreSQL binary, no shell
+            arguments,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            creationflags=flags,
+        )
+    if result.returncode != 0:
+        raise SystemExit(
+            f"POSTGRESQL_COMMAND_FAILED: {Path(arguments[0]).name}\n"
+            + log.read_text(encoding="utf-8")
+        )
 
 
 def admin(port: int, password: str, database: str = "postgres") -> psycopg.Connection[object]:

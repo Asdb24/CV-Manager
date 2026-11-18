@@ -110,12 +110,7 @@ jobs:
       - name: Database tests
         run: uv run --frozen python -m pytest tests/database --database-config .local/phase03/database-test.json -q
       - name: API integration tests
-        # The ignored files exercise historical Codex evidence tooling, not product code.
-        run: >-
-          uv run --frozen python -m pytest tests/auth
-          --database-config .local/phase03/database-test.json -q
-          --ignore tests/auth/test_project_audit_repair.py
-          --ignore tests/auth/test_rubric_sql_migration.py
+        run: uv run --frozen python -m pytest tests/auth --database-config .local/phase03/database-test.json -q
       - name: PostgreSQL log on failure
         if: failure()
         run: Get-Content .local/phase03/server.log -Tail 200 -ErrorAction SilentlyContinue

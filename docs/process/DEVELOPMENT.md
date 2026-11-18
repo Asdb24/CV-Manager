@@ -96,7 +96,7 @@ uv run python -m pytest tests/database --database-config .local/phase03/database
 ```
 
 ```bash
-uv run python -m pytest tests/auth --database-config .local/phase03/database-test.json -q --ignore tests/auth/test_project_audit_repair.py --ignore tests/auth/test_rubric_sql_migration.py
+uv run python -m pytest tests/auth --database-config .local/phase03/database-test.json -q
 ```
 
 ```bash
@@ -111,6 +111,6 @@ song song trên cùng một cluster: Windows có thể dừng tiến trình con 
 `tests/verification`, `scripts/verification/` và các script `scripts/phase*.py` thuộc quy
 trình bằng chứng cũ. Một số test Node (`tests/runtime.mjs`, `tests/ui-*-repair.mjs`,
 `tests/quality-ci.mjs`) và lệnh `scripts/clients.mjs check` cần "evidence context" của công
-cụ đó. Hai file `tests/auth/test_project_audit_repair.py` và
-`tests/auth/test_rubric_sql_migration.py` cũng vậy. CI không chạy các phần này. Workflow
+cụ đó. CI không chạy các phần này. Các test trong `tests/auth` chỉ ghi
+bằng chứng khi có `CV_EVIDENCE_CONTEXT`; không có thì chạy như test thường. Workflow
 `quality.yml` (chạy tay) được giữ nguyên cho hồ sơ cũ.

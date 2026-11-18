@@ -119,6 +119,7 @@ class Authentication:
         if self.policy.owner != expected_owner:
             raise AuthenticationError("AUTH_POLICY_OWNER_MISMATCH")
         self.passwords = Passwords(self.policy)
+        self._administration_lock = False
 
     @contextmanager
     def transaction(self) -> Iterator[Transaction]:
@@ -216,6 +217,17 @@ class Authentication:
             raise AuthenticationError("AUTH_DENIED")
         return result
 
+    def _administration_lock_available(self, tx: Transaction) -> bool:
+        """Migration 0047 adds the administration lock; older schemas lack it."""
+        if self._administration_lock:
+            return True
+        row = tx.execute(
+            "SELECT to_regprocedure('cv.auth_lock_installation()') IS NOT NULL"
+        ).fetchone()
+        # Remember only a positive answer, so a later upgrade is picked up.
+        self._administration_lock = bool(row and row[0])
+        return self._administration_lock
+
     @contextmanager
     def staff(self, proof: str, *, administration: bool = False) -> Iterator[Transaction]:
         if self.database is None:
@@ -223,7 +235,7 @@ class Authentication:
         with self.transaction() as tx:
             instance = self.descriptor(tx)
             self.configuration(tx)
-            if administration:
+            if administration and self._administration_lock_available(tx):
                 # Take the write lock first; never upgrade auth_bind's shared lock.
                 tx.execute("SELECT cv.auth_lock_installation()")
             tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))
