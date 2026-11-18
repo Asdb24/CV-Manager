@@ -44,6 +44,46 @@ export function formatTimestamp(value: string | null | undefined): string {
     : "Chưa xác định";
 }
 
+const pad = (value: number, size = 2) =>
+  String(Math.abs(value)).padStart(size, "0");
+
+/** `datetime-local` input value ("YYYY-MM-DDTHH:mm:ss") of an ISO timestamp. */
+export function localDateTimeOf(value: string | null | undefined): string {
+  if (!value || formatTimestamp(value) === "Chưa xác định") return "";
+  const parsed = new Date(value);
+  return `${pad(parsed.getFullYear(), 4)}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}:${pad(parsed.getSeconds())}`;
+}
+
+/**
+ * Wire value for a `datetime-local` input: the same local wall time with its
+ * explicit offset, e.g. 2027-01-31T17:00:00+07:00. Empty when invalid.
+ */
+export function zonedTimestampOf(local: string): string {
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/u.exec(
+      local,
+    );
+  if (!match || formatDate(local.slice(0, 10)) === "Chưa xác định") return "";
+  const [year, month, day, hour, minute] = match.slice(1, 6).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const second = Number(match[6] ?? "0");
+  const offset = -new Date(
+    year,
+    month - 1,
+    day,
+    hour,
+    minute,
+    second,
+  ).getTimezoneOffset();
+  const sign = offset < 0 ? "-" : "+";
+  return `${local.slice(0, 16)}:${pad(second)}${sign}${pad(Math.trunc(offset / 60))}:${pad(offset % 60)}`;
+}
+
 export function staffRoleLabel(value: string): string {
   if (value === "admin") return "Quản trị viên";
   if (value === "recruiter") return "Nhân viên tuyển dụng";

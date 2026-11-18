@@ -1589,8 +1589,10 @@ export function PositionWorkspace({
                         <h5>Chính sách khuyến nghị đã lưu</h5>
                         <ol>
                           {rubric.definition.policy.intervals.map(
-                            (interval, index) => (
-                              <li key={index}>
+                            (interval) => (
+                              <li
+                                key={`${interval.lower_closed ? "[" : "("}${interval.lower};${interval.upper}${interval.upper_closed ? "]" : ")"}`}
+                              >
                                 {interval.lower_closed ? "[" : "("}
                                 {interval.lower}; {interval.upper}
                                 {interval.upper_closed ? "]" : ")"}:{" "}

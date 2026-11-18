@@ -14,6 +14,12 @@ import type {
   CandidateMetadata,
   CandidatePolicy,
 } from "./client";
+import {
+  formatTimestamp,
+  localDateTimeOf,
+  policyOwnerRoleLabel,
+  zonedTimestampOf,
+} from "../format";
 
 export type CandidateDraft = {
   display_name: string;
@@ -52,8 +58,21 @@ export function candidateDraft(record: Candidate | null): CandidateDraft {
   };
 }
 
-export function candidateBody(draft: CandidateDraft): CandidateCreate | null {
-  if (!draft.source_kind || !draft.consent_confirmed || !draft.synthetic)
+/**
+ * `syntheticAttestation` is true only for development/test builds, where the
+ * user must tick the synthetic-data box. The staff contract still declares
+ * `synthetic` as a required constant `true`, so the wire value is unchanged
+ * until the backend contract supports non-synthetic intake.
+ */
+export function candidateBody(
+  draft: CandidateDraft,
+  syntheticAttestation: boolean,
+): CandidateCreate | null {
+  if (
+    !draft.source_kind ||
+    !draft.consent_confirmed ||
+    (syntheticAttestation && !draft.synthetic)
+  )
     return null;
   return {
     display_name: draft.display_name,
@@ -90,6 +109,7 @@ export function CandidateForm({
   onChange,
   metadata,
   editing,
+  syntheticAttestation,
   busy,
   failure,
   onSubmit,
@@ -101,6 +121,7 @@ export function CandidateForm({
   onChange: (draft: CandidateDraft) => void;
   metadata: CandidateMetadata;
   editing: boolean;
+  syntheticAttestation: boolean;
   busy: boolean;
   failure: CandidateFailure | null;
   onSubmit: () => void;
@@ -209,7 +230,7 @@ export function CandidateForm({
                 validationMessage={error(field)}
                 hint={
                   choice
-                    ? `${choice.description}. Chủ sở hữu: ${choice.owner_user_id} (${choice.owner_role}). Hết hạn: ${choice.expires_at}.`
+                    ? `${choice.description}. Vai trò phụ trách: ${policyOwnerRoleLabel(choice.owner_role)}. Hết hạn: ${formatTimestamp(choice.expires_at)}.`
                     : "Chọn chính sách đang được phép sử dụng."
                 }
               >
@@ -279,15 +300,17 @@ export function CandidateForm({
         <Field
           label="Đồng ý có hiệu lực đến"
           required
-          hint="Nhập ngày giờ kèm múi giờ, ví dụ định dạng YYYY-MM-DDTHH:mm:ss+07:00. Thời hạn phải nằm trong chính sách đã chọn."
+          hint="Chọn ngày giờ theo giờ máy này. Thời hạn phải nằm trong chính sách đã chọn."
           validationState={error("consent_expires_at") ? "error" : "none"}
           validationMessage={error("consent_expires_at")}
         >
           <Input
             aria-label="Đồng ý có hiệu lực đến"
-            value={draft.consent_expires_at}
+            type="datetime-local"
+            step={1}
+            value={localDateTimeOf(draft.consent_expires_at)}
             onChange={(_, data) => {
-              change("consent_expires_at", data.value);
+              change("consent_expires_at", zonedTimestampOf(data.value));
             }}
           />
         </Field>
@@ -298,13 +321,15 @@ export function CandidateForm({
             change("consent_confirmed", data.checked === true);
           }}
         />
-        <Checkbox
-          checked={draft.synthetic}
-          label="Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra."
-          onChange={(_, data) => {
-            change("synthetic", data.checked === true);
-          }}
-        />
+        {syntheticAttestation && (
+          <Checkbox
+            checked={draft.synthetic}
+            label="Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra."
+            onChange={(_, data) => {
+              change("synthetic", data.checked === true);
+            }}
+          />
+        )}
         {editing && (
           <Field
             label="Lý do hiệu chỉnh"
@@ -328,8 +353,8 @@ export function CandidateForm({
         <StateNotice kind="error" title={failure.message}>
           {failure.errors
             ?.filter((item) => !item.field)
-            .map((item, index) => (
-              <p key={index}>{item.message}</p>
+            .map((item) => (
+              <p key={`${item.code}:${item.message}`}>{item.message}</p>
             ))}
         </StateNotice>
       )}

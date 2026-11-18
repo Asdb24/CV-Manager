@@ -16,6 +16,7 @@ import type {
   CandidatePolicy,
   CandidateResult,
 } from "../../apps/desktop/src/candidates/client";
+import { localDateTimeOf } from "../../apps/desktop/src/format";
 import {
   evidenceBytes,
   evidenceJson,
@@ -537,7 +538,7 @@ test("real create form keeps source and consent explicit, then supports search a
     .fill("SYNTHETIC explicit source assertion, not external verification");
   await page
     .getByLabel("Đồng ý có hiệu lực đến", { exact: true })
-    .fill(fixture.create.consent_expires_at);
+    .fill(localDateTimeOf(fixture.create.consent_expires_at));
   await page
     .getByRole("checkbox", {
       name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
@@ -953,7 +954,7 @@ async function explicitCreateAuthority(page: Page) {
     .fill(fixture.create.source_description);
   await page
     .getByLabel("Đồng ý có hiệu lực đến", { exact: true })
-    .fill(fixture.create.consent_expires_at);
+    .fill(localDateTimeOf(fixture.create.consent_expires_at));
   await page
     .getByRole("checkbox", {
       name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",

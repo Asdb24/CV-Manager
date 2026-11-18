@@ -4,6 +4,7 @@ import {
   lazy,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -31,11 +32,11 @@ import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
 import { OverviewDesk } from "./overview";
 import { PdfUploads } from "./documents/uploads";
+import { staffRoleLabel } from "./format";
+import { dataRefreshMs, developmentProfile } from "./refresh";
 
 const configuration = __CLIENT_CONFIGURATION__;
-const developmentBuild = ["development", "test"].includes(
-  configuration.profile,
-);
+const developmentBuild = developmentProfile(configuration);
 const access = new DesktopAccess(configuration);
 const ReferenceWorkspace = lazy(() => import("@cv/ui/reference/Workspace"));
 window.addEventListener("beforeunload", () => {
@@ -50,9 +51,10 @@ type Navigation = {
   companyId: string | null;
   candidateId: string | null;
 };
-function readRoute(): Navigation {
-  const [name, encoded] = window.location.hash.slice(1).split("/");
-  const page: StaffRoute =
+/** The hash is the single source of route truth; state is always parsed from it. */
+function parseRoute(hash: string): Navigation {
+  const [name, encoded] = hash.replace(/^#/u, "").split("/");
+  const named: StaffRoute =
     name && Object.hasOwn(staffLabels, name)
       ? (name as StaffRoute)
       : name === "connection"
@@ -64,11 +66,22 @@ function readRoute(): Navigation {
   } catch {
     /* Invalid deep link stays on the list. */
   }
+  const candidateId = named === "candidates" || named === "profile" ? id : null;
   return {
-    page,
-    companyId: page === "companies" || page === "positions" ? id : null,
-    candidateId: page === "candidates" || page === "profile" ? id : null,
+    // A selected candidate is the profile view, however the link spelled it.
+    page: named === "candidates" && candidateId ? "profile" : named,
+    companyId: named === "companies" || named === "positions" ? id : null,
+    candidateId,
   };
+}
+function readRoute(): Navigation {
+  return parseRoute(window.location.hash);
+}
+function companyHash(page: "companies" | "positions", id: string | null) {
+  return id ? `${page}/${encodeURIComponent(id)}` : page;
+}
+function candidateHash(id: string | null) {
+  return id ? `candidates/${encodeURIComponent(id)}` : "candidates";
 }
 function CandidateSection({
   selectedId,
@@ -141,36 +154,43 @@ function Shell() {
   useEffect(() => {
     document.title = `${staffLabels[page]} — Hồ sơ tuyển dụng`;
   }, [page]);
+  // Clear the deep link when a session ends, so the next account does not
+  // open the previous account's record.
+  const sessionId = snapshot.identity?.session_id;
+  const previousSession = useRef(sessionId);
+  useEffect(() => {
+    if (previousSession.current && !sessionId) {
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+      setNavigation(readRoute());
+    }
+    previousSession.current = sessionId;
+  }, [sessionId]);
+  function go(hash: string) {
+    if (window.location.hash !== `#${hash}`) window.location.hash = hash;
+    setNavigation(parseRoute(hash));
+  }
   function navigate(next: StaffRoute) {
-    setNavigation((current) => ({ ...current, page: next }));
-    window.location.hash = next;
+    go(next);
     requestAnimationFrame(() =>
       document.querySelector<HTMLElement>("main h1")?.focus(),
     );
   }
   function selectCompany(id: string | null) {
-    setNavigation((current) => ({
-      ...current,
-      page: current.page === "positions" ? "positions" : "companies",
-      companyId: id,
-    }));
-    const route = navigation.page === "positions" ? "positions" : "companies";
-    window.location.hash = id ? `${route}/${encodeURIComponent(id)}` : route;
+    go(
+      companyHash(
+        navigation.page === "positions" ? "positions" : "companies",
+        id,
+      ),
+    );
   }
   function selectCandidate(id: string | null) {
-    setNavigation((current) => ({
-      ...current,
-      page: id ? "profile" : "candidates",
-      candidateId: id,
-    }));
-    window.location.hash = id
-      ? `candidates/${encodeURIComponent(id)}`
-      : "candidates";
+    go(candidateHash(id));
   }
-  const role =
-    snapshot.identity?.role === "admin"
-      ? "Quản trị viên"
-      : "Nhân viên tuyển dụng";
+  const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";
   const connection = snapshot.message
     ? "Cần kiểm tra phiên"
     : configuration.execution_mode === "standalone"
@@ -259,7 +279,7 @@ function Shell() {
                 <StaffAccounts
                   session={access.session}
                   blocked={!!snapshot.message}
-                  recheckMs={configuration.company_ui.session_recheck_ms}
+                  recheckMs={dataRefreshMs(configuration)}
                 />
               )}
             </>

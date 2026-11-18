@@ -25,6 +25,7 @@ import { describeRestore } from "../restore-summary";
 import { CompanyForm, draftOf, type CompanyDraft } from "./form";
 import { PositionWorkspace } from "../positions/workspace";
 import "./reference-layout.css";
+import { authorityLost, dataRefreshMs, staleRefreshNotice } from "../refresh";
 import {
   companyCommands,
   pendingCompanyCommand,
@@ -76,6 +77,7 @@ export function CompanyWorkspace({
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<CompanyFailure | null>(null);
   const [success, setSuccess] = useState("");
+  const [stale, setStale] = useState(false);
   const [restoreSummary, setRestoreSummary] = useState<
     CompanyRestoreCommand["restore"] | null
   >(null);
@@ -165,8 +167,11 @@ export function CompanyWorkspace({
         setPage(null);
         setCompany(null);
         setOwners([]);
-        setEditor(null);
-        setDraft(draftOf(null));
+        // An outage keeps the draft; only a lost authority discards it.
+        if (authorityLost(error)) {
+          setEditor(null);
+          setDraft(draftOf(null));
+        }
         setFailure(companyFailure(error).record);
       }
     } finally {
@@ -217,6 +222,7 @@ export function CompanyWorkspace({
       setOwners(result.roster.items);
       setOwnerAfter(result.roster.next_after);
       setCompany(result.detail);
+      setStale(false);
       setLoading(false);
     } catch (error) {
       if (
@@ -246,15 +252,14 @@ export function CompanyWorkspace({
     let cancelled = false;
     const isCancelled = () => cancelled;
     let validating = false;
+    // One controller per effect run: leaving the view cancels the access read.
+    const lifetime = new AbortController();
     const refresh = async () => {
       if (cancelled || validating || submitting.current) return;
       validating = true;
       const ticket = session.ticket();
       try {
-        const verified = await readStaffAccess(
-          session,
-          new AbortController().signal,
-        );
+        const verified = await readStaffAccess(session, lifetime.signal);
         if (isCancelled() || !session.isCurrent(ticket)) return;
         setRoleAccess(verified);
         if (!verified.permissions.includes("company.write")) {
@@ -283,6 +288,7 @@ export function CompanyWorkspace({
           authority !== staffAuthorityKey(session)
         )
           return;
+        setStale(false);
         if ("id" in value) {
           setCompany(value);
           const editing = editorRef.current;
@@ -294,9 +300,14 @@ export function CompanyWorkspace({
             value.revision !== editing.base.revision
           )
             setConflict(value);
-        }
+        } else setPage(value);
       } catch (error) {
         if (!isCancelled() && session.isCurrent(ticket)) {
+          if (!authorityLost(error)) {
+            // Offline, 429 or 5xx: keep the last authorized view and draft.
+            setStale(true);
+            return;
+          }
           setFailure(companyFailure(error).record);
           setPage(null);
           setCompany(null);
@@ -311,13 +322,14 @@ export function CompanyWorkspace({
     };
     const timer = setInterval(() => {
       void refresh();
-    }, access.configuration.company_ui.session_recheck_ms);
+    }, dataRefreshMs(access.configuration));
     const focus = () => {
       void refresh();
     };
     window.addEventListener("focus", focus);
     return () => {
       cancelled = true;
+      lifetime.abort();
       clearInterval(timer);
       window.removeEventListener("focus", focus);
     };
@@ -680,6 +692,9 @@ export function CompanyWorkspace({
         </StateNotice>
       )}
       {successMessage && <StateNotice kind="success" title={successMessage} />}
+      {stale && canRead && (
+        <StateNotice kind="info" title={staleRefreshNotice} />
+      )}
       {suggestions.length > 0 && (
         <StateNotice kind="info" title="Có công ty trùng tên">
           Các công ty vẫn được lưu riêng. Mở từng công ty để kiểm tra thông tin:

@@ -21,6 +21,7 @@ export class DesktopAccess {
   #request: AbortController | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #rechecking = false;
+  #loggingOut = false;
   #unsub: (() => void) | undefined;
 
   constructor(configuration: ClientConfiguration) {
@@ -44,7 +45,9 @@ export class DesktopAccess {
     if (!["development", "test"].includes(this.configuration.profile)) {
       this.#publish({
         state: "error",
-        message: "Cổng phiên native cho bản phân phối chưa khả dụng.",
+        // The native session transport for release builds is milestone M3.
+        message:
+          "Bản cài đặt này chưa hỗ trợ đăng nhập. Hiện chỉ bản phát triển và bản kiểm thử đăng nhập được; đăng nhập trên bản phát hành sẽ có trong bản cập nhật sau.",
         pending: false,
       });
       return;
@@ -82,10 +85,15 @@ export class DesktopAccess {
         const identity = session.identity();
         if (!identity) {
           if (this.#timer) clearTimeout(this.#timer);
+          const wasActive = this.#snapshot.state === "active";
           this.#publish({
             state: "login",
+            // A deliberate logout is not an error; only an unexpected end of
+            // an active session explains itself.
             message:
-              "Phiên đã đóng hoặc quyền không còn hợp lệ. Đăng nhập lại để tiếp tục.",
+              wasActive && !this.#loggingOut
+                ? "Phiên đã đóng hoặc quyền không còn hợp lệ. Đăng nhập lại để tiếp tục."
+                : "",
             pending: false,
           });
         } else {
@@ -127,21 +135,19 @@ export class DesktopAccess {
           password,
         },
       });
-      if (operation.signal.aborted || !session.isCurrent(ticket)) return;
+      if (operation.signal.aborted) return;
       if (
         !result.data ||
         !result.response.ok ||
         !session.accept(ticket, result.data)
-      ) {
-        this.#publish({
-          state: "login",
-          message:
-            "Không đăng nhập được. Kiểm tra thông tin hoặc liên hệ quản trị viên.",
-          pending: false,
-        });
-      }
+      )
+        this.#refuseLogin();
     } catch {
-      if (!operation.signal.aborted && session.isCurrent(ticket))
+      if (operation.signal.aborted) return;
+      // A wrong-credential 401 clears the (empty) session, which also aborts
+      // reading the reply. That is a refusal, not a connection failure.
+      if (!session.isCurrent(ticket)) this.#refuseLogin();
+      else
         this.#publish({
           state: "login",
           message: "Không kết nối được dịch vụ để đăng nhập.",
@@ -150,6 +156,15 @@ export class DesktopAccess {
     } finally {
       if (this.#request === operation) this.#request = undefined;
     }
+  }
+  #refuseLogin(): void {
+    if (this.session?.identity()) return;
+    this.#publish({
+      state: "login",
+      message:
+        "Không đăng nhập được. Kiểm tra thông tin hoặc liên hệ quản trị viên.",
+      pending: false,
+    });
   }
   #schedule(): void {
     if (this.#timer) clearTimeout(this.#timer);
@@ -176,7 +191,15 @@ export class DesktopAccess {
       const result = await session.client().GET("/auth/v1/session");
       if (!session.isCurrent(ticket)) return false;
       if (!result.data || !result.response.ok) {
-        session.clear();
+        // Only 401 proves the session is dead (the client already cleared it).
+        // 429/5xx/other are outages: keep the session and retry on schedule.
+        if (result.response.status === 401) session.clear();
+        else if (session.isCurrent(ticket))
+          this.#publish({
+            ...this.#snapshot,
+            message: "Kết nối gián đoạn. Chưa thể xác nhận quyền hiện tại.",
+            pending: false,
+          });
         return false;
       }
       const previous = this.#snapshot.identity;
@@ -218,7 +241,14 @@ export class DesktopAccess {
     const session = this.session;
     this.#request?.abort();
     this.#request = undefined;
-    const request = session?.logout();
+    // session.logout() clears synchronously, so the listener sees this flag.
+    this.#loggingOut = true;
+    let request: Promise<void> | undefined;
+    try {
+      request = session?.logout();
+    } finally {
+      this.#loggingOut = false;
+    }
     try {
       await request;
     } catch {

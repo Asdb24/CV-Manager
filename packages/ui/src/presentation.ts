@@ -55,6 +55,14 @@ export function readPreviewProfile(
   return value;
 }
 
+/**
+ * The design preview is a developer surface. Every other profile, including an
+ * unknown or missing one, must get 404 rather than a thrown 500.
+ */
+export function previewAllowed(value: unknown): boolean {
+  return value === "development" || value === "test";
+}
+
 export const exampleStateLabels: Record<ExampleState, string> = {
   ready: "Nội dung mẫu",
   loading: "Đang tải",
