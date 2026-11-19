@@ -59,6 +59,8 @@ class AssessmentRecord(ClosedModel):
     mandatory: dict[str, MandatoryState]
     reasons: list[str]
     actor_id: UUID
+    # Null only if the account no longer exists; history keeps the id either way.
+    actor_login_name: str | None
     reason: str | None
     created_at: datetime
     ratings: list[RatingRecord]

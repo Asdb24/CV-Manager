@@ -187,7 +187,7 @@
     "apps/api/migrations/versions/0047_shared_session_lock.sql": "e1046a337bbd55270640c5368517b6c5246e6fb359f4fb0e07faffaa36031959",
     "apps/api/migrations/versions/0047_shared_session_lock_down.sql": "d5b78896c21da7f9004fd0b65aa8bda340604eae4490f5f0eccb1aae7615b2e3",
     "apps/api/migrations/versions/0048_assessment.py": "cd4a2e9743115f6f2f46ae971a14fe56f34b3bb67895c990140995f4933bcf80",
-    "apps/api/migrations/versions/0048_assessment.sql": "8f11ef145199ac66f8f7448feaeb7e76e99f88bbd58787e9f615dc99bf5ec57c",
+    "apps/api/migrations/versions/0048_assessment.sql": "00bccc3ef1a541957c1de5d398e5ea13b21092f5feacbb4abc881a1d0f13f0c0",
     "apps/api/migrations/versions/0048_assessment_down.sql": "4ce458baa0d0381d4ecba29158178f77d2c908e98fe10aabb9dbfccb1a2dd815"
   },
   "head": "0048_assessment",

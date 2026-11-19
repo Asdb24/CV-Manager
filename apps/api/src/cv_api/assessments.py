@@ -36,6 +36,11 @@ class AssessmentError(RuntimeError):
 ERRORS: dict[str, tuple[int, str, str | None]] = {
     "ASSESSMENT_INPUT_INVALID": (422, "Kiểm tra mức chấm của từng tiêu chí.", "ratings"),
     "ASSESSMENT_REASON_REQUIRED": (422, "Nhập lý do khi sửa đánh giá.", "reason"),
+    "ASSESSMENT_EVIDENCE_REQUIRED": (
+        422,
+        "Chỉ chấm mức 1–5 khi đã xác nhận căn cứ trong CV. Chưa có căn cứ thì để Chưa rõ.",
+        "ratings",
+    ),
     "ASSESSMENT_RUBRIC_REQUIRED": (
         409,
         "Hồ sơ chưa gắn bộ tiêu chí đã duyệt. Duyệt rubric của vị trí trước khi chấm.",
@@ -173,6 +178,9 @@ class Assessments:
             ratings = {r.criterion_key: r.level for r in body.ratings}
             if len(ratings) != len(body.ratings):
                 raise fail("ASSESSMENT_INPUT_INVALID")
+            # Without confirmed CV evidence a rating is Unknown, never a guessed level.
+            if any(r.level is not None and not r.evidence_confirmed for r in body.ratings):
+                raise fail("ASSESSMENT_EVIDENCE_REQUIRED")
             try:
                 result = score(
                     definition,

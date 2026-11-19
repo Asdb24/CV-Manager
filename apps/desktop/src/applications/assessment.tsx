@@ -29,7 +29,8 @@ function draftFrom(context: AssessmentContext): Draft {
       return [
         criterion.key,
         {
-          level: rated ? rated.level : null,
+          // Older revisions may hold a level without evidence; the rule now makes it Unknown.
+          level: rated?.evidence_confirmed ? rated.level : null,
           evidence: rated ? rated.evidence_confirmed : false,
         },
       ];
@@ -196,8 +197,8 @@ export function AssessmentPanel({
               <tr>
                 <th scope="col">Tiêu chí</th>
                 <th scope="col">Trọng số</th>
-                <th scope="col">Mức</th>
                 <th scope="col">Căn cứ</th>
+                <th scope="col">Mức</th>
               </tr>
             </thead>
             <tbody>
@@ -207,6 +208,9 @@ export function AssessmentPanel({
                   evidence: false,
                 };
                 const id = `assessment-${applicationId}-${criterion.key}`;
+                const anchor = criterion.levels.find(
+                  (l) => l.level === value.level,
+                );
                 return (
                   <tr key={criterion.key}>
                     <th scope="row">
@@ -217,10 +221,32 @@ export function AssessmentPanel({
                     </th>
                     <td>{criterion.weight.replace(".", ",")}%</td>
                     <td>
+                      <label className="assessment-check">
+                        <input
+                          type="checkbox"
+                          checked={value.evidence}
+                          disabled={!editable || saving}
+                          onChange={(event) => {
+                            const evidence = event.target.checked;
+                            // Without confirmed evidence the rating is Unknown.
+                            setDraft({
+                              ...draft,
+                              [criterion.key]: {
+                                evidence,
+                                level: evidence ? value.level : null,
+                              },
+                            });
+                          }}
+                        />
+                        Có trong CV
+                      </label>
+                    </td>
+                    <td>
                       <select
                         id={id}
                         value={value.level === null ? "" : String(value.level)}
-                        disabled={!editable || saving}
+                        disabled={!editable || saving || !value.evidence}
+                        aria-describedby={`${id}-anchor`}
                         title={criterion.levels
                           .map((l) => `${String(l.level)}: ${l.description}`)
                           .join("\n")}
@@ -241,25 +267,13 @@ export function AssessmentPanel({
                           </option>
                         ))}
                       </select>
-                    </td>
-                    <td>
-                      <label className="assessment-check">
-                        <input
-                          type="checkbox"
-                          checked={value.evidence}
-                          disabled={!editable || saving}
-                          onChange={(event) => {
-                            setDraft({
-                              ...draft,
-                              [criterion.key]: {
-                                ...value,
-                                evidence: event.target.checked,
-                              },
-                            });
-                          }}
-                        />{" "}
-                        Có trong CV
-                      </label>
+                      <small id={`${id}-anchor`} className="assessment-anchor">
+                        {!value.evidence
+                          ? "Xác nhận căn cứ trong CV để chọn mức."
+                          : anchor
+                            ? anchor.description
+                            : "Chưa đủ căn cứ để chọn mức."}
+                      </small>
                     </td>
                   </tr>
                 );
@@ -314,6 +328,7 @@ export function AssessmentPanel({
                       />{" "}
                       Phiên bản {item.revision} · {totalText(item)} ·{" "}
                       {recommendationLabel(item.recommendation)} ·{" "}
+                      {item.actor_login_name ?? "Tài khoản đã xóa"} ·{" "}
                       <time dateTime={item.created_at}>
                         {formatTimestamp(item.created_at)}
                       </time>
@@ -378,6 +393,11 @@ function AssessmentComparison({
           <th scope="row">Tổng</th>
           <td>{totalText(older)}</td>
           <td>{totalText(newer)}</td>
+        </tr>
+        <tr>
+          <th scope="row">Người chấm</th>
+          <td>{older.actor_login_name ?? "Tài khoản đã xóa"}</td>
+          <td>{newer.actor_login_name ?? "Tài khoản đã xóa"}</td>
         </tr>
         <tr>
           <th scope="row">Khuyến nghị</th>

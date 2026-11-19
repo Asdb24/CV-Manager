@@ -121,6 +121,9 @@ def test_revisions_are_append_only_and_need_a_reason(recruitment: Recruitment) -
     r = recruitment
     application = r.create()
     first = checked(write(r, application, 4), 201)["assessment"]
+    # History names who scored, so a changed score is always attributable.
+    assert first["actor_id"] == r.recruiter.user
+    assert first["actor_login_name"].startswith("synthetic-business-")
     missing = write(r, application, 2, expected=1)
     assert missing.status_code == 422 and missing.json()["code"] == "ASSESSMENT_REASON_REQUIRED"
     second = checked(
@@ -177,13 +180,51 @@ def test_invalid_ratings_write_nothing(recruitment: Recruitment) -> None:
     assert counts(r) == (0, 0)
 
 
-def test_evidence_present_mandatory_follows_staff_attestation(recruitment: Recruitment) -> None:
+def test_a_level_needs_confirmed_evidence(recruitment: Recruitment) -> None:
     r = recruitment
     application = r.create()
-    # The fixture's mandatory rule is minimum_level, so evidence does not change it.
-    result = checked(write(r, application, 4, evidence=False), 201)["assessment"]
-    assert result["mandatory"] == {"practice": "pass"}
-    assert result["ratings"][0]["evidence_confirmed"] is False
+    refused = write(r, application, 4, evidence=False)
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "ASSESSMENT_EVIDENCE_REQUIRED"
+    assert counts(r) == (0, 0)
+    # Unknown needs no evidence: it is the honest answer when the CV says nothing.
+    result = checked(write(r, application, None, evidence=False), 201)["assessment"]
+    assert result["ratings"][0] == {
+        "criterion_key": "practice",
+        "level": None,
+        "source": "staff",
+        "evidence_confirmed": False,
+    }
+    assert result["recommendation"] == "pending"
+
+
+def test_sql_refuses_a_level_without_evidence(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    body = {
+        "ratings": [
+            {
+                "criterion_key": "practice",
+                "level": 4,
+                "source": "staff",
+                "evidence_confirmed": False,
+            }
+        ],
+        "exact_total": "4",
+        "total": "4.00",
+        "recommendation": "tot",
+        "mandatory": {"practice": "pass"},
+        "reasons": [],
+        "reason": None,
+    }
+    with pytest.raises(psycopg.Error, match="ASSESSMENT_EVIDENCE_REQUIRED"):
+        with r.workspace.connect("cv_runtime") as db:
+            db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.recruiter.token))
+            db.execute(
+                "SELECT cv.assessment_write_v1(%s,0,%s,%s,%s)",
+                (application["application"]["id"], uuid4(), Jsonb(body), 500),
+            )
+    assert counts(r) == (0, 0)
 
 
 def test_runtime_role_cannot_change_history_directly(recruitment: Recruitment) -> None:

@@ -31,6 +31,8 @@ CREATE TABLE cv.assessment_rating (
  level smallint CHECK (level BETWEEN 1 AND 5),
  source text NOT NULL CHECK (source IN ('staff','ai_confirmed','ai_overridden')),
  evidence_confirmed boolean NOT NULL,
+ -- A level needs evidence the rater confirmed in the CV; without it the rating is Unknown.
+ CHECK (level IS NULL OR evidence_confirmed),
  PRIMARY KEY (tenant_id,scope_id,assessment_id,criterion_key),
  FOREIGN KEY (tenant_id,scope_id,assessment_id)
   REFERENCES cv.assessment(tenant_id,scope_id,id) ON DELETE CASCADE
@@ -55,7 +57,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
   'rubric_definition_id',x.rubric_definition_id,'exact_total',x.exact_total,
   'total',CASE WHEN x.total IS NULL THEN NULL ELSE to_char(x.total,'FM0.00') END,
   'recommendation',x.recommendation,'mandatory',x.mandatory,'reasons',x.reasons,
-  'actor_id',x.actor_id,'reason',x.reason,'created_at',x.created_at,
+  'actor_id',x.actor_id,
+  'actor_login_name',(SELECT s.login_name FROM cv.staff_user s
+   WHERE (s.tenant_id,s.id)=(x.tenant_id,x.actor_id)),
+  'reason',x.reason,'created_at',x.created_at,
   'ratings',coalesce((SELECT jsonb_agg(jsonb_build_object('criterion_key',r.criterion_key,
     'level',r.level,'source',r.source,'evidence_confirmed',r.evidence_confirmed)
    ORDER BY r.criterion_key)
@@ -149,6 +154,9 @@ BEGIN
     RAISE EXCEPTION 'ASSESSMENT_INPUT_INVALID' USING ERRCODE='P1501';
    END IF;
    rating_level:=(item->>'level')::integer;
+   IF NOT (item->>'evidence_confirmed')::boolean THEN
+    RAISE EXCEPTION 'ASSESSMENT_EVIDENCE_REQUIRED' USING ERRCODE='P1506';
+   END IF;
    IF weight>0 THEN
     numerator:=numerator+weight*rating_level; denominator:=denominator+weight;
    END IF;

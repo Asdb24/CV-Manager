@@ -267,6 +267,12 @@
   height: auto;
   margin: 0;
 }
+.assessment-panel .assessment-anchor {
+  display: block;
+  max-width: 22rem;
+  margin-block-start: 4px;
+  color: var(--readable-muted);
+}
 .assessment-ai {
   margin: 0;
 }
