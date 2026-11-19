@@ -88,7 +88,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           foreach ($test in 'candidate-contracts', 'candidate-read-retry', 'company-state',
             'desktop-access', 'desktop-repairs', 'position-contracts', 'presentation', 'session-forbidden',
-            'session-state', 'ui-format', 'ui-navigation', 'ui-progress') {
+            'session-persistence', 'session-state', 'ui-format', 'ui-navigation', 'ui-progress') {
             node "tests/$test.mjs"
             if ($LASTEXITCODE -ne 0) { throw "tests/$test.mjs failed" }
           }

@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { MemorySessionState } from "../packages/api-client/src/session.ts";
+
+const context = {
+  instanceId: "synthetic-instance-a",
+  realmKey: "synthetic-workspace-a",
+  mode: "standalone",
+  origin: "http://127.0.0.1:8237",
+  timeoutMs: 1000,
+};
+const identity = {
+  instance_id: context.instanceId,
+  tenant_id: "synthetic-tenant",
+  user_id: "synthetic-user",
+  session_id: "synthetic-session",
+  login_name: "synthetic-user",
+  role: "recruiter",
+  expires_at: new Date(Date.now() + 60_000).toISOString(),
+};
+const result = { token: "synthetic-test-token-not-a-real-session", identity };
+
+function memoryStore(initial = null) {
+  let value = initial;
+  return {
+    read: () => value,
+    write: (next) => {
+      value = next;
+    },
+    remove: () => {
+      value = null;
+    },
+    get value() {
+      return value;
+    },
+  };
+}
+
+let calls = 0;
+function serve(status, body = identity) {
+  calls = 0;
+  globalThis.fetch = async (url, init) => {
+    calls += 1;
+    assert.equal(url, `${context.origin}/auth/v1/session`);
+    assert.equal(init.headers.Authorization, `Bearer ${result.token}`);
+    return new Response(JSON.stringify(body), { status });
+  };
+}
+
+// Signing in keeps the session; clearing (logout, 401, expiry) forgets it.
+const store = memoryStore();
+const state = new MemorySessionState(context, store);
+assert.equal(state.accept(state.ticket(), result), true);
+assert.deepEqual(JSON.parse(store.value), result);
+state.clear();
+assert.equal(store.value, null);
+
+// A reload resumes only a session the server still confirms.
+const kept = JSON.stringify(result);
+serve(200);
+const resumed = memoryStore(kept);
+const reloaded = new MemorySessionState(context, resumed);
+assert.equal(await reloaded.restore(), true);
+assert.equal(reloaded.identity().user_id, "synthetic-user");
+assert.equal(calls, 1);
+
+serve(401, { code: "AUTH_DENIED" });
+const revoked = memoryStore(kept);
+const denied = new MemorySessionState(context, revoked);
+assert.equal(await denied.restore(), false);
+assert.equal(denied.identity(), undefined);
+assert.equal(revoked.value, null);
+
+// The server must describe the very same session.
+serve(200, { ...identity, session_id: "another-session" });
+const swapped = memoryStore(kept);
+assert.equal(await new MemorySessionState(context, swapped).restore(), false);
+assert.equal(swapped.value, null);
+
+// Foreign, expired and damaged entries never reach the server.
+for (const entry of [
+  JSON.stringify({
+    ...result,
+    identity: { ...identity, instance_id: "other" },
+  }),
+  JSON.stringify({
+    ...result,
+    identity: { ...identity, expires_at: new Date(0).toISOString() },
+  }),
+  "{not json",
+]) {
+  serve(200);
+  const damaged = memoryStore(entry);
+  assert.equal(await new MemorySessionState(context, damaged).restore(), false);
+  assert.equal(calls, 0);
+  assert.equal(damaged.value, null);
+}
+
+// Without persistence nothing is restored, as before.
+assert.equal(await new MemorySessionState(context).restore(), false);
+console.log("session persistence: ok");

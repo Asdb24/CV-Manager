@@ -2,8 +2,39 @@ import { staffClient } from "@cv/api-client/staff";
 import {
   MemorySessionState,
   type SessionIdentity,
+  type SessionPersistence,
 } from "@cv/api-client/session";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
+
+/**
+ * Keeps the session for this window only: it survives a reload and ends with
+ * the window. Storage can be blocked or full; every failure means "nothing kept".
+ */
+function windowSessionStorage(key: string): SessionPersistence {
+  return {
+    read() {
+      try {
+        return window.sessionStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    write(value) {
+      try {
+        window.sessionStorage.setItem(key, value);
+      } catch {
+        // Not kept; the user signs in again after a reload.
+      }
+    },
+    remove() {
+      try {
+        window.sessionStorage.removeItem(key);
+      } catch {
+        // Nothing to remove.
+      }
+    },
+  };
+}
 
 export type AccessSnapshot = Readonly<{
   state: "idle" | "connecting" | "login" | "active" | "error";
@@ -73,13 +104,18 @@ export class DesktopAccess {
       ) {
         throw new Error("WORKSPACE_UNAVAILABLE");
       }
-      const session = new MemorySessionState({
-        instanceId: result.data.instance_id,
-        realmKey: this.configuration.realm_key,
-        mode: this.configuration.execution_mode,
-        origin: this.configuration.api_origin,
-        timeoutMs: this.configuration.request_timeout_ms,
-      });
+      const session = new MemorySessionState(
+        {
+          instanceId: result.data.instance_id,
+          realmKey: this.configuration.realm_key,
+          mode: this.configuration.execution_mode,
+          origin: this.configuration.api_origin,
+          timeoutMs: this.configuration.request_timeout_ms,
+        },
+        windowSessionStorage(
+          `cv.session.${this.configuration.realm_key}.${result.data.instance_id}`,
+        ),
+      );
       this.session = session;
       this.#unsub = session.subscribe(() => {
         const identity = session.identity();
@@ -106,7 +142,9 @@ export class DesktopAccess {
           this.#schedule();
         }
       });
-      this.#publish({ state: "login", message: "", pending: false });
+      // A reload keeps the signed-in session when the server still accepts it.
+      if (!(await session.restore()))
+        this.#publish({ state: "login", message: "", pending: false });
     } catch {
       if (!operation.signal.aborted)
         this.#publish({
