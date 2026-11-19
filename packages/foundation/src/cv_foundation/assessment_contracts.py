@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StrictBool, StrictInt
+from pydantic import Field, StrictBool, StrictInt, model_validator
 
 from cv_foundation.rubric_contracts import (
     EvidencePresent,
@@ -28,6 +28,17 @@ class RatingInput(ClosedModel):
     level: LevelNumber | None
     # Staff attest that the CV contains evidence for this rating.
     evidence_confirmed: StrictBool = False
+    # Reviewed CV facts (fact review ids) the rating rests on. When the candidate has any
+    # usable reviewed fact, a 1-5 level must cite at least one.
+    evidence: Annotated[list[UUID], Field(max_length=20)] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _cited_means_confirmed(self) -> RatingInput:
+        if self.evidence and not self.evidence_confirmed:
+            raise ValueError("EVIDENCE_REQUIRES_CONFIRMATION")
+        if len(set(self.evidence)) != len(self.evidence):
+            raise ValueError("EVIDENCE_DUPLICATE")
+        return self
 
 
 class AssessmentWrite(ClosedModel):
@@ -38,11 +49,29 @@ class AssessmentWrite(ClosedModel):
     reason: str | None = None
 
 
+class EvidenceFact(ClosedModel):
+    """A reviewed CV fact as cited: the staff decision, the original quote and its page."""
+
+    review_id: UUID
+    document_id: UUID
+    item: int
+    decision: Literal["confirmed", "corrected"]
+    # The corrected value when staff corrected the extraction.
+    value: str | None
+    # From the extraction; null only if that extraction is no longer stored.
+    kind: str | None
+    # The normalized skill name, so two skills quoted from one line stay distinct.
+    alias: str | None
+    quote: str | None
+    page: int | None
+
+
 class RatingRecord(ClosedModel):
     criterion_key: str
     level: int | None
     source: RatingSource
     evidence_confirmed: bool
+    evidence: list[EvidenceFact]
 
 
 class AssessmentRecord(ClosedModel):
@@ -91,5 +120,7 @@ class AssessmentContext(ClosedModel):
     criteria: list[CriterionView]
     current_revision: int
     history: list[AssessmentRecord]
+    # Reviewed facts of this candidate that a rating may cite.
+    facts: list[EvidenceFact]
     reason_characters: int
     ai: Literal["unavailable"]

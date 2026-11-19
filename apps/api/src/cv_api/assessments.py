@@ -14,6 +14,7 @@ from cv_foundation.assessment_contracts import (
     AssessmentResult,
     AssessmentWrite,
     CriterionView,
+    EvidenceFact,
 )
 from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
 from cv_foundation.rubric_contracts import RubricDefinition
@@ -50,6 +51,12 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
         409,
         "Đánh giá đã có phiên bản mới. Tải lại trước khi lưu.",
         "expected_revision",
+    ),
+    "ASSESSMENT_EVIDENCE_INVALID": (
+        409,
+        "Một dữ kiện được trích dẫn đã bị loại hoặc vừa được duyệt lại. "
+        "Tải lại rồi chọn lại căn cứ.",
+        "ratings",
     ),
     "ASSESSMENT_TOTAL_MISMATCH": (500, STATUS_MESSAGES[500], None),
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy hồ sơ trong phạm vi được phép.", None),
@@ -126,7 +133,8 @@ class Assessments:
     def context(self, proof: str, application: UUID) -> AssessmentContext:
         with self.transaction(proof) as tx:
             context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
-            history = self.value(tx, "SELECT cv.assessment_list_v1(%s)", (application,))
+            history = self.value(tx, "SELECT cv.assessment_list_v2(%s)", (application,))
+            facts = self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,))
         definition, unavailable = self.rubric(context)
         rubric = context.get("rubric") or {}
         return AssessmentContext(
@@ -148,6 +156,7 @@ class Assessments:
             ],
             current_revision=context["current_revision"],
             history=[AssessmentRecord.model_validate(item) for item in history],
+            facts=[EvidenceFact.model_validate(item) for item in facts],
             reason_characters=self.reason_characters,
             ai="unavailable",
         )
@@ -196,6 +205,7 @@ class Assessments:
                         "level": r.level,
                         "source": "staff",
                         "evidence_confirmed": r.evidence_confirmed,
+                        "evidence": [str(review) for review in r.evidence],
                     }
                     for r in body.ratings
                 ],
@@ -208,7 +218,7 @@ class Assessments:
             }
             value = self.value(
                 tx,
-                "SELECT cv.assessment_write_v1(%s,%s,%s,%s,%s)",
+                "SELECT cv.assessment_write_v2(%s,%s,%s,%s,%s)",
                 (application, body.expected_revision, key, Jsonb(payload), self.reason_characters),
             )
         return AssessmentResult.model_validate(value)

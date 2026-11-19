@@ -1267,6 +1267,8 @@ export interface components {
             criteria: components["schemas"]["CriterionView"][];
             /** Current Revision */
             current_revision: number;
+            /** Facts */
+            facts: components["schemas"]["EvidenceFact"][];
             /** History */
             history: components["schemas"]["AssessmentRecord"][];
             /** Reason Characters */
@@ -2114,6 +2116,39 @@ export interface components {
             /** Upper Closed */
             upper_closed: boolean;
         };
+        /**
+         * EvidenceFact
+         * @description A reviewed CV fact as cited: the staff decision, the original quote and its page.
+         */
+        EvidenceFact: {
+            /** Alias */
+            alias: string | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirmed" | "corrected";
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Item */
+            item: number;
+            /** Kind */
+            kind: string | null;
+            /** Page */
+            page: number | null;
+            /** Quote */
+            quote: string | null;
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            /** Value */
+            value: string | null;
+        };
         /** EvidencePresent */
         EvidencePresent: {
             /**
@@ -2866,6 +2901,8 @@ export interface components {
         RatingInput: {
             /** Criterion Key */
             criterion_key: string;
+            /** Evidence */
+            evidence?: string[];
             /**
              * Evidence Confirmed
              * @default false
@@ -2878,6 +2915,8 @@ export interface components {
         RatingRecord: {
             /** Criterion Key */
             criterion_key: string;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceFact"][];
             /** Evidence Confirmed */
             evidence_confirmed: boolean;
             /** Level */

@@ -1,0 +1,43 @@
+import { defineConfig } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// Runs against the development stack, freshly reset and seeded:
+//   uv run python -m scripts.dev_stack --reset
+//   uv run python -m scripts.dev_seed
+// The desktop dev server is started here when it is not already running.
+const root = path.resolve(import.meta.dirname, "../..");
+const config = JSON.parse(
+  readFileSync(path.join(root, "infra/config/development.json"), "utf8"),
+) as { network: { desktop_origin: string; request_timeout_ms: number } };
+const timeout = config.network.request_timeout_ms;
+
+export default defineConfig({
+  testDir: ".",
+  testMatch: "m1-*.spec.ts",
+  outputDir: path.join(root, ".local/ui-m1"),
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: timeout * 12,
+  expect: { timeout },
+  use: {
+    baseURL: config.network.desktop_origin,
+    browserName: "chromium",
+    headless: true,
+    actionTimeout: timeout,
+    navigationTimeout: timeout * 2,
+    viewport: { width: 1360, height: 900 },
+    locale: "vi-VN",
+    trace: "retain-on-failure",
+  },
+  webServer: {
+    command:
+      "npm run dev:desktop -- --config infra/config/development.json --profile development",
+    cwd: root,
+    url: config.network.desktop_origin,
+    reuseExistingServer: true,
+    timeout: 120_000,
+  },
+  reporter: [["list"]],
+});

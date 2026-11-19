@@ -41,17 +41,19 @@ local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này
   nút "Đóng phiên cũ nhất và đăng nhập" (migration 0049, có nhật ký kiểm toán).
 - Lỗi SQL chưa phân loại (cột mơ hồ, sai cú pháp) giờ trả 500, không còn 503 "thử lại".
 - `scripts/dev_seed.py` tải sẵn CV PDF tổng hợp đã trích xuất cho mỗi ứng viên.
+- Căn cứ là dữ kiện thật (migration 0051): mỗi tiêu chí chọn dữ kiện đã duyệt làm căn cứ.
+  Ứng viên đã có dữ kiện được duyệt thì mức 1–5 bắt buộc phải trích dẫn; dữ kiện bị loại hoặc
+  đã được duyệt lại thì không dùng được. CV không trích được chữ (ảnh chụp) vẫn cho nhân viên
+  tự xác nhận. Hàm ghi cũ bị thu quyền để không có đường vòng.
+- Test giao diện đầu-cuối `tests/ui/m1-evaluation.spec.ts` và ảnh demo trong `docs/demo/m1/`.
 
 ## Còn lại
 
 ### M1 (tuần 1–2)
 
-1. Nối dữ kiện đã duyệt vào bảng chấm: ô "Có trong CV" của mỗi tiêu chí chọn dữ kiện đã xác
-   nhận làm căn cứ, thay vì chỉ tick. Đây cũng là đầu vào của AI 1 ở M2.
-2. Test giao diện tự động cho màn hình chấm. (Test chéo đơn vị và chéo realm đã có.) Hồ sơ
-   tạo từ Phase 12 trở đi luôn gắn rubric đã duyệt, nên trạng thái "chưa gắn bộ tiêu chí" chỉ
-   gặp ở dữ liệu cũ; cần một fixture dữ liệu cũ nếu muốn test qua HTTP.
-3. Ảnh chụp hoặc video demo luồng chấm tay.
+M1 đã đủ phần việc. Còn lại chỉ là chủ dự án thử trên máy, review PR #11 rồi merge. Ghi chú:
+hồ sơ tạo từ Phase 12 trở đi luôn gắn rubric đã duyệt, nên trạng thái "chưa gắn bộ tiêu chí"
+chỉ gặp ở dữ liệu cũ.
 
 ### M2 – Hai AI (tuần 2–3)
 

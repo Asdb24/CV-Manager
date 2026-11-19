@@ -343,6 +343,7 @@ def seed(api: Api, settings: Settings, marker: Path) -> None:
     )
 
     applications = []
+    candidates = []
     for (name, email), lines in zip(
         [
             ("Nguyễn Văn Mẫu", "mau.nguyen@example.invalid"),
@@ -373,6 +374,7 @@ def seed(api: Api, settings: Settings, marker: Path) -> None:
             {"candidate_id": candidate["id"], "position_id": position["id"]},
         )["application"]
         applications.append(application["id"])
+        candidates.append(candidate["id"])
         upload_cv(api, candidate["id"], lines)
 
     marker.write_text(
@@ -381,6 +383,7 @@ def seed(api: Api, settings: Settings, marker: Path) -> None:
                 "company_id": company["id"],
                 "position_id": position["id"],
                 "applications": applications,
+                "candidates": candidates,
             },
             indent=2,
         )

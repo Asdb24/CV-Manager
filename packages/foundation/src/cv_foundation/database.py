@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0050_fact_review"
+SCHEMA_REVISION = "0051_assessment_evidence"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -102,6 +102,7 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1504": "ASSESSMENT_TOTAL_MISMATCH",
         "P1505": "ASSESSMENT_REASON_REQUIRED",
         "P1506": "ASSESSMENT_EVIDENCE_REQUIRED",
+        "P1507": "ASSESSMENT_EVIDENCE_INVALID",
         "P1601": "FACT_EXTRACTION_REQUIRED",
         "P1602": "FACT_INPUT_INVALID",
         "P1603": "FACT_NOT_FOUND",

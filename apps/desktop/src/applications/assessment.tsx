@@ -9,7 +9,31 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import { formatTimestamp, recommendationLabel } from "../format";
 
-type Draft = Record<string, { level: number | null; evidence: boolean }>;
+type Draft = Record<
+  string,
+  // `facts` are cited fact review ids; `evidence` is the attestation used only
+  // when the CV has no reviewed facts to cite (for example a scanned image).
+  { level: number | null; evidence: boolean; facts: string[] }
+>;
+type Fact = AssessmentContext["facts"][number];
+
+const FACT_KIND: Record<string, string> = {
+  skill: "Kỹ năng",
+  quantity: "Số lượng",
+  work_period: "Thời gian làm việc",
+  education: "Học vấn",
+  job_text: "Mô tả công việc",
+};
+
+function factText(fact: Fact): string {
+  const kind =
+    (fact.kind ? (FACT_KIND[fact.kind] ?? fact.kind) : "Dữ kiện") +
+    (fact.alias ? ` ${fact.alias}` : "");
+  const text = fact.value ?? fact.quote ?? "Không còn đoạn trích";
+  return (
+    `${kind}: ${text}` + (fact.page ? ` (trang ${String(fact.page)})` : "")
+  );
+}
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
 const UNAVAILABLE: Record<string, string> = {
@@ -21,18 +45,23 @@ const UNAVAILABLE: Record<string, string> = {
 
 function draftFrom(context: AssessmentContext): Draft {
   const latest = context.history[0];
+  const usable = new Set(context.facts.map((f) => f.review_id));
+  const citing = usable.size > 0;
   return Object.fromEntries(
     context.criteria.map((criterion) => {
       const rated = latest?.ratings.find(
         (r) => r.criterion_key === criterion.key,
       );
+      // Only citations that are still the current, non-rejected review carry over.
+      const facts = (rated?.evidence ?? [])
+        .map((f) => f.review_id)
+        .filter((id) => usable.has(id));
+      const evidence = rated ? rated.evidence_confirmed : false;
+      const based = citing ? facts.length > 0 : evidence;
       return [
         criterion.key,
-        {
-          // Older revisions may hold a level without evidence; the rule now makes it Unknown.
-          level: rated?.evidence_confirmed ? rated.level : null,
-          evidence: rated ? rated.evidence_confirmed : false,
-        },
+        // A level without a usable basis returns to Unknown.
+        { level: based ? (rated?.level ?? null) : null, evidence, facts },
       ];
     }),
   );
@@ -124,11 +153,19 @@ export function AssessmentPanel({
     try {
       await repository.current.write(applicationId, pendingKey.current, {
         expected_revision: context.current_revision,
-        ratings: context.criteria.map((criterion) => ({
-          criterion_key: criterion.key,
-          level: draft[criterion.key]?.level ?? null,
-          evidence_confirmed: draft[criterion.key]?.evidence ?? false,
-        })),
+        ratings: context.criteria.map((criterion) => {
+          const value = draft[criterion.key];
+          const cited = context.facts.length > 0;
+          const facts = cited ? (value?.facts ?? []) : [];
+          return {
+            criterion_key: criterion.key,
+            level: value?.level ?? null,
+            evidence_confirmed: cited
+              ? facts.length > 0
+              : (value?.evidence ?? false),
+            evidence: facts,
+          };
+        }),
         reason: revising ? reason.trim() || null : null,
       });
       pendingKey.current = null;
@@ -155,6 +192,7 @@ export function AssessmentPanel({
   }
 
   const compared = context.history.filter((h) => compare.includes(h.id));
+  const citing = context.facts.length > 0;
 
   return (
     <section className="assessment-panel" aria-label="Đánh giá hồ sơ">
@@ -206,7 +244,9 @@ export function AssessmentPanel({
                 const value = draft[criterion.key] ?? {
                   level: null,
                   evidence: false,
+                  facts: [],
                 };
+                const based = citing ? value.facts.length > 0 : value.evidence;
                 const id = `assessment-${applicationId}-${criterion.key}`;
                 const anchor = criterion.levels.find(
                   (l) => l.level === value.level,
@@ -221,31 +261,76 @@ export function AssessmentPanel({
                     </th>
                     <td>{criterion.weight.replace(".", ",")}%</td>
                     <td>
-                      <label className="assessment-check">
-                        <input
-                          type="checkbox"
-                          checked={value.evidence}
-                          disabled={!editable || saving}
-                          onChange={(event) => {
-                            const evidence = event.target.checked;
-                            // Without confirmed evidence the rating is Unknown.
-                            setDraft({
-                              ...draft,
-                              [criterion.key]: {
-                                evidence,
-                                level: evidence ? value.level : null,
-                              },
-                            });
-                          }}
-                        />
-                        Có trong CV
-                      </label>
+                      {citing ? (
+                        <details className="assessment-evidence">
+                          <summary>
+                            {value.facts.length > 0
+                              ? `Đã chọn ${String(value.facts.length)} dữ kiện`
+                              : "Chọn dữ kiện làm căn cứ"}
+                          </summary>
+                          <ul>
+                            {context.facts.map((fact) => (
+                              <li key={fact.review_id}>
+                                <label className="assessment-check">
+                                  <input
+                                    type="checkbox"
+                                    checked={value.facts.includes(
+                                      fact.review_id,
+                                    )}
+                                    disabled={!editable || saving}
+                                    onChange={(event) => {
+                                      const facts = event.target.checked
+                                        ? [...value.facts, fact.review_id]
+                                        : value.facts.filter(
+                                            (id) => id !== fact.review_id,
+                                          );
+                                      // Without a cited fact the rating is Unknown.
+                                      setDraft({
+                                        ...draft,
+                                        [criterion.key]: {
+                                          ...value,
+                                          facts,
+                                          level: facts.length
+                                            ? value.level
+                                            : null,
+                                        },
+                                      });
+                                    }}
+                                  />
+                                  {factText(fact)}
+                                </label>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : (
+                        <label className="assessment-check">
+                          <input
+                            type="checkbox"
+                            checked={value.evidence}
+                            disabled={!editable || saving}
+                            onChange={(event) => {
+                              const evidence = event.target.checked;
+                              // Without confirmed evidence the rating is Unknown.
+                              setDraft({
+                                ...draft,
+                                [criterion.key]: {
+                                  ...value,
+                                  evidence,
+                                  level: evidence ? value.level : null,
+                                },
+                              });
+                            }}
+                          />
+                          Có trong CV (tự xác nhận)
+                        </label>
+                      )}
                     </td>
                     <td>
                       <select
                         id={id}
                         value={value.level === null ? "" : String(value.level)}
-                        disabled={!editable || saving || !value.evidence}
+                        disabled={!editable || saving || !based}
                         aria-describedby={`${id}-anchor`}
                         title={criterion.levels
                           .map((l) => `${String(l.level)}: ${l.description}`)
@@ -268,8 +353,10 @@ export function AssessmentPanel({
                         ))}
                       </select>
                       <small id={`${id}-anchor`} className="assessment-anchor">
-                        {!value.evidence
-                          ? "Xác nhận căn cứ trong CV để chọn mức."
+                        {!based
+                          ? citing
+                            ? "Chọn dữ kiện làm căn cứ để chọn mức."
+                            : "Xác nhận căn cứ trong CV để chọn mức."
                           : anchor
                             ? anchor.description
                             : "Chưa đủ căn cứ để chọn mức."}

@@ -1,0 +1,10 @@
+SET ROLE cv_guard;
+GRANT EXECUTE ON FUNCTION cv.assessment_write_v1(uuid,integer,uuid,jsonb,integer) TO cv_runtime;
+RESET ROLE;
+DROP FUNCTION cv.assessment_write_v2(uuid,integer,uuid,jsonb,integer);
+DROP FUNCTION cv.assessment_list_v2(uuid);
+DROP FUNCTION cv.assessment_facts_v1(uuid);
+DROP FUNCTION cv.assessment_record_v2(cv.assessment);
+DROP FUNCTION cv.assessment_fact_v1(cv.fact_review);
+DROP FUNCTION cv.fact_review_usable_v1(cv.fact_review);
+DROP TABLE cv.assessment_evidence;

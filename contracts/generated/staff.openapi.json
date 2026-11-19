@@ -747,6 +747,13 @@
             "title": "Current Revision",
             "type": "integer"
           },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/AssessmentRecord"
@@ -806,6 +813,7 @@
           "criteria",
           "current_revision",
           "history",
+          "facts",
           "reason_characters",
           "ai"
         ],
@@ -3162,6 +3170,102 @@
         "title": "DurationRange",
         "type": "object"
       },
+      "EvidenceFact": {
+        "additionalProperties": false,
+        "description": "A reviewed CV fact as cited: the staff decision, the original quote and its page.",
+        "properties": {
+          "alias": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          },
+          "decision": {
+            "enum": [
+              "confirmed",
+              "corrected"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "item": {
+            "title": "Item",
+            "type": "integer"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "review_id",
+          "document_id",
+          "item",
+          "decision",
+          "value",
+          "kind",
+          "alias",
+          "quote",
+          "page"
+        ],
+        "title": "EvidenceFact",
+        "type": "object"
+      },
       "EvidencePresent": {
         "additionalProperties": false,
         "properties": {
@@ -5459,6 +5563,15 @@
             "title": "Criterion Key",
             "type": "string"
           },
+          "evidence": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Evidence",
+            "type": "array"
+          },
           "evidence_confirmed": {
             "default": false,
             "title": "Evidence Confirmed",
@@ -5492,6 +5605,13 @@
             "title": "Criterion Key",
             "type": "string"
           },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceFact"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
           "evidence_confirmed": {
             "title": "Evidence Confirmed",
             "type": "boolean"
@@ -5521,7 +5641,8 @@
           "criterion_key",
           "level",
           "source",
-          "evidence_confirmed"
+          "evidence_confirmed",
+          "evidence"
         ],
         "title": "RatingRecord",
         "type": "object"

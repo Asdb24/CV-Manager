@@ -113,6 +113,8 @@ def test_server_computes_total_and_recommendation(
             "level": level,
             "source": "staff",
             "evidence_confirmed": True,
+            # No reviewed CV facts exist in this fixture, so the attestation stands alone.
+            "evidence": [],
         }
     ]
 
@@ -194,6 +196,7 @@ def test_a_level_needs_confirmed_evidence(recruitment: Recruitment) -> None:
         "level": None,
         "source": "staff",
         "evidence_confirmed": False,
+        "evidence": [],
     }
     assert result["recommendation"] == "pending"
 
@@ -221,7 +224,7 @@ def test_sql_refuses_a_level_without_evidence(recruitment: Recruitment) -> None:
         with r.workspace.connect("cv_runtime") as db:
             db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.recruiter.token))
             db.execute(
-                "SELECT cv.assessment_write_v1(%s,0,%s,%s,%s)",
+                "SELECT cv.assessment_write_v2(%s,0,%s,%s,%s)",
                 (application["application"]["id"], uuid4(), Jsonb(body), 500),
             )
     assert counts(r) == (0, 0)
@@ -421,7 +424,102 @@ def test_sql_refuses_a_result_that_does_not_follow_from_the_ratings(
         with r.workspace.connect("cv_runtime") as db:
             db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.recruiter.token))
             db.execute(
-                "SELECT cv.assessment_write_v1(%s,0,%s,%s,%s)",
+                "SELECT cv.assessment_write_v2(%s,0,%s,%s,%s)",
                 (application["application"]["id"], uuid4(), Jsonb(body), 500),
             )
+    assert counts(r) == (0, 0)
+
+
+def test_runtime_cannot_bypass_the_evidence_rule_through_v1(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with r.workspace.connect("cv_runtime") as db:
+            db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.recruiter.token))
+            db.execute(
+                "SELECT cv.assessment_write_v1(%s,0,%s,%s,%s)",
+                (application["application"]["id"], uuid4(), Jsonb({}), 500),
+            )
+
+
+def reviewed_fact(r: Recruitment, application: dict[str, Any], decision: str = "confirmed") -> str:
+    """A reviewed CV fact in the application's privacy scope, as Phase 16 would store it."""
+    review = uuid4()
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.fact_review(tenant_id,scope_id,id,document_id,content_digest,"
+            "definition_digest,item,revision,decision,value,actor_id) "
+            "SELECT tenant_id,scope_id,%s,%s,%s,%s,1,1,%s,%s,%s FROM cv.application WHERE id=%s",
+            (
+                review,
+                uuid4(),
+                "a" * 64,
+                "b" * 64,
+                decision,
+                "3 năm Python" if decision == "corrected" else None,
+                r.recruiter.user,
+                application["application"]["id"],
+            ),
+        )
+    return str(review)
+
+
+def test_with_reviewed_facts_a_level_must_cite_one(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    fact = reviewed_fact(r, application)
+
+    def rate(evidence: list[str]) -> Any:
+        return r.workspace.client.post(
+            path(application),
+            headers=r.recruiter.headers(),
+            json={
+                "expected_revision": 0,
+                "ratings": [
+                    {
+                        "criterion_key": "practice",
+                        "level": 4,
+                        "evidence_confirmed": True,
+                        "evidence": evidence,
+                    }
+                ],
+            },
+        )
+
+    # Attestation alone is not enough once the CV has reviewed facts.
+    bare = rate([])
+    assert bare.status_code == 422 and bare.json()["code"] == "ASSESSMENT_EVIDENCE_REQUIRED"
+    unknown = rate([str(uuid4())])
+    assert unknown.status_code == 409 and unknown.json()["code"] == "ASSESSMENT_EVIDENCE_INVALID"
+    assert counts(r) == (0, 0)
+    cited = checked(rate([fact]), 201)["assessment"]
+    [evidence] = cited["ratings"][0]["evidence"]
+    assert evidence["review_id"] == fact and evidence["decision"] == "confirmed"
+    history = checked(r.workspace.client.get(path(application), headers=r.recruiter.headers()))
+    assert [f["review_id"] for f in history["facts"]] == [fact]
+    assert history["history"][0]["ratings"][0]["evidence"] == [evidence]
+
+
+def test_a_rejected_fact_cannot_be_cited(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    rejected = reviewed_fact(r, application, "rejected")
+    context = checked(r.workspace.client.get(path(application), headers=r.recruiter.headers()))
+    assert context["facts"] == []
+    response = r.workspace.client.post(
+        path(application),
+        headers=r.recruiter.headers(),
+        json={
+            "expected_revision": 0,
+            "ratings": [
+                {
+                    "criterion_key": "practice",
+                    "level": 4,
+                    "evidence_confirmed": True,
+                    "evidence": [rejected],
+                }
+            ],
+        },
+    )
+    assert response.status_code == 409 and response.json()["code"] == "ASSESSMENT_EVIDENCE_INVALID"
     assert counts(r) == (0, 0)
