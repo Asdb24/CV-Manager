@@ -243,7 +243,7 @@ export function AssessmentPanel({
                       </select>
                     </td>
                     <td>
-                      <label>
+                      <label className="assessment-check">
                         <input
                           type="checkbox"
                           checked={value.evidence}
@@ -300,7 +300,7 @@ export function AssessmentPanel({
               <ol className="assessment-history">
                 {context.history.map((item) => (
                   <li key={item.id}>
-                    <label>
+                    <label className="assessment-check">
                       <input
                         type="checkbox"
                         checked={compare.includes(item.id)}
