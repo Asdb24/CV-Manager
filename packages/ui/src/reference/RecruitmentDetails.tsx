@@ -11,6 +11,7 @@ import {
   IconUsers,
 } from "@tabler/icons-react";
 import { Button } from "./components/ui/button";
+import { Input } from "./components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
 import {
   initialCandidates,
@@ -102,6 +103,7 @@ export function ComparisonDetails({
           <legend className="sr-only">Hồ sơ Frontend có thể đối chiếu</legend>
           {frontendCandidates.map((c) => (
             <label key={c.id} className={ids.includes(c.id) ? "is-picked" : ""}>
+              {/* ai-design-check-ignore-next-line use-shared-components -- a native control inside its own label, which provides the target and the text */}
               <input
                 type="checkbox"
                 checked={ids.includes(c.id)}
@@ -135,6 +137,7 @@ export function ComparisonDetails({
                 <p>React 60% · TypeScript 40% · Thang điểm 5</p>
               </div>
               <label className="difference-toggle">
+                {/* ai-design-check-ignore-next-line use-shared-components -- a native control inside its own label, which provides the target and the text */}
                 <input
                   type="checkbox"
                   checked={differences}
@@ -222,6 +225,7 @@ export function ComparisonDetails({
                                 ? "Chưa tính điểm đóng góp"
                                 : `Đóng góp ${formatScore((score * criterion.weight) / 100)} / ${formatScore((5 * criterion.weight) / 100)}`}
                             </small>
+                            {/* ai-design-check-ignore-next-line use-shared-components -- an inline text link inside a matrix cell */}
                             <button
                               className="matrix-evidence-link"
                               onClick={() => {
@@ -353,7 +357,7 @@ export function PositionDetails({
         <label className="position-search">
           <IconSearch size={18} aria-hidden="true" />
           <span className="sr-only">Tìm vị trí tuyển dụng</span>
-          <input
+          <Input
             type="search"
             value={query}
             onChange={(e) => {
@@ -377,6 +381,7 @@ export function PositionDetails({
                   (c) => c.role === j.title,
                 ).length;
                 return (
+                  // ai-design-check-ignore-next-line use-shared-components -- a full-width row with a title and meta lines, not a Button variant
                   <button
                     key={j.id}
                     className={

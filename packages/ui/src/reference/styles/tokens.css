@@ -1,0 +1,74 @@
+/* Design tokens for the reference workspace, the live desktop and the public site.
+   index.css holds the raw theme palette (shadcn/Tailwind); these are the named roles the
+   component rules use. Spacing sits on a 4px grid; type and radius have one scale each. */
+:root {
+  /* Colour roles: the vivid blue preset, tuned for contrast. */
+  --canvas: var(--background);
+  --navy: var(--primary);
+  --ink-soft: var(--readable-muted);
+  --rule: var(--border);
+  --action-background: rgb(0, 62, 184);
+  --action-hover: rgb(0, 50, 160);
+  --readable-muted: rgb(69, 69, 91);
+  --focus-color: rgb(0, 62, 184);
+  --control-border: rgb(104, 104, 128);
+  --reading-color: var(--readable-muted);
+  --paper-surface: color-mix(in oklch, var(--card) 96%, var(--muted));
+  --control-disabled-background: var(--muted);
+  --control-disabled-foreground: var(--foreground);
+  --control-disabled-border: var(--control-border);
+
+  /* Radius: compact chips, controls, inset groups, surfaces, featured panels. */
+  --radius-compact: 0.5rem;
+  --radius-control: 0.75rem;
+  --radius-inset: 1rem;
+  --radius-surface: 1.5rem;
+  --radius-feature: 1.75rem;
+
+  /* Elevation: panels, featured blocks and the selected row. */
+  --elevation-panel:
+    0 2px 6px rgb(13 13 18 / 0.04), 0 14px 30px -10px rgb(13 13 18 / 0.16);
+  --elevation-feature:
+    0 4px 12px rgb(13 13 18 / 0.08), 0 22px 42px -12px rgb(13 13 18 / 0.26);
+  --elevation-selection:
+    0 2px 5px rgb(13 13 18 / 0.04), 0 10px 20px -10px rgb(13 13 18 / 0.15);
+
+  /* Type scale. */
+  --type-xs: 0.75rem;
+  --type-sm: 0.8125rem;
+  --type-md: 0.875rem;
+  --type-ui: 0.9375rem;
+  --type-base: 1rem;
+  --type-lg: 1.125rem;
+  --type-xl: 1.25rem;
+  --type-2xl: 1.5rem;
+  --type-3xl: 1.875rem;
+
+  /* Spacing, 4px grid. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+}
+
+/* Keep controls and selection visible when the system removes fills and shadows.
+   Dialog portals take these from their own surface, outside the shell. */
+@media (forced-colors: active) {
+  :root {
+    --control-disabled-background: Canvas;
+    --control-disabled-foreground: GrayText;
+    --control-disabled-border: GrayText;
+  }
+  .new-workspace,
+  [data-slot="dialog-content"] {
+    --focus-color: Highlight;
+    --control-border: ButtonText;
+  }
+}

@@ -618,6 +618,7 @@ export function StaffAccounts({
             </div>
             <div>
               <label htmlFor={`${id}-role`}>Vai trò</label>
+              {/* ai-design-check-ignore-next-line use-shared-components -- a native select keeps the platform list, keyboard and form behaviour; the shared Select is a popover listbox */}
               <select
                 id={`${id}-role`}
                 required

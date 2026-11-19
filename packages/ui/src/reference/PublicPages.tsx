@@ -105,6 +105,7 @@ export function PublicPages(p: Props) {
   return (
     <main id="public-content" className="careers-main">
       <nav className="careers-nav" aria-label="Website ứng tuyển">
+        {/* ai-design-check-ignore-next-line use-shared-components -- the brand mark is a home link, not a Button variant */}
         <button
           className="careers-brand"
           onClick={() => {
@@ -117,6 +118,7 @@ export function PublicPages(p: Props) {
           </span>
         </button>
         <div className="careers-nav-links">
+          {/* ai-design-check-ignore-next-line use-shared-components -- a navigation item with an icon and the current-page state, styled by the shared navigation */}
           <button
             aria-current={p.route === "jobs" ? "page" : undefined}
             onClick={() => {
@@ -125,6 +127,7 @@ export function PublicPages(p: Props) {
           >
             Tìm việc làm
           </button>
+          {/* ai-design-check-ignore-next-line use-shared-components -- a navigation item with an icon and the current-page state, styled by the shared navigation */}
           <button
             aria-current={p.route === "tracking" ? "page" : undefined}
             onClick={() => {
@@ -189,6 +192,7 @@ export function PublicPages(p: Props) {
               <label className="search-control">
                 <IconSearch size={20} aria-hidden="true" />
                 <span className="sr-only">Tìm theo chức danh hoặc kỹ năng</span>
+                {/* ai-design-check-ignore-next-line use-shared-components -- the search control frames this bare field and its clear button; the shared Input would add a second frame */}
                 <input
                   value={query}
                   onChange={(e) => {
@@ -197,6 +201,7 @@ export function PublicPages(p: Props) {
                   placeholder="Ví dụ: React, Python, QA"
                 />
                 {query && (
+                  // ai-design-check-ignore-next-line use-shared-components -- an icon-only clear control drawn inside the search field
                   <button
                     aria-label="Xóa từ khóa"
                     onClick={() => {
@@ -209,6 +214,7 @@ export function PublicPages(p: Props) {
               </label>
               <label className="city-filter" htmlFor="job-city">
                 <span>Địa điểm</span>
+                {/* ai-design-check-ignore-next-line use-shared-components -- a native select keeps the platform list, keyboard and form behaviour; the shared Select is a popover listbox */}
                 <select
                   id="job-city"
                   aria-label="Địa điểm"
@@ -227,6 +233,7 @@ export function PublicPages(p: Props) {
               <div>
                 <div className="position-list" aria-label="Danh sách vị trí">
                   {filtered.map((j) => (
+                    // ai-design-check-ignore-next-line use-shared-components -- a full-width row with a title and meta lines, not a Button variant
                     <button
                       className={
                         "position-row " +
@@ -339,6 +346,7 @@ export function PublicPages(p: Props) {
       )}
       {p.route === "apply" && (
         <>
+          {/* ai-design-check-ignore-next-line use-shared-components -- a text back link with an arrow, not a Button variant */}
           <button
             className="back-to-jobs"
             onClick={() => {
@@ -381,6 +389,7 @@ export function PublicPages(p: Props) {
               <label htmlFor="applicant-name">
                 Họ và tên <span>(bắt buộc)</span>
               </label>
+              {/* ai-design-check-ignore-next-line use-shared-components -- the public form styles its bare field; the shared Input would add a second frame and height */}
               <input
                 id="applicant-name"
                 name="name"
@@ -391,6 +400,7 @@ export function PublicPages(p: Props) {
               <label htmlFor="applicant-email">
                 Email liên hệ <span>(bắt buộc)</span>
               </label>
+              {/* ai-design-check-ignore-next-line use-shared-components -- the public form styles its bare field; the shared Input would add a second frame and height */}
               <input
                 id="applicant-email"
                 type="email"
@@ -426,6 +436,7 @@ export function PublicPages(p: Props) {
                   : "Tệp chỉ được chọn trên thiết bị, chưa tải lên máy chủ."}
               </p>
               <label className="consent-field">
+                {/* ai-design-check-ignore-next-line use-shared-components -- a native control inside its own label, which provides the target and the text */}
                 <input type="checkbox" required />
                 <span>
                   Tôi đồng ý dùng thông tin trong hồ sơ cho mục đích tuyển dụng
@@ -474,6 +485,7 @@ export function PublicPages(p: Props) {
             <div>
               <form className="tracking-fields" onSubmit={lookup}>
                 <label htmlFor="tracking-code">Mã hồ sơ</label>
+                {/* ai-design-check-ignore-next-line use-shared-components -- the public form styles its bare field; the shared Input would add a second frame and height */}
                 <input
                   id="tracking-code"
                   name="code"
@@ -485,6 +497,7 @@ export function PublicPages(p: Props) {
                   }}
                 />
                 <label htmlFor="tracking-key">Khóa tra cứu</label>
+                {/* ai-design-check-ignore-next-line use-shared-components -- the public form styles its bare field; the shared Input would add a second frame and height */}
                 <input
                   id="tracking-key"
                   name="key"

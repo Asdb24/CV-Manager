@@ -3,14 +3,7 @@
 import { useEffect, useState } from "react";
 import { PublicPages } from "./PublicPages";
 import { demoReceipt, type Receipt } from "./data";
-import "./app.css";
-import "./workspace.css";
-import "./preset-accessibility.css";
-import "./flat-ui.css";
-import "./redesign.css";
-import "./refinement.css";
-import "./details.css";
-import "./brand.css";
+import "./layers.css";
 const routes = ["jobs", "apply", "receipt", "tracking"] as const;
 type PublicRoute = (typeof routes)[number];
 export default function Website() {
