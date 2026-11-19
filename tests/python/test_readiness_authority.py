@@ -147,4 +147,4 @@ def test_readiness_reasons_follow_runtime_dependencies(
     assert state.capabilities["authentication"].state == "unavailable"
     assert state.capabilities["document"].state == "unavailable"
     assert state.capabilities["database"].state == ("ready" if available else "unavailable")
-    assert state.ready is False
+    assert state.ready is (available and component == "api" and user == "cv_runtime")

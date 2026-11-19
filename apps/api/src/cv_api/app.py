@@ -35,6 +35,7 @@ from cv_api.companies import Companies, CompanyError
 from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
 from cv_api.documents import DocumentError, configured_documents
+from cv_api.errors import classify, message
 from cv_api.pdf_extraction import router as pdf_extraction_router
 from cv_api.pdf_routes import pdf_error
 from cv_api.pdf_routes import router as pdf_router
@@ -47,6 +48,17 @@ from cv_api.rubrics import RubricError, Rubrics
 
 bearer = HTTPBearer(auto_error=False)
 
+# Rubric/JD routes share one error envelope with a nullable field and quality slot.
+RUBRIC_OPERATIONS = frozenset(
+    {
+        "listRubricDefinitions",
+        "getRubricDefinition",
+        "writeRubricDefinition",
+        "listJobSourceVersions",
+        "writeJobSourceVersion",
+    }
+)
+
 
 def create_app(settings: Settings) -> FastAPI:
     database = configured_database(settings)
@@ -57,7 +69,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        yield
+        try:
+            yield
+        finally:
+            if database is not None:
+                database.close()
 
     app = FastAPI(title="Agency CV API", version="0.1.0", lifespan=lifespan)
     documents = configured_documents(authentication, settings)
@@ -122,13 +138,7 @@ def create_app(settings: Settings) -> FastAPI:
     @app.exception_handler(PositionError)
     async def position_error(request: Request, exc: PositionError) -> JSONResponse:
         operation = getattr(request.scope.get("route"), "operation_id", None)
-        if operation in {
-            "listRubricDefinitions",
-            "getRubricDefinition",
-            "writeRubricDefinition",
-            "listJobSourceVersions",
-            "writeJobSourceVersion",
-        }:
+        if operation in RUBRIC_OPERATIONS:
             return JSONResponse(
                 status_code=exc.status,
                 content={
@@ -156,31 +166,10 @@ def create_app(settings: Settings) -> FastAPI:
     @app.exception_handler(AuthenticationError)
     @app.exception_handler(PersistenceError)
     async def authentication_error(_: Request, exc: Exception) -> JSONResponse:
-        code = str(exc)
-        unavailable = {
-            "AUTH_UNAVAILABLE",
-            "AUTH_POLICY_MISMATCH",
-            "DATABASE_UNAVAILABLE",
-            "AUTH_BUSY",
-            "DATABASE_BUSY",
-            "DATABASE_TIMEOUT",
-        }
-        conflict = {"CONFLICT", "CONSTRAINT_REJECTED", "REVISION_CONFLICT", "RETRY_TRANSACTION"}
-        status = (
-            503
-            if code in unavailable
-            else 409
-            if code in conflict
-            else 422
-            if code == "PASSWORD_POLICY"
-            else 401
-        )
+        status, code = classify(exc)
         return JSONResponse(
             status_code=status,
-            content={
-                "code": code,
-                "message": "Kiểm tra thông tin đăng nhập, quyền hoặc trạng thái kết nối.",
-            },
+            content={"code": code, "message": message(status, code)},
             headers={"Cache-Control": "no-store"},
         )
 
@@ -210,13 +199,7 @@ def create_app(settings: Settings) -> FastAPI:
                 headers={"Cache-Control": "no-store"},
             )
         operation = getattr(request.scope.get("route"), "operation_id", None)
-        if operation in {
-            "listRubricDefinitions",
-            "getRubricDefinition",
-            "writeRubricDefinition",
-            "listJobSourceVersions",
-            "writeJobSourceVersion",
-        }:
+        if operation in RUBRIC_OPERATIONS:
             return JSONResponse(
                 status_code=422,
                 content={
@@ -256,7 +239,11 @@ def create_app(settings: Settings) -> FastAPI:
         state = database_readiness(
             "api", database, document_storage_configured=documents is not None
         )
-        return JSONResponse(status_code=503, content=state.model_dump())
+        return JSONResponse(
+            status_code=200 if state.ready else 503,
+            content=state.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get(
         "/public/capabilities",

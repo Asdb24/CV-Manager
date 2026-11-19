@@ -100,7 +100,8 @@ def test_current_policy_activation_revocation_and_retired_purpose_grants(
     assert revoked.status_code == 200, revoked.json().get("code")
     assert workspace.client.get("/staff/v1/policies", headers=headers).json()[0]["revoked"] is True
     replay = workspace.client.post("/staff/v1/policies", headers=headers, json=body)
-    assert replay.status_code == 401
+    # The session is still valid; only the permission is gone.
+    assert replay.status_code == 403
     assert replay.json()["code"] == "ACCESS_DENIED"
 
 
@@ -136,7 +137,7 @@ def test_instance_mixup_and_damaged_bootstrap(workspace: AuthWorkspace) -> None:
                 "agency_name": "SYNTHETIC",
             },
         ).status_code
-        == 401
+        == 403
     )
     assert workspace.client.get("/auth/v1/instance").json()["state"] == "initialized"
 
@@ -152,7 +153,8 @@ def test_session_cap_and_same_connection_context_isolation(workspace: AuthWorksp
             "password": workspace.password,
         },
     )
-    assert denied.status_code == 401
+    # The password was proven, so the refusal names the limit instead of a dead session.
+    assert (denied.status_code, denied.json()["code"]) == (409, "AUTH_SESSION_LIMIT")
     with workspace.connect("cv_runtime") as connection:
         connection.execute(
             "SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, sessions[0]["token"])

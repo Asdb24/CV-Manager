@@ -298,7 +298,8 @@ def test_metadata_search_literal_and_history_pages(
             "UPDATE cv.membership SET active=false WHERE (tenant_id,user_id)=(%s,%s)",
             (a.tenant, a.user),
         )
-    assert w.client.get(PREFIX + "/" + c["id"], headers=a.headers()).status_code == 403
+    # An inactive membership ends the session: 401 signs the desktop out.
+    assert w.client.get(PREFIX + "/" + c["id"], headers=a.headers()).status_code == 401
 
 
 def test_expired_consent_is_redacted_not_restorable(

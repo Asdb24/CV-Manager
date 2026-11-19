@@ -33,6 +33,12 @@ import "./style.css";
 import { ApplicationsWorkspace } from "../applications/workspace";
 import { describeRestore } from "../restore-summary";
 import { CandidatePdfs } from "../documents/workspace";
+import {
+  authorityLost,
+  dataRefreshMs,
+  developmentProfile,
+  staleRefreshNotice,
+} from "../refresh";
 
 type Editor = { kind: CandidateCommand["kind"]; base: Candidate | null };
 
@@ -77,6 +83,8 @@ export function CandidateWorkspace({
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<CandidateFailure | null>(null);
   const [success, setSuccess] = useState("");
+  const [stale, setStale] = useState(false);
+  const syntheticAttestation = developmentProfile(access.configuration);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [draft, setDraft] = useState<CandidateDraft>(() =>
     candidateDraft(null),
@@ -156,6 +164,7 @@ export function CandidateWorkspace({
       setDetail(result.person);
       setHistory(result.events);
       setDuplicates(result.matches);
+      setStale(false);
       setLoading(false);
     } catch (error) {
       if (!alive.current) return;
@@ -203,9 +212,13 @@ export function CandidateWorkspace({
       if (alive.current) {
         setRoleAccess(null);
         clearVisible();
-        setMetadata(null);
-        setEditor(null);
-        setDraft(candidateDraft(null));
+        // Only a lost authority discards the draft; an outage keeps it for
+        // when access is confirmed again.
+        if (authorityLost(error)) {
+          setMetadata(null);
+          setEditor(null);
+          setDraft(candidateDraft(null));
+        }
         setFailure(candidateFailure(error).record);
       }
     } finally {
@@ -236,8 +249,8 @@ export function CandidateWorkspace({
     if (!canRead) {
       clearVisible();
       if (blocked) {
-        setEditor(null);
-        setDraft(candidateDraft(null));
+        // An unconfirmed session check is not a lost session. Keep the editor
+        // and draft; the form stays disabled until the check succeeds.
         watched.current = null;
         setPending(false);
       }
@@ -251,9 +264,8 @@ export function CandidateWorkspace({
       // foreground load cancels this lane before either result can publish.
       if (cancelled || refreshing || foregroundRead.current) return;
       refreshing = true;
-      // Suggestions name other people. Hide the prior authorization projection
-      // immediately, even if this refresh fails or the selected record is unchanged.
-      setDuplicates(null);
+      // The last authorized suggestions stay until this refresh answers, so a
+      // routine refresh does not flicker. Any authority loss below clears them.
       try {
         const result = await authorityReads.run(session, async (signal) => {
           const verified = await readStaffAccess(session, signal);
@@ -285,6 +297,7 @@ export function CandidateWorkspace({
           return { verified, list, record, matches, matchesFailure };
         });
         if (!result || isCancelled() || !alive.current) return;
+        setStale(false);
         setRoleAccess(result.verified);
         if (!result.list) {
           clearVisible();
@@ -315,6 +328,11 @@ export function CandidateWorkspace({
         }
       } catch (error) {
         if (isCancelled() || !alive.current) return;
+        if (!authorityLost(error)) {
+          // Offline, 429 or 5xx: keep the last authorized view and the draft.
+          setStale(true);
+          return;
+        }
         clearVisible();
         setRoleAccess(null);
         setMetadata(null);
@@ -327,7 +345,7 @@ export function CandidateWorkspace({
     };
     const timer = setInterval(() => {
       void refresh();
-    }, access.configuration.company_ui.session_recheck_ms);
+    }, dataRefreshMs(access.configuration));
     const focused = () => {
       void refresh();
     };
@@ -532,12 +550,13 @@ export function CandidateWorkspace({
     };
     let operation: CandidateCommand;
     if (editor.kind === "create" || editor.kind === "edit") {
-      const body = candidateBody(draft);
+      const body = candidateBody(draft, syntheticAttestation);
       if (!body) {
         setFormFailure({
           code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message:
-            "Chọn loại nguồn và xác nhận đồng ý, dữ liệu tổng hợp trước khi lưu.",
+          message: syntheticAttestation
+            ? "Chọn loại nguồn và xác nhận đồng ý, dữ liệu tổng hợp trước khi lưu."
+            : "Chọn loại nguồn và xác nhận đồng ý trước khi lưu.",
           field: null,
           action: null,
           errors: [],
@@ -677,6 +696,9 @@ export function CandidateWorkspace({
         </StateNotice>
       )}
       {success && <StateNotice kind="success" title={success} />}
+      {stale && canRead && (
+        <StateNotice kind="info" title={staleRefreshNotice} />
+      )}
       {command && (
         <StateNotice
           kind="conflict"
@@ -738,7 +760,12 @@ export function CandidateWorkspace({
               }}
             >
               <CandidatePdfs
-                key={`${authority}:${detail.id}:${detail.revision}:${detail.privacy_epoch}`}
+                key={[
+                  authority ?? "",
+                  detail.id,
+                  String(detail.revision),
+                  detail.privacy_epoch,
+                ].join(":")}
                 session={session}
                 candidate={detail}
                 canWrite={canWrite}
@@ -855,8 +882,9 @@ export function CandidateWorkspace({
                   kind="empty"
                   title="Không có hồ sơ trong kết quả hiện tại"
                 >
-                  Đổi từ khóa hoặc thêm hồ sơ tổng hợp với nguồn và đồng ý hợp
-                  lệ.
+                  {syntheticAttestation
+                    ? "Đổi từ khóa hoặc thêm hồ sơ tổng hợp với nguồn và đồng ý hợp lệ."
+                    : "Đổi từ khóa hoặc thêm hồ sơ với nguồn và đồng ý hợp lệ."}
                 </StateNotice>
               )}
               <div className="candidate-pagination">
@@ -882,7 +910,7 @@ export function CandidateWorkspace({
           )}
         </>
       )}
-      {editor && metadata && !blocked && canWrite && (
+      {editor && metadata && (blocked || canWrite) && (
         <CandidateDialog
           title={
             editor.kind === "create"
@@ -895,6 +923,13 @@ export function CandidateWorkspace({
             setEditor(null);
           }}
         >
+          {blocked ? (
+            <StateNotice kind="info" title="Chưa xác nhận được phiên">
+              Bản nháp vẫn được giữ. Biểu mẫu mở lại để lưu khi kết nối ổn định.
+            </StateNotice>
+          ) : (
+            stale && <StateNotice kind="info" title={staleRefreshNotice} />
+          )}
           {conflict && (
             <StateNotice kind="conflict" title="Hồ sơ đã thay đổi">
               Bản nháp chưa được lưu. Đóng biểu mẫu, tải lại hồ sơ rồi mở hiệu
@@ -915,6 +950,7 @@ export function CandidateWorkspace({
               onChange={setDraft}
               metadata={metadata}
               editing={editor.kind === "edit"}
+              syntheticAttestation={syntheticAttestation}
               busy={pending || !!command || conflict || blocked}
               failure={formFailure}
               onSubmit={submit}
@@ -946,7 +982,7 @@ export function CandidateWorkspace({
                 <Textarea
                   aria-label="Lý do thao tác"
                   value={reason}
-                  disabled={pending || !!command || conflict}
+                  disabled={pending || !!command || conflict || blocked}
                   maxLength={metadata.constraints.reason_characters}
                   onChange={(_, data) => {
                     setReason(data.value);

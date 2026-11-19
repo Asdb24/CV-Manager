@@ -75,12 +75,13 @@ def test_recruiter_owner_and_account_revocation(
     assert record["recruiter_owner_id"] == a.user
     assert workspace.client.get(PREFIX, headers=r.headers(), params={}).status_code == 200
     disable_staff(workspace, a, user)
-    assert workspace.client.get(PREFIX, headers=r.headers(), params={}).status_code == 403
+    # A disabled account has no live session: 401 signs the desktop out.
+    assert workspace.client.get(PREFIX, headers=r.headers(), params={}).status_code == 401
     assert (
         workspace.client.post(
             PREFIX, headers=r.headers(), json={"name": "SYNTHETIC denied"}
         ).status_code
-        == 403
+        == 401
     )
     assert workspace.client.get(PREFIX, headers=a.headers(), params={}).status_code == 200
     with workspace.connect("cv_public") as connection:
@@ -199,9 +200,10 @@ def test_company_session_revocation_serializes_then_denies_read_replay_and_write
     denied_write = w.client.post(
         PREFIX, headers=a.headers(), json={**body, "name": "SYNTHETIC denied"}
     )
+    # The revoked session is dead: every later request is unauthenticated.
     for response in [read, replay, denied_write]:
-        assert response.status_code == 403
-        assert response.json()["code"] == "COMPANY_ACCESS_DENIED"
+        assert response.status_code == 401
+        assert response.json()["code"] == "AUTH_DENIED"
     assert company_snapshot(w) == after_commit
 
 
@@ -308,7 +310,7 @@ def test_company_session_expires_before_final_commit(
                 "%s::timestamptz-clock_timestamp()))+0.05)",
                 (deadline[0],),
             )
-    assert expired.value.status == 403
+    assert expired.value.status == 401
     with workspace.connect() as connection:
         assert connection.execute("SELECT count(*) FROM cv.company").fetchone() == (0,)
         assert connection.execute("SELECT count(*) FROM cv.company_change").fetchone() == (0,)
@@ -485,7 +487,7 @@ def test_actual_socket_commit_response_retry_and_logout(
                 == 200
             )
             assert client.post("/auth/v1/logout", headers=a.headers()).status_code == 200
-            assert client.get(PREFIX, headers=a.headers(), params={}).status_code == 403
+            assert client.get(PREFIX, headers=a.headers(), params={}).status_code == 401
     finally:
         server.should_exit = True
         thread.join(workspace.settings.network.shutdown_timeout_ms / 1000)

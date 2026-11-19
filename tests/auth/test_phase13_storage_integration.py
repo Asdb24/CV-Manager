@@ -519,7 +519,8 @@ def test_phase13_read_uses_current_staff_role_and_consent(scenario: Scenario) ->
     assert service.read(scenario.admin, *args) == DOCUMENT_BYTES
     with w.connect() as db:
         assert db.execute("SELECT count(*) FROM cv.purpose_grant").fetchone() == (0,)
-    with pytest.raises(DocumentError, match="^STORAGE_DENIED$"):
+    # No session at all is unauthenticated (401), not a document refusal.
+    with pytest.raises(DocumentError, match="^AUTH_DENIED$"):
         service.read("", *args)
     other = create_candidate(w, scenario.business)
     with pytest.raises(DocumentError, match="^STORAGE_NOT_FOUND$"):
@@ -527,7 +528,7 @@ def test_phase13_read_uses_current_staff_role_and_consent(scenario: Scenario) ->
 
     logout = w.client.post("/auth/v1/logout", headers=headers(scenario.business.recruiter))
     assert logout.status_code == 200
-    with pytest.raises(DocumentError, match="^STORAGE_DENIED$"):
+    with pytest.raises(DocumentError, match="^AUTH_DENIED$"):
         service.read(scenario.recruiter, *args)
     assert service.read(scenario.admin, *args) == DOCUMENT_BYTES
 

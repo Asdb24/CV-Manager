@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,10 @@ from scripts.verification.storage import Child
 
 
 def retain(name: str, values: dict[str, Any]) -> None:
+    # Evidence recording is optional: ordinary test runs (CI, developers) have no
+    # evidence context, and the test assertions do not depend on this record.
+    if not os.environ.get("CV_EVIDENCE_CONTEXT"):
+        return
     child = Child.from_environment()
     relative = (
         Path(".local/rubric-sql-observations")

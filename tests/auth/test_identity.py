@@ -1,7 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from uuid import uuid4
 
 from conftest import AuthWorkspace
+from cv_foundation.auth_contracts import AuthenticationPolicy
 
 
 def test_bootstrap_login_logout_and_argon2(workspace: AuthWorkspace) -> None:
@@ -38,8 +40,8 @@ def test_bootstrap_race_and_no_reentry(workspace: AuthWorkspace) -> None:
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: attempt(), range(2)))
-    assert sorted(results) == [200, 401]
-    assert attempt() == 401
+    assert sorted(results) == [200, 403]
+    assert attempt() == 403
     with workspace.connect() as connection:
         assert connection.execute("SELECT count(*) FROM cv.agency").fetchone() == (1,)
         assert connection.execute("SELECT count(*) FROM cv.membership").fetchone() == (1,)
@@ -107,10 +109,11 @@ def test_staff_administration_and_idempotency(workspace: AuthWorkspace) -> None:
         "Authorization": "Bearer " + recruiter["token"],
         "Idempotency-Key": str(uuid4()),
     }
-    assert workspace.client.get("/staff/v1/users", headers=recruiter_headers).status_code == 401
+    # A recruiter keeps a valid session; staff administration is forbidden, not unauthenticated.
+    assert workspace.client.get("/staff/v1/users", headers=recruiter_headers).status_code == 403
     assert (
         workspace.client.post("/staff/v1/users", headers=recruiter_headers, json=body).status_code
-        == 401
+        == 403
     )
     update_headers = {**headers, "Idempotency-Key": str(uuid4())}
     update = workspace.client.post(
@@ -126,7 +129,7 @@ def test_staff_administration_and_idempotency(workspace: AuthWorkspace) -> None:
             headers={**headers, "Idempotency-Key": str(uuid4())},
             json={"expected_revision": 1, "role": "admin", "active": True},
         ).status_code
-        == 401
+        == 403
     )
 
 
@@ -166,3 +169,37 @@ def test_expiry_revocation_and_public_isolation(workspace: AuthWorkspace) -> Non
             (first["identity"]["session_id"],),
         )
     assert workspace.client.get("/auth/v1/session", headers=headers).status_code == 401
+
+
+def test_session_limit_is_named_only_after_the_password_is_proven(
+    workspace: AuthWorkspace,
+) -> None:
+    workspace.bootstrap()
+    limit = AuthenticationPolicy.model_validate_json(
+        Path(workspace.settings.dependencies.authentication_policy_file).read_bytes()
+    ).session_limit
+    sessions = [workspace.login() for _ in range(limit)]
+
+    def attempt(password: str) -> tuple[int, str, str]:
+        response = workspace.client.post(
+            "/auth/v1/login",
+            json={
+                "instance_id": workspace.instance_id,
+                "login_name": "synthetic-admin",
+                "password": password,
+            },
+        )
+        body = response.json()
+        return response.status_code, body["code"], body["message"]
+
+    status, code, message = attempt(workspace.password)
+    assert (status, code) == (409, "AUTH_SESSION_LIMIT")
+    assert "Đăng xuất ở thiết bị khác" in message
+    # A wrong password at the limit learns nothing about the account's sessions.
+    assert attempt("wrong synthetic password")[:2] == (401, "AUTH_DENIED")
+    headers = {"Authorization": "Bearer " + sessions[0]["token"]}
+    assert workspace.client.post("/auth/v1/logout", headers=headers).status_code == 200
+    with workspace.connect() as connection:
+        # Six attempts exceed the account window; this test is about sessions, not attempts.
+        connection.execute("DELETE FROM cv.auth_attempt")
+    assert workspace.login()["identity"]["role"] == "admin"

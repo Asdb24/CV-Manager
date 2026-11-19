@@ -1,27 +1,62 @@
 /* Hồ sơ identity: bespoke, rounded line icons on a shared optical grid. */
-.new-workspace .logo-mark { width: 38px; height: 42px; color: var(--action-background); }
-.new-workspace .logo-mark>svg { display: block; width: 38px; height: 38px; }
-.new-workspace .careers-brand>svg { width: 38px; height: 38px; flex: 0 0 38px; color: var(--action-background); }
-.new-workspace .workspace-nav .animated-navigation>button>svg { width: 20px; height: 20px; flex: 0 0 20px; }
-.new-workspace .nav-meta [data-slot=button]>svg { width: 20px; height: 20px; }
-@media(max-width:760px) {
-  .new-workspace .logo-mark,.new-workspace .logo-mark>svg { width: 34px; }
-  .new-workspace .careers-brand>svg { width: 34px; height: 34px; flex-basis: 34px; }
+.new-workspace .logo-mark {
+  width: 38px;
+  height: 42px;
+  color: var(--action-background);
+}
+.new-workspace .logo-mark > svg {
+  display: block;
+  width: 38px;
+  height: 38px;
+}
+.new-workspace .careers-brand > svg {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  color: var(--action-background);
+}
+.new-workspace .workspace-nav .animated-navigation > button > svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+.new-workspace .nav-meta [data-slot="button"] > svg {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 760px) {
+  .new-workspace .logo-mark,
+  .new-workspace .logo-mark > svg {
+    width: 34px;
+  }
+  .new-workspace .careers-brand > svg {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
 }
 
 /* Keep controls and selection visible when the system removes fills and shadows.
    Dialog portals inherit these tokens from their own surface, outside the shell. */
-@media(forced-colors:active) {
-  .new-workspace,[data-slot=dialog-content] {
+@media (forced-colors: active) {
+  .new-workspace,
+  [data-slot="dialog-content"] {
     --focus-color: Highlight;
     --control-border: ButtonText;
   }
-  .new-workspace [data-slot=button],
-  [data-slot=dialog-content] [data-slot=button] {
-    border: 1px solid ButtonText!important;
+  .new-workspace [data-slot="button"],
+  [data-slot="dialog-content"] [data-slot="button"] {
+    border: 1px solid ButtonText !important;
   }
-  [data-slot=dialog-content] { border: 1px solid CanvasText!important; }
-  .new-workspace :is(.evidence-card.chosen,.job-list button.active,[data-slot=tabs-trigger][data-state=active]) {
-    border: 2px solid Highlight!important;
+  [data-slot="dialog-content"] {
+    border: 1px solid CanvasText !important;
+  }
+  .new-workspace
+    :is(
+      .evidence-card.chosen,
+      .job-list button.active,
+      [data-slot="tabs-trigger"][data-state="active"]
+    ) {
+    border: 2px solid Highlight !important;
   }
 }

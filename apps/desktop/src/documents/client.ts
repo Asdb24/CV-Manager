@@ -1,5 +1,6 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { pdfUploadTimeoutMs } from "./timeouts";
 
 export type PdfRecord = components["schemas"]["PdfRecord"];
 export type PdfTarget = { candidate_id: string; revision: number };
@@ -164,13 +165,17 @@ export async function uploadPdf(
   timer = setTimeout(() => void poll(), progressIntervalMs);
   try {
     return received(
-      await session.client().PUT(`${base}/uploads/{operation}/bytes`, {
-        params: paramsWithOperation,
-        body: "",
-        bodySerializer: () => file,
-        headers: { "Content-Type": "application/pdf" },
-        signal,
-      }),
+      await session
+        .client({
+          timeoutMs: pdfUploadTimeoutMs(file.size, session.context.timeoutMs),
+        })
+        .PUT(`${base}/uploads/{operation}/bytes`, {
+          params: paramsWithOperation,
+          body: "",
+          bodySerializer: () => file,
+          headers: { "Content-Type": "application/pdf" },
+          signal,
+        }),
     );
   } finally {
     polling.abort();

@@ -15,7 +15,10 @@ export function UnavailableReview() {
       <section className="document-column" aria-label="Tài liệu hồ sơ">
         <div className="document-paper">
           <h2>Tài liệu CV</h2>
-          <p>Lưu trữ và đọc CV chưa khả dụng trong phiên bản hiện tại.</p>
+          <p>
+            Để xem hoặc tải CV, mở mục Ứng viên rồi chọn hồ sơ. Màn hình đọc
+            bằng chứng kèm đánh giá chưa khả dụng trong phiên bản hiện tại.
+          </p>
         </div>
       </section>
       <section className="evaluation-column" aria-label="Đánh giá hồ sơ">

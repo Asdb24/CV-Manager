@@ -393,7 +393,8 @@ def test_session_expiry_before_rubric_final_commit_rolls_back(
     service = Positions(
         Authentication(configured_database(w.settings), w.settings), w.settings.resources
     )
-    with pytest.raises(PositionError, match="^POSITION_ACCESS_DENIED$") as denied:
+    # Expiry before final commit ends the session: AUTH_DENIED (401) signs the desktop out.
+    with pytest.raises(PositionError, match="^AUTH_DENIED$") as denied:
         with service.transaction(a.token) as (tx, _):
             tx.execute(
                 "SELECT cv.rubric_write_v2(%s,%s,%s,%s,%s,%s)",
@@ -404,7 +405,7 @@ def test_session_expiry_before_rubric_final_commit_rolls_back(
                 "%s::timestamptz-clock_timestamp()))+0.05)",
                 (deadline[0],),
             )
-    assert denied.value.status == 403
+    assert denied.value.status == 401
     assert snapshot(w) == before
 
 

@@ -322,8 +322,9 @@ def test_recruiter_revocation_and_replay(
         == 200
     )
     disable_staff(w, a, user)
-    assert w.client.post(prefix(c), headers=r.headers(key), json=body).status_code == 403
-    assert w.client.get(prefix(c), headers=r.headers(), params={}).status_code == 403
+    # A disabled account has no live session left: 401, not a rights refusal.
+    assert w.client.post(prefix(c), headers=r.headers(key), json=body).status_code == 401
+    assert w.client.get(prefix(c), headers=r.headers(), params={}).status_code == 401
     assert (
         len(
             w.client.get(

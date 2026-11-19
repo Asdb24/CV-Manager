@@ -252,7 +252,7 @@ export function StaffAccounts({
     const refresh = () => {
       void refreshAccess();
     };
-    // recheckMs is supplied by validated central configuration, never defaulted.
+    // recheckMs is the data-refresh interval (refresh.ts), separate from session checks.
     const timer = setInterval(refresh, recheckMs);
     const identity = session.identity();
     const expiry = identity
@@ -316,11 +316,16 @@ export function StaffAccounts({
             ? "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại trước khi lưu tài khoản."
             : outcome.status === 403
               ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
-              : outcome.status === 409
-                ? "Chưa lưu được tài khoản. Tải lại danh sách rồi kiểm tra vai trò và trạng thái trước khi thử lại."
-                : outcome.status === 429
-                  ? "Tạm thời chưa thể lưu tài khoản. Chờ một lúc rồi thử lại."
-                  : "Chưa lưu được tài khoản. Kiểm tra các trường trong biểu mẫu rồi thử lại.",
+              : outcome.code === "STAFF_LIMIT"
+                ? "Đã đạt số tài khoản tối đa của cơ quan. Ngừng kích hoạt tài khoản không dùng trước khi thêm mới."
+                : outcome.code === "CONFLICT" &&
+                    command.editor.kind === "create"
+                  ? "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác."
+                  : outcome.status === 409
+                    ? "Chưa lưu được tài khoản. Tải lại danh sách rồi kiểm tra vai trò và trạng thái trước khi thử lại."
+                    : outcome.status === 429
+                      ? "Tạm thời chưa thể lưu tài khoản. Chờ một lúc rồi thử lại."
+                      : "Chưa lưu được tài khoản. Kiểm tra các trường trong biểu mẫu rồi thử lại.",
       );
       commands.acknowledge(command);
     }

@@ -24,6 +24,7 @@ from cv_foundation.settings import ClosedModel, DocumentStoragePolicy, Settings
 from pydantic import Field, ValidationError
 
 from cv_api.authentication import Authentication, AuthenticationError
+from cv_api.errors import classify, session_lost
 
 
 class DocumentStorageUnavailable(RuntimeError):
@@ -82,6 +83,15 @@ _DB_ERRORS = {
     "STORAGE_ROOT_MISMATCH": "STORAGE_ROOT_MISMATCH",
     "PDF_DUPLICATE_REVIEW": "PDF_DUPLICATE_REVIEW",
 }
+# Codes outside _DB_ERRORS, by HTTP class. A conflict or serialization failure keeps
+# the existing "reload the document state" outcome; an unknown outcome is retryable.
+_STATUS_ERRORS = {
+    403: "STORAGE_DENIED",
+    404: "STORAGE_NOT_FOUND",
+    409: "STORAGE_UNAVAILABLE",
+    422: "STORAGE_INPUT_INVALID",
+    503: "DATABASE_UNAVAILABLE",
+}
 _INTEGRITY_ERRORS = {"STORAGE_MISSING", "STORAGE_INTEGRITY_FAILED"}
 
 
@@ -127,9 +137,19 @@ class Documents:
                 )
                 yield tx
         except PersistenceError as error:
-            raise DocumentError(_DB_ERRORS.get(str(error), "STORAGE_UNAVAILABLE")) from None
-        except AuthenticationError:
-            raise DocumentError("STORAGE_DENIED") from None
+            if session_lost(error):
+                raise DocumentError("AUTH_DENIED") from None
+            if str(error) in _DB_ERRORS:
+                raise DocumentError(_DB_ERRORS[str(error)]) from None
+            status, _ = classify(error)
+            raise DocumentError(_STATUS_ERRORS.get(status, "INTERNAL_ERROR")) from None
+        except AuthenticationError as error:
+            if session_lost(error):
+                raise DocumentError("AUTH_DENIED") from None
+            status, _ = classify(error)
+            raise DocumentError(
+                "DATABASE_UNAVAILABLE" if status == 503 else "STORAGE_DENIED"
+            ) from None
         except StorageError as error:
             raise DocumentError(str(error)) from None
 

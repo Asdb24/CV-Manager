@@ -58,7 +58,8 @@ export function StaffFrame({
   account: string | null;
   role: string;
   connection: string;
-  notice: string;
+  /** Build-channel label such as a development notice; null in a release build. */
+  notice: string | null;
   logout: () => void;
   children: ReactNode;
 }) {
@@ -76,7 +77,7 @@ export function StaffFrame({
         Đến nội dung chính
       </a>
       <div className="demo-strip">
-        <span>{notice}</span>
+        {notice && <span>{notice}</span>}
         <span>AI chưa được xác minh</span>
       </div>
       <header className="global-header">

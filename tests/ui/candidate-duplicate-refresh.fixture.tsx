@@ -5,6 +5,7 @@ import { MemorySessionState } from "../../packages/api-client/src/session";
 import type { StaffAccess } from "../../packages/api-client/src/company";
 import { DesktopAccess } from "../../apps/desktop/src/companies/access";
 import { CandidateWorkspace } from "../../apps/desktop/src/candidates/workspace";
+import { PdfUploads } from "../../apps/desktop/src/documents/uploads";
 import {
   CandidateRequestError,
   type Candidate,
@@ -13,7 +14,7 @@ import {
   type CandidateDuplicates,
 } from "../../apps/desktop/src/candidates/client";
 
-type Refresh = "empty" | "failed" | "denied" | "withdrawn" | "stale";
+type Refresh = "empty" | "failed" | "denied" | "withdrawn" | "stale" | "outage";
 export interface DuplicateRefreshProbe {
   mount(): void;
   refresh(mode: Refresh): void;
@@ -166,6 +167,16 @@ const client: CandidateClient = {
     }),
   list: () => {
     note("list");
+    if (mode === "outage")
+      return Promise.reject(
+        new CandidateRequestError(503, {
+          code: "CANDIDATE_SERVICE_UNAVAILABLE",
+          message: "SYNTHETIC outage",
+          field: null,
+          action: "retry_same_command",
+          errors: [],
+        }),
+      );
     return Promise.resolve({
       constraints,
       items: [stable, other],
@@ -225,16 +236,19 @@ function Harness() {
   };
   return (
     <UIProvider appearance="reference">
-      <CandidateWorkspace
-        session={session}
-        client={client}
-        access={access}
-        selectedId={selected}
-        onSelect={(id) => {
-          setSelected(id ?? stable.id);
-        }}
-        blocked={false}
-      />
+      {/* The real shell provides the PDF upload queue that CandidatePdfs needs. */}
+      <PdfUploads session={session} progressIntervalMs={3_600_000}>
+        <CandidateWorkspace
+          session={session}
+          client={client}
+          access={access}
+          selectedId={selected}
+          onSelect={(id) => {
+            setSelected(id ?? stable.id);
+          }}
+          blocked={false}
+        />
+      </PdfUploads>
     </UIProvider>
   );
 }
