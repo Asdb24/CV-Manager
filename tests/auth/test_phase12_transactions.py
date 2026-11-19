@@ -190,7 +190,9 @@ def test_http_failure_before_commit_rolls_back_receipt_event_and_audit(
         )
     before = snapshot(w)
     response = move(r, app["id"], 1, "evaluating", key=key)
-    assert response.status_code == 503
+    # An unclassified SQL failure is a server defect (500), never "retry later" (503);
+    # nothing committed, so resending the same key below still succeeds.
+    assert response.status_code == 500
     assert "SYNTHETIC_PHASE12_BEFORE_COMMIT" not in response.text
     assert snapshot(w) == before
     with w.connect() as db:
