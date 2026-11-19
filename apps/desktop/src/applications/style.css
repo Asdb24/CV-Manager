@@ -296,3 +296,9 @@
 .assessment-panel .assessment-evidence .assessment-check input {
   margin-block-start: 3px;
 }
+.assessment-panel .assessment-cap {
+  display: block;
+  max-width: 22rem;
+  margin-block-start: 4px;
+  color: var(--warning-foreground, var(--readable-muted));
+}

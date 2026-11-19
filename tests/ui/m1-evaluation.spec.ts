@@ -50,6 +50,13 @@ test("review CV facts, score by citing them, revise and compare", async ({
       facts.getByText(`Đã duyệt ${String(reviewed)}/${String(total)} dữ kiện`),
     ).toBeVisible();
   }
+  // The current decision stays visibly selected.
+  await expect(
+    facts
+      .getByRole("listitem")
+      .first()
+      .getByRole("button", { name: "Xác nhận" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await facts.getByRole("button", { name: "Trang 1" }).first().click();
   await page.screenshot({ path: path.join(shots, "01-duyet-du-kien.png") });
   await page.keyboard.press("Escape");
@@ -65,20 +72,36 @@ test("review CV facts, score by citing them, revise and compare", async ({
     panel
       .getByRole("row")
       .filter({ has: page.getByText(title, { exact: true }) });
-  async function cite(title: string, fact: RegExp, level: string) {
-    const criterion = row(title);
-    await criterion
+  const option = (title: string, level: string) =>
+    panel
+      .getByLabel(title, { exact: true })
+      .locator(`option[value="${level}"]`);
+  async function check(title: string, fact: RegExp) {
+    await row(title).getByRole("checkbox", { name: fact }).check();
+  }
+  async function open(title: string) {
+    await row(title)
       .locator("summary", { hasText: "Chọn dữ kiện làm căn cứ" })
       .click();
-    await criterion.getByRole("checkbox", { name: fact }).check();
-    await panel.getByLabel(title, { exact: true }).selectOption(level);
   }
-  await cite(
+  // A skill line alone caps the level at 2; an experience fact opens more.
+  await open("Kinh nghiệm Python");
+  await check("Kinh nghiệm Python", /^Kỹ năng python: Python, SQL, Git/u);
+  await expect(option("Kinh nghiệm Python", "2")).toBeEnabled();
+  await expect(option("Kinh nghiệm Python", "3")).toBeDisabled();
+  await expect(row("Kinh nghiệm Python")).toContainText("Tối đa mức 2");
+  await check(
     "Kinh nghiệm Python",
     /^Số lượng[^:]*: 3 years Python developer/u,
-    "4",
   );
-  await cite("Cơ sở dữ liệu", /^Số lượng[^:]*: 2 years PostgreSQL/u, "3");
+  await expect(option("Kinh nghiệm Python", "4")).toBeEnabled();
+  await expect(option("Kinh nghiệm Python", "5")).toBeDisabled();
+  await panel
+    .getByLabel("Kinh nghiệm Python", { exact: true })
+    .selectOption("4");
+  await open("Cơ sở dữ liệu");
+  await check("Cơ sở dữ liệu", /^Số lượng[^:]*: 2 years PostgreSQL/u);
+  await panel.getByLabel("Cơ sở dữ liệu", { exact: true }).selectOption("3");
   // The CV says nothing about teamwork, so that level cannot be chosen.
   await expect(
     panel.getByLabel("Làm việc nhóm", { exact: true }),
@@ -95,7 +118,11 @@ test("review CV facts, score by citing them, revise and compare", async ({
   ).toBeVisible();
   await panel.screenshot({ path: path.join(shots, "02-cham-diem.png") });
 
-  // 3. Revise with a reason, then compare the two revisions.
+  // 3. Revise with a reason, then compare the two revisions. Level 5 needs a third fact.
+  await check(
+    "Kinh nghiệm Python",
+    /^Kỹ năng python: 3 years Python developer/u,
+  );
   await panel
     .getByLabel("Kinh nghiệm Python", { exact: true })
     .selectOption("5");

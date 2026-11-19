@@ -1267,6 +1267,7 @@ export interface components {
             criteria: components["schemas"]["CriterionView"][];
             /** Current Revision */
             current_revision: number;
+            evidence_policy: components["schemas"]["EvidencePolicy"];
             /** Facts */
             facts: components["schemas"]["EvidenceFact"][];
             /** History */
@@ -2148,6 +2149,18 @@ export interface components {
             review_id: string;
             /** Value */
             value: string | null;
+        };
+        /**
+         * EvidencePolicy
+         * @description How far cited facts can carry a level; values come from configuration.
+         */
+        EvidencePolicy: {
+            /** Experience Kinds */
+            experience_kinds: string[];
+            /** Levels By Citations */
+            levels_by_citations: number[];
+            /** Skill Only Max Level */
+            skill_only_max_level: number;
         };
         /** EvidencePresent */
         EvidencePresent: {

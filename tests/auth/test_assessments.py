@@ -469,7 +469,7 @@ def test_with_reviewed_facts_a_level_must_cite_one(recruitment: Recruitment) -> 
     application = r.create()
     fact = reviewed_fact(r, application)
 
-    def rate(evidence: list[str]) -> Any:
+    def rate(evidence: list[str], level: int = 2) -> Any:
         return r.workspace.client.post(
             path(application),
             headers=r.recruiter.headers(),
@@ -478,7 +478,7 @@ def test_with_reviewed_facts_a_level_must_cite_one(recruitment: Recruitment) -> 
                 "ratings": [
                     {
                         "criterion_key": "practice",
-                        "level": 4,
+                        "level": level,
                         "evidence_confirmed": True,
                         "evidence": evidence,
                     }
@@ -491,6 +491,9 @@ def test_with_reviewed_facts_a_level_must_cite_one(recruitment: Recruitment) -> 
     assert bare.status_code == 422 and bare.json()["code"] == "ASSESSMENT_EVIDENCE_REQUIRED"
     unknown = rate([str(uuid4())])
     assert unknown.status_code == 409 and unknown.json()["code"] == "ASSESSMENT_EVIDENCE_INVALID"
+    # This fact is not an experience fact, so a single citation caps the level at 2.
+    high = rate([fact], level=4)
+    assert high.status_code == 422 and high.json()["code"] == "ASSESSMENT_LEVEL_ABOVE_EVIDENCE"
     assert counts(r) == (0, 0)
     cited = checked(rate([fact]), 201)["assessment"]
     [evidence] = cited["ratings"][0]["evidence"]

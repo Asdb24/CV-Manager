@@ -45,6 +45,11 @@ local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này
   Ứng viên đã có dữ kiện được duyệt thì mức 1–5 bắt buộc phải trích dẫn; dữ kiện bị loại hoặc
   đã được duyệt lại thì không dùng được. CV không trích được chữ (ảnh chụp) vẫn cho nhân viên
   tự xác nhận. Hàm ghi cũ bị thu quyền để không có đường vòng.
+- Trần mức theo căn cứ (cấu hình `assessment_skill_only_max_level`,
+  `assessment_levels_by_citations`): chỉ có dòng kỹ năng hoặc học vấn thì tối đa mức 2; có dữ kiện
+  kinh nghiệm thì 1/2/3+ dữ kiện cho tối đa mức 3/4/5. Mức vượt trần bị khóa trên giao diện và bị
+  API từ chối. CV ảnh chụp (nhân viên tự xác nhận) không bị áp trần.
+- Nút quyết định đang chọn trong danh sách dữ kiện được tô màu và đánh dấu đang chọn.
 - Test giao diện đầu-cuối `tests/ui/m1-evaluation.spec.ts` và ảnh demo trong `docs/demo/m1/`.
 
 ## Còn lại

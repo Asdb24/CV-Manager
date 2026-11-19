@@ -786,6 +786,9 @@
             "title": "Current Revision",
             "type": "integer"
           },
+          "evidence_policy": {
+            "$ref": "#/components/schemas/EvidencePolicy"
+          },
           "facts": {
             "items": {
               "$ref": "#/components/schemas/EvidenceFact"
@@ -853,6 +856,7 @@
           "current_revision",
           "history",
           "facts",
+          "evidence_policy",
           "reason_characters",
           "ai"
         ],
@@ -3421,6 +3425,37 @@
           "page"
         ],
         "title": "EvidenceFact",
+        "type": "object"
+      },
+      "EvidencePolicy": {
+        "additionalProperties": false,
+        "description": "How far cited facts can carry a level; values come from configuration.",
+        "properties": {
+          "experience_kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Experience Kinds",
+            "type": "array"
+          },
+          "levels_by_citations": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Levels By Citations",
+            "type": "array"
+          },
+          "skill_only_max_level": {
+            "title": "Skill Only Max Level",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skill_only_max_level",
+          "levels_by_citations",
+          "experience_kinds"
+        ],
+        "title": "EvidencePolicy",
         "type": "object"
       },
       "EvidencePresent": {

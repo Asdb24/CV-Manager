@@ -306,6 +306,13 @@ export function PdfFacts({
                           key={decision}
                           size="sm"
                           variant="outline"
+                          // The current decision stays visibly selected.
+                          aria-pressed={latest?.decision === decision}
+                          className={
+                            latest?.decision === decision
+                              ? "pdf-fact-chosen"
+                              : undefined
+                          }
                           disabled={busy}
                           onClick={() => {
                             // A first confirmation or rejection needs nothing more.

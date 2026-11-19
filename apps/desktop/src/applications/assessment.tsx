@@ -43,6 +43,20 @@ const UNAVAILABLE: Record<string, string> = {
     "Bộ tiêu chí đã gắn chưa được duyệt. Duyệt bộ tiêu chí của vị trí trước khi chấm.",
 };
 
+/** Highest level the cited facts allow; mirrors the server rule in level_cap. */
+function levelCap(context: AssessmentContext, cited: string[]): number {
+  if (cited.length === 0) return 5;
+  const policy = context.evidence_policy;
+  const levels = policy.levels_by_citations;
+  let cap = levels[Math.min(cited.length, levels.length) - 1] ?? 5;
+  const kinds = cited.map(
+    (id) => context.facts.find((f) => f.review_id === id)?.kind ?? null,
+  );
+  if (!kinds.some((kind) => kind && policy.experience_kinds.includes(kind)))
+    cap = Math.min(cap, policy.skill_only_max_level);
+  return cap;
+}
+
 function draftFrom(context: AssessmentContext): Draft {
   const latest = context.history[0];
   const usable = new Set(context.facts.map((f) => f.review_id));
@@ -60,8 +74,15 @@ function draftFrom(context: AssessmentContext): Draft {
       const based = citing ? facts.length > 0 : evidence;
       return [
         criterion.key,
-        // A level without a usable basis returns to Unknown.
-        { level: based ? (rated?.level ?? null) : null, evidence, facts },
+        // A level without a usable basis returns to Unknown; one above the cap is lowered.
+        {
+          level:
+            based && rated?.level != null
+              ? Math.min(rated.level, levelCap(context, facts))
+              : null,
+          evidence,
+          facts,
+        },
       ];
     }),
   );
@@ -247,6 +268,19 @@ export function AssessmentPanel({
                   facts: [],
                 };
                 const based = citing ? value.facts.length > 0 : value.evidence;
+                const cap = levelCap(context, value.facts);
+                const skillOnly =
+                  value.facts.length > 0 &&
+                  cap <= context.evidence_policy.skill_only_max_level &&
+                  !value.facts.some((id) => {
+                    const kind = context.facts.find(
+                      (f) => f.review_id === id,
+                    )?.kind;
+                    return (
+                      !!kind &&
+                      context.evidence_policy.experience_kinds.includes(kind)
+                    );
+                  });
                 const id = `assessment-${applicationId}-${criterion.key}`;
                 const anchor = criterion.levels.find(
                   (l) => l.level === value.level,
@@ -284,15 +318,18 @@ export function AssessmentPanel({
                                         : value.facts.filter(
                                             (id) => id !== fact.review_id,
                                           );
-                                      // Without a cited fact the rating is Unknown.
+                                      // Without a cited fact the rating is Unknown;
+                                      // fewer citations can lower the allowed level.
+                                      const allowed = levelCap(context, facts);
                                       setDraft({
                                         ...draft,
                                         [criterion.key]: {
                                           ...value,
                                           facts,
-                                          level: facts.length
-                                            ? value.level
-                                            : null,
+                                          level:
+                                            facts.length && value.level !== null
+                                              ? Math.min(value.level, allowed)
+                                              : null,
                                         },
                                       });
                                     }}
@@ -347,7 +384,11 @@ export function AssessmentPanel({
                       >
                         <option value="">Chưa rõ</option>
                         {LEVELS.map((level) => (
-                          <option key={level} value={level}>
+                          <option
+                            key={level}
+                            value={level}
+                            disabled={level > cap}
+                          >
                             {level}
                           </option>
                         ))}
@@ -361,6 +402,13 @@ export function AssessmentPanel({
                             ? anchor.description
                             : "Chưa đủ căn cứ để chọn mức."}
                       </small>
+                      {based && cap < LEVELS.length && (
+                        <small className="assessment-cap">
+                          {skillOnly
+                            ? `Tối đa mức ${String(cap)}: căn cứ mới chỉ là kỹ năng hoặc học vấn, chưa có dữ kiện kinh nghiệm.`
+                            : `Tối đa mức ${String(cap)} với ${String(value.facts.length)} dữ kiện. Chọn thêm dữ kiện để mở mức cao hơn.`}
+                        </small>
+                      )}
                     </td>
                   </tr>
                 );

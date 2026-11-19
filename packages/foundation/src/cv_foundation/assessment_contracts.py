@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -20,6 +21,30 @@ from cv_foundation.settings import ClosedModel
 Outcome = Literal["tot", "xem_xet", "loai", "pending"]
 MandatoryState = Literal["pass", "fail", "unknown", "not_required"]
 RatingSource = Literal["staff", "ai_confirmed", "ai_overridden"]
+
+
+# Extraction kinds that describe work actually done, as opposed to a listed skill or degree.
+EXPERIENCE_KINDS = ("quantity", "work_period", "job_text")
+
+
+class EvidencePolicy(ClosedModel):
+    """How far cited facts can carry a level; values come from configuration."""
+
+    skill_only_max_level: int
+    levels_by_citations: list[int]
+    experience_kinds: list[str]
+
+
+def level_cap(kinds: Sequence[str | None], policy: EvidencePolicy) -> int:
+    """Highest level the cited facts support. With no citation (the staff attestation for a
+    CV without reviewable facts) nothing caps the level beyond the 1-5 scale."""
+    if not kinds:
+        return 5
+    levels = policy.levels_by_citations
+    cap = levels[min(len(kinds), len(levels)) - 1]
+    if not any(kind in policy.experience_kinds for kind in kinds):
+        cap = min(cap, policy.skill_only_max_level)
+    return cap
 
 
 class RatingInput(ClosedModel):
@@ -122,5 +147,7 @@ class AssessmentContext(ClosedModel):
     history: list[AssessmentRecord]
     # Reviewed facts of this candidate that a rating may cite.
     facts: list[EvidenceFact]
+    # The level ceiling each set of cited facts allows; the server enforces the same rule.
+    evidence_policy: EvidencePolicy
     reason_characters: int
     ai: Literal["unavailable"]

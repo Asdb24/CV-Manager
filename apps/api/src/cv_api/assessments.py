@@ -9,12 +9,15 @@ from unicodedata import category
 from uuid import UUID
 
 from cv_foundation.assessment_contracts import (
+    EXPERIENCE_KINDS,
     AssessmentContext,
     AssessmentRecord,
     AssessmentResult,
     AssessmentWrite,
     CriterionView,
     EvidenceFact,
+    EvidencePolicy,
+    level_cap,
 )
 from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
 from cv_foundation.rubric_contracts import RubricDefinition
@@ -51,6 +54,11 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
         409,
         "Đánh giá đã có phiên bản mới. Tải lại trước khi lưu.",
         "expected_revision",
+    ),
+    "ASSESSMENT_LEVEL_ABOVE_EVIDENCE": (
+        422,
+        "Mức đã chọn cao hơn mức mà căn cứ cho phép. Chọn thêm dữ kiện kinh nghiệm hoặc hạ mức.",
+        "ratings",
     ),
     "ASSESSMENT_EVIDENCE_INVALID": (
         409,
@@ -99,6 +107,11 @@ class Assessments:
     def __init__(self, authentication: Authentication, resources: Resources) -> None:
         self.authentication = authentication
         self.reason_characters = resources.application_reason_characters
+        self.evidence_policy = EvidencePolicy(
+            skill_only_max_level=resources.assessment_skill_only_max_level,
+            levels_by_citations=list(resources.assessment_levels_by_citations),
+            experience_kinds=list(EXPERIENCE_KINDS),
+        )
 
     @contextmanager
     def transaction(self, proof: str) -> Iterator[Transaction]:
@@ -157,6 +170,7 @@ class Assessments:
             current_revision=context["current_revision"],
             history=[AssessmentRecord.model_validate(item) for item in history],
             facts=[EvidenceFact.model_validate(item) for item in facts],
+            evidence_policy=self.evidence_policy,
             reason_characters=self.reason_characters,
             ai="unavailable",
         )
@@ -190,6 +204,18 @@ class Assessments:
             # Without confirmed CV evidence a rating is Unknown, never a guessed level.
             if any(r.level is not None and not r.evidence_confirmed for r in body.ratings):
                 raise fail("ASSESSMENT_EVIDENCE_REQUIRED")
+            # Few or skill-only citations cannot carry a high level.
+            kinds = {
+                str(f["review_id"]): f.get("kind")
+                for f in self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,))
+            }
+            for r in body.ratings:
+                # A citation that is not a current, usable review is reported as such first.
+                if any(str(review) not in kinds for review in r.evidence):
+                    raise fail("ASSESSMENT_EVIDENCE_INVALID")
+                cited = [kinds[str(review)] for review in r.evidence]
+                if r.level is not None and r.level > level_cap(cited, self.evidence_policy):
+                    raise fail("ASSESSMENT_LEVEL_ABOVE_EVIDENCE")
             try:
                 result = score(
                     definition,

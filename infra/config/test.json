@@ -82,7 +82,9 @@
     "candidate_duplicate_limit": 5,
     "application_page_size": 20,
     "application_max_page_size": 200,
-    "application_reason_characters": 1000
+    "application_reason_characters": 1000,
+    "assessment_skill_only_max_level": 2,
+    "assessment_levels_by_citations": [3, 4, 5]
   },
   "dependencies": {
     "database_secret_env": null,

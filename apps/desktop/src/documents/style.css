@@ -135,3 +135,9 @@
   display: grid;
   gap: 0.25rem;
 }
+.pdf-facts .pdf-fact-chosen {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 12%, var(--card));
+  color: var(--foreground);
+  font-weight: 600;
+}

@@ -6,7 +6,7 @@ import argparse
 import json
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
@@ -175,6 +175,13 @@ class Resources(ClosedModel):
     application_page_size: int = Field(gt=0, le=1000, strict=True)
     application_max_page_size: int = Field(gt=0, le=1000, strict=True)
     application_reason_characters: int = Field(gt=0, le=10000, strict=True)
+    # Strict scoring: a level cited only by skill or education lines (no experience fact)
+    # cannot exceed this level.
+    assessment_skill_only_max_level: int = Field(ge=1, le=5, strict=True)
+    # Highest level for 1, 2, ... cited facts; the last entry also covers more citations.
+    assessment_levels_by_citations: list[Annotated[int, Field(ge=1, le=5, strict=True)]] = Field(
+        min_length=1, max_length=5
+    )
 
     @model_validator(mode="after")
     def company_bounds(self) -> Resources:
@@ -189,6 +196,9 @@ class Resources(ClosedModel):
             raise ValueError("CANDIDATE_PAGE_CONFIGURATION_INVALID")
         if self.application_page_size > self.application_max_page_size:
             raise ValueError("APPLICATION_PAGE_CONFIGURATION_INVALID")
+        levels = self.assessment_levels_by_citations
+        if any(low > high for low, high in zip(levels, levels[1:], strict=False)):
+            raise ValueError("ASSESSMENT_EVIDENCE_LEVELS_INVALID")
         return self
 
 
