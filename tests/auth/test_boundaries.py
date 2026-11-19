@@ -153,7 +153,8 @@ def test_session_cap_and_same_connection_context_isolation(workspace: AuthWorksp
             "password": workspace.password,
         },
     )
-    assert denied.status_code == 401
+    # The password was proven, so the refusal names the limit instead of a dead session.
+    assert (denied.status_code, denied.json()["code"]) == (409, "AUTH_SESSION_LIMIT")
     with workspace.connect("cv_runtime") as connection:
         connection.execute(
             "SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, sessions[0]["token"])
