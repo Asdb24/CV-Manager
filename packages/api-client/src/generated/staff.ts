@@ -1251,6 +1251,8 @@ export interface components {
              * Format: uuid
              */
             actor_id: string;
+            /** Actor Login Name */
+            actor_login_name: string | null;
             /**
              * Application Id
              * Format: uuid
@@ -2343,6 +2345,11 @@ export interface components {
              * Format: password
              */
             password: string;
+            /**
+             * Replace Oldest Session
+             * @default false
+             */
+            replace_oldest_session: boolean;
         };
         /** LoginResult */
         LoginResult: {

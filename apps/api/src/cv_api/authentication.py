@@ -119,7 +119,8 @@ class Authentication:
         if self.policy.owner != expected_owner:
             raise AuthenticationError("AUTH_POLICY_OWNER_MISMATCH")
         self.passwords = Passwords(self.policy)
-        self._administration_lock = False
+        # Procedures a later migration adds; remembered once present.
+        self._procedures: set[str] = set()
 
     @contextmanager
     def transaction(self) -> Iterator[Transaction]:
@@ -199,15 +200,21 @@ class Authentication:
             # Transaction 2: auth_login_finish re-checks installation state, account,
             # membership and that the verified hash is still the current credential.
             with self.transaction() as tx:
-                row = tx.execute(
-                    "SELECT cv.auth_login_finish(%s,%s,%s,%s)",
-                    (
-                        body.instance_id,
-                        UUID(candidate["user_id"]),
-                        candidate["credential_hash"],
-                        token_digest(proof),
-                    ),
-                ).fetchone()
+                finish = (
+                    body.instance_id,
+                    UUID(candidate["user_id"]),
+                    candidate["credential_hash"],
+                    token_digest(proof),
+                )
+                if self._procedure_available(
+                    tx, "cv.auth_login_finish_v2(uuid,uuid,text,cv.digest,boolean)"
+                ):
+                    row = tx.execute(
+                        "SELECT cv.auth_login_finish_v2(%s,%s,%s,%s,%s)",
+                        (*finish, body.replace_oldest_session),
+                    ).fetchone()
+                else:
+                    row = tx.execute("SELECT cv.auth_login_finish(%s,%s,%s,%s)", finish).fetchone()
                 # NULL arrives only after every account check passed: the session limit.
                 limited = row is not None and row[0] is None
                 if row and row[0]:
@@ -220,16 +227,16 @@ class Authentication:
             raise AuthenticationError("AUTH_SESSION_LIMIT" if limited else "AUTH_DENIED")
         return result
 
-    def _administration_lock_available(self, tx: Transaction) -> bool:
-        """Migration 0047 adds the administration lock; older schemas lack it."""
-        if self._administration_lock:
+    def _procedure_available(self, tx: Transaction, signature: str) -> bool:
+        """Older schemas lack procedures that later migrations add (0047, 0049)."""
+        if signature in self._procedures:
             return True
-        row = tx.execute(
-            "SELECT to_regprocedure('cv.auth_lock_installation()') IS NOT NULL"
-        ).fetchone()
+        row = tx.execute("SELECT to_regprocedure(%s) IS NOT NULL", (signature,)).fetchone()
         # Remember only a positive answer, so a later upgrade is picked up.
-        self._administration_lock = bool(row and row[0])
-        return self._administration_lock
+        if row and row[0]:
+            self._procedures.add(signature)
+            return True
+        return False
 
     @contextmanager
     def staff(self, proof: str, *, administration: bool = False) -> Iterator[Transaction]:
@@ -238,7 +245,7 @@ class Authentication:
         with self.transaction() as tx:
             instance = self.descriptor(tx)
             self.configuration(tx)
-            if administration and self._administration_lock_available(tx):
+            if administration and self._procedure_available(tx, "cv.auth_lock_installation()"):
                 # Take the write lock first; never upgrade auth_bind's shared lock.
                 tx.execute("SELECT cv.auth_lock_installation()")
             tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))

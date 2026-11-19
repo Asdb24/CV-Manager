@@ -86,8 +86,9 @@ export function CompanyLogin({
               snapshot.state === "error"
             )
               return;
-            void access.login(login, password).finally(() => {
-              setPassword("");
+            void access.login(login, password).then((keep) => {
+              // Keep the password only for the "close oldest session" retry.
+              if (!keep) setPassword("");
             });
           }}
         >
@@ -193,6 +194,27 @@ export function CompanyLogin({
                 </div>
               </div>
               {snapshot.message && <p role="alert">{snapshot.message}</p>}
+              {snapshot.sessionLimit && (
+                <div className="session-limit">
+                  <p>
+                    Bạn có thể đóng phiên cũ nhất của tài khoản này để đăng nhập
+                    ngay. Thiết bị đang dùng phiên đó sẽ bị đăng xuất ở thao tác
+                    tiếp theo.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={snapshot.pending || !login || !password}
+                    onClick={() => {
+                      void access.login(login, password, true).then((keep) => {
+                        if (!keep) setPassword("");
+                      });
+                    }}
+                  >
+                    Đóng phiên cũ nhất và đăng nhập
+                  </Button>
+                </div>
+              )}
               <Button
                 className="signin-submit"
                 type="submit"

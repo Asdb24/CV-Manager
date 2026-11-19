@@ -859,6 +859,17 @@
             "title": "Actor Id",
             "type": "string"
           },
+          "actor_login_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Login Name"
+          },
           "application_id": {
             "format": "uuid",
             "title": "Application Id",
@@ -978,6 +989,7 @@
           "mandatory",
           "reasons",
           "actor_id",
+          "actor_login_name",
           "reason",
           "created_at",
           "ratings"
@@ -4190,6 +4202,11 @@
             "title": "Password",
             "type": "string",
             "writeOnly": true
+          },
+          "replace_oldest_session": {
+            "default": false,
+            "title": "Replace Oldest Session",
+            "type": "boolean"
           }
         },
         "required": [
