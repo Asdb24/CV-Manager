@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import {
   Dialog,
@@ -25,12 +25,15 @@ export function PdfViewer({
   record,
   close,
   onPreview,
+  aside,
 }: {
   session: MemorySessionState;
   target: PdfTarget;
   record: PdfRecord;
   close: () => void;
   onPreview: (available: boolean) => void;
+  /** Shown beside the pages; `goTo` opens a cited page. */
+  aside?: (goTo: (page: number) => void) => ReactNode;
 }) {
   const [document, setDocument] = useState<PDFDocumentProxy>();
   const [page, setPage] = useState(1);
@@ -153,7 +156,7 @@ export function PdfViewer({
       }}
     >
       <DialogContent
-        className="pdf-viewer-dialog"
+        className={aside ? "pdf-viewer-dialog with-aside" : "pdf-viewer-dialog"}
         onCloseAutoFocus={(event) => {
           const trigger = window.document.getElementById(
             `pdf-preview-${record.id}`,
@@ -168,17 +171,22 @@ export function PdfViewer({
         <DialogDescription>
           Phiên bản {record.version_number} · {record.page_count} trang
         </DialogDescription>
-        <div className="pdf-viewer-pages" ref={container}>
-          {error ? (
-            <p role="alert">{error}</p>
-          ) : (
-            painted !== page && <p role="status">Đang hiển thị trang…</p>
-          )}
-          <canvas
-            ref={canvas}
-            aria-label={`Trang ${String(page)} của tài liệu PDF`}
-            hidden={!!error || painted !== page}
-          />
+        <div className="pdf-viewer-body">
+          <div className="pdf-viewer-pages" ref={container}>
+            {error ? (
+              <p role="alert">{error}</p>
+            ) : (
+              painted !== page && <p role="status">Đang hiển thị trang…</p>
+            )}
+            <canvas
+              ref={canvas}
+              aria-label={`Trang ${String(page)} của tài liệu PDF`}
+              hidden={!!error || painted !== page}
+            />
+          </div>
+          {aside?.((cited) => {
+            if (cited >= 1 && cited <= record.page_count) setPage(cited);
+          })}
         </div>
         <div className="pdf-viewer-nav">
           <Button

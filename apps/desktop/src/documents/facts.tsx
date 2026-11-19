@@ -1,0 +1,336 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@cv/ui/reference/components/ui/button";
+import type { MemorySessionState } from "@cv/api-client/session";
+import {
+  PdfRequestError,
+  pdfFacts,
+  reviewPdfFact,
+  runPdfExtraction,
+  type FactList,
+  type FactReviewWrite,
+  type FactView,
+  type PdfTarget,
+} from "./client";
+import { formatTimestamp } from "../format";
+
+const KIND: Record<string, string> = {
+  skill: "Kỹ năng",
+  quantity: "Số lượng",
+  work_period: "Thời gian làm việc",
+  education: "Học vấn",
+  job_text: "Mô tả công việc",
+};
+const DECISION: Record<string, string> = {
+  confirmed: "Đã xác nhận",
+  corrected: "Đã sửa",
+  rejected: "Đã loại",
+};
+// Refusals that may be resent with the same key: the outcome is unknown.
+const RETRYABLE = new Set([
+  "DATABASE_UNAVAILABLE",
+  "STORAGE_BUSY",
+  "PDF_REQUEST_FAILED",
+]);
+
+/** "36 tháng" for a duration the parser normalized; nothing otherwise. */
+function months(a: FactView["assertion"]): string {
+  const q = a.quantity;
+  if (!q?.months_numerator || !q.months_denominator) return "";
+  const value = Number(q.months_numerator) / Number(q.months_denominator);
+  return Number.isFinite(value)
+    ? `${value.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} tháng`
+    : "";
+}
+
+type Draft = { item: number; decision: FactReviewWrite["decision"] };
+
+/** Extracted CV facts with page citations; staff confirm, correct or reject each. */
+export function PdfFacts({
+  session,
+  target,
+  documentId,
+  canWrite,
+  goTo,
+}: {
+  session: MemorySessionState;
+  target: PdfTarget;
+  documentId: string;
+  canWrite: boolean;
+  goTo: (page: number) => void;
+}) {
+  const [list, setList] = useState<FactList | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [value, setValue] = useState("");
+  const [note, setNote] = useState("");
+  const pending = useRef<{ item: number; key: string } | null>(null);
+  const { candidate_id: candidateId, revision } = target;
+
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        setList(
+          await pdfFacts(
+            session,
+            { candidate_id: candidateId, revision },
+            documentId,
+            signal,
+          ),
+        );
+        setMissing(false);
+      } catch (error) {
+        if (signal?.aborted) return;
+        if (
+          error instanceof PdfRequestError &&
+          error.code === "FACT_EXTRACTION_REQUIRED"
+        ) {
+          setMissing(true);
+          setList(null);
+        } else
+          setMessage(
+            error instanceof PdfRequestError
+              ? error.message
+              : "Chưa đọc được dữ kiện.",
+          );
+      }
+    },
+    [session, candidateId, revision, documentId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => {
+      controller.abort();
+    };
+  }, [load]);
+
+  async function extract() {
+    setBusy(true);
+    setMessage("");
+    try {
+      await runPdfExtraction(session, target, documentId);
+      await load();
+    } catch (error) {
+      setMessage(
+        error instanceof PdfRequestError
+          ? error.message
+          : "Chưa trích xuất được. Kiểm tra kết nối rồi thử lại.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(fact: FactView, decision: FactReviewWrite["decision"]) {
+    const revision = fact.history[0]?.revision ?? 0;
+    if (pending.current?.item !== fact.item)
+      pending.current = { item: fact.item, key: crypto.randomUUID() };
+    setBusy(true);
+    setMessage("");
+    try {
+      await reviewPdfFact(
+        session,
+        target,
+        documentId,
+        fact.item,
+        pending.current.key,
+        {
+          expected_revision: revision,
+          decision,
+          value: decision === "corrected" ? value.trim() : null,
+          note: note.trim() || null,
+        },
+      );
+      pending.current = null;
+      setDraft(null);
+      setValue("");
+      setNote("");
+      await load();
+    } catch (error) {
+      const code = error instanceof PdfRequestError ? error.code : null;
+      // Keep the key only when the outcome is unknown; a refusal needs a new command.
+      if (code !== null && !RETRYABLE.has(code)) pending.current = null;
+      if (code === "FACT_REVISION_CONFLICT") {
+        await load();
+        setMessage(
+          "Dữ kiện vừa được người khác duyệt. Danh sách đã tải lại; kiểm tra rồi duyệt lại nếu cần.",
+        );
+      } else
+        setMessage(
+          error instanceof PdfRequestError
+            ? error.message
+            : "Chưa nhận được kết quả. Bấm lại để gửi lại cùng thao tác.",
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (missing)
+    return (
+      <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
+        <h3>Dữ kiện trong CV</h3>
+        <p>Tài liệu chưa được trích xuất dữ kiện.</p>
+        {canWrite && (
+          <Button
+            disabled={busy}
+            onClick={() => {
+              void extract();
+            }}
+          >
+            {busy ? "Đang trích xuất…" : "Trích xuất dữ kiện"}
+          </Button>
+        )}
+        {message && <p role="alert">{message}</p>}
+      </aside>
+    );
+  if (!list)
+    return (
+      <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
+        <h3>Dữ kiện trong CV</h3>
+        <p role="status">{message || "Đang đọc dữ kiện…"}</p>
+      </aside>
+    );
+
+  const reviewed = list.facts.filter((f) => f.history.length > 0).length;
+  return (
+    <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
+      <h3>Dữ kiện trong CV</h3>
+      <p className="pdf-facts-progress">
+        Đã duyệt {reviewed}/{list.facts.length} dữ kiện. Thông tin liên hệ và
+        thông tin riêng tư không hiện ở đây và không được dùng để chấm.
+      </p>
+      {message && <p role="alert">{message}</p>}
+      <ol className="pdf-facts-list">
+        {list.facts.map((fact) => {
+          const latest = fact.history[0];
+          const a = fact.assertion;
+          const editing = draft?.item === fact.item;
+          const needsNote = fact.history.length > 0;
+          return (
+            <li key={fact.item}>
+              <div className="pdf-fact-head">
+                <span>
+                  {KIND[a.kind] ?? a.kind}
+                  {a.alias ? ` · ${a.alias}` : ""}
+                  {months(a) ? ` · ${months(a)}` : ""}
+                </span>
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => {
+                    goTo(a.locator.page);
+                  }}
+                >
+                  Trang {a.locator.page}
+                </Button>
+              </div>
+              <blockquote>{a.quote}</blockquote>
+              {a.polarity !== "asserted" && (
+                <p className="pdf-fact-flag">
+                  {a.polarity === "negated"
+                    ? "CV nói không có điều này."
+                    : "Câu trong CV chưa rõ nghĩa."}
+                </p>
+              )}
+              <p className="pdf-fact-state">
+                {latest
+                  ? `${DECISION[latest.decision] ?? latest.decision}${
+                      latest.value ? `: ${latest.value}` : ""
+                    } · ${latest.actor_login_name ?? "Tài khoản đã xóa"} · ${formatTimestamp(latest.created_at)}`
+                  : "Chưa duyệt"}
+              </p>
+              {latest?.note && <p>Ghi chú: {latest.note}</p>}
+              {canWrite &&
+                (editing ? (
+                  <div className="pdf-fact-form">
+                    {draft.decision === "corrected" && (
+                      <label>
+                        Giá trị đúng
+                        <input
+                          value={value}
+                          maxLength={2000}
+                          onChange={(event) => {
+                            setValue(event.target.value);
+                          }}
+                        />
+                      </label>
+                    )}
+                    {needsNote && (
+                      <label>
+                        Lý do đổi quyết định
+                        <textarea
+                          value={note}
+                          onChange={(event) => {
+                            setNote(event.target.value);
+                          }}
+                        />
+                      </label>
+                    )}
+                    <div className="pdf-fact-actions">
+                      <Button
+                        size="sm"
+                        disabled={
+                          busy ||
+                          (draft.decision === "corrected" && !value.trim()) ||
+                          (needsNote && !note.trim())
+                        }
+                        onClick={() => {
+                          void submit(fact, draft.decision);
+                        }}
+                      >
+                        Lưu
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => {
+                          setDraft(null);
+                          setValue("");
+                          setNote("");
+                        }}
+                      >
+                        Hủy
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="pdf-fact-actions">
+                    {(["confirmed", "corrected", "rejected"] as const).map(
+                      (decision) => (
+                        <Button
+                          key={decision}
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            // A first confirmation or rejection needs nothing more.
+                            if (decision !== "corrected" && !needsNote)
+                              void submit(fact, decision);
+                            else {
+                              setDraft({ item: fact.item, decision });
+                              setValue(latest?.value ?? a.quote);
+                            }
+                          }}
+                        >
+                          {decision === "confirmed"
+                            ? "Xác nhận"
+                            : decision === "corrected"
+                              ? "Sửa"
+                              : "Loại"}
+                        </Button>
+                      ),
+                    )}
+                  </div>
+                ))}
+            </li>
+          );
+        })}
+      </ol>
+    </aside>
+  );
+}

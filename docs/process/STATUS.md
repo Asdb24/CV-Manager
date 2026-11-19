@@ -5,7 +5,7 @@ local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này
 
 ## Đã xong
 
-### M0 – Ổn định (PR #10, nhánh `claude/project-audit-codex-review-535c72`)
+### M0 – Ổn định (PR #10, đã merge vào `main` ngày 19/11/2026)
 
 - Phân loại mã HTTP tập trung ở `apps/api/src/cv_api/errors.py`. Phiên chết trả 401; thiếu
   quyền trả 403 và giữ phiên; mã chưa phân loại trả 500, không còn 503 "thử lại".
@@ -18,7 +18,7 @@ local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này
 - Đăng nhập khi đã đủ số phiên trả 409 `AUTH_SESSION_LIMIT` kèm hướng dẫn, thay cho 401 sai
   nghĩa.
 
-### M1 – Lõi đánh giá không cần AI (nhánh `claude/m1-core-evaluation`, một phần)
+### M1 – Lõi đánh giá không cần AI (PR #11, nhánh `claude/m1-core-evaluation`)
 
 - Công cụ tính điểm chính xác `packages/foundation/src/cv_foundation/scoring.py`: thang 1–5,
   "Chưa rõ" không bao giờ thành 0, làm tròn một lần, thứ tự ưu tiên của chính sách.
@@ -32,13 +32,22 @@ local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này
 - Đã qua một lượt review độc lập. Sau review: số học hoàn toàn bằng số nguyên (đúng với trọng
   số dài hơn 28 chữ số), SQL tự kiểm cả trạng thái bắt buộc và khuyến nghị, hai người lưu cùng
   lúc không còn deadlock, gửi lại sau khi hồ sơ bị lưu trữ vẫn nhận kết quả đã ghi.
+- Luật căn cứ: chỉ chấm mức 1–5 khi đã xác nhận "Có trong CV"; thiếu căn cứ là "Chưa rõ".
+  Chặn ở API, SQL và ràng buộc bảng. Lịch sử đánh giá ghi tên người chấm.
+- Phase 16, duyệt dữ kiện CV (migration 0050): mỗi dữ kiện trích xuất được nhân viên xác
+  nhận, sửa hoặc loại, có trích dẫn trang; bấm "Trang N" để mở đúng trang PDF. Lịch sử chỉ
+  thêm, đổi quyết định phải có ghi chú. Thông tin liên hệ và riêng tư không hiện, không duyệt.
+- Đăng nhập: F5 không thoát (phiên lưu theo cửa sổ, máy chủ xác nhận lại); khi đủ phiên có
+  nút "Đóng phiên cũ nhất và đăng nhập" (migration 0049, có nhật ký kiểm toán).
+- Lỗi SQL chưa phân loại (cột mơ hồ, sai cú pháp) giờ trả 500, không còn 503 "thử lại".
+- `scripts/dev_seed.py` tải sẵn CV PDF tổng hợp đã trích xuất cho mỗi ứng viên.
 
 ## Còn lại
 
 ### M1 (tuần 1–2)
 
-1. Phase 16: nhân viên duyệt dữ kiện CV, có trích dẫn trang PDF (bảng `fact_revision` /
-   `fact_item`, màn hình xem PDF kèm trích dẫn). Dùng lại kết quả trích xuất Phase 15.
+1. Nối dữ kiện đã duyệt vào bảng chấm: ô "Có trong CV" của mỗi tiêu chí chọn dữ kiện đã xác
+   nhận làm căn cứ, thay vì chỉ tick. Đây cũng là đầu vào của AI 1 ở M2.
 2. Test giao diện tự động cho màn hình chấm. (Test chéo đơn vị và chéo realm đã có.) Hồ sơ
    tạo từ Phase 12 trở đi luôn gắn rubric đã duyệt, nên trạng thái "chưa gắn bộ tiêu chí" chỉ
    gặp ở dữ liệu cũ; cần một fixture dữ liệu cũ nếu muốn test qua HTTP.

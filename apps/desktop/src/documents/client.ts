@@ -182,3 +182,65 @@ export async function uploadPdf(
     clearTimeout(timer);
   }
 }
+
+export type FactList = components["schemas"]["FactList"];
+export type FactView = components["schemas"]["FactView"];
+export type FactReviewWrite = components["schemas"]["FactReviewWrite"];
+
+const extraction = `${base}/{document_id}/extraction` as const;
+const documentParams = (target: PdfTarget, document_id: string) => ({
+  path: { candidate_id: target.candidate_id, document_id },
+  query: { revision: target.revision },
+});
+
+/** Facts of the current extraction; FACT_EXTRACTION_REQUIRED until one ran. */
+export async function pdfFacts(
+  session: MemorySessionState,
+  target: PdfTarget,
+  documentId: string,
+  signal?: AbortSignal,
+): Promise<FactList> {
+  return received(
+    await session.client().GET(`${extraction}/facts`, {
+      params: documentParams(target, documentId),
+      signal: signal ?? null,
+    }),
+  );
+}
+
+export async function runPdfExtraction(
+  session: MemorySessionState,
+  target: PdfTarget,
+  documentId: string,
+) {
+  return received(
+    await session.client().POST(extraction, {
+      params: documentParams(target, documentId),
+    }),
+  );
+}
+
+/** Reuse `key` only to resend a review whose outcome is unknown. */
+export async function reviewPdfFact(
+  session: MemorySessionState,
+  target: PdfTarget,
+  documentId: string,
+  item: number,
+  key: string,
+  body: FactReviewWrite,
+) {
+  return received(
+    await session.client().POST(`${extraction}/facts/{item}`, {
+      params: {
+        path: {
+          candidate_id: target.candidate_id,
+          document_id: documentId,
+          item,
+        },
+        query: { revision: target.revision },
+        header: { "Idempotency-Key": key },
+      },
+      body,
+    }),
+  );
+}

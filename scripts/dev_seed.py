@@ -3,21 +3,25 @@
     uv run python -m scripts.dev_seed
 
 Needs `scripts.dev_stack` running. Logs in with `.local/dev/admin.json`, then creates
-policies, a recruiter, a company, a position with an approved JD and a three-criterion
-rubric, two candidates and their applications. Runs once; the result is recorded in
-`.local/dev/seed.json`. Every value is synthetic.
+policies, a company, a position with an approved JD and a three-criterion rubric, two
+candidates with their applications, and one synthetic CV PDF each, already extracted.
+Runs once; the result is recorded in `.local/dev/seed.json`. Every value is synthetic.
 """
 
 from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import httpx
 from cv_foundation.settings import Settings
+from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".local/dev"
@@ -36,6 +40,16 @@ class Api:
         response = self.client.request(method, path, json=body, headers=headers)
         if response.status_code >= 400:
             raise SystemExit(f"{method} {path}: {response.status_code} {response.json()}")
+        return response.json()
+
+    def put_pdf(self, path: str, data: bytes) -> Any:
+        response = self.client.put(
+            path,
+            content=data,
+            headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/pdf"},
+        )
+        if response.status_code >= 400:
+            raise SystemExit(f"PUT {path}: {response.status_code} {response.json()}")
         return response.json()
 
     def login(self, instance: str, login: str, password: str) -> dict[str, Any]:
@@ -69,6 +83,70 @@ def policies(settings: Settings) -> dict[str, dict[str, Any]]:
             "candidate_search_characters": resources.candidate_search_characters,
         },
     }
+
+
+# Synthetic CVs. Headings are the ones the Phase 15 parser recognizes.
+CVS = [
+    [
+        "Skills",
+        "Python, SQL, Git",
+        "Experience",
+        "3 years Python developer",
+        "2 years PostgreSQL",
+        "Education",
+        "Bachelor of Computer Science",
+    ],
+    [
+        "Skills",
+        "Excel, Python",
+        "Experience",
+        "1 year Python",
+        "Education",
+        "Diploma in Accounting",
+    ],
+]
+
+
+def synthetic_cv(lines: list[str]) -> bytes:
+    """A one-page text PDF; ASCII only so the built-in Helvetica can show it."""
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=420, height=420)
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+    )
+    text = b") Tj 0 -22 Td (".join(line.encode("ascii") for line in lines)
+    content = DecodedStreamObject()
+    content.set_data(b"BT /F1 13 Tf 30 380 Td (" + text + b") Tj ET")
+    page[NameObject("/Contents")] = writer._add_object(content)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+def upload_cv(api: Api, candidate: str, lines: list[str]) -> None:
+    """Upload through the staff API and run the extraction, as staff would."""
+    data = synthetic_cv(lines)
+    base = f"/staff/v1/candidates/{candidate}/pdfs"
+    key = str(uuid4())
+    api.client.post(
+        base + "/uploads?revision=1",
+        headers={"Authorization": "Bearer " + api.token, "Idempotency-Key": key},
+        json={
+            "file_name": "CV tổng hợp.pdf",
+            "byte_count": len(data),
+            "content_digest": sha256(data).hexdigest(),
+            "allow_duplicate": False,
+        },
+    ).raise_for_status()
+    stored = api.put_pdf(f"{base}/uploads/{key}/bytes?revision=1", data)
+    api.call("POST", f"{base}/{stored['document_id']}/extraction?revision=1")
 
 
 def criterion(
@@ -265,10 +343,14 @@ def seed(api: Api, settings: Settings, marker: Path) -> None:
     )
 
     applications = []
-    for name, email in [
-        ("Nguyễn Văn Mẫu", "mau.nguyen@example.invalid"),
-        ("Trần Thị Thử", "thu.tran@example.invalid"),
-    ]:
+    for (name, email), lines in zip(
+        [
+            ("Nguyễn Văn Mẫu", "mau.nguyen@example.invalid"),
+            ("Trần Thị Thử", "thu.tran@example.invalid"),
+        ],
+        CVS,
+        strict=True,
+    ):
         candidate = api.call(
             "POST",
             "/staff/v1/candidates",
@@ -291,6 +373,7 @@ def seed(api: Api, settings: Settings, marker: Path) -> None:
             {"candidate_id": candidate["id"], "position_id": position["id"]},
         )["application"]
         applications.append(application["id"])
+        upload_cv(api, candidate["id"], lines)
 
     marker.write_text(
         json.dumps(

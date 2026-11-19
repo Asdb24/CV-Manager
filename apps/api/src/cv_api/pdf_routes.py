@@ -96,6 +96,15 @@ _ERRORS = {
     "PDF_STORAGE_DISABLED": (503, "Kho PDF chưa được cấu hình."),
     "PDF_EXTRACTION_BUSY": (503, "Đang trích xuất tài liệu khác. Hãy thử lại."),
     "PDF_EXTRACTION_UNAVAILABLE": (503, "Hiện chưa thể trích xuất tài liệu."),
+    "FACT_EXTRACTION_REQUIRED": (
+        409,
+        "Tài liệu chưa được trích xuất dữ kiện. Hãy trích xuất trước.",
+    ),
+    "FACT_INPUT_INVALID": (422, "Kiểm tra quyết định, giá trị sửa và ghi chú."),
+    "FACT_NOT_FOUND": (404, "Không tìm thấy dữ kiện này trong lần trích xuất hiện tại."),
+    "FACT_REVISION_CONFLICT": (409, "Dữ kiện vừa được người khác duyệt. Hãy tải lại."),
+    "FACT_NOTE_REQUIRED": (422, "Nhập ghi chú khi đổi quyết định đã có."),
+    "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác."),
 }
 
 
