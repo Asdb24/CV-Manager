@@ -76,3 +76,29 @@ def test_detail_never_carries_database_prose() -> None:
     assert SAFE_DETAIL.fullmatch("AUTH_REVOKED")
     assert not SAFE_DETAIL.fullmatch('duplicate key value violates unique constraint "x"')
     assert not SAFE_DETAIL.fullmatch("permission denied for table staff_user")
+
+
+@pytest.mark.parametrize(
+    ("sqlstate", "code"),
+    [
+        # Unknown outcome or server unavailable: the client may resend the same key.
+        (None, "DATABASE_UNAVAILABLE"),
+        ("08006", "DATABASE_UNAVAILABLE"),
+        ("53300", "DATABASE_UNAVAILABLE"),
+        ("57P01", "DATABASE_UNAVAILABLE"),
+        ("58030", "DATABASE_UNAVAILABLE"),
+        # A defect in SQL or data never asks the user to retry forever.
+        ("42702", "DATABASE_DEFECT"),
+        ("42883", "DATABASE_DEFECT"),
+        ("22P02", "DATABASE_DEFECT"),
+        ("P0001", "DATABASE_DEFECT"),
+    ],
+)
+def test_unclassified_sqlstate_is_retryable_only_when_availability_failed(
+    sqlstate: str | None, code: str
+) -> None:
+    from cv_foundation.database import _unclassified
+
+    assert _unclassified(sqlstate) == code
+    expected = (503, code) if code == "DATABASE_UNAVAILABLE" else (500, "INTERNAL_ERROR")
+    assert classify(PersistenceError(code)) == expected

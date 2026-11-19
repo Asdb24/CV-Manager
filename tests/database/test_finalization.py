@@ -74,7 +74,8 @@ def test_prepared_select_cannot_commit_a_partial_command(
     db_config: DatabaseTestSettings, passwords: dict[str, str]
 ) -> None:
     key = uuid4()
-    with pytest.raises(PersistenceError, match="DATABASE_UNAVAILABLE"):
+    # A multi-statement prepared query is an application defect, not an outage.
+    with pytest.raises(PersistenceError, match="DATABASE_DEFECT"):
         with Database(configuration(db_config, passwords)).staff_transaction("a/admin/proof") as t:
             t.execute(
                 "SELECT cv.rename_company(%s,1,'SYNTHETIC must roll back',%s,%s)",
