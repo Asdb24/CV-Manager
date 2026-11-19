@@ -120,15 +120,26 @@
   max-inline-size: 100%;
 }
 .candidate-form fieldset {
+  /* Every group spaces its fields the same way, including the consent group. */
+  display: grid;
+  gap: var(--cv-space-4);
   border: 0;
   padding: 0;
   margin: 0;
   min-inline-size: 0;
 }
+.candidate-form fieldset + fieldset {
+  /* The legend sits on this rule, so it reads as a titled divider between groups. */
+  padding-block-start: var(--cv-space-2);
+  border-block-start: 1px solid var(--cv-border);
+}
 .candidate-form legend {
+  /* A group title ranks above the field labels it groups. */
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.5;
   padding: 0;
-  margin-block-end: var(--cv-space-3);
+  margin-block-end: var(--cv-space-4);
 }
 .candidate-form-fields {
   display: grid;
@@ -144,6 +155,10 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   grid-template-columns: minmax(0, 1fr);
+}
+/* Fluent pads the box for a larger target; pull it back so boxes line up with fields. */
+.candidate-form .fui-Checkbox {
+  margin-inline-start: calc(-1 * var(--cv-space-2));
 }
 .candidate-form .fui-Field > *,
 .candidate-form :is(.fui-Input, .fui-Textarea, .fui-Select) {

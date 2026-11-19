@@ -231,12 +231,17 @@ html:has(.live-workspace) {
 }
 .live-workspace :is(.company-workspace, .candidate-workspace) .fui-Field {
   min-width: 0;
+  /* A taller neighbour in the same grid row (a hint, a long note) must not stretch
+     this field's label and control out of line with the field beside it. */
+  align-self: start;
+  align-content: start;
 }
 .live-workspace
   :is(.company-workspace, .candidate-workspace)
   .fui-Field__label {
+  /* Field labels sit below the group titles (16px) and above the 16px input text. */
   margin-block-end: 8px;
-  font: 600 1rem/1.6 var(--font-sans);
+  font: 600 0.875rem/1.5 var(--font-sans);
 }
 .live-workspace
   :is(.company-workspace, .candidate-workspace)
