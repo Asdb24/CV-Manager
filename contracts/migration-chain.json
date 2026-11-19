@@ -3,6 +3,7 @@
   "base": "contracts/migration-state-15.json",
   "steps": [
     "contracts/migration-state-16-search.json",
-    "contracts/migration-state-17-session-lock.json"
+    "contracts/migration-state-17-session-lock.json",
+    "contracts/migration-state-18-assessment.json"
   ]
 }

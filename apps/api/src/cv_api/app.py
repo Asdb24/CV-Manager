@@ -25,6 +25,8 @@ from starlette.responses import JSONResponse
 from cv_api.application_routes import router as application_router
 from cv_api.application_validation import project_validation as application_validation
 from cv_api.applications import ApplicationError, Applications
+from cv_api.assessment_routes import router as assessment_router
+from cv_api.assessments import AssessmentError, Assessments
 from cv_api.auth_boundary import AuthenticationBoundary, pdf_slots
 from cv_api.auth_routes import proof, router
 from cv_api.authentication import Authentication, AuthenticationError
@@ -114,10 +116,17 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(rubric_router(Rubrics(Positions(authentication, settings.resources))))
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
     app.include_router(application_router(Applications(authentication, settings.resources)))
+    app.include_router(assessment_router(Assessments(authentication, settings.resources)))
 
     @app.exception_handler(ApplicationError)
     async def application_error(_: Request, exc: ApplicationError) -> JSONResponse:
         return JSONResponse(status_code=exc.status, content=exc.record.model_dump())
+
+    @app.exception_handler(AssessmentError)
+    async def assessment_error(_: Request, exc: AssessmentError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status, content=exc.record, headers={"Cache-Control": "no-store"}
+        )
 
     @app.exception_handler(CandidateError)
     async def candidate_error(_: Request, exc: CandidateError) -> JSONResponse:

@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0047_shared_session_lock"
+SCHEMA_REVISION = "0048_assessment"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -96,6 +96,11 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1310": "STORAGE_UNAVAILABLE",
         "P1311": "STORAGE_ROOT_MISMATCH",
         "P1401": "PDF_DUPLICATE_REVIEW",
+        "P1501": "ASSESSMENT_INPUT_INVALID",
+        "P1502": "ASSESSMENT_RUBRIC_REQUIRED",
+        "P1503": "ASSESSMENT_REVISION_CONFLICT",
+        "P1504": "ASSESSMENT_TOTAL_MISMATCH",
+        "P1505": "ASSESSMENT_REASON_REQUIRED",
         "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",

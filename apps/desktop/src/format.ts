@@ -90,6 +90,15 @@ export function staffRoleLabel(value: string): string {
   return "Vai trò chưa xác định";
 }
 
+/** Hiring recommendation labels shared by rubric policies and assessments. */
+export function recommendationLabel(value: string): string {
+  if (value === "tot") return "Tuyển";
+  if (value === "xem_xet") return "Xem xét";
+  if (value === "loai") return "Loại";
+  if (value === "pending") return "Chờ bổ sung";
+  return "Chưa xác định";
+}
+
 /** Privacy-policy ownership labels do not describe staff session authority. */
 export function policyOwnerRoleLabel(value: string): string {
   if (value === "workspace-admin") return "Quản trị viên không gian làm việc";

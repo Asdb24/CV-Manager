@@ -40,4 +40,5 @@ Quy trình, lệnh kiểm tra ở máy và cách dựng PostgreSQL thử nghiệ
 và trên `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 Báo cáo audit gần nhất: [docs/audits/AUDIT_2026_11_18.md](docs/audits/AUDIT_2026_11_18.md).
+Trạng thái lộ trình 6 tuần và việc còn lại: [docs/process/STATUS.md](docs/process/STATUS.md).
 Ghi chú bàn giao của các lượt trước nằm trong lịch sử Git và trong `docs/phases/`.
