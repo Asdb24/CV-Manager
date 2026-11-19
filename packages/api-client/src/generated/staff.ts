@@ -222,6 +222,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/applications/{application_id}/ai-assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Ai */
+        post: operations["requestAiAssessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/applications/{application_id}/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Context */
+        get: operations["getAssessmentContext"];
+        put?: never;
+        /** Write */
+        post: operations["writeAssessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/applications/{application_id}/history": {
         parameters: {
             query?: never;
@@ -406,6 +441,40 @@ export interface paths {
         get: operations["candidatePdfExtractionAssertion"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Facts */
+        get: operations["candidatePdfFacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Fact */
+        post: operations["reviewCandidatePdfFact"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1180,6 +1249,108 @@ export interface components {
              */
             semantic_support: "unassessed";
         };
+        /** AssessmentContext */
+        AssessmentContext: {
+            /**
+             * Ai
+             * @constant
+             */
+            ai: "unavailable";
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Archived */
+            archived: boolean;
+            /** Criteria */
+            criteria: components["schemas"]["CriterionView"][];
+            /** Current Revision */
+            current_revision: number;
+            evidence_policy: components["schemas"]["EvidencePolicy"];
+            /** Facts */
+            facts: components["schemas"]["EvidenceFact"][];
+            /** History */
+            history: components["schemas"]["AssessmentRecord"][];
+            /** Reason Characters */
+            reason_characters: number;
+            /** Reviewable Facts */
+            reviewable_facts: number;
+            /** Rubric Id */
+            rubric_id: string | null;
+            /** Rubric Version */
+            rubric_version: number | null;
+            /** Unavailable Reason */
+            unavailable_reason: ("RUBRIC_NOT_PINNED" | "RUBRIC_NOT_APPROVED") | null;
+        };
+        /** AssessmentRecord */
+        AssessmentRecord: {
+            /**
+             * Actor Id
+             * Format: uuid
+             */
+            actor_id: string;
+            /** Actor Login Name */
+            actor_login_name: string | null;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Exact Total */
+            exact_total: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mandatory */
+            mandatory: {
+                [key: string]: "pass" | "fail" | "unknown" | "not_required";
+            };
+            /** Previous Id */
+            previous_id: string | null;
+            /** Ratings */
+            ratings: components["schemas"]["RatingRecord"][];
+            /** Reason */
+            reason: string | null;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Recommendation
+             * @enum {string}
+             */
+            recommendation: "tot" | "xem_xet" | "loai" | "pending";
+            /** Revision */
+            revision: number;
+            /**
+             * Rubric Definition Id
+             * Format: uuid
+             */
+            rubric_definition_id: string;
+            /** Total */
+            total: string | null;
+        };
+        /** AssessmentResult */
+        AssessmentResult: {
+            assessment: components["schemas"]["AssessmentRecord"];
+            /** Replayed */
+            replayed: boolean;
+        };
+        /** AssessmentWrite */
+        AssessmentWrite: {
+            /** Expected Revision */
+            expected_revision: number;
+            /** Ratings */
+            ratings: components["schemas"]["RatingInput"][];
+            /** Reason */
+            reason?: string | null;
+        };
         /** BootstrapCreate */
         BootstrapCreate: {
             /** Agency Name */
@@ -1850,6 +2021,21 @@ export interface components {
             /** Weight */
             weight: string;
         };
+        /** CriterionView */
+        CriterionView: {
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+            /** Levels */
+            levels: components["schemas"]["LevelAnchor"][];
+            /** Mandatory */
+            mandatory: (components["schemas"]["MinimumLevel"] | components["schemas"]["EvidencePresent"]) | null;
+            /** Title */
+            title: string;
+            /** Weight */
+            weight: string;
+        };
         /** DatePart */
         DatePart: {
             /** Day */
@@ -1933,6 +2119,51 @@ export interface components {
             /** Upper Closed */
             upper_closed: boolean;
         };
+        /**
+         * EvidenceFact
+         * @description A reviewed CV fact as cited: the staff decision, the original quote and its page.
+         */
+        EvidenceFact: {
+            /** Alias */
+            alias: string | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirmed" | "corrected";
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Item */
+            item: number;
+            /** Kind */
+            kind: string | null;
+            /** Page */
+            page: number | null;
+            /** Quote */
+            quote: string | null;
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            /** Value */
+            value: string | null;
+        };
+        /**
+         * EvidencePolicy
+         * @description How far cited facts can carry a level; values come from configuration.
+         */
+        EvidencePolicy: {
+            /** Experience Kinds */
+            experience_kinds: string[];
+            /** Levels By Citations */
+            levels_by_citations: number[];
+            /** Skill Only Max Level */
+            skill_only_max_level: number;
+        };
         /** EvidencePresent */
         EvidencePresent: {
             /**
@@ -2006,6 +2237,85 @@ export interface components {
             state: "pending" | "running" | "complete" | "partial" | "unreadable" | "failed";
             /** Version Number */
             version_number: number;
+        };
+        /** FactList */
+        FactList: {
+            /** Content Digest */
+            content_digest: string;
+            /** Definition Digest */
+            definition_digest: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Facts */
+            facts: components["schemas"]["FactView"][];
+            /** Version Number */
+            version_number: number;
+        };
+        /** FactReviewRecord */
+        FactReviewRecord: {
+            /**
+             * Actor Id
+             * Format: uuid
+             */
+            actor_id: string;
+            /** Actor Login Name */
+            actor_login_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirmed" | "corrected" | "rejected";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item */
+            item: number;
+            /** Note */
+            note: string | null;
+            /** Previous Id */
+            previous_id: string | null;
+            /** Revision */
+            revision: number;
+            /** Value */
+            value: string | null;
+        };
+        /** FactReviewResult */
+        FactReviewResult: {
+            /** Replayed */
+            replayed: boolean;
+            review: components["schemas"]["FactReviewRecord"];
+        };
+        /** FactReviewWrite */
+        FactReviewWrite: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "confirmed" | "corrected" | "rejected";
+            /** Expected Revision */
+            expected_revision: number;
+            /** Note */
+            note?: string | null;
+            /** Value */
+            value?: string | null;
+        };
+        /** FactView */
+        FactView: {
+            assertion: components["schemas"]["Assertion"];
+            /** History */
+            history: components["schemas"]["FactReviewRecord"][];
+            /** Item */
+            item: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2198,6 +2508,11 @@ export interface components {
              * Format: password
              */
             password: string;
+            /**
+             * Replace Oldest Session
+             * @default false
+             */
+            replace_oldest_session: boolean;
         };
         /** LoginResult */
         LoginResult: {
@@ -2596,6 +2911,36 @@ export interface components {
             source_unit: string;
             /** Source Value */
             source_value: string;
+        };
+        /** RatingInput */
+        RatingInput: {
+            /** Criterion Key */
+            criterion_key: string;
+            /** Evidence */
+            evidence?: string[];
+            /**
+             * Evidence Confirmed
+             * @default false
+             */
+            evidence_confirmed: boolean;
+            /** Level */
+            level: number | null;
+        };
+        /** RatingRecord */
+        RatingRecord: {
+            /** Criterion Key */
+            criterion_key: string;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceFact"][];
+            /** Evidence Confirmed */
+            evidence_confirmed: boolean;
+            /** Level */
+            level: number | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "staff" | "ai_confirmed" | "ai_overridden";
         };
         /** Readiness */
         Readiness: {
@@ -3819,6 +4164,240 @@ export interface operations {
             };
         };
     };
+    requestAiAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    getAssessmentContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentContext"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    writeAssessment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
     listApplicationHistory: {
         parameters: {
             query?: {
@@ -4894,6 +5473,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtractionAssertion"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    candidatePdfFacts: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path: {
+                candidate_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    reviewCandidatePdfFact: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                candidate_id: string;
+                document_id: string;
+                item: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FactReviewWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactReviewResult"];
                 };
             };
             /** @description Unauthorized */

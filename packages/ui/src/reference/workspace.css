@@ -893,6 +893,7 @@ button {
   margin-top: 28px;
 }
 .new-workspace h1:focus {
+  /* ai-design-check-ignore-next-line focus-ring-removed -- h1 takes focus only from code after navigation (tabindex -1); it is not interactive */
   outline: none;
 }
 .new-workspace button:focus-visible,

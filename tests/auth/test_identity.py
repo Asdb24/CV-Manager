@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from conftest import AuthWorkspace
@@ -203,3 +204,45 @@ def test_session_limit_is_named_only_after_the_password_is_proven(
         # Six attempts exceed the account window; this test is about sessions, not attempts.
         connection.execute("DELETE FROM cv.auth_attempt")
     assert workspace.login()["identity"]["role"] == "admin"
+
+
+def test_login_may_replace_the_oldest_session_after_proving_the_password(
+    workspace: AuthWorkspace,
+) -> None:
+    workspace.bootstrap()
+    limit = AuthenticationPolicy.model_validate_json(
+        Path(workspace.settings.dependencies.authentication_policy_file).read_bytes()
+    ).session_limit
+    sessions = [workspace.login() for _ in range(limit)]
+
+    def attempt(password: str) -> Any:
+        return workspace.client.post(
+            "/auth/v1/login",
+            json={
+                "instance_id": workspace.instance_id,
+                "login_name": "synthetic-admin",
+                "password": password,
+                "replace_oldest_session": True,
+            },
+        )
+
+    # A wrong password never closes anyone's session.
+    wrong = attempt("wrong synthetic password")
+    assert (wrong.status_code, wrong.json()["code"]) == (401, "AUTH_DENIED")
+    replaced = attempt(workspace.password)
+    assert replaced.status_code == 200, replaced.json()
+    oldest = {"Authorization": "Bearer " + sessions[0]["token"]}
+    newest = {"Authorization": "Bearer " + sessions[-1]["token"]}
+    assert workspace.client.get("/auth/v1/session", headers=oldest).status_code == 401
+    assert workspace.client.get("/auth/v1/session", headers=newest).status_code == 200
+    fresh = {"Authorization": "Bearer " + replaced.json()["token"]}
+    assert workspace.client.get("/auth/v1/session", headers=fresh).status_code == 200
+    with workspace.connect() as connection:
+        audit = connection.execute(
+            "SELECT record_id FROM cv.auth_audit WHERE action='session-replace'"
+        ).fetchall()
+        live = connection.execute(
+            "SELECT count(*) FROM cv.staff_session WHERE revoked_at IS NULL"
+        ).fetchone()
+    assert [str(row[0]) for row in audit] == [sessions[0]["identity"]["session_id"]]
+    assert live == (limit,)

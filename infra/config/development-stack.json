@@ -1,5 +1,5 @@
 {
-  "postgres_port": 56891,
+  "postgres_port": 48891,
   "database": "cv_phase03_development",
   "database_secret_env": "CV_DEV_DATABASE",
   "connection_limit": 8,

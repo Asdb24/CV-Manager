@@ -4,7 +4,14 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, SecretStr, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    Field,
+    SecretStr,
+    StrictBool,
+    field_validator,
+    model_validator,
+)
 
 from cv_foundation.settings import ClosedModel
 
@@ -67,12 +74,18 @@ class PasswordInput(ClosedModel):
         return value
 
 
-class LoginRequest(PasswordInput):
+class Credentials(PasswordInput):
     instance_id: UUID
     login_name: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9._-]*$")
 
 
-class BootstrapCreate(LoginRequest):
+class LoginRequest(Credentials):
+    # At the session limit, close the account's oldest live session instead of refusing.
+    # Honoured only after the password is proven; the replacement is audited.
+    replace_oldest_session: StrictBool = False
+
+
+class BootstrapCreate(Credentials):
     agency_name: UTF8Text = Field(min_length=1, max_length=200)
 
 

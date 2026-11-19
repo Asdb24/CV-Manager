@@ -27,6 +27,7 @@ import {
 } from "./commands";
 import { CreateApplicationDialog } from "./create-dialog";
 import { StageDialog } from "./stage-dialog";
+import { AssessmentPanel } from "./assessment";
 import "./style.css";
 
 type Editor = { kind: "create" } | { kind: "move"; base: Application };
@@ -629,10 +630,6 @@ export function ApplicationsWorkspace({
                   : "Phiên bản " + String(detail.rubric_version)}
               </dd>
             </div>
-            <div>
-              <dt>Điểm đánh giá</dt>
-              <dd>Chưa xác định</dd>
-            </div>
           </dl>
           {!stageChoices(detail.stage, access.identity.role).length && (
             <p className="application-help">
@@ -644,6 +641,12 @@ export function ApplicationsWorkspace({
             Nhân viên quyết định giai đoạn. Kết quả đánh giá không tự chuyển
             giai đoạn tuyển dụng.
           </p>
+          <AssessmentPanel
+            key={detail.id}
+            session={session}
+            applicationId={detail.id}
+            canWrite={canWrite}
+          />
           <h4>Lịch sử giai đoạn</h4>
           {history && (
             <ol className="application-history">

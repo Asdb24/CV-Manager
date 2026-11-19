@@ -60,7 +60,7 @@ export function OverviewDesk({
               </div>
             </li>
             <li className="overview-desk-workrow">
-              <IconBuilding size={22} stroke={1.75} aria-hidden="true" />
+              <IconBuilding size={20} stroke={1.5} aria-hidden="true" />
               <div className="overview-desk-row-copy">
                 <Button
                   type="button"
@@ -76,7 +76,7 @@ export function OverviewDesk({
               </div>
             </li>
             <li className="overview-desk-workrow">
-              <IconBriefcase2 size={22} stroke={1.75} aria-hidden="true" />
+              <IconBriefcase2 size={20} stroke={1.5} aria-hidden="true" />
               <div className="overview-desk-row-copy">
                 <Button
                   type="button"

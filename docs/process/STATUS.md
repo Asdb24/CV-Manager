@@ -1,0 +1,88 @@
+# Trạng thái lộ trình 6 tuần
+
+Cập nhật 19/11/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này trước khi làm tiếp.
+
+## Đã xong
+
+### M0 – Ổn định (PR #10, đã merge vào `main` ngày 19/11/2026)
+
+- Phân loại mã HTTP tập trung ở `apps/api/src/cv_api/errors.py`. Phiên chết trả 401; thiếu
+  quyền trả 403 và giữ phiên; mã chưa phân loại trả 500, không còn 503 "thử lại".
+- Pool kết nối `psycopg-pool`; kiểm tra chính sách auth không còn chạy mỗi request; Argon2
+  chạy ngoài transaction; migration 0046 (index tìm kiếm) và 0047 (khóa phiên dùng chung).
+- Worker không chết sau một exception. Sửa các lỗi frontend P1/P2 trong audit.
+- CI thật trên mọi PR (`.github/workflows/ci.yml`, Windows, PostgreSQL 18.6).
+- Thẻ kiểm định AI gọn: [AI_QUALIFICATION.md](AI_QUALIFICATION.md).
+- Chạy ứng dụng ở máy bằng hai lệnh: `scripts/dev_stack.py` và `scripts/dev_seed.py`.
+- Đăng nhập khi đã đủ số phiên trả 409 `AUTH_SESSION_LIMIT` kèm hướng dẫn, thay cho 401 sai
+  nghĩa.
+
+### M1 – Lõi đánh giá không cần AI (PR #11, nhánh `claude/m1-core-evaluation`)
+
+- Công cụ tính điểm chính xác `packages/foundation/src/cv_foundation/scoring.py`: thang 1–5,
+  "Chưa rõ" không bao giờ thành 0, làm tròn một lần, thứ tự ưu tiên của chính sách.
+- Migration 0048: bảng `cv.assessment` và `cv.assessment_rating`, chỉ thêm không sửa, mỗi lần
+  sửa là một phiên bản mới có lý do. SQL tự kiểm lại tổng điểm do Python tính.
+- API `GET/POST /staff/v1/applications/{id}/assessments`. `POST .../ai-assessments` trả 503
+  `AI_UNAVAILABLE` cho tới khi có M2.
+- Màn hình chấm điểm trong hồ sơ ứng tuyển: chọn mức theo từng tiêu chí, xác nhận căn cứ,
+  tổng và khuyến nghị do máy chủ tính, lịch sử, so sánh hai phiên bản.
+- Nhãn khuyến nghị thống nhất: Tuyển / Xem xét / Loại / Chờ bổ sung.
+- Đã qua một lượt review độc lập. Sau review: số học hoàn toàn bằng số nguyên (đúng với trọng
+  số dài hơn 28 chữ số), SQL tự kiểm cả trạng thái bắt buộc và khuyến nghị, hai người lưu cùng
+  lúc không còn deadlock, gửi lại sau khi hồ sơ bị lưu trữ vẫn nhận kết quả đã ghi.
+- Luật căn cứ: chỉ chấm mức 1–5 khi đã xác nhận "Có trong CV"; thiếu căn cứ là "Chưa rõ".
+  Chặn ở API, SQL và ràng buộc bảng. Lịch sử đánh giá ghi tên người chấm.
+- Phase 16, duyệt dữ kiện CV (migration 0050): mỗi dữ kiện trích xuất được nhân viên xác
+  nhận, sửa hoặc loại, có trích dẫn trang; bấm "Trang N" để mở đúng trang PDF. Lịch sử chỉ
+  thêm, đổi quyết định phải có ghi chú. Thông tin liên hệ và riêng tư không hiện, không duyệt.
+- Đăng nhập: F5 không thoát (phiên lưu theo cửa sổ, máy chủ xác nhận lại); khi đủ phiên có
+  nút "Đóng phiên cũ nhất và đăng nhập" (migration 0049, có nhật ký kiểm toán).
+- Lỗi SQL chưa phân loại (cột mơ hồ, sai cú pháp) giờ trả 500, không còn 503 "thử lại".
+- `scripts/dev_seed.py` tải sẵn CV PDF tổng hợp đã trích xuất cho mỗi ứng viên.
+- Căn cứ là dữ kiện thật (migration 0051): mỗi tiêu chí chọn dữ kiện đã duyệt làm căn cứ.
+  Ứng viên đã có dữ kiện được duyệt thì mức 1–5 bắt buộc phải trích dẫn; dữ kiện bị loại hoặc
+  đã được duyệt lại thì không dùng được. CV không trích được chữ (ảnh chụp) vẫn cho nhân viên
+  tự xác nhận. Hàm ghi cũ bị thu quyền để không có đường vòng.
+- Trần mức theo căn cứ (cấu hình `assessment_skill_only_max_level`,
+  `assessment_levels_by_citations`): chỉ có dòng kỹ năng hoặc học vấn thì tối đa mức 2; có dữ kiện
+  kinh nghiệm thì 1/2/3+ dữ kiện cho tối đa mức 3/4/5. Mức vượt trần bị khóa trên giao diện và bị
+  API từ chối. CV ảnh chụp (nhân viên tự xác nhận) không bị áp trần.
+- Nút quyết định đang chọn trong danh sách dữ kiện được tô màu và đánh dấu đang chọn.
+- Test giao diện đầu-cuối `tests/ui/m1-evaluation.spec.ts` và ảnh demo trong `docs/demo/m1/`.
+
+## Còn lại
+
+### M1 (tuần 1–2)
+
+M1 đã đủ phần việc. Còn lại chỉ là chủ dự án thử trên máy, review PR #11 rồi merge. Ghi chú:
+hồ sơ tạo từ Phase 12 trở đi luôn gắn rubric đã duyệt, nên trạng thái "chưa gắn bộ tiêu chí"
+chỉ gặp ở dữ liệu cũ.
+
+### M2 – Hai AI (tuần 2–3)
+
+- AI 1 Qwen3.5-4B: trích dẫn theo tiêu chí, keyword khớp JD, tóm tắt, giải thích, thông tin
+  cần xác minh, câu hỏi phỏng vấn, tất cả tiếng Việt. Trích dẫn nào không phải chuỗi con của
+  văn bản trang thì bị loại.
+- AI 2 LiquidAI d1-3B: mức 1–5 hoặc "Chưa rõ" theo luật p ≥ 0,5 và margin ≥ 0,10. Nhân viên
+  xác nhận hoặc sửa; kết quả đi qua đúng API đánh giá của M1 với `source` là AI.
+- Nạp tuần tự, không bao giờ hai mô hình cùng lúc; trần RAM 5 GiB. Gỡ E5 khỏi manifest và
+  settings (`settings.py`, giới hạn AI đang theo E5).
+- Đọc kỹ giấy phép LFM Open License v1.0 của d1 trước khi thương mại hoá.
+
+### M3–M5 (tuần 3–6)
+
+- M3: báo cáo, xuất CSV/PDF, nhập lô 100 CV, Rust giám sát PostgreSQL nhúng + API + AI,
+  cấu hình nạp lúc chạy, thiết lập lần đầu.
+- M4: sao lưu/khôi phục, nâng cấp, bộ cài NSIS và bản portable; phần kết nối/công khai.
+- M5: cài trên máy Windows sạch, HTTPS, rà bảo mật và quyền riêng tư, đo 100 CV, hướng dẫn
+  sử dụng, kịch bản demo bảo vệ.
+- Đường cắt: nếu hết tuần 4 còn chậm, phần kết nối/công khai để "sau bảo vệ". Bản cài offline
+  có AI là bắt buộc.
+
+## Việc của chủ dự án
+
+- Đổi mật khẩu tài khoản demo đã lộ trong chat trước đây.
+- Duyệt và merge PR #10, sau đó PR của M1.
+- Gán nhãn 36 CV tổng hợp cho kiểm định AI (xem [AI_QUALIFICATION.md](AI_QUALIFICATION.md)).

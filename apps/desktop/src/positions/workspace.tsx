@@ -26,7 +26,7 @@ import {
 } from "@cv/api-client/company";
 import "./style.css";
 import { LivePositionDetails } from "./reference-details";
-import { formatDate, formatTimestamp } from "../format";
+import { formatDate, formatTimestamp, recommendationLabel } from "../format";
 import { describeRestore } from "../restore-summary";
 import { RestoreDialog } from "../companies/dialog";
 
@@ -1596,14 +1596,7 @@ export function PositionWorkspace({
                                 {interval.lower_closed ? "[" : "("}
                                 {interval.lower}; {interval.upper}
                                 {interval.upper_closed ? "]" : ")"}:{" "}
-                                {
-                                  {
-                                    loai: "loại",
-                                    xem_xet: "xem xét",
-                                    tot: "tốt",
-                                  }[interval.recommendation]
-                                }
-                                .
+                                {recommendationLabel(interval.recommendation)}.
                               </li>
                             ),
                           )}

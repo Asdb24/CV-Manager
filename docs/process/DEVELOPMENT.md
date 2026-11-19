@@ -66,6 +66,25 @@ npm run dev:desktop -- --config infra/config/development.json --profile developm
 Mở địa chỉ desktop trong `infra/config/development.json` (mặc định `http://127.0.0.1:1427`),
 chọn "Cục bộ" và đăng nhập bằng tài khoản trong `.local/dev/admin.json`.
 
+## Test giao diện M1 (Playwright)
+
+Chạy trên môi trường phát triển vừa dựng lại, để dữ liệu ở trạng thái ban đầu:
+
+```bash
+uv run python -m scripts.dev_stack --reset
+```
+
+```bash
+uv run python -m scripts.dev_seed
+```
+
+```bash
+node node_modules/@playwright/test/cli.js test -c tests/ui/playwright.m1.config.ts
+```
+
+Test đăng nhập bằng `.local/dev/admin.json`, duyệt dữ kiện CV, chấm điểm có trích dẫn, sửa phiên
+bản có lý do rồi so sánh. Ảnh từng bước được lưu vào `docs/demo/m1/`.
+
 ## Kiểm tra ở máy
 
 Cần Node 26.8.2, Python 3.13 qua `uv`, Rust 1.98.1 và PostgreSQL 18 có trong `PATH`.

@@ -122,19 +122,13 @@ export function CandidateDetail({
             </div>
             <div>
               <dt>Đánh giá theo vị trí</dt>
-              <dd>Chưa khả dụng · Điểm chưa xác định</dd>
+              <dd>Chấm trong mục Ứng tuyển, riêng cho từng vị trí</dd>
             </div>
             <div>
               <dt>Người phụ trách tuyển dụng</dt>
               <dd>Chưa có dữ liệu phân công</dd>
             </div>
           </dl>
-          <Button disabled aria-describedby="candidate-evaluation-unavailable">
-            Mở bản đánh giá
-          </Button>
-          <p className="cv-muted" id="candidate-evaluation-unavailable">
-            Chức năng đánh giá theo vị trí chưa khả dụng trong phiên bản này.
-          </p>
         </section>
       </div>
       {children}

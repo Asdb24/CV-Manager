@@ -18,9 +18,20 @@ export type SessionTicket = Readonly<{
 /** Upper bound for one long transfer such as a PDF byte upload. */
 export const MAX_TRANSFER_TIMEOUT_MS = 30 * 60_000;
 
-/** Development memory only. Native Credential Manager is owned by Phase 15. */
+/**
+ * Where a live session survives a page reload. Implementations must never throw
+ * and may forget at any time; the server is asked before a stored session is used.
+ */
+export interface SessionPersistence {
+  read(): string | null;
+  write(value: string): void;
+  remove(): void;
+}
+
+/** Session state in memory, optionally kept across reloads by `persistence`. */
 export class MemorySessionState {
   readonly context: RealmTransport;
+  readonly #persistence: SessionPersistence | undefined;
   #generation = 0;
   #value: LoginResult | undefined;
   #abort = new AbortController();
@@ -29,7 +40,7 @@ export class MemorySessionState {
     | { ticket: SessionTicket; value: LoginResult; completion: Promise<void> }
     | undefined;
 
-  constructor(context: RealmTransport) {
+  constructor(context: RealmTransport, persistence?: SessionPersistence) {
     const parsed = new URL(context.origin);
     const loopback = ["127.0.0.1", "[::1]"].includes(parsed.hostname);
     if (
@@ -48,6 +59,34 @@ export class MemorySessionState {
       throw new Error("SESSION_TRANSPORT_INVALID");
     }
     this.context = Object.freeze({ ...context });
+    this.#persistence = persistence;
+  }
+
+  /**
+   * Resume a session stored before a reload. It is used only when the server
+   * confirms the same session is still alive; anything else is discarded.
+   */
+  async restore(): Promise<boolean> {
+    const stored = this.#persistence?.read();
+    if (!stored || this.#value) return false;
+    const ticket = this.ticket();
+    let value: LoginResult | undefined;
+    try {
+      const parsed = JSON.parse(stored) as LoginResult;
+      if (
+        typeof parsed.token === "string" &&
+        parsed.identity.instance_id === this.context.instanceId &&
+        Date.parse(parsed.identity.expires_at) > Date.now()
+      )
+        value = parsed;
+    } catch {
+      // A damaged entry is the same as none.
+    }
+    if (!value || !(await this.#confirmed(value))) {
+      this.#persistence?.remove();
+      return false;
+    }
+    return this.accept(ticket, value);
   }
 
   ticket(): SessionTicket {
@@ -74,6 +113,7 @@ export class MemorySessionState {
     if (!Number.isFinite(expires) || expires <= Date.now() || !result.token)
       return false;
     this.#value = structuredClone(result);
+    this.#persistence?.write(JSON.stringify(result));
     this.#listeners.forEach((listener) => {
       listener();
     });
@@ -82,6 +122,7 @@ export class MemorySessionState {
 
   clear(): void {
     this.#value = undefined;
+    this.#persistence?.remove();
     this.#generation += 1;
     this.#abort.abort();
     this.#abort = new AbortController();
@@ -125,6 +166,56 @@ export class MemorySessionState {
     await closing.POST("/auth/v1/logout");
   }
 
+  /** Ask the server whether this exact session is still alive; every failure is a no. */
+  async #confirmed(value: LoginResult): Promise<boolean> {
+    let verified = false;
+    try {
+      // A record refusal is not proof of session revocation. Verify through
+      // an independent bounded request, never through this client's 403 hook.
+      const response = await fetch(`${this.context.origin}/auth/v1/session`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${value.token}` },
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.any([
+          this.#abort.signal,
+          AbortSignal.timeout(this.context.timeoutMs),
+        ]),
+      });
+      if (response.ok) {
+        const identity: unknown = await response.json();
+        if (typeof identity === "object" && identity !== null) {
+          const fields = [
+            "instance_id",
+            "tenant_id",
+            "user_id",
+            "session_id",
+            "login_name",
+            "role",
+            "expires_at",
+          ] as const;
+          const record = identity as Record<string, unknown>;
+          const expires = Date.parse(value.identity.expires_at);
+          verified =
+            fields.every(
+              (field) =>
+                typeof record[field] === "string" &&
+                record[field].length > 0 &&
+                record[field] === value.identity[field],
+            ) &&
+            (record.role === "admin" || record.role === "recruiter") &&
+            record.instance_id === this.context.instanceId &&
+            Number.isFinite(expires) &&
+            expires > Date.now();
+        }
+      }
+    } catch {
+      // Unavailable, malformed and redirected verification all fail closed.
+    }
+    return verified;
+  }
+
   async #verifyForbidden(
     ticket: SessionTicket,
     value: LoginResult | undefined,
@@ -144,55 +235,7 @@ export class MemorySessionState {
       ticket,
       value,
       completion: (async () => {
-        let verified = false;
-        try {
-          // A record refusal is not proof of session revocation. Verify through
-          // an independent bounded request, never through this client's 403 hook.
-          const response = await fetch(
-            `${this.context.origin}/auth/v1/session`,
-            {
-              method: "GET",
-              headers: { Authorization: `Bearer ${value.token}` },
-              credentials: "omit",
-              redirect: "error",
-              cache: "no-store",
-              signal: AbortSignal.any([
-                this.#abort.signal,
-                AbortSignal.timeout(this.context.timeoutMs),
-              ]),
-            },
-          );
-          if (!current()) return;
-          if (response.ok) {
-            const identity: unknown = await response.json();
-            if (typeof identity === "object" && identity !== null) {
-              const fields = [
-                "instance_id",
-                "tenant_id",
-                "user_id",
-                "session_id",
-                "login_name",
-                "role",
-                "expires_at",
-              ] as const;
-              const record = identity as Record<string, unknown>;
-              const expires = Date.parse(value.identity.expires_at);
-              verified =
-                fields.every(
-                  (field) =>
-                    typeof record[field] === "string" &&
-                    record[field].length > 0 &&
-                    record[field] === value.identity[field],
-                ) &&
-                (record.role === "admin" || record.role === "recruiter") &&
-                record.instance_id === this.context.instanceId &&
-                Number.isFinite(expires) &&
-                expires > Date.now();
-            }
-          }
-        } catch {
-          // Unavailable, malformed and redirected verification all fail closed.
-        }
+        const verified = await this.#confirmed(value);
         if (current() && !verified) this.clear();
       })(),
     };

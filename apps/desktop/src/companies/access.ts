@@ -2,14 +2,47 @@ import { staffClient } from "@cv/api-client/staff";
 import {
   MemorySessionState,
   type SessionIdentity,
+  type SessionPersistence,
 } from "@cv/api-client/session";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
+
+/**
+ * Keeps the session for this window only: it survives a reload and ends with
+ * the window. Storage can be blocked or full; every failure means "nothing kept".
+ */
+function windowSessionStorage(key: string): SessionPersistence {
+  return {
+    read() {
+      try {
+        return window.sessionStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    write(value) {
+      try {
+        window.sessionStorage.setItem(key, value);
+      } catch {
+        // Not kept; the user signs in again after a reload.
+      }
+    },
+    remove() {
+      try {
+        window.sessionStorage.removeItem(key);
+      } catch {
+        // Nothing to remove.
+      }
+    },
+  };
+}
 
 export type AccessSnapshot = Readonly<{
   state: "idle" | "connecting" | "login" | "active" | "error";
   message: string;
   pending: boolean;
   identity?: SessionIdentity;
+  /** The password was right but the account holds its maximum of sessions. */
+  sessionLimit?: boolean;
 }>;
 
 /** Developer identity UI. Release device/native transport remains owned by36–37. */
@@ -73,13 +106,18 @@ export class DesktopAccess {
       ) {
         throw new Error("WORKSPACE_UNAVAILABLE");
       }
-      const session = new MemorySessionState({
-        instanceId: result.data.instance_id,
-        realmKey: this.configuration.realm_key,
-        mode: this.configuration.execution_mode,
-        origin: this.configuration.api_origin,
-        timeoutMs: this.configuration.request_timeout_ms,
-      });
+      const session = new MemorySessionState(
+        {
+          instanceId: result.data.instance_id,
+          realmKey: this.configuration.realm_key,
+          mode: this.configuration.execution_mode,
+          origin: this.configuration.api_origin,
+          timeoutMs: this.configuration.request_timeout_ms,
+        },
+        windowSessionStorage(
+          `cv.session.${this.configuration.realm_key}.${result.data.instance_id}`,
+        ),
+      );
       this.session = session;
       this.#unsub = session.subscribe(() => {
         const identity = session.identity();
@@ -106,7 +144,9 @@ export class DesktopAccess {
           this.#schedule();
         }
       });
-      this.#publish({ state: "login", message: "", pending: false });
+      // A reload keeps the signed-in session when the server still accepts it.
+      if (!(await session.restore()))
+        this.#publish({ state: "login", message: "", pending: false });
     } catch {
       if (!operation.signal.aborted)
         this.#publish({
@@ -119,8 +159,17 @@ export class DesktopAccess {
       if (this.#request === operation) this.#request = undefined;
     }
   }
-  async login(login: string, password: string): Promise<void> {
-    if (!this.session || this.#snapshot.pending || this.#request) return;
+  /**
+   * Sign in. `replaceOldest` closes the account's oldest live session when the
+   * limit is reached; the server honours it only after the password is proven.
+   * Resolves true when the password should stay in the form for that retry.
+   */
+  async login(
+    login: string,
+    password: string,
+    replaceOldest = false,
+  ): Promise<boolean> {
+    if (!this.session || this.#snapshot.pending || this.#request) return false;
     const session = this.session;
     const ticket = session.ticket();
     const operation = new AbortController();
@@ -133,17 +182,18 @@ export class DesktopAccess {
           instance_id: session.context.instanceId,
           login_name: login,
           password,
+          replace_oldest_session: replaceOldest,
         },
       });
-      if (operation.signal.aborted) return;
+      if (operation.signal.aborted) return false;
       if (
         !result.data ||
         !result.response.ok ||
         !session.accept(ticket, result.data)
       )
-        this.#refuseLogin(result.error);
+        return this.#refuseLogin(result.error);
     } catch {
-      if (operation.signal.aborted) return;
+      if (operation.signal.aborted) return false;
       // A wrong-credential 401 clears the (empty) session, which also aborts
       // reading the reply. That is a refusal, not a connection failure.
       if (!session.isCurrent(ticket)) this.#refuseLogin();
@@ -156,9 +206,10 @@ export class DesktopAccess {
     } finally {
       if (this.#request === operation) this.#request = undefined;
     }
+    return false;
   }
-  #refuseLogin(error?: unknown): void {
-    if (this.session?.identity()) return;
+  #refuseLogin(error?: unknown): boolean {
+    if (this.session?.identity()) return false;
     const reply = error as { code?: unknown; message?: unknown } | undefined;
     // The session limit is the one refusal a staff member can resolve alone.
     const limited =
@@ -169,7 +220,9 @@ export class DesktopAccess {
         ? String(reply.message)
         : "Không đăng nhập được. Kiểm tra thông tin hoặc liên hệ quản trị viên.",
       pending: false,
+      sessionLimit: limited,
     });
+    return limited;
   }
   #schedule(): void {
     if (this.#timer) clearTimeout(this.#timer);

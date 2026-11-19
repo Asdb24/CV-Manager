@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, Checkbox, Field, Input, Select, Textarea } from "@cv/ui";
+import { recommendationLabel } from "../format";
 import type {
   Bounds,
   Criterion,
@@ -556,11 +557,7 @@ export function RubricForm({
                   {interval.lower_closed ? "[" : "("}
                   {interval.lower}; {interval.upper}
                   {interval.upper_closed ? "]" : ")"}:{" "}
-                  {
-                    { loai: "loại", xem_xet: "xem xét", tot: "tốt" }[
-                      interval.recommendation
-                    ]
-                  }{" "}
+                  {recommendationLabel(interval.recommendation)}{" "}
                   <Button
                     onClick={() => {
                       if (value.policy)

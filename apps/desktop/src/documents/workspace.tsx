@@ -19,6 +19,7 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import type { Candidate } from "../candidates/client";
 import { changePdf, listPdfs, pdfLimits, type PdfRecord } from "./client";
 import { usePdfUploads, type UploadItem } from "./uploads";
+import { PdfFacts } from "./facts";
 import { PdfViewer } from "./viewer";
 import "./style.css";
 
@@ -427,6 +428,15 @@ export function CandidatePdfs({
             setViewer(undefined);
           }}
           onPreview={onPreview}
+          aside={(goTo) => (
+            <PdfFacts
+              session={session}
+              target={{ candidate_id: targetId, revision }}
+              documentId={viewer.id}
+              canWrite={canWrite}
+              goTo={goTo}
+            />
+          )}
         />
       )}
       <Dialog

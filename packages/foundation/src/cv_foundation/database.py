@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0047_shared_session_lock"
+SCHEMA_REVISION = "0051_assessment_evidence"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -96,11 +96,36 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1310": "STORAGE_UNAVAILABLE",
         "P1311": "STORAGE_ROOT_MISMATCH",
         "P1401": "PDF_DUPLICATE_REVIEW",
+        "P1501": "ASSESSMENT_INPUT_INVALID",
+        "P1502": "ASSESSMENT_RUBRIC_REQUIRED",
+        "P1503": "ASSESSMENT_REVISION_CONFLICT",
+        "P1504": "ASSESSMENT_TOTAL_MISMATCH",
+        "P1505": "ASSESSMENT_REASON_REQUIRED",
+        "P1506": "ASSESSMENT_EVIDENCE_REQUIRED",
+        "P1507": "ASSESSMENT_EVIDENCE_INVALID",
+        "P1601": "FACT_EXTRACTION_REQUIRED",
+        "P1602": "FACT_INPUT_INVALID",
+        "P1603": "FACT_NOT_FOUND",
+        "P1604": "FACT_REVISION_CONFLICT",
+        "P1605": "FACT_NOTE_REQUIRED",
         "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",
-    }.get(error.sqlstate or "", "DATABASE_UNAVAILABLE")
+    }.get(error.sqlstate or "", _unclassified(error.sqlstate))
     return PersistenceError(code, detail)
+
+
+# SQLSTATE classes that mean the outcome is unknown or the server is unavailable:
+# connection exception, insufficient resources, operator intervention, system error.
+_UNAVAILABLE_CLASSES = frozenset({"08", "53", "57", "58"})
+
+
+def _unclassified(sqlstate: str | None) -> str:
+    """A failure with no SQLSTATE, or of an availability class, may be retried;
+    anything else unclassified (syntax, ambiguous column, data error) is a defect."""
+    if not sqlstate or sqlstate[:2] in _UNAVAILABLE_CLASSES:
+        return "DATABASE_UNAVAILABLE"
+    return "DATABASE_DEFECT"
 
 
 class QueryResult:

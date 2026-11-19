@@ -10,7 +10,10 @@ writes the two files the test suites read:
 `tests/database` needs a database migrated to its legacy revision; `prepare`
 creates it. `stop` stops the cluster. No evidence context is required.
 
-    python scripts/test_postgres.py start --port 56891
+    python scripts/test_postgres.py start --port 48891
+
+Use a port below 49152: Windows (Hyper-V, WSL) reserves blocks of the dynamic range
+49152-65535 and can take a different block after each restart.
     python -m pytest tests/auth --database-config .local/phase03/database-test.json
     python scripts/test_postgres.py stop
 """
@@ -21,6 +24,7 @@ import argparse
 import json
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -81,6 +85,22 @@ def admin(port: int, password: str, database: str = "postgres") -> psycopg.Conne
     )
 
 
+def require_free_port(port: int) -> None:
+    """Fail with the reason, not pg_ctl's generic error, when the port cannot be bound."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        probe.bind(("127.0.0.1", port))
+    except OSError as error:
+        raise SystemExit(
+            f"POSTGRESQL_PORT_UNAVAILABLE: 127.0.0.1:{port} cannot be bound ({error.strerror}). "
+            "It is in use or reserved by Windows; see "
+            "`netsh interface ipv4 show excludedportrange protocol=tcp` "
+            "and pass --port below 49152."
+        ) from None
+    finally:
+        probe.close()
+
+
 def start(port: int, database: str, max_connections: int) -> None:
     OWNER.mkdir(parents=True, exist_ok=True)
     if not CREDENTIALS.exists():
@@ -118,12 +138,17 @@ def start(port: int, database: str, max_connections: int) -> None:
         [tool("pg_ctl"), "status", "-D", str(CLUSTER)], capture_output=True, check=False
     )
     if status.returncode != 0:
+        require_free_port(port)
         run(
             [
                 tool("pg_ctl"),
                 "start",
                 "-D",
                 str(CLUSTER),
+                # The requested port wins over the one written at initdb, so an
+                # existing cluster can move off a port Windows has since reserved.
+                "-o",
+                f"-p {port}",
                 "-l",
                 str(OWNER / "server.log"),
                 "-w",
@@ -212,7 +237,7 @@ def stop() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["start", "prepare", "stop"])
-    parser.add_argument("--port", type=int, default=56891)
+    parser.add_argument("--port", type=int, default=48891)
     parser.add_argument("--database", default="cv_phase03_synthetic")
     parser.add_argument("--max-connections", type=int, default=200)
     args = parser.parse_args()

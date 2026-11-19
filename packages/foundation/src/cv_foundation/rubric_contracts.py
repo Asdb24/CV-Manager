@@ -436,7 +436,11 @@ def quality(definition: RubricDefinition, reviewed: list[str]) -> RubricQuality:
                 "Các khoảng phải phủ đúng từ 1 đến 5, không chồng lấn hoặc bỏ trống ranh giới.",
             )
         if {interval.recommendation for interval in intervals} != {"loai", "xem_xet", "tot"}:
-            add("POLICY_LABELS_INCOMPLETE", "policy", "Khai báo đủ loại, xem xét và tốt.")
+            add(
+                "POLICY_LABELS_INCOMPLETE",
+                "policy",
+                "Khai báo đủ ba khuyến nghị: Tuyển, Xem xét và Loại.",
+            )
     if (
         definition.declared_engine is None
         or not definition.declared_engine.profile_reference.strip()

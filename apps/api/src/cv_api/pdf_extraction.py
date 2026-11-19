@@ -1,5 +1,7 @@
 """Authenticated staff PDF extraction with a database-bound run lease."""
 
+import unicodedata
+from datetime import datetime
 from hashlib import sha256
 from time import monotonic
 from typing import Annotated, Literal
@@ -18,10 +20,11 @@ from cv_worker.pdf_extract import (
 from cv_worker.pdf_normalization import Assertion, Coverage
 from cv_worker.pdf_text import Page
 from fastapi import APIRouter, Path
-from pydantic import ValidationError
+from psycopg.types.json import Jsonb
+from pydantic import Field, ValidationError, field_validator
 
 from cv_api.auth_boundary import pdf_byte_limit
-from cv_api.auth_routes import StaffProof
+from cv_api.auth_routes import OperationKey, StaffProof
 from cv_api.documents import DocumentError, Documents
 from cv_api.pdf_routes import Revision
 
@@ -58,6 +61,73 @@ class ExtractionAssertion(ClosedModel):
     document_id: UUID
     version_number: int
     assertion: Assertion
+
+
+Decision = Literal["confirmed", "corrected", "rejected"]
+
+
+def _authored(value: str | None, *, multiline: bool) -> str | None:
+    """Normalize staff text; control characters other than line breaks are refused."""
+    if value is None:
+        return None
+    text = unicodedata.normalize("NFC", value.replace("\r\n", "\n")).strip()
+    allowed = "\n\t" if multiline else ""
+    if not text or any(
+        unicodedata.category(c) in {"Cc", "Cf", "Cs"} and c not in allowed for c in text
+    ):
+        raise ValueError("FACT_TEXT_INVALID")
+    return text
+
+
+class FactReviewWrite(ClosedModel):
+    expected_revision: int = Field(strict=True, ge=0, le=2**31 - 1)
+    decision: Decision
+    # The corrected fact, required exactly when the decision is "corrected".
+    value: str | None = Field(default=None, max_length=2000)
+    note: str | None = Field(default=None, max_length=10_000)
+
+    @field_validator("value")
+    @classmethod
+    def _value(cls, value: str | None) -> str | None:
+        return _authored(value, multiline=False)
+
+    @field_validator("note")
+    @classmethod
+    def _note(cls, value: str | None) -> str | None:
+        return _authored(value, multiline=True)
+
+
+class FactReviewRecord(ClosedModel):
+    id: UUID
+    item: int
+    revision: int
+    previous_id: UUID | None
+    decision: Decision
+    value: str | None
+    note: str | None
+    actor_id: UUID
+    actor_login_name: str | None
+    created_at: datetime
+
+
+class FactView(ClosedModel):
+    item: int
+    assertion: Assertion
+    # Newest first; empty until a staff member reviews the fact.
+    history: list[FactReviewRecord]
+
+
+class FactList(ClosedModel):
+    document_id: UUID
+    version_number: int
+    content_digest: str
+    definition_digest: str
+    facts: list[FactView]
+
+
+class FactReviewResult(ClosedModel):
+    review: FactReviewRecord
+    replayed: bool
 
 
 class Claim(ClosedModel):
@@ -131,6 +201,69 @@ def router(configured: Documents | None, resources: Resources) -> APIRouter:
     ) -> ExtractionAssertion:
         return _validated(
             ExtractionAssertion, read(token, candidate_id, revision, document_id, "assertion", item)
+        )
+
+    @routes.get("/facts", operation_id="candidatePdfFacts")
+    def facts(
+        candidate_id: UUID, document_id: UUID, revision: Revision, token: StaffProof
+    ) -> FactList:
+        service = storage()
+
+        def list_facts(tx: Transaction) -> object:
+            return service._one(
+                tx,
+                "SELECT cv.fact_review_list_v1(%s,%s,%s,%s,%s::cv.digest)",
+                service.realm,
+                candidate_id,
+                revision,
+                document_id,
+                definition,
+            )
+
+        return _validated(
+            FactList,
+            service.with_verified_pdf(
+                token, candidate_id, revision, document_id, list_facts, max_bytes=byte_limit
+            ),
+        )
+
+    @routes.post("/facts/{item}", operation_id="reviewCandidatePdfFact", status_code=201)
+    def review_fact(
+        candidate_id: UUID,
+        document_id: UUID,
+        item: Item,
+        revision: Revision,
+        body: FactReviewWrite,
+        token: StaffProof,
+        key: OperationKey,
+    ) -> FactReviewResult:
+        if (body.decision == "corrected") != (body.value is not None):
+            raise DocumentError("FACT_INPUT_INVALID")
+        if body.note is not None and len(body.note) > resources.application_reason_characters:
+            raise DocumentError("FACT_INPUT_INVALID")
+        service = storage()
+
+        def write(tx: Transaction) -> object:
+            return service._one(
+                tx,
+                "SELECT cv.fact_review_write_v1(%s,%s,%s,%s,%s::cv.digest,%s,%s,%s,%s,%s)",
+                service.realm,
+                candidate_id,
+                revision,
+                document_id,
+                definition,
+                item,
+                body.expected_revision,
+                key,
+                Jsonb(body.model_dump(mode="json", exclude={"expected_revision"})),
+                resources.application_reason_characters,
+            )
+
+        return _validated(
+            FactReviewResult,
+            service.with_verified_pdf(
+                token, candidate_id, revision, document_id, write, max_bytes=byte_limit
+            ),
         )
 
     @routes.post("", operation_id="runCandidatePdfExtraction")

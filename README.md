@@ -4,7 +4,7 @@
 
 ## Tiến độ trên `main`
 
-**Phase 15 đã hoàn thành và merge ngày 17/11/2026.** Mốc tiếp theo trong lộ trình là Phase 16, duyệt dữ kiện CV và chuẩn bị đầu vào AI.
+**Mốc M0 (ổn định sau audit) đã merge ngày 19/11/2026.** Mốc đang làm là M1: chấm điểm thủ công thang 1–5 và duyệt dữ kiện CV. Lộ trình 6 tuần ở [docs/process/STATUS.md](docs/process/STATUS.md).
 
 Ngày nghiệm thu và ngày merge dùng giờ Việt Nam. PR #1 tổng hợp Phase 01–12 và giao diện. PR #2 bàn giao riêng Phase 13.
 
@@ -25,6 +25,7 @@ Ngày nghiệm thu và ngày merge dùng giờ Việt Nam. PR #1 tổng hợp Ph
 | [13](https://github.com/Asdb24/CV-Manager/pull/2) | 13/11/2026 | Hoàn thành lớp lưu tệp cục bộ và máy chủ, gồm ghi an toàn, phục hồi sau gián đoạn và xác nhận xóa đúng vùng lưu trữ. | [13/11/2026](https://github.com/Asdb24/CV-Manager/pull/2) |
 | [14](https://github.com/Asdb24/CV-Manager/pull/4) | 14/11/2026 | Kiểm chứng tải và xem trước PDF theo quyền, thử lại sau gián đoạn, xác nhận tệp trùng, gỡ và khôi phục tài liệu trên Windows. | [14/11/2026](https://github.com/Asdb24/CV-Manager/pull/4) |
 | [15](docs/phases/PHASE_15_STATUS.md) | 17/11/2026 | Trích xuất lớp văn bản PDF trong môi trường phát triển Windows. Kiểm tra đoạn trích theo phiên bản, số trang và phạm vi truy cập. | [17/11/2026](https://github.com/Asdb24/CV-Manager/pull/7) |
+| [M0](https://github.com/Asdb24/CV-Manager/pull/10) | 19/11/2026 | Sửa lỗi audit: mã 401/403 đúng nghĩa, pool kết nối, worker không chết, CI trên mọi PR, chạy ứng dụng ở máy bằng hai lệnh. | [19/11/2026](https://github.com/Asdb24/CV-Manager/pull/10) |
 
 Các mốc trên xác nhận phần việc của từng phase. AI chấm điểm vẫn chưa đạt nghiệm thu. Bộ cài và luồng nộp CV công khai vẫn thuộc các mốc sau.
 
@@ -40,4 +41,5 @@ Quy trình, lệnh kiểm tra ở máy và cách dựng PostgreSQL thử nghiệ
 và trên `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 Báo cáo audit gần nhất: [docs/audits/AUDIT_2026_11_18.md](docs/audits/AUDIT_2026_11_18.md).
+Trạng thái lộ trình 6 tuần và việc còn lại: [docs/process/STATUS.md](docs/process/STATUS.md).
 Ghi chú bàn giao của các lượt trước nằm trong lịch sử Git và trong `docs/phases/`.

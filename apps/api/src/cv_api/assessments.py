@@ -1,0 +1,252 @@
+"""Staff assessments: server-side exact scoring, append-only history."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any, Literal
+from unicodedata import category
+from uuid import UUID
+
+from cv_foundation.assessment_contracts import (
+    EXPERIENCE_KINDS,
+    AssessmentContext,
+    AssessmentRecord,
+    AssessmentResult,
+    AssessmentWrite,
+    CriterionView,
+    EvidenceFact,
+    EvidencePolicy,
+    level_cap,
+)
+from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
+from cv_foundation.rubric_contracts import RubricDefinition
+from cv_foundation.scoring import ScoringError, score
+from cv_foundation.settings import Resources
+from psycopg.types.json import Jsonb
+from pydantic import ValidationError
+
+from cv_api.authentication import Authentication
+from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+
+
+class AssessmentError(RuntimeError):
+    def __init__(self, code: str, status: int, message: str, field: str | None = None) -> None:
+        super().__init__(code)
+        self.status = status
+        self.record = {"code": code, "message": message, "field": field}
+
+
+ERRORS: dict[str, tuple[int, str, str | None]] = {
+    "ASSESSMENT_INPUT_INVALID": (422, "Kiểm tra mức chấm của từng tiêu chí.", "ratings"),
+    "ASSESSMENT_REASON_REQUIRED": (422, "Nhập lý do khi sửa đánh giá.", "reason"),
+    "ASSESSMENT_EVIDENCE_REQUIRED": (
+        422,
+        "Chỉ chấm mức 1–5 khi đã xác nhận căn cứ trong CV. Chưa có căn cứ thì để Chưa rõ.",
+        "ratings",
+    ),
+    "ASSESSMENT_RUBRIC_REQUIRED": (
+        409,
+        "Hồ sơ chưa gắn bộ tiêu chí đã duyệt. Duyệt rubric của vị trí trước khi chấm.",
+        None,
+    ),
+    "ASSESSMENT_REVISION_CONFLICT": (
+        409,
+        "Đánh giá đã có phiên bản mới. Tải lại trước khi lưu.",
+        "expected_revision",
+    ),
+    "ASSESSMENT_LEVEL_ABOVE_EVIDENCE": (
+        422,
+        "Mức đã chọn cao hơn mức mà căn cứ cho phép. Chọn thêm dữ kiện kinh nghiệm hoặc hạ mức.",
+        "ratings",
+    ),
+    "ASSESSMENT_EVIDENCE_INVALID": (
+        409,
+        "Một dữ kiện được trích dẫn đã bị loại hoặc vừa được duyệt lại. "
+        "Tải lại rồi chọn lại căn cứ.",
+        "ratings",
+    ),
+    "ASSESSMENT_TOTAL_MISMATCH": (500, STATUS_MESSAGES[500], None),
+    "APPLICATION_NOT_FOUND": (404, "Không tìm thấy hồ sơ trong phạm vi được phép.", None),
+    "APPLICATION_ACCESS_DENIED": (
+        403,
+        "Đồng ý xử lý dữ liệu hoặc quyền truy cập hồ sơ không còn hiệu lực.",
+        None,
+    ),
+    "APPLICATION_LIFECYCLE_CONFLICT": (409, "Hồ sơ đã lưu trữ; không thể chấm.", None),
+    "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
+    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (
+        409,
+        "Thao tác cũ cần được đối soát trước khi gửi lại.",
+        None,
+    ),
+}
+
+
+def fail(code: str, message: str | None = None) -> AssessmentError:
+    status, default, field = ERRORS[code]
+    return AssessmentError(code, status, message or default, field)
+
+
+def persistence_error(error: PersistenceError) -> AssessmentError:
+    if session_lost(error):
+        return AssessmentError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
+    code = str(error)
+    if code in ERRORS:
+        return fail(code)
+    status, public = classify(error)
+    message = (
+        "Chưa xác nhận được kết quả. Kiểm tra kết nối và thử lại cùng khóa."
+        if status == 503
+        else STATUS_MESSAGES[status]
+    )
+    return AssessmentError(public, status, message)
+
+
+class Assessments:
+    def __init__(self, authentication: Authentication, resources: Resources) -> None:
+        self.authentication = authentication
+        self.reason_characters = resources.application_reason_characters
+        self.evidence_policy = EvidencePolicy(
+            skill_only_max_level=resources.assessment_skill_only_max_level,
+            levels_by_citations=list(resources.assessment_levels_by_citations),
+            experience_kinds=list(EXPERIENCE_KINDS),
+        )
+
+    @contextmanager
+    def transaction(self, proof: str) -> Iterator[Transaction]:
+        try:
+            with self.authentication.staff(proof) as tx:
+                if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
+                    raise AssessmentError(
+                        "DATABASE_MIGRATIONS_REQUIRED", 503, "Cần cập nhật cơ sở dữ liệu."
+                    )
+                yield tx
+        except PersistenceError as error:
+            raise persistence_error(error) from None
+
+    @staticmethod
+    def value(tx: Transaction, statement: str, parameters: tuple[Any, ...]) -> Any:
+        row = tx.execute(statement, parameters).fetchone()
+        if row is None or row[0] is None:
+            raise AssessmentError("DATABASE_UNAVAILABLE", 503, STATUS_MESSAGES[503])
+        return row[0]
+
+    @staticmethod
+    def rubric(
+        context: dict[str, Any],
+    ) -> tuple[RubricDefinition | None, Literal["RUBRIC_NOT_PINNED", "RUBRIC_NOT_APPROVED"] | None]:
+        rubric = context.get("rubric")
+        if rubric is None:
+            return None, "RUBRIC_NOT_PINNED"
+        if rubric["status"] != "approved":
+            return None, "RUBRIC_NOT_APPROVED"
+        return RubricDefinition.model_validate(rubric["definition"]), None
+
+    def context(self, proof: str, application: UUID) -> AssessmentContext:
+        with self.transaction(proof) as tx:
+            context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
+            history = self.value(tx, "SELECT cv.assessment_list_v2(%s)", (application,))
+            facts = self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,))
+            evidence = self.value(tx, "SELECT cv.assessment_evidence_state_v1(%s)", (application,))
+        definition, unavailable = self.rubric(context)
+        rubric = context.get("rubric") or {}
+        return AssessmentContext(
+            application_id=context["application_id"],
+            archived=context["archived"],
+            rubric_id=rubric.get("id"),
+            rubric_version=rubric.get("version"),
+            unavailable_reason=unavailable,
+            criteria=[
+                CriterionView(
+                    key=c.key,
+                    title=c.title,
+                    description=c.description,
+                    weight=c.weight,
+                    levels=c.levels,
+                    mandatory=c.mandatory,
+                )
+                for c in (definition.criteria if definition else [])
+            ],
+            current_revision=context["current_revision"],
+            history=[AssessmentRecord.model_validate(item) for item in history],
+            facts=[EvidenceFact.model_validate(item) for item in facts],
+            reviewable_facts=evidence["reviewable"],
+            evidence_policy=self.evidence_policy,
+            reason_characters=self.reason_characters,
+            ai="unavailable",
+        )
+
+    def write(
+        self, proof: str, key: UUID, application: UUID, body: AssessmentWrite
+    ) -> AssessmentResult:
+        # Line breaks and tabs are allowed in a reason, like any authored text.
+        reason = body.reason.replace("\r\n", "\n").strip() if body.reason is not None else None
+        if reason is not None and (
+            not reason
+            or len(reason) > self.reason_characters
+            or any(
+                category(character) in {"Cc", "Cf", "Cs"} and character not in "\n\t"
+                for character in reason
+            )
+        ):
+            error = fail("ASSESSMENT_INPUT_INVALID", "Kiểm tra độ dài và ký tự của lý do.")
+            error.record["field"] = "reason"
+            raise error
+        if body.expected_revision > 0 and reason is None:
+            raise fail("ASSESSMENT_REASON_REQUIRED")
+        with self.transaction(proof) as tx:
+            context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
+            definition, _ = self.rubric(context)
+            if definition is None:
+                raise fail("ASSESSMENT_RUBRIC_REQUIRED")
+            ratings = {r.criterion_key: r.level for r in body.ratings}
+            if len(ratings) != len(body.ratings):
+                raise fail("ASSESSMENT_INPUT_INVALID")
+            # Without confirmed CV evidence a rating is Unknown, never a guessed level.
+            if any(r.level is not None and not r.evidence_confirmed for r in body.ratings):
+                raise fail("ASSESSMENT_EVIDENCE_REQUIRED")
+            # Few or skill-only citations cannot carry a high level.
+            kinds = {
+                str(f["review_id"]): f.get("kind")
+                for f in self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,))
+            }
+            for r in body.ratings:
+                # A citation that is not a current, usable review is reported as such first.
+                if any(str(review) not in kinds for review in r.evidence):
+                    raise fail("ASSESSMENT_EVIDENCE_INVALID")
+                cited = [kinds[str(review)] for review in r.evidence]
+                if r.level is not None and r.level > level_cap(cited, self.evidence_policy):
+                    raise fail("ASSESSMENT_LEVEL_ABOVE_EVIDENCE")
+            try:
+                result = score(
+                    definition,
+                    ratings,
+                    {r.criterion_key: r.evidence_confirmed for r in body.ratings},
+                )
+            except (ScoringError, ValidationError):
+                raise fail("ASSESSMENT_INPUT_INVALID") from None
+            payload = {
+                "ratings": [
+                    {
+                        "criterion_key": r.criterion_key,
+                        "level": r.level,
+                        "source": "staff",
+                        "evidence_confirmed": r.evidence_confirmed,
+                        "evidence": [str(review) for review in r.evidence],
+                    }
+                    for r in body.ratings
+                ],
+                "exact_total": result.exact_total_text,
+                "total": None if result.total is None else format(result.total, "f"),
+                "recommendation": result.recommendation,
+                "mandatory": result.mandatory,
+                "reasons": result.reasons,
+                "reason": reason,
+            }
+            value = self.value(
+                tx,
+                "SELECT cv.assessment_write_v2(%s,%s,%s,%s,%s)",
+                (application, body.expected_revision, key, Jsonb(payload), self.reason_characters),
+            )
+        return AssessmentResult.model_validate(value)

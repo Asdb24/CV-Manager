@@ -11,7 +11,8 @@
     "./session": "./src/session.ts",
     "./company": "./src/company.ts",
     "./position": "./src/position.ts",
-    "./application": "./src/application.ts"
+    "./application": "./src/application.ts",
+    "./assessment": "./src/assessment.ts"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"
