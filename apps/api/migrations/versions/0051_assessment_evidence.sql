@@ -1,7 +1,8 @@
--- A rating cites the reviewed CV facts it rests on. When the candidate has any
--- confirmed or corrected fact, a 1-5 level must cite at least one of them; only
--- a CV with no reviewable facts (for example a scanned image) falls back to the
--- staff attestation alone. Cited reviews must be the current decision of their
+-- A rating cites the reviewed CV facts it rests on. When the candidate's CV has
+-- any reviewable extracted fact, or any confirmed or corrected review, a 1-5 level
+-- must cite at least one usable review; unreviewed facts must be reviewed first.
+-- Only a CV with nothing reviewable (for example a scanned image) falls back to
+-- the staff attestation alone. Cited reviews must be the current decision of their
 -- fact and not a rejection. assessment_write_v2 wraps v1 (all scoring checks
 -- stay there) and runtime loses direct EXECUTE on v1, so no path skips this.
 CREATE TABLE cv.assessment_evidence (
@@ -30,6 +31,27 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
   (r.tenant_id,r.scope_id,r.document_id,r.content_digest,r.definition_digest,r.item)
   AND n.revision>r.revision)
 $$;
+
+-- Reviewable facts in the scope's stored extractions; contact and private never count.
+CREATE FUNCTION cv.assessment_reviewable_v1(t uuid,scope uuid) RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+ SELECT count(*)::integer FROM cv.staff_pdf_extraction e
+ CROSS JOIN LATERAL jsonb_array_elements(e.result->'assertions') a
+ WHERE (e.tenant_id,e.scope_id)=(t,scope) AND a->>'kind' NOT IN ('contact','private')
+$$;
+
+-- What evidence this application's ratings must cite.
+CREATE FUNCTION cv.assessment_evidence_state_v1(target uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; a cv.application;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target);
+ IF NOT FOUND OR NOT cv.application_candidate_v1(a) THEN
+  RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208';
+ END IF;
+ RETURN jsonb_build_object('reviewable',cv.assessment_reviewable_v1(t,a.scope_id));
+END $$;
 
 -- One cited fact as staff see it: the reviewed value, the original quote and its page.
 CREATE FUNCTION cv.assessment_fact_v1(r cv.fact_review) RETURNS jsonb
@@ -109,7 +131,8 @@ BEGIN
  result:=cv.assessment_write_v1(target,expected,key,body,reason_cap);
  SELECT * INTO STRICT x FROM cv.assessment WHERE (tenant_id,id)=(t,(result->'assessment'->>'id')::uuid);
  IF NOT (result->>'replayed')::boolean THEN
-  has_facts:=EXISTS (SELECT 1 FROM cv.fact_review f WHERE (f.tenant_id,f.scope_id)=(t,x.scope_id)
+  has_facts:=cv.assessment_reviewable_v1(t,x.scope_id)>0
+   OR EXISTS (SELECT 1 FROM cv.fact_review f WHERE (f.tenant_id,f.scope_id)=(t,x.scope_id)
    AND cv.fact_review_usable_v1(f));
   FOR rating IN SELECT value FROM jsonb_array_elements(body->'ratings') LOOP
    cited:=coalesce(rating->'evidence','[]'::jsonb);
@@ -129,10 +152,12 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION cv.fact_review_usable_v1(cv.fact_review),cv.assessment_fact_v1(cv.fact_review),
+ cv.assessment_reviewable_v1(uuid,uuid),cv.assessment_evidence_state_v1(uuid),
  cv.assessment_record_v2(cv.assessment),cv.assessment_facts_v1(uuid),cv.assessment_list_v2(uuid),
  cv.assessment_write_v2(uuid,integer,uuid,jsonb,integer)
  FROM PUBLIC,cv_runtime,cv_public,cv_probe;
 GRANT EXECUTE ON FUNCTION cv.assessment_facts_v1(uuid),cv.assessment_list_v2(uuid),
+ cv.assessment_evidence_state_v1(uuid),
  cv.assessment_write_v2(uuid,integer,uuid,jsonb,integer) TO cv_runtime;
 REVOKE EXECUTE ON FUNCTION cv.assessment_write_v1(uuid,integer,uuid,jsonb,integer) FROM cv_runtime;
 RESET ROLE;

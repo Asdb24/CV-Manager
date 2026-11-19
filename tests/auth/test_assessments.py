@@ -526,3 +526,39 @@ def test_a_rejected_fact_cannot_be_cited(recruitment: Recruitment) -> None:
     )
     assert response.status_code == 409 and response.json()["code"] == "ASSESSMENT_EVIDENCE_INVALID"
     assert counts(r) == (0, 0)
+
+
+def test_unreviewed_extracted_facts_block_the_attestation(recruitment: Recruitment) -> None:
+    """A CV with extracted facts must be reviewed first; attestation is only for a CV with none."""
+    r = recruitment
+    application = r.create()
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.staff_pdf_extraction(tenant_id,scope_id,instance_id,content_digest,"
+            "definition_digest,result_digest,result) "
+            "SELECT a.tenant_id,a.scope_id,%s,%s,%s,%s,%s FROM cv.application a WHERE a.id=%s",
+            (
+                r.workspace.instance_id,
+                "c" * 64,
+                "d" * 64,
+                "e" * 64,
+                Jsonb(
+                    {
+                        "assertions": [
+                            {"kind": "skill", "quote": "Python", "locator": {"page": 1}},
+                            {"kind": "contact", "quote": "synthetic@example.invalid"},
+                        ]
+                    }
+                ),
+                application["application"]["id"],
+            ),
+        )
+    context = checked(r.workspace.client.get(path(application), headers=r.recruiter.headers()))
+    # Contact data never counts as something to review for scoring.
+    assert context["reviewable_facts"] == 1 and context["facts"] == []
+    refused = write(r, application, 2)
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "ASSESSMENT_EVIDENCE_REQUIRED"
+    assert counts(r) == (0, 0)
+    # Unknown remains the honest answer until the facts are reviewed.
+    checked(write(r, application, None, evidence=False), 201)

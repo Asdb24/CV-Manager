@@ -199,8 +199,8 @@
     "apps/api/migrations/versions/0050_fact_review.sql": "bd28ba071b24ff337a783a546d9c4f6631346504a100da95a5eadce1045f376b",
     "apps/api/migrations/versions/0050_fact_review_down.sql": "704b138f6415ddd277fc89f4a34e1c78940a0ce638da7998ba1ca8dee97a9a5a",
     "apps/api/migrations/versions/0051_assessment_evidence.py": "d62a34aa6d455377b97df10eb46f73d292d3b48b197de9432ff13f921c40910f",
-    "apps/api/migrations/versions/0051_assessment_evidence.sql": "41ba2efbefdc7e0479da6b4e3823f1ffa43e0d2e741c968f10762f468f9132e9",
-    "apps/api/migrations/versions/0051_assessment_evidence_down.sql": "2c1abb5d6a52e3ba9dafd32d37d2ae3825f29e747c83767d78356466e58efb2c"
+    "apps/api/migrations/versions/0051_assessment_evidence.sql": "8befae9818a3d4a3a5aeafd163dc709b79eddb6d6282874e51521c6605c83591",
+    "apps/api/migrations/versions/0051_assessment_evidence_down.sql": "c7adb7f0fbf22aa90a5d9c984fd9e344a5993ec115c21566a1f438f90d1d9f1f"
   },
   "head": "0051_assessment_evidence",
   "owner_phase": "M1-assessment-evidence",

@@ -585,6 +585,7 @@
   outline-offset: 3px;
 }
 .new-workspace .search-control input:focus-visible {
+  /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
   outline: none !important;
 }
 .new-workspace .city-filter {
@@ -1107,6 +1108,7 @@
   outline-offset: 3px !important;
 }
 .new-workspace .careers-main .search-control input:focus-visible {
+  /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
   outline: none !important;
 }
 @media (min-width: 1600px) {
@@ -1654,6 +1656,7 @@
   outline-offset: 3px;
 }
 .new-workspace .cv-file-field input:focus-visible {
+  /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
   outline: none !important;
 }
 .careers-hero h1 {

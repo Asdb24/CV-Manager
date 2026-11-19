@@ -1274,6 +1274,8 @@ export interface components {
             history: components["schemas"]["AssessmentRecord"][];
             /** Reason Characters */
             reason_characters: number;
+            /** Reviewable Facts */
+            reviewable_facts: number;
             /** Rubric Id */
             rubric_id: string | null;
             /** Rubric Version */

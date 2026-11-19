@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@cv/ui/reference/components/ui/button";
+import { Input } from "@cv/ui/reference/components/ui/input";
+import { Textarea } from "@cv/ui/reference/components/ui/textarea";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   PdfRequestError,
@@ -250,7 +252,7 @@ export function PdfFacts({
                     {draft.decision === "corrected" && (
                       <label>
                         Giá trị đúng
-                        <input
+                        <Input
                           value={value}
                           maxLength={2000}
                           onChange={(event) => {
@@ -262,7 +264,7 @@ export function PdfFacts({
                     {needsNote && (
                       <label>
                         Lý do đổi quyết định
-                        <textarea
+                        <Textarea
                           value={note}
                           onChange={(event) => {
                             setNote(event.target.value);

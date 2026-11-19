@@ -406,6 +406,7 @@
   outline-offset: 3px;
 }
 .new-workspace .position-search input:focus-visible {
+  /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
   outline: none !important;
 }
 .new-workspace .positions-toolbar > span {

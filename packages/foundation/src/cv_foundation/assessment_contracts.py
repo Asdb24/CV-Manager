@@ -147,6 +147,9 @@ class AssessmentContext(ClosedModel):
     history: list[AssessmentRecord]
     # Reviewed facts of this candidate that a rating may cite.
     facts: list[EvidenceFact]
+    # Reviewable facts in the candidate's extracted CVs. Above 0, a level must cite a
+    # reviewed fact; only at 0 (nothing extracted) does the staff attestation apply.
+    reviewable_facts: int
     # The level ceiling each set of cited facts allows; the server enforces the same rule.
     evidence_policy: EvidencePolicy
     reason_characters: int

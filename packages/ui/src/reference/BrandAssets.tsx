@@ -4,9 +4,9 @@ import { createElement, type SVGProps } from "react";
 import {
   IconBriefcase,
   IconBuilding,
+  IconArrowsDiff,
   IconChartBar,
   IconClipboardCheck,
-  IconColumns2,
   IconLayoutDashboard,
   IconLogout,
   IconSettings,
@@ -31,10 +31,10 @@ function content(entries: readonly (readonly [string, object])[]) {
 }
 function icon(Icon: TablerIcon) {
   return function ProductIcon({
-    size = 20,
+    size = 18,
     stroke,
     color,
-    strokeWidth = 1.75,
+    strokeWidth = 1.5,
     ...props
   }: Props) {
     return (
@@ -57,7 +57,7 @@ export const CandidatesIcon = icon(IconUsers);
 export const PositionsIcon = icon(IconBriefcase);
 export const CompaniesIcon = icon(IconBuilding);
 export const ReviewIcon = icon(IconClipboardCheck);
-export const CompareIcon = icon(IconColumns2);
+export const CompareIcon = icon(IconArrowsDiff);
 export const ReportsIcon = icon(IconChartBar);
 export const SettingsIcon = icon(IconSettings);
 export const LogoutIcon = icon(IconLogout);

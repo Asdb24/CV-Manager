@@ -148,6 +148,7 @@ class Assessments:
             context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
             history = self.value(tx, "SELECT cv.assessment_list_v2(%s)", (application,))
             facts = self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,))
+            evidence = self.value(tx, "SELECT cv.assessment_evidence_state_v1(%s)", (application,))
         definition, unavailable = self.rubric(context)
         rubric = context.get("rubric") or {}
         return AssessmentContext(
@@ -170,6 +171,7 @@ class Assessments:
             current_revision=context["current_revision"],
             history=[AssessmentRecord.model_validate(item) for item in history],
             facts=[EvidenceFact.model_validate(item) for item in facts],
+            reviewable_facts=evidence["reviewable"],
             evidence_policy=self.evidence_policy,
             reason_characters=self.reason_characters,
             ai="unavailable",

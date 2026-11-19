@@ -153,7 +153,7 @@ html:has(.live-workspace) {
 }
 .live-workspace .configured-realm-card small {
   display: block;
-  margin-top: 3px;
+  margin-top: 4px;
   font-size: 0.8125rem;
   font-weight: 400;
   line-height: 1.55;
@@ -224,7 +224,7 @@ html:has(.live-workspace) {
   )
   .fui-Button {
   min-height: 44px;
-  padding: 10px 16px;
+  padding: 8px 16px;
   border-radius: var(--radius-control);
   font: 500 0.875rem/1.5 var(--font-sans);
   white-space: normal;
@@ -261,7 +261,7 @@ html:has(.live-workspace) {
 }
 .live-workspace :is(.company-workspace, .candidate-workspace) .fui-Input {
   min-height: 48px;
-  padding-inline: 14px;
+  padding-inline: 12px;
 }
 .live-workspace
   :is(.company-workspace, .candidate-workspace)
@@ -282,7 +282,7 @@ html:has(.live-workspace) {
   font: inherit;
 }
 .live-workspace :is(.company-workspace, .candidate-workspace) .fui-Textarea {
-  padding: 12px 14px;
+  padding: 12px;
 }
 .live-workspace
   :is(.company-workspace, .candidate-workspace)
@@ -293,6 +293,7 @@ html:has(.live-workspace) {
 .live-workspace
   :is(.company-workspace, .candidate-workspace)
   :is(.fui-Input input, .fui-Textarea textarea):focus-visible {
+  /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
   outline: none !important;
 }
 .live-workspace
@@ -301,7 +302,7 @@ html:has(.live-workspace) {
   min-height: 48px;
   border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
-  padding-inline: 14px 36px;
+  padding-inline: 12px 36px;
   background: var(--card);
   color: var(--foreground);
   font: 400 1rem/1.6 var(--font-sans);
@@ -337,7 +338,7 @@ html:has(.live-workspace) {
   font-variant-numeric: tabular-nums;
 }
 .live-workspace :is(.company-table, .candidate-table, table.position-list) th {
-  padding: 13px 18px;
+  padding: 12px 16px;
   border: 0;
   background: var(--muted);
   color: var(--readable-muted);
@@ -347,7 +348,7 @@ html:has(.live-workspace) {
   text-align: start;
 }
 .live-workspace :is(.company-table, .candidate-table, table.position-list) td {
-  padding: 16px 18px;
+  padding: 16px;
   border: 0;
   font-size: 0.875rem;
   line-height: 1.55;
@@ -425,7 +426,7 @@ html:has(.live-workspace) {
   line-height: 1.7;
 }
 .live-workspace :is(.company-state, .cv-status-label) {
-  padding: 6px 12px;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-control);
   background: var(--muted);
@@ -594,7 +595,7 @@ html:has(.live-workspace) {
     font-size: 29px;
   }
   .live-workspace :is(.company-table, .candidate-table) :is(th, td) {
-    padding-inline: 14px;
+    padding-inline: 12px;
   }
   .live-workspace .company-login-brand {
     align-items: flex-start;
@@ -700,4 +701,51 @@ html:has(.live-workspace) {
     padding-inline-start: 0;
     padding-block-start: 20px;
   }
+}
+
+/* UI audit 19/11/2026 (ai-design-check / ai-design-fix). This file loads last, so these
+   rules settle what the shared reference layers set with competing specificity. */
+
+/* Navigation: one 40px row, 18px line icons in the muted ink, accent only on the current item. */
+.new-workspace .workspace-nav nav {
+  gap: 4px;
+}
+.new-workspace .workspace-nav nav button {
+  min-height: 40px;
+  padding: 8px 12px;
+  gap: 12px;
+  font-size: 14px;
+}
+.new-workspace .workspace-nav nav button[aria-current] {
+  font-weight: 600;
+}
+.new-workspace .workspace-nav .animated-navigation > button > svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--readable-muted);
+}
+.new-workspace
+  .workspace-nav
+  .animated-navigation
+  > button[aria-current]
+  > svg {
+  color: currentColor;
+}
+
+/* Outline buttons keep a hairline border: the flat layer removes every button border, which
+   left an outline button looking like plain text on the page background. */
+.new-workspace [data-slot="button"][data-variant="outline"] {
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent) !important;
+  background: var(--card);
+}
+
+/* The shared checkbox is a button underneath, so the 44px button minimum stretched it into a
+   tall bar; it stays a 16px box and its label provides the target. */
+.new-workspace [data-slot="checkbox"] {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
 }

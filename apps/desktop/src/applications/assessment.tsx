@@ -7,6 +7,8 @@ import {
 } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/reference/components/ui/button";
+import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
+import { Textarea } from "@cv/ui/reference/components/ui/textarea";
 import { formatTimestamp, recommendationLabel } from "../format";
 
 type Draft = Record<
@@ -60,7 +62,8 @@ function levelCap(context: AssessmentContext, cited: string[]): number {
 function draftFrom(context: AssessmentContext): Draft {
   const latest = context.history[0];
   const usable = new Set(context.facts.map((f) => f.review_id));
-  const citing = usable.size > 0;
+  // Anything reviewable in the CV means levels rest on reviewed facts, never attestation.
+  const citing = usable.size > 0 || context.reviewable_facts > 0;
   return Object.fromEntries(
     context.criteria.map((criterion) => {
       const rated = latest?.ratings.find(
@@ -176,7 +179,8 @@ export function AssessmentPanel({
         expected_revision: context.current_revision,
         ratings: context.criteria.map((criterion) => {
           const value = draft[criterion.key];
-          const cited = context.facts.length > 0;
+          const cited =
+            context.facts.length > 0 || context.reviewable_facts > 0;
           const facts = cited ? (value?.facts ?? []) : [];
           return {
             criterion_key: criterion.key,
@@ -213,7 +217,9 @@ export function AssessmentPanel({
   }
 
   const compared = context.history.filter((h) => compare.includes(h.id));
-  const citing = context.facts.length > 0;
+  const citing = context.facts.length > 0 || context.reviewable_facts > 0;
+  // The CV has facts to review but none is confirmed yet: review comes first.
+  const reviewFirst = citing && context.facts.length === 0;
 
   return (
     <section className="assessment-panel" aria-label="Đánh giá hồ sơ">
@@ -245,6 +251,13 @@ export function AssessmentPanel({
             <p role="status">
               Hồ sơ ứng tuyển đã lưu trữ. Bạn vẫn xem được lịch sử đánh giá
               nhưng không thể chấm thêm.
+            </p>
+          )}
+          {reviewFirst && (
+            <p role="status" className="assessment-review-first">
+              CV có {context.reviewable_facts} dữ kiện chưa được duyệt. Mở{" "}
+              <strong>Tài liệu CV → Xem PDF</strong> để xác nhận dữ kiện trước,
+              rồi chọn chúng làm căn cứ khi chấm.
             </p>
           )}
           <p className="application-help">
@@ -295,7 +308,11 @@ export function AssessmentPanel({
                     </th>
                     <td>{criterion.weight.replace(".", ",")}%</td>
                     <td>
-                      {citing ? (
+                      {reviewFirst ? (
+                        <span className="assessment-anchor">
+                          Chưa có dữ kiện đã duyệt.
+                        </span>
+                      ) : citing ? (
                         <details className="assessment-evidence">
                           <summary>
                             {value.facts.length > 0
@@ -306,18 +323,18 @@ export function AssessmentPanel({
                             {context.facts.map((fact) => (
                               <li key={fact.review_id}>
                                 <label className="assessment-check">
-                                  <input
-                                    type="checkbox"
+                                  <Checkbox
                                     checked={value.facts.includes(
                                       fact.review_id,
                                     )}
                                     disabled={!editable || saving}
-                                    onChange={(event) => {
-                                      const facts = event.target.checked
-                                        ? [...value.facts, fact.review_id]
-                                        : value.facts.filter(
-                                            (id) => id !== fact.review_id,
-                                          );
+                                    onCheckedChange={(checked) => {
+                                      const facts =
+                                        checked === true
+                                          ? [...value.facts, fact.review_id]
+                                          : value.facts.filter(
+                                              (id) => id !== fact.review_id,
+                                            );
                                       // Without a cited fact the rating is Unknown;
                                       // fewer citations can lower the allowed level.
                                       const allowed = levelCap(context, facts);
@@ -342,12 +359,11 @@ export function AssessmentPanel({
                         </details>
                       ) : (
                         <label className="assessment-check">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={value.evidence}
                             disabled={!editable || saving}
-                            onChange={(event) => {
-                              const evidence = event.target.checked;
+                            onCheckedChange={(checked) => {
+                              const evidence = checked === true;
                               // Without confirmed evidence the rating is Unknown.
                               setDraft({
                                 ...draft,
@@ -364,6 +380,7 @@ export function AssessmentPanel({
                       )}
                     </td>
                     <td>
+                      {/* ai-design-check-ignore-next-line use-shared-components -- a native select keeps the disabled levels above the evidence cap and the tooltip listing all five level anchors */}
                       <select
                         id={id}
                         value={value.level === null ? "" : String(value.level)}
@@ -418,7 +435,7 @@ export function AssessmentPanel({
           {revising && (
             <label className="assessment-reason">
               Lý do sửa đánh giá
-              <textarea
+              <Textarea
                 value={reason}
                 maxLength={context.reason_characters}
                 disabled={!editable || saving}
@@ -450,12 +467,11 @@ export function AssessmentPanel({
                 {context.history.map((item) => (
                   <li key={item.id}>
                     <label className="assessment-check">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={compare.includes(item.id)}
-                        onChange={(event) => {
+                        onCheckedChange={(checked) => {
                           setCompare(
-                            event.target.checked
+                            checked === true
                               ? [...compare, item.id].slice(-2)
                               : compare.filter((id) => id !== item.id),
                           );

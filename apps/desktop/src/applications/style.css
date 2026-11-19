@@ -233,7 +233,7 @@
 }
 .assessment-table th,
 .assessment-table td {
-  padding: 0.4rem 0.5rem;
+  padding: 8px;
   border-bottom: 1px solid var(--border, #d9d9d9);
   text-align: left;
   vertical-align: top;
@@ -284,7 +284,7 @@
 .assessment-panel .assessment-evidence ul {
   display: grid;
   gap: 2px;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -293,12 +293,21 @@
   font-size: 14px;
   line-height: 1.4;
 }
-.assessment-panel .assessment-evidence .assessment-check input {
-  margin-block-start: 3px;
+.assessment-panel
+  .assessment-evidence
+  .assessment-check
+  [data-slot="checkbox"] {
+  margin-block-start: 2px;
 }
 .assessment-panel .assessment-cap {
   display: block;
   max-width: 22rem;
   margin-block-start: 4px;
   color: var(--warning-foreground, var(--readable-muted));
+}
+.assessment-panel .assessment-review-first {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-control);
+  background: var(--muted);
 }

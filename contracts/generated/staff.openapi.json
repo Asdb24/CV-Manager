@@ -768,6 +768,10 @@
             "title": "Reason Characters",
             "type": "integer"
           },
+          "reviewable_facts": {
+            "title": "Reviewable Facts",
+            "type": "integer"
+          },
           "rubric_id": {
             "anyOf": [
               {
@@ -817,6 +821,7 @@
           "current_revision",
           "history",
           "facts",
+          "reviewable_facts",
           "evidence_policy",
           "reason_characters",
           "ai"

@@ -103,6 +103,15 @@
   margin: 4px 0 0;
 }
 
+/* A link row is text, not a 46px button: no padding or minimum height. */
+.overview-desk
+  .overview-desk-row-copy
+  > [data-slot="button"][data-variant="link"] {
+  min-height: 0;
+  height: auto;
+  padding: 0;
+}
+
 .overview-desk .overview-desk-session {
   padding: 24px;
   border-radius: var(--radius-surface);
