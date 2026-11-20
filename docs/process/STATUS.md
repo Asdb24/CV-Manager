@@ -1,6 +1,6 @@
 # Trạng thái lộ trình 6 tuần
 
-Cập nhật 19/11/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 20/11/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này trước khi làm tiếp.
 
 ## Đã xong
@@ -18,7 +18,7 @@ local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này
 - Đăng nhập khi đã đủ số phiên trả 409 `AUTH_SESSION_LIMIT` kèm hướng dẫn, thay cho 401 sai
   nghĩa.
 
-### M1 – Lõi đánh giá không cần AI (PR #11, nhánh `claude/m1-core-evaluation`)
+### M1 – Lõi đánh giá không cần AI (PR #11, đã merge vào `main` ngày 19/11/2026)
 
 - Công cụ tính điểm chính xác `packages/foundation/src/cv_foundation/scoring.py`: thang 1–5,
   "Chưa rõ" không bao giờ thành 0, làm tròn một lần, thứ tự ưu tiên của chính sách.
@@ -52,15 +52,17 @@ local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này
 - Nút quyết định đang chọn trong danh sách dữ kiện được tô màu và đánh dấu đang chọn.
 - Test giao diện đầu-cuối `tests/ui/m1-evaluation.spec.ts` và ảnh demo trong `docs/demo/m1/`.
 
+### Gộp style giao diện (PR #12, đã merge vào `main` ngày 20/11/2026)
+
+- Các lớp CSS tham chiếu gộp thành một bộ style có thứ tự và dùng token; bộ kiểm tra
+  ai-design-check từ 345 cảnh báo còn 0.
+
 ## Còn lại
 
-### M1 (tuần 1–2)
+### M2 – Hai AI (tuần 2–3, đang làm trên nhánh `claude/m2-local-ai`)
 
-M1 đã đủ phần việc. Còn lại chỉ là chủ dự án thử trên máy, review PR #11 rồi merge. Ghi chú:
-hồ sơ tạo từ Phase 12 trở đi luôn gắn rubric đã duyệt, nên trạng thái "chưa gắn bộ tiêu chí"
-chỉ gặp ở dữ liệu cũ.
-
-### M2 – Hai AI (tuần 2–3)
+Đã tải và kiểm mã băm hai mô hình (Qwen3.5-4B Q4_K_M, d1-3B Q8_0). Cả hai chạy được trên
+llama.cpp b11681 trong trần RAM. Bản thiết kế ở `docs/design/M2_LOCAL_AI.md` trên nhánh M2.
 
 - AI 1 Qwen3.5-4B: trích dẫn theo tiêu chí, keyword khớp JD, tóm tắt, giải thích, thông tin
   cần xác minh, câu hỏi phỏng vấn, tất cả tiếng Việt. Trích dẫn nào không phải chuỗi con của
@@ -84,5 +86,5 @@ chỉ gặp ở dữ liệu cũ.
 ## Việc của chủ dự án
 
 - Đổi mật khẩu tài khoản demo đã lộ trong chat trước đây.
-- Duyệt và merge PR #10, sau đó PR của M1.
+- Duyệt và merge PR của M2 khi xong.
 - Gán nhãn 36 CV tổng hợp cho kiểm định AI (xem [AI_QUALIFICATION.md](AI_QUALIFICATION.md)).
