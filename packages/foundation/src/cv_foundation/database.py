@@ -320,9 +320,11 @@ def database_readiness(
     database: Database | None,
     *,
     document_storage_configured: bool = False,
+    local_ai: Capability | None = None,
 ) -> Readiness:
     available = database is not None and database.ready()
-    capabilities = unavailable_capabilities()
+    # Local AI is reported, never part of the aggregate: manual scoring works without it.
+    capabilities = unavailable_capabilities(local_ai)
     capabilities["database"] = Capability(
         state="ready" if available else "unavailable",
         required_dependencies=["database"],

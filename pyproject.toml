@@ -28,7 +28,6 @@ dev = [
     "jsonschema==4.26.0",
     "types-jsonschema==4.26.0.20261006",
 ]
-model-contract = ["onnxruntime==1.31.0", "tokenizers==0.23.3"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["packages/foundation/src/cv_foundation", "apps/api/src/cv_api", "apps/worker/src/cv_worker"]

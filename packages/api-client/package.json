@@ -6,7 +6,6 @@
   "exports": {
     "./public": "./src/public.ts",
     "./staff": "./src/staff.ts",
-    "./local-ai": "./src/local-ai.ts",
     "./configuration": "./src/configuration.ts",
     "./session": "./src/session.ts",
     "./company": "./src/company.ts",

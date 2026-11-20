@@ -32,8 +32,6 @@
     "verify:ui": "node scripts/tasks.mjs verify:ui",
     "verify:ui:dev": "node scripts/tasks.mjs verify:ui:dev",
     "verify:audit": "node scripts/tasks.mjs verify:audit",
-    "model:fetch": "node scripts/fetch_model.mjs",
-    "model:check": "node scripts/tasks.mjs model:check",
     "licenses:record": "node scripts/tasks.mjs licenses:record",
     "verify:checkpoint": "node scripts/checkpoint.mjs",
     "ui:reference:desktop": "vite --config scripts/reference-host/vite.config.ts --mode desktop",

@@ -1,0 +1,336 @@
+"""Local AI settings and manifest verification. No test starts a runtime or loads a model."""
+
+import hashlib
+import json
+import os
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from cv_api.app import create_app
+from cv_foundation.settings import Component, LocalAISettings, Profile, Settings, load_settings
+from cv_worker.local_ai.manifest import (
+    HashCache,
+    LocalAIManifest,
+    LocalAIReadiness,
+    Verification,
+    VerificationState,
+    check,
+    load_manifest,
+    verify,
+)
+from cv_worker.local_ai.qualification import prompt_digests
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def raw_config() -> dict[str, Any]:
+    raw: dict[str, Any] = json.loads((ROOT / "infra/config/test.json").read_text(encoding="utf-8"))
+    return raw
+
+
+def local_ai(**changes: Any) -> dict[str, Any]:
+    value: dict[str, Any] = raw_config()["local_ai"]
+    return {**value, **changes}
+
+
+PROMPTS = prompt_digests(LocalAISettings.model_validate(local_ai()))
+
+
+def test_configured_local_ai_values() -> None:
+    for profile in [Profile.DEVELOPMENT, Profile.TEST]:
+        settings = load_settings(ROOT / f"infra/config/{profile}.json", profile, Component.API)
+        ai = settings.local_ai
+        assert ai.peak_working_set_bytes == 5368709120
+        assert (ai.ai1_context_tokens, ai.ai2_context_tokens, ai.ai1_max_tokens) == (
+            16384,
+            8192,
+            1200,
+        )
+        assert str(ai.ai2_min_probability) == "0.5" and str(ai.ai2_min_margin) == "0.10"
+        assert ai.task_timeout_ms == 180000 and ai.quotes_per_criterion == 3
+        assert ai.threads == (6 if profile == Profile.DEVELOPMENT else 2)
+        assert ai.enabled is (profile == Profile.DEVELOPMENT)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"peak_working_set_bytes": 5368709121},
+        {"peak_working_set_bytes": 0},
+        {"threads": 0},
+        {"threads": 65},
+        {"threads": "6"},
+        {"enabled": "true"},
+        {"task_timeout_ms": 600001},
+        {"ai1_max_tokens": 16384},
+        {"request_timeout_ms": 180001},
+        {"startup_timeout_ms": 180001},
+        {"ai2_min_probability": "0"},
+        {"ai2_min_probability": "1"},
+        {"ai2_min_margin": "-0.1"},
+        {"ai2_min_margin": "NaN"},
+        {"ai2_min_probability": 0.5},
+        {"quotes_per_criterion": 0},
+        {"unknown": 1},
+    ],
+)
+def test_invalid_local_ai_settings(changes: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        LocalAISettings.model_validate(local_ai(**changes))
+
+
+def test_local_ai_section_is_required() -> None:
+    raw = raw_config()
+    del raw["local_ai"]
+    with pytest.raises(ValidationError):
+        Settings.model_validate(raw)
+
+
+def test_repository_manifest_pins_runtime_and_both_models() -> None:
+    manifest = load_manifest(ROOT / "contracts/model-manifest.json")
+    assert manifest.runtime_tag == "b11681"
+    assert manifest.server in {a.path for a in manifest.assets if a.role == "runtime"}
+    assert manifest.model("ai1").path == manifest.models["ai1"].file
+    assert manifest.model("ai2").path == manifest.models["ai2"].file
+    assert {m.license for m in manifest.models.values()} == {"Apache-2.0", "lfm1.0"}
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+FILES = {
+    "runtime": {"server.exe": b"synthetic server", "engine.dll": b"synthetic engine"},
+    "ai1": {"writer.gguf": b"synthetic writer model"},
+    "ai2": {"scorer.gguf": b"synthetic scorer model"},
+}
+
+
+def manifest_document(**changes: Any) -> dict[str, Any]:
+    assets = [
+        {"role": role, "path": name, "bytes": len(data), "sha256": sha(data)}
+        for role, files in FILES.items()
+        for name, data in files.items()
+    ]
+    source = {"repo": "synthetic/repo", "revision": "0" * 40, "license": "synthetic"}
+    document = {
+        "version": "local-ai-v2",
+        "runtime_tag": "synthetic",
+        "server": "server.exe",
+        "assets": assets,
+        "models": {
+            "ai1": {**source, "file": "writer.gguf"},
+            "ai2": {**source, "file": "scorer.gguf"},
+        },
+        "prompts": dict(PROMPTS),
+        "quote_normalization": "NFC+ws-collapse",
+    }
+    return {**document, **changes}
+
+
+@pytest.fixture
+def roots(tmp_path: Path) -> tuple[Path, Path]:
+    runtime, models = tmp_path / "runtime", tmp_path / "models"
+    for role, files in FILES.items():
+        root = runtime if role == "runtime" else models
+        root.mkdir(exist_ok=True)
+        for name, data in files.items():
+            (root / name).write_bytes(data)
+    return runtime, models
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda d: d.update(server="missing.exe"),
+        lambda d: d["assets"].append({**d["assets"][0], "path": "SERVER.EXE"}),
+        lambda d: d["models"]["ai1"].update(file="other.gguf"),
+        lambda d: d["models"].pop("ai2"),
+        lambda d: d["assets"][0].update(path="../server.exe"),
+        lambda d: d["assets"][0].update(path="C:/server.exe"),
+        lambda d: d["assets"][0].update(path="bin\\server.exe"),
+        lambda d: d["assets"][0].update(sha256="A" * 64),
+        lambda d: d["assets"][0].update(bytes=0),
+        lambda d: d.update(version="e5-v1"),
+        lambda d: d["prompts"].pop("ai2"),
+        lambda d: d.pop("prompts"),
+    ],
+)
+def test_invalid_manifest_is_rejected(mutate: Callable[[dict[str, Any]], None]) -> None:
+    document = manifest_document()
+    mutate(document)
+    with pytest.raises(ValidationError):
+        LocalAIManifest.model_validate(document)
+
+
+def test_verify_ready_and_cache_reuse(roots: tuple[Path, Path]) -> None:
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = HashCache()
+    assert verify(manifest, *roots, cache=cache).state == VerificationState.READY
+    assert cache.hashed == 4
+    assert verify(manifest, *roots, cache=cache).state == VerificationState.READY
+    assert cache.hashed == 4
+    # Same size, different content and time: the cached digest must not be reused.
+    model = roots[1] / "writer.gguf"
+    model.write_bytes(b"synthetic writer MODEL")
+    stat = model.stat()
+    os.utime(model, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+    result = verify(manifest, *roots, cache=cache)
+    assert result.state == VerificationState.MODEL_CORRUPT and result.asset == "writer.gguf"
+    assert cache.hashed == 5
+
+
+@pytest.mark.parametrize(
+    ("root", "name", "action", "state"),
+    [
+        (0, "server.exe", "delete", VerificationState.RUNTIME_MISSING),
+        (0, "engine.dll", "delete", VerificationState.RUNTIME_MISSING),
+        (0, "engine.dll", "alter", VerificationState.RUNTIME_MISSING),
+        (1, "scorer.gguf", "delete", VerificationState.MODEL_MISSING),
+        (1, "scorer.gguf", "truncate", VerificationState.MODEL_CORRUPT),
+        (1, "writer.gguf", "alter", VerificationState.MODEL_CORRUPT),
+    ],
+)
+def test_verify_reports_the_first_failing_asset(
+    roots: tuple[Path, Path], root: int, name: str, action: str, state: VerificationState
+) -> None:
+    path = roots[root] / name
+    if action == "delete":
+        path.unlink()
+    elif action == "truncate":
+        path.write_bytes(path.read_bytes()[:-1])
+    else:
+        path.write_bytes(path.read_bytes().upper())
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    result = verify(manifest, *roots, cache=HashCache())
+    assert result.state == state and result.asset == name
+    assert result.capability().state == "unavailable"
+
+
+def test_missing_runtime_wins_over_missing_models(tmp_path: Path) -> None:
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    result = verify(manifest, tmp_path / "runtime", tmp_path / "models", cache=HashCache())
+    assert result.state == VerificationState.RUNTIME_MISSING
+    assert result.capability().code == "LOCAL_AI_RUNTIME_MISSING"
+
+
+def enabled_settings(tmp_path: Path, roots: tuple[Path, Path], enabled: bool) -> Settings:
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(manifest_document()), encoding="utf-8")
+    raw = raw_config()
+    raw["local_ai"]["enabled"] = enabled
+    raw["dependencies"].update(
+        model_manifest=str(manifest), runtime_root=str(roots[0]), model_root=str(roots[1])
+    )
+    return Settings.model_validate(raw)
+
+
+def test_disabled_never_reads_assets(tmp_path: Path, roots: tuple[Path, Path]) -> None:
+    settings = enabled_settings(tmp_path, roots, enabled=False)
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = HashCache()
+    result = check(settings, manifest, prompts=PROMPTS, cache=cache)
+    assert result.state == VerificationState.DISABLED and result.capability().code == "AI_DISABLED"
+    assert cache.hashed == 0
+
+
+def test_an_unqualified_prompt_configuration_is_refused(
+    tmp_path: Path, roots: tuple[Path, Path]
+) -> None:
+    settings = enabled_settings(tmp_path, roots, enabled=True)
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = HashCache()
+    assert check(settings, manifest, prompts=PROMPTS, cache=cache).code == "LOCAL_AI_READY"
+    drifted = {**PROMPTS, "ai1": "f" * 64}
+    result = check(settings, manifest, prompts=drifted, cache=HashCache())
+    assert result.state == VerificationState.PROMPT_MISMATCH
+    assert result.capability().code == "LOCAL_AI_PROMPT_MISMATCH"
+
+
+@pytest.mark.parametrize("name", ["ggml-vulkan.dll", "GGML-CUDA.DLL"])
+def test_an_unpinned_backend_library_invalidates_the_runtime(
+    roots: tuple[Path, Path], name: str
+) -> None:
+    """ggml would load it from the server's folder although no hash covers it."""
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    (roots[0] / "llama-bench-impl.dll").write_bytes(b"not a backend")
+    assert verify(manifest, *roots, cache=HashCache()).state == VerificationState.READY
+    (roots[0] / name).write_bytes(b"unpinned backend")
+    result = verify(manifest, *roots, cache=HashCache())
+    assert result.state == VerificationState.RUNTIME_MISSING and result.asset == name
+
+
+class SlowCache(HashCache):
+    def __init__(self) -> None:
+        super().__init__()
+        self.release = threading.Event()
+
+    def sha256(self, path: Path) -> str | None:
+        self.release.wait(30)
+        return super().sha256(path)
+
+
+def test_readiness_never_waits_for_hashing(tmp_path: Path, roots: tuple[Path, Path]) -> None:
+    settings = enabled_settings(tmp_path, roots, enabled=True)
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = SlowCache()
+    readiness = LocalAIReadiness(settings, manifest, PROMPTS, cache=cache)
+    started = time.monotonic()
+    assert readiness.current().code == "LOCAL_AI_CHECKING"
+    assert readiness.current().code == "LOCAL_AI_CHECKING"
+    assert time.monotonic() - started < 5
+    # Cheap failures are reported at once, hashing or not.
+    (roots[1] / "scorer.gguf").write_bytes(b"short")
+    assert readiness.current().code == "LOCAL_AI_MODEL_CORRUPT"
+    (roots[1] / "scorer.gguf").write_bytes(FILES["ai2"]["scorer.gguf"])
+    cache.release.set()
+    assert wait_for(readiness).code == "LOCAL_AI_READY"
+    unqualified = LocalAIReadiness(settings, manifest, {**PROMPTS, "ai2": "f" * 64})
+    assert unqualified.current().code == "LOCAL_AI_PROMPT_MISMATCH"
+
+
+def wait_for(readiness: LocalAIReadiness) -> Verification:
+    deadline = time.monotonic() + 30
+    while True:
+        result = readiness.current()
+        if result.state != VerificationState.CHECKING or time.monotonic() > deadline:
+            return result
+        time.sleep(0.05)
+
+
+def test_readiness_reports_local_ai_outside_the_aggregate(
+    tmp_path: Path, roots: tuple[Path, Path]
+) -> None:
+    settings = enabled_settings(tmp_path, roots, enabled=True)
+    with TestClient(create_app(settings)) as client:
+        body = client.get("/ready").json()
+        deadline = time.monotonic() + 30
+        while body["capabilities"]["local_ai"]["code"] == "LOCAL_AI_CHECKING":
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+            body = client.get("/ready").json()
+        assert body["capabilities"]["local_ai"] == {
+            "state": "ready",
+            "required_dependencies": ["local_ai_runtime", "local_ai_models"],
+            "code": "LOCAL_AI_READY",
+            "owner_phase": "M2",
+        }
+        # No database in this profile: the aggregate stays false although AI is ready.
+        assert body["ready"] is False
+        (roots[1] / "scorer.gguf").unlink()
+        missing = client.get("/ready").json()["capabilities"]["local_ai"]
+        assert missing["code"] == "LOCAL_AI_MODEL_MISSING"
+        assert "scorer.gguf" not in json.dumps(missing)
+
+
+def test_unreadable_manifest_stops_startup(tmp_path: Path, roots: tuple[Path, Path]) -> None:
+    settings = enabled_settings(tmp_path, roots, enabled=True)
+    Path(settings.dependencies.model_manifest).write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="LOCAL_AI_MANIFEST_INVALID"):
+        create_app(settings)

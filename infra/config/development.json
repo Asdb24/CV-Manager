@@ -34,13 +34,6 @@
   },
   "resources": {
     "policy_version": "synthetic-resource-v1",
-    "ai_peak_working_set_bytes": 1610612736,
-    "ai_threads": 2,
-    "ai_batch_size": 4,
-    "ai_concurrency": 1,
-    "ai_timeout_ms": 60000,
-    "ai_max_tokens": 512,
-    "ai_max_chunks": 128,
     "max_pdf_bytes": 10485760,
     "max_pdf_pages": 100,
     "max_text_characters": 500000,
@@ -86,11 +79,28 @@
     "assessment_skill_only_max_level": 2,
     "assessment_levels_by_citations": [3, 4, 5]
   },
+  "local_ai": {
+    "enabled": true,
+    "peak_working_set_bytes": 5368709120,
+    "memory_headroom_bytes": 536870912,
+    "threads": 6,
+    "ai1_context_tokens": 16384,
+    "ai2_context_tokens": 8192,
+    "ai1_max_tokens": 1200,
+    "startup_timeout_ms": 60000,
+    "request_timeout_ms": 150000,
+    "task_timeout_ms": 180000,
+    "ai2_min_probability": "0.5",
+    "ai2_min_margin": "0.10",
+    "quotes_per_criterion": 3
+  },
   "dependencies": {
     "database_secret_env": null,
     "document_root": null,
     "temporary_root": ".local/ai-inputs",
     "model_manifest": "contracts/model-manifest.json",
+    "model_root": ".local/models",
+    "runtime_root": ".local/runtime",
     "authentication_policy_file": "infra/config/authentication-test.json"
   },
   "privacy": {

@@ -233,9 +233,6 @@ switch (task) {
   case "infra:check":
     run(python, ["-m", "scripts.infra_check"]);
     break;
-  case "model:check":
-    run(python, ["scripts/model_check.py"]);
-    break;
   case "licenses:record":
     run(python, ["scripts/licenses.py"]);
     break;

@@ -556,17 +556,16 @@
       },
       "imports": [
         "cv_api.app",
-        "cv_foundation.ai_contract",
         "cv_foundation.settings",
         "pathlib",
         "scripts.verification.core",
         "typing"
       ],
-      "line": 70,
+      "line": 68,
       "path": "scripts/export_schema.py",
       "reason": "Closed generator outputs only contracts/generated or private scratch, reparse rejected; never a historical/run evidence root.",
       "regression_test": "tests/verification/test_guard.py",
-      "source_sha256": "f53ac6ca0088df0b0ffbb06823af7474fa1a9883a7b14ce0c4d424aac1ca890b"
+      "source_sha256": "88836a66272ba0ae2835c7e58f0f099a63f09850c9f8d90a360a7b567370b812"
     },
     {
       "api": "write_text",
@@ -580,51 +579,16 @@
       },
       "imports": [
         "cv_api.app",
-        "cv_foundation.ai_contract",
         "cv_foundation.settings",
         "pathlib",
         "scripts.verification.core",
         "typing"
       ],
-      "line": 72,
+      "line": 70,
       "path": "scripts/export_schema.py",
       "reason": "Closed generator outputs only contracts/generated or private scratch, reparse rejected; never a historical/run evidence root.",
       "regression_test": "tests/verification/test_guard.py",
-      "source_sha256": "f53ac6ca0088df0b0ffbb06823af7474fa1a9883a7b14ce0c4d424aac1ca890b"
-    },
-    {
-      "api": "mkdir",
-      "call_sha256": "03b960a6509bef78a4ff55d25bda40d083a690b828f6844f4e493655041f92f9",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [],
-      "line": 49,
-      "path": "scripts/fetch_model.mjs",
-      "reason": "Pinned checksum-validated payload beneath artifacts/models; mutable ignored build acquisition only, NOT_RUN in repair.",
-      "regression_test": "tests/python/test_foundation.py",
-      "source_sha256": "4f9a6c652f254f72ba38316a939c3f7a6c090f98feda6fbfb2f66fd321f5e928"
-    },
-    {
-      "api": "writeFile",
-      "call_sha256": "1ab9f7ebb86c5fa2ff5da656dcdf81809035be0f054744076f002d261a192f02",
-      "category": "private-runtime",
-      "dependencies": {
-        "scripts/evidence.mjs": "f5b1e43d1047931202fb16ea43826b3bd6d323c4416f8e61a31014f43f5f37dc",
-        "scripts/verification/core.py": "9734f86489de594f115378b3ddc12bff1effb073fa8ad5f06e96c78d2dc37ca8",
-        "scripts/verification/processes.py": "22d3b21e35f59bfda9c5f0b285b012a77a5d10255b3ab4162c0022f5b8f42d59",
-        "scripts/verification/storage.py": "3d99642fdbfa1bc3f41423176be58193dbd42dd10b6a8b571ef54198831351b2"
-      },
-      "imports": [],
-      "line": 50,
-      "path": "scripts/fetch_model.mjs",
-      "reason": "Pinned checksum-validated payload beneath artifacts/models; mutable ignored build acquisition only, NOT_RUN in repair.",
-      "regression_test": "tests/python/test_foundation.py",
-      "source_sha256": "4f9a6c652f254f72ba38316a939c3f7a6c090f98feda6fbfb2f66fd321f5e928"
+      "source_sha256": "88836a66272ba0ae2835c7e58f0f099a63f09850c9f8d90a360a7b567370b812"
     },
     {
       "api": "write_text",
@@ -7483,7 +7447,6 @@
       },
       "imports": [
         "cv_api.app",
-        "cv_foundation.ai_contract",
         "cv_foundation.settings",
         "fastapi.testclient",
         "pathlib",
@@ -7494,7 +7457,7 @@
       "path": "tests/python/test_foundation.py",
       "reason": "Invalid/missing synthetic settings and model manifests under pytest tmp_path; replace manipulates strings only.",
       "regression_test": "tests/python/test_foundation.py",
-      "source_sha256": "459194fb24a6a4233538888f8c3103ba485e5ae023494629bb096b1b87d5bec1"
+      "source_sha256": "fc93df6bfafc5935174f39d8baa7b41f167dc92359d3f8592206ffd6a120e6d3"
     },
     {
       "api": "write_text",
@@ -7508,7 +7471,6 @@
       },
       "imports": [
         "cv_api.app",
-        "cv_foundation.ai_contract",
         "cv_foundation.settings",
         "fastapi.testclient",
         "pathlib",
@@ -7519,7 +7481,7 @@
       "path": "tests/python/test_foundation.py",
       "reason": "Invalid/missing synthetic settings and model manifests under pytest tmp_path; replace manipulates strings only.",
       "regression_test": "tests/python/test_foundation.py",
-      "source_sha256": "459194fb24a6a4233538888f8c3103ba485e5ae023494629bb096b1b87d5bec1"
+      "source_sha256": "fc93df6bfafc5935174f39d8baa7b41f167dc92359d3f8592206ffd6a120e6d3"
     },
     {
       "api": "write_text",
@@ -7533,7 +7495,6 @@
       },
       "imports": [
         "cv_api.app",
-        "cv_foundation.ai_contract",
         "cv_foundation.settings",
         "fastapi.testclient",
         "pathlib",
@@ -7544,7 +7505,7 @@
       "path": "tests/python/test_foundation.py",
       "reason": "Invalid/missing synthetic settings and model manifests under pytest tmp_path; replace manipulates strings only.",
       "regression_test": "tests/python/test_foundation.py",
-      "source_sha256": "459194fb24a6a4233538888f8c3103ba485e5ae023494629bb096b1b87d5bec1"
+      "source_sha256": "fc93df6bfafc5935174f39d8baa7b41f167dc92359d3f8592206ffd6a120e6d3"
     },
     {
       "api": "write_text",
@@ -7558,7 +7519,6 @@
       },
       "imports": [
         "cv_api.app",
-        "cv_foundation.ai_contract",
         "cv_foundation.settings",
         "fastapi.testclient",
         "pathlib",
@@ -7569,7 +7529,7 @@
       "path": "tests/python/test_foundation.py",
       "reason": "Invalid/missing synthetic settings and model manifests under pytest tmp_path; replace manipulates strings only.",
       "regression_test": "tests/python/test_foundation.py",
-      "source_sha256": "459194fb24a6a4233538888f8c3103ba485e5ae023494629bb096b1b87d5bec1"
+      "source_sha256": "fc93df6bfafc5935174f39d8baa7b41f167dc92359d3f8592206ffd6a120e6d3"
     },
     {
       "api": "replace",
@@ -7583,18 +7543,17 @@
       },
       "imports": [
         "cv_api.app",
-        "cv_foundation.ai_contract",
         "cv_foundation.settings",
         "fastapi.testclient",
         "pathlib",
         "pydantic",
         "typing"
       ],
-      "line": 273,
+      "line": 259,
       "path": "tests/python/test_foundation.py",
       "reason": "Invalid/missing synthetic settings and model manifests under pytest tmp_path; replace manipulates strings only.",
       "regression_test": "tests/python/test_foundation.py",
-      "source_sha256": "459194fb24a6a4233538888f8c3103ba485e5ae023494629bb096b1b87d5bec1"
+      "source_sha256": "fc93df6bfafc5935174f39d8baa7b41f167dc92359d3f8592206ffd6a120e6d3"
     },
     {
       "api": "screenshot",

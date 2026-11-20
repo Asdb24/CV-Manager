@@ -7,7 +7,6 @@ import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -712,54 +711,8 @@ def test_model_free_core_and_actual_http_socket(
                 created.status_code == 201
                 and created.json()["position"]["readiness"]["total_out_of_5"] is None
             )
-            attachment = {
-                "task_id": str(uuid4()),
-                "provenance": {
-                    **{
-                        k: "synthetic-unqualified"
-                        for k in [
-                            "input_manifest_digest",
-                            "model_manifest_digest",
-                            "tokenizer_digest",
-                            "runtime_version",
-                            "rule_version",
-                            "template_version",
-                            "ranking_version",
-                            "device_session_reference",
-                        ]
-                    },
-                    "execution_mode": "standalone",
-                },
-                "input_manifest": {
-                    **{
-                        k: str(uuid4())
-                        for k in [
-                            "manifest_id",
-                            "person_id",
-                            "privacy_epoch",
-                            "application_revision",
-                            "profile_revision",
-                            "jd_version",
-                        ]
-                    },
-                    "realm_key": w.settings.realm_key,
-                    "purpose_version": "synthetic-only",
-                    "consent_version": "synthetic-only",
-                    "evidence": [],
-                    "opaque_input_handle": "synthetic-not-admitted",
-                    "expires_at": (datetime.now(UTC) + timedelta(minutes=1)).isoformat(),
-                    "manifest_digest": "a" * 64,
-                },
-                "semantic_evidence": [],
-                "findings": [],
-                "questions": [],
-            }
-            unavailable = client.post(
-                "/staff/advisory-attachments", headers=a.headers(), json=attachment
-            )
-            assert unavailable.status_code == 503
-            assert unavailable.json()["code"] == "ADVISORY_ATTACHMENT_NOT_IMPLEMENTED"
-            assert client.get("/ready").json()["capabilities"]["local_ai"]["state"] == "unavailable"
+            local_ai = client.get("/ready").json()["capabilities"]["local_ai"]
+            assert local_ai["state"] == "unavailable" and local_ai["code"] == "AI_DISABLED"
             assert client.get("/public/jobs").status_code == 503
             assert client.post("/public/applications", json={}).status_code in {422, 503}
             with w.connect() as db:

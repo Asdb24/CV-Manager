@@ -40,8 +40,7 @@ The dependency ledger includes noninstalled foreign-platform optional npm packag
 | `npm run verify:ui:dev -- --config infra/config/development.json --profile development` | Run the same 10 shell/state/keyboard checks with the actual Next development server |
 | `npm run verify:audit -- --config infra/config/development.json --profile development` | Actual Lighthouse audits of desktop/public shell; report automated accessibility findings and measurement limits |
 | `npm run infra:check` | Real Compose config checks for both synthetic profiles and rejection of missing secrets; no database starts |
-| `npm run model:fetch -- --config infra/config/development.json --profile development` | Development/build-only acquisition of immutable model URLs; verify manifest and every asset hash/size |
-| `npm run model:check` | Verify pinned assets/license and Windows CPU artifact compatibility; no product advice service claim |
+| `GET /ready` (`capabilities.local_ai`) | Local AI runtime and models are placed by hand (see `docs/process/DEVELOPMENT.md`); readiness checks every file of `contracts/model-manifest.json` by size and SHA-256 and the prompt digests, never loading a model. The E5 `model:fetch`/`model:check` commands were removed in M2 |
 | `npm run licenses:record` | Save exact installed/locked upstream metadata, including optional platform dependencies |
 | `npm run verify:checkpoint` | Run all required commands in order, store actual output/exit codes and stop on the first failure |
 

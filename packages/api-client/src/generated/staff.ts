@@ -136,23 +136,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/staff/advisory-attachments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Attach Advisory */
-        post: operations["attachAdvisory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/staff/capabilities": {
         parameters: {
             query?: never;
@@ -970,46 +953,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AdvisoryAttachment */
-        AdvisoryAttachment: {
-            /** Findings */
-            findings: components["schemas"]["VerificationFinding"][];
-            input_manifest: components["schemas"]["ApprovedInputManifest"];
-            provenance: components["schemas"]["AdvisoryProvenance"];
-            /** Questions */
-            questions: components["schemas"]["InterviewQuestion"][];
-            /** Semantic Evidence */
-            semantic_evidence: components["schemas"]["SemanticSuggestion"][];
-            /**
-             * Task Id
-             * Format: uuid
-             */
-            task_id: string;
-        };
-        /** AdvisoryProvenance */
-        AdvisoryProvenance: {
-            /** Device Session Reference */
-            device_session_reference: string;
-            /**
-             * Execution Mode
-             * @enum {string}
-             */
-            execution_mode: "standalone" | "connected";
-            /** Input Manifest Digest */
-            input_manifest_digest: string;
-            /** Model Manifest Digest */
-            model_manifest_digest: string;
-            /** Ranking Version */
-            ranking_version: string;
-            /** Rule Version */
-            rule_version: string;
-            /** Runtime Version */
-            runtime_version: string;
-            /** Template Version */
-            template_version: string;
-            /** Tokenizer Digest */
-            tokenizer_digest: string;
-        };
         /** ApplicationConstraints */
         ApplicationConstraints: {
             /** Max Page Size */
@@ -1162,56 +1105,6 @@ export interface components {
              * @enum {string}
              */
             to_stage: "received" | "evaluating" | "interview" | "hired" | "not_continuing";
-        };
-        /** ApprovedInputManifest */
-        ApprovedInputManifest: {
-            /**
-             * Application Revision
-             * Format: uuid
-             */
-            application_revision: string;
-            /** Consent Version */
-            consent_version: string;
-            /** Evidence */
-            evidence: components["schemas"]["EvidenceReference"][];
-            /**
-             * Expires At
-             * Format: date-time
-             */
-            expires_at: string;
-            /**
-             * Jd Version
-             * Format: uuid
-             */
-            jd_version: string;
-            /** Manifest Digest */
-            manifest_digest: string;
-            /**
-             * Manifest Id
-             * Format: uuid
-             */
-            manifest_id: string;
-            /** Opaque Input Handle */
-            opaque_input_handle: string;
-            /**
-             * Person Id
-             * Format: uuid
-             */
-            person_id: string;
-            /**
-             * Privacy Epoch
-             * Format: uuid
-             */
-            privacy_epoch: string;
-            /**
-             * Profile Revision
-             * Format: uuid
-             */
-            profile_revision: string;
-            /** Purpose Version */
-            purpose_version: string;
-            /** Realm Key */
-            realm_key: string;
         };
         /** Assertion */
         Assertion: {
@@ -2172,22 +2065,6 @@ export interface components {
              */
             kind: "evidence_present";
         };
-        /** EvidenceReference */
-        EvidenceReference: {
-            /** Content Digest */
-            content_digest: string;
-            /**
-             * Document Version
-             * Format: uuid
-             */
-            document_version: string;
-            /** End */
-            end: number;
-            /** Page */
-            page: number;
-            /** Start */
-            start: number;
-        };
         /** ExtractionAssertion */
         ExtractionAssertion: {
             assertion: components["schemas"]["Assertion"];
@@ -2347,15 +2224,6 @@ export interface components {
              * @constant
              */
             version: "auth-v1";
-        };
-        /** InterviewQuestion */
-        InterviewQuestion: {
-            /** Evidence */
-            evidence: components["schemas"]["EvidenceReference"][];
-            /** Question Vi */
-            question_vi: string;
-            /** Template Key */
-            template_key: string;
         };
         /** JDCreate */
         JDCreate: {
@@ -3154,16 +3022,6 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** SemanticSuggestion */
-        SemanticSuggestion: {
-            /** Advisory Similarity */
-            advisory_similarity: number;
-            /** Criterion Key */
-            criterion_key: string;
-            evidence: components["schemas"]["EvidenceReference"];
-            /** Rank */
-            rank: number;
-        };
         /** SessionRevoke */
         SessionRevoke: {
             /**
@@ -3405,20 +3263,6 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
-        };
-        /** VerificationFinding */
-        VerificationFinding: {
-            /** Evidence */
-            evidence: components["schemas"]["EvidenceReference"][];
-            /** Message Vi */
-            message_vi: string;
-            /** Rule Key */
-            rule_key: string;
-            /**
-             * Status
-             * @constant
-             */
-            status: "to_verify";
         };
     };
     responses: never;
@@ -3797,57 +3641,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Readiness"];
-                };
-            };
-        };
-    };
-    attachAdvisory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdvisoryAttachment"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafeError"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafeError"];
                 };
             };
         };

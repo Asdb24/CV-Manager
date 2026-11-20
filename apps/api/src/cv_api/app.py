@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from cv_foundation.contracts import (
-    AdvisoryAttachment,
     JobProjection,
     Liveness,
     PublicCapabilities,
@@ -15,6 +14,8 @@ from cv_foundation.contracts import (
 )
 from cv_foundation.database import PersistenceError, configured_database, database_readiness
 from cv_foundation.settings import ClientConfiguration, Settings
+from cv_worker.local_ai import manifest as local_ai_manifest
+from cv_worker.local_ai.qualification import prompt_digests
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -64,6 +65,12 @@ RUBRIC_OPERATIONS = frozenset(
 
 def create_app(settings: Settings) -> FastAPI:
     database = configured_database(settings)
+    # Read once so a broken manifest stops startup; asset files are checked per readiness call,
+    # with hashing on a background thread so /ready never waits for it.
+    ai_manifest = local_ai_manifest.configured_manifest(settings)
+    ai_readiness = local_ai_manifest.LocalAIReadiness(
+        settings, ai_manifest, prompt_digests(settings.local_ai)
+    )
     authentication = Authentication(database, settings)
 
     def staff_authority(token: Annotated[str, Depends(proof)]) -> None:
@@ -71,6 +78,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Start the first verification now rather than on the first /ready.
+        ai_readiness.current()
         try:
             yield
         finally:
@@ -246,7 +255,10 @@ def create_app(settings: Settings) -> FastAPI:
     )
     def ready() -> JSONResponse:
         state = database_readiness(
-            "api", database, document_storage_configured=documents is not None
+            "api",
+            database,
+            document_storage_configured=documents is not None,
+            local_ai=ai_readiness.current().capability(),
         )
         return JSONResponse(
             status_code=200 if state.ready else 503,
@@ -296,16 +308,6 @@ def create_app(settings: Settings) -> FastAPI:
     )
     def staff_capabilities() -> StaffCapabilities:
         return StaffCapabilities(authentication="ready", code="AUTHENTICATED")
-
-    @app.post(
-        "/staff/advisory-attachments",
-        tags=["staff"],
-        operation_id="attachAdvisory",
-        dependencies=[Depends(staff_authority)],
-        responses={401: {"model": SafeError}, 503: {"model": SafeError}},
-    )
-    def attach_advisory(_: AdvisoryAttachment) -> None:
-        raise HTTPException(status_code=503, detail="ADVISORY_ATTACHMENT_NOT_IMPLEMENTED")
 
     # Projection schema is generated from the same authoritative model, not a second validator.
     @app.get(

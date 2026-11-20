@@ -1,111 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AdvisoryAttachment": {
-        "additionalProperties": false,
-        "properties": {
-          "findings": {
-            "items": {
-              "$ref": "#/components/schemas/VerificationFinding"
-            },
-            "title": "Findings",
-            "type": "array"
-          },
-          "input_manifest": {
-            "$ref": "#/components/schemas/ApprovedInputManifest"
-          },
-          "provenance": {
-            "$ref": "#/components/schemas/AdvisoryProvenance"
-          },
-          "questions": {
-            "items": {
-              "$ref": "#/components/schemas/InterviewQuestion"
-            },
-            "title": "Questions",
-            "type": "array"
-          },
-          "semantic_evidence": {
-            "items": {
-              "$ref": "#/components/schemas/SemanticSuggestion"
-            },
-            "title": "Semantic Evidence",
-            "type": "array"
-          },
-          "task_id": {
-            "format": "uuid",
-            "title": "Task Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "task_id",
-          "provenance",
-          "input_manifest",
-          "semantic_evidence",
-          "findings",
-          "questions"
-        ],
-        "title": "AdvisoryAttachment",
-        "type": "object"
-      },
-      "AdvisoryProvenance": {
-        "additionalProperties": false,
-        "properties": {
-          "device_session_reference": {
-            "title": "Device Session Reference",
-            "type": "string"
-          },
-          "execution_mode": {
-            "enum": [
-              "standalone",
-              "connected"
-            ],
-            "title": "Execution Mode",
-            "type": "string"
-          },
-          "input_manifest_digest": {
-            "title": "Input Manifest Digest",
-            "type": "string"
-          },
-          "model_manifest_digest": {
-            "title": "Model Manifest Digest",
-            "type": "string"
-          },
-          "ranking_version": {
-            "title": "Ranking Version",
-            "type": "string"
-          },
-          "rule_version": {
-            "title": "Rule Version",
-            "type": "string"
-          },
-          "runtime_version": {
-            "title": "Runtime Version",
-            "type": "string"
-          },
-          "template_version": {
-            "title": "Template Version",
-            "type": "string"
-          },
-          "tokenizer_digest": {
-            "title": "Tokenizer Digest",
-            "type": "string"
-          }
-        },
-        "required": [
-          "input_manifest_digest",
-          "model_manifest_digest",
-          "tokenizer_digest",
-          "runtime_version",
-          "rule_version",
-          "template_version",
-          "ranking_version",
-          "execution_mode",
-          "device_session_reference"
-        ],
-        "title": "AdvisoryProvenance",
-        "type": "object"
-      },
       "ApplicationConstraints": {
         "additionalProperties": false,
         "properties": {
@@ -531,91 +426,6 @@
           "created_at"
         ],
         "title": "ApplicationStageEvent",
-        "type": "object"
-      },
-      "ApprovedInputManifest": {
-        "additionalProperties": false,
-        "properties": {
-          "application_revision": {
-            "format": "uuid",
-            "title": "Application Revision",
-            "type": "string"
-          },
-          "consent_version": {
-            "title": "Consent Version",
-            "type": "string"
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/components/schemas/EvidenceReference"
-            },
-            "title": "Evidence",
-            "type": "array"
-          },
-          "expires_at": {
-            "format": "date-time",
-            "title": "Expires At",
-            "type": "string"
-          },
-          "jd_version": {
-            "format": "uuid",
-            "title": "Jd Version",
-            "type": "string"
-          },
-          "manifest_digest": {
-            "pattern": "^[a-f0-9]{64}$",
-            "title": "Manifest Digest",
-            "type": "string"
-          },
-          "manifest_id": {
-            "format": "uuid",
-            "title": "Manifest Id",
-            "type": "string"
-          },
-          "opaque_input_handle": {
-            "title": "Opaque Input Handle",
-            "type": "string"
-          },
-          "person_id": {
-            "format": "uuid",
-            "title": "Person Id",
-            "type": "string"
-          },
-          "privacy_epoch": {
-            "format": "uuid",
-            "title": "Privacy Epoch",
-            "type": "string"
-          },
-          "profile_revision": {
-            "format": "uuid",
-            "title": "Profile Revision",
-            "type": "string"
-          },
-          "purpose_version": {
-            "title": "Purpose Version",
-            "type": "string"
-          },
-          "realm_key": {
-            "title": "Realm Key",
-            "type": "string"
-          }
-        },
-        "required": [
-          "manifest_id",
-          "realm_key",
-          "person_id",
-          "privacy_epoch",
-          "purpose_version",
-          "consent_version",
-          "application_revision",
-          "profile_revision",
-          "jd_version",
-          "evidence",
-          "opaque_input_handle",
-          "expires_at",
-          "manifest_digest"
-        ],
-        "title": "ApprovedInputManifest",
         "type": "object"
       },
       "Assertion": {
@@ -3321,45 +3131,6 @@
         "title": "EvidencePresent",
         "type": "object"
       },
-      "EvidenceReference": {
-        "additionalProperties": false,
-        "properties": {
-          "content_digest": {
-            "pattern": "^[a-f0-9]{64}$",
-            "title": "Content Digest",
-            "type": "string"
-          },
-          "document_version": {
-            "format": "uuid",
-            "title": "Document Version",
-            "type": "string"
-          },
-          "end": {
-            "minimum": 0.0,
-            "title": "End",
-            "type": "integer"
-          },
-          "page": {
-            "minimum": 1.0,
-            "title": "Page",
-            "type": "integer"
-          },
-          "start": {
-            "minimum": 0.0,
-            "title": "Start",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "document_version",
-          "page",
-          "start",
-          "end",
-          "content_digest"
-        ],
-        "title": "EvidenceReference",
-        "type": "object"
-      },
       "ExtractionAssertion": {
         "additionalProperties": false,
         "properties": {
@@ -3780,33 +3551,6 @@
           "state"
         ],
         "title": "InstanceStatus",
-        "type": "object"
-      },
-      "InterviewQuestion": {
-        "additionalProperties": false,
-        "properties": {
-          "evidence": {
-            "items": {
-              "$ref": "#/components/schemas/EvidenceReference"
-            },
-            "title": "Evidence",
-            "type": "array"
-          },
-          "question_vi": {
-            "title": "Question Vi",
-            "type": "string"
-          },
-          "template_key": {
-            "title": "Template Key",
-            "type": "string"
-          }
-        },
-        "required": [
-          "template_key",
-          "question_vi",
-          "evidence"
-        ],
-        "title": "InterviewQuestion",
         "type": "object"
       },
       "JDCreate": {
@@ -6247,37 +5991,6 @@
         "title": "SafeError",
         "type": "object"
       },
-      "SemanticSuggestion": {
-        "additionalProperties": false,
-        "properties": {
-          "advisory_similarity": {
-            "maximum": 1.0,
-            "minimum": -1.0,
-            "title": "Advisory Similarity",
-            "type": "number"
-          },
-          "criterion_key": {
-            "title": "Criterion Key",
-            "type": "string"
-          },
-          "evidence": {
-            "$ref": "#/components/schemas/EvidenceReference"
-          },
-          "rank": {
-            "exclusiveMinimum": 0.0,
-            "title": "Rank",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "criterion_key",
-          "evidence",
-          "advisory_similarity",
-          "rank"
-        ],
-        "title": "SemanticSuggestion",
-        "type": "object"
-      },
       "SessionRevoke": {
         "additionalProperties": false,
         "properties": {
@@ -6853,39 +6566,6 @@
         ],
         "title": "ValidationError",
         "type": "object"
-      },
-      "VerificationFinding": {
-        "additionalProperties": false,
-        "properties": {
-          "evidence": {
-            "items": {
-              "$ref": "#/components/schemas/EvidenceReference"
-            },
-            "title": "Evidence",
-            "type": "array"
-          },
-          "message_vi": {
-            "title": "Message Vi",
-            "type": "string"
-          },
-          "rule_key": {
-            "title": "Rule Key",
-            "type": "string"
-          },
-          "status": {
-            "const": "to_verify",
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "rule_key",
-          "message_vi",
-          "evidence",
-          "status"
-        ],
-        "title": "VerificationFinding",
-        "type": "object"
       }
     },
     "securitySchemes": {
@@ -7344,70 +7024,6 @@
         "summary": "Ready",
         "tags": [
           "system"
-        ]
-      }
-    },
-    "/staff/advisory-attachments": {
-      "post": {
-        "operationId": "attachAdvisory",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdvisoryAttachment"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SafeError"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SafeError"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Attach Advisory",
-        "tags": [
-          "staff"
         ]
       }
     },

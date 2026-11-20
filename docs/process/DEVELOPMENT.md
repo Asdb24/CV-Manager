@@ -50,6 +50,29 @@ Lần đầu, script tạo tài khoản quản trị và ghi thông tin đăng n
 `infra/config/development-stack.json`. Thêm `--reset` để xóa database phát triển và
 `.local/dev` rồi bắt đầu lại.
 
+### AI local (tùy chọn)
+
+API không bao giờ tải mô hình hay runtime; chấm tay vẫn chạy khi thiếu AI. Tên file, kích thước
+và SHA-256 của từng file nằm trong `contracts/model-manifest.json`. Cấu hình phát triển đọc:
+
+- `dependencies.runtime_root` = `.local/runtime`: giải nén bản llama.cpp **b11681** dành cho
+  Windows CPU x64 (`llama-b11681-bin-win-cpu-x64.zip`) vào đây, để `llama-server.exe` và các
+  file `.dll` nằm ngay trong thư mục này. Manifest băm `llama-server.exe` và mọi `.dll` mà máy
+  chủ nạp (`ggml*.dll`, `llama*.dll`, `mtmd.dll`, `libomp.dll`); thiếu hoặc khác một file là
+  runtime không hợp lệ. Một `ggml*.dll` không có trong manifest (ví dụ bản CUDA hay Vulkan giải
+  nén chồng lên) cũng làm runtime không hợp lệ, vì ggml tự nạp mọi thư viện như vậy.
+- `dependencies.model_root` = `.local/models`: đặt hai file GGUF đúng tên trong manifest.
+
+`scripts.dev_stack` ghi hai đường dẫn này thành đường dẫn tuyệt đối vào `.local/dev/api.json`;
+script không sao chép gì. `GET /ready` báo `capabilities.local_ai`: `LOCAL_AI_READY`,
+`AI_DISABLED` (`local_ai.enabled` là `false`), `LOCAL_AI_RUNTIME_MISSING`,
+`LOCAL_AI_MODEL_MISSING`, `LOCAL_AI_MODEL_CORRUPT`, `LOCAL_AI_PROMPT_MISMATCH` (prompt, lược
+đồ hay tham số giải mã trong code khác digest `prompts` của manifest, tức cấu hình chưa được
+kiểm định) hoặc `LOCAL_AI_CHECKING`. API băm hai mô hình trên một luồng nền ngay khi khởi động
+(vài giây); trong lúc đó `/ready` trả `LOCAL_AI_CHECKING` mà không chờ. Các lần sau dùng lại
+kết quả khi kích thước và thời điểm sửa file không đổi. `local_ai` không ảnh hưởng tới cờ
+`ready` chung.
+
 Khi API đang chạy, nạp một bộ dữ liệu mẫu (công ty, vị trí có bộ tiêu chí đã duyệt, hai ứng
 viên và hồ sơ ứng tuyển) qua chính API:
 

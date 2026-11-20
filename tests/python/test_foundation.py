@@ -4,7 +4,6 @@ from typing import Any
 
 import pytest
 from cv_api.app import create_app
-from cv_foundation.ai_contract import create_contract_app
 from cv_foundation.settings import (
     Component,
     Profile,
@@ -29,7 +28,8 @@ def raw_config() -> dict[str, Any]:
 def test_explicit_valid_configuration(profile: Profile, component: Component) -> None:
     config = load_settings(ROOT / f"infra/config/{profile}.json", profile, component)
     assert config.profile == profile
-    assert config.resources.ai_peak_working_set_bytes == 1610612736
+    assert config.local_ai.peak_working_set_bytes == 5368709120
+    assert config.local_ai.enabled is (profile == Profile.DEVELOPMENT)
 
 
 @pytest.mark.parametrize(
@@ -73,7 +73,7 @@ def test_invalid_configurations(case: str) -> None:
     elif case == "redirect":
         raw["network"]["redirect_policy"] = "follow"
     elif case == "memory":
-        raw["resources"]["ai_peak_working_set_bytes"] += 1
+        raw["local_ai"]["peak_working_set_bytes"] += 1
     elif case == "page_size":
         raw["resources"]["public_page_size"] = 0
     elif case == "real_data":
@@ -220,6 +220,9 @@ def test_public_staff_authority_and_safe_errors() -> None:
         assert unavailable.json()["capabilities"]["document"]["state"] == "unavailable"
         assert unavailable.json()["implemented_dependencies"] == ["database"]
         assert unavailable.json()["capabilities"]["database"]["state"] == "unavailable"
+        # The test profile turns local AI off; readiness says so without touching any model.
+        assert unavailable.json()["capabilities"]["local_ai"]["state"] == "unavailable"
+        assert unavailable.json()["capabilities"]["local_ai"]["code"] == "AI_DISABLED"
         for token in [None, "synthetic-untrusted-token"]:
             headers = {"Authorization": f"Bearer {token}"} if token else {}
             assert client.get("/staff/capabilities", headers=headers).status_code == 401
@@ -236,23 +239,6 @@ def test_public_staff_authority_and_safe_errors() -> None:
         assert bad.status_code == 422
         assert "SYNTHETIC_SECRET_TEXT" not in bad.text
         assert "input" not in bad.json()
-
-
-def test_ai_is_schema_only_and_no_arbitrary_path_contract() -> None:
-    app = create_contract_app()
-    schema = app.openapi()
-    dto = schema["components"]["schemas"]["AITaskRequest"]
-    assert dto["additionalProperties"] is False
-    assert not {"path", "process", "destination", "command"} & dto["properties"].keys()
-    with TestClient(app) as client:
-        assert (
-            client.post(
-                "/ai/tasks",
-                headers={"Authorization": "Bearer synthetic-untrusted"},
-                json={"path": "../anything"},
-            ).status_code
-            == 503
-        )
 
 
 def test_exact_native_origin_and_foreign_origin_denied() -> None:
