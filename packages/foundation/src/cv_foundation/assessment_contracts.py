@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import Field, StrictBool, StrictInt, model_validator
 
+from cv_foundation.ai_proposal_contracts import AiJob, AiProposal, AiState
 from cv_foundation.rubric_contracts import (
     EvidencePresent,
     Key,
@@ -56,6 +57,9 @@ class RatingInput(ClosedModel):
     # Reviewed CV facts (fact review ids) the rating rests on. When the candidate has any
     # usable reviewed fact, a 1-5 level must cite at least one.
     evidence: Annotated[list[UUID], Field(max_length=20)] = Field(default_factory=list)
+    # Why the rater left the AI level. Required exactly when a proposal is given and this
+    # level differs from it; the database derives the rating's source and enforces this.
+    override_reason: str | None = None
 
     @model_validator(mode="after")
     def _cited_means_confirmed(self) -> RatingInput:
@@ -72,6 +76,8 @@ class AssessmentWrite(ClosedModel):
     ratings: Annotated[list[RatingInput], Field(min_length=1, max_length=64)]
     # Required when expected_revision > 0; its length limit comes from configuration.
     reason: str | None = None
+    # The AI proposal the rater scored against, if any; it decides each rating's source.
+    ai_proposal_id: UUID | None = None
 
 
 class EvidenceFact(ClosedModel):
@@ -97,6 +103,8 @@ class RatingRecord(ClosedModel):
     source: RatingSource
     evidence_confirmed: bool
     evidence: list[EvidenceFact]
+    # Set exactly when source is ai_overridden.
+    override_reason: str | None
 
 
 class AssessmentRecord(ClosedModel):
@@ -117,6 +125,8 @@ class AssessmentRecord(ClosedModel):
     actor_login_name: str | None
     reason: str | None
     created_at: datetime
+    # The AI proposal this revision was scored against; null for a staff-only revision.
+    ai_proposal_id: UUID | None
     ratings: list[RatingRecord]
 
 
@@ -153,4 +163,9 @@ class AssessmentContext(ClosedModel):
     # The level ceiling each set of cited facts allows; the server enforces the same rule.
     evidence_policy: EvidencePolicy
     reason_characters: int
-    ai: Literal["unavailable"]
+    ai: AiState
+    # The readiness code when unavailable, the job's error code when failed, else null.
+    ai_reason: str | None
+    # The newest AI job and proposal; a proposal is advice and never an assessment.
+    job: AiJob | None
+    proposal: AiProposal | None

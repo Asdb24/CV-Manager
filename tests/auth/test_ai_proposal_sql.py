@@ -1,0 +1,726 @@
+"""M2 migration 0052: AI jobs, append-only proposals and SQL-derived rating sources."""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid4
+
+import psycopg
+import pytest
+from phase12_fixture import network_workspace
+from psycopg.types.json import Jsonb
+from role_business_fixture import create_candidate
+from test_phase12_backend import APPLICATIONS, Recruitment, checked, setup_recruitment
+from test_phase12_migration import migrate, migration_revision
+
+PREDECESSOR = "0051_assessment_evidence"
+HEAD = "0052_ai_proposal"
+DIGEST = "c" * 64
+# The test runner: its id and the secret it queues every job with.
+RUNNER = uuid4()
+SECRET = bytes(range(32))
+OTHER_SECRET = bytes(range(1, 33))
+
+
+@pytest.fixture
+def recruitment(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Iterator[Recruitment]:
+    with network_workspace(pytestconfig, monkeypatch, tmp_path) as workspace:
+        yield setup_recruitment(workspace)
+
+
+def runtime(r: Recruitment, token: str | None = None) -> psycopg.Connection[Any]:
+    db = r.workspace.connect("cv_runtime")
+    if token is not None:
+        db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, token))
+    return db
+
+
+def staff_call(r: Recruitment, statement: str, parameters: tuple[Any, ...]) -> Any:
+    """One staff transaction as the API runs it: bind, call, validate, commit."""
+    with runtime(r, r.recruiter.token) as db:
+        row = db.execute(statement, parameters).fetchone()
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    assert row is not None
+    return row[0]
+
+
+def runner_call(r: Recruitment, statement: str, parameters: tuple[Any, ...] = ()) -> Any:
+    with runtime(r) as db:
+        row = db.execute(statement, parameters).fetchone()
+    assert row is not None
+    return row[0]
+
+
+def application_id(application: dict[str, Any]) -> str:
+    return str(application["application"]["id"])
+
+
+def create_job(
+    r: Recruitment,
+    application: dict[str, Any],
+    key: str | None = None,
+    *,
+    runner: UUID = RUNNER,
+    secret: bytes = SECRET,
+) -> Any:
+    return staff_call(
+        r,
+        "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)",
+        (
+            application_id(application),
+            key or uuid4(),
+            runner,
+            hashlib.sha256(secret).hexdigest(),
+        ),
+    )
+
+
+def claim(r: Recruitment, job: str, secret: bytes = SECRET) -> Any:
+    return runner_call(r, "SELECT cv.ai_job_claim_v1(%s,%s)", (job, secret))
+
+
+def complete(r: Recruitment, job: str, body: Any, secret: bytes = SECRET) -> Any:
+    return runner_call(
+        r,
+        "SELECT cv.ai_job_complete_v1(%s,%s,%s)",
+        (job, secret, None if body is None else Jsonb(body)),
+    )
+
+
+def fail_job(r: Recruitment, job: str, code: str, secret: bytes = SECRET) -> Any:
+    return runner_call(r, "SELECT cv.ai_job_fail_v1(%s,%s,%s)", (job, secret, code))
+
+
+def second_application(r: Recruitment, name: str) -> dict[str, Any]:
+    candidate = create_candidate(r.workspace, r.business, display_name=name)
+    return checked(
+        r.workspace.client.post(
+            APPLICATIONS,
+            headers=r.recruiter.headers(),
+            json={"candidate_id": candidate["id"], "position_id": r.position["position_id"]},
+        ),
+        201,
+    )
+
+
+def proposal(level: int | None = 3, **changes: Any) -> dict[str, Any]:
+    """A valid proposal for the fixture rubric (one criterion, "practice")."""
+    criterion: dict[str, Any] = {
+        "criterion_key": "practice",
+        "level": level,
+        "reason": "scored" if level is not None else "no_quotes",
+        "probabilities": (
+            {"1": 0.05, "2": 0.1, "3": 0.7, "4": 0.1, "5": 0.05} if level is not None else None
+        ),
+        "quotes": [{"page": 1, "start": 0, "end": 6, "text": "Python"}]
+        if level is not None
+        else [],
+        "jd_keywords": ["Python"],
+        "explanation_vi": "Có kinh nghiệm Python thực tế.",
+        "suggested_review_ids": [],
+    }
+    body: dict[str, Any] = {
+        "runtime_tag": "b11681",
+        "manifest_digest": DIGEST,
+        "criteria": [criterion],
+        "summary_vi": "Ứng viên phù hợp một phần.",
+        "verify_items_vi": ["Xác minh dự án gần nhất."],
+        "interview_questions_vi": ["Bạn đã dùng Python vào việc gì?"],
+        "rejected_quotes": 0,
+    }
+    body.update(changes)
+    return body
+
+
+def completed_proposal(
+    r: Recruitment, application: dict[str, Any], level: int | None = 3
+) -> dict[str, Any]:
+    job = create_job(r, application)["job"]
+    claimed = claim(r, job["id"])
+    assert claimed["id"] == job["id"]
+    record: dict[str, Any] = complete(r, job["id"], proposal(level))
+    return record
+
+
+def job_rows(r: Recruitment) -> list[tuple[Any, ...]]:
+    with r.workspace.connect() as db:
+        return db.execute(
+            "SELECT application_id::text,state,error_code,started_at IS NOT NULL,"
+            "finished_at IS NOT NULL FROM cv.ai_assessment_job ORDER BY created_at"
+        ).fetchall()
+
+
+def proposal_count(r: Recruitment) -> int:
+    with r.workspace.connect() as db:
+        row = db.execute("SELECT count(*) FROM cv.ai_assessment_proposal").fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def test_one_open_job_per_application_and_same_key_replays(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    key = str(uuid4())
+    first = create_job(r, application, key)
+    assert first["replayed"] is False
+    assert first["job"]["state"] == "queued" and first["job"]["error_code"] is None
+    assert set(first["job"]) == {
+        "id",
+        "application_id",
+        "state",
+        "error_code",
+        "created_at",
+        "finished_at",
+    }
+    again = create_job(r, application, key)
+    assert again == {"job": first["job"], "replayed": True}
+    with pytest.raises(psycopg.Error, match="AI_BUSY") as busy:
+        create_job(r, application)
+    assert busy.value.sqlstate == "P1701"
+    # The partial unique index holds even for a writer that skips the function.
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        with r.workspace.connect() as db:
+            db.execute(
+                "INSERT INTO cv.ai_assessment_job(tenant_id,scope_id,id,application_id,"
+                "position_id,rubric_definition_id,state,runner_id,runner_digest,created_by) "
+                "SELECT tenant_id,scope_id,gen_random_uuid(),application_id,position_id,"
+                "rubric_definition_id,'queued',runner_id,runner_digest,created_by "
+                "FROM cv.ai_assessment_job"
+            )
+    # Another application may run, and a finished job frees its application.
+    other = second_application(r, "SYNTHETIC second AI candidate")
+    assert create_job(r, other)["job"]["state"] == "queued"
+    fail_job(r, first["job"]["id"], "AI_MODEL_MISSING")
+    assert create_job(r, application)["job"]["state"] == "queued"
+    assert [row[1] for row in job_rows(r)] == ["failed", "queued", "queued"]
+
+
+def test_create_needs_write_permission_and_an_approved_rubric(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    with pytest.raises(psycopg.Error, match="APPLICATION_NOT_FOUND"):
+        staff_call(r, "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)", (uuid4(), uuid4(), RUNNER, DIGEST))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        # No staff session bound: the runner role alone cannot queue work.
+        runner_call(
+            r,
+            "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)",
+            (application_id(application), uuid4(), RUNNER, DIGEST),
+        )
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=%s",
+            (application_id(application),),
+        )
+    with pytest.raises(psycopg.Error, match="APPLICATION_LIFECYCLE_CONFLICT"):
+        create_job(r, application)
+    assert job_rows(r) == []
+
+
+def test_the_runner_needs_the_job_secret(recruitment: Recruitment) -> None:
+    r = recruitment
+    job = create_job(r, r.create())["job"]
+    # No staff session is bound: the job's secret is the only authority the runner has.
+    for statement, parameters in [
+        ("SELECT cv.ai_job_claim_v1(%s,%s)", (job["id"], OTHER_SECRET)),
+        ("SELECT cv.ai_job_fail_v1(%s,%s,%s)", (job["id"], OTHER_SECRET, "AI_TIMEOUT")),
+        ("SELECT cv.ai_job_claim_v1(%s,%s)", (uuid4(), SECRET)),
+    ]:
+        with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND") as refused:
+            runner_call(r, statement, parameters)
+        assert refused.value.sqlstate == "P1703"
+    for secret in (None, b"short"):
+        with pytest.raises(psycopg.Error, match="AI_INPUT_INVALID"):
+            runner_call(r, "SELECT cv.ai_job_claim_v1(%s,%s)", (job["id"], secret))
+    other = create_job(r, second_application(r, "SYNTHETIC held AI"), secret=OTHER_SECRET)["job"]
+    # Only the queued jobs of the given secrets are held, in the order asked.
+    held = runner_call(
+        r,
+        "SELECT cv.ai_job_held_v1(%s,%s)",
+        ([other["id"], job["id"], str(uuid4())], [OTHER_SECRET, OTHER_SECRET, SECRET]),
+    )
+    assert held == [UUID(other["id"])]
+    assert claim(r, job["id"])["state"] == "running"
+    with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT"):
+        claim(r, job["id"])
+    with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND"):
+        complete(r, job["id"], proposal(), OTHER_SECRET)
+    assert runner_call(
+        r,
+        "SELECT cv.ai_job_held_v1(%s,%s)",
+        ([job["id"], other["id"]], [SECRET, OTHER_SECRET]),
+    ) == [UUID(other["id"])]
+    assert proposal_count(r) == 0
+    assert [(row[1], row[3]) for row in job_rows(r)] == [("running", True), ("queued", False)]
+    # The secret itself is never stored, only its digest.
+    with r.workspace.connect() as db:
+        stored = db.execute(
+            "SELECT runner_id,runner_digest FROM cv.ai_assessment_job ORDER BY created_at"
+        ).fetchall()
+    assert stored == [
+        (RUNNER, hashlib.sha256(SECRET).hexdigest()),
+        (RUNNER, hashlib.sha256(OTHER_SECRET).hexdigest()),
+    ]
+
+
+def test_replay_returns_the_job_of_a_used_key_and_writes_nothing(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    target = application_id(application)
+    key = str(uuid4())
+    assert staff_call(r, "SELECT cv.ai_job_replay_v1(%s,%s)", (target, key)) == {"job": None}
+    job = create_job(r, application, key)["job"]
+    assert staff_call(r, "SELECT cv.ai_job_replay_v1(%s,%s)", (target, key)) == {"job": job}
+    other = second_application(r, "SYNTHETIC replay AI")
+    with pytest.raises(psycopg.Error, match="IDEMPOTENCY_CONFLICT"):
+        staff_call(r, "SELECT cv.ai_job_replay_v1(%s,%s)", (application_id(other), key))
+    with pytest.raises(psycopg.Error, match="APPLICATION_NOT_FOUND"):
+        staff_call(r, "SELECT cv.ai_job_replay_v1(%s,%s)", (uuid4(), key))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        runner_call(r, "SELECT cv.ai_job_replay_v1(%s,%s)", (target, key))
+    assert len(job_rows(r)) == 1
+
+
+def invalid_proposals() -> list[tuple[str, dict[str, Any] | None]]:
+    def criterion(**changes: Any) -> dict[str, Any]:
+        body = proposal()
+        body["criteria"][0].update(changes)
+        return body
+
+    quote = {"page": 1, "start": 0, "end": 6, "text": "Python"}
+    duplicate = proposal()
+    duplicate["criteria"].append(copy.deepcopy(duplicate["criteria"][0]))
+    extra = proposal()
+    extra["model"] = "other"
+    missing = proposal()
+    del missing["summary_vi"]
+    return [
+        ("null", None),
+        ("no criteria", proposal(criteria=[])),
+        ("duplicate criterion", duplicate),
+        ("unknown criterion", criterion(criterion_key="other")),
+        ("extra field", extra),
+        ("missing field", missing),
+        ("level 6", criterion(level=6)),
+        ("level 0", criterion(level=0)),
+        ("fractional level", criterion(level=2.5)),
+        ("unknown reason", criterion(reason="guess")),
+        ("scored without level", criterion(level=None)),
+        ("level without score", criterion(reason="low_confidence")),
+        ("no_quotes with quotes", criterion(level=None, reason="no_quotes", probabilities=None)),
+        ("scored without quotes", criterion(quotes=[])),
+        ("missing probability", criterion(probabilities={"1": 0.5, "2": 0.5})),
+        (
+            "probability above 1",
+            criterion(probabilities={"1": 0, "2": 0, "3": 1.5, "4": 0, "5": 0}),
+        ),
+        ("page 0", criterion(quotes=[{**quote, "page": 0}])),
+        ("start not before end", criterion(quotes=[{**quote, "start": 6, "end": 6, "text": ""}])),
+        ("span length", criterion(quotes=[{**quote, "end": 7}])),
+        ("quote field", criterion(quotes=[{**quote, "source": "ai1"}])),
+        ("unknown review", criterion(suggested_review_ids=[str(uuid4())])),
+        ("not a uuid", criterion(suggested_review_ids=["fact-1"])),
+        ("control character", proposal(summary_vi="Tóm tắt\x07")),
+        ("bad digest", proposal(manifest_digest="C" * 64)),
+        ("bad runtime tag", proposal(runtime_tag="b 11681")),
+        ("negative rejected", proposal(rejected_quotes=-1)),
+        ("text item", proposal(verify_items_vi=[1])),
+    ]
+
+
+def test_complete_refuses_an_invalid_proposal(recruitment: Recruitment) -> None:
+    r = recruitment
+    job = create_job(r, r.create())["job"]
+    # A queued job has not run, so it cannot complete.
+    with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT") as early:
+        complete(r, job["id"], proposal())
+    assert early.value.sqlstate == "P1702"
+    claim(r, job["id"])
+    for label, body in invalid_proposals():
+        with pytest.raises(psycopg.Error, match="AI_PROPOSAL_INVALID") as refused:
+            complete(r, job["id"], body)
+        assert refused.value.sqlstate == "P1704", label
+    assert proposal_count(r) == 0 and job_rows(r)[0][1] == "running"
+    stored = complete(r, job["id"], proposal())
+    assert stored["job_id"] == job["id"] and stored["criteria"] == proposal()["criteria"]
+    assert stored["manifest_digest"] == DIGEST and stored["rejected_quotes"] == 0
+    assert job_rows(r)[0][1:] == ("completed", None, True, True)
+    with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT"):
+        complete(r, job["id"], proposal())
+    with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND"):
+        complete(r, str(uuid4()), proposal())
+    assert proposal_count(r) == 1
+
+
+def insert_review(
+    r: Recruitment,
+    application: dict[str, Any],
+    item: int,
+    *,
+    revision: int = 1,
+    previous: UUID | None = None,
+    decision: str = "confirmed",
+    document: UUID | None = None,
+) -> UUID:
+    review = uuid4()
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.fact_review(tenant_id,scope_id,id,document_id,content_digest,"
+            "definition_digest,item,revision,previous_id,decision,note,actor_id) "
+            "SELECT tenant_id,scope_id,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s "
+            "FROM cv.application WHERE id=%s",
+            (
+                review,
+                document or uuid4(),
+                "a" * 64,
+                "b" * 64,
+                item,
+                revision,
+                previous,
+                decision,
+                None if revision == 1 else "Duyệt lại",
+                r.recruiter.user,
+                application_id(application),
+            ),
+        )
+    return review
+
+
+def test_suggested_reviews_must_be_facts_of_the_candidate(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    review = insert_review(r, application, 1)
+    document = uuid4()
+    revised = insert_review(r, application, 2, document=document)
+    rejected = insert_review(r, application, 3, decision="rejected")
+    job = create_job(r, application)["job"]
+    claim(r, job["id"])
+    body = proposal()
+    body["criteria"][0]["suggested_review_ids"] = [str(review), str(review)]
+    with pytest.raises(psycopg.Error, match="AI_PROPOSAL_INVALID"):
+        complete(r, job["id"], body)
+    # Reviewed again after the job read it: the older review no longer counts as evidence.
+    insert_review(r, application, 2, revision=2, previous=revised, document=document)
+    body["criteria"][0]["suggested_review_ids"] = [str(rejected), str(review), str(revised)]
+    stored = complete(r, job["id"], body)
+    # Only usable evidence is kept, so "Dùng đề xuất" never cites a fact the save refuses.
+    assert stored["criteria"][0]["suggested_review_ids"] == [str(review)]
+    assert stored["criteria"][0]["quotes"] == body["criteria"][0]["quotes"]
+
+
+def test_proposals_are_append_only(recruitment: Recruitment) -> None:
+    r = recruitment
+    completed_proposal(r, r.create())
+    with r.workspace.connect() as db:
+        privileges = db.execute(
+            "SELECT has_table_privilege('cv_guard','cv.ai_assessment_proposal','UPDATE'),"
+            "has_table_privilege('cv_guard','cv.ai_assessment_proposal','DELETE'),"
+            "has_table_privilege('cv_runtime','cv.ai_assessment_proposal','SELECT'),"
+            "has_table_privilege('cv_runtime','cv.ai_assessment_job','SELECT')"
+        ).fetchone()
+    assert privileges == (False, False, False, False)
+    for statement in [
+        "SELECT count(*) FROM cv.ai_assessment_proposal",
+        "UPDATE cv.ai_assessment_proposal SET summary_vi='khác'",
+        "UPDATE cv.ai_assessment_job SET state='queued'",
+    ]:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with runtime(r) as db:
+                db.execute(statement)
+    # Even the table owner's path is sealed: history never changes in place.
+    for statement in [
+        "UPDATE cv.ai_assessment_proposal SET summary_vi='khác'",
+        "DELETE FROM cv.ai_assessment_proposal",
+    ]:
+        with pytest.raises(psycopg.Error, match="IMMUTABLE_HISTORY"):
+            with r.workspace.connect() as db:
+                db.execute(statement)
+    assert proposal_count(r) == 1
+
+
+def test_fail_interrupt_and_forward_only_states(recruitment: Recruitment) -> None:
+    r = recruitment
+    done = completed_proposal(r, r.create())
+    running = create_job(r, second_application(r, "SYNTHETIC running AI"))["job"]
+    claim(r, running["id"])
+    queued = create_job(r, second_application(r, "SYNTHETIC queued AI"))["job"]
+    with pytest.raises(psycopg.Error, match="AI_INPUT_INVALID"):
+        fail_job(r, queued["id"], "timeout")
+    with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT"):
+        fail_job(r, done["job_id"], "AI_TIMEOUT")
+    with pytest.raises(psycopg.Error, match="AI_INPUT_INVALID"):
+        runner_call(r, "SELECT cv.ai_job_interrupt_running_v1(NULL)")
+    # The runner that queued them keeps its jobs, even when its interrupt runs late.
+    assert runner_call(r, "SELECT cv.ai_job_interrupt_running_v1(%s)", (RUNNER,)) == 0
+    # API startup: every unfinished job of the previous process stops, finished ones stay.
+    assert runner_call(r, "SELECT cv.ai_job_interrupt_running_v1(%s)", (uuid4(),)) == 2
+    assert runner_call(r, "SELECT cv.ai_job_interrupt_running_v1(%s)", (uuid4(),)) == 0
+    states = {row[0]: row[1:] for row in job_rows(r)}
+    assert states[running["application_id"]] == ("failed", "AI_INTERRUPTED", True, True)
+    assert states[queued["application_id"]] == ("failed", "AI_INTERRUPTED", False, True)
+    assert sorted(state[0] for state in states.values()) == ["completed", "failed", "failed"]
+    with r.workspace.connect() as db:
+        with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT"):
+            db.execute("UPDATE cv.ai_assessment_job SET state='running',error_code=NULL")
+        db.rollback()
+        # A job's runner and secret digest never change.
+        with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT"):
+            db.execute(
+                "UPDATE cv.ai_assessment_job SET runner_digest=%s WHERE state='completed'",
+                ("d" * 64,),
+            )
+        db.rollback()
+        with pytest.raises(psycopg.errors.CheckViolation):
+            db.execute(
+                "INSERT INTO cv.ai_assessment_job(tenant_id,scope_id,id,application_id,"
+                "position_id,rubric_definition_id,state,runner_id,runner_digest,created_by,"
+                "finished_at) "
+                "SELECT tenant_id,scope_id,gen_random_uuid(),application_id,position_id,"
+                "rubric_definition_id,'completed',runner_id,runner_digest,created_by,"
+                "clock_timestamp() "
+                "FROM cv.ai_assessment_job LIMIT 1"
+            )
+        db.rollback()
+
+
+def test_latest_reads_the_newest_job_and_proposal(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    target = application_id(application)
+    assert staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (target,)) == {
+        "job": None,
+        "proposal": None,
+    }
+    stored = completed_proposal(r, application)
+    newer = create_job(r, application)["job"]
+    latest = staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (target,))
+    # A new run is visible while the previous proposal stays readable.
+    assert latest["job"] == newer and latest["proposal"] == stored
+    with pytest.raises(psycopg.Error, match="APPLICATION_NOT_FOUND"):
+        staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (uuid4(),))
+
+
+def assess(
+    r: Recruitment,
+    application: dict[str, Any],
+    level: int | None,
+    *,
+    expected: int,
+    proposal_id: str | None = None,
+    override: str | None = None,
+) -> Any:
+    return r.workspace.client.post(
+        f"{APPLICATIONS}/{application_id(application)}/assessments",
+        headers=r.recruiter.headers(),
+        json={
+            "expected_revision": expected,
+            "ratings": [
+                {
+                    "criterion_key": "practice",
+                    "level": level,
+                    "evidence_confirmed": level is not None,
+                    "override_reason": override,
+                }
+            ],
+            "reason": None if expected == 0 else "Chấm lại theo đề xuất AI",
+            "ai_proposal_id": proposal_id,
+        },
+    )
+
+
+def test_v3_derives_each_rating_source_from_the_proposal(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    ai = completed_proposal(r, application, level=3)
+    staff = checked(assess(r, application, 4, expected=0), 201)["assessment"]
+    assert staff["ai_proposal_id"] is None
+    assert staff["ratings"][0]["source"] == "staff"
+    assert staff["ratings"][0]["override_reason"] is None
+    confirmed = checked(assess(r, application, 3, expected=1, proposal_id=ai["id"]), 201)
+    assert confirmed["assessment"]["ai_proposal_id"] == ai["id"]
+    assert confirmed["assessment"]["ratings"][0]["source"] == "ai_confirmed"
+    assert confirmed["assessment"]["ratings"][0]["override_reason"] is None
+    # A level other than the AI's needs a reason; Unknown differs from an AI level too.
+    for level in (2, None):
+        refused = assess(r, application, level, expected=2, proposal_id=ai["id"])
+        assert refused.status_code == 422, refused.json()
+        assert refused.json()["code"] == "ASSESSMENT_OVERRIDE_REASON_REQUIRED"
+    blank = assess(r, application, 2, expected=2, proposal_id=ai["id"], override="  \n ")
+    assert blank.json()["code"] == "ASSESSMENT_OVERRIDE_REASON_REQUIRED"
+    overridden = checked(
+        assess(
+            r,
+            application,
+            2,
+            expected=2,
+            proposal_id=ai["id"],
+            override="  Kinh nghiệm thực tế ít hơn CV nêu.  ",
+        ),
+        201,
+    )["assessment"]
+    assert overridden["ratings"][0]["source"] == "ai_overridden"
+    assert overridden["ratings"][0]["override_reason"] == "Kinh nghiệm thực tế ít hơn CV nêu."
+    # A reason only explains leaving the AI level.
+    stray = assess(r, application, 3, expected=3, proposal_id=ai["id"], override="Đồng ý")
+    assert stray.status_code == 422 and stray.json()["code"] == "ASSESSMENT_INPUT_INVALID"
+    stray = assess(r, application, 3, expected=3, override="Không có đề xuất")
+    assert stray.status_code == 422 and stray.json()["code"] == "ASSESSMENT_INPUT_INVALID"
+    history = checked(
+        r.workspace.client.get(
+            f"{APPLICATIONS}/{application_id(application)}/assessments",
+            headers=r.recruiter.headers(),
+        )
+    )["history"]
+    assert [h["ratings"][0]["source"] for h in history] == [
+        "ai_overridden",
+        "ai_confirmed",
+        "staff",
+    ]
+
+
+def test_ai_unknown_kept_as_unknown_is_confirmed(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    ai = completed_proposal(r, application, level=None)
+    result = checked(assess(r, application, None, expected=0, proposal_id=ai["id"]), 201)
+    assert result["assessment"]["ratings"][0]["source"] == "ai_confirmed"
+    assert result["assessment"]["recommendation"] == "pending"
+
+
+def test_v3_refuses_a_proposal_of_another_application(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    other = second_application(r, "SYNTHETIC other proposal")
+    foreign = completed_proposal(r, other)
+    for proposal_id in (foreign["id"], str(uuid4())):
+        refused = assess(r, application, 3, expected=0, proposal_id=proposal_id)
+        assert refused.status_code == 409, refused.json()
+        assert refused.json()["code"] == "ASSESSMENT_PROPOSAL_INVALID"
+    with r.workspace.connect() as db:
+        assert db.execute("SELECT count(*) FROM cv.assessment").fetchone() == (0,)
+
+
+def test_v3_owns_the_source_and_runtime_lost_v2(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    body = {
+        "ratings": [
+            {
+                "criterion_key": "practice",
+                "level": 4,
+                "source": "ai_confirmed",
+                "evidence_confirmed": True,
+            }
+        ],
+        "exact_total": "4",
+        "total": "4.00",
+        "recommendation": "tot",
+        "mandatory": {"practice": "pass"},
+        "reasons": [],
+        "reason": None,
+    }
+    with pytest.raises(psycopg.Error, match="ASSESSMENT_INPUT_INVALID"):
+        staff_call(
+            r,
+            "SELECT cv.assessment_write_v3(%s,0,%s,%s,%s,NULL)",
+            (application_id(application), uuid4(), Jsonb(body), 500),
+        )
+    for signature in ("v2(%s,0,%s,%s,%s)", "v1(%s,0,%s,%s,%s)"):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            staff_call(
+                r,
+                f"SELECT cv.assessment_write_{signature}",
+                (application_id(application), uuid4(), Jsonb(body), 500),
+            )
+    with r.workspace.connect() as db:
+        assert db.execute("SELECT count(*) FROM cv.assessment").fetchone() == (0,)
+
+
+def test_override_reason_check_binds_to_the_source(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    checked(assess(r, application, 4, expected=0), 201)
+    for source, reason in [("ai_overridden", None), ("staff", "Lý do"), ("ai_confirmed", "x")]:
+        with pytest.raises(psycopg.errors.CheckViolation):
+            with r.workspace.connect() as db:
+                db.execute(
+                    "INSERT INTO cv.assessment_rating(tenant_id,scope_id,assessment_id,"
+                    "criterion_key,level,source,evidence_confirmed,override_reason) "
+                    "SELECT tenant_id,scope_id,id,'other',NULL,%s,false,%s FROM cv.assessment",
+                    (source, reason),
+                )
+
+
+def test_scope_erasure_deletes_jobs_and_proposals(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    ai = completed_proposal(r, application)
+    checked(assess(r, application, 3, expected=0, proposal_id=ai["id"]), 201)
+    create_job(r, application)
+    with r.workspace.connect() as db:
+        scope = db.execute(
+            "SELECT scope_id FROM cv.application WHERE id=%s", (application_id(application),)
+        ).fetchone()
+    assert scope is not None
+    with runtime(r, r.admin.token) as db:
+        db.execute("SELECT cv.erase_scope(%s,%s)", (scope[0], uuid4()))
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    assert job_rows(r) == [] and proposal_count(r) == 0
+
+
+def test_empty_database_downgrade_and_upgrade(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Alembic's env refuses any downgrade of a populated database, so only an empty one moves.
+    with network_workspace(pytestconfig, monkeypatch, tmp_path) as w:
+        migrate(w, "downgrade", PREDECESSOR)
+        assert migration_revision(w) == PREDECESSOR
+        with w.connect() as db:
+            assert db.execute(
+                "SELECT to_regclass('cv.ai_assessment_job'),"
+                "to_regclass('cv.ai_assessment_proposal'),"
+                "has_function_privilege('cv_runtime',"
+                "'cv.assessment_write_v2(uuid,integer,uuid,jsonb,integer)','EXECUTE'),"
+                "(SELECT count(*) FROM information_schema.columns WHERE table_schema='cv' "
+                "AND column_name IN ('override_reason','ai_proposal_id'))"
+            ).fetchone() == (None, None, True, 0)
+            # The 0048 body of v1 is back: it no longer names the 0052 columns.
+            body = db.execute(
+                "SELECT prosrc FROM pg_proc WHERE oid="
+                "'cv.assessment_write_v1(uuid,integer,uuid,jsonb,integer)'::regprocedure"
+            ).fetchone()
+            assert body is not None and "override_reason" not in body[0]
+        migrate(w, "upgrade", HEAD)
+        assert migration_revision(w) == HEAD
+        with w.connect() as db:
+            assert db.execute(
+                "SELECT has_function_privilege('cv_runtime',"
+                "'cv.assessment_write_v2(uuid,integer,uuid,jsonb,integer)','EXECUTE'),"
+                "has_function_privilege('cv_runtime',"
+                "'cv.assessment_write_v1(uuid,integer,uuid,jsonb,integer)','EXECUTE'),"
+                "has_function_privilege('cv_runtime',"
+                "'cv.assessment_write_v3(uuid,integer,uuid,jsonb,integer,uuid)','EXECUTE'),"
+                "has_function_privilege('cv_runtime','cv.ai_job_claim_v1(uuid,bytea)','EXECUTE'),"
+                "has_function_privilege('cv_public','cv.ai_job_claim_v1(uuid,bytea)','EXECUTE'),"
+                "has_function_privilege('cv_runtime',"
+                "'cv.ai_job_lock_v1(uuid,bytea,text[])','EXECUTE'),"
+                "has_function_privilege('cv_runtime',"
+                "'cv.ai_proposal_valid_v1(jsonb,cv.rubric_definition,uuid)','EXECUTE')"
+            ).fetchone() == (False, False, True, True, False, False, False)
+            # Every new SECURITY DEFINER function is guard-owned with a fixed search_path.
+            assert db.execute(
+                "SELECT count(*) FROM pg_proc WHERE pronamespace='cv'::regnamespace "
+                "AND (left(proname,3)='ai_' OR proname IN ('assessment_write_v3',"
+                "'assessment_list_v3','assessment_record_v3')) AND prosecdef AND "
+                "(pg_get_userbyid(proowner)<>'cv_guard' OR NOT "
+                "('search_path=pg_catalog, cv'=ANY(proconfig) OR "
+                "'search_path=pg_catalog,cv'=ANY(proconfig)))"
+            ).fetchone() == (0,)

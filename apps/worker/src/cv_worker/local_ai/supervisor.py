@@ -70,6 +70,11 @@ MESSAGES_VI = {
     "AI_CRASHED": "Tiến trình mô hình AI dừng bất thường.",
     "AI_INTERRUPTED": "Lượt chạy AI bị ngắt trước khi xong.",
     "AI_INPUT_TOO_LONG": "CV và mô tả công việc quá dài để mô hình AI đọc hết; hãy chấm tay.",
+    # Set by the API before or after a model runs.
+    "AI_CV_TEXT_MISSING": "CV chưa có chữ trích xuất được; chạy trích xuất PDF hoặc chấm tay.",
+    "AI_CV_TEXT_INVALID": "Không kiểm chứng được phần chữ đã trích xuất của CV; hãy chấm tay.",
+    "AI_INPUT_INVALID": "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
+    "AI_RUNNER_FAILED": "Lượt chạy AI gặp lỗi không mong đợi; hãy thử lại hoặc chấm tay.",
 }
 INPUT_TOO_LONG = "AI_INPUT_TOO_LONG"
 # The error type the pinned server gives a prompt longer than its context.

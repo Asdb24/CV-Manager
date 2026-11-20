@@ -7,6 +7,7 @@
     "contracts/migration-state-18-assessment.json",
     "contracts/migration-state-19-session-replace.json",
     "contracts/migration-state-20-fact-review.json",
-    "contracts/migration-state-21-assessment-evidence.json"
+    "contracts/migration-state-21-assessment-evidence.json",
+    "contracts/migration-state-22-ai-proposal.json"
   ]
 }

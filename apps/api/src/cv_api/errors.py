@@ -46,6 +46,8 @@ CONFLICT = frozenset(
         "AUTH_SESSION_LIMIT",
         "USE_LOGOUT",
         "ROLE_COMMAND_RECONCILIATION_REQUIRED",
+        # An unfinished AI job already exists for the application.
+        "AI_BUSY",
     }
 )
 INVALID = frozenset({"PASSWORD_POLICY", "INPUT_INVALID", "POLICY_INVALID", "REFERENCE_INVALID"})

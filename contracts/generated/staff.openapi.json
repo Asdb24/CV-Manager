@@ -1,6 +1,347 @@
 {
   "components": {
     "schemas": {
+      "AiAssessmentLatest": {
+        "additionalProperties": false,
+        "description": "The newest job and the newest proposal of an application. While a new job runs, the\nproposal may still be the one an earlier job stored; compare `proposal.job_id`.",
+        "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "job",
+          "proposal"
+        ],
+        "title": "AiAssessmentLatest",
+        "type": "object"
+      },
+      "AiCriterionProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion_key": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Criterion Key",
+            "type": "string"
+          },
+          "explanation_vi": {
+            "title": "Explanation Vi",
+            "type": "string"
+          },
+          "jd_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Jd Keywords",
+            "type": "array"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "probabilities": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maximum": 1.0,
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probabilities"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/AiQuote"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "reason": {
+            "enum": [
+              "scored",
+              "no_quotes",
+              "low_confidence"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "suggested_review_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Suggested Review Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "criterion_key",
+          "level",
+          "reason",
+          "probabilities",
+          "quotes",
+          "jd_keywords",
+          "explanation_vi",
+          "suggested_review_ids"
+        ],
+        "title": "AiCriterionProposal",
+        "type": "object"
+      },
+      "AiError": {
+        "additionalProperties": false,
+        "description": "An AI request refusal. `reason` is set for AI_UNAVAILABLE: the readiness code.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "AiError",
+        "type": "object"
+      },
+      "AiJob": {
+        "additionalProperties": false,
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "application_id",
+          "state",
+          "error_code",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "AiJob",
+        "type": "object"
+      },
+      "AiProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/AiCriterionProposal"
+            },
+            "minItems": 1,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "interview_questions_vi": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Interview Questions Vi",
+            "type": "array"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "manifest_digest": {
+            "title": "Manifest Digest",
+            "type": "string"
+          },
+          "rejected_quotes": {
+            "minimum": 0.0,
+            "title": "Rejected Quotes",
+            "type": "integer"
+          },
+          "rubric_definition_id": {
+            "format": "uuid",
+            "title": "Rubric Definition Id",
+            "type": "string"
+          },
+          "runtime_tag": {
+            "title": "Runtime Tag",
+            "type": "string"
+          },
+          "summary_vi": {
+            "title": "Summary Vi",
+            "type": "string"
+          },
+          "verify_items_vi": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Verify Items Vi",
+            "type": "array"
+          }
+        },
+        "required": [
+          "criteria",
+          "summary_vi",
+          "verify_items_vi",
+          "interview_questions_vi",
+          "rejected_quotes",
+          "id",
+          "job_id",
+          "application_id",
+          "rubric_definition_id",
+          "runtime_tag",
+          "manifest_digest",
+          "created_at"
+        ],
+        "title": "AiProposal",
+        "type": "object"
+      },
+      "AiQuote": {
+        "additionalProperties": false,
+        "description": "A verbatim CV passage; offsets are in the page text after contact/private redaction.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "start",
+          "end",
+          "text"
+        ],
+        "title": "AiQuote",
+        "type": "object"
+      },
       "ApplicationConstraints": {
         "additionalProperties": false,
         "properties": {
@@ -533,9 +874,25 @@
         "additionalProperties": false,
         "properties": {
           "ai": {
-            "const": "unavailable",
+            "enum": [
+              "unavailable",
+              "idle",
+              "running",
+              "failed"
+            ],
             "title": "Ai",
             "type": "string"
+          },
+          "ai_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Reason"
           },
           "application_id": {
             "format": "uuid",
@@ -573,6 +930,26 @@
             },
             "title": "History",
             "type": "array"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reason_characters": {
             "title": "Reason Characters",
@@ -634,7 +1011,10 @@
           "reviewable_facts",
           "evidence_policy",
           "reason_characters",
-          "ai"
+          "ai",
+          "ai_reason",
+          "job",
+          "proposal"
         ],
         "title": "AssessmentContext",
         "type": "object"
@@ -657,6 +1037,18 @@
               }
             ],
             "title": "Actor Login Name"
+          },
+          "ai_proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Proposal Id"
           },
           "application_id": {
             "format": "uuid",
@@ -780,6 +1172,7 @@
           "actor_login_name",
           "reason",
           "created_at",
+          "ai_proposal_id",
           "ratings"
         ],
         "title": "AssessmentRecord",
@@ -806,6 +1199,18 @@
       "AssessmentWrite": {
         "additionalProperties": false,
         "properties": {
+          "ai_proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Proposal Id"
+          },
           "expected_revision": {
             "maximum": 2147483646.0,
             "minimum": 0.0,
@@ -5373,6 +5778,17 @@
               }
             ],
             "title": "Level"
+          },
+          "override_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Reason"
           }
         },
         "required": [
@@ -5411,6 +5827,17 @@
             ],
             "title": "Level"
           },
+          "override_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Reason"
+          },
           "source": {
             "enum": [
               "staff",
@@ -5426,7 +5853,8 @@
           "level",
           "source",
           "evidence_confirmed",
-          "evidence"
+          "evidence",
+          "override_reason"
         ],
         "title": "RatingRecord",
         "type": "object"
@@ -7516,13 +7944,25 @@
               "title": "Application Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/AiJob"
+                }
               }
             },
             "description": "Successful Response"
@@ -7561,7 +8001,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SafeError"
+                  "$ref": "#/components/schemas/AiError"
                 }
               }
             },
@@ -7593,7 +8033,95 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Request Ai",
+        "summary": "Request",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/applications/{application_id}/ai-assessments/latest": {
+      "get": {
+        "operationId": "getLatestAiAssessment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiAssessmentLatest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Latest",
         "tags": [
           "staff"
         ]

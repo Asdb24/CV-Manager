@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -23,6 +24,14 @@ from fastapi.security import HTTPBearer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from cv_api.ai_assessment_routes import router as ai_assessment_router
+from cv_api.ai_assessments import (
+    AiAssessments,
+    AiJobRunner,
+    EvaluatorFactory,
+    manifest_digest,
+    supervised_evaluator,
+)
 from cv_api.application_routes import router as application_router
 from cv_api.application_validation import project_validation as application_validation
 from cv_api.applications import ApplicationError, Applications
@@ -63,7 +72,8 @@ RUBRIC_OPERATIONS = frozenset(
 )
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = None) -> FastAPI:
+    """`ai_evaluator` replaces the supervised llama-server evaluator, for tests only."""
     database = configured_database(settings)
     # Read once so a broken manifest stops startup; asset files are checked per readiness call,
     # with hashing on a background thread so /ready never waits for it.
@@ -72,6 +82,16 @@ def create_app(settings: Settings) -> FastAPI:
         settings, ai_manifest, prompt_digests(settings.local_ai)
     )
     authentication = Authentication(database, settings)
+    # One background runner per API process, only when local AI is enabled and a database
+    # holds the jobs. It is started and stopped by the lifespan.
+    ai_runner: AiJobRunner | None = None
+    if ai_manifest is not None and database is not None:
+        ai_runner = AiJobRunner(
+            authentication,
+            (ai_evaluator or supervised_evaluator)(settings, ai_manifest),
+            runtime_tag=ai_manifest.runtime_tag,
+            manifest_digest=manifest_digest(settings),
+        )
 
     def staff_authority(token: Annotated[str, Depends(proof)]) -> None:
         authentication.current(token)
@@ -80,15 +100,20 @@ def create_app(settings: Settings) -> FastAPI:
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # Start the first verification now rather than on the first /ready.
         ai_readiness.current()
+        if ai_runner is not None:
+            await asyncio.to_thread(ai_runner.start)
         try:
             yield
         finally:
+            if ai_runner is not None:
+                await asyncio.to_thread(ai_runner.stop)
             if database is not None:
                 database.close()
 
     app = FastAPI(title="Agency CV API", version="0.1.0", lifespan=lifespan)
     documents = configured_documents(authentication, settings)
     app.state.documents = documents
+    app.state.ai_runner = ai_runner
     pdf_requests = pdf_slots(settings.resources)
     app.add_middleware(
         AuthenticationBoundary,
@@ -125,7 +150,14 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(rubric_router(Rubrics(Positions(authentication, settings.resources))))
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
     app.include_router(application_router(Applications(authentication, settings.resources)))
-    app.include_router(assessment_router(Assessments(authentication, settings.resources)))
+
+    def ai_reason() -> str | None:
+        return ai_assessments.unavailable_reason()
+
+    assessments = Assessments(authentication, settings.resources, ai_reason=ai_reason)
+    ai_assessments = AiAssessments(assessments, ai_readiness, ai_runner, settings.resources)
+    app.include_router(assessment_router(assessments))
+    app.include_router(ai_assessment_router(ai_assessments))
 
     @app.exception_handler(ApplicationError)
     async def application_error(_: Request, exc: ApplicationError) -> JSONResponse:

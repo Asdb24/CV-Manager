@@ -201,7 +201,7 @@ vẫn chạy như M1.
 
 ## Sai lệch đã chấp nhận
 
-Đơn vị 1–3 ghi các sai lệch dưới đây; tất cả **chờ chủ dự án chấp nhận**.
+Đơn vị 1–4 ghi các sai lệch dưới đây; chủ dự án đã chấp nhận cả 16 mục ngày 20/11/2026.
 
 1. `LocalAIManifest` thêm trường `server: str`: runtime gồm `llama-server.exe` và mọi `.dll` nó
    nạp, mỗi file là một asset `runtime` có mã băm riêng; `server` chỉ ra file được chạy và phải
@@ -232,3 +232,26 @@ vẫn chạy như M1.
 9. `VerificationState` thêm `checking` và `prompt_mismatch`. `LocalAIReadiness` kiểm tra rẻ
    (tồn tại, kích thước) trong request; việc băm chạy ở luồng nền, bắt đầu từ lifespan.
    `ggml*.dll` lạ cạnh `llama-server.exe` làm runtime không hợp lệ.
+10. Test SQL của 0052 nằm trong `tests/auth/test_ai_proposal_sql.py`: `tests/database` chạy ở
+    revision cũ `0017`, nên không test được 0052 ở đó.
+11. 0052 viết lại `assessment_write_v1` để ghi `override_reason` và `ai_proposal_id`, vì đây là
+    nơi duy nhất INSERT rating; phần chấm điểm và quy tắc căn cứ của 0051 giữ nguyên. Thêm
+    `cv.assessment.ai_proposal_id` (lần chấm dựa trên đề xuất nào), `assessment_list_v3` và
+    `assessment_record_v3`. Có lý do ghi đè mà mức trùng AI thì bị từ chối (422).
+12. Mỗi việc AI có một bí mật 32 byte, chỉ nằm trong bộ nhớ API; DB lưu `runner_id` và SHA-256
+    của bí mật. `claim`, `complete`, `fail`, `held` đều cần bí mật đó, nên một kết nối
+    `cv_runtime` không giả được đề xuất. Thêm `ai_job_replay_v1` (gửi lại cùng khóa khi AI tắt vẫn
+    nhận 202 với việc cũ) và `ai_job_held_v1` (bỏ đầu vào của việc đã rời hàng đợi).
+13. Đầu vào đánh giá (trang CV đã ẩn, rubric, JD, dữ kiện) dựng ngay trong giao dịch tạo việc qua
+    `ai_assessment_source_v1` và chỉ nằm trong bộ nhớ API. Vì vậy
+    `ai_job_interrupt_running_v1(runner)` đánh hỏng cả việc `queued` lẫn `running` của tiến trình
+    khác (`AI_INTERRUPTED`). Giả định mỗi database chỉ có một tiến trình API.
+14. CV không có chữ thì việc vẫn được tạo nhưng hỏng ngay (202, `state=failed`). Mã mới:
+    `AI_CV_TEXT_MISSING`, `AI_CV_TEXT_INVALID`, `AI_INPUT_INVALID`, `AI_RUNNER_FAILED`.
+    `reason` của 409 `AI_UNAVAILABLE` có thêm `LOCAL_AI_RUNNER_STOPPED`.
+15. Khi parser đã bỏ qua dòng (`omitted_assertion_lines > 0` hoặc chạm giới hạn assertion), mọi
+    dòng không chứa trọn một assertion đều bị ẩn trước khi gửi AI 1, để thông tin liên hệ không
+    lọt qua. Trong trường hợp này AI 1 mất cả tiêu đề mục (lệch quyết định 3).
+16. `ai_job_complete_v1` bỏ các `suggested_review_ids` không còn dùng được và từ chối id ngoài
+    phạm vi ứng viên. `latest` trả đề xuất mới nhất của hồ sơ, có thể thuộc việc trước; client
+    so `job_id` để biết.

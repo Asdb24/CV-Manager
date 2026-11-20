@@ -8,7 +8,7 @@ from cv_foundation.assessment_contracts import (
     AssessmentWrite,
 )
 from cv_foundation.contracts import SafeError
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
 from cv_api.assessments import Assessments
 from cv_api.auth_routes import OperationKey, StaffProof
@@ -35,15 +35,5 @@ def router(service: Assessments) -> APIRouter:
         application_id: UUID, token: StaffProof, key: OperationKey, body: AssessmentWrite
     ) -> AssessmentResult:
         return service.write(token, key, application_id, body)
-
-    @api.post(
-        "/ai-assessments",
-        operation_id="requestAiAssessment",
-        responses={503: {"model": SafeError}},
-    )
-    def request_ai(application_id: UUID, token: StaffProof) -> None:
-        # The local AI runtime arrives in milestone M2. Nothing is written.
-        service.context(token, application_id)
-        raise HTTPException(status_code=503, detail="AI_UNAVAILABLE")
 
     return api

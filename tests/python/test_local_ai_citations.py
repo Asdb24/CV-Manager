@@ -11,8 +11,9 @@ from cv_worker.local_ai.citations import (
     normalize,
     redact_pages,
     redacted_span,
+    unclassified_lines,
 )
-from cv_worker.pdf_normalization import Assertion
+from cv_worker.pdf_normalization import Assertion, normalize_pdf_pages
 from cv_worker.pdf_normalization import Span as ExtractionSpan
 
 PAGE_1 = (
@@ -223,3 +224,45 @@ def test_hidden_spans_takes_only_contact_and_private_assertions() -> None:
     )
     assert found == [email, phone]
     assert redact_pages([PAGE_1, PAGE_2], found) == redacted()
+
+
+LONG_CONTACT = "Mô tả " + "x" * 2100 + " Email: nguyen.van.a@example.invalid, ĐT: 0901234567"
+
+
+@pytest.mark.parametrize(
+    "withheld",
+    [
+        # A contact heading beside another column: the parser gives up on the columns.
+        "Liên hệ        Email: tran.b@example.invalid",
+        # Longer than a classified line may be.
+        LONG_CONTACT,
+    ],
+)
+def test_unclassified_lines_hide_what_the_parser_withheld(withheld: str) -> None:
+    text = f"Kinh nghiệm\n3 năm Python tại Công ty Mẫu\n{withheld}\nKỹ năng: SQL"
+    extraction = normalize_pdf_pages(
+        [{"page": 1, "state": "extracted", "text": text, "reason": None}],
+        content_digest="0" * 64,
+    )
+    assert extraction.coverage.omitted_assertion_lines > 0
+    contact = hidden_spans(extraction.assertions)
+    # Contact spans alone leave the withheld line readable.
+    assert "example.invalid" in redact_pages([text], contact)[0]
+    spans = unclassified_lines([text], extraction.assertions)
+    [page] = redact_pages([text], [*contact, *spans])
+    assert "example.invalid" not in page and "0901234567" not in page
+    assert "3 năm Python tại Công ty Mẫu" in page
+
+
+def test_unclassified_lines_keep_every_line_with_an_assertion() -> None:
+    text = "  Python, SQL  \n\nTóm tắt không có dữ kiện\r\nKỹ năng: Git"
+    found = unclassified_lines(
+        [text, "trang hai"],
+        [assertion("skill", hidden(1, text, "Python")), assertion("skill", hidden(1, text, "Git"))],
+    )
+    summary = text.index("Tóm tắt")
+    # Only the lines without an assertion, without their outer space; a blank line is skipped.
+    assert found == [
+        Span(page=1, start=summary, end=summary + len("Tóm tắt không có dữ kiện")),
+        Span(page=2, start=0, end=len("trang hai")),
+    ]

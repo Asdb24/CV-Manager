@@ -97,3 +97,25 @@ class AiProposal(AiProposalDraft):
     runtime_tag: StrictStr
     manifest_digest: StrictStr
     created_at: datetime
+
+
+class AiAssessmentLatest(ClosedModel):
+    """The newest job and the newest proposal of an application. While a new job runs, the
+    proposal may still be the one an earlier job stored; compare `proposal.job_id`."""
+
+    job: AiJob | None
+    proposal: AiProposal | None
+
+
+# unavailable: AI is off, not qualified or its files are missing (ai_reason says why);
+# running: a job is queued or running; failed: the newest job failed (ai_reason is its code).
+AiState = Literal["unavailable", "idle", "running", "failed"]
+
+
+class AiError(ClosedModel):
+    """An AI request refusal. `reason` is set for AI_UNAVAILABLE: the readiness code."""
+
+    code: str
+    message: str
+    field: str | None = None
+    reason: str | None = None

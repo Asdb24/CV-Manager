@@ -71,6 +71,31 @@ def hidden_spans(assertions: Iterable[Assertion]) -> list[Locator]:
     return [assertion.locator for assertion in assertions if assertion.kind in HIDDEN_KINDS]
 
 
+def unclassified_lines(pages: Sequence[str], assertions: Iterable[Assertion]) -> list[Span]:
+    """Every non-blank line that holds no whole assertion, as a span without its outer space.
+
+    When the parser withheld lines from classification (mixed or uncertain columns, an
+    over-long or wrapped line, the assertion limit), it never decided whether they hold
+    contact or private text, and they produce no assertion. A line holding an assertion was
+    classified, so its contact and private parts are assertions of their own."""
+    classified: dict[int, list[tuple[int, int]]] = {}
+    for assertion in assertions:
+        span = assertion.locator
+        classified.setdefault(span.page, []).append((span.start, span.end))
+    out: list[Span] = []
+    for index, text in enumerate(pages):
+        inside = classified.get(index + 1, [])
+        line_start = 0
+        for raw in text.splitlines(keepends=True):
+            line_end = line_start + len(raw)
+            start = line_start + len(raw) - len(raw.lstrip())
+            end = line_start + len(raw.rstrip())
+            if start < end and not any(line_start <= a and b <= line_end for a, b in inside):
+                out.append(Span(page=index + 1, start=start, end=end))
+            line_start = line_end
+    return out
+
+
 def redact_pages(pages: Sequence[str], hidden: Sequence[Locator]) -> list[str]:
     """Replace every hidden span with the marker. A span outside its page is refused, since
     text that cannot be located cannot be proven hidden."""

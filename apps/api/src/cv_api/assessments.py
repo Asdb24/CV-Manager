@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any, Literal
 from unicodedata import category
 from uuid import UUID
 
+from cv_foundation.ai_proposal_contracts import AiAssessmentLatest, AiState
 from cv_foundation.assessment_contracts import (
     EXPERIENCE_KINDS,
     AssessmentContext,
@@ -66,6 +67,16 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
         "Tải lại rồi chọn lại căn cứ.",
         "ratings",
     ),
+    "ASSESSMENT_OVERRIDE_REASON_REQUIRED": (
+        422,
+        "Nhập lý do khi chọn mức khác với đề xuất AI.",
+        "ratings",
+    ),
+    "ASSESSMENT_PROPOSAL_INVALID": (
+        409,
+        "Đề xuất AI không thuộc hồ sơ này hoặc đã cũ. Tải lại rồi chấm lại.",
+        "ai_proposal_id",
+    ),
     "ASSESSMENT_TOTAL_MISMATCH": (500, STATUS_MESSAGES[500], None),
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy hồ sơ trong phạm vi được phép.", None),
     "APPLICATION_ACCESS_DENIED": (
@@ -75,6 +86,12 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
     ),
     "APPLICATION_LIFECYCLE_CONFLICT": (409, "Hồ sơ đã lưu trữ; không thể chấm.", None),
     "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
+    "AI_UNAVAILABLE": (409, "AI chưa khả dụng. Vẫn có thể chấm tay như bình thường.", None),
+    "AI_BUSY": (
+        409,
+        "AI đang chạy cho hồ sơ này. Chờ lượt chạy xong rồi xem đề xuất.",
+        None,
+    ),
     "ROLE_COMMAND_RECONCILIATION_REQUIRED": (
         409,
         "Thao tác cũ cần được đối soát trước khi gửi lại.",
@@ -103,9 +120,33 @@ def persistence_error(error: PersistenceError) -> AssessmentError:
     return AssessmentError(public, status, message)
 
 
+def ai_state(reason: str | None, latest: AiAssessmentLatest) -> tuple[AiState, str | None]:
+    """The AI block's state: unavailable wins; otherwise the newest job decides."""
+    if reason is not None:
+        return "unavailable", reason
+    job = latest.job
+    if job is not None and job.state in ("queued", "running"):
+        return "running", None
+    if job is not None and job.state == "failed":
+        return "failed", job.error_code
+    return "idle", None
+
+
+def _ai_disabled() -> str | None:
+    return "AI_DISABLED"
+
+
 class Assessments:
-    def __init__(self, authentication: Authentication, resources: Resources) -> None:
+    def __init__(
+        self,
+        authentication: Authentication,
+        resources: Resources,
+        *,
+        ai_reason: Callable[[], str | None] = _ai_disabled,
+    ) -> None:
         self.authentication = authentication
+        # None when an AI job can run now, otherwise the readiness code saying why not.
+        self.ai_reason = ai_reason
         self.reason_characters = resources.application_reason_characters
         self.evidence_policy = EvidencePolicy(
             skill_only_max_level=resources.assessment_skill_only_max_level,
@@ -146,10 +187,14 @@ class Assessments:
     def context(self, proof: str, application: UUID) -> AssessmentContext:
         with self.transaction(proof) as tx:
             context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
-            history = self.value(tx, "SELECT cv.assessment_list_v2(%s)", (application,))
+            history = self.value(tx, "SELECT cv.assessment_list_v3(%s)", (application,))
             facts = self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,))
             evidence = self.value(tx, "SELECT cv.assessment_evidence_state_v1(%s)", (application,))
+            latest = AiAssessmentLatest.model_validate(
+                self.value(tx, "SELECT cv.ai_assessment_latest_v1(%s)", (application,))
+            )
         definition, unavailable = self.rubric(context)
+        ai, ai_reason = ai_state(self.ai_reason(), latest)
         rubric = context.get("rubric") or {}
         return AssessmentContext(
             application_id=context["application_id"],
@@ -174,25 +219,39 @@ class Assessments:
             reviewable_facts=evidence["reviewable"],
             evidence_policy=self.evidence_policy,
             reason_characters=self.reason_characters,
-            ai="unavailable",
+            ai=ai,
+            ai_reason=ai_reason,
+            job=latest.job,
+            proposal=latest.proposal,
         )
+
+    def authored(self, text: str | None, field: str) -> str | None:
+        """A normalized reason; line breaks and tabs are allowed, like any authored text."""
+        value = text.replace("\r\n", "\n").strip() if text is not None else None
+        if value is not None and (
+            not value
+            or len(value) > self.reason_characters
+            or any(
+                category(character) in {"Cc", "Cf", "Cs"} and character not in "\n\t"
+                for character in value
+            )
+        ):
+            error = fail("ASSESSMENT_INPUT_INVALID", "Kiểm tra độ dài và ký tự của lý do.")
+            error.record["field"] = field
+            raise error
+        return value
 
     def write(
         self, proof: str, key: UUID, application: UUID, body: AssessmentWrite
     ) -> AssessmentResult:
-        # Line breaks and tabs are allowed in a reason, like any authored text.
-        reason = body.reason.replace("\r\n", "\n").strip() if body.reason is not None else None
-        if reason is not None and (
-            not reason
-            or len(reason) > self.reason_characters
-            or any(
-                category(character) in {"Cc", "Cf", "Cs"} and character not in "\n\t"
-                for character in reason
-            )
-        ):
-            error = fail("ASSESSMENT_INPUT_INVALID", "Kiểm tra độ dài và ký tự của lý do.")
-            error.record["field"] = "reason"
-            raise error
+        reason = self.authored(body.reason, "reason")
+        # A blank override reason counts as none; the database asks for one when it is needed.
+        overrides = {
+            r.criterion_key: self.authored(r.override_reason, "ratings")
+            if r.override_reason is not None and r.override_reason.strip()
+            else None
+            for r in body.ratings
+        }
         if body.expected_revision > 0 and reason is None:
             raise fail("ASSESSMENT_REASON_REQUIRED")
         with self.transaction(proof) as tx:
@@ -231,9 +290,10 @@ class Assessments:
                     {
                         "criterion_key": r.criterion_key,
                         "level": r.level,
-                        "source": "staff",
                         "evidence_confirmed": r.evidence_confirmed,
                         "evidence": [str(review) for review in r.evidence],
+                        # The database derives the source from the proposal and this level.
+                        "override_reason": overrides.get(r.criterion_key),
                     }
                     for r in body.ratings
                 ],
@@ -246,7 +306,14 @@ class Assessments:
             }
             value = self.value(
                 tx,
-                "SELECT cv.assessment_write_v2(%s,%s,%s,%s,%s)",
-                (application, body.expected_revision, key, Jsonb(payload), self.reason_characters),
+                "SELECT cv.assessment_write_v3(%s,%s,%s,%s,%s,%s)",
+                (
+                    application,
+                    body.expected_revision,
+                    key,
+                    Jsonb(payload),
+                    self.reason_characters,
+                    body.ai_proposal_id,
+                ),
             )
         return AssessmentResult.model_validate(value)

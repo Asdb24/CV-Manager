@@ -214,8 +214,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Request Ai */
+        /** Request */
         post: operations["requestAiAssessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/applications/{application_id}/ai-assessments/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Latest */
+        get: operations["getLatestAiAssessment"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -953,6 +970,136 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AiAssessmentLatest
+         * @description The newest job and the newest proposal of an application. While a new job runs, the
+         *     proposal may still be the one an earlier job stored; compare `proposal.job_id`.
+         */
+        AiAssessmentLatest: {
+            job: components["schemas"]["AiJob"] | null;
+            proposal: components["schemas"]["AiProposal"] | null;
+        };
+        /** AiCriterionProposal */
+        AiCriterionProposal: {
+            /** Criterion Key */
+            criterion_key: string;
+            /** Explanation Vi */
+            explanation_vi: string;
+            /** Jd Keywords */
+            jd_keywords: string[];
+            /** Level */
+            level: number | null;
+            /** Probabilities */
+            probabilities: {
+                [key: string]: number;
+            } | null;
+            /** Quotes */
+            quotes: components["schemas"]["AiQuote"][];
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "scored" | "no_quotes" | "low_confidence";
+            /** Suggested Review Ids */
+            suggested_review_ids: string[];
+        };
+        /**
+         * AiError
+         * @description An AI request refusal. `reason` is set for AI_UNAVAILABLE: the readiness code.
+         */
+        AiError: {
+            /** Code */
+            code: string;
+            /** Field */
+            field?: string | null;
+            /** Message */
+            message: string;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** AiJob */
+        AiJob: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "completed" | "failed";
+        };
+        /** AiProposal */
+        AiProposal: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Criteria */
+            criteria: components["schemas"]["AiCriterionProposal"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Interview Questions Vi */
+            interview_questions_vi: string[];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Manifest Digest */
+            manifest_digest: string;
+            /** Rejected Quotes */
+            rejected_quotes: number;
+            /**
+             * Rubric Definition Id
+             * Format: uuid
+             */
+            rubric_definition_id: string;
+            /** Runtime Tag */
+            runtime_tag: string;
+            /** Summary Vi */
+            summary_vi: string;
+            /** Verify Items Vi */
+            verify_items_vi: string[];
+        };
+        /**
+         * AiQuote
+         * @description A verbatim CV passage; offsets are in the page text after contact/private redaction.
+         */
+        AiQuote: {
+            /** End */
+            end: number;
+            /** Page */
+            page: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
+        };
         /** ApplicationConstraints */
         ApplicationConstraints: {
             /** Max Page Size */
@@ -1146,9 +1293,11 @@ export interface components {
         AssessmentContext: {
             /**
              * Ai
-             * @constant
+             * @enum {string}
              */
-            ai: "unavailable";
+            ai: "unavailable" | "idle" | "running" | "failed";
+            /** Ai Reason */
+            ai_reason: string | null;
             /**
              * Application Id
              * Format: uuid
@@ -1165,6 +1314,8 @@ export interface components {
             facts: components["schemas"]["EvidenceFact"][];
             /** History */
             history: components["schemas"]["AssessmentRecord"][];
+            job: components["schemas"]["AiJob"] | null;
+            proposal: components["schemas"]["AiProposal"] | null;
             /** Reason Characters */
             reason_characters: number;
             /** Reviewable Facts */
@@ -1185,6 +1336,8 @@ export interface components {
             actor_id: string;
             /** Actor Login Name */
             actor_login_name: string | null;
+            /** Ai Proposal Id */
+            ai_proposal_id: string | null;
             /**
              * Application Id
              * Format: uuid
@@ -1237,6 +1390,8 @@ export interface components {
         };
         /** AssessmentWrite */
         AssessmentWrite: {
+            /** Ai Proposal Id */
+            ai_proposal_id?: string | null;
             /** Expected Revision */
             expected_revision: number;
             /** Ratings */
@@ -2793,6 +2948,8 @@ export interface components {
             evidence_confirmed: boolean;
             /** Level */
             level: number | null;
+            /** Override Reason */
+            override_reason?: string | null;
         };
         /** RatingRecord */
         RatingRecord: {
@@ -2804,6 +2961,8 @@ export interface components {
             evidence_confirmed: boolean;
             /** Level */
             level: number | null;
+            /** Override Reason */
+            override_reason: string | null;
             /**
              * Source
              * @enum {string}
@@ -3960,7 +4119,9 @@ export interface operations {
     requestAiAssessment: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
             path: {
                 application_id: string;
             };
@@ -3969,12 +4130,12 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AiJob"];
                 };
             };
             /** @description Unauthorized */
@@ -4006,6 +4167,73 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    getLatestAiAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAssessmentLatest"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
