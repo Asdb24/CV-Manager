@@ -217,6 +217,7 @@ export function LivePositionDetails({
           <div className="staff-position-list">
             {!loading &&
               page?.items.map((item) => (
+                // ai-design-check-ignore-next-line use-shared-components -- a full-width row with a title and meta lines, not a Button variant
                 <button
                   type="button"
                   key={item.id}

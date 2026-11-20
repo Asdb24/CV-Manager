@@ -1,8 +1,6 @@
+/* Screens: staff work views, the public job catalogue and the application flow. */
 /* Clean redesign: the supplied theme tokens stay authoritative. */
 .new-workspace {
-  --type-display: clamp(36px, 4.3vw, 62px);
-  --type-title: 30px;
-  --reading-color: var(--readable-muted);
   font-family: var(--font-sans);
   line-height: 1.6;
 }
@@ -28,17 +26,14 @@
   font-family: var(--font-sans);
 }
 .new-workspace [data-slot="button"] {
-  border-radius: var(--radius-lg);
   font-size: 14px;
   font-weight: 600;
   min-height: 46px;
-  padding: 12px 18px;
+  padding: 12px 16px;
   line-height: 1.4;
 }
 .new-workspace .demo-strip {
-  background: var(--muted);
-  padding: 7px 32px;
-  font-size: 11px;
+  padding: 8px 32px;
   line-height: 1.6;
   color: var(--foreground);
 }
@@ -56,15 +51,11 @@
   margin-top: 4px;
   letter-spacing: 0;
 }
-.new-workspace .logo-mark {
-  width: 32px;
-  height: 40px;
-}
 .new-workspace .workspace-layout {
   grid-template-columns: 220px minmax(0, 1fr);
 }
 .new-workspace .workspace-nav {
-  padding: 30px 16px;
+  padding: 28px 16px;
   background: var(--sidebar);
 }
 .new-workspace .workspace-nav .nav-section-label {
@@ -80,7 +71,7 @@
   font-size: 14px;
   border-radius: var(--radius-lg);
   padding: 12px;
-  gap: 10px;
+  gap: 8px;
 }
 .new-workspace .workspace-nav nav button[aria-current] {
   background: var(--accent);
@@ -91,7 +82,7 @@
   background: var(--card);
   font-size: 11px;
   border-radius: 4px;
-  padding: 1px 6px;
+  padding: 1px 8px;
 }
 .new-workspace .nav-meta p {
   font-size: 12px;
@@ -106,17 +97,17 @@
   padding: 0 36px 56px;
 }
 .new-workspace .context-line {
-  padding-block: 18px;
+  padding-block: 16px;
   font-size: 12px;
 }
 .new-workspace .work-heading {
-  padding: 30px 0 34px;
+  padding: 28px 0 32px;
   gap: 28px;
 }
 .new-workspace .work-heading h1 {
   font-size: 32px;
   line-height: 1.25;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
 }
 .new-workspace .work-heading p {
   font-size: 14px;
@@ -128,29 +119,28 @@
   grid-template-columns: 1.15fr 1fr;
   background: var(--muted);
   margin-bottom: 40px;
-  border-radius: var(--radius-xl);
   overflow: hidden;
 }
 .priority-lead {
-  padding: 30px 32px;
+  padding: 28px 32px;
   background: var(--accent);
 }
 .priority-label {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: 13px;
   color: var(--foreground);
 }
 .new-workspace .priority-lead h2 {
   font-size: 29px;
   line-height: 1.28;
-  margin: 18px 0 12px;
+  margin: 16px 0 12px;
   font-weight: 600;
 }
 .priority-lead p {
   font-size: 13px;
-  margin: 0 0 22px;
+  margin: 0 0 20px;
 }
 .priority-lead [data-slot="button"] {
   font-size: 13px;
@@ -191,89 +181,33 @@
 .new-workspace .overview-content h2 {
   font-size: 18px;
 }
-.new-workspace .new-table {
-  border-spacing: 0 4px;
-}
 .new-workspace .new-table th {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 13px 14px;
   background: transparent;
-}
-.new-workspace .new-table td {
-  padding: 15px 14px;
-  font-size: 13px;
-}
-.new-workspace .person-link strong {
-  font-size: 13px;
-}
-.new-workspace .person-link small {
-  font-size: 11px;
 }
 .new-workspace .initial-circle {
   border-radius: 50%;
   background: var(--muted);
-  width: 34px;
-  height: 34px;
-  font-size: 11px;
   font-weight: 600;
 }
 .new-workspace .person-link {
   min-width: 165px;
 }
 .new-workspace .new-table td .status-label {
-  font-size: 11px;
-  padding: 4px 6px;
   background: transparent;
   white-space: normal;
-  line-height: 1.5;
 }
-.new-workspace .today-panel {
-  padding-top: 4px;
-}
-.new-workspace .today-panel > button {
-  padding: 20px 0;
-  margin: 0;
-}
-.new-workspace .today-panel strong {
-  font-size: 13px;
-}
-.new-workspace .today-panel small {
-  font-size: 12px;
-  line-height: 1.7;
-}
-.new-workspace .editorial-note {
-  background: transparent;
-  margin-top: 24px;
-  padding: 20px 0;
-}
-.new-workspace .editorial-note > svg {
-  color: var(--action-background);
-  width: 20px;
-}
-.new-workspace .editorial-note h3 {
-  font-size: 15px;
-  margin: 12px 0;
-}
-.new-workspace .editorial-note p {
-  font-size: 12px;
-  line-height: 1.8;
-}
-.new-workspace .paper-panel,
-.new-workspace .position-item {
+.new-workspace .paper-panel {
   padding: 28px;
   background: var(--card);
   border-radius: var(--radius-xl);
 }
-.new-workspace .paper-panel h2,
-.new-workspace .position-item h2 {
+.new-workspace .paper-panel h2 {
   font-size: 22px;
 }
 .new-workspace .profile-banner h2 {
   font-size: 26px;
 }
-.new-workspace .paper-panel p,
-.new-workspace .position-item p {
+.new-workspace .paper-panel p {
   font-size: 14px;
   line-height: 1.8;
 }
@@ -319,19 +253,19 @@
 }
 .new-workspace .signin-scene {
   max-width: 1360px;
-  padding: 34px 40px 60px;
+  padding: 32px 40px 60px;
   gap: 80px;
   grid-template-columns: 1fr 1fr;
 }
 .new-workspace .signin-story {
-  padding: 50px 40px;
+  padding: 48px 40px;
   background: var(--muted);
   border-radius: var(--radius-xl);
 }
 .new-workspace .signin-story h1 {
   font-size: clamp(32px, 3.2vw, 45px);
   line-height: 1.24;
-  margin: 32px 0 26px;
+  margin: 32px 0 24px;
   max-width: 15ch;
 }
 .new-workspace .signin-story > p {
@@ -340,15 +274,12 @@
   line-height: 1.8;
 }
 .new-workspace .signin-story ul {
-  margin: 18px 0 40px;
+  margin: 16px 0 40px;
 }
 .new-workspace .signin-story li {
-  font-size: 13px;
-  line-height: 1.7;
-  margin: 18px 0;
+  margin: 16px 0;
 }
 .new-workspace .signin-label {
-  font-size: 12px;
   font-weight: 500;
 }
 .new-workspace .signin-form h2 {
@@ -363,10 +294,6 @@
   min-height: 76px;
   padding: 12px;
 }
-.new-workspace .realm-options small {
-  font-size: 11px;
-  line-height: 1.5;
-}
 .new-workspace .signin-side {
   padding: 24px 0;
 }
@@ -377,9 +304,6 @@
 .new-workspace .signin-assurance {
   font-size: 12px;
   line-height: 1.8;
-}
-.new-workspace .signin-field input {
-  font-size: 16px;
 }
 /* Public website: a job catalogue, rather than a marketing page. */
 .careers-main {
@@ -397,7 +321,7 @@
 .careers-brand {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   text-align: left;
   min-height: 48px;
   font-weight: 600;
@@ -414,7 +338,7 @@
   font-size: 11px;
   font-weight: 400;
   color: var(--reading-color);
-  margin-top: 5px;
+  margin-top: 4px;
 }
 .careers-nav-links {
   display: flex;
@@ -449,7 +373,7 @@
   grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
   gap: 80px;
   align-items: center;
-  padding: 54px 0 68px;
+  padding: 52px 0 68px;
 }
 .careers-context {
   font-size: 12px;
@@ -473,7 +397,7 @@
   font-size: 15px;
   line-height: 1.8;
   max-width: 48ch;
-  margin: 26px 0 22px;
+  margin: 24px 0 20px;
   color: var(--reading-color);
 }
 .browse-link {
@@ -489,7 +413,7 @@
 }
 .application-guide {
   background: var(--accent);
-  padding: 30px 34px;
+  padding: 28px 32px;
   border-radius: var(--radius-xl);
   max-width: 380px;
   justify-self: end;
@@ -519,7 +443,7 @@
   align-items: flex-start;
 }
 .guide-receipt svg {
-  margin-top: 3px;
+  margin-top: 4px;
   color: var(--foreground);
 }
 .guide-receipt p {
@@ -535,7 +459,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 .new-workspace .catalog-heading h2 {
   font-size: 24px;
@@ -562,8 +486,9 @@
   color: var(--reading-color);
   min-height: 56px;
 }
+/* ai-design-check-ignore-next-line input-text-16 -- phones get 16px from the max-width 760px block */
 .new-workspace .search-control input {
-  border: 0 !important;
+  border: 0;
   background: transparent;
   min-height: 48px;
   flex: 1;
@@ -586,7 +511,7 @@
 }
 .new-workspace .search-control input:focus-visible {
   /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
-  outline: none !important;
+  outline: none;
 }
 .new-workspace .city-filter {
   display: flex;
@@ -597,9 +522,10 @@
   font-size: 12px;
   color: var(--reading-color);
 }
+/* ai-design-check-ignore-next-line input-text-16 -- phones get 16px from the max-width 760px block */
 .new-workspace .city-filter select {
   background: var(--background);
-  border: 0 !important;
+  border: 0;
   min-height: 48px;
   flex: 1;
   font-size: 13px;
@@ -619,8 +545,8 @@
   width: 100%;
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) 22px;
-  gap: 18px;
-  padding: 25px 24px;
+  gap: 16px;
+  padding: 24px 24px;
   text-align: left;
   border-radius: var(--radius-lg);
   background: transparent;
@@ -629,14 +555,11 @@
 .new-workspace .position-row:hover {
   background: var(--muted);
 }
-.new-workspace .position-row.is-current {
-  background: var(--card);
-}
 .position-index {
   font-size: 11px;
   font-family: var(--font-mono);
   color: var(--reading-color);
-  padding-top: 3px;
+  padding-top: 4px;
 }
 .position-row-body {
   display: block;
@@ -659,7 +582,7 @@
   display: block;
   font-size: 12px;
   line-height: 1.7;
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 .position-row-body > small {
   font-size: 12px;
@@ -673,10 +596,10 @@
 .current-position {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 11px;
   font-weight: 600;
-  margin-top: 14px;
+  margin-top: 12px;
   color: var(--action-background);
 }
 .general-application {
@@ -692,7 +615,7 @@
   color: var(--reading-color);
   line-height: 1.8;
   max-width: 34ch;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 .general-application [data-slot="button"] {
   padding-left: 0;
@@ -701,14 +624,14 @@
 }
 .position-description {
   background: var(--card);
-  padding: 38px 42px 34px;
+  padding: 36px 40px 32px;
   border-radius: var(--radius-xl);
 }
 .position-team {
   font-size: 11px;
   letter-spacing: 0;
   color: var(--reading-color);
-  margin: 0 0 18px;
+  margin: 0 0 16px;
 }
 .new-workspace .position-description h2 {
   font-size: 32px;
@@ -734,7 +657,7 @@
   font-size: 15px;
   line-height: 1.9;
   color: var(--reading-color);
-  margin: 28px 0 30px;
+  margin: 28px 0 28px;
 }
 .position-description > section {
   margin: 28px 0;
@@ -742,24 +665,24 @@
 .new-workspace .position-description h3 {
   font-size: 15px;
   font-weight: 700;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
 }
 .position-description ul {
   list-style: disc;
-  padding-left: 18px;
+  padding-left: 16px;
   margin: 0;
 }
 .position-description li {
   font-size: 13px;
   line-height: 1.85;
   color: var(--reading-color);
-  padding-left: 5px;
-  margin-bottom: 10px;
+  padding-left: 4px;
+  margin-bottom: 8px;
 }
 .position-description footer {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   flex-wrap: wrap;
   margin-top: 32px;
 }
@@ -769,7 +692,7 @@
   margin: 0;
 }
 .catalog-empty {
-  padding: 30px 24px;
+  padding: 28px 24px;
   background: var(--card);
   border-radius: var(--radius-lg);
 }
@@ -787,9 +710,9 @@
 .back-to-jobs {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-size: 12px;
-  margin-top: 26px;
+  margin-top: 24px;
   min-height: 44px;
 }
 .process-heading {
@@ -798,7 +721,7 @@
 .process-heading > p {
   font-size: 12px;
   color: var(--reading-color);
-  margin: 0 0 18px;
+  margin: 0 0 16px;
 }
 .new-workspace .process-heading h1 {
   font-size: clamp(30px, 3.6vw, 46px);
@@ -810,7 +733,7 @@
 .application-layout {
   display: grid;
   grid-template-columns: minmax(240px, 1fr) minmax(0, 1.4fr);
-  gap: 90px;
+  gap: 88px;
   max-width: 1100px;
 }
 .application-context {
@@ -822,7 +745,7 @@
 }
 .new-workspace .application-context h2 {
   font-size: 26px;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
 }
 .application-context > p {
   font-size: 13px;
@@ -832,12 +755,12 @@
 }
 .new-workspace .application-context h3 {
   font-size: 14px;
-  margin: 32px 0 10px;
+  margin: 32px 0 8px;
   font-weight: 700;
 }
 .application-context .prototype-context {
   background: var(--muted);
-  padding: 18px;
+  padding: 16px;
   border-radius: var(--radius-lg);
   font-size: 12px;
   margin-top: 32px;
@@ -856,14 +779,14 @@
 .form-section-heading > p {
   font-size: 12px;
   color: var(--reading-color);
-  margin: 0 0 30px;
+  margin: 0 0 28px;
 }
 .new-workspace .application-fields > label:not(.consent-field),
 .new-workspace .tracking-fields > label {
   display: block;
   font-size: 13px;
   font-weight: 600;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 .application-fields > label > span {
   font-size: 12px;
@@ -875,30 +798,30 @@
   display: block;
   width: 100%;
   min-height: 50px;
-  padding: 12px 14px;
-  margin-bottom: 26px;
+  padding: 12px 12px;
+  margin-bottom: 24px;
   font-size: 16px;
   border-radius: var(--radius-lg);
 }
 .cv-file-field {
   display: flex;
-  gap: 14px;
   align-items: center;
   background: var(--sidebar);
-  padding: 18px;
+  padding: 16px;
   border-radius: var(--radius-lg);
 }
 .cv-file-field > svg {
   color: var(--action-background);
   flex-shrink: 0;
 }
+/* ai-design-check-ignore-next-line input-text-16 -- phones get 16px from the max-width 760px block */
 .new-workspace .cv-file-field input {
   width: 100%;
   min-width: 0;
   font-size: 12px;
-  padding: 0 !important;
+  padding: 0;
   min-height: 44px;
-  border: 0 !important;
+  border: 0;
   background: transparent;
 }
 .cv-file-field input::file-selector-button {
@@ -906,10 +829,10 @@
   background: var(--muted);
   color: var(--foreground);
   border-radius: 4px;
-  padding: 10px;
+  padding: 8px;
   font-family: var(--font-sans);
   cursor: pointer;
-  margin-right: 10px;
+  margin-right: 8px;
 }
 #cv-file-help {
   font-size: 12px;
@@ -922,12 +845,10 @@
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  font-size: 12px;
   font-weight: 400;
-  line-height: 1.85;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
   min-height: 44px;
-  padding-block: 6px;
+  padding-block: 8px;
 }
 .new-workspace .consent-field input {
   width: 22px;
@@ -937,10 +858,9 @@
   flex: 0 0 22px;
   accent-color: var(--action-background);
 }
-.consent-field span {
-  color: var(--foreground) !important;
-  font-weight: 400 !important;
-  font-size: 12px !important;
+.new-workspace .application-fields .consent-field span {
+  color: var(--foreground);
+  font-weight: 400;
 }
 .form-footnote {
   font-size: 11px;
@@ -960,7 +880,7 @@
 }
 .tracking-explainer > svg {
   color: var(--action-background);
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 .new-workspace .tracking-explainer h2 {
   font-size: 26px;
@@ -992,7 +912,7 @@
 .sample-credentials dd {
   font-family: var(--font-mono);
   font-size: 12px;
-  margin: 5px 0 14px;
+  margin: 4px 0 12px;
   overflow-wrap: anywhere;
 }
 .lookup-error {
@@ -1004,7 +924,7 @@
 .tracking-result {
   background: var(--accent);
   border-radius: var(--radius-xl);
-  padding: 26px;
+  padding: 24px;
   display: flex;
   gap: 16px;
   margin-top: 24px;
@@ -1015,7 +935,7 @@
 }
 .new-workspace .tracking-result h2 {
   font-size: 21px;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
 }
 .tracking-result p {
   font-size: 13px;
@@ -1029,7 +949,7 @@
 .receipt-redesign {
   max-width: 800px;
   background: var(--card);
-  padding: 36px 42px;
+  padding: 36px 40px;
   border-radius: var(--radius-xl);
 }
 .receipt-heading {
@@ -1079,7 +999,7 @@
   font-size: 12px;
   line-height: 1.8;
   color: var(--reading-color);
-  margin: 26px 0 0;
+  margin: 24px 0 0;
 }
 .careers-footer {
   display: flex;
@@ -1087,7 +1007,7 @@
   justify-content: space-between;
   gap: 20px;
   flex-wrap: wrap;
-  padding: 64px 0 22px;
+  padding: 64px 0 20px;
   font-size: 12px;
   color: var(--reading-color);
 }
@@ -1100,16 +1020,16 @@
   font-size: 11px;
 }
 .new-workspace .careers-main :is(button, a, summary):focus-visible {
-  outline: 3px solid var(--focus-color) !important;
-  outline-offset: 4px !important;
+  outline: 3px solid var(--focus-color);
+  outline-offset: 4px;
 }
 .new-workspace .careers-main :is(input, select):focus-visible {
-  outline: 3px solid var(--focus-color) !important;
-  outline-offset: 3px !important;
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
 }
 .new-workspace .careers-main .search-control input:focus-visible {
   /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
-  outline: none !important;
+  outline: none;
 }
 @media (min-width: 1600px) {
   .new-workspace .workspace-main {
@@ -1122,19 +1042,6 @@
 @media (max-width: 1200px) {
   .new-workspace .overview-content {
     grid-template-columns: 1fr;
-  }
-  .new-workspace .today-panel {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-  }
-  .new-workspace .today-panel h2,
-  .new-workspace .today-panel .editorial-note {
-    grid-column: 1/-1;
-  }
-  .new-workspace .editorial-note {
-    max-width: 65ch;
-    margin-top: 0;
   }
   .careers-hero {
     gap: 40px;
@@ -1149,7 +1056,7 @@
     font-size: 17px;
   }
   .new-workspace .position-row {
-    padding: 24px 18px;
+    padding: 24px 16px;
     gap: 12px;
   }
   .application-layout {
@@ -1161,7 +1068,7 @@
     grid-template-columns: 1fr;
   }
   .new-workspace .workspace-nav {
-    padding: 14px 24px;
+    padding: 12px 24px;
   }
   .new-workspace .workspace-nav nav {
     display: flex;
@@ -1171,7 +1078,7 @@
   .new-workspace .workspace-nav nav button {
     font-size: 12px;
     min-height: 44px;
-    padding: 10px;
+    padding: 8px;
   }
   .new-workspace .nav-section-label,
   .new-workspace .nav-meta {
@@ -1199,7 +1106,7 @@
     font-size: 43px;
   }
   .application-guide {
-    padding: 26px;
+    padding: 24px;
   }
   .new-workspace .application-guide h2 {
     font-size: 21px;
@@ -1222,8 +1129,8 @@
     font-size: 16px;
   }
   .new-workspace .position-row {
-    gap: 10px;
-    padding: 22px 14px;
+    gap: 8px;
+    padding: 20px 12px;
     grid-template-columns: 20px 1fr 18px;
   }
   .application-layout,
@@ -1239,7 +1146,7 @@
     min-height: 92px;
     gap: 16px;
     flex-wrap: wrap;
-    padding-block: 22px;
+    padding-block: 20px;
   }
   .careers-brand {
     font-size: 20px;
@@ -1255,11 +1162,11 @@
   }
   .careers-hero {
     grid-template-columns: 1fr;
-    padding: 34px 0 42px;
+    padding: 32px 0 40px;
     gap: 32px;
   }
   .careers-context {
-    margin-bottom: 18px;
+    margin-bottom: 16px;
     font-size: 11px;
   }
   .new-workspace .careers-hero h1 {
@@ -1270,7 +1177,7 @@
   }
   .hero-title-group > p:not(.careers-context) {
     font-size: 14px;
-    margin: 22px 0 16px;
+    margin: 20px 0 16px;
     max-width: 48ch;
   }
   .application-guide {
@@ -1278,8 +1185,8 @@
     max-width: none;
     display: grid;
     grid-template-columns: 36px 1fr;
-    gap: 10px 18px;
-    padding: 26px;
+    gap: 8px 16px;
+    padding: 24px;
   }
   .guide-icon {
     margin: 0;
@@ -1310,46 +1217,50 @@
   .careers-filters {
     grid-template-columns: 1fr;
     gap: 16px;
-    margin-bottom: 22px;
+    margin-bottom: 20px;
   }
   .new-workspace .city-filter {
     justify-content: space-between;
   }
   .new-workspace .city-filter select {
     flex: 0 1 auto;
-    font-size: 12px;
+  }
+  /* Phones zoom into fields set below 16px, so public fields read at 16px here. */
+  .new-workspace
+    :is(.search-control input, .city-filter select, .cv-file-field input) {
+    font-size: 16px;
   }
   .careers-catalog {
     grid-template-columns: 1fr;
     gap: 32px;
   }
   .position-list {
-    gap: 6px;
+    gap: 8px;
   }
   .new-workspace .position-row {
-    padding: 22px;
+    padding: 20px;
     grid-template-columns: 24px 1fr 20px;
     gap: 16px;
   }
   .position-row-body > strong {
     font-size: 19px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
   .position-row-body > small:first-child {
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
   .current-position {
-    margin-top: 10px;
+    margin-top: 8px;
   }
   .general-application {
-    padding: 26px 22px 0;
+    padding: 24px 20px 0;
     margin: 0;
   }
   .general-application p {
     max-width: 48ch;
   }
   .position-description {
-    padding: 30px 26px;
+    padding: 28px 24px;
   }
   .new-workspace .position-description h2 {
     font-size: 28px;
@@ -1368,15 +1279,15 @@
   .application-context {
     padding: 0 0 16px;
   }
-  .application-context h3 {
-    margin-top: 20px !important;
+  .new-workspace .application-context h3 {
+    margin-top: 20px;
   }
   .application-context > p {
     max-width: none;
   }
   .application-context .prototype-context {
     max-width: none;
-    margin-top: 22px;
+    margin-top: 20px;
   }
   .application-fields,
   .tracking-fields {
@@ -1386,7 +1297,7 @@
     padding: 0;
   }
   .tracking-explainer > svg {
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
   .new-workspace .tracking-explainer h2 {
     font-size: 24px;
@@ -1395,20 +1306,20 @@
     max-width: 48ch;
   }
   .sample-credentials {
-    margin-top: 18px;
+    margin-top: 16px;
   }
   .receipt-redesign {
     padding: 28px 24px;
   }
   .receipt-redesign dl {
     grid-template-columns: 1fr;
-    gap: 6px;
+    gap: 8px;
   }
   .receipt-redesign dd {
     margin-bottom: 16px;
   }
   .careers-footer {
-    padding-top: 42px;
+    padding-top: 40px;
     gap: 12px;
   }
   .new-workspace .global-header {
@@ -1416,14 +1327,11 @@
     height: auto;
     min-height: 78px;
   }
-  .new-workspace .desktop-product-label {
-    display: none;
-  }
   .new-workspace .workspace-main {
     padding: 0 20px 36px;
   }
   .new-workspace .work-heading {
-    padding-block: 26px;
+    padding-block: 24px;
     gap: 16px;
   }
   .new-workspace .work-heading h1 {
@@ -1431,7 +1339,7 @@
   }
   .new-workspace .work-priority {
     grid-template-columns: 1fr;
-    margin-bottom: 30px;
+    margin-bottom: 28px;
   }
   .priority-lead {
     padding: 28px;
@@ -1449,21 +1357,15 @@
   .priority-context p {
     max-width: 100%;
   }
-  .new-workspace .today-panel {
-    display: block;
-  }
   .new-workspace .overview-content {
     gap: 28px;
-  }
-  .new-workspace .today-panel > button {
-    padding-block: 14px;
   }
   .new-workspace .signin-scene {
     display: block;
     padding: 24px 20px 40px;
   }
   .new-workspace .signin-story {
-    padding: 30px 26px;
+    padding: 28px 24px;
   }
   .new-workspace .signin-story h1 {
     font-size: 32px;
@@ -1475,13 +1377,13 @@
     max-width: 48ch;
   }
   .new-workspace .signin-side {
-    padding: 38px 6px 0;
+    padding: 36px 8px 0;
   }
   .new-workspace .signin-form h2 {
     font-size: 27px;
   }
   .new-workspace .document-paper {
-    padding: 22px;
+    padding: 20px;
   }
   .new-workspace .document-column {
     padding: 16px;
@@ -1492,9 +1394,9 @@
 }
 @media (max-width: 420px) {
   .careers-nav {
-    gap: 10px;
+    gap: 8px;
     padding-top: 20px;
-    padding-bottom: 14px;
+    padding-bottom: 12px;
   }
   .careers-nav-links {
     gap: 28px;
@@ -1508,8 +1410,8 @@
     width: calc(100% - 32px);
   }
   .application-guide {
-    padding: 22px;
-    gap: 10px 12px;
+    padding: 20px;
+    gap: 8px 12px;
     grid-template-columns: 26px 1fr;
   }
   .new-workspace .application-guide h2 {
@@ -1529,13 +1431,13 @@
   .new-workspace .position-row {
     padding: 20px 16px;
     grid-template-columns: 20px 1fr 18px;
-    gap: 10px;
+    gap: 8px;
   }
   .position-row-body > strong {
     font-size: 17px;
   }
   .position-description {
-    padding: 28px 22px;
+    padding: 28px 20px;
   }
   .new-workspace .position-description h2 {
     font-size: 25px;
@@ -1546,11 +1448,8 @@
   .new-workspace .application-fields > label {
     font-size: 12px;
   }
-  .new-workspace .application-fields > label > span {
-    font-size: 11px;
-  }
   .cv-file-field {
-    padding: 14px;
+    padding: 12px;
   }
   .cv-file-field > svg {
     display: none;
@@ -1564,13 +1463,6 @@
   }
   .new-workspace .signin-story h1 {
     font-size: 29px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .new-workspace * {
-    scroll-behavior: auto !important;
-    animation: none !important;
-    transition: none !important;
   }
 }
 @media (forced-colors: active) {
@@ -1608,9 +1500,6 @@
 .new-workspace .new-table td .status-label {
   font-size: 12px;
 }
-.new-workspace .new-table td .status-label {
-  padding: 3px 0;
-}
 .new-workspace .careers-main .city-filter select {
   min-width: 0;
 }
@@ -1619,9 +1508,9 @@
   flex-shrink: 0;
 }
 .new-workspace .evidence-card > span:first-child > .selection-text {
-  display: flex !important;
+  display: flex;
   width: fit-content;
-  margin: 8px 0 !important;
+  margin: 8px 0;
 }
 .cv-file-field {
   position: relative;
@@ -1636,7 +1525,7 @@
   height: 100%;
   opacity: 0;
   cursor: pointer;
-  padding: 0 !important;
+  padding: 0;
   margin: 0;
 }
 .file-pick-text {
@@ -1657,7 +1546,7 @@
 }
 .new-workspace .cv-file-field input:focus-visible {
   /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
-  outline: none !important;
+  outline: none;
 }
 .careers-hero h1 {
   overflow-wrap: normal;
@@ -1670,24 +1559,10 @@
 }
 /* User refinement: soft elevation and a static, restrained dither texture. */
 .new-workspace {
-  --soft-elevation: var(--shadow-md);
-  --paper-surface: color-mix(in oklch, var(--card) 96%, var(--muted));
   background: color-mix(in oklch, var(--background) 93%, var(--muted));
 }
 .new-workspace .demo-strip {
   background: var(--muted);
-}
-.new-workspace
-  :is(
-    .position-description,
-    .application-fields,
-    .tracking-fields,
-    .receipt-redesign,
-    .evaluation-column,
-    .signin-story,
-    .application-guide
-  ) {
-  box-shadow: var(--soft-elevation) !important;
 }
 .new-workspace
   :is(
@@ -1700,44 +1575,14 @@
   background: var(--paper-surface);
 }
 .new-workspace .position-row.is-current {
-  box-shadow: var(--shadow-sm) !important;
   background: var(--paper-surface);
-}
-.new-workspace .work-priority {
-  box-shadow: 0 10px 34px -24px
-    color-mix(in srgb, var(--action-background), transparent 65%) !important;
 }
 .careers-hero {
   position: relative;
   isolation: isolate;
 }
 .careers-hero::before {
-  content: "";
   position: absolute;
-  inset: 12px -20px 14px 52%;
-  z-index: -1;
-  pointer-events: none;
-  background-image: radial-gradient(
-    circle at center,
-    var(--action-background) 0.7px,
-    transparent 0.9px
-  );
-  background-size: 5px 5px;
-  opacity: 0.09;
-  mask-image: linear-gradient(
-    90deg,
-    transparent,
-    #000 40%,
-    #000 85%,
-    transparent
-  );
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    transparent,
-    #000 40%,
-    #000 85%,
-    transparent
-  );
 }
 .application-guide,
 .signin-story,
@@ -1747,27 +1592,7 @@
 }
 .application-guide::after,
 .signin-story::after {
-  content: "";
-  position: absolute;
   inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background-image: radial-gradient(
-    circle at center,
-    var(--foreground) 0.6px,
-    transparent 0.8px
-  );
-  background-size: 4px 4px;
-  opacity: 0.045;
-  mask-image: linear-gradient(135deg, transparent 15%, #000);
-  -webkit-mask-image: linear-gradient(135deg, transparent 15%, #000);
-}
-@media (max-width: 760px) {
-  .careers-hero::before {
-    inset: 0 -4px 0 45%;
-    opacity: 0.055;
-  }
 }
 @media (prefers-contrast: more) {
   .careers-hero::before,
@@ -1793,21 +1618,24 @@
     display: none;
   }
 }
-/* Strong elevation and halftone, requested 29/10/2026. */
-.new-workspace {
-  --strong-elevation:
-    0 3px 8px rgb(13 13 18 / 0.1), 0 22px 42px -12px rgb(13 13 18 / 0.3);
-  --soft-elevation: var(--strong-elevation);
-}
-.new-workspace .work-priority {
-  box-shadow: var(--strong-elevation) !important;
-}
-.new-workspace .position-row.is-current {
-  box-shadow:
-    0 3px 7px rgb(13 13 18 / 0.1),
-    0 15px 28px -10px rgb(13 13 18 / 0.25) !important;
-}
 .careers-hero::before {
+  content: "";
+  z-index: -1;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 40%,
+    #000 85%,
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 40%,
+    #000 85%,
+    transparent
+  );
   background-image: radial-gradient(
     circle at center,
     var(--action-background) 1px,
@@ -1819,6 +1647,11 @@
 }
 .application-guide::after,
 .signin-story::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
   background-image: radial-gradient(
     circle at center,
     var(--foreground) 0.8px,
@@ -1885,7 +1718,7 @@
   min-width: 0;
   min-height: 48px;
   height: auto;
-  padding: 10px 6px 14px;
+  padding: 8px 8px 12px;
   border-radius: 8px;
   background: transparent;
   color: var(--readable-muted);
@@ -1921,8 +1754,8 @@
 }
 .new-workspace .review-tabs [role="tab"]:focus-visible,
 .new-workspace .review-tabs [role="tabpanel"]:focus-visible {
-  outline: 3px solid var(--focus-color) !important;
-  outline-offset: 3px !important;
+  outline: 3px solid var(--focus-color);
+  outline-offset: 3px;
   z-index: 1;
 }
 @media (forced-colors: active) {
@@ -1932,5 +1765,462 @@
   .new-workspace .review-tabs [role="tab"][data-state="active"]::after {
     background: Highlight;
     forced-color-adjust: none;
+  }
+}
+
+/* Shared shape tokens also reach dialogs rendered outside the workspace. */
+
+/* Native CSS utilities also work when Vite compiles index.css separately. */
+@layer utilities {
+  .rounded-control {
+    border-radius: var(--radius-control);
+  }
+  .rounded-inset {
+    border-radius: var(--radius-inset);
+  }
+  .rounded-surface {
+    border-radius: var(--radius-surface);
+  }
+}
+
+/* V2 preview: reading hierarchy, elevation and table rhythm. */
+
+/* Metadata stays secondary through color and weight, not tiny text. */
+.new-workspace
+  :is(
+    .brand-caption,
+    .context-line,
+    .workspace-nav .nav-section-label,
+    .nav-meta p
+  ) {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+.new-workspace .demo-strip {
+  font-size: 0.75rem;
+  letter-spacing: 0;
+}
+.new-workspace .account-button small {
+  font-size: 0.8125rem;
+}
+.new-workspace
+  :is(
+    .work-heading p,
+    .fineprint,
+    .filter-bar > span,
+    .review-person,
+    .review-bottom
+  ) {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+.new-workspace :is(.priority-label, .priority-context span, .priority-lead p) {
+  font-size: 0.875rem;
+}
+.new-workspace .priority-context p {
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  max-width: 48ch;
+}
+.new-workspace .document-paper footer {
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+.new-workspace
+  :is(
+    .evaluation-score > span,
+    .evaluation-score p,
+    .evidence-card span > small,
+    .selection-text,
+    .inline-note p
+  ) {
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+.new-workspace .evaluation-score p {
+  max-width: 54ch;
+}
+.new-workspace .evidence-card p,
+.new-workspace .evidence-card > .underlined {
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+/* Controls, inset surfaces and larger panels have distinct radii. */
+.new-workspace [data-slot="button"],
+[data-slot="dialog-content"] [data-slot="button"] {
+  border-radius: var(--radius-control);
+}
+[data-slot="dialog-content"] {
+  border-radius: var(--radius-surface);
+}
+.new-workspace .evaluation-column [data-slot="tabs-list"][data-variant="line"] {
+  width: 100%;
+}
+
+/* A disabled button looks disabled whatever its variant, hover or press rule says, so this
+   state keeps !important for its fill, ink and motion. The border is ordinary: the outline
+   variant (loaded later) keeps its hairline when disabled. */
+[data-slot="button"]:is(:disabled, [aria-disabled="true"]),
+.new-workspace [data-slot="button"]:is(:disabled, [aria-disabled="true"]),
+[data-slot="dialog-content"]
+  [data-slot="button"]:is(:disabled, [aria-disabled="true"]) {
+  background: var(--control-disabled-background) !important;
+  color: var(--control-disabled-foreground) !important;
+  border: 1px solid transparent;
+  opacity: 1 !important;
+  cursor: not-allowed;
+  translate: none !important;
+  scale: none !important;
+}
+.new-workspace :is(input, textarea, select):disabled,
+[data-slot="dialog-content"] :is(input, textarea, select):disabled {
+  background: var(--control-disabled-background);
+  color: var(--control-disabled-foreground);
+  -webkit-text-fill-color: var(--control-disabled-foreground);
+  opacity: 1;
+  cursor: not-allowed;
+}
+.new-workspace
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select,
+    textarea
+  ),
+.new-workspace .signin-field input {
+  border-radius: var(--radius-control);
+  font-size: 1rem;
+}
+.new-workspace .password-control [data-slot="button"] {
+  border-radius: var(--radius-compact);
+}
+.new-workspace
+  :is(
+    .evidence-card,
+    .realm-options label,
+    .position-row,
+    .sample-credentials dl,
+    .prototype-context,
+    .tracking-result,
+    .cv-file-field
+  ) {
+  border-radius: var(--radius-inset);
+}
+.new-workspace
+  :is(
+    .paper-panel,
+    .position-item,
+    .profile-banner,
+    .document-column,
+    .position-description,
+    .application-fields,
+    .tracking-fields,
+    .receipt-redesign,
+    .evaluation-column,
+    .signin-story,
+    .application-guide
+  ) {
+  border-radius: var(--radius-surface);
+}
+.new-workspace .document-paper {
+  border-radius: var(--radius-control);
+}
+.new-workspace .work-priority {
+  border-radius: var(--radius-feature);
+  box-shadow: var(--elevation-feature);
+}
+.new-workspace
+  :is(
+    .position-description,
+    .application-fields,
+    .tracking-fields,
+    .receipt-redesign,
+    .evaluation-column,
+    .signin-story,
+    .application-guide
+  ) {
+  box-shadow: var(--elevation-panel);
+}
+.new-workspace .position-row.is-current {
+  box-shadow: var(--elevation-selection);
+}
+
+/* Stable columns keep identity, job and status easy to scan. */
+.new-workspace .candidate-table-block {
+  min-width: 0;
+  container-type: inline-size;
+  container-name: candidate-table;
+}
+.new-workspace .table-scroll-hint {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--readable-muted);
+}
+.new-workspace .new-table-wrap {
+  border-radius: var(--radius-inset);
+}
+.new-workspace .new-table {
+  table-layout: fixed;
+  border-spacing: 0 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.new-workspace .table-compact {
+  min-width: 620px;
+}
+.new-workspace .table-full {
+  min-width: 760px;
+}
+.new-workspace .new-table .col-action {
+  width: 64px;
+}
+.new-workspace .table-compact .col-person {
+  width: 36%;
+}
+.new-workspace .table-compact .col-position {
+  width: 32%;
+}
+.new-workspace .table-full .col-person {
+  width: 29%;
+}
+.new-workspace .table-full .col-position {
+  width: 24%;
+}
+.new-workspace .table-full .col-owner {
+  width: 18%;
+}
+.new-workspace .new-table th {
+  padding: 12px 16px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.new-workspace .new-table td {
+  padding: 16px 16px;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.new-workspace .new-table .person-link {
+  min-width: 0;
+  gap: 12px;
+  width: 100%;
+  text-align: start;
+}
+.new-workspace .person-link > span:last-child {
+  min-width: 0;
+}
+.new-workspace .new-table .person-link strong {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.new-workspace .new-table .person-link small,
+.new-workspace .new-table td > small {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  letter-spacing: 0;
+  margin-top: 4px;
+}
+.new-workspace .new-table td .status-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  padding: 0;
+}
+.new-workspace .new-table :is(th, td):first-child {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+.new-workspace .new-table :is(th, td):last-child {
+  padding: 8px 8px;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+.new-workspace .new-table td:last-child [data-slot="button"] {
+  width: 44px;
+  min-height: 44px;
+  padding: 8px;
+}
+.new-workspace .initial-circle {
+  width: 36px;
+  height: 36px;
+  font-size: 0.8125rem;
+}
+
+/* Numeric values align without stretching the descriptive copy. */
+.new-workspace
+  :is(
+    .priority-context strong,
+    .evaluation-score > strong,
+    .evidence-card > b,
+    .compare-grid dd
+  ) {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.new-workspace .evidence-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 20px;
+}
+.new-workspace .evidence-card > b {
+  min-width: 64px;
+  text-align: end;
+  font-size: 1rem;
+  line-height: 1.5;
+  align-self: start;
+}
+.new-workspace .evidence-card > span:first-child {
+  min-width: 0;
+}
+
+/* Applicant guidance and form help use the same reading scale. */
+.new-workspace
+  :is(
+    .careers-context,
+    .position-team,
+    .position-index,
+    .position-row-body > small,
+    .current-position,
+    .location-line,
+    .position-description footer > p,
+    .catalog-heading > span,
+    .careers-brand > span > span,
+    .careers-footer > p,
+    .receipt-redesign dt,
+    .form-footnote
+  ) {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+.new-workspace .position-row-body > span:not(.current-position) {
+  font-size: 0.875rem;
+}
+.new-workspace
+  :is(
+    .application-guide > p,
+    .guide-receipt p,
+    .application-context > p,
+    .general-application p,
+    .position-description li,
+    .tracking-explainer > p
+  ) {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  letter-spacing: 0;
+}
+.new-workspace .application-context > p {
+  max-width: 44ch;
+}
+.new-workspace .application-context .prototype-context {
+  font-size: 0.875rem;
+  max-width: 48ch;
+}
+.new-workspace
+  :is(
+    .form-section-heading > p,
+    #cv-file-help,
+    .file-pick-note,
+    .sample-credentials,
+    .tracking-result small,
+    .receipt-heading p,
+    .receipt-redesign > p,
+    .signin-demo,
+    .signin-assurance,
+    .realm-help
+  ) {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+.new-workspace
+  :is(
+    .application-fields > label:not(.consent-field),
+    .tracking-fields > label,
+    .file-pick-text
+  ) {
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.new-workspace .application-fields > label > span {
+  font-size: 0.8125rem;
+}
+.new-workspace .consent-field {
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+.new-workspace .application-fields .consent-field span {
+  font-size: 0.875rem;
+}
+.new-workspace .realm-options small {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+.new-workspace .signin-label {
+  font-size: 0.8125rem;
+}
+.new-workspace .signin-story li {
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+@container candidate-table (max-width: 619px) {
+  .new-workspace .is-compact .table-scroll-hint {
+    display: flex;
+  }
+}
+@container candidate-table (max-width: 759px) {
+  .new-workspace .is-full .table-scroll-hint {
+    display: flex;
+  }
+}
+
+@media (max-width: 760px) {
+  .new-workspace .brand-caption {
+    font-size: 0.75rem;
+  }
+  .new-workspace .work-priority {
+    border-radius: var(--radius-surface);
+  }
+  .new-workspace .new-table :is(th, td) {
+    padding-inline: 12px;
+  }
+  .new-workspace .new-table :is(th, td):last-child {
+    padding-inline: 8px;
+  }
+  .new-workspace .position-row-body > strong {
+    font-size: 1.125rem;
+  }
+  .new-workspace .receipt-redesign dd {
+    font-size: 0.9375rem;
+  }
+}
+@media (forced-colors: active) {
+  [data-slot="button"]:is(:disabled, [aria-disabled="true"]),
+  .new-workspace [data-slot="button"]:is(:disabled, [aria-disabled="true"]),
+  [data-slot="dialog-content"]
+    [data-slot="button"]:is(:disabled, [aria-disabled="true"]) {
+    border-color: var(--control-disabled-border) !important;
+  }
+  .new-workspace
+    :is(
+      .position-description,
+      .application-fields,
+      .tracking-fields,
+      .receipt-redesign,
+      .evaluation-column,
+      .signin-story,
+      .application-guide,
+      .work-priority
+    ) {
+    outline: 1px solid CanvasText;
   }
 }

@@ -91,6 +91,7 @@ export function Login({
           <fieldset className="realm-options">
             <legend>Không gian làm việc</legend>
             <label className={realm === "server" ? "is-selected" : ""}>
+              {/* ai-design-check-ignore-next-line use-shared-components -- a native control inside its own label, which provides the target and the text */}
               <input
                 type="radio"
                 name="realm"
@@ -106,6 +107,7 @@ export function Login({
               </span>
             </label>
             <label className={realm === "local" ? "is-selected" : ""}>
+              {/* ai-design-check-ignore-next-line use-shared-components -- a native control inside its own label, which provides the target and the text */}
               <input
                 type="radio"
                 name="realm"
