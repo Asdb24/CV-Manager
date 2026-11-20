@@ -81,7 +81,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 }
 .new-workspace .detail-section-heading h2 {
   font-size: 1.125rem;
@@ -89,7 +89,7 @@
 }
 .new-workspace .detail-section-heading p:not(.detail-overline) {
   font-size: 0.875rem;
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--readable-muted);
 }
 .new-workspace .detail-count {
@@ -106,7 +106,7 @@
 }
 .new-workspace .detail-empty > svg {
   color: var(--action-background);
-  margin: 0 auto 18px;
+  margin: 0 auto 16px;
 }
 .new-workspace .detail-empty h2 {
   font-size: 1.25rem;
@@ -114,7 +114,7 @@
 .new-workspace .detail-empty p {
   color: var(--readable-muted);
   font-size: 0.9375rem;
-  margin: 14px auto 24px;
+  margin: 12px auto 24px;
   max-width: 48ch;
 }
 
@@ -134,7 +134,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 18px;
+  padding: 16px;
   border-radius: var(--radius-inset);
   background: var(--muted);
   cursor: pointer;
@@ -166,7 +166,7 @@
 .new-workspace .difference-toggle {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 44px;
   font-size: 0.8125rem;
   color: var(--readable-muted);
@@ -178,7 +178,7 @@
   background: var(--card);
   border-radius: var(--radius-surface);
   padding: 28px;
-  box-shadow: var(--elevation-panel) !important;
+  box-shadow: var(--elevation-panel);
 }
 .new-workspace .comparison-scroll {
   position: relative;
@@ -198,7 +198,7 @@
   text-align: start;
 }
 .new-workspace .comparison-table :is(th, td) {
-  padding: 22px 24px;
+  padding: 20px 24px;
   vertical-align: top;
 }
 .new-workspace .comparison-table :is(th, td):first-child {
@@ -227,7 +227,7 @@
 .new-workspace .matrix-person {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 16px;
 }
 .new-workspace .matrix-person .initial-circle {
@@ -238,8 +238,8 @@
   font-size: 0.9375rem;
   font-weight: 600;
 }
-.new-workspace .matrix-person small {
-  margin-top: 4px !important;
+.new-workspace .comparison-table .matrix-person small {
+  margin-top: 4px;
 }
 .new-workspace .matrix-status {
   display: block;
@@ -261,9 +261,9 @@
 .new-workspace .criterion-weight {
   display: block;
   width: fit-content;
-  margin-top: 10px;
+  margin-top: 8px;
   background: var(--accent);
-  padding: 3px 10px;
+  padding: 4px 8px;
   border-radius: 6px;
   font-size: 0.8125rem;
   font-weight: 500;
@@ -285,7 +285,7 @@
 .new-workspace .rating-track {
   display: flex;
   gap: 4px;
-  margin: 14px 0 10px;
+  margin: 12px 0 8px;
   max-width: 150px;
 }
 .new-workspace .rating-track i {
@@ -307,7 +307,7 @@
 .new-workspace .matrix-evidence-link {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: fit-content;
   min-height: 44px;
   font-size: 0.8125rem;
@@ -333,14 +333,14 @@
   padding-top: 24px;
   padding-bottom: 8px;
 }
-.new-workspace .matrix-actions th {
-  font-weight: 400 !important;
+.new-workspace .comparison-table .matrix-actions th {
+  font-weight: 400;
   color: var(--readable-muted);
 }
 .new-workspace .comparison-footnote {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   font-size: 0.8125rem;
   line-height: 1.7;
   color: var(--readable-muted);
@@ -352,7 +352,7 @@
 }
 .new-workspace .comparison-feedback {
   background: var(--muted);
-  padding: 18px;
+  padding: 16px;
   border-radius: var(--radius-control);
   font-size: 0.875rem;
   margin-top: 20px;
@@ -376,7 +376,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 30px;
+  margin-bottom: 28px;
 }
 .new-workspace .position-search {
   display: flex;
@@ -395,7 +395,7 @@
 .new-workspace .position-search > input[type="search"] {
   width: 100%;
   min-width: 0;
-  border: 0 !important;
+  border: 0;
   min-height: 50px;
   background: transparent;
   padding: 12px 0;
@@ -407,7 +407,7 @@
 }
 .new-workspace .position-search input:focus-visible {
   /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
-  outline: none !important;
+  outline: none;
 }
 .new-workspace .positions-toolbar > span {
   font-size: 0.8125rem;
@@ -421,7 +421,7 @@
 }
 .new-workspace .position-master h2 {
   font-size: 0.9375rem;
-  margin: 0 0 18px;
+  margin: 0 0 16px;
 }
 .new-workspace .staff-position-list {
   display: grid;
@@ -434,7 +434,7 @@
   min-width: 0;
   border-radius: var(--radius-inset);
   background: transparent;
-  padding: 22px;
+  padding: 20px;
 }
 .new-workspace .staff-position-item.is-current {
   background: var(--accent);
@@ -444,7 +444,7 @@
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.5;
-  margin: 8px 0 10px;
+  margin: 8px 0 8px;
 }
 .new-workspace .staff-position-team {
   font-size: 0.8125rem;
@@ -454,12 +454,12 @@
   display: block;
   font-size: 0.8125rem;
   color: var(--readable-muted);
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .new-workspace .staff-position-location {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.8125rem;
   color: var(--readable-muted);
 }
@@ -468,14 +468,14 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   margin-top: 20px;
   font-size: 0.75rem;
 }
 .new-workspace .staff-position-bottom > span {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .new-workspace .staff-position-bottom > span:last-child {
   color: var(--action-background);
@@ -484,15 +484,15 @@
   min-width: 0;
   background: var(--paper-surface);
   border-radius: var(--radius-surface);
-  box-shadow: var(--elevation-panel) !important;
+  box-shadow: var(--elevation-panel);
   overflow: hidden;
 }
 .new-workspace .staff-position-header {
-  padding: 30px 30px 24px;
+  padding: 28px 28px 24px;
 }
 .new-workspace .staff-position-header h2 {
   font-size: 1.875rem;
-  margin: 10px 0 18px;
+  margin: 8px 0 16px;
 }
 .new-workspace .staff-position-header > p:not(.detail-overline) {
   font-size: 0.9375rem;
@@ -533,13 +533,13 @@
   font-size: 0.8125rem;
 }
 .new-workspace .position-detail-tabs {
-  padding: 0 30px;
+  padding: 0 28px;
 }
 .new-workspace .position-detail-tabs [role="tabpanel"] {
   padding-top: 12px;
 }
 .new-workspace .staff-job-section {
-  margin: 8px 0 30px;
+  margin: 8px 0 28px;
 }
 .new-workspace .staff-job-section h3 {
   font-size: 1rem;
@@ -556,7 +556,7 @@
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 .new-workspace .position-task-list li > span {
   font-size: 0.8125rem;
@@ -586,17 +586,17 @@
   background: var(--muted);
   padding: 20px;
   border-radius: var(--radius-inset);
-  margin-bottom: 30px;
+  margin-bottom: 28px;
 }
 .new-workspace .position-tech p {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   font-size: 0.9375rem;
   font-weight: 500;
 }
 .new-workspace .position-criteria-list {
   display: grid;
   gap: 12px;
-  margin-top: 22px;
+  margin-top: 20px;
 }
 .new-workspace .position-criteria-list > div {
   display: flex;
@@ -623,13 +623,13 @@
 .new-workspace .position-question-list li {
   font-size: 0.9375rem;
   line-height: 1.75;
-  padding-left: 6px;
+  padding-left: 8px;
   margin-bottom: 16px;
 }
 .new-workspace .position-applicants li {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 20px 0;
 }
 .new-workspace .position-applicant-person {
@@ -647,12 +647,12 @@
   font-size: 0.8125rem;
   line-height: 1.65;
   color: var(--readable-muted);
-  margin-top: 5px;
+  margin-top: 4px;
 }
 .new-workspace .position-detail-footer {
   display: flex;
-  gap: 10px;
-  padding: 22px 30px;
+  gap: 8px;
+  padding: 20px 28px;
   background: var(--muted);
 }
 .new-workspace .position-detail-footer svg {
@@ -677,11 +677,11 @@
     grid-template-columns: 1fr;
   }
   .new-workspace .comparison-picks label {
-    padding: 16px 18px;
+    padding: 16px 16px;
   }
   .new-workspace .comparison-picks label > span {
     display: flex;
-    gap: 18px;
+    gap: 16px;
     align-items: baseline;
     flex-wrap: wrap;
   }
@@ -716,10 +716,10 @@
     font-size: 0.8125rem;
   }
   .new-workspace .comparison-matrix {
-    padding: 22px 16px;
+    padding: 20px 16px;
   }
   .new-workspace .comparison-table :is(th, td) {
-    padding-inline: 18px;
+    padding-inline: 16px;
   }
   .new-workspace .comparison-table :is(th, td):first-child {
     width: 140px;
@@ -741,7 +741,7 @@
   }
   .new-workspace .staff-position-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
   }
   .new-workspace .staff-position-item {
     padding: 16px 12px;
@@ -759,13 +759,13 @@
     margin-top: 12px;
   }
   .new-workspace .staff-position-header {
-    padding: 26px 22px 24px;
+    padding: 24px 20px 24px;
   }
   .new-workspace .staff-position-header h2 {
     font-size: 1.625rem;
   }
   .new-workspace .position-detail-tabs {
-    padding-inline: 22px;
+    padding-inline: 20px;
   }
   .new-workspace .position-facts {
     grid-template-columns: 1fr;
@@ -780,7 +780,7 @@
     margin: 0;
   }
   .new-workspace .position-detail-footer {
-    padding: 22px;
+    padding: 20px;
   }
 }
 @media (max-width: 420px) {
@@ -788,7 +788,7 @@
     grid-template-columns: 1fr;
   }
   .new-workspace .staff-position-item {
-    padding: 18px;
+    padding: 16px;
   }
   .new-workspace .staff-position-team {
     display: none;

@@ -10,6 +10,7 @@ import {
   IconChevronRight as ChevronRight,
 } from "@tabler/icons-react";
 import { Button } from "./components/ui/button";
+import { Input } from "./components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -26,12 +27,7 @@ import {
   formatScore,
   jobs,
 } from "./data";
-import "./app.css";
-import "./workspace.css";
-import "./preset-accessibility.css";
-import "./flat-ui.css";
-import "./redesign.css";
-import "./refinement.css";
+import "./layers.css";
 import { Login } from "./Login";
 import { AnimatedNavigation } from "./AnimatedNavigation";
 import {
@@ -46,9 +42,7 @@ import {
   SettingsIcon as Settings,
   LogoutIcon as LogOut,
 } from "./BrandAssets";
-import "./brand.css";
 import { ComparisonDetails, PositionDetails } from "./RecruitmentDetails";
-import "./details.css";
 const links = [
   ["overview", "Tổng quan", LayoutDashboard],
   ["candidates", "Ứng viên", Users],
@@ -189,6 +183,7 @@ export default function Workspace() {
             ).map((c) => (
               <tr key={c.id}>
                 <td>
+                  {/* ai-design-check-ignore-next-line use-shared-components -- a person name link inside a table cell */}
                   <button
                     className="person-link"
                     onClick={() => {
@@ -247,6 +242,7 @@ export default function Workspace() {
         <span>Không tiếp nhận hồ sơ thật</span>
       </div>
       <header className="global-header">
+        {/* ai-design-check-ignore-next-line use-shared-components -- the brand mark is a home link, not a Button variant */}
         <button
           className="new-brand"
           onClick={() => {
@@ -263,6 +259,7 @@ export default function Workspace() {
         {route === "login" ? (
           <span className="signin-label">Phiên làm việc mẫu</span>
         ) : (
+          // ai-design-check-ignore-next-line use-shared-components -- the account chip combines an avatar with a name and a role line
           <button
             className="account-button"
             onClick={() => {
@@ -292,6 +289,7 @@ export default function Workspace() {
             <span className="nav-section-label">Hồ sơ tuyển dụng</span>
             <AnimatedNavigation route={route}>
               {links.map(([id, label, Icon]) => (
+                // ai-design-check-ignore-next-line use-shared-components -- a navigation item with an icon and the current-page state, styled by the shared navigation
                 <button
                   key={id}
                   aria-current={route === id ? "page" : undefined}
@@ -444,7 +442,7 @@ export default function Workspace() {
                 <div className="filter-bar">
                   <label>
                     <Search size={18} />
-                    <input
+                    <Input
                       aria-label="Tìm ứng viên"
                       placeholder="Ví dụ: Minh An, Frontend, HS-0042"
                       value={query}
@@ -567,6 +565,7 @@ export default function Workspace() {
                   </Button>,
                 )}
                 <div className="review-person">
+                  {/* ai-design-check-ignore-next-line use-shared-components -- a native select keeps the platform list, keyboard and form behaviour; the shared Select is a popover listbox */}
                   <select
                     aria-label="Chọn hồ sơ đánh giá"
                     value={selected.id}
@@ -664,6 +663,7 @@ export default function Workspace() {
                           </div>
                           <h3>Tiêu chí và bằng chứng</h3>
                           {["React", "TypeScript"].map((name, i) => (
+                            // ai-design-check-ignore-next-line use-shared-components -- a selectable evidence card holding a quote and its check state
                             <button
                               key={name}
                               className={
@@ -797,6 +797,7 @@ export default function Workspace() {
                   <section className="paper-panel">
                     <h2>Nhu cầu tuyển dụng</h2>
                     {jobs.map((j) => (
+                      // ai-design-check-ignore-next-line use-shared-components -- a full-width row with a title and meta lines, not a Button variant
                       <button
                         className="line-action"
                         key={j.id}
@@ -869,6 +870,7 @@ export default function Workspace() {
                   <h2>Phiên kiểm tra</h2>
                   <label>
                     Vai trò mẫu
+                    {/* ai-design-check-ignore-next-line use-shared-components -- a native select keeps the platform list, keyboard and form behaviour; the shared Select is a popover listbox */}
                     <select
                       value={admin ? "admin" : "staff"}
                       onChange={(e) => {
@@ -881,6 +883,7 @@ export default function Workspace() {
                   </label>
                   <label>
                     Trạng thái kết nối
+                    {/* ai-design-check-ignore-next-line use-shared-components -- a native select keeps the platform list, keyboard and form behaviour; the shared Select is a popover listbox */}
                     <select
                       value={network}
                       onChange={(e) => {
@@ -976,6 +979,7 @@ export default function Workspace() {
               {dialog === "assign" ? (
                 <label>
                   Người phụ trách
+                  {/* ai-design-check-ignore-next-line use-shared-components -- a native select keeps the platform list, keyboard and form behaviour; the shared Select is a popover listbox */}
                   <select required>
                     <option>Linh Nguyễn</option>
                     <option>Hoàng Vũ</option>
@@ -985,6 +989,7 @@ export default function Workspace() {
                 <>
                   <label>
                     Lý do thay đổi (bắt buộc)
+                    {/* ai-design-check-ignore-next-line use-shared-components -- a native resizable note field; the shared Textarea auto-sizes and blocks resizing */}
                     <textarea required rows={4} />
                   </label>
                   <p>

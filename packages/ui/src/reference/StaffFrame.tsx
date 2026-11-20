@@ -81,6 +81,7 @@ export function StaffFrame({
         <span>AI chưa được xác minh</span>
       </div>
       <header className="global-header">
+        {/* ai-design-check-ignore-next-line use-shared-components -- the brand mark is a home link, not a Button variant */}
         <button
           className="new-brand"
           onClick={() => {
@@ -95,6 +96,7 @@ export function StaffFrame({
           </span>
         </button>
         {account ? (
+          // ai-design-check-ignore-next-line use-shared-components -- the account chip combines an avatar with a name and a role line
           <button
             className="account-button"
             onClick={() => {
@@ -119,6 +121,7 @@ export function StaffFrame({
             <span className="nav-section-label">Hồ sơ tuyển dụng</span>
             <AnimatedNavigation route={route}>
               {staffLinks.map(([id, label, Icon]) => (
+                // ai-design-check-ignore-next-line use-shared-components -- a navigation item with an icon and the current-page state, styled by the shared navigation
                 <button
                   key={id}
                   aria-current={

@@ -2,7 +2,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  box-shadow: none !important;
+  box-shadow: none;
 }
 .live-workspace .live-profile-detail .profile-banner {
   justify-content: flex-start;
@@ -47,7 +47,7 @@
   padding: 28px;
   background: var(--card);
   border-radius: var(--radius-surface);
-  box-shadow: var(--elevation-panel) !important;
+  box-shadow: var(--elevation-panel);
 }
 .live-workspace .live-profile-grid h3 {
   margin: 0 0 16px;

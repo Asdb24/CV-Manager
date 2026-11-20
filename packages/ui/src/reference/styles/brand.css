@@ -39,11 +39,6 @@
 /* Keep controls and selection visible when the system removes fills and shadows.
    Dialog portals inherit these tokens from their own surface, outside the shell. */
 @media (forced-colors: active) {
-  .new-workspace,
-  [data-slot="dialog-content"] {
-    --focus-color: Highlight;
-    --control-border: ButtonText;
-  }
   .new-workspace [data-slot="button"],
   [data-slot="dialog-content"] [data-slot="button"] {
     border: 1px solid ButtonText !important;

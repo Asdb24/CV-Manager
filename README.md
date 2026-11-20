@@ -4,7 +4,7 @@
 
 ## Tiến độ trên `main`
 
-**Mốc M0 (ổn định sau audit) đã merge ngày 19/11/2026.** Mốc đang làm là M1: chấm điểm thủ công thang 1–5 và duyệt dữ kiện CV. Lộ trình 6 tuần ở [docs/process/STATUS.md](docs/process/STATUS.md).
+**Mốc M1 (lõi đánh giá không cần AI) đã merge ngày 19/11/2026.** Mốc đang làm là M2: hai AI local đề xuất trích dẫn và mức điểm để nhân viên xác nhận. Lộ trình 6 tuần ở [docs/process/STATUS.md](docs/process/STATUS.md).
 
 Ngày nghiệm thu và ngày merge dùng giờ Việt Nam. PR #1 tổng hợp Phase 01–12 và giao diện. PR #2 bàn giao riêng Phase 13.
 
@@ -26,6 +26,7 @@ Ngày nghiệm thu và ngày merge dùng giờ Việt Nam. PR #1 tổng hợp Ph
 | [14](https://github.com/Asdb24/CV-Manager/pull/4) | 14/11/2026 | Kiểm chứng tải và xem trước PDF theo quyền, thử lại sau gián đoạn, xác nhận tệp trùng, gỡ và khôi phục tài liệu trên Windows. | [14/11/2026](https://github.com/Asdb24/CV-Manager/pull/4) |
 | [15](docs/phases/PHASE_15_STATUS.md) | 17/11/2026 | Trích xuất lớp văn bản PDF trong môi trường phát triển Windows. Kiểm tra đoạn trích theo phiên bản, số trang và phạm vi truy cập. | [17/11/2026](https://github.com/Asdb24/CV-Manager/pull/7) |
 | [M0](https://github.com/Asdb24/CV-Manager/pull/10) | 19/11/2026 | Sửa lỗi audit: mã 401/403 đúng nghĩa, pool kết nối, worker không chết, CI trên mọi PR, chạy ứng dụng ở máy bằng hai lệnh. | [19/11/2026](https://github.com/Asdb24/CV-Manager/pull/10) |
+| [M1](https://github.com/Asdb24/CV-Manager/pull/11) | 19/11/2026 | Chấm tay thang 1–5, điểm và khuyến nghị tính chính xác ở máy chủ. Duyệt dữ kiện CV có trích dẫn trang. Mức 1–5 phải trích dẫn dữ kiện đã duyệt, mức bị giới hạn theo số căn cứ. Lịch sử đánh giá chỉ thêm. F5 không thoát đăng nhập, có nút đóng phiên cũ nhất. | [19/11/2026](https://github.com/Asdb24/CV-Manager/pull/11) |
 
 Các mốc trên xác nhận phần việc của từng phase. AI chấm điểm vẫn chưa đạt nghiệm thu. Bộ cài và luồng nộp CV công khai vẫn thuộc các mốc sau.
 

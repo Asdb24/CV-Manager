@@ -10,7 +10,7 @@
   padding: 28px;
   background: var(--card);
   border-radius: var(--radius-surface);
-  box-shadow: var(--elevation-panel) !important;
+  box-shadow: var(--elevation-panel);
 }
 .live-workspace .live-company-summary > .paper-panel h2 {
   font-size: 1.125rem;
@@ -31,7 +31,7 @@
 }
 .live-workspace .live-company-summary .company-detail dl > div {
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: 8px;
   margin: 0;
 }
 .live-workspace .live-company-summary .company-detail dl {

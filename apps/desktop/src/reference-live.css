@@ -1,5 +1,6 @@
-/* Live controllers keep their existing DOM and authorization behavior.
-   Load after the supplied reference cascade and legacy workflow styles. */
+/* Live desktop screens. Loads last, after @cv/ui/reference/staff.css (tokens, base,
+   workspace, screens, brand, details) and the feature styles; it only adds rules for the
+   live controllers and never needs !important to win. */
 .live-workspace {
   --navigation-selection: #eceef2;
   --font-sans: Arial, "Segoe UI", sans-serif;
@@ -280,11 +281,20 @@ html:has(.live-workspace) {
   min-width: 0;
   min-height: 0;
   padding: 0;
-  border: 0 !important;
-  border-radius: 0 !important;
   background: transparent;
   color: inherit;
   font: inherit;
+}
+/* The Fluent wrapper draws the field frame, so its inner element has none. Naming Fluent's
+   own slot class outranks the shared `.new-workspace` input rules without !important. */
+.live-workspace
+  :is(.company-workspace, .candidate-workspace)
+  :is(
+    .fui-Input input.fui-Input__input,
+    .fui-Textarea textarea.fui-Textarea__textarea
+  ) {
+  border: 0;
+  border-radius: 0;
 }
 .live-workspace :is(.company-workspace, .candidate-workspace) .fui-Textarea {
   padding: 12px;
@@ -299,7 +309,7 @@ html:has(.live-workspace) {
   :is(.company-workspace, .candidate-workspace)
   :is(.fui-Input input, .fui-Textarea textarea):focus-visible {
   /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
-  outline: none !important;
+  outline: none;
 }
 .live-workspace
   :is(.company-workspace, .candidate-workspace)
@@ -411,7 +421,7 @@ html:has(.live-workspace) {
   border: 0;
   border-radius: var(--radius-surface);
   background: var(--card);
-  box-shadow: var(--elevation-panel) !important;
+  box-shadow: var(--elevation-panel);
 }
 .live-workspace :is(.company-detail-heading, .candidate-detail-heading) {
   gap: 16px;
@@ -502,7 +512,7 @@ html:has(.live-workspace) {
   border-radius: var(--radius-surface);
   background: var(--card);
   color: var(--foreground);
-  box-shadow: var(--elevation-feature) !important;
+  box-shadow: var(--elevation-feature);
   font: 400 0.875rem/1.65 var(--font-sans);
 }
 .live-workspace .cv-dialog::backdrop {
@@ -635,49 +645,6 @@ html:has(.live-workspace) {
 }
 
 /* Keep unavailable overview features readable without a decorative hero. */
-.live-workspace .overview-readiness {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  padding: 24px;
-  gap: 24px;
-  background: var(--card);
-  box-shadow: none !important;
-}
-.live-workspace .overview-readiness .priority-lead {
-  padding: 0;
-  background: none;
-}
-.live-workspace .overview-readiness .priority-lead::before,
-.live-workspace .overview-readiness .priority-lead::after {
-  content: none;
-}
-.live-workspace .overview-readiness h2 {
-  font-size: 24px;
-  line-height: 1.35;
-}
-.live-workspace .overview-readiness .priority-context {
-  padding: 0;
-  border-inline-start: 1px solid var(--border);
-  padding-inline-start: 24px;
-  justify-content: start;
-}
-.live-workspace .overview-readiness .priority-context::before,
-.live-workspace .overview-readiness .priority-context::after {
-  content: none;
-}
-.live-workspace .overview-readiness .priority-context h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-.live-workspace .overview-readiness p {
-  max-width: 60ch;
-}
-.live-workspace .overview-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-}
 .live-workspace .capability-summary {
   max-width: 80ch;
 }
@@ -694,22 +661,9 @@ html:has(.live-workspace) {
   outline: 3px solid var(--focus-color);
   outline-offset: -3px;
 }
-@media (max-width: 767px) {
-  .live-workspace .overview-readiness {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 20px;
-    gap: 20px;
-  }
-  .live-workspace .overview-readiness .priority-context {
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--border);
-    padding-inline-start: 0;
-    padding-block-start: 20px;
-  }
-}
 
-/* UI audit 19/11/2026 (ai-design-check / ai-design-fix). This file loads last, so these
-   rules settle what the shared reference layers set with competing specificity. */
+/* UI audit 19/11/2026 (ai-design-check / ai-design-fix): desktop-only adjustments to the
+   shared reference shell. The public site shares .new-workspace, so they stay here. */
 
 /* Navigation: one 40px row, 18px line icons in the muted ink, accent only on the current item. */
 .new-workspace .workspace-nav nav {
@@ -738,10 +692,10 @@ html:has(.live-workspace) {
   color: currentColor;
 }
 
-/* Outline buttons keep a hairline border: the flat layer removes every button border, which
+/* Outline buttons keep a hairline border; the shared shell draws buttons without one, which
    left an outline button looking like plain text on the page background. */
 .new-workspace [data-slot="button"][data-variant="outline"] {
-  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent) !important;
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
   background: var(--card);
 }
 
