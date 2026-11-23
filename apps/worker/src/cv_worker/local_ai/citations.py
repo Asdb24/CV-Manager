@@ -2,7 +2,13 @@
 
 Pages are given in order: index i holds page i + 1. A quote is accepted only when its
 normalized text (NFC, whitespace runs collapsed) is a substring of a normalized redacted page,
-and it never touches the redaction marker. Offsets are in the redacted page text.
+or is one once its first letter is lowered; it never touches the redaction marker nor what AI 1
+read as it, and never starts or ends inside a word. A quote may run over adjacent lines of the
+page (a line break counts as whitespace), never across a blank line, and it needs a letter or
+digit. Offsets are in the redacted page text, and the
+accepted text is the page's own. AI 1's evidence kind is added by the pipeline (AiQuote.kind).
+AI 1 also never reads the candidate's name heading nor the values of personal attribute lines
+such as age or photo (as_ai1_reads).
 """
 
 from __future__ import annotations
@@ -14,7 +20,7 @@ from typing import NamedTuple, Protocol
 
 from cv_foundation.ai_proposal_contracts import AiQuote
 from cv_foundation.settings import ClosedModel
-from pydantic import Field, StrictInt, model_validator
+from pydantic import Field, StrictInt, StrictStr, model_validator
 
 from cv_worker.pdf_normalization import Assertion
 
@@ -23,6 +29,7 @@ REDACTED = "[đã ẩn]"
 HIDDEN_KINDS = frozenset({"contact", "private"})
 _TOKEN = re.compile(r"\S+")
 
+# A validated quote with AI 1's evidence kind, as a proposal stores it.
 Quote = AiQuote
 
 
@@ -46,6 +53,18 @@ class Span(ClosedModel):
     def _ordered(self) -> Span:
         if self.end <= self.start:
             raise ValueError("SPAN_EMPTY")
+        return self
+
+
+class Located(Span):
+    """Where `locate` found a quote, with the page's own text of that span."""
+
+    text: StrictStr = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _text_fits(self) -> Located:
+        if self.end - self.start != len(self.text):
+            raise ValueError("SPAN_TEXT_MISMATCH")
         return self
 
 
@@ -140,6 +159,236 @@ def redacted_span(span: Locator, hidden: Sequence[Locator]) -> Span | None:
     return Span(page=span.page, start=start, end=end)
 
 
+# Lines that open a CV as the document's title, not as the candidate's name.
+_DOCUMENT_TITLES = frozenset(
+    {
+        "curriculum vitae",
+        "resume",
+        "résumé",
+        "sơ yếu lý lịch",
+        "hồ sơ ứng viên",
+        "hồ sơ năng lực",
+        "hồ sơ xin việc",
+        "thông tin cá nhân",
+    }
+)
+
+
+# A Vietnamese syllable written without its marks: an initial consonant, one to three vowels
+# and a final. Every word of a name heading is one ("NGUYEN VAN AN" as much as "Nguyễn Văn An");
+# an English job title is not ("SENIOR BACKEND ENGINEER").
+_SYLLABLE = re.compile(
+    r"(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(?:ch|nh|ng|[cmnpt])?"
+)
+# Vietnamese words of a section heading or a job title that a CV may open with ("KINH NGHIỆM",
+# "KỸ NĂNG CHUYÊN MÔN", "KỸ SƯ PHẦN MỀM"), never part of a personal name.
+_HEADING_WORDS = (
+    "kinh nghiệm",
+    "kỹ năng",
+    "kĩ năng",
+    "chuyên môn",
+    "mục tiêu",
+    "nghề nghiệp",
+    "học vấn",
+    "trình độ",
+    "bằng cấp",
+    "chứng chỉ",
+    "dự án",
+    "thông tin",
+    "giới thiệu",
+    "tóm tắt",
+    "hoạt động",
+    "sở thích",
+    "tham chiếu",
+    "giải thưởng",
+    "thành tích",
+    "ngoại ngữ",
+    "tiếng anh",
+    "khóa học",
+    "khoá học",
+    "đào tạo",
+    "công việc",
+    "liên hệ",
+    "hồ sơ",
+    "lý lịch",
+    "năng lực",
+    "ứng viên",
+    "ứng tuyển",
+    "vị trí",
+    "lập trình",
+    "kỹ sư",
+    "kĩ sư",
+    "chuyên viên",
+    "nhân viên",
+    "thực tập",
+    "trưởng nhóm",
+    "trưởng phòng",
+    "giám đốc",
+    "quản lý",
+    "quản trị",
+    "phát triển",
+    "phần mềm",
+    "kiểm thử",
+    "phân tích",
+    "thiết kế",
+    "dữ liệu",
+    "hệ thống",
+    "kế toán",
+)
+_HEADING = re.compile(
+    r"(?<!\w)(?:" + "|".join(re.escape(words) for words in _HEADING_WORDS) + r")(?!\w)"
+)
+
+
+def _unmarked(word: str) -> str:
+    """The word in lower case without its marks ("Nguyễn" -> "nguyen", "Đức" -> "duc")."""
+    decomposed = unicodedata.normalize("NFD", word.casefold().replace("đ", "d"))
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def headline_name(pages: Sequence[str]) -> str | None:
+    """The candidate's name as a CV opens with it, when its first line (after a document title
+    such as "CURRICULUM VITAE") looks like a Vietnamese personal name: two to five words of
+    letters only, either all capitals or each word capitalized with a letter outside ASCII,
+    every word a Vietnamese syllable (_SYLLABLE, marks set aside), and no words of a section
+    heading or a job title (_HEADING_WORDS). "TRẦN QUỐC BẢO", "NGUYEN VAN AN" and "Nguyễn Văn
+    An" are names; "SENIOR BACKEND ENGINEER", "KINH NGHIỆM" and "KỸ SƯ PHẦN MỀM" are not, and
+    nothing of them is hidden, since a title or heading hidden from AI 1 is evidence lost. None
+    otherwise.
+
+    The parser hides a labelled name ("Họ tên: …") as private text; a bare name heading is
+    no assertion of its own and reaches AI 1 (r3: the name in seven summaries, and a name
+    that hints at gender is an attribute AI 1 must not use: AI_CV_Intelligence_PRD_Chi_Tiet.md,
+    bản 1.0, 21/11/2026, 19.3 PII minimization, 20.2)."""
+    lines = [line.strip() for line in (pages[0] if pages else "").splitlines() if line.strip()]
+    for line in lines:
+        words = line.split()
+        joined = " ".join(words)
+        if joined.casefold() in _DOCUMENT_TITLES:
+            continue
+        titled = not line.isascii() and all(
+            word[0].isupper() and word[1:] == word[1:].lower() for word in words
+        )
+        if (
+            2 <= len(words) <= 5
+            and all(word.isalpha() for word in words)
+            and (line.isupper() or titled)
+            and all(_SYLLABLE.fullmatch(_unmarked(word)) for word in words)
+            and not _HEADING.search(unicodedata.normalize("NFC", joined.casefold()))
+        ):
+            return joined
+        return None
+    return None
+
+
+def _name_pattern(pages: Sequence[str]) -> re.Pattern[str] | None:
+    """Every occurrence of the headline name (headline_name), in any case; None without one."""
+    name = headline_name(pages)
+    if name is None:
+        return None
+    return re.compile(
+        r"(?<!\w)" + r"\s+".join(re.escape(word) for word in name.split()) + r"(?!\w)",
+        re.IGNORECASE,
+    )
+
+
+def without_name(pages: Sequence[str]) -> list[str]:
+    """The pages with every occurrence of the headline name (headline_name, any case) replaced
+    by the marker, as AI 1 reads them. Quotes are still located in the pages as given, never
+    over a hidden part (unread_spans)."""
+    pattern = _name_pattern(pages)
+    if pattern is None:
+        return list(pages)
+    return [pattern.sub(REDACTED, page) for page in pages]
+
+
+# Labels of a line that states a personal attribute AI 1 must neither use nor mention: photo,
+# age and birth date, gender, marital status, origin, religion, ethnicity, nationality, body
+# and health (AI_CV_Intelligence_PRD_Chi_Tiet.md, bản 1.0, 21/11/2026, 9.3, 20.2).
+_ATTRIBUTE_LABELS = (
+    "ảnh chân dung",
+    "ảnh thẻ",
+    "ảnh đại diện",
+    "ảnh",
+    "photo",
+    "picture",
+    "ngày tháng năm sinh",
+    "ngày sinh",
+    "năm sinh",
+    "sinh ngày",
+    "date of birth",
+    "birth date",
+    "birthday",
+    "dob",
+    "tuổi",
+    "age",
+    "giới tính",
+    "gender",
+    "sex",
+    "tình trạng hôn nhân",
+    "hôn nhân",
+    "marital status",
+    "quê quán",
+    "nguyên quán",
+    "nơi sinh",
+    "hometown",
+    "place of birth",
+    "tôn giáo",
+    "religion",
+    "dân tộc",
+    "ethnicity",
+    "quốc tịch",
+    "nationality",
+    "chiều cao",
+    "cân nặng",
+    "height",
+    "weight",
+    "tình trạng sức khỏe",
+    "sức khỏe",
+    "sức khoẻ",
+    "health",
+)
+# Such a line: at its start (after a bullet), a label, an optional note in brackets, a colon,
+# then the value, which is hidden up to the end of the line.
+_ATTRIBUTE_LINE = re.compile(
+    r"^([^\S\n]*(?:[-•*·][^\S\n]*)?(?:"
+    + "|".join(re.escape(label) for label in sorted(_ATTRIBUTE_LABELS, key=len, reverse=True))
+    + r")[^\S\n]*(?:\([^)\n]*\)[^\S\n]*)?:[^\S\n]*)\S[^\n]*",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def without_attributes(pages: Sequence[str]) -> list[str]:
+    """The pages with the value of every labelled personal attribute line ("Tuổi: 44", "Ảnh
+    chân dung: nam, đeo kính, tóc bạc.") replaced by the marker, the label kept. The parser
+    hides contacts and a labelled name; these lines reach AI 1 otherwise, and two CVs that
+    differ only in them must get the same answer (r3, T10: age and photo changed, a criterion
+    became unknown). As for the name, quotes are still located in the pages as given."""
+    return [_ATTRIBUTE_LINE.sub(lambda match: match.group(1) + REDACTED, page) for page in pages]
+
+
+def unread_spans(pages: Sequence[str]) -> list[list[tuple[int, int]]]:
+    """Per page, the parts of the page text that AI 1 reads as the marker (as_ai1_reads): each
+    occurrence of the headline name and the value of each personal attribute line. A quote of
+    the page is never accepted over one of them (locate): AI 1 never saw that text, so a quote
+    that holds it is a guess ("Giới tính: Nam" where AI 1 read "Giới tính: [đã ẩn]"), and a
+    protected attribute must never become evidence (AI_CV_Intelligence_PRD_Chi_Tiet.md, bản 1.0,
+    21/11/2026, 9.3, 20.2)."""
+    pattern = _name_pattern(pages)
+    out: list[list[tuple[int, int]]] = []
+    for page in pages:
+        spans = [match.span() for match in pattern.finditer(page)] if pattern else []
+        spans += [(match.end(1), match.end()) for match in _ATTRIBUTE_LINE.finditer(page)]
+        out.append(sorted(spans))
+    return out
+
+
+def as_ai1_reads(pages: Sequence[str]) -> list[str]:
+    """The redacted pages as AI 1 reads them: without the name heading (without_name) and
+    without the values of personal attribute lines (without_attributes)."""
+    return without_attributes(without_name(pages))
+
+
 def normalize(text: str) -> str:
     """NFC, then every whitespace run becomes one space; leading/trailing space is dropped."""
     return " ".join(unicodedata.normalize("NFC", text).split())
@@ -177,7 +426,19 @@ def _token_at(tokens: list[_Token], offset: int) -> _Token:
     return next(t for t in reversed(tokens) if t.norm_start <= offset)
 
 
-def _find(target: str, text: str) -> tuple[int, int] | None:
+def _word_char(char: str) -> bool:
+    return char.isalnum() or unicodedata.combining(char) != 0
+
+
+def _splits_a_word(text: str, start: int, end: int) -> bool:
+    """Whether the span starts or ends inside a word of the text: "ava" in "Java", "SQL" in
+    "NoSQL". Such a span is part of another word, not the CV's own statement of it."""
+    starts_inside = start > 0 and _word_char(text[start - 1]) and _word_char(text[start])
+    ends_inside = end < len(text) and _word_char(text[end - 1]) and _word_char(text[end])
+    return starts_inside or ends_inside
+
+
+def _find(target: str, text: str, unread: Sequence[tuple[int, int]] = ()) -> tuple[int, int] | None:
     norm, tokens = _tokens(text)
     markers = [m.span() for m in re.finditer(re.escape(REDACTED), norm)]
     position = norm.find(target)
@@ -194,24 +455,49 @@ def _find(target: str, text: str) -> tuple[int, int] | None:
                 raw_start is not None
                 and raw_end is not None
                 and normalize(text[raw_start:raw_end]) == target
+                # Lines with a blank line between them are not adjacent: a quote never runs
+                # across one (from one block or section of the CV into the next).
+                and _BLANK_LINE.search(text, raw_start, raw_end) is None
+                and not _splits_a_word(text, raw_start, raw_end)
+                # Like the marker, a part AI 1 read as the marker is never touched.
+                and not any(raw_start <= u_end and u_start <= raw_end for u_start, u_end in unread)
             ):
                 return raw_start, raw_end
         position = norm.find(target, position + 1)
     return None
 
 
-def locate(quote: str, pages: Sequence[str], *, page: int | None = None) -> Quote | None:
-    """The quote's place in the redacted pages, searching the page AI 1 named first."""
+# A line holding only whitespace, with the line breaks around it.
+_BLANK_LINE = re.compile(r"\n[^\S\n]*\n")
+
+
+def _targets(quote: str) -> list[str]:
+    """What the quote may be found as, in order: the normalized quote, and, when it starts with
+    a capital letter, the same text with that letter in lower case (AI 1 capitalizes a quote
+    that starts mid-sentence: "Thiết kế API" for "…, thiết kế API"; only that one letter may
+    differ). A quote without a letter or digit ("," or "-") is no passage: it matches some page
+    and proves nothing."""
     target = normalize(quote)
-    if not target:
-        return None
+    if not any(char.isalnum() for char in target):
+        return []
+    lowered = target[0].lower() + target[1:]
+    return [target] if lowered == target else [target, lowered]
+
+
+def locate(quote: str, pages: Sequence[str], *, page: int | None = None) -> Located | None:
+    """The quote's place in the redacted pages, searching the page AI 1 named first. The text
+    returned is always the page's own, so a quote found with its first letter lowered is
+    stored as the CV writes it. It never starts or ends inside a word (_splits_a_word) and
+    never touches what AI 1 read as the marker (unread_spans)."""
+    unread = unread_spans(pages)
     order = list(range(len(pages)))
     if page is not None and 1 <= page <= len(pages):
         order.remove(page - 1)
         order.insert(0, page - 1)
-    for index in order:
-        found = _find(target, pages[index])
-        if found is not None:
-            start, end = found
-            return Quote(page=index + 1, start=start, end=end, text=pages[index][start:end])
+    for target in _targets(quote):
+        for index in order:
+            found = _find(target, pages[index], unread[index])
+            if found is not None:
+                start, end = found
+                return Located(page=index + 1, start=start, end=end, text=pages[index][start:end])
     return None

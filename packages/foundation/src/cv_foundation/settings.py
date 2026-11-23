@@ -225,25 +225,51 @@ class LocalAISettings(ClosedModel):
     peak_working_set_bytes: int = Field(gt=0, le=5368709120, strict=True)
     # Free physical memory required beyond the model file size before a model is loaded.
     memory_headroom_bytes: int = Field(ge=0, le=17179869184, strict=True)
+    # llama-server -t: threads that generate tokens, one at a time.
     threads: int = Field(ge=1, le=64, strict=True)
+    # llama-server -tb: threads that read the prompt in batches; prompt reading scales with
+    # threads further than generation does.
+    threads_batch: int = Field(ge=1, le=64, strict=True)
+    # llama-server -fa.
+    flash_attention: Literal["on", "off", "auto"]
+    # Most queued jobs one batch takes: AI 1 is loaded once for them all, then AI 2 once.
+    # Each job still has its own budget (task_budget_ms). A job's result is stored when the
+    # stage of its last model turn ends (AI 1 for one without a validated quote, else AI 2), so
+    # a larger batch delays every result, the first one too, by the other jobs' turns there.
+    batch_max_jobs: int = Field(ge=1, le=64, strict=True)
     ai1_context_tokens: int = Field(gt=0, le=262144, strict=True)
     ai2_context_tokens: int = Field(gt=0, le=262144, strict=True)
+    # Most tokens one AI 1 request (one criterion group, ai1.criterion_groups) may generate.
     ai1_max_tokens: int = Field(gt=0, le=262144, strict=True)
     startup_timeout_ms: int = Field(gt=0, le=600000, strict=True)
     request_timeout_ms: int = Field(gt=0, le=600000, strict=True)
-    # Whole CV, both model loads included (AI_QUALIFICATION R3).
-    task_timeout_ms: int = Field(gt=0, le=600000, strict=True)
+    # A CV's time budget grows with its work (task_budget_ms): a base, plus one share per AI 1
+    # request and one per criterion. It counts the CV's requests plus each model process it
+    # used, from load until the process is gone (AI_QUALIFICATION R3); in a batch, an even
+    # share of each shared load and stop.
+    task_base_ms: int = Field(gt=0, le=600000, strict=True)
+    task_per_request_ms: int = Field(ge=0, le=600000, strict=True)
+    task_per_criterion_ms: int = Field(ge=0, le=600000, strict=True)
     ai2_min_probability: DecimalText
     ai2_min_margin: DecimalText
     quotes_per_criterion: int = Field(ge=1, le=20, strict=True)
+
+    def task_budget_ms(self, requests: int, criteria: int) -> int:
+        """The time budget of a CV whose rubric has `criteria` criteria, sent to AI 1 in
+        `requests` requests (ai1.criterion_groups)."""
+        return (
+            self.task_base_ms
+            + requests * self.task_per_request_ms
+            + criteria * self.task_per_criterion_ms
+        )
 
     @model_validator(mode="after")
     def local_ai_bounds(self) -> LocalAISettings:
         if self.ai1_max_tokens >= self.ai1_context_tokens:
             raise ValueError("LOCAL_AI_OUTPUT_EXCEEDS_CONTEXT")
-        if (
-            self.startup_timeout_ms > self.task_timeout_ms
-            or self.request_timeout_ms > self.task_timeout_ms
+        # No model start or request may wait longer than the smallest CV may take.
+        if self.startup_timeout_ms > self.task_base_ms or self.request_timeout_ms > (
+            self.task_budget_ms(1, 1)
         ):
             raise ValueError("LOCAL_AI_TIMEOUT_EXCEEDS_TASK")
         for threshold in [self.ai2_min_probability, self.ai2_min_margin]:

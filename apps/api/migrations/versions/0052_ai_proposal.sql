@@ -136,10 +136,14 @@ LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,cv AS $$
 $$;
 
 -- The structural contract of a stored proposal, checked against the job's rubric.
--- Text lengths are bounded by the runner's frozen output bounds, not here.
+-- Text lengths are bounded by the runner's frozen output bounds, not here. Matches
+-- cv_foundation.ai_proposal_contracts.AiCriterionProposal: a status per criterion, an
+-- evidence kind per quote, and no level above 2 (DECLARED_LEVEL_CAP) for a criterion
+-- whose quotes all only list the skill.
 CREATE FUNCTION cv.ai_proposal_valid_v1(proposal jsonb,rd cv.rubric_definition,scope uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
-DECLARE c jsonb; q jsonb; keys text[]; proposed text[]; level text; reason text;
+DECLARE c jsonb; q jsonb; keys text[]; proposed text[]; level text; reason text; status text;
+ declared boolean;
 BEGIN
  IF NOT coalesce(cv.staff_pdf_fields_v1(proposal,
   '{"runtime_tag":"string","manifest_digest":"string","criteria":"array","summary_vi":"string",
@@ -163,17 +167,23 @@ BEGIN
  END IF;
  FOR c IN SELECT value FROM jsonb_array_elements(proposal->'criteria') LOOP
   IF NOT coalesce(cv.staff_pdf_fields_v1(c,
-   '{"criterion_key":"string","level":"number|null","reason":"string","probabilities":"object|null",
-     "quotes":"array","jd_keywords":"array","explanation_vi":"string","suggested_review_ids":"array"}'),false)
+   '{"criterion_key":"string","level":"number|null","reason":"string","status":"string",
+     "probabilities":"object|null","quotes":"array","jd_keywords":"array","explanation_vi":"string",
+     "missing_vi":"string","suggested_review_ids":"array"}'),false)
   OR c->>'explanation_vi' ~ '[\x01-\x08\x0b-\x1f\x7f]'
+  OR c->>'missing_vi' ~ '[\x01-\x08\x0b-\x1f\x7f]'
   OR NOT cv.ai_texts_valid_v1(c->'jd_keywords') THEN
    RETURN false;
   END IF;
-  level:=c->>'level'; reason:=c->>'reason';
-  -- A level exists exactly when AI 2 scored; Unknown otherwise.
+  level:=c->>'level'; reason:=c->>'reason'; status:=c->>'status';
+  -- A level exists exactly when AI 2 scored (declared_only: held at the cap); Unknown otherwise.
   IF (level IS NOT NULL AND level !~ '^[1-5]$')
-  OR reason NOT IN ('scored','no_quotes','low_confidence')
-  OR (reason='scored') <> (level IS NOT NULL) THEN
+  OR reason NOT IN ('scored','no_quotes','low_confidence','declared_only')
+  OR (reason IN ('scored','declared_only')) <> (level IS NOT NULL)
+  OR status NOT IN ('MATCH','PARTIAL','NOT_SHOWN','UNKNOWN')
+  -- NOT_SHOWN has no quote; MATCH and PARTIAL rest on at least one.
+  OR (status='NOT_SHOWN' AND jsonb_array_length(c->'quotes')>0)
+  OR (status IN ('MATCH','PARTIAL') AND jsonb_array_length(c->'quotes')=0) THEN
    RETURN false;
   END IF;
   -- Without a validated quote AI 2 is never asked; otherwise it answered for all five levels.
@@ -189,15 +199,22 @@ BEGIN
    RETURN false;
   END IF;
   -- Quotes are verbatim spans of the redacted page text: page >= 1 and start < end.
+  declared:=jsonb_array_length(c->'quotes')>0;
   FOR q IN SELECT value FROM jsonb_array_elements(c->'quotes') LOOP
    IF NOT coalesce(cv.staff_pdf_fields_v1(q,
-    '{"page":"number","start":"number","end":"number","text":"string"}'),false)
+    '{"page":"number","start":"number","end":"number","text":"string","kind":"string"}'),false)
    OR q->>'page' !~ '^[1-9][0-9]{0,5}$' OR q->>'start' !~ '^[0-9]{1,9}$'
    OR q->>'end' !~ '^[0-9]{1,9}$' OR (q->>'end')::integer<=(q->>'start')::integer
-   OR (q->>'end')::integer-(q->>'start')::integer<>char_length(q->>'text') THEN
+   OR (q->>'end')::integer-(q->>'start')::integer<>char_length(q->>'text')
+   OR q->>'kind' NOT IN ('DECLARED','CONTEXTUAL','SUPPORTED') THEN
     RETURN false;
    END IF;
+   declared:=declared AND q->>'kind'='DECLARED';
   END LOOP;
+  -- A skill the CV only lists never gets a level above the cap (declared_only says it was held).
+  IF (reason='declared_only' AND NOT declared) OR (declared AND level::integer>2) THEN
+   RETURN false;
+  END IF;
   -- Suggested evidence names distinct reviewed facts of this candidate's scope.
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(c->'suggested_review_ids') s
    WHERE jsonb_typeof(s)<>'string'
@@ -316,6 +333,20 @@ BEGIN
   FROM unnest(jobs,secrets) WITH ORDINALITY h(job,secret,n)
   JOIN cv.ai_assessment_job j ON j.id=h.job
   WHERE j.state='queued' AND j.runner_digest::text=encode(sha256(h.secret),'hex')),'{}'::uuid[]);
+END $$;
+
+-- Runner: which of the jobs it claimed are still running, i.e. neither erased with their
+-- privacy scope nor settled meanwhile; asked before each model turn of a batch.
+CREATE FUNCTION cv.ai_job_running_v1(jobs uuid[],secrets bytea[]) RETURNS uuid[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+BEGIN
+ IF jobs IS NULL OR secrets IS NULL OR cardinality(jobs)<>cardinality(secrets) THEN
+  RAISE EXCEPTION 'AI_INPUT_INVALID' USING ERRCODE='P1705';
+ END IF;
+ RETURN coalesce((SELECT array_agg(h.job ORDER BY h.n)
+  FROM unnest(jobs,secrets) WITH ORDINALITY h(job,secret,n)
+  JOIN cv.ai_assessment_job j ON j.id=h.job
+  WHERE j.state='running' AND j.runner_digest::text=encode(sha256(h.secret),'hex')),'{}'::uuid[]);
 END $$;
 
 -- Runner: start a queued job it holds.
@@ -708,15 +739,15 @@ REVOKE ALL ON FUNCTION cv.ai_job_record_v1(cv.ai_assessment_job),
  cv.ai_proposal_record_v1(cv.ai_assessment_proposal),cv.ai_texts_valid_v1(jsonb),
  cv.ai_proposal_valid_v1(jsonb,cv.rubric_definition,uuid),cv.ai_job_create_v1(uuid,uuid,uuid,cv.digest),
  cv.ai_job_replay_v1(uuid,uuid),cv.ai_job_lock_v1(uuid,bytea,text[]),cv.ai_job_held_v1(uuid[],bytea[]),
- cv.ai_job_claim_v1(uuid,bytea),cv.ai_job_complete_v1(uuid,bytea,jsonb),cv.ai_job_fail_v1(uuid,bytea,text),
+ cv.ai_job_running_v1(uuid[],bytea[]),cv.ai_job_claim_v1(uuid,bytea),cv.ai_job_complete_v1(uuid,bytea,jsonb),cv.ai_job_fail_v1(uuid,bytea,text),
  cv.ai_job_interrupt_running_v1(uuid),cv.ai_assessment_latest_v1(uuid),
  cv.ai_assessment_source_v1(uuid,cv.digest),cv.ai_job_transition_v1(),
  cv.assessment_record_v3(cv.assessment),cv.assessment_list_v3(uuid),
  cv.assessment_write_v3(uuid,integer,uuid,jsonb,integer,uuid)
  FROM PUBLIC,cv_runtime,cv_public,cv_probe;
 GRANT EXECUTE ON FUNCTION cv.ai_job_create_v1(uuid,uuid,uuid,cv.digest),cv.ai_job_replay_v1(uuid,uuid),
- cv.ai_job_held_v1(uuid[],bytea[]),cv.ai_job_claim_v1(uuid,bytea),cv.ai_job_complete_v1(uuid,bytea,jsonb),
- cv.ai_job_fail_v1(uuid,bytea,text),cv.ai_job_interrupt_running_v1(uuid),
+ cv.ai_job_held_v1(uuid[],bytea[]),cv.ai_job_running_v1(uuid[],bytea[]),cv.ai_job_claim_v1(uuid,bytea),
+ cv.ai_job_complete_v1(uuid,bytea,jsonb),cv.ai_job_fail_v1(uuid,bytea,text),cv.ai_job_interrupt_running_v1(uuid),
  cv.ai_assessment_latest_v1(uuid),cv.ai_assessment_source_v1(uuid,cv.digest),
  cv.assessment_list_v3(uuid),cv.assessment_write_v3(uuid,integer,uuid,jsonb,integer,uuid) TO cv_runtime;
 REVOKE EXECUTE ON FUNCTION cv.assessment_write_v2(uuid,integer,uuid,jsonb,integer) FROM cv_runtime;

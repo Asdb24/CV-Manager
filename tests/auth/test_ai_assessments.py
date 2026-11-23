@@ -6,13 +6,15 @@ pipeline against tests/fakes/fake_llama_server.py.
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
 import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+import weakref
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,12 +30,13 @@ from cv_api.ai_assessments import (
     SupervisedEvaluator,
 )
 from cv_api.app import create_app
-from cv_foundation.ai_proposal_contracts import AiCriterionProposal, AiProposalDraft
+from cv_foundation.ai_proposal_contracts import AiCriterionProposal, AiProposalDraft, AiQuote
 from cv_foundation.database import PersistenceError
 from cv_foundation.settings import Settings
 from cv_worker.local_ai.ai1 import EvaluationInput
 from cv_worker.local_ai.citations import REDACTED, locate
 from cv_worker.local_ai.manifest import LocalAIManifest
+from cv_worker.local_ai.pipeline import Done, Lease
 from cv_worker.local_ai.qualification import prompt_digests
 from cv_worker.local_ai.supervisor import LocalAIError, LocalAIPaths, popen_launcher
 from cv_worker.pdf_extract import definition_digest, parser_definition
@@ -76,21 +79,50 @@ WITHHELD = {
 
 
 class StubEvaluator:
-    """Records every input; blocks while `gate` is clear; answers with `outcome`."""
+    """Used as the pipeline uses its leases: every input is read once when the batch starts
+    (`inputs`), then again right before its model turn, after `gate` opens. Only an input
+    given then reaches the stand-in model (`evaluated`), whose answer is `outcome`; a raised
+    LocalAIError is that input's outcome, kept by its code only as the pipeline keeps it. Each
+    outcome is told to `on_done` as soon as it is made (unless `tell` is off), then
+    `after_done` runs before the next input."""
 
     def __init__(self) -> None:
         self.inputs: list[EvaluationInput] = []
+        self.evaluated: list[EvaluationInput] = []
+        self.batches: list[int] = []
         self.gate = threading.Event()
         self.gate.set()
         self.outcome: Callable[[EvaluationInput], AiProposalDraft] = scored(4)
+        self.tell = True
+        self.after_done: Callable[[], None] = lambda: None
         self.stopped = False
 
-    def __call__(self, inp: EvaluationInput) -> AiProposalDraft:
-        self.inputs.append(inp)
-        self.gate.wait(WAIT_S)
-        if self.stopped:
-            raise LocalAIError("AI_INTERRUPTED")
-        return self.outcome(inp)
+    def __call__(
+        self, leases: Sequence[Lease], on_done: Done
+    ) -> list[AiProposalDraft | LocalAIError]:
+        self.batches.append(len(leases))
+        for lease in leases:
+            try:
+                self.inputs.append(lease())
+            except LocalAIError:
+                pass
+        # Read when the call starts: a test may put a new gate in place for the next batch.
+        gate = self.gate
+        gate.wait(WAIT_S)
+        outcomes: list[AiProposalDraft | LocalAIError] = []
+        for index, lease in enumerate(leases):
+            try:
+                if self.stopped:
+                    raise LocalAIError("AI_INTERRUPTED")
+                inp = lease()
+                self.evaluated.append(inp)
+                outcomes.append(self.outcome(inp))
+            except LocalAIError as error:
+                outcomes.append(LocalAIError(error.code))
+            if self.tell:
+                on_done(index, outcomes[-1])
+                self.after_done()
+        return outcomes
 
     def stop(self) -> None:
         self.stopped = True
@@ -107,10 +139,12 @@ def scored(level: int) -> Callable[[EvaluationInput], AiProposalDraft]:
                     criterion_key=criterion.key,
                     level=level,
                     reason="scored",
+                    status="MATCH",
                     probabilities={str(n): (0.8 if n == level else 0.05) for n in range(1, 6)},
-                    quotes=[quote],
+                    quotes=[AiQuote(**quote.model_dump(), kind="CONTEXTUAL")],
                     jd_keywords=["Python"],
                     explanation_vi="Có ba năm Python thực tế.",
+                    missing_vi="CV chưa thể hiện vai trò dẫn dắt nhóm.",
                     suggested_review_ids=[],
                 )
                 for criterion in inp.criteria
@@ -122,6 +156,13 @@ def scored(level: int) -> Callable[[EvaluationInput], AiProposalDraft]:
         )
 
     return outcome
+
+
+def marked(inp: EvaluationInput) -> AiProposalDraft:
+    """scored(4), with the CV's skill line in the summary: each proposal names its input."""
+    draft = scored(4)(inp)
+    skill = inp.pages[0].splitlines()[1]
+    return draft.model_copy(update={"summary_vi": f"Ứng viên có kỹ năng: {skill}."})
 
 
 def failing(code: str) -> Callable[[EvaluationInput], AiProposalDraft]:
@@ -542,8 +583,10 @@ def test_the_supervised_pipeline_runs_both_models_against_the_fake_server(
     assert (criterion["level"], criterion["reason"]) == (4, "scored")
     assert sorted(criterion["probabilities"]) == ["1", "2", "3", "4", "5"]
     assert criterion["quotes"] == [
-        {"page": 1, "start": 0, "end": len(title_line), "text": title_line}
+        {"page": 1, "start": 0, "end": len(title_line), "text": title_line, "kind": "CONTEXTUAL"}
     ]
+    # The stand-in says PARTIAL and what is missing; the worker kept both (one validated quote).
+    assert criterion["status"] == "PARTIAL" and criterion["missing_vi"]
     assert criterion["suggested_review_ids"] == [cited]
     assert proposal["rejected_quotes"] == 0 and proposal["summary_vi"]
     assert counts(r) == (0, 0)
@@ -608,6 +651,147 @@ def test_one_unfinished_job_per_application(ai: AiCase) -> None:
     assert second["id"] != first["id"]
     assert wait_done(r, application)["job"]["id"] == second["id"]
     assert [row[1] for row in job_rows(r)] == ["completed", "completed"]
+
+
+def test_queued_jobs_run_as_one_batch_and_settle_one_by_one(ai: AiCase) -> None:
+    r = ai.r
+    first = r.create()
+    store_extraction(r, first)
+    ai.stub.gate.clear()
+    checked(request_ai(r, first), 202)
+    wait_for(lambda: len(ai.stub.inputs) == 1)
+    # Queued while the first job runs: the next batch takes them together, up to the limit.
+    limit = ai.settings.local_ai.batch_max_jobs
+    assert limit >= 2
+    waiting = [second_application(r, f"SYNTHETIC batch {n}") for n in range(limit + 1)]
+    skills = [f"Python, SQL, mã lô {n}" for n in range(limit + 1)]
+    for application, skill in zip(waiting, skills, strict=True):
+        store_extraction(r, application, [("job_text", EXPERIENCE), ("skill", skill)])
+        checked(request_ai(r, application), 202)
+    calls = 0
+
+    def second_fails(inp: EvaluationInput) -> AiProposalDraft:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise LocalAIError("AI_OUTPUT_INVALID")
+        return marked(inp)
+
+    ai.stub.outcome = second_fails
+    # Off for the rest: an input that only the cyclic collector would free fails the check below.
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        ai.stub.gate.set()
+        done = [wait_done(r, application) for application in waiting]
+        assert wait_done(r, first)["job"]["state"] == "completed"
+        check_batch(ai, done, skills, limit)
+    finally:
+        if enabled:
+            gc.enable()
+
+
+def check_batch(ai: AiCase, done: list[dict[str, Any]], skills: list[str], limit: int) -> None:
+    assert ai.stub.batches == [1, limit, 1]
+    # One failed input fails only its own job.
+    states = [(d["job"]["state"], d["job"]["error_code"]) for d in done]
+    assert states == [
+        ("completed", None),
+        ("failed", "AI_OUTPUT_INVALID"),
+        *[("completed", None)] * (limit - 1),
+    ]
+    # Each job stored the proposal made from its own CV.
+    for d, skill in zip(done, skills, strict=True):
+        if d["job"]["state"] == "completed":
+            assert d["proposal"]["job_id"] == d["job"]["id"]
+            assert d["proposal"]["summary_vi"] == f"Ứng viên có kỹ năng: {skill}."
+        else:
+            assert d["proposal"] is None
+    # Every claimed input left memory with its batch: the runner keeps none, and once the
+    # stand-in forgets what it saw nothing else refers to them, the failed one included,
+    # without the cyclic collector.
+    assert not any(ai.runner.holds(UUID(d["job"]["id"])) for d in done)
+    seen = [weakref.ref(inp) for inp in ai.stub.inputs]
+    assert len(seen) == limit + 2
+    ai.stub.inputs.clear()
+    ai.stub.evaluated.clear()
+    assert [ref() for ref in seen] == [None] * len(seen)
+
+
+def two_waiting(ai: AiCase, names: Sequence[str]) -> list[dict[str, Any]]:
+    """A first job runs alone; the applications named here are queued meanwhile and the next
+    batch claims them together, then waits at a gate of its own, which is `ai.stub.gate` on
+    return. Their inputs have been read once for the batch."""
+    r = ai.r
+    first = r.create()
+    store_extraction(r, first)
+    ai.stub.gate.clear()
+    checked(request_ai(r, first), 202)
+    wait_for(lambda: len(ai.stub.inputs) == 1)
+    waiting = [second_application(r, f"SYNTHETIC {name}") for name in names]
+    for application, name in zip(waiting, names, strict=True):
+        store_extraction(r, application, [("job_text", EXPERIENCE), ("skill", f"Python, {name}")])
+        checked(request_ai(r, application), 202)
+    release, ai.stub.gate = ai.stub.gate, threading.Event()
+    release.set()
+    assert wait_done(r, first)["job"]["state"] == "completed"
+    wait_for(lambda: len(ai.stub.inputs) == 1 + len(names))
+    assert ai.stub.batches == [1, len(names)]
+    return waiting
+
+
+def test_a_finished_job_is_stored_before_its_batch_ends(ai: AiCase) -> None:
+    r = ai.r
+    early, later = two_waiting(ai, ["mã sớm", "mã muộn"])
+    hold = threading.Event()
+
+    def held() -> None:
+        hold.wait(WAIT_S)
+
+    ai.stub.outcome = marked
+    ai.stub.after_done = held
+    ai.stub.gate.set()
+    # The first job of the batch is final and stored while the batch still runs.
+    done = wait_done(r, early)
+    assert done["job"]["state"] == "completed"
+    assert done["proposal"]["summary_vi"] == "Ứng viên có kỹ năng: Python, mã sớm."
+    assert latest(r, later)["job"]["state"] == "running"
+    # Its input left memory then, not with the batch.
+    assert not ai.runner.holds(UUID(done["job"]["id"]))
+    hold.set()
+    assert wait_done(r, later)["job"]["state"] == "completed"
+
+
+def test_stopping_mid_batch_records_what_the_batch_finished(ai: AiCase) -> None:
+    """An evaluator that tells nothing early: what it returns after stop() is still stored,
+    the finished proposal and the AI_INTERRUPTED of the job it did not finish."""
+    r = ai.r
+    finished, cut = two_waiting(ai, ["mã xong", "mã bị dừng"])
+    ai.stub.tell = False
+    entered, proceed = threading.Event(), threading.Event()
+
+    def second_is_cut(inp: EvaluationInput) -> AiProposalDraft:
+        if "mã bị dừng" in inp.pages[0]:
+            entered.set()
+            proceed.wait(WAIT_S)
+            # The model process was killed under this CV.
+            raise LocalAIError("AI_INTERRUPTED")
+        return marked(inp)
+
+    ai.stub.outcome = second_is_cut
+    ai.stub.gate.set()
+    assert entered.wait(WAIT_S)
+    stopper = threading.Thread(target=ai.runner.stop)
+    stopper.start()
+    wait_for(ai.runner._stopping.is_set)
+    proceed.set()
+    stopper.join(WAIT_S)
+    assert not ai.runner.alive
+    done = latest(r, finished)
+    assert done["job"]["state"] == "completed"
+    assert done["proposal"]["summary_vi"] == "Ứng viên có kỹ năng: Python, mã xong."
+    stopped = latest(r, cut)["job"]
+    assert (stopped["state"], stopped["error_code"]) == ("failed", "AI_INTERRUPTED")
 
 
 def test_a_failed_run_stores_and_surfaces_its_code(ai: AiCase) -> None:
@@ -812,9 +996,10 @@ def test_an_outcome_the_database_missed_is_recorded_later(
         ai.stub.outcome = failing("AI_TIMEOUT")
     original = ai.runner._value
     refused: list[str] = []
+    back = threading.Event()
 
     def flaky(statement: str, parameters: tuple[Any, ...] = ()) -> Any:
-        if call in statement and not refused:
+        if call in statement and not back.is_set():
             refused.append(statement)
             raise PersistenceError("DATABASE_UNAVAILABLE")
         return original(statement, parameters)
@@ -825,6 +1010,7 @@ def test_an_outcome_the_database_missed_is_recorded_later(
     # Not recorded yet: the job is still running, and its application still busy.
     assert latest(r, application)["job"]["state"] == "running"
     refusal(request_ai(r, application), 409, "AI_BUSY")
+    back.set()
     ai.runner._wake.set()
     done = wait_done(r, application)
     assert done["job"]["id"] == job["id"]
@@ -859,6 +1045,38 @@ def test_an_erased_queued_job_leaves_no_input_behind(ai: AiCase) -> None:
     assert len(ai.stub.inputs) == 1 and len(job_rows(r)) == 1
 
 
+def test_a_job_erased_while_its_batch_waits_never_reaches_a_model(ai: AiCase) -> None:
+    r = ai.r
+    first = r.create()
+    store_extraction(r, first)
+    ai.stub.gate.clear()
+    checked(request_ai(r, first), 202)
+    wait_for(lambda: len(ai.stub.inputs) == 1)
+    kept = second_application(r, "SYNTHETIC kept in batch")
+    erased = second_application(r, "SYNTHETIC erased in batch")
+    store_extraction(r, kept, [("job_text", EXPERIENCE), ("skill", "Python, mã giữ lại")])
+    store_extraction(r, erased, [("job_text", EXPERIENCE), ("skill", "SQL, mã bị xóa")])
+    checked(request_ai(r, kept), 202)
+    erased_job = UUID(checked(request_ai(r, erased), 202)["id"])
+    # The first batch goes on; the next one claims both jobs and waits at its own gate.
+    release, ai.stub.gate = ai.stub.gate, threading.Event()
+    release.set()
+    wait_for(lambda: len(ai.stub.inputs) == 3)
+    assert ai.stub.batches == [1, 2] and ai.runner.holds(erased_job)
+    with r.workspace.connect("cv_runtime") as db:
+        db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.admin.token))
+        db.execute("SELECT cv.erase_scope(%s,%s)", (scope_of(r, erased), uuid4()))
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    ai.stub.gate.set()
+    assert wait_done(r, kept)["job"]["state"] == "completed"
+    # Checked again right before its turn: the erased CV never reached the model, and its
+    # input left memory then.
+    assert [inp.pages[0].splitlines()[1] for inp in ai.stub.evaluated[1:]] == ["Python, mã giữ lại"]
+    assert not ai.runner.holds(erased_job)
+    assert [row[1] for row in job_rows(r)] == ["completed", "completed"]
+
+
 def test_a_late_startup_interrupt_spares_the_jobs_of_this_process(ai: AiCase) -> None:
     r = ai.r
     orphan = second_application(r, "SYNTHETIC orphan AI")
@@ -880,3 +1098,144 @@ def test_a_late_startup_interrupt_spares_the_jobs_of_this_process(ai: AiCase) ->
     assert (done["job"]["id"], done["job"]["state"]) == (job["id"], "completed")
     assert latest(r, orphan)["job"]["error_code"] == "AI_INTERRUPTED"
     assert ai.runner._interrupted and len(ai.stub.inputs) == 1
+
+
+def synthetic_input() -> EvaluationInput:
+    return EvaluationInput.model_validate(
+        {
+            "position_title": "SYNTHETIC position",
+            "jd_text": "Cần Python.",
+            "criteria": [
+                {
+                    "key": "python",
+                    "title": "Python",
+                    "description": "Kinh nghiệm Python.",
+                    "levels": [
+                        {"level": n, "description": f"Mức {n}.", "duration": None}
+                        for n in range(1, 6)
+                    ],
+                    "evidence_requirement": "Dự án.",
+                }
+            ],
+            "pages": [EXPERIENCE],
+        }
+    )
+
+
+@pytest.mark.parametrize("answer", ["erased", "database down"])
+def test_a_refused_lease_leaves_no_input_in_its_error(
+    answer: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whoever keeps the error of a refused lease keeps no CV text: with the cyclic collector
+    off, the input is gone once the runner released it, while the error is still held."""
+    runner = AiJobRunner(
+        object(),  # type: ignore[arg-type]  # never used: the database answer is stubbed
+        StubEvaluator(),
+        runtime_tag="synthetic",
+        manifest_digest="d" * 64,
+        batch_max_jobs=1,
+        lease_retry_s=(0.0,),
+    )
+
+    def database(_statement: str, _parameters: tuple[Any, ...] = ()) -> Any:
+        if answer == "database down":
+            raise PersistenceError("DATABASE_UNAVAILABLE")
+        return []
+
+    monkeypatch.setattr(runner, "_value", database)
+    job = uuid4()
+    inp = synthetic_input()
+    seen = weakref.ref(inp)
+    runner._running[job] = inp
+    del inp
+    lease = runner._lease(job, b"synthetic secret")
+    kept: list[LocalAIError] = []
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        try:
+            lease()
+        except LocalAIError as error:
+            kept.append(error)
+        [refused] = kept
+        assert refused.code == ("AI_JOB_WITHDRAWN" if answer == "erased" else "AI_RUNNER_FAILED")
+        assert not runner.holds(job)
+        assert seen() is None
+    finally:
+        if enabled:
+            gc.enable()
+
+
+@pytest.mark.parametrize(
+    ("errors", "outcome", "asked"),
+    [
+        # A short blip (pool exhausted, a busy transaction): asked again, the job runs on.
+        (["DATABASE_BUSY"], "input", 2),
+        (["DATABASE_TIMEOUT", "RETRY_TRANSACTION"], "input", 3),
+        # Still unavailable after every wait, or a refusal: the job fails, its input released.
+        (["DATABASE_UNAVAILABLE"] * 3, "AI_RUNNER_FAILED", 3),
+        (["AUTH_DENIED"], "AI_RUNNER_FAILED", 1),
+    ],
+)
+def test_a_lease_asks_again_when_the_database_cannot_answer_for_a_moment(
+    errors: list[str], outcome: str, asked: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lease is checked before every model request of a CV. A transient database answer
+    (RETRYABLE) there must not fail a job whose AI run is minutes along: it is asked again
+    after each of `lease_retry_s`, and only a refusal or the last failure fails the job."""
+    runner = AiJobRunner(
+        object(),  # type: ignore[arg-type]  # never used: the database answer is stubbed
+        StubEvaluator(),
+        runtime_tag="synthetic",
+        manifest_digest="d" * 64,
+        batch_max_jobs=1,
+        lease_retry_s=(0.0, 0.0),
+    )
+    job = uuid4()
+    calls: list[str] = []
+
+    def database(statement: str, _parameters: tuple[Any, ...] = ()) -> Any:
+        calls.append(statement)
+        if len(calls) <= len(errors):
+            raise PersistenceError(errors[len(calls) - 1])
+        return [str(job)]
+
+    monkeypatch.setattr(runner, "_value", database)
+    inp = synthetic_input()
+    runner._running[job] = inp
+    lease = runner._lease(job, b"synthetic secret")
+    if outcome == "input":
+        assert lease() is inp
+        assert runner.holds(job)
+    else:
+        with pytest.raises(LocalAIError) as refused:
+            lease()
+        assert refused.value.code == outcome
+        assert not runner.holds(job)
+    assert len(calls) == asked
+
+
+def test_a_stopping_runner_does_not_wait_to_ask_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = AiJobRunner(
+        object(),  # type: ignore[arg-type]  # never used: the database answer is stubbed
+        StubEvaluator(),
+        runtime_tag="synthetic",
+        manifest_digest="d" * 64,
+        batch_max_jobs=1,
+        lease_retry_s=(30.0,),
+    )
+    calls: list[str] = []
+
+    def database(statement: str, _parameters: tuple[Any, ...] = ()) -> Any:
+        calls.append(statement)
+        raise PersistenceError("DATABASE_BUSY")
+
+    monkeypatch.setattr(runner, "_value", database)
+    job = uuid4()
+    runner._running[job] = synthetic_input()
+    runner._stopping.set()
+    started = time.monotonic()
+    with pytest.raises(LocalAIError) as refused:
+        runner._lease(job, b"synthetic secret")()
+    assert refused.value.code == "AI_RUNNER_FAILED"
+    assert len(calls) == 1 and time.monotonic() - started < 5

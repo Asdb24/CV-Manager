@@ -3,9 +3,17 @@
 A staff request queues the job and, in the same transaction, reads what AI 1 may see (the JD,
 the rubric and the candidate's extracted CV with contact and private spans redacted). That input
 stays in this process's memory; the job row only says what is to be done. One daemon thread
-(AiJobRunner) runs the jobs this process queued, oldest first, AI 1 and AI 2 one model at a
-time, and stores the proposal or the failure code. A proposal is advice: nothing here writes
-cv.assessment.
+(AiJobRunner) runs the jobs this process queued, oldest first: it claims up to
+local_ai.batch_max_jobs of them, evaluates them as one batch (AI 1 loaded once for all, then
+AI 2, one model at a time) and stores each proposal or failure code as soon as it is final:
+after the AI 1 stage for a job that failed there or kept no validated quote, after the AI 2
+stage for the rest. A proposal is advice: nothing here writes cv.assessment.
+
+A claimed job may wait several model runs for its turn. Right before each of its model turns,
+and again before every request of a turn, the runner asks the database whether the job is still
+running for it (one short transaction each; its time counts against the job's budget). A job
+erased with its privacy scope (or settled) meanwhile is dropped then: its input leaves memory at
+once (no error or outcome kept afterwards refers to it) and nothing of it reaches a model.
 
 The runner has no staff session. Its authority over a job is a random secret drawn when the job
 is queued and held only in this process's memory; the job row stores its SHA-256. A restarted
@@ -19,14 +27,14 @@ import hashlib
 import logging
 import secrets
 import threading
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
-from cv_foundation.ai_proposal_contracts import AiAssessmentLatest, AiJob, AiProposalDraft
+from cv_foundation.ai_proposal_contracts import AiAssessmentLatest, AiJob
 from cv_foundation.database import PersistenceError, Transaction
 from cv_foundation.rubric_contracts import RubricDefinition
 from cv_foundation.settings import LocalAISettings, Resources, Settings
@@ -45,7 +53,7 @@ from cv_worker.local_ai.citations import (
     unclassified_lines,
 )
 from cv_worker.local_ai.manifest import LocalAIManifest, LocalAIReadiness, VerificationState
-from cv_worker.local_ai.pipeline import evaluate
+from cv_worker.local_ai.pipeline import Done, Lease, Outcome, evaluate_leased
 from cv_worker.local_ai.supervisor import (
     INTERRUPTED,
     Launcher,
@@ -69,6 +77,9 @@ CV_TEXT_MISSING = "AI_CV_TEXT_MISSING"
 CV_TEXT_INVALID = "AI_CV_TEXT_INVALID"
 INPUT_INVALID = "AI_INPUT_INVALID"
 RUNNER_FAILED = "AI_RUNNER_FAILED"
+# A claimed job that left the runner's hands before its turn: erased or settled meanwhile. Never
+# stored; the job row is gone or final.
+WITHDRAWN = "AI_JOB_WITHDRAWN"
 # Readiness reason when the files are ready but no runner can take a job.
 RUNNER_STOPPED = "LOCAL_AI_RUNNER_STOPPED"
 # A job created by this process wakes the runner at once; the poll only bounds how long a
@@ -77,14 +88,22 @@ IDLE_POLL_S = 5.0
 # How long shutdown waits for the runner after stopping the model process. Stopping kills the
 # process at once (Supervisor.stop); what remains is recording AI_INTERRUPTED.
 SHUTDOWN_JOIN_S = 10.0
+# Waits before asking again whether a job still runs when the database could not answer for a
+# moment (RETRYABLE): a short blip must not throw away the job's AI run. A few seconds in all,
+# far inside any job budget (ai1.task_budget_ms); still unanswered, the job fails.
+LEASE_RETRY_S = (0.5, 1.0, 2.0)
 # Supervisor logs, one per role, below Dependencies.temporary_root.
 LOG_FOLDER = "local-ai"
 
 
 class Evaluator(Protocol):
-    """Runs one evaluation; `stop` interrupts a running one and refuses later ones."""
+    """Evaluates a batch: one outcome per lease, in lease order. A lease gives its input right
+    before each use and raises LocalAIError once the input may not be used any more; that
+    lease's outcome is then the error. `on_done` may hear an outcome earlier, once it is final
+    (pipeline.Done); an outcome it heard is not stored again. `stop` interrupts a running batch
+    and refuses later ones."""
 
-    def __call__(self, inp: EvaluationInput) -> AiProposalDraft: ...
+    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]: ...
 
     def stop(self) -> None: ...
 
@@ -93,8 +112,8 @@ EvaluatorFactory = Callable[[Settings, LocalAIManifest], Evaluator]
 
 
 class SupervisedEvaluator:
-    """pipeline.evaluate over one Supervisor. The pinned files are located on the first job,
-    so an API whose models are missing still starts; that job fails with the file's code."""
+    """pipeline.evaluate_leased over one Supervisor. The pinned files are located on the first
+    job, so an API whose models are missing still starts; that job fails with the file's code."""
 
     def __init__(
         self,
@@ -117,8 +136,8 @@ class SupervisedEvaluator:
                 self._supervisor = Supervisor(self._settings, self._paths(), self._launcher)
             return self._supervisor
 
-    def __call__(self, inp: EvaluationInput) -> AiProposalDraft:
-        return evaluate(self._current(), inp, self._settings)
+    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
+        return evaluate_leased(self._current(), leases, self._settings, on_done)
 
     def stop(self) -> None:
         with self._lock:
@@ -264,7 +283,10 @@ class AiJobRunner:
     """The one background thread that runs AI jobs in this process (design option A).
 
     The runner claims only the jobs this process queued, by the secret it holds for each; it
-    never takes a job of another process and never needs a staff session."""
+    never takes a job of another process and never needs a staff session. Up to
+    `batch_max_jobs` held jobs are claimed, one by one, and evaluated as one batch; each job is
+    checked again before each of its model turns and each request of them (`_lease`), and its
+    outcome is stored as soon as the evaluator reports it final, between two model runs."""
 
     def __init__(
         self,
@@ -273,22 +295,32 @@ class AiJobRunner:
         *,
         runtime_tag: str,
         manifest_digest: str,
+        batch_max_jobs: int,
         idle_poll_s: float = IDLE_POLL_S,
         join_timeout_s: float = SHUTDOWN_JOIN_S,
+        lease_retry_s: Sequence[float] = LEASE_RETRY_S,
     ) -> None:
+        if batch_max_jobs < 1:
+            raise ValueError("LOCAL_AI_BATCH_INVALID")
         self._authentication = authentication
         self._evaluator = evaluator
+        self._batch_max_jobs = batch_max_jobs
         self._runtime_tag = runtime_tag
         self._manifest_digest = manifest_digest
         self._idle_poll_s = idle_poll_s
         self._join_timeout_s = join_timeout_s
+        self._lease_retry_s = tuple(lease_retry_s)
         # Stored on every job this process queues; the startup interrupt spares these jobs.
         self.runner_id = uuid4()
         # Insertion order is queue order.
         self._held: dict[UUID, _Held] = {}
+        # Inputs of the claimed jobs of the batch being evaluated; a job's leaves once its
+        # outcome is final or its lease refuses, the rest when the batch returns.
+        self._running: dict[UUID, EvaluationInput] = {}
+        # Guards `_held` and `_running`.
         self._held_lock = threading.Lock()
-        # Touched only by the runner thread.
-        self._pending: _Outcome | None = None
+        # Outcomes not recorded yet, in the order they became final. Touched only by the runner.
+        self._pending: list[_Outcome] = []
         self._wake = threading.Event()
         self._stopping = threading.Event()
         self._interrupted = False
@@ -336,9 +368,9 @@ class AiJobRunner:
         self._wake.set()
 
     def holds(self, job: UUID) -> bool:
-        """Whether the input of a job is still in memory."""
+        """Whether the input of a job is still in memory, queued or in the running batch."""
         with self._held_lock:
-            return job in self._held
+            return job in self._held or job in self._running
 
     def _drop(self, job: UUID) -> None:
         with self._held_lock:
@@ -362,39 +394,52 @@ class AiJobRunner:
             self._wake.clear()
             if not self._interrupted:
                 self._interrupt()
-            # A finished job is recorded before anything else is claimed.
+            # Finished jobs are recorded before anything else is claimed.
             if not self._settle():
                 self._idle()
                 continue
             following = self._next()
-            if following is None:
+            if not following:
                 self._idle()
                 continue
-            self._run(*following)
+            self._run(following)
+        # Stopped, possibly mid-batch: what the batch finished, and the AI_INTERRUPTED of the
+        # jobs it did not, is recorded once more. One pass only, and stop() waits at most
+        # join_timeout_s for it; what the database does not take now stays running until the
+        # next startup fails it AI_INTERRUPTED.
+        self._settle()
 
-    def _next(self) -> tuple[UUID, _Held] | None:
-        """The oldest held job still queued. The input of every held job that left the queue
-        (erased with its privacy scope, or failed) is dropped here, between two runs."""
+    def _next(self) -> list[UUID]:
+        """The oldest held jobs still queued, at most one batch. The input of every held job
+        that left the queue (erased with its privacy scope, or failed) is dropped here, between
+        two batches."""
         with self._held_lock:
-            held = list(self._held.items())
+            held = [(job, entry.secret) for job, entry in self._held.items()]
         if not held:
-            return None
+            return []
         try:
             queued = self._value(
                 "SELECT cv.ai_job_held_v1(%s,%s)",
-                ([job for job, _ in held], [entry.secret for _, entry in held]),
+                ([job for job, _ in held], [secret for _, secret in held]),
             )
         except (PersistenceError, AuthenticationError) as error:
             logger.warning("AI_QUEUE_CHECK_FAILED code=%s", error)
-            return None
+            return []
         still = {UUID(str(job)) for job in queued}
         for job, _ in held:
             if job not in still:
                 logger.info("AI_INPUT_DROPPED job=%s", job)
                 self._drop(job)
-        return next(((job, entry) for job, entry in held if job in still), None)
+        return [job for job, _ in held if job in still][: self._batch_max_jobs]
 
-    def _run(self, job: UUID, held: _Held) -> None:
+    def _claim(self, job: UUID) -> bytes | Literal["gone", "later"]:
+        """The job's secret once claimed, its input moved to the running batch; "gone" when the
+        job left the runner's hands; "later" when the database could not answer, so the job
+        stays held for a later batch."""
+        with self._held_lock:
+            held = self._held.get(job)
+        if held is None:
+            return "gone"
         try:
             AiJob.model_validate(
                 self._value("SELECT cv.ai_job_claim_v1(%s,%s)", (job, held.secret))
@@ -402,34 +447,146 @@ class AiJobRunner:
         except (PersistenceError, AuthenticationError) as error:
             if str(error) in SETTLED:
                 self._drop(job)
-            else:
-                logger.warning("AI_CLAIM_FAILED job=%s code=%s", job, error)
+                return "gone"
+            logger.warning("AI_CLAIM_FAILED job=%s code=%s", job, error)
+            return "later"
+        # Claimed: the input leaves the queue and lives only as long as this batch.
+        with self._held_lock:
+            self._held.pop(job, None)
+            self._running[job] = held.inp
+        return held.secret
+
+    def _claim_batch(self, jobs: Sequence[UUID]) -> tuple[list[tuple[UUID, bytes]], bool]:
+        """Claim each job, oldest first, until the database stops answering; True as well when
+        it stopped answering. A job that is gone is skipped."""
+        claimed: list[tuple[UUID, bytes]] = []
+        for job in jobs:
+            claim = self._claim(job)
+            if claim == "later":
+                return claimed, True
+            if isinstance(claim, bytes):
+                claimed.append((job, claim))
+        return claimed, False
+
+    def _running_jobs(self, job: UUID, secret: bytes) -> Any:
+        """The database's answer to whether the job still runs for this runner. An answer that
+        may succeed when asked again (RETRYABLE) is asked again after each wait of
+        `lease_retry_s`, unless the runner is stopping; any other refusal, or the last one,
+        raises."""
+        waits = list(self._lease_retry_s)
+        while True:
+            try:
+                return self._value("SELECT cv.ai_job_running_v1(%s,%s)", ([job], [secret]))
+            except (PersistenceError, AuthenticationError) as error:
+                if not waits or str(error) not in RETRYABLE or self._stopping.wait(waits.pop(0)):
+                    raise
+                logger.warning("AI_JOB_CHECK_RETRY job=%s code=%s", job, error)
+
+    def _lease(self, job: UUID, secret: bytes) -> Lease:
+        """The input of a claimed job, given only while the database still has the job running
+        for this runner. Otherwise the input leaves memory and the job is withdrawn. A database
+        that cannot answer for a moment is asked again (_running_jobs); one that refuses, or
+        stays unavailable, fails the job.
+
+        The input is read only once the database said yes: a refused lease raises from a frame
+        that never held it, so whoever keeps that error keeps no CV text."""
+
+        def lease() -> EvaluationInput:
+            with self._held_lock:
+                held = job in self._running
+            if not held:
+                raise LocalAIError(WITHDRAWN)
+            try:
+                running = self._running_jobs(job, secret)
+            except (PersistenceError, AuthenticationError) as error:
+                logger.warning("AI_JOB_CHECK_FAILED job=%s code=%s", job, error)
+                self._release(job)
+                raise LocalAIError(RUNNER_FAILED) from None
+            if job not in {UUID(str(value)) for value in running}:
+                logger.info("AI_INPUT_DROPPED job=%s", job)
+                self._release(job)
+                raise LocalAIError(WITHDRAWN)
+            with self._held_lock:
+                inp = self._running.get(job)
+            if inp is None:
+                # Released meanwhile (its outcome became final): nothing to give any more.
+                raise LocalAIError(WITHDRAWN)
+            return inp
+
+        return lease
+
+    def _release(self, job: UUID) -> None:
+        with self._held_lock:
+            self._running.pop(job, None)
+
+    def _run(self, jobs: Sequence[UUID]) -> None:
+        """Claim each job, oldest first, then evaluate the claimed ones as one batch. An outcome
+        the evaluator reports final is stored at once (no model runs then); the rest when the
+        batch returns. Nothing claimed: the runner waits only when the database did not answer;
+        when every job was gone (settled or erased since `_next`), the next held jobs are
+        looked at right away."""
+        claimed, stalled = self._claim_batch(jobs)
+        if not claimed:
+            if stalled:
                 self._idle()
             return
-        # Claimed: the input leaves the queue and lives only as long as this run.
-        self._drop(job)
-        code = RUNNER_FAILED
-        proposal: dict[str, Any] | None = None
+        recorded: set[int] = set()
+
+        def done(index: int, outcome: Outcome) -> None:
+            if index in recorded or not 0 <= index < len(claimed):
+                return
+            recorded.add(index)
+            job, secret = claimed[index]
+            # Final: the input leaves memory now, not with the batch.
+            self._release(job)
+            self._record(job, secret, outcome)
+            self._settle()
+
+        outcomes: list[Outcome] | None = None
+        failed = RUNNER_FAILED
         try:
-            draft = self._evaluator(held.inp)
-            proposal = {
-                **draft.model_dump(mode="json"),
-                "runtime_tag": self._runtime_tag,
-                "manifest_digest": self._manifest_digest,
-            }
+            outcomes = self._evaluator([self._lease(job, secret) for job, secret in claimed], done)
         except LocalAIError as error:
-            logger.info("AI_JOB_FAILED job=%s code=%s", job, error.code)
-            code = error.code
+            failed = error.code
         except Exception:
             # Never a CV text in the log: the exception names code locations only.
-            logger.exception("AI_JOB_CRASHED job=%s", job)
-        self._pending = _Outcome(job, held.secret, proposal, code)
+            logger.exception("AI_BATCH_CRASHED jobs=%s", len(claimed))
+        finally:
+            with self._held_lock:
+                self._running.clear()
+        if outcomes is not None and len(outcomes) != len(claimed):
+            logger.warning("AI_BATCH_OUTCOMES_MISMATCH jobs=%s", len(claimed))
+            outcomes = None
+        for index, (job, secret) in enumerate(claimed):
+            if index in recorded:
+                continue
+            self._record(
+                job, secret, outcomes[index] if outcomes is not None else LocalAIError(failed)
+            )
+
+    def _record(self, job: UUID, secret: bytes, outcome: Outcome) -> None:
+        """Queue an outcome for `_settle`; a withdrawn job has nothing left to record."""
+        if isinstance(outcome, LocalAIError) and outcome.code == WITHDRAWN:
+            return
+        self._pending.append(self._outcome(job, secret, outcome))
+
+    def _outcome(self, job: UUID, secret: bytes, outcome: Outcome) -> _Outcome:
+        if isinstance(outcome, LocalAIError):
+            logger.info("AI_JOB_FAILED job=%s code=%s", job, outcome.code)
+            return _Outcome(job, secret, None, outcome.code)
+        proposal = {
+            **outcome.model_dump(mode="json"),
+            "runtime_tag": self._runtime_tag,
+            "manifest_digest": self._manifest_digest,
+        }
+        return _Outcome(job, secret, proposal, RUNNER_FAILED)
 
     def _settle(self) -> bool:
-        """Record the pending outcome. False while the database cannot take it yet; the job
-        stays running meanwhile and is recorded on a later pass."""
-        while self._pending is not None:
-            outcome = self._pending
+        """Record the pending outcomes in order. False while the database cannot take one
+        yet; that job and the ones after it stay running meanwhile and are recorded on a later
+        pass."""
+        while self._pending:
+            outcome = self._pending[0]
             try:
                 if outcome.proposal is not None:
                     self._value(
@@ -441,24 +598,24 @@ class AiJobRunner:
                         "SELECT cv.ai_job_fail_v1(%s,%s,%s)",
                         (outcome.job, outcome.secret, outcome.code),
                     )
-                self._pending = None
-                break
+                self._pending.pop(0)
+                continue
             except (PersistenceError, AuthenticationError) as error:
                 code = str(error)
             if code in SETTLED:
                 # Interrupted meanwhile, or erased with its privacy scope.
-                self._pending = None
+                self._pending.pop(0)
             elif code in RETRYABLE:
                 logger.warning("AI_OUTCOME_DEFERRED job=%s code=%s", outcome.job, code)
                 return False
             elif outcome.proposal is not None:
                 logger.warning("AI_PROPOSAL_NOT_STORED job=%s code=%s", outcome.job, code)
                 failed = OUTPUT_INVALID if code == "AI_PROPOSAL_INVALID" else RUNNER_FAILED
-                self._pending = _Outcome(outcome.job, outcome.secret, None, failed)
+                self._pending[0] = _Outcome(outcome.job, outcome.secret, None, failed)
             else:
                 # A defect, not a passing condition: the next startup fails the job.
                 logger.warning("AI_FAIL_NOT_RECORDED job=%s code=%s", outcome.job, code)
-                self._pending = None
+                self._pending.pop(0)
         return True
 
 

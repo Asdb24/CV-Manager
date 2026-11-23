@@ -116,14 +116,16 @@ def proposal(level: int | None = 3, **changes: Any) -> dict[str, Any]:
         "criterion_key": "practice",
         "level": level,
         "reason": "scored" if level is not None else "no_quotes",
+        "status": "MATCH" if level is not None else "NOT_SHOWN",
         "probabilities": (
             {"1": 0.05, "2": 0.1, "3": 0.7, "4": 0.1, "5": 0.05} if level is not None else None
         ),
-        "quotes": [{"page": 1, "start": 0, "end": 6, "text": "Python"}]
+        "quotes": [{"page": 1, "start": 0, "end": 6, "text": "Python", "kind": "CONTEXTUAL"}]
         if level is not None
         else [],
         "jd_keywords": ["Python"],
         "explanation_vi": "Có kinh nghiệm Python thực tế.",
+        "missing_vi": "CV chưa thể hiện thời gian làm việc với Python.",
         "suggested_review_ids": [],
     }
     body: dict[str, Any] = {
@@ -250,6 +252,15 @@ def test_the_runner_needs_the_job_secret(recruitment: Recruitment) -> None:
     assert claim(r, job["id"])["state"] == "running"
     with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT"):
         claim(r, job["id"])
+    # Only running jobs of the given secrets are still the runner's, in the order asked.
+    assert runner_call(
+        r,
+        "SELECT cv.ai_job_running_v1(%s,%s)",
+        ([str(uuid4()), job["id"], other["id"]], [SECRET, SECRET, OTHER_SECRET]),
+    ) == [UUID(job["id"])]
+    assert runner_call(r, "SELECT cv.ai_job_running_v1(%s,%s)", ([job["id"]], [OTHER_SECRET])) == []
+    with pytest.raises(psycopg.Error, match="AI_INPUT_INVALID"):
+        runner_call(r, "SELECT cv.ai_job_running_v1(%s,%s)", ([job["id"]], []))
     with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND"):
         complete(r, job["id"], proposal(), OTHER_SECRET)
     assert runner_call(
@@ -294,7 +305,8 @@ def invalid_proposals() -> list[tuple[str, dict[str, Any] | None]]:
         body["criteria"][0].update(changes)
         return body
 
-    quote = {"page": 1, "start": 0, "end": 6, "text": "Python"}
+    quote = {"page": 1, "start": 0, "end": 6, "text": "Python", "kind": "CONTEXTUAL"}
+    listed = {**quote, "kind": "DECLARED"}
     duplicate = proposal()
     duplicate["criteria"].append(copy.deepcopy(duplicate["criteria"][0]))
     extra = proposal()
@@ -314,7 +326,10 @@ def invalid_proposals() -> list[tuple[str, dict[str, Any] | None]]:
         ("unknown reason", criterion(reason="guess")),
         ("scored without level", criterion(level=None)),
         ("level without score", criterion(reason="low_confidence")),
-        ("no_quotes with quotes", criterion(level=None, reason="no_quotes", probabilities=None)),
+        (
+            "no_quotes with quotes",
+            criterion(level=None, reason="no_quotes", status="UNKNOWN", probabilities=None),
+        ),
         ("scored without quotes", criterion(quotes=[])),
         ("missing probability", criterion(probabilities={"1": 0.5, "2": 0.5})),
         (
@@ -325,6 +340,21 @@ def invalid_proposals() -> list[tuple[str, dict[str, Any] | None]]:
         ("start not before end", criterion(quotes=[{**quote, "start": 6, "end": 6, "text": ""}])),
         ("span length", criterion(quotes=[{**quote, "end": 7}])),
         ("quote field", criterion(quotes=[{**quote, "source": "ai1"}])),
+        # The status, the evidence kind and what is missing (AI_CV_Intelligence_PRD_Chi_Tiet.md
+        # 9.2, 8.2, 13.6), and the cap on a skill the CV only lists (10.5).
+        ("unknown status", criterion(status="LACKING_SKILL")),
+        ("status missing", proposal(criteria=[{**proposal()["criteria"][0], "status": None}])),
+        ("not shown with quotes", criterion(status="NOT_SHOWN")),
+        (
+            "match without quotes",
+            criterion(level=None, reason="no_quotes", probabilities=None, quotes=[]),
+        ),
+        ("unknown kind", criterion(quotes=[{**quote, "kind": "EXTERNALLY_VERIFIED"}])),
+        ("kind missing", criterion(quotes=[{k: v for k, v in quote.items() if k != "kind"}])),
+        ("listed skill above the cap", criterion(quotes=[listed])),
+        ("declared_only without a listed quote", criterion(level=2, reason="declared_only")),
+        ("missing_vi control character", criterion(missing_vi="Thiếu\x07")),
+        ("missing_vi not text", criterion(missing_vi=None)),
         ("unknown review", criterion(suggested_review_ids=[str(uuid4())])),
         ("not a uuid", criterion(suggested_review_ids=["fact-1"])),
         ("control character", proposal(summary_vi="Tóm tắt\x07")),
@@ -333,6 +363,46 @@ def invalid_proposals() -> list[tuple[str, dict[str, Any] | None]]:
         ("negative rejected", proposal(rejected_quotes=-1)),
         ("text item", proposal(verify_items_vi=[1])),
     ]
+
+
+def valid_variants() -> list[tuple[str, dict[str, Any]]]:
+    """Shapes a proposal may take: the worker's UNKNOWN status, a level held at the cap for a
+    skill the CV only lists, and an Unknown level over listed quotes."""
+    listed = [{"page": 1, "start": 0, "end": 6, "text": "Python", "kind": "DECLARED"}]
+
+    def criterion(**changes: Any) -> dict[str, Any]:
+        body = proposal()
+        body["criteria"][0].update(changes)
+        return body
+
+    return [
+        ("unknown status", criterion(status="UNKNOWN")),
+        ("held at the cap", criterion(level=2, reason="declared_only", quotes=listed)),
+        ("listed at the cap", criterion(level=2, status="PARTIAL", quotes=listed)),
+        ("listed, low confidence", criterion(level=None, reason="low_confidence", quotes=listed)),
+        (
+            "no quotes, unknown",
+            criterion(
+                level=None,
+                reason="no_quotes",
+                probabilities=None,
+                quotes=[],
+                status="UNKNOWN",
+                missing_vi="",
+            ),
+        ),
+    ]
+
+
+def test_valid_proposal_variants_are_stored(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    # One job after the other: an application has at most one unfinished job.
+    for label, body in valid_variants():
+        job = create_job(r, application)["job"]
+        claim(r, job["id"])
+        stored = complete(r, job["id"], body)
+        assert stored is not None, label
 
 
 def test_complete_refuses_an_invalid_proposal(recruitment: Recruitment) -> None:

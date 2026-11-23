@@ -91,6 +91,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             (ai_evaluator or supervised_evaluator)(settings, ai_manifest),
             runtime_tag=ai_manifest.runtime_tag,
             manifest_digest=manifest_digest(settings),
+            batch_max_jobs=settings.local_ai.batch_max_jobs,
         )
 
     def staff_authority(token: Annotated[str, Depends(proof)]) -> None:

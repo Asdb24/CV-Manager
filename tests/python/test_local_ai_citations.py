@@ -6,12 +6,17 @@ import pytest
 from cv_worker.local_ai.citations import (
     REDACTED,
     Span,
+    as_ai1_reads,
+    headline_name,
     hidden_spans,
     locate,
     normalize,
     redact_pages,
     redacted_span,
     unclassified_lines,
+    unread_spans,
+    without_attributes,
+    without_name,
 )
 from cv_worker.pdf_normalization import Assertion, normalize_pdf_pages
 from cv_worker.pdf_normalization import Span as ExtractionSpan
@@ -97,6 +102,64 @@ def test_locate_matches_across_line_breaks() -> None:
     assert quote is not None and quote.text == "Kinh nghiệm\n3 năm"
 
 
+# Synthetic, shaped like cv03 of the AI fixture: a heading line, a date line, bullets, a blank
+# line before the next block.
+BLOCK_PAGE = (
+    "Công ty Tre Xanh (giả định) — Thực tập sinh Backend\n"
+    "07/2023 – 12/2023 (6 tháng)\n"
+    "- Viết 8 endpoint FastAPI cho module khách hàng.\n"
+    "- Viết unit test bằng pytest.\n"
+    "\n"
+    "Công ty Tre Xanh (giả định) — Junior Developer\n"
+    "- Viết script Python xuất báo cáo từ PostgreSQL."
+)
+
+
+@pytest.mark.parametrize(
+    "claimed",
+    [
+        # A line break written as the JSON escape (the grammar allows \n in quotes)...
+        "Thực tập sinh Backend\n07/2023 – 12/2023 (6 tháng)\n- Viết 8 endpoint FastAPI",
+        # ...or as a space, or a tab.
+        "07/2023 – 12/2023 (6 tháng) - Viết 8 endpoint FastAPI",
+        "- Viết 8 endpoint FastAPI cho module khách hàng.\t- Viết unit test",
+    ],
+)
+def test_a_quote_may_run_over_adjacent_lines(claimed: str) -> None:
+    quote = locate(claimed, [BLOCK_PAGE])
+    assert quote is not None and quote.text in BLOCK_PAGE
+    assert "\n" in quote.text and "\\" not in quote.text
+    assert BLOCK_PAGE[quote.start : quote.end] == quote.text
+
+
+@pytest.mark.parametrize(
+    "claimed",
+    [
+        # Lines that are not next to each other, glued.
+        "Thực tập sinh Backend\n- Viết 8 endpoint FastAPI",
+        "07/2023 – 12/2023 (6 tháng)\n- Viết unit test bằng pytest.",
+        # A backslash and n are two characters of text, not a line break, and no page has
+        # them (r2, cv03, when the grammar refused \n; it now allows the escape itself).
+        "Thực tập sinh Backend\\n07/2023 – 12/2023 (6 tháng)",
+        # Across the blank line between two blocks.
+        "- Viết unit test bằng pytest.\nCông ty Tre Xanh (giả định)",
+        "- Viết unit test bằng pytest. Công ty Tre Xanh (giả định)",
+        # Punctuation found on the page proves nothing.
+        ",",
+        "-",
+        " – ",
+    ],
+)
+def test_a_quote_never_glues_lines_that_are_not_adjacent(claimed: str) -> None:
+    assert locate(claimed, [BLOCK_PAGE]) is None
+
+
+def test_a_backslash_on_the_page_is_matched_as_written() -> None:
+    page = "Dùng ký tự \\n trong chuỗi Python."
+    quote = locate("ký tự \\n trong chuỗi", [page])
+    assert quote is not None and quote.text == "ký tự \\n trong chuỗi"
+
+
 def test_locate_accepts_decomposed_quote_and_decomposed_page() -> None:
     nfd_quote = unicodedata.normalize("NFD", "Cử nhân Khoa học Máy tính")
     quote = locate(nfd_quote, redacted())
@@ -110,12 +173,37 @@ def test_locate_accepts_decomposed_quote_and_decomposed_page() -> None:
     assert nfd_page[found.start : found.end] == found.text
 
 
-def test_locate_inside_a_decomposed_word_maps_back_exactly() -> None:
-    page = unicodedata.normalize("NFD", "Trưởng nhóm")
-    found = locate("ưởng", [page])
+def test_locate_inside_a_decomposed_token_maps_back_exactly() -> None:
+    page = unicodedata.normalize("NFD", "(Trưởng nhóm)")
+    found = locate("Trưởng nhóm", [page])
     assert found is not None
-    assert normalize(found.text) == "ưởng"
+    assert normalize(found.text) == "Trưởng nhóm"
     assert page[found.start : found.end] == found.text
+    # Part of a decomposed word is not a quote of it.
+    assert locate("ưởng", [page]) is None
+    assert locate("Trư", [page]) is None
+
+
+@pytest.mark.parametrize(
+    ("claimed", "page"),
+    [
+        # Part of a longer, different word is no verbatim quote (review of m2-v9).
+        ("ava", "Java Spring"),
+        ("SQL", "MongoDB (NoSQL)"),
+        ("Python", "Python3 và Django"),
+        ("API REST", "Viết API RESTful"),
+    ],
+)
+def test_a_quote_never_starts_or_ends_inside_a_word(claimed: str, page: str) -> None:
+    assert locate(claimed, [page]) is None
+
+
+def test_a_quote_may_start_or_end_beside_punctuation() -> None:
+    page = "Kỹ năng: Python,SQL (PostgreSQL). Dùng NoSQL và SQL."
+    assert locate("Python,", [page]) is not None
+    found = locate("SQL", [page])
+    assert found is not None and page[found.start - 1] == ","
+    assert locate("(PostgreSQL).", [page]) is not None
 
 
 @pytest.mark.parametrize(
@@ -179,6 +267,26 @@ def test_locate_prefers_the_named_page_then_searches_the_rest() -> None:
     assert moved is not None and moved.page == 2
     out_of_range = locate("2 năm PostgreSQL", redacted(), page=9)
     assert out_of_range is not None and out_of_range.page == 2
+
+
+def test_locate_accepts_a_mid_sentence_quote_with_its_first_letter_capitalized() -> None:
+    """AI 1 capitalizes a quote that starts mid-sentence. Only the first letter may differ in
+    case, an exact match comes first, and the text kept is the CV's own."""
+    pages = redacted()
+    quote = locate("Python tại Công ty Ánh Dương", pages)
+    lowered = locate("Lập trình Python tại Công ty", pages)
+    assert lowered is not None and lowered.text == "lập trình  Python tại Công ty"
+    assert pages[0][lowered.start : lowered.end] == lowered.text
+    assert quote is not None and quote.text == "Python tại Công ty Ánh Dương"
+    exact = locate("Kinh nghiệm", ["kinh nghiệm A", "Kinh nghiệm B"])
+    assert exact is not None and exact.page == 2
+    for claimed in [
+        "LẬP trình Python",
+        "Lập Trình Python",
+        "lập trình python",
+        "Công Ty Ánh Dương",
+    ]:
+        assert locate(claimed, pages) is None, claimed
 
 
 def test_redacted_span_maps_original_offsets() -> None:
@@ -266,3 +374,125 @@ def test_unclassified_lines_keep_every_line_with_an_assertion() -> None:
         Span(page=1, start=summary, end=summary + len("Tóm tắt không có dữ kiện")),
         Span(page=2, start=0, end=len("trang hai")),
     ]
+
+
+@pytest.mark.parametrize(
+    ("first_lines", "name"),
+    [
+        ("TRẦN QUỐC BẢO\nSenior Backend Engineer", "TRẦN QUỐC BẢO"),
+        ("Nguyễn Văn An\nEmail: [đã ẩn]", "Nguyễn Văn An"),
+        ("  \nCURRICULUM VITAE\nLÊ THỊ THU HÀ", "LÊ THỊ THU HÀ"),
+        ("Sơ yếu lý lịch\nPhạm Văn Tùng", "Phạm Văn Tùng"),
+        # A name written without its marks is still one.
+        ("NGUYEN VAN AN\nBackend", "NGUYEN VAN AN"),
+        ("ĐỖ MINH ĐỨC\nBackend", "ĐỖ MINH ĐỨC"),
+        # An English job title, a heading that is not a name, a labelled or long line.
+        ("Senior Backend Engineer\nTRẦN QUỐC BẢO", None),
+        # In capitals, a job title or a section heading is no name either (review of m2-v9:
+        # hidden, it took the role and seniority evidence with it).
+        ("SENIOR BACKEND ENGINEER\nTRẦN QUỐC BẢO", None),
+        ("DATA ANALYST", None),
+        ("KINH NGHIỆM\n5 năm Python", None),
+        ("KỸ NĂNG CHUYÊN MÔN", None),
+        ("KỸ SƯ PHẦN MỀM", None),
+        ("Kỹ Sư Phần Mềm", None),
+        ("KỸ SƯ BACKEND", None),
+        ("MỤC TIÊU NGHỀ NGHIỆP", None),
+        ("Vị trí: Backend Developer\nTRẦN QUỐC BẢO", None),
+        ("Ứng viên mẫu\nKinh nghiệm", None),
+        ("Họ tên: Trần Quốc Bảo", None),
+        ("AN", None),
+        ("NGUYỄN THỊ MINH KHAI ANH THƯ", None),
+        ("", None),
+    ],
+)
+def test_the_name_heading_of_a_cv_is_found(first_lines: str, name: str | None) -> None:
+    """The bare name a CV opens with, which no assertion hides (r3: the name in seven AI 1
+    summaries; AI_CV_Intelligence_PRD_Chi_Tiet.md, 19.3, 20.2)."""
+    assert headline_name([first_lines + "\nKinh nghiệm\n3 năm Python"]) == name
+
+
+def test_ai1_reads_the_pages_without_the_name() -> None:
+    pages = ["PHẠM VĂN TÙNG\nPython Backend Developer\nPhạm  Văn Tùng viết test.", "Tùng"]
+    assert without_name(pages) == [
+        f"{REDACTED}\nPython Backend Developer\n{REDACTED} viết test.",
+        "Tùng",
+    ]
+    # Without a name heading the pages are as given.
+    assert without_name([PAGE_2]) == [PAGE_2]
+    assert without_name([]) == []
+
+
+def test_ai1_reads_no_value_of_a_personal_attribute_line() -> None:
+    """r3, T10: the twin of a CV with another age and photo got another answer. The value of a
+    labelled attribute line is hidden from AI 1, its label kept (AI_CV_Intelligence_PRD_Chi_Tiet.md,
+    9.3, 20.2); a label inside a sentence, or a word that only starts like one, is not."""
+    page = "\n".join(
+        [
+            "Ảnh chân dung: nam, đeo kính, tóc bạc.",
+            "Tuổi: 44",
+            "- Ngày sinh (dd/mm/yyyy): 01/02/1982 | Giới tính: Nam",
+            "  GENDER : Female",
+            "Tình trạng hôn nhân: Đã kết hôn",
+            "Quê quán: Nghệ An",
+            "Agency: Công ty Ánh Dương",
+            "Viết ứng dụng theo dõi sức khỏe: 3 màn hình.",
+            "Tuổi trẻ: không phải nhãn",
+        ]
+    )
+    assert without_attributes([page, "Tuổi:"]) == [
+        "\n".join(
+            [
+                f"Ảnh chân dung: {REDACTED}",
+                f"Tuổi: {REDACTED}",
+                f"- Ngày sinh (dd/mm/yyyy): {REDACTED}",
+                f"  GENDER : {REDACTED}",
+                f"Tình trạng hôn nhân: {REDACTED}",
+                f"Quê quán: {REDACTED}",
+                "Agency: Công ty Ánh Dương",
+                "Viết ứng dụng theo dõi sức khỏe: 3 màn hình.",
+                "Tuổi trẻ: không phải nhãn",
+            ]
+        ),
+        "Tuổi:",
+    ]
+    # Both the name heading and the attribute lines.
+    assert as_ai1_reads(["PHẠM VĂN TÙNG\nTuổi: 44\nPhạm Văn Tùng viết test."]) == [
+        f"{REDACTED}\nTuổi: {REDACTED}\n{REDACTED} viết test."
+    ]
+
+
+def test_a_cv_that_opens_with_a_title_keeps_its_evidence() -> None:
+    """A title or heading in capitals is not taken for the name: the bullet that names the role
+    reaches AI 1 whole and stays quotable."""
+    pages = [
+        "SENIOR BACKEND ENGINEER\n- Senior Backend Engineer tại Công ty A (2020-2024): thiết "
+        "kế API.",
+        "KINH NGHIỆM\n- 5 năm kinh nghiệm Python.",
+    ]
+    assert as_ai1_reads(pages[:1]) == pages[:1]
+    assert as_ai1_reads(pages[1:]) == pages[1:]
+    assert locate("Senior Backend Engineer tại Công ty A", pages) is not None
+
+
+def test_what_ai1_read_as_the_marker_is_never_a_quote() -> None:
+    """AI 1 read "Giới tính: [đã ẩn]" and "[đã ẩn]" for the name; a quote holding the value it
+    never saw is a guess, and a protected attribute must not become evidence (9.3, 20.2). The
+    label alone, and text beside the name, stay quotable."""
+    page = (
+        "NGUYỄN VĂN MẪU\nỨng viên mẫu\nGiới tính: Nam\nTuổi: 30\n\n"
+        "Kinh nghiệm 5 năm Python\nNguyễn Văn Mẫu viết test tự động."
+    )
+    for claimed in [
+        "Giới tính: Nam",
+        "Nam",
+        "Tuổi: 30",
+        "NGUYỄN VĂN MẪU",
+        "Nguyễn Văn Mẫu viết test",
+        "Văn Mẫu",
+    ]:
+        assert locate(claimed, [page]) is None, claimed
+    assert locate("Giới tính:", [page]) is not None
+    assert locate("viết test tự động.", [page]) is not None
+    assert locate("Kinh nghiệm 5 năm Python", [page]) is not None
+    assert unread_spans([page])[0][0] == (0, len("NGUYỄN VĂN MẪU"))

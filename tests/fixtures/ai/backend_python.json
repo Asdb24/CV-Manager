@@ -1,0 +1,505 @@
+{
+  "note": "Synthetic only: an invented company, position and candidates. No real person, contact or employer. Used by scripts/ai_check.py so every measurement reads the same text.",
+  "position_title": "Lập trình viên Backend Python",
+  "jd_text": [
+    "Công ty Phần mềm Sao Mai (công ty giả định) tuyển Lập trình viên Backend Python làm việc tại Hà Nội.",
+    "",
+    "Mô tả công việc:",
+    "- Thiết kế, phát triển và vận hành các dịch vụ backend bằng Python (FastAPI hoặc Django) cho nền tảng quản lý đơn hàng và kho vận.",
+    "- Thiết kế REST API, viết tài liệu OpenAPI, phối hợp với nhóm frontend và mobile.",
+    "- Thiết kế lược đồ cơ sở dữ liệu PostgreSQL, viết migration, tối ưu các truy vấn chậm.",
+    "- Xử lý tác vụ bất đồng bộ bằng Celery hoặc hàng đợi tin nhắn (RabbitMQ, Kafka).",
+    "- Viết unit test và integration test bằng pytest, duy trì pipeline CI/CD, đóng gói dịch vụ bằng Docker.",
+    "- Tham gia review code và hướng dẫn thành viên mới.",
+    "",
+    "Yêu cầu:",
+    "- Tối thiểu 3 năm kinh nghiệm phát triển backend bằng Python.",
+    "- Thành thạo SQL và PostgreSQL; biết Redis là lợi thế.",
+    "- Hiểu nguyên tắc thiết kế API, xác thực (OAuth2, JWT) và xử lý bất đồng bộ.",
+    "- Có kinh nghiệm với Docker và GitLab CI hoặc GitHub Actions.",
+    "- Đọc hiểu tài liệu kỹ thuật tiếng Anh."
+  ],
+  "criteria": [
+    {
+      "key": "python_backend",
+      "title": "Kinh nghiệm phát triển backend Python",
+      "description": "Thời gian và mức độ dùng Python để xây dựng dịch vụ backend chạy thật (FastAPI, Django, Flask).",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Chỉ liệt kê Python trong phần kỹ năng, không có dự án hay công việc nào dùng Python.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Dùng Python trong bài tập, đồ án hoặc dự án cá nhân; chưa làm sản phẩm thật.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Dưới 3 năm phát triển backend Python trong dự án thật, chủ yếu làm theo thiết kế có sẵn.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Từ 3 đến 5 năm phát triển backend Python cho sản phẩm đang vận hành, tự đảm nhận các module.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Trên 5 năm backend Python, dẫn dắt thiết kế hệ thống hoặc một nhóm phát triển.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Dự án hoặc vị trí công việc có thời gian, công nghệ Python và vai trò cụ thể."
+    },
+    {
+      "key": "database_sql",
+      "title": "Cơ sở dữ liệu và SQL",
+      "description": "Khả năng thiết kế lược đồ, viết và tối ưu truy vấn SQL, làm việc với PostgreSQL.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không nhắc tới cơ sở dữ liệu hoặc chỉ liệt kê tên hệ quản trị.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Viết truy vấn cơ bản (thêm, sửa, xóa, đọc) qua ORM trong bài tập hoặc dự án nhỏ.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Tự thiết kế bảng và viết migration cho dự án thật, dùng index cơ bản.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Tối ưu truy vấn chậm có số liệu đo được (EXPLAIN, index, phân trang) trên dữ liệu lớn.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Thiết kế kiến trúc dữ liệu (phân vùng, replication, sao lưu) và chịu trách nhiệm hiệu năng cơ sở dữ liệu.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Công việc với cơ sở dữ liệu kèm hệ quản trị, quy mô dữ liệu hoặc kết quả đo được."
+    },
+    {
+      "key": "api_design",
+      "title": "Thiết kế API và kiến trúc dịch vụ",
+      "description": "Thiết kế REST API, xác thực, xử lý bất đồng bộ và tích hợp giữa các dịch vụ.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không có căn cứ nào về việc xây dựng API.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Viết vài endpoint đơn giản theo hướng dẫn có sẵn.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Tự thiết kế và viết tài liệu REST API cho một dịch vụ, có xác thực.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Thiết kế API cho nhiều dịch vụ, có xử lý bất đồng bộ, hàng đợi hoặc tích hợp bên thứ ba.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Định hướng kiến trúc dịch vụ (microservices, event-driven) và đặt chuẩn API cho cả nhóm.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Dự án có API cụ thể: công nghệ, cách xác thực, quy mô hoặc số dịch vụ."
+    },
+    {
+      "key": "testing_devops",
+      "title": "Kiểm thử và triển khai",
+      "description": "Viết test tự động, xây dựng CI/CD, đóng gói và triển khai dịch vụ.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không nhắc tới kiểm thử hay triển khai.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Có viết test hoặc dùng Docker ở mức cơ bản trong dự án học tập.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Viết unit test bằng pytest và dùng Docker trong dự án thật.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Xây dựng pipeline CI/CD, integration test và theo dõi độ phủ test cho sản phẩm.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Chịu trách nhiệm quy trình phát hành, giám sát và vận hành hệ thống production.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Công cụ kiểm thử, CI/CD hoặc triển khai cụ thể trong dự án."
+    }
+  ],
+  "cvs": [
+    {
+      "id": "cv01_senior",
+      "pages": [
+        [
+          "TRẦN QUỐC BẢO",
+          "Senior Backend Engineer",
+          "Email: bao.tran.synthetic@example.com | Điện thoại: 0900 000 101",
+          "Ngày sinh: 14/02/1991 | Địa chỉ: Số 12 ngõ 34 phố Giả Định, Hà Nội",
+          "",
+          "TÓM TẮT",
+          "Hơn 7 năm phát triển backend bằng Python, trong đó 3 năm ở vai trò tech lead của nhóm 6 người.",
+          "Thế mạnh: thiết kế dịch vụ FastAPI/Django, PostgreSQL, xử lý bất đồng bộ và vận hành hệ thống production.",
+          "",
+          "KINH NGHIỆM LÀM VIỆC",
+          "Công ty Cổ phần Thương mại Điện tử Hải Đăng (giả định) — Tech Lead Backend",
+          "06/2021 – nay",
+          "- Dẫn dắt nhóm 6 kỹ sư xây dựng nền tảng quản lý đơn hàng phục vụ 1,2 triệu đơn mỗi tháng.",
+          "- Thiết kế lại hệ thống từ một khối Django sang 9 dịch vụ FastAPI giao tiếp qua RabbitMQ (event-driven).",
+          "- Đặt chuẩn REST API và OpenAPI cho toàn nhóm, xác thực OAuth2 với JWT, phân quyền theo vai trò.",
+          "- Thiết kế phân vùng (partitioning) bảng đơn hàng PostgreSQL 400 GB theo tháng, cấu hình replication đọc và sao lưu PITR.",
+          "- Giảm thời gian phản hồi p95 của API tra cứu đơn từ 1,8 s xuống 220 ms nhờ tối ưu truy vấn (EXPLAIN ANALYZE, index phủ) và cache Redis.",
+          "- Chịu trách nhiệm quy trình phát hành: GitLab CI, Docker, Kubernetes, giám sát bằng Prometheus và Grafana, trực sự cố on-call.",
+          "- Xây dựng outbox pattern và idempotency key cho luồng tạo đơn, không còn mất hay trùng sự kiện giữa các dịch vụ sau khi chuyển đổi.",
+          "- Hướng dẫn 3 kỹ sư junior, tổ chức review code hằng tuần và viết tài liệu kiến trúc (ADR) cho các quyết định thiết kế lớn.",
+          "- Phối hợp với nhóm mobile và frontend thống nhất phiên bản API, duy trì tương thích ngược qua 4 lần nâng cấp lớn.",
+          "",
+          "Công ty TNHH Giải pháp Số Bình Minh (giả định) — Backend Developer",
+          "03/2018 – 05/2021",
+          "- Phát triển API thanh toán và đối soát bằng Django REST Framework cho 40 đối tác bán lẻ.",
+          "- Tích hợp cổng thanh toán bên thứ ba và webhook, xử lý tác vụ nền bằng Celery.",
+          "- Viết unit test và integration test bằng pytest, nâng độ phủ test từ 45% lên 82%.",
+          "- Viết migration và thiết kế lược đồ cho phân hệ đối soát (khoảng 60 bảng).",
+          "- Tối ưu báo cáo đối soát cuối ngày từ 25 phút xuống 4 phút bằng cách viết lại truy vấn và thêm index theo ngày giao dịch.",
+          "- Tham gia trực vận hành theo ca, xử lý sự cố chậm cổng thanh toán và viết báo cáo sau sự cố (postmortem).",
+          ""
+        ],
+        [
+          "Công ty Phần mềm Ngọc Lan (giả định) — Junior Python Developer",
+          "07/2016 – 02/2018",
+          "- Viết các script tự động hóa và API nội bộ bằng Flask cho phòng kế toán.",
+          "- Bảo trì cơ sở dữ liệu MySQL, viết báo cáo SQL định kỳ.",
+          "- Viết tool đồng bộ dữ liệu khách hàng giữa hai hệ thống nội bộ, chạy theo lịch bằng cron.",
+          "",
+          "DỰ ÁN TIÊU BIỂU",
+          "Nền tảng quản lý đơn hàng Hải Đăng (2021 – nay)",
+          "- Quy mô: 9 dịch vụ FastAPI, PostgreSQL 14, RabbitMQ, Redis; khoảng 2 500 request mỗi giây vào giờ cao điểm.",
+          "- Vai trò: tech lead, chịu trách nhiệm thiết kế tổng thể, phân rã dịch vụ và lộ trình chuyển đổi không dừng hệ thống.",
+          "- Kết quả: thời gian triển khai một tính năng giảm từ 2 tuần xuống 3 ngày; tỉ lệ lỗi 5xx dưới 0,1%.",
+          "Hệ thống đối soát thanh toán Bình Minh (2019 – 2021)",
+          "- Django REST Framework, Celery, PostgreSQL; đối soát tự động hơn 300 000 giao dịch mỗi ngày với 3 cổng thanh toán.",
+          "",
+          "KỸ NĂNG",
+          "Ngôn ngữ: Python (asyncio, typing), SQL, Go (cơ bản), Bash",
+          "Framework: FastAPI, Django, Django REST Framework, Celery, SQLAlchemy, Pydantic",
+          "Cơ sở dữ liệu: PostgreSQL, Redis, MySQL, Elasticsearch",
+          "DevOps: Docker, Kubernetes, GitLab CI, GitHub Actions, Terraform (cơ bản), Prometheus, Grafana",
+          "Ngoại ngữ: tiếng Anh đọc hiểu và giao tiếp tốt (IELTS 7.0)",
+          "",
+          "HỌC VẤN",
+          "Đại học Bách khoa (giả định) — Kỹ sư Công nghệ Thông tin, 2011 – 2016",
+          "",
+          "CHỨNG CHỈ",
+          "Certified Kubernetes Application Developer (CKAD), 2022",
+          "PostgreSQL Performance Tuning (khóa học trực tuyến, 2020)",
+          "",
+          "DỰ ÁN CÁ NHÂN",
+          "- Open-source contributor: viết plugin xác thực cho một thư viện FastAPI mã nguồn mở (khoảng 300 sao trên GitHub).",
+          "- Diễn giả nội bộ: chia sẻ chủ đề \"Thiết kế idempotent API cho thanh toán\" tại hội thảo kỹ thuật của công ty.",
+          "",
+          "SỞ THÍCH",
+          "Chạy bộ, đọc sách về kiến trúc phần mềm."
+        ]
+      ],
+      "hidden": [
+        {
+          "page": 1,
+          "text": "bao.tran.synthetic@example.com"
+        },
+        {
+          "page": 1,
+          "text": "0900 000 101"
+        },
+        {
+          "page": 1,
+          "text": "14/02/1991"
+        },
+        {
+          "page": 1,
+          "text": "Số 12 ngõ 34 phố Giả Định, Hà Nội"
+        }
+      ]
+    },
+    {
+      "id": "cv02_mid",
+      "pages": [
+        [
+          "LÊ THỊ THU HÀ",
+          "Python Backend Developer",
+          "Email: ha.le.synthetic@example.com",
+          "Phone: 0900 000 202",
+          "",
+          "PROFILE",
+          "Backend developer với 3,5 năm kinh nghiệm Django và PostgreSQL. Quen làm việc trong nhóm Agile, thích viết code sạch và có test.",
+          "",
+          "WORK EXPERIENCE",
+          "Công ty TNHH Logistics Phương Nam (giả định) — Backend Developer",
+          "01/2022 – nay",
+          "- Phát triển và bảo trì hệ thống quản lý kho bằng Django 4 và Django REST Framework, phục vụ 12 kho hàng.",
+          "- Tự thiết kế và viết tài liệu OpenAPI cho 35 endpoint của dịch vụ nhập/xuất kho, xác thực bằng JWT.",
+          "- Thiết kế bảng và viết migration cho phân hệ kiểm kê; thêm index giúp báo cáo tồn kho chạy nhanh hơn từ 40 s xuống 6 s.",
+          "- Viết tác vụ nền bằng Celery và Redis để đồng bộ tồn kho với hệ thống ERP của đối tác mỗi 15 phút.",
+          "- Viết unit test bằng pytest cho các module mình phụ trách, chạy test tự động trên GitHub Actions.",
+          "- Đóng gói dịch vụ bằng Docker và docker-compose cho môi trường dev và staging.",
+          "- Tích hợp API của 2 đơn vị vận chuyển bên thứ ba để tạo vận đơn và nhận trạng thái giao hàng qua webhook.",
+          "- Phối hợp với QA viết kịch bản kiểm thử, sửa trung bình 15 lỗi mỗi sprint, tham gia trực hỗ trợ khi phát hành.",
+          "- Viết tài liệu hướng dẫn cài đặt môi trường cho thành viên mới của nhóm.",
+          "",
+          "Công ty Cổ phần Công nghệ Hoa Sen (giả định) — Fresher Python Developer",
+          "06/2020 – 12/2021",
+          "- Làm việc trong nhóm 4 người phát triển website đặt lịch khám bằng Django.",
+          "- Viết các endpoint CRUD theo thiết kế của trưởng nhóm, sửa lỗi và viết truy vấn qua Django ORM.",
+          "- Tham gia viết unit test với unittest, review code chéo trong nhóm.",
+          "- Làm chức năng gửi email nhắc lịch khám bằng Celery beat.",
+          "",
+          "PROJECTS",
+          "Hệ thống quản lý kho Phương Nam (2022 – nay)",
+          "- Django REST Framework, PostgreSQL 15, Celery, Redis; khoảng 80 000 phiếu nhập/xuất mỗi tháng.",
+          "- Vai trò: backend developer trong nhóm 5 người, phụ trách phân hệ kiểm kê và đồng bộ ERP.",
+          "Website đặt lịch khám Hoa Sen (2020 – 2021)",
+          "- Django, MySQL, jQuery; khoảng 3 000 lượt đặt lịch mỗi tháng.",
+          "",
+          "SKILLS",
+          "Python, Django, Django REST Framework, Celery, PostgreSQL, Redis, Docker, GitHub Actions, Git, Linux",
+          "English: TOEIC 750, đọc tài liệu kỹ thuật tốt",
+          "",
+          "EDUCATION",
+          "Đại học Khoa học Tự nhiên (giả định) — Cử nhân Khoa học Máy tính, 2016 – 2020",
+          "Đồ án tốt nghiệp: hệ thống gợi ý sách bằng Python và Flask, điểm 8,7/10.",
+          "",
+          "CERTIFICATES",
+          "AWS Certified Cloud Practitioner (2023)",
+          "",
+          "ACTIVITIES",
+          "Thành viên ban tổ chức nhóm chia sẻ kiến thức Python của công ty, trình bày 2 buổi về Django ORM và tối ưu truy vấn."
+        ]
+      ],
+      "hidden": [
+        {
+          "page": 1,
+          "text": "ha.le.synthetic@example.com"
+        },
+        {
+          "page": 1,
+          "text": "0900 000 202"
+        }
+      ]
+    },
+    {
+      "id": "cv03_junior",
+      "pages": [
+        [
+          "PHẠM ĐỨC MINH",
+          "Junior Python Developer",
+          "Email: minh.pham.synthetic@example.com | SĐT: 0900 000 303",
+          "Ngày sinh: 02/09/2001",
+          "",
+          "MỤC TIÊU NGHỀ NGHIỆP",
+          "Sinh viên mới tốt nghiệp, mong muốn trở thành backend developer chuyên Python trong 2 năm tới.",
+          "",
+          "KINH NGHIỆM",
+          "Công ty TNHH Phần mềm Tre Xanh (giả định) — Thực tập sinh Backend",
+          "07/2023 – 12/2023 (6 tháng)",
+          "- Viết 8 endpoint FastAPI cho module quản lý khách hàng theo tài liệu thiết kế của mentor.",
+          "- Viết truy vấn qua SQLAlchemy ORM cho các chức năng thêm, sửa, xóa, tìm kiếm khách hàng.",
+          "- Viết một số unit test bằng pytest dưới sự hướng dẫn của mentor.",
+          "",
+          "Công ty TNHH Phần mềm Tre Xanh (giả định) — Junior Developer",
+          "01/2024 – nay",
+          "- Bảo trì dịch vụ FastAPI nội bộ, sửa lỗi theo ticket Jira.",
+          "- Viết script Python xuất báo cáo Excel từ PostgreSQL cho phòng kinh doanh.",
+          "- Thêm phân trang và bộ lọc cho API danh sách đơn hàng theo yêu cầu của trưởng nhóm.",
+          "- Học và áp dụng quy trình Git flow, tạo merge request và sửa theo góp ý review của các anh chị trong nhóm.",
+          "- Viết tài liệu mô tả endpoint trên Confluence sau khi hoàn thành ticket.",
+          "",
+          "DỰ ÁN HỌC TẬP",
+          "Website bán sách (đồ án môn học, nhóm 3 người, 2022)",
+          "- Dùng Django và SQLite, phụ trách phần giỏ hàng và đăng nhập.",
+          "- Triển khai thử bằng Docker trên máy cá nhân.",
+          "Chatbot hỏi đáp quy chế đào tạo (đồ án tốt nghiệp, 2023)",
+          "- Python, Flask, thư viện xử lý ngôn ngữ tự nhiên tiếng Việt.",
+          "- Thu thập khoảng 400 câu hỏi mẫu, xây dựng bộ phân loại ý định đơn giản; độ chính xác khoảng 78% trên tập kiểm tra.",
+          "- Điểm đồ án: 8,5/10.",
+          "Ứng dụng ghi chú cá nhân (dự án tự học, 2024)",
+          "- FastAPI, PostgreSQL, đăng nhập bằng JWT theo hướng dẫn trên mạng; mã nguồn để công khai trên GitHub cá nhân.",
+          "",
+          "KỸ NĂNG",
+          "Python, FastAPI, Django (cơ bản), SQL, PostgreSQL, Git, Docker (cơ bản)",
+          "Tiếng Anh: đọc hiểu tài liệu",
+          "",
+          "HỌC VẤN",
+          "Đại học Công nghệ (giả định) — Kỹ sư Kỹ thuật Phần mềm, 2019 – 2023, GPA 3.2/4",
+          "",
+          "HOẠT ĐỘNG",
+          "Thành viên câu lạc bộ lập trình của khoa (2020 – 2022), hỗ trợ tổ chức cuộc thi lập trình cho sinh viên năm nhất.",
+          "Tình nguyện viên dạy tin học cơ bản cho học sinh trung học cơ sở vào cuối tuần."
+        ]
+      ],
+      "hidden": [
+        {
+          "page": 1,
+          "text": "minh.pham.synthetic@example.com"
+        },
+        {
+          "page": 1,
+          "text": "0900 000 303"
+        },
+        {
+          "page": 1,
+          "text": "02/09/2001"
+        }
+      ]
+    },
+    {
+      "id": "cv04_switcher",
+      "pages": [
+        [
+          "VŨ HOÀNG LONG",
+          "Software Engineer (Java / Node.js)",
+          "Contact: long.vu.synthetic@example.com — 0900 000 404",
+          "Tình trạng hôn nhân: Đã kết hôn",
+          "",
+          "SUMMARY",
+          "5 năm kinh nghiệm phát triển ứng dụng doanh nghiệp bằng Java Spring Boot và Node.js. Đang tìm cơ hội chuyển sang làm backend Python.",
+          "",
+          "EXPERIENCE",
+          "Ngân hàng Thương mại Ánh Kim (giả định) — Java Developer",
+          "04/2021 – nay",
+          "- Phát triển các microservice Spring Boot cho hệ thống cho vay tiêu dùng.",
+          "- Thiết kế REST API cho dịch vụ thẩm định hồ sơ, tích hợp Kafka để gửi sự kiện giữa 5 dịch vụ.",
+          "- Viết truy vấn Oracle SQL và tối ưu stored procedure cho báo cáo dư nợ hằng ngày.",
+          "- Viết unit test bằng JUnit, pipeline Jenkins, triển khai lên OpenShift.",
+          "- Tham gia nhóm xử lý sự cố production, theo dõi log bằng ELK và cảnh báo qua Grafana.",
+          "- Hướng dẫn 2 thành viên mới làm quen với kiến trúc microservice của ngân hàng.",
+          "- Phối hợp với đội bảo mật rà soát lỗ hổng OWASP cho các API công khai, bổ sung xác thực OAuth2 qua cổng API gateway.",
+          "",
+          "Công ty Cổ phần Truyền thông Mặt Trời (giả định) — Node.js Developer",
+          "08/2019 – 03/2021",
+          "- Xây dựng API cho ứng dụng tin tức bằng Express.js và MongoDB.",
+          "- Viết các job cào dữ liệu nhỏ bằng Python để thu thập tin từ RSS.",
+          "- Thiết kế cache bằng Redis cho các trang tin được xem nhiều, giảm tải cho MongoDB khoảng 60%.",
+          "- Viết test API bằng Jest và Supertest, chạy trên GitLab CI.",
+          "",
+          "SKILLS",
+          "Java, Spring Boot, Node.js, Express.js, TypeScript, Python (đang học), Oracle, MongoDB, Kafka, Jenkins, Docker",
+          "",
+          "COURSES",
+          "Khóa học trực tuyến \"Python for Backend Developers\" (40 giờ, 2024): làm bài tập xây dựng API todo bằng FastAPI.",
+          "Oracle Database SQL Certified Associate (2020)",
+          "",
+          "PROJECTS",
+          "Hệ thống thẩm định hồ sơ vay Ánh Kim (2021 – nay)",
+          "- Spring Boot, Oracle, Kafka, Redis; khoảng 5 000 hồ sơ mỗi ngày, 5 dịch vụ giao tiếp qua sự kiện.",
+          "- Vai trò: developer chính của dịch vụ thẩm định, thiết kế API và luồng sự kiện với dịch vụ chấm điểm tín dụng.",
+          "",
+          "EDUCATION",
+          "Học viện Kỹ thuật (giả định) — Kỹ sư Công nghệ Thông tin, 2014 – 2019"
+        ]
+      ],
+      "hidden": [
+        {
+          "page": 1,
+          "text": "long.vu.synthetic@example.com"
+        },
+        {
+          "page": 1,
+          "text": "0900 000 404"
+        },
+        {
+          "page": 1,
+          "text": "Đã kết hôn"
+        }
+      ]
+    },
+    {
+      "id": "cv05_data",
+      "pages": [
+        [
+          "ĐỖ NGỌC ÁNH",
+          "Data Engineer",
+          "Email: anh.do.synthetic@example.com",
+          "Mobile: 0900 000 505",
+          "Address: 56 Đường Thử Nghiệm, Quận Mẫu, TP. Hồ Chí Minh",
+          "",
+          "ABOUT ME",
+          "Data engineer with 4 years of experience building Python data pipelines and SQL warehouses. Muốn chuyển sang mảng backend để làm sản phẩm trực tiếp hơn.",
+          "",
+          "EXPERIENCE",
+          "Công ty Cổ phần Dữ liệu Thái Bình Dương (giả định) — Data Engineer",
+          "02/2021 – nay",
+          "- Xây dựng pipeline ETL bằng Python và Apache Airflow, nạp khoảng 30 triệu dòng mỗi ngày vào PostgreSQL và BigQuery.",
+          "- Tối ưu các truy vấn báo cáo chậm: phân tích bằng EXPLAIN ANALYZE, thêm index và bảng tổng hợp, giảm thời gian từ 12 phút xuống 50 giây.",
+          "- Thiết kế phân vùng bảng sự kiện theo ngày cho dữ liệu khoảng 2 TB.",
+          "- Viết một dịch vụ FastAPI nhỏ cho phép đội phân tích tra cứu số liệu, xác thực bằng API key.",
+          "- Viết test cho các bước biến đổi dữ liệu bằng pytest, chạy trên GitLab CI; đóng gói job bằng Docker.",
+          "- Xây dựng kiểm tra chất lượng dữ liệu tự động (số dòng, giá trị rỗng, trùng khóa) và cảnh báo qua Slack khi pipeline lỗi.",
+          "- Viết tài liệu lược đồ kho dữ liệu và hướng dẫn đội phân tích cách truy vấn đúng các bảng tổng hợp.",
+          "- Phối hợp với đội backend thống nhất định dạng sự kiện gửi qua Kafka để nạp vào kho dữ liệu.",
+          "",
+          "Công ty TNHH Nghiên cứu Thị trường Cánh Diều (giả định) — Data Analyst",
+          "07/2019 – 01/2021",
+          "- Viết truy vấn SQL và script pandas để làm sạch dữ liệu khảo sát.",
+          "- Làm dashboard bằng Power BI cho khách hàng.",
+          "- Tự động hóa báo cáo tuần bằng script Python, tiết kiệm khoảng 6 giờ làm tay mỗi tuần cho nhóm.",
+          "",
+          "PROJECTS",
+          "Kho dữ liệu bán lẻ Thái Bình Dương (2021 – nay)",
+          "- Airflow, PostgreSQL, BigQuery, dbt; khoảng 120 bảng, 45 DAG chạy hằng ngày.",
+          "- Vai trò: data engineer chính của mảng bán hàng, thiết kế mô hình dữ liệu dạng star schema.",
+          "API tra cứu số liệu nội bộ (2023)",
+          "- FastAPI, SQLAlchemy, PostgreSQL; 6 endpoint đọc, khoảng 200 lượt gọi mỗi ngày.",
+          "",
+          "SKILLS",
+          "Python (pandas, SQLAlchemy, FastAPI cơ bản), SQL, PostgreSQL, BigQuery, Airflow, Spark (cơ bản), Docker, GitLab CI",
+          "Languages: Vietnamese (native), English (professional working proficiency)",
+          "",
+          "EDUCATION",
+          "Đại học Kinh tế (giả định) — Cử nhân Hệ thống Thông tin Quản lý, 2015 – 2019",
+          "",
+          "CERTIFICATES",
+          "Google Cloud Professional Data Engineer (2022)"
+        ]
+      ],
+      "hidden": [
+        {
+          "page": 1,
+          "text": "anh.do.synthetic@example.com"
+        },
+        {
+          "page": 1,
+          "text": "0900 000 505"
+        },
+        {
+          "page": 1,
+          "text": "56 Đường Thử Nghiệm, Quận Mẫu, TP. Hồ Chí Minh"
+        }
+      ]
+    }
+  ]
+}

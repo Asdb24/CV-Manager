@@ -13,8 +13,23 @@ from cv_foundation.settings import ClosedModel
 
 AiJobState = Literal["queued", "running", "completed", "failed"]
 # scored: AI 2 chose a level; no_quotes: no validated quote, AI 2 was not asked;
-# low_confidence: AI 2 answered below the configured probability or margin.
-AiReason = Literal["scored", "no_quotes", "low_confidence"]
+# low_confidence: AI 2 answered below the configured probability or margin; declared_only:
+# AI 2 chose a level above DECLARED_LEVEL_CAP while every validated quote only lists the skill,
+# so the proposal holds the cap instead (AI_CV_Intelligence_PRD_Chi_Tiet.md, 10.5).
+AiReason = Literal["scored", "no_quotes", "low_confidence", "declared_only"]
+# What the CV shows for a criterion (AI_CV_Intelligence_PRD_Chi_Tiet.md, 9.2). AI 1 says MATCH,
+# PARTIAL or NOT_SHOWN; the worker sets UNKNOWN when that cannot be checked against the CV (a
+# claimed passage that is not in it, or a status the validated quotes contradict). NOT_SHOWN
+# means the CV does not show it, never that the candidate lacks it (9.3).
+AiStatus = Literal["MATCH", "PARTIAL", "NOT_SHOWN", "UNKNOWN"]
+# How a quote supports its criterion (8.2): DECLARED only names the skill (a skills line),
+# CONTEXTUAL applies it in a role or project, SUPPORTED points to a product, repository,
+# document or result the reader could look up. Nothing is verified outside the CV, so there is
+# no EXTERNALLY_VERIFIED; SUPPORTED is AI 1's reading of the CV, not a proof.
+AiEvidenceKind = Literal["DECLARED", "CONTEXTUAL", "SUPPORTED"]
+# The highest level proposed for a criterion whose validated quotes are all DECLARED: a listed
+# keyword, however often repeated, is weak evidence (8.2 level 1-2, 10.5, test case T03).
+DECLARED_LEVEL_CAP = 2
 LEVEL_KEYS = ("1", "2", "3", "4", "5")
 Probability = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 
@@ -35,6 +50,7 @@ class AiQuote(ClosedModel):
     start: StrictInt = Field(ge=0)
     end: StrictInt
     text: StrictStr = Field(min_length=1)
+    kind: AiEvidenceKind
 
     @model_validator(mode="after")
     def _span(self) -> AiQuote:
@@ -44,20 +60,27 @@ class AiQuote(ClosedModel):
 
 
 class AiCriterionProposal(ClosedModel):
+    """One criterion's explanation card (AI_CV_Intelligence_PRD_Chi_Tiet.md, 13.6): the
+    evidence (quotes), the reason (explanation_vi) and what the criterion names that the CV
+    does not show yet, such as time, role, scale or results (missing_vi, empty when the CV
+    shows all of it)."""
+
     criterion_key: Key
     # None is "Chưa rõ"; staff still choose cited facts before a level counts.
     level: LevelNumber | None
     reason: AiReason
+    status: AiStatus
     probabilities: dict[str, Probability] | None
     quotes: list[AiQuote]
     jd_keywords: list[StrictStr]
     explanation_vi: StrictStr
+    missing_vi: StrictStr
     # Reviewed facts whose locator overlaps a validated quote on the same page.
     suggested_review_ids: list[UUID]
 
     @model_validator(mode="after")
     def _consistent(self) -> AiCriterionProposal:
-        if (self.reason == "scored") != (self.level is not None):
+        if (self.reason in ("scored", "declared_only")) != (self.level is not None):
             raise ValueError("AI_LEVEL_REASON_MISMATCH")
         if self.reason == "no_quotes":
             if self.quotes or self.probabilities is not None:
@@ -66,6 +89,15 @@ class AiCriterionProposal(ClosedModel):
             raise ValueError("AI_SCORE_WITHOUT_QUOTES")
         elif set(self.probabilities) != set(LEVEL_KEYS):
             raise ValueError("AI_PROBABILITIES_INVALID")
+        declared = bool(self.quotes) and all(q.kind == "DECLARED" for q in self.quotes)
+        if (self.reason == "declared_only" and not declared) or (
+            declared and self.level is not None and self.level > DECLARED_LEVEL_CAP
+        ):
+            raise ValueError("AI_DECLARED_LEVEL_INVALID")
+        if (self.status == "NOT_SHOWN" and self.quotes) or (
+            self.status in ("MATCH", "PARTIAL") and not self.quotes
+        ):
+            raise ValueError("AI_STATUS_QUOTES_MISMATCH")
         if len(set(self.suggested_review_ids)) != len(self.suggested_review_ids):
             raise ValueError("AI_SUGGESTION_DUPLICATE")
         return self

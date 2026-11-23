@@ -60,18 +60,18 @@ tiến trình riêng do Rust giám sát mà không viết lại.
 ```python
 class LocalAISettings(ClosedModel):
     enabled: bool
-    peak_working_set_bytes: int            # ≤ 5 368 709 120, đo bằng PSAPI
-    memory_headroom_bytes: int             # RAM trống tối thiểu ngoài kích thước mô hình
-    threads: int                           # 1..64
-    ai1_context_tokens: int                # 16 384
-    ai2_context_tokens: int                # 8 192
-    ai1_max_tokens: int                    # ~1 200
+    peak_working_set_bytes: int  # ≤ 5 368 709 120, đo bằng PSAPI
+    memory_headroom_bytes: int  # RAM trống tối thiểu ngoài kích thước mô hình
+    threads: int  # 1..64
+    ai1_context_tokens: int  # 16 384
+    ai2_context_tokens: int  # 8 192
+    ai1_max_tokens: int  # ~1 200
     startup_timeout_ms: int
     request_timeout_ms: int
-    task_timeout_ms: int                   # ≤ 600 000, mặc định 180 000
-    ai2_min_probability: Decimal           # "0.5"
-    ai2_min_margin: Decimal                # "0.10"
-    quotes_per_criterion: int              # 3
+    task_timeout_ms: int  # ≤ 600 000, mặc định 180 000
+    ai2_min_probability: Decimal  # "0.5"
+    ai2_min_margin: Decimal  # "0.10"
+    quotes_per_criterion: int  # 3
 ```
 
 `Dependencies` thêm `model_root` và `runtime_root` (đường dẫn, không viết cứng tên file; tên
@@ -80,14 +80,25 @@ file và mã băm chỉ nằm trong manifest).
 ### Manifest (`contracts/model-manifest.json`, thay manifest E5)
 
 ```python
-class AssetRole(StrEnum): RUNTIME = "runtime"; AI1 = "ai1"; AI2 = "ai2"
-class Asset(ClosedModel): role: AssetRole; path: str; bytes: int; sha256: str
+class AssetRole(StrEnum):
+    RUNTIME = "runtime"
+    AI1 = "ai1"
+    AI2 = "ai2"
+
+
+class Asset(ClosedModel):
+    role: AssetRole
+    path: str
+    bytes: int
+    sha256: str
+
+
 class LocalAIManifest(ClosedModel):
     version: Literal["local-ai-v2"]
-    runtime_tag: str                       # "b11681"
-    assets: list[Asset]                    # đường dẫn tương đối với runtime_root / model_root
-    models: dict[Literal["ai1", "ai2"], ModelSource]   # repo, revision, file, license
-    prompts: dict[Literal["ai1", "ai2"], str]          # sha256 của prompt đã cố định
+    runtime_tag: str  # "b11681"
+    assets: list[Asset]  # đường dẫn tương đối với runtime_root / model_root
+    models: dict[Literal["ai1", "ai2"], ModelSource]  # repo, revision, file, license
+    prompts: dict[Literal["ai1", "ai2"], str]  # sha256 của prompt đã cố định
     quote_normalization: Literal["NFC+ws-collapse"]
 ```
 
@@ -146,16 +157,48 @@ def evaluate(supervisor: Supervisor, inp: EvaluationInput, settings: LocalAISett
 
 ```python
 AiJobState = Literal["queued", "running", "completed", "failed"]
-class AiJob(ClosedModel): id; application_id; state: AiJobState; error_code: str | None; created_at; finished_at
-class AiQuote(ClosedModel): page: int; start: int; end: int; text: str
+
+
+class AiJob(ClosedModel):
+    id
+    application_id
+    state: AiJobState
+    error_code: str | None
+    created_at
+    finished_at
+
+
+class AiQuote(ClosedModel):
+    page: int
+    start: int
+    end: int
+    text: str
+
+
 class AiCriterionProposal(ClosedModel):
-    criterion_key: str; level: int | None; reason: Literal["scored", "no_quotes", "low_confidence"]
-    probabilities: dict[str, float] | None; quotes: list[AiQuote]; jd_keywords: list[str]
-    explanation_vi: str; suggested_review_ids: list[UUID]
+    criterion_key: str
+    level: int | None
+    reason: Literal["scored", "no_quotes", "low_confidence"]
+    probabilities: dict[str, float] | None
+    quotes: list[AiQuote]
+    jd_keywords: list[str]
+    explanation_vi: str
+    suggested_review_ids: list[UUID]
+
+
 class AiProposal(ClosedModel):
-    id; job_id; application_id; rubric_definition_id; runtime_tag; manifest_digest
-    criteria: list[AiCriterionProposal]; summary_vi: str
-    verify_items_vi: list[str]; interview_questions_vi: list[str]; rejected_quotes: int; created_at
+    id
+    job_id
+    application_id
+    rubric_definition_id
+    runtime_tag
+    manifest_digest
+    criteria: list[AiCriterionProposal]
+    summary_vi: str
+    verify_items_vi: list[str]
+    interview_questions_vi: list[str]
+    rejected_quotes: int
+    created_at
 ```
 
 `AssessmentContext.ai` thành `Literal["unavailable", "idle", "running", "failed"]` kèm
@@ -255,3 +298,390 @@ vẫn chạy như M1.
 16. `ai_job_complete_v1` bỏ các `suggested_review_ids` không còn dùng được và từ chối id ngoài
     phạm vi ứng viên. `latest` trả đề xuất mới nhất của hồ sơ, có thể thuộc việc trước; client
     so `job_id` để biết.
+
+### Sai lệch 17–23: chủ dự án tạm chấp nhận (22/11/2026), giữ càng ít càng tốt
+
+Chủ dự án tạm chấp nhận các sai lệch của đợt chạy theo lô và tinh chỉnh AI 1 ngày 22/11/2026:
+"sai lệch mình tạm chấp nhận được (có thể hạn chế những sai lệch thì tốt); có thể tăng thời
+gian đánh giá để cho ra được chất lượng tốt nhất." Cũng ngày đó chủ dự án đưa đặc tả chấm CV
+`AI_CV_Intelligence_PRD_Chi_Tiet.md` (bản 1.0, 21/11/2026) để áp dụng. Mười hai mục 17–28 cũ được
+gộp lại thành bảy mục dưới đây; mục `ai1_max_requests` (27 cũ) và cách đọc lại `\` + `n` trong câu
+trích bị bỏ vì mã không còn cần. Mọi số đo dưới đây là của lượt `r1` (m2-v4) và `r2` (m2-v5) ngày
+21/11/2026, `r3` (m2-v6), `r4` (m2-v8) và `r5` (m2-v9) ngày 22/11/2026 trong `.local/ai-check/`;
+bản m2-v10 hiện tại (đổi một quy tắc prompt và phần kiểm câu trích, mục 21) **chưa chạy với mô
+hình thật**.
+
+17. **Tùy chọn máy chủ và digest.** `LocalAISettings` thêm `threads_batch` (1–64, `-tb`),
+    `flash_attention` (`"on"`/`"off"`/`"auto"`, `-fa`) và `batch_max_jobs` (1–64). Cấu hình
+    phát triển và test cùng dùng `-t 8 -tb 16 -fa on` (manifest chỉ ghim một cấu hình). Digest
+    `prompts` của manifest băm cả các tùy chọn quyết định cách mô hình tính
+    (`supervisor.server_options`: `-c`, `-t`, `-tb`, `-fa`, `-np`, `-ngl`, cache) và, với AI 1,
+    `prefix_reuse = batch_max_jobs > 1`; cỡ lô cụ thể không vào digest. Lý do: `llama-bench`
+    b11681 trên máy phát triển đọc prompt 54,9 token/s ở `-t 6` không flash-attn và 110,5 ở 16
+    luồng có flash-attn; sinh token nhanh nhất ở 8 luồng (13,4 token/s). Hệ quả: đổi số luồng hay
+    flash attention làm `/ready` báo `LOCAL_AI_PROMPT_MISMATCH` cho tới khi kiểm định lại.
+18. **Chạy theo lô, ngân sách riêng từng CV.** `AiJobRunner` giành tối đa `batch_max_jobs` việc
+    và chạy chúng qua `pipeline.evaluate_leased`: AI 1 nạp một lần cho cả lô, rồi AI 2 một lần
+    cho các CV có trích dẫn hợp lệ, vẫn một mô hình tại một thời điểm; `evaluate` là lô một CV.
+    - **Ngân sách.** Mỗi CV có ngân sách riêng
+      `task_base_ms + số request AI 1 × task_per_request_ms + số tiêu chí × task_per_criterion_ms`
+      (`LocalAISettings.task_budget_ms`, `ai1.task_budget_ms`), thay cho một hạn
+      `task_timeout_ms` 180 s chung. Ngân sách tính request của chính CV cộng phần chia đều
+      thời gian nạp và dừng của mỗi tiến trình mô hình nó dùng (R3 tính cả lúc gỡ mô hình); với
+      lô một CV đó là thời gian thật. Một lần nạp được kéo dài tới
+      `số CV × thời gian còn lại lớn nhất`. Số cấu hình (120 000 / 5 000 / 55 000 ms) lấy từ
+      trường hợp xấu nhất đo được, có dư: nền gồm hai lần nạp (đo 2,7–4,2 s và 1,7–2,5 s), đọc
+      prompt lần đầu tới khoảng 4 000 token (đo 98–125 token/s) và phần kết dài nhất grammar cho
+      phép (1 882 ký tự, khoảng 560 token ở tỉ lệ thấp nhất 3,36 ký tự/token, khoảng 50 s ở 11,2
+      token/s, tốc độ sinh chậm nhất đo được với `-t 8`); mỗi request thêm đọc lại 4 token (đo 0,16–0,21 s), một lần hỏi DB và HTTP; mỗi
+      tiêu chí là câu trả lời dài nhất grammar cho phép (1 741 ký tự, khoảng 518 token, khoảng
+      46 s), một request AI 2 (đo 2,8–5,9 s) và phần đọc prompt của khối tiêu chí. Bộ 4 tiêu chí
+      (2 request) có 350 s, 9 tiêu chí (5 request) 640 s, 20 tiêu chí (10 request) 1 270 s.
+      `startup_timeout_ms` không vượt `task_base_ms`, `request_timeout_ms` (180 000) không vượt
+      ngân sách của CV nhỏ nhất. Lý do: chủ dự án cho phép đánh giá lâu hơn để có chất lượng
+      tốt nhất (22/11/2026), và mọi bộ tiêu chí sản phẩm cho phép (`rubric_criteria_limit` 20)
+      phải chạy được; trước đó `ai1_max_requests = 2` làm bộ hơn khoảng bốn tiêu chí hỏng
+      `AI_RUBRIC_TOO_LONG`. Mã lỗi đó và `ai1_max_requests` đã bị bỏ. Đo được ở `r2-seq` (bản
+      cũ, giới hạn đầu ra nhỏ hơn): mỗi CV 4 tiêu chí 69,7–110,0 s.
+    - **Lỗi một CV.** Sau lỗi làm tiến trình chết hoặc còn bận (`AI_CRASHED`,
+      `AI_MEMORY_LIMIT`, `AI_TIMEOUT`, `AI_INTERRUPTED`) CV đó hỏng và mô hình được nạp lại cho
+      các CV còn lại; sau `AI_OUTPUT_INVALID`/`AI_INPUT_TOO_LONG` tiến trình được giữ.
+    - **Trần RAM.** Sau mỗi lượt (mọi request AI 1 hoặc mọi request AI 2 của một CV) pipeline gọi
+      `ModelClient.settle()` đọc đỉnh working set trước khi nhận kết quả. Vượt trần thấy sau CV
+      k làm hỏng CV k; CV hỏng bằng câu trả lời của server giữ mã của nó và vượt trần lúc đó chỉ
+      làm dừng tiến trình; vượt trần ngay sau khi nạp làm hỏng mọi CV của lần nạp; vượt trần chỉ
+      thấy khi thoát làm hỏng CV chạy cuối (R2).
+    - **Lease.** Đầu vào của mỗi việc chỉ được đưa ra sau khi DB xác nhận việc vẫn chạy cho
+      runner (`ai_job_running_v1(jobs, secrets)`, thêm vào 0052): lúc xếp lô, trước từng lượt
+      mô hình và trước từng request. Việc đã xóa hay đã kết thúc bị bỏ (`AI_JOB_WITHDRAWN`, không
+      ghi gì); DB bận hay mất kết nối trong chốc lát (mã trong `RETRYABLE`) thì runner hỏi lại
+      sau 0,5 s, 1 s và 2 s (`LEASE_RETRY_S`, không chờ khi đang dừng), vẫn không trả lời hoặc
+      từ chối thì `AI_RUNNER_FAILED`. Lý do (rà soát r5): lease được hỏi trước từng request, nên
+      một lần nghẽn pool kết nối giữa lượt AI 2 làm mất cả lượt AI 1 đã chạy nhiều phút. Pipeline giữ một CV hỏng bằng lỗi mới chỉ
+      có mã (`pipeline._bare`), để traceback không giữ chữ CV; có test chạy khi tắt `gc`.
+    - **Ghi theo giai đoạn.** `on_done(index, outcome)` báo kết quả của mỗi CV ngay khi đã chốt,
+      lúc không có mô hình nào chạy (sau giai đoạn AI 1 cho CV hỏng hoặc không có trích dẫn hợp
+      lệ, sau giai đoạn AI 2 cho các CV còn lại); runner ghi DB ngay lúc đó. `on_spent` báo thời
+      gian đã tính vào ngân sách (đo đạc). Khi `stop()` giữa lô, runner ghi một lượt các kết quả
+      đã có, chờ tối đa `SHUTDOWN_JOIN_S`.
+    - Đo được: `r2-batch` 43,29 CV/giờ so với `r2-seq` 38,47 (nhóm 1 của CV 2–5 dùng lại 1 681
+      token tiền tố, nạp mô hình 2 lần thay vì 9). Đánh đổi: đầu vào của việc đã giành nằm trong
+      bộ nhớ API tới lượt của nó, và kết quả đến sau cả giai đoạn của lô.
+19. **Prompt cache.** AI 1 gửi hai lượt `user`: lượt đầu (vị trí, JD, tiêu chí) giống nhau cho
+    mọi CV cùng vị trí và bộ tiêu chí, lượt cuối chỉ có CV; request gửi `cache_prompt: true` và
+    AI 1 không còn `--no-cache-prompt` (giữ `-np 1`, `--cache-ram 0`). Qwen3.5 là mô hình lai nên
+    b11681 chỉ dùng lại tiền tố từ checkpoint ở đầu lượt `user` cuối. Đo ở `r1`/`r2`: CV sau chỉ
+    đọc lượt CV của mình; nhóm sau của cùng CV có cùng prompt và chỉ đọc 4 token (0,16–0,21 s);
+    câu trả lời AI 1 giống hệt từng byte giữa `sequential` và `batch` (10/10 request). AI 2 vẫn
+    nguội (`--no-cache-prompt`, `cache_prompt: false`): phần đầu prompt của d1 chứa trích dẫn đổi
+    theo CV và mỗi tiêu chí chỉ khoảng 250 token, chưa đo được lợi ích.
+20. **AI 1 theo nhóm tiêu chí.** Một request cho mỗi nhóm (`ai1.criterion_groups`,
+    `ai1.ai1_requests`); chỉ request cuối có `summary_vi`/`verify_items_vi`/
+    `interview_questions_vi`, và mọi nhóm chừa chỗ cho phần kết đó. Mảng `criteria` dùng
+    `prefixItems`, mỗi vị trí ghim `criterion_key` bằng `const`, nên mỗi tiêu chí được hỏi xuất
+    hiện đúng một lần, đúng thứ tự; `_check_criteria` kiểm lại sau khi parse. Nhóm được chia sao
+    cho câu trả lời dài nhất grammar cho phép, ở `prompts.CHARS_PER_TOKEN` = 2,5 ký tự/token, vừa
+    `ai1_max_tokens`; 2,5 thấp hơn khoảng 26% so với tỉ lệ thấp nhất đo được 3,36 trên hai mươi
+    câu trả lời thật (`tests/fixtures/ai/ai1_token_ratios.json`, đếm bằng `llama-tokenize`).
+    `ai1_max_tokens` lên 1 200 → 2 400: với giới hạn đầu ra mới (mục 21) một tiêu chí dài nhất là
+    1 741 ký tự và phần kết 1 882 ký tự, nên 1 200 token (3 000 ký tự) không còn chứa nổi một tiêu
+    chí cộng phần kết; 2 400 cho hai tiêu chí mỗi nhóm (khóa 64 ký tự cũng vậy) và vẫn để gần
+    14 000 token cho prompt trong ngữ cảnh 16 384. Digest `ai1` băm toàn bộ `ai1_requests` của
+    đầu vào mẫu ba tiêu chí (hai request). Grammar do worker tự dựng (mục 21), không qua bộ
+    chuyển json-schema của llama.cpp; ở `r2` cả 10/10 câu trả lời đúng khóa, đúng thứ tự.
+21. **Đầu ra và prompt AI 1 (`PROMPT_VERSION` m2-v10).** Digest `ai1` `c1b0eee8…`, `ai2`
+    `513a4f73…` (không đổi); cần kiểm định lại. Trang mẫu của digest có thêm một dòng tên và
+    một dòng "Tuổi: …", nên digest `ai1` ghim cả phần AI 1 không được đọc (mục 22). Lượt `r3` ngày 22/11/2026 đo m2-v6 bằng mô hình
+    thật và **không đạt** (`.local/ai-check/comparison.md`): 19/19 CV có kết quả, trong ngân sách,
+    49 trích dẫn hợp lệ và 16/20 tiêu chí có mức ở fixture 5 CV, nhưng AI 1 viết cú pháp JSON và
+    tên trường vào chữ hiển thị (`prompt_leak_flags` 34, 25 mục rác, 24 chữ hỏng trên bốn lượt),
+    `level_text_flags` 3, ca đặc tả 4/6. m2-v7 sửa các lỗi đó như dưới đây, m2-v8 thêm phần
+    ẩn dòng thuộc tính cá nhân (mục 22), bỏ chữ "mức" trước một lượng và bỏ mục dưới ba từ; cả
+    hai **chưa chạy với mô hình thật**. Phát lại câu trả lời AI 1 đã ghi của bốn lượt `r3` qua
+    phần parse và cổng an toàn hiện tại (không chạy mô hình) cho `prompt_leak_flags`,
+    `level_text_flags`, `junk_items`, `cut_texts` đều 0 trên 19/19 CV, và đúng các tiêu chí của
+    T03 (4) và T05 tiếng Anh (2) được hỏi lại; đầu ra mới của mô hình sẽ khác, vì grammar,
+    prompt và phần CV AI 1 đọc đã đổi. Lượt `r4` ngày 22/11/2026 đo m2-v8 và **không đạt** chỉ vì
+    T05 tiếng Anh: 19/19 CV có kết quả, mọi request dừng ở `stop`, lâu nhất 142,6 / 350 s và
+    218,0 / 640 s, batch 31,25 CV/giờ, 48 trích dẫn hợp lệ, 0 bị loại, 15/20 tiêu chí có mức,
+    mọi bộ đếm chữ bằng 0, ca đặc tả 5/6. Ở T05 tiếng Anh, câu trích thứ ba của testing_devops
+    là phần cuối của câu thứ nhất, nên tiêu chí còn hai trích dẫn và AI 2 cho 0,474 / 0,075 (chưa
+    rõ) thay vì mức 3 như CV gốc. Báo cáo còn ghi: `NOT_SHOWN` dù CV có nhắc tới (cv04
+    "Python (đang học)", JWT trong dự án tự học của cv03 ở bộ 9 tiêu chí, dòng từ khóa của T03)
+    và hỏi lại cùng messages không cứu được; "CV chỉ liệt kê…" cạnh trích dẫn `CONTEXTUAL`; loại
+    căn cứ của cùng một dòng đổi giữa các CV; chữ "thiếu…" trong tóm tắt. m2-v9 sửa các lỗi đó
+    như dưới đây (hỏi lại có lượt nói rõ điều phải sửa, tên riêng của tiêu chí, kiểm lại câu
+    trích, lời giải thích khớp trích dẫn, quy tắc prompt). Phát lại câu trả lời đầu đã ghi của
+    `r4` qua mã hiện tại (không chạy mô hình): T05 tiếng Anh được hỏi lại testing_devops vì câu
+    trích lặp; cv04 được hỏi lại python_backend ("Python", "backend", "FastAPI") và database_sql
+    ("SQL"); cv03 ở bộ 9 tiêu chí được hỏi lại auth_security ("JWT") và database_sql (câu trích
+    bị loại); T03 được hỏi lại cả bốn tiêu chí; lời giải thích "CV chỉ liệt kê…" của
+    python_backend ở cv03, cv05, cv03 (9 tiêu chí) và T04 bị thay. Lượt `r5` ngày 22/11/2026
+    đo m2-v9 bằng mô hình thật (`r5-batch`, `r5-seq`, `r5-long`, `r5-prd`; so sánh trong
+    `.local/ai-check/comparison.md`) và **không đạt** chỉ vì T05 tiếng Anh (`prd_checks` 5/6:
+    api_design mức 4 thay vì 3, vì request hỏi lại `unquoted` thêm một câu trích so với CV gốc):
+    19/19 CV có kết quả, mọi request dừng ở `stop`, lâu nhất 162,5 / 350 s (46%) và 271,2 / 640 s
+    (42%), batch 26,80 CV/giờ, 52 trích dẫn hợp lệ, 0 bị loại, 16/20 tiêu chí có mức ở fixture 5
+    CV, mọi bộ đếm chữ bằng 0 trừ `deficit_texts` 1 ở `r5-prd`. Request hỏi lại có trả lời: 5 request hỏi lại trên 5 CV ở
+    fixture 5 CV; cv04/python_backend từ `NOT_SHOWN` thành `PARTIAL` 2 nhờ `mentioned`, T03 không
+    còn tiêu chí `NOT_SHOWN`. Mỗi request hỏi lại tốn 14,2–48,3 s; lần hỏi lại đầu của mỗi CV
+    đọc lại 628–652 token, các lần sau 81–129 token.
+
+    m2-v10 (sau rà soát r5, chưa chạy với mô hình thật) sửa: quy tắc `PARTIAL` của prompt chỉ còn
+    áp cho khóa học, dự án học tập hay tự học khi vị trí đòi hỏi nhiều hơn thế (m2-v9 bắt
+    `PARTIAL` vô điều kiện, trái với quy tắc ngay sau nó và với đặc tả 6.4, 19.2, T04: đồ án đáp
+    ứng đúng mức một vị trí thực tập không bao giờ thành `MATCH`); tên ngắn hay viết hoa toàn bộ
+    chỉ tính khi CV viết đúng như vậy (mục hỏi lại dưới); dòng đầu là chức danh hay tiêu đề mục
+    viết hoa không bị ẩn như tên (mục 22); câu trích bắt đầu hay kết thúc giữa một từ, hoặc chạm
+    phần AI 1 đọc thành `[đã ẩn]`, bị loại; cổng an toàn không còn bỏ câu về CV có chữ JSON hay
+    năm trong ngoặc. Chỉ đổi prompt làm đổi digest `ai1`; các phần còn lại đổi cách đọc câu trả
+    lời, không đổi request.
+    - **Grammar JSON gọn.** Request không còn `response_format`; trường `grammar` mang GBNF do
+      `ai1.compact_grammar` dựng từ schema: khóa theo thứ tự schema, không khoảng trắng ngoài
+      chuỗi, mọi chuỗi và danh sách trong giới hạn (danh sách có thể có số mục tối thiểu),
+      `enum` thành các lựa chọn cố định. Đo ở `r2`: 0 ký tự khoảng trắng ngoài chuỗi (r1:
+      4 523), token sinh −42,9%.
+    - **Ký tự của chữ hiển thị** (m2-v7). Chữ hiển thị (`explanation_vi`, `missing_vi`,
+      `summary_vi`, các mục, `jd_keywords`) không được có `\`, `{`, `}`, `[`, `]`, `_`, `=`,
+      `` ` ``, `|` và chữ Hán, kana, hangul (`ai1.TEXT_PATTERN`, `ai1.GBNF_CHAR`); câu trích vẫn
+      nhận mọi ký tự in được vì đó là chữ của CV. Lý do: ở `r3` AI 1 muốn sang trường kế tiếp
+      nhưng grammar không cho token đó, nên nó viết cú pháp ấy vào ngay chuỗi đang viết (cv02
+      "…của tiêu chí này. verify_items_vi=[", cv01 "…lớn.},{", mã tiêu chí `python_backend` làm
+      mục, `}]}]}` kèm ghi chú tiếng Anh về JSON) và chữ Hán giữa từ ("được" + hai chữ Hán). Khi
+      các ký tự đó bị cấm, dấu đóng chuỗi là token gần nhất được phép.
+    - **Giới hạn chọn theo chất lượng** (chủ dự án, 22/11/2026): câu trích 160 → 300 ký tự
+      (trọn một gạch đầu dòng), `explanation_vi` 200 → 300, `missing_vi` mới 200, `summary_vi`
+      300 → 500, `verify_items_vi`/`interview_questions_vi` 3 → 4 mục, mỗi mục 120 → 160 ký tự
+      (tối thiểu 10), `jd_keywords` 3 từ khóa × 30 ký tự. Từ m2-v7 prompt xin độ dài bằng số câu
+      ngắn, không bằng số ký tự (`prompts.target` bị bỏ): ở `r3` AI 1 chép "(140 ký tự)", "(139
+      ký tự)" ra sau câu. Chỉ câu trích còn giới hạn ký tự trong prompt.
+    - **Câu trích qua dòng liền kề.** Trong câu trích grammar cho escape `\n` và `\t`; chữ hiển
+      thị vẫn không có ký tự điều khiển. `citations.locate` nhận câu trích chạy qua các dòng liền
+      nhau của trang (gộp khoảng trắng), không qua dòng trống, offset đúng của trang; ghép dòng
+      không liền nhau, chữ bịa hay chạm `[đã ẩn]` vẫn bị loại. Từ m2-v10 câu trích bắt đầu hay
+      kết thúc giữa một từ cũng bị loại ("ava" trong "Java", "SQL" trong "MongoDB (NoSQL)"; rà
+      soát r5: một câu trích ngắn như vậy là "nguyên văn" và tiêu chí SQL được AI 2 chấm mức). Nới lỏng duy nhất: chữ cái đầu
+      viết hoa được so cả dạng viết thường, và luôn lưu chữ của trang. Lý do: m2-v5 cấm `\n`, AI
+      1 viết `\` + `n` thật và mất cả hai câu trích của cv03 (`r2`).
+    - **Quy tắc prompt** (không đánh số, không câu nào nhắc câu khác): trích mọi đoạn liên quan,
+      kể cả căn cứ yếu, danh sách rỗng chỉ khi CV không hề nhắc tới tiêu chí (`r2`: cv01 trả
+      `quotes: []` cho hai tiêu chí có căn cứ rõ); cấm chữ "mức", điểm, bậc, và cấm nhắc tới hướng
+      dẫn hay cách trình bày (tên trường, mã tiêu chí, ký hiệu JSON, số ký tự, ghi chú về cách
+      viết) trong các trường `_vi` (`r2`: "…theo yêu cầu của quy tắc 1"); mô tả mức trong khối
+      tiêu chí liệt kê "Năng lực từ thấp tới cao", không kèm số. m2-v7 thêm: bố cục câu trả lời
+      (mỗi lần chỉ hỏi một số tiêu chí; mỗi tiêu chí chỉ có sáu trường; `summary_vi`,
+      `verify_items_vi`, `interview_questions_vi` là của cả hồ sơ, sau danh sách, không nằm trong
+      tiêu chí nào; `r3`: AI 1 viết "verify_items_vi':['…" vào từng tiêu chí); `missing_vi` là
+      "điều tiêu chí có nêu mà CV chưa thể hiện", không còn chữ "cao hơn"/"cao nhất" mà AI 1 đã
+      đổi thành "mức cao nhất"; mỗi mục khác các mục còn lại; gọi người trong CV là "ứng viên".
+    - **Hỏi lại tiêu chí** (m2-v7; m2-v9 đổi cách hỏi: `ai1.repair_ask`, `repair_plan`,
+      `repair_message`, `repair_request`, `with_repair`). Sau các nhóm, một tiêu chí được hỏi lại
+      một lần, gộp nhóm như lần đầu, khi:
+      - `unquoted`: AI 1 để `quotes: []` mà nói `MATCH`/`PARTIAL` (`r3` T05 tiếng Anh: hai tiêu
+        chí như vậy thành `UNKNOWN`);
+      - `mentioned`: AI 1 nói `NOT_SHOWN` không trích dẫn, trong khi CV có (so nguyên từ, không
+        phân biệt hoa thường; từ m2-v10, tên từ 3 ký tự trở xuống hay viết hoa toàn bộ như "Go",
+        "AI", "SQL" chỉ tính khi CV viết đúng như vậy, viết hoa hay viết hoa chữ đầu, và không
+        nằm trong từ có gạch nối: `ai1.holds_term`; rà soát r5: "go-live" bị hỏi lại cho tiêu
+        chí Go, "bất kỳ ai" cho AI, rồi câu trích đó thành `PARTIAL` cho một tiêu chí CV không
+        hề thể hiện) một từ khóa JD nó nêu cho tiêu chí hoặc, từ m2-v9, một tên riêng
+        của tiêu chí (`ai1.criterion_terms`): từ ASCII có chữ hoa ở giữa hay có chữ số
+        ("PostgreSQL", "OAuth2", "JWT", "CI/CD"), hay viết hoa giữa câu mà không phải một âm
+        tiết tiếng Việt viết không dấu ("Python", "Redis"; không tính "Kinh", "Tham"), trong tên,
+        mô tả, loại căn cứ và mô tả mức của tiêu chí, và không tiêu chí nào khác của bộ nêu
+        ("API" không tính khi tiêu chí thiết kế API cũng nêu). Lý do: `r4-long` cv03 có
+        auth_security `NOT_SHOWN` dù CV ghi "đăng nhập bằng JWT", và AI 1 không nêu từ khóa JD
+        nào cho nó; T03 và cv04 (`r4`). Tối đa 5 tên được nêu trong lượt hỏi lại;
+      - `recheck` (m2-v9): có câu trích không có nguyên văn trong CV, hoặc trùng chữ, nằm trong
+        một câu trích khác của cùng tiêu chí (`ai1.checked_quotes`), nên tiêu chí còn ít đoạn hơn
+        trần `quotes_per_criterion`. Lý do: `r4` T05 tiếng Anh (câu trích thứ ba là phần cuối
+        của câu thứ nhất).
+
+      Từ m2-v9, request hỏi lại có messages của CV và thêm một lượt `user` sau lượt CV
+      (`prompts.AI1_REPAIR_TEMPLATE`, `repair_message`) nói từng tiêu chí và điều phải sửa: không
+      trích đoạn nào; CV có nhắc tới «…», chỗ chỉ liệt kê là `DECLARED` và `PARTIAL`; «…» trùng
+      với hay nằm trong «…»; «…» không có nguyên văn trong CV. Chữ của CV trong lượt đó được
+      trung hòa như mọi chữ không tin cậy. Lý do: ở `r4`, cùng messages với grammar đòi trích
+      dẫn, AI 1 vẫn nói `NOT_SHOWN` (cv04, T03) và câu trả lời tất định không thể khác câu cũ.
+      Grammar vẫn đòi ít nhất một câu trích và không có phần kết. Câu trả lời mới thay câu cũ
+      khi có trích dẫn và không nói `NOT_SHOWN`; riêng `mentioned`, câu trả lời vẫn nói
+      `NOT_SHOWN` nhưng có câu trích chứa điều CV nhắc tới thì được giữ với `PARTIAL` và chỉ các
+      câu trích đó (CV có nhắc tới tiêu chí thì thể hiện một phần, dù chỉ là liệt kê; đặc tả 9.2,
+      10.5; trần `DECLARED` vẫn áp); `recheck` chỉ thay khi giữ được nhiều đoạn hơn. Câu trả lời
+      ngoài schema, bị cắt (`AI_OUTPUT_INVALID`) hay quá dài (`AI_INPUT_TOO_LONG`, vì prompt hỏi
+      lại dài hơn) giữ câu cũ; lỗi khác làm hỏng CV. Đánh đổi: điểm checkpoint gần cuối prompt
+      đầu nằm sau chỗ hai prompt khác nhau, nên server đọc lại lượt CV cùng lượt mới (đo ở `r5`:
+      lần hỏi lại đầu đọc lại 628–652 token, 5,6–8,2 s; mỗi request hỏi lại 14,2–48,3 s kể cả
+      phần sinh); request hỏi lại thứ hai của cùng CV dùng lại checkpoint ở đầu lượt hỏi lại
+      (đọc 81–129 token), và CV sau trong lô vẫn dùng lại phần trước lượt CV (`cache_n` 2 570 dù
+      CV trước có hỏi lại hay không; `tests/fakes/fake_llama_server.py` giữ checkpoint ở đầu lượt
+      `user` cuối của mỗi prompt đã đọc, như b11681). Ngân sách không có phần riêng cho request
+      hỏi lại (mục 18); ở `r5` khi máy rảnh, với 5 request hỏi lại trên 5 CV, CV lâu nhất dùng
+      46% ngân sách (4 tiêu chí) và 42% (9 tiêu chí; `r4`: 41% và 34%). Digest `ai1` băm một request hỏi lại của đầu vào mẫu có
+      cả ba lý do (`qualification.PROBE_ASKS`).
+    - **Dọn chữ hiển thị sau parse** (`ai1.fitted`, `ai1.shown`, `_items`, không bao giờ áp cho
+      câu trích): chữ chạm giới hạn được cắt về câu trọn hoặc từ trọn kèm "…" (`r2`, cv05: "…trong
+      các dựán" ở 300/300); từ m2-v7 chữ kết thúc câu trong vòng 4 ký tự cuối của giới hạn cũng
+      coi là bị cắt (`r3` T03: tóm tắt dừng ở "…vận hành hệ." tại 498/500); chữ không có chữ cái
+      thành rỗng; mục không có chữ cái, ngắn hơn 10 ký tự (`r2`, cv01: `","`) hay dưới ba từ
+      (m2-v8, `ai1.ITEM_MIN_WORDS`: khi grammar cấm `_`, mã tiêu chí có thể thành "python
+      backend") bị bỏ. Phần còn lại của cổng an toàn ở mục 22.
+22. **Đặc tả chấm CV của chủ dự án** (`AI_CV_Intelligence_PRD_Chi_Tiet.md`, bản 1.0,
+    21/11/2026), áp dụng phần hợp với việc nhân viên sàng lọc theo bộ tiêu chí do nhân viên đặt.
+    Đã áp dụng:
+    - 9.2, 9.3, 11.2: mỗi tiêu chí có `status`. AI 1 nói `MATCH`/`PARTIAL`/`NOT_SHOWN`; code
+      (`pipeline.criterion_status`), không phải mô hình, đặt `UNKNOWN` khi không kiểm được (đoạn
+      AI 1 nêu không có trong CV, hoặc `NOT_SHOWN` cạnh trích dẫn hợp lệ) và hạ `MATCH` chỉ dựa
+      trên `DECLARED` xuống `PARTIAL`. Quy tắc Unknown của AI 2 giữ nguyên. Prompt: "CV chưa thể
+      hiện …", không viết "ứng viên không biết/không có …"; `NOT_SHOWN` không có nghĩa thiếu kỹ
+      năng.
+    - 8.2: mỗi câu trích có `kind` `DECLARED`/`CONTEXTUAL`/`SUPPORTED`; không có
+      `EXTERNALLY_VERIFIED` vì hệ thống không kiểm chứng gì bên ngoài, và `SUPPORTED` chỉ là cách
+      AI 1 đọc CV.
+    - 10.5, T03: đoạn trích trùng chữ (kể cả khác chỗ, khác hoa thường) chỉ tính một lần
+      (`ai1.validated_quotes`); AI 2 đọc loại căn cứ trước mỗi trích dẫn (nhãn tiếng Việt
+      `prompts.AI2_KIND_TAGS`, thêm một câu vào chỉ thị AI 2); tiêu chí mà mọi trích dẫn đều
+      `DECLARED` không được đề xuất mức trên `DECLARED_LEVEL_CAP` = 2: mức AI 2 chọn cao hơn bị
+      giữ ở 2 với `reason` mới `declared_only`, xác suất của AI 2 giữ nguyên. Hợp đồng và SQL 0052
+      từ chối mức trên 2 cho tiêu chí chỉ có `DECLARED`. Chọn cả nhãn lẫn trần: nhãn để AI 2 tự
+      chọn mức thấp, trần để bảo đảm T03 dù AI 2 chọn sai. Đánh đổi: AI 1 gắn nhầm `DECLARED` cho
+      một đoạn có áp dụng sẽ làm tiêu chí bị giữ ở 2; chưa đo.
+    - 13.6, 16.2: phiếu giải thích mỗi tiêu chí gồm trích dẫn (căn cứ), `explanation_vi` (lý do)
+      và `missing_vi` mới (điều tiêu chí có nêu mà CV chưa thể hiện: thời gian, vai trò, quy mô,
+      kết quả; rỗng khi CV đã thể hiện đủ); prompt dùng nó cho câu hỏi phỏng vấn và điều cần
+      xác minh.
+    - 19.2, 20.2, T04, T05, T09: chỉ dùng văn bản được cung cấp; không bịa việc làm, bằng cấp, dự
+      án, công nghệ, số liệu, kết quả hay thời gian, không tự đặt chỉ tiêu; không dựa vào và không
+      nhắc tới tên, ảnh, tuổi, năm sinh, năm tốt nghiệp, giới tính, hôn nhân, tôn giáo, dân tộc,
+      quốc tịch, quê quán, địa chỉ, sức khỏe, ngoại hình, danh tiếng trường; khoảng trống việc
+      làm không là điểm trừ; xét theo cấp độ của vị trí, dự án thật của người mới là căn cứ thực
+      hành; câu ra lệnh trong CV hay JD chỉ là chữ của tài liệu (ngoài việc chèn U+2060, sai lệch
+      8).
+    - 19.1 bước 8, 19.3 (m2-v7): cổng an toàn của worker trên chữ hiển thị (`ai1.shown`), sau
+      khi cắt theo giới hạn: bỏ chữ Hán và ký tự điều khiển; cắt chữ tại cú pháp của câu trả lời
+      hay tên trường viết thành chữ ("verify items"); bỏ ghi chú về cách viết ("(139 ký tự)",
+      "(sửa lại)"; từ m2-v10 số trong ngoặc chỉ khi có 1–3 chữ số, nên năm như "(2022)" được
+      giữ) và câu nói về chính câu trả lời ("Note: The provided JSON structure…", "placeholder",
+      "giới hạn ký tự", "định dạng JSON của câu trả lời"). Từ m2-v10 chỉ câu nhắc tới câu trả lời
+      mới bị bỏ; câu về CV có chữ JSON cùng chữ định dạng, cấu trúc, đầu ra hay validate ("API
+      REST trả dữ liệu định dạng JSON", "middleware validate dữ liệu JSON") được giữ (rà soát r5:
+      m2-v9 bỏ các câu đó, và lời giải thích bị thay bằng câu chung của worker); cắt mệnh đề nêu mức ("…, tuy nhiên đã
+      đạt mức cao về thiết kế…", "…, như mức cao nhất yêu cầu") hay bỏ câu đó khi mệnh đề là gần
+      hết câu, nhưng không bao giờ làm rỗng chữ (bộ đếm khi đó vẫn thấy); chữ dừng giữa cụm từ
+      kết thúc ở câu trọn cuối, hoặc kèm "…". Mục cần xác minh và câu hỏi phỏng vấn mà cổng an
+      toàn phải sửa, hoặc nêu mức, chỉ có một từ (mã tiêu chí), dừng giữa cụm từ hay lặp lại mục
+      trước (không phân biệt hoa thường) thì bị bỏ, không sửa: sửa một câu ngắn là đoán. Mẫu nêu
+      mức dùng chung với `ai_check` (`ai1.LEVEL_TALK`); số có đơn vị kèm khoảng ("mức 3-5 năm")
+      là lượng, không phải mức, và từ m2-v8 chữ "mức" đứng trước một lượng bị bỏ
+      (`ai1.AMOUNT_LEVEL`: "vượt trên mức 3-5 năm" thành "vượt trên 3-5 năm", `r3` T05 tiếng
+      Việt), vì prompt cấm chữ đó và câu vẫn đủ nghĩa.
+    - 13.6 (m2-v9): lời giải thích của tiêu chí có trích dẫn hợp lệ mất câu trái với chính
+      trích dẫn đó (`pipeline.consistent`): câu nói CV "chỉ liệt kê / chỉ nêu tên …" khi có trích
+      dẫn không phải `DECLARED`, và câu "CV chưa thể hiện tiêu chí này." (câu dành cho tiêu chí
+      không trích dẫn). Không còn câu nào thì worker viết "Các đoạn trích kể việc đã làm có liên
+      quan tới tiêu chí này." hoặc, khi mọi trích dẫn là `DECLARED`, "Các đoạn trích chỉ liệt kê
+      kỹ năng hoặc công cụ liên quan tới tiêu chí này." Prompt thêm: chỉ viết "CV chỉ liệt kê"
+      khi mọi đoạn đã trích là `DECLARED`. Lý do: `r4` cv03, cv05, T04 ("CV chỉ liệt kê Python
+      trong kỹ năng…" cạnh ba trích dẫn `CONTEXTUAL` của công việc hay đồ án).
+    - 8.2, 10.5, T09 (m2-v9, prompt): `DECLARED` gồm cả dòng liệt kê công nghệ của một dự án;
+      `SUPPORTED` chỉ khi đoạn trích nêu đường dẫn, kho mã, sản phẩm công khai, chứng chỉ hay tài
+      liệu mở ra xem được, một con số CV tự ghi chưa phải `SUPPORTED` (`r4`: cùng dòng "Hệ thống
+      quản lý kho Phương Nam…" là `DECLARED` ở ba CV và `SUPPORTED` ở T10); đoạn liên quan là
+      đoạn nói tới kỹ năng, công cụ hay việc tiêu chí xét; không trích một phần của đoạn đã trích;
+      câu chỉ nêu kết quả chung chung không là căn cứ cho tiêu chí (T09: "tăng doanh thu 300%…"
+      được trích cho database_sql); `NOT_SHOWN` chỉ khi CV hoàn toàn không nhắc tới, còn chỉ liệt
+      kê kỹ năng là `PARTIAL`; từ m2-v10, khóa học, dự án học tập hay tự học chỉ là `PARTIAL`
+      khi vị trí đòi hỏi nhiều hơn thế (6.4, 19.2, T04: xét theo cấp độ của vị trí).
+    - 6.4, 9.3 (m2-v9, prompt): kể cả trong `summary_vi`, viết "CV chưa thể hiện …", không viết
+      "thiếu", "yếu", "kém" (`r4`: "thiếu kinh nghiệm vận hành…" trong tóm tắt).
+    - 13.6 (m2-v7): tiêu chí không có trích dẫn hợp lệ nhận lời giải thích do worker viết
+      (`pipeline.explanation`): "CV chưa thể hiện tiêu chí này." khi `NOT_SHOWN`, "Chưa xác định
+      được: không có đoạn nào của CV được kiểm chứng nguyên văn cho tiêu chí này." khi
+      `UNKNOWN`. Lý do: `r3` T05 tiếng Anh chép nguyên chữ CV vào lời giải thích của tiêu chí
+      `quotes: []`, T03 viết "CV chỉ liệt kê…" mà không trích; lời giải thích chỉ được nói về
+      đoạn đã trích.
+    - 10.5 (m2-v7): trích dẫn nằm trọn trong một trích dẫn khác của cùng tiêu chí chỉ tính một
+      lần, giữ trích dẫn dài (`r3` T10: "Chạy test tự động trên GitHub Actions." cạnh cả gạch đầu
+      dòng chứa nó; testing_devops thành chưa rõ thay vì mức 2 như CV gốc).
+    - 19.3 (giảm thiểu dữ liệu cá nhân), 20.2 (m2-v7): AI 1 không đọc tên ứng viên ở đầu CV
+      (`citations.headline_name`, `without_name`). Dòng đầu trang 1 (sau tiêu đề như
+      "CURRICULUM VITAE") gồm 2–5 từ chỉ có chữ cái, viết hoa toàn bộ hoặc mỗi từ viết hoa chữ đầu
+      và có chữ ngoài ASCII, được thay bằng `[đã ẩn]` ở mọi chỗ trong lượt CV của AI 1; câu trích
+      vẫn được định vị trong trang gốc. Parser chỉ ẩn tên có nhãn ("Họ tên: …"). Lý do: `r3` có
+      tên ứng viên trong 7 tóm tắt, và tên có thể gợi giới tính. Từ m2-v10 dòng đó còn phải trông
+      như tên người Việt: mỗi từ là một âm tiết tiếng Việt khi bỏ dấu ("NGUYEN VAN AN" vẫn là
+      tên), và không có chữ của tiêu đề mục hay chức danh (`citations._HEADING_WORDS`: "kinh
+      nghiệm", "kỹ năng", "chuyên môn", "kỹ sư", "lập trình"…). Rà soát r5: dòng đầu "SENIOR
+      BACKEND ENGINEER" bị coi là tên, mọi chỗ "Senior Backend Engineer" trong CV thành
+      `[đã ẩn]`, và gạch đầu dòng nêu vai trò không còn trích được; "KINH NGHIỆM" làm "5 năm kinh
+      nghiệm Python" thành "5 năm [đã ẩn] Python". Đánh đổi: tên không phải tiếng Việt ("JOHN
+      SMITH") không còn bị ẩn, và chức danh tiếng Việt ngoài danh sách vẫn có thể bị coi là
+      tên. Từ m2-v10 câu trích chạm phần AI 1 đọc thành `[đã ẩn]` (tên, giá trị
+      dòng thuộc tính) bị loại như câu trích chạm dấu ẩn (`citations.unread_spans`): AI 1 không
+      thấy chữ đó, nên câu trích chứa nó là đoán, và thuộc tính được bảo vệ không được thành căn
+      cứ (9.3, 20.2; rà soát r5: "Giới tính: Nam" được định vị dù AI 1 chỉ đọc "Giới tính:
+      [đã ẩn]").
+    - 9.3, 20.2 (m2-v8): AI 1 cũng không đọc giá trị của dòng thuộc tính cá nhân có nhãn
+      (`citations.without_attributes`; `as_ai1_reads` gộp với phần ẩn tên): dòng bắt đầu (sau
+      gạch đầu dòng) bằng nhãn như "Ảnh chân dung", "Tuổi", "Ngày sinh", "Giới tính", "Tình
+      trạng hôn nhân", "Quê quán", "Tôn giáo", "Dân tộc", "Quốc tịch", "Chiều cao", "Sức khỏe"
+      (cả tiếng Anh), rồi dấu hai chấm, có phần sau dấu hai chấm tới cuối dòng thay bằng
+      `[đã ẩn]`, giữ nhãn. Nhãn nằm giữa câu ("…theo dõi sức khỏe: …") hay chỉ giống phần đầu
+      của từ ("Agency:") thì không. Lý do: ở `r3` T10, CV chỉ khác tuổi, ảnh và năm học có
+      testing_devops chưa rõ thay vì mức 2; nay lượt CV của T10 chỉ còn khác CV gốc ở năm học.
+      Năm học, năm tốt nghiệp vẫn đến AI 1 (prompt cấm dùng), vì ẩn chúng làm mất thời gian
+      của việc làm và học tập. Đánh đổi: dòng có nhãn trùng mà là nội dung nghề nghiệp ("Health:
+      …" làm tên mảng dự án) cũng bị ẩn trước AI 1; câu trích vẫn kiểm trên trang gốc.
+    - 19.3, 19.4, 20.3: grammar ràng buộc schema, kiểm nguồn (`citations.locate`), lỗi thì chấm
+      tay, nhân viên xác nhận hay sửa mức kèm lý do — đã có từ M2. Phiên bản hóa dùng cái đã có:
+      `rubric_definition_id` của đề xuất là phiên bản bộ tiêu chí; `manifest_digest` (mô hình,
+      runtime, digest prompt) và `runtime_tag` là phiên bản mô hình và mã chấm; `PROMPT_VERSION`
+      đặt tên bản prompt.
+    - Hợp đồng: `AiCriterionProposal` thêm `status` và `missing_vi`, `AiQuote` thêm `kind`,
+      `AiReason` thêm `declared_only`; `ai_proposal_valid_v1` (0052) kiểm các giá trị đó,
+      `NOT_SHOWN` không có trích dẫn, `MATCH`/`PARTIAL` có ít nhất một, và trần mức 2; OpenAPI và
+      `staff.ts` sinh lại. Giao diện chưa dùng các trường mới (đơn vị 5).
+    - 21.1, 21.4: fixture `tests/fixtures/ai/prd_cases.json` (CV giả lập cho T03, T04, T05 tiếng
+      Anh và tiếng Việt, T09, T10) và `ai_check --fixture prd_cases` báo từng ca có đạt không
+      (mục 23).
+
+    Không áp dụng, và vì sao: phần B2C (Market & Evidence, benchmark thị trường, what-if, lộ
+    trình nghề nghiệp, viết lại CV, phỏng vấn bảo vệ CV, Composite Score, bảy tiêu chí CV
+    Quality) không thuộc sản phẩm này; T01, T02, T07 cần JD trống hay dữ liệu thị trường, mà vị
+    trí luôn có JD; công thức coverage và nhãn tin cậy HIGH/MEDIUM (10.1, 10.4, T11) — tổng điểm
+    và Unknown theo `AI_QUALIFICATION.md` (Unknown dương trọng số làm tổng là null), và xác suất
+    AI 2 chỉ dùng cho quy tắc Unknown, không hiện thành "độ tin cậy"; T06 (sửa parser rồi chạy
+    lại) đã có qua duyệt dữ kiện; T08 do bộ tiêu chí của nhân viên quyết; T12 (cảnh báo so sánh
+    hai phiên bản bộ tiêu chí) để cho giao diện (đơn vị 5), dữ liệu đã có `rubric_definition_id`;
+    `extractor_version` (19.4) chưa ghi vào đề xuất: bản trích xuất gắn với phiên bản tài liệu,
+    thêm trường cần sửa nguồn đầu vào của việc AI, để sau.
+23. **`scripts/ai_check.py`** (báo cáo `ai-check-v10`). `--mode sequential` đo từng CV như một
+    việc lẻ (R3); `--mode batch` chạy theo lô như runner, thời gian mỗi CV là chi phí chia cho nó
+    (không phải R3), `time_to_result_ms` là tới lúc kết quả được ghi. `--fixture` nhận tên
+    (`backend_python` mặc định, 4 tiêu chí; `backend_python_long`, 2 CV và 9 tiêu chí, để đo bộ
+    tiêu chí dài; `prd_cases`) hoặc đường dẫn. Báo cáo ghi: mã nguồn có thay đổi chưa commit
+    không và digest của nó, RAM trống trước mỗi lần nạp, CPU bận lúc bắt đầu, từng request AI 1
+    (nhóm, token đọc và dùng lại, `finish_reason`, thời gian), `budget_ms` của từng CV
+    (`within_task_timeout`, `ok_within_task_timeout` so với nó), tiêu chí của CV lỗi
+    (`criteria_without_result`), số tiêu chí theo `status`, số trích dẫn theo `kind`, số mức bị
+    giữ `declared_only`, và hai bộ đếm phần chữ AI 1 viết: `level_text_flags` ("mức" kèm số 1–5
+    đứng riêng, "mức" kèm từ xếp hạng như "cao", "tối đa", "cơ bản", hay sau động từ xếp như "phù
+    hợp mức", "đạt mức"; không đếm "mức độ" hay số có đơn vị như "5 năm", "30%") và
+    `prompt_leak_flags` ("quy tắc <số>", "prompt", "theo các hướng dẫn này", định dạng câu trả
+    lời, tên snake_case, chữ `MATCH`/`DECLARED`… viết hoa). `prd_checks`: mỗi kỳ vọng của CV
+    trong fixture (T03 mức ≤ 2 hoặc chưa rõ, mọi trích dẫn `DECLARED`, không `MATCH`; T04 mức
+    trên 1; T05, T10 cùng mức và trạng thái với CV gốc và không nhắc chữ bị cấm; T09 không có số
+    nào ngoài CV, JD và bộ tiêu chí) đạt, không đạt, hay chưa xét (CV không có kết quả).
+    Từ v8 (m2-v7): request hỏi lại của mục 21 được dựng lại từ câu trả lời đầu của chính CV và
+    ghi riêng (`ai1_repair` của mỗi request, `ai1_repairs` mỗi CV, `ai1_repair_requests` tổng,
+    dòng `lại<k>` trong bảng); `level_text_flags` dùng chung mẫu `ai1.LEVEL_TALK` (khoảng có
+    đơn vị như "mức 3-5 năm" là lượng); `prompt_leak_flags` đếm thêm cú pháp câu trả lời
+    (`},{`, `}]}]}`), tên trường viết thành chữ, ghi chú "(139 ký tự)" và câu về định dạng
+    JSON; hai bộ đếm mới `junk_items` (mục dưới ba từ như mã tiêu chí, dừng giữa cụm từ, lặp
+    lại, hay có cú pháp câu trả lời) và `cut_texts` (chữ có cú pháp câu trả lời, tên trường, ghi chú về cách
+    viết hay chữ Hán, hoặc lời giải thích, tóm tắt, điều còn thiếu không kết thúc câu), đếm
+    như `r3` đã đếm tay. Fake server có kịch bản `unquoted` (không trích dẫn cho tới request
+    hỏi lại). Từ v9 (m2-v9): request hỏi lại được dựng lại bằng `ai1.repair_plan`, và hai bộ
+    đếm mới `not_shown_mentioned` (tiêu chí `NOT_SHOWN` dù CV có một từ khóa JD hay tên riêng
+    của tiêu chí, `ai1.mentioned_terms`) và `deficit_texts` (chữ hiển thị có "thiếu", "yếu" trừ
+    "chủ yếu", "kém", "không có / chưa có kinh nghiệm | kỹ năng", "không biết").

@@ -167,6 +167,7 @@ DROP FUNCTION cv.ai_job_interrupt_running_v1(uuid);
 DROP FUNCTION cv.ai_job_fail_v1(uuid,bytea,text);
 DROP FUNCTION cv.ai_job_complete_v1(uuid,bytea,jsonb);
 DROP FUNCTION cv.ai_job_claim_v1(uuid,bytea);
+DROP FUNCTION cv.ai_job_running_v1(uuid[],bytea[]);
 DROP FUNCTION cv.ai_job_held_v1(uuid[],bytea[]);
 DROP FUNCTION cv.ai_job_lock_v1(uuid,bytea,text[]);
 DROP FUNCTION cv.ai_job_replay_v1(uuid,uuid);

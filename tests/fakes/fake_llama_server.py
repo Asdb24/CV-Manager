@@ -5,8 +5,26 @@ supervisor passes to the pinned llama-server and exits with status 2 on any othe
 server would. It writes its log to --log-file, records there the names of all environment
 variables that reached it (`env:`) and exits with status 1 when the -m file is absent. As the
 pinned build does, it refuses slot actions (501) unless started with --slot-save-path, and a
-prompt longer than -c with 400 exceed_context_size_error (about four bytes per token). The
-scenario comes from FAKE_LLAMA_SCENARIO:
+prompt longer than -c with 400 exceed_context_size_error (about four bytes per token).
+
+Prompt cache, as the pinned build does it for a hybrid model such as Qwen3.5 (measured on
+b11681): the one slot keeps its last chat prompt, a checkpoint END_CHECKPOINT_TOKENS before its
+end, and a checkpoint where the last user message of each prompt it read starts, for as long as
+the slot's prompt still begins with that text. A chat request with cache_prompt (default: on
+unless started with --no-cache-prompt) whose prompt is the same text (the next criterion group
+of one CV) reads only those last tokens; any other reads what follows the longest checkpoint its
+prompt begins with. So the next CV of the position reads only its own turn, also after a repair
+request (one more user turn after the CV turn; r5-batch: cache_n 2570 for the next CV either
+way).
+`timings.cache_n` says how many tokens it reused and `timings.prompt_n` how many it read.
+`timings.prompt_ms` and `predicted_ms` are those counts at fixed rates (PROMPT_TOKENS_PER_S,
+GENERATED_TOKENS_PER_S), without waiting.
+
+A chat answer follows the request's `grammar` (ai1.compact_grammar) as the server would: compact
+JSON, one criterion per key the grammar pins (status PARTIAL, one CONTEXTUAL quote, what is
+missing), a quote cut at the grammar's quote length. An
+answer longer than max_tokens (about four bytes per token) is cut there with finish_reason
+"length". The scenario comes from FAKE_LLAMA_SCENARIO:
 
 good              well-formed answers
 slow_start        /health answers 503 (loading) forever
@@ -16,9 +34,13 @@ fabricated_quote  chat quotes text that is not in the request
 low_margin        systemone: top two probabilities closer than 0.10
 argmax_mismatch   systemone: `choice` is not the most probable label
 memory_hog        the first model request allocates FAKE_LLAMA_HOG_BYTES and holds it
+length            chat: an answer without the closing part (a middle criterion group) is
+                  cut off at half its length, finish_reason "length"
+unquoted          chat: status PARTIAL with no quote, unless the grammar asks for a quote
+                  (a repair request, ai1.repair_request)
 
 FAKE_LLAMA_LOAD_MS adds a 503 loading phase to /health; FAKE_LLAMA_REPLY_DELAY_MS delays every
-model answer.
+model answer; FAKE_LLAMA_CRASH_TEXT makes the process exit on a model request that contains it.
 """
 
 from __future__ import annotations
@@ -43,7 +65,15 @@ SCENARIOS = {
     "low_margin",
     "argmax_mismatch",
     "memory_hog",
+    "length",
+    "unquoted",
 }
+PROMPT_TOKENS_PER_S = 100.0
+GENERATED_TOKENS_PER_S = 10.0
+END_CHECKPOINT_TOKENS = 4
+# How ai1.compact_grammar writes a pinned criterion key and the quote text's string rule.
+GRAMMAR_KEY = re.compile(r'\\"criterion_key\\":\\"([a-z][a-z0-9_]*)\\"')
+GRAMMAR_QUOTE = re.compile(r'\\"text\\":" quote-string-\d+-(\d+)')
 FABRICATED = "Ứng viên có 20 năm kinh nghiệm điều hành dự án vũ trụ."
 PAGE_MARKER = re.compile(r"^\W*(?:page|trang)\s+(\d+)\b\W*$", re.IGNORECASE)
 
@@ -67,23 +97,31 @@ def pages_of(text: str) -> list[tuple[int, list[str]]]:
     return [page for page in pages if page[1]] or [(1, [text.strip() or "trống"])]
 
 
-def pick_quote(text: str) -> dict[str, Any]:
-    """A verbatim line of the input: the first with three or more words, else the first."""
+def pick_quote(text: str, limit: int) -> dict[str, Any]:
+    """A verbatim line of the input, cut at `limit` characters as the grammar cuts it: the
+    first with three or more words, else the first."""
     for page, lines in pages_of(text):
         for line in lines:
             if len(line.split()) >= 3 and not line.startswith(("{", "[")):
-                return {"page": page, "text": line[:300]}
+                return {"page": page, "text": line[:limit], "kind": "CONTEXTUAL"}
     page, lines = pages_of(text)[0]
-    return {"page": page, "text": lines[0][:300]}
+    return {"page": page, "text": lines[0][:limit], "kind": "CONTEXTUAL"}
+
+
+def grammar(body: dict[str, Any]) -> str | None:
+    value = body.get("grammar")
+    return value if isinstance(value, str) else None
 
 
 def criterion_keys(body: dict[str, Any]) -> list[str]:
-    try:
-        schema = body["response_format"]["json_schema"]["schema"]
-        keys = schema["properties"]["criteria"]["items"]["properties"]["criterion_key"]["enum"]
-    except (KeyError, TypeError):
-        return ["criterion"]
-    return [str(key) for key in keys] or ["criterion"]
+    """The criterion keys the grammar pins, in order."""
+    return GRAMMAR_KEY.findall(grammar(body) or "") or ["criterion"]
+
+
+def quote_limit(body: dict[str, Any]) -> int:
+    """The quote length of the grammar; 300 without one."""
+    found = GRAMMAR_QUOTE.search(grammar(body) or "")
+    return int(found.group(1)) if found else 300
 
 
 def chat_content(body: dict[str, Any], scenario: str) -> str:
@@ -92,27 +130,55 @@ def chat_content(body: dict[str, Any], scenario: str) -> str:
     user = "\n".join(
         str(m.get("content", "")) for m in body.get("messages", []) if m.get("role") == "user"
     )
-    quote = pick_quote(user)
+    quote = pick_quote(user, quote_limit(body))
     if scenario == "fabricated_quote":
-        quote = {"page": 1, "text": FABRICATED}
+        quote = {"page": 1, "text": FABRICATED, "kind": "CONTEXTUAL"}
+    quotes = [] if scenario == "unquoted" and not asks_for_a_quote(body) else [quote]
     criteria = [
         {
             "criterion_key": key,
             "jd_keywords": ["Python"],
-            "quotes": [quote],
+            "quotes": quotes,
+            "status": "PARTIAL",
             "explanation_vi": "Trích dẫn trên cho thấy ứng viên đáp ứng một phần tiêu chí.",
+            "missing_vi": "CV chưa thể hiện quy mô và kết quả của công việc.",
         }
         for key in criterion_keys(body)
     ]
-    return json.dumps(
-        {
-            "criteria": criteria,
+    answer: dict[str, Any] = {"criteria": criteria}
+    if closing(body):
+        answer |= {
             "summary_vi": "Ứng viên có kinh nghiệm phù hợp với vị trí.",
             "verify_items_vi": ["Xác minh thời gian làm việc tại công ty gần nhất."],
             "interview_questions_vi": ["Bạn đã dùng Python trong dự án nào gần đây?"],
-        },
-        ensure_ascii=False,
-    )
+        }
+    return json.dumps(answer, ensure_ascii=False, separators=(",", ":"))
+
+
+def cut_off(body: dict[str, Any], content: str, scenario: str) -> tuple[str, str]:
+    """The answer as the server returns it and its finish reason: cut at max_tokens (about
+    four bytes per token), or, in the `length` scenario, a middle group's answer at half."""
+    data = content.encode("utf-8")
+    limit = body.get("max_tokens")
+    if isinstance(limit, int) and len(data) // 4 + 1 > limit:
+        return data[: max(limit - 1, 0) * 4].decode("utf-8", "ignore"), "length"
+    if scenario == "length" and not closing(body):
+        return content[: len(content) // 2], "length"
+    return content, "stop"
+
+
+def asks_for_a_quote(body: dict[str, Any]) -> bool:
+    """Whether the grammar needs a quote per criterion (ai1.repair_request): its quote list is
+    not optional."""
+    rules = grammar(body) or ""
+    return '"],\\"status\\":"' in rules and ')? "],\\"status\\":"' not in rules
+
+
+def closing(body: dict[str, Any]) -> bool:
+    """Whether the request asks for the closing part; only the last group of a long rubric
+    does (ai1.criterion_groups). A request without a grammar gets the whole answer."""
+    rules = grammar(body)
+    return rules is None or '\\"summary_vi\\":' in rules
 
 
 def systemone_answers(body: dict[str, Any], scenario: str) -> dict[str, Any]:
@@ -137,9 +203,24 @@ def systemone_answers(body: dict[str, Any], scenario: str) -> dict[str, Any]:
     return answers
 
 
+def tokens_of(text: str) -> int:
+    return len(text.encode("utf-8")) // 4
+
+
 def prompt_tokens(body: dict[str, Any]) -> int:
     text = "".join(str(m.get("content", "")) for m in body.get("messages", []))
-    return len(text.encode("utf-8")) // 4 + 1
+    return tokens_of(text) + 1
+
+
+def rendered(body: dict[str, Any]) -> tuple[str, int]:
+    """The chat prompt as one text, and where its last user message starts."""
+    text, last_user = "", 0
+    for message in body.get("messages", []):
+        role = str(message.get("role", ""))
+        if role == "user":
+            last_user = len(text)
+        text += f"<{role}>\n{message.get('content', '')}\n"
+    return text, last_user
 
 
 class Server(ThreadingHTTPServer):
@@ -152,6 +233,11 @@ class Server(ThreadingHTTPServer):
         self.api_key: str = options.api_key
         self.context: int = options.ctx_size
         self.slots_enabled = options.slot_save_path is not None
+        self.cache_default = not options.no_cache_prompt
+        # The slot's last chat prompt and its checkpoints: prefixes of it, each where the last
+        # user message of a prompt the slot read starts.
+        self.last_prompt: str | None = None
+        self.checkpoints: list[str] = []
         self.scenario = scenario
         self.started = time.monotonic()
         self.load_s = _env_int("FAKE_LLAMA_LOAD_MS", 0) / 1000
@@ -206,9 +292,10 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.reply(200, {"status": "ok"})
 
-    def model_request(self) -> None:
+    def model_request(self, body: dict[str, Any]) -> None:
         scenario = self.server.scenario
-        if scenario == "crash":
+        trigger = os.environ.get("FAKE_LLAMA_CRASH_TEXT")
+        if scenario == "crash" or (trigger and trigger in json.dumps(body, ensure_ascii=False)):
             os._exit(3)
         if scenario == "memory_hog":
             with self.server.hog_lock:
@@ -238,8 +325,24 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 self.error(400, message, "exceed_context_size_error")
                 return
-            self.model_request()
-            content = chat_content(body, self.server.scenario)
+            text, last_user = rendered(body)
+            cached = 0
+            last = self.server.last_prompt
+            kept = [point for point in self.server.checkpoints if text.startswith(point)]
+            if body.get("cache_prompt", self.server.cache_default) and last is not None:
+                if text == last:
+                    cached = max(tokens - END_CHECKPOINT_TOKENS, 0)
+                elif kept:
+                    cached = tokens_of(max(kept, key=len))
+            # Checkpoints past the point where the new prompt differs are gone.
+            here = text[:last_user]
+            self.server.last_prompt = text
+            self.server.checkpoints = [*(point for point in kept if point != here), here]
+            self.model_request(body)
+            scenario = self.server.scenario
+            content, finish = cut_off(body, chat_content(body, scenario), scenario)
+            generated = tokens_of(content) + 1
+            read = tokens - cached
             self.reply(
                 200,
                 {
@@ -247,19 +350,26 @@ class Handler(BaseHTTPRequestHandler):
                     "choices": [
                         {
                             "index": 0,
-                            "finish_reason": "stop",
+                            "finish_reason": finish,
                             "message": {"role": "assistant", "content": content},
                         }
                     ],
                     "usage": {
                         "prompt_tokens": tokens,
-                        "completion_tokens": 1,
-                        "total_tokens": tokens + 1,
+                        "completion_tokens": generated,
+                        "total_tokens": tokens + generated,
+                    },
+                    "timings": {
+                        "cache_n": cached,
+                        "prompt_n": read,
+                        "prompt_ms": read / PROMPT_TOKENS_PER_S * 1000,
+                        "predicted_n": generated,
+                        "predicted_ms": generated / GENERATED_TOKENS_PER_S * 1000,
                     },
                 },
             )
         elif url.path == "/v1/systemone":
-            self.model_request()
+            self.model_request(body)
             state = str(body.get("state", ""))
             self.reply(
                 200,
@@ -287,6 +397,8 @@ def arguments() -> argparse.ArgumentParser:
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("-c", "--ctx-size", type=int, required=True)
     parser.add_argument("-t", "--threads", type=int, required=True)
+    parser.add_argument("-tb", "--threads-batch", type=int)
+    parser.add_argument("-fa", "--flash-attn", choices=["on", "off", "auto"])
     parser.add_argument("-np", "--parallel", type=int, required=True)
     parser.add_argument("-ngl", "--n-gpu-layers", type=int, required=True)
     parser.add_argument("--api-key", required=True)

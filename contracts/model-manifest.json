@@ -169,8 +169,8 @@
     }
   },
   "prompts": {
-    "ai1": "88fd42a3a9f21bb3807ee7baa9e6b9b9378639dfb7c1851f280e91f8447421eb",
-    "ai2": "5552bbbddc78bb9e85044d853fb81d4a16a2d884226ac3e2cf09831bf31005d0"
+    "ai1": "c1b0eee82389eb585d51f4c46105e9758bba5da898e6b4017f8d69c2efa5a198",
+    "ai2": "513a4f73cd784b53ef1accd277df8d26b725427b91986a68ede00465a4e0b2d7"
   },
   "quote_normalization": "NFC+ws-collapse"
 }

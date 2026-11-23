@@ -123,7 +123,9 @@ def test_roles_run_one_after_another_with_pinned_flags(paths: LocalAIPaths) -> N
     choices = answer["choices"]
     assert isinstance(choices, list)
     content = json.loads(choices[0]["message"]["content"])
-    assert content["criteria"][0]["quotes"] == [{"page": 1, "text": "3 năm lập trình Python"}]
+    assert content["criteria"][0]["quotes"] == [
+        {"page": 1, "text": "3 năm lập trình Python", "kind": "CONTEXTUAL"}
+    ]
     answers = decision["answers"]
     assert isinstance(answers, dict) and answers["level"]["choice"] == "4"
 
@@ -132,7 +134,15 @@ def test_roles_run_one_after_another_with_pinned_flags(paths: LocalAIPaths) -> N
         paths.models[ModelRole.AI1].path
     )
     assert option(ai1, "-c") == "16384" and option(ai2, "-c") == "8192"
-    assert option(ai1, "--host") == "127.0.0.1" and option(ai1, "-t") == "2"
+    assert option(ai1, "--host") == "127.0.0.1" and option(ai1, "-t") == "8"
+    # Generation and prompt threads and flash attention come from the settings.
+    for argv in [ai1, ai2]:
+        assert (option(argv, "-tb"), option(argv, "-fa")) == ("16", "on")
+    other = Supervisor(settings(threads=4, threads_batch=12, flash_attention="off"), paths)
+    argv = other.argv(ModelRole.AI1, 1, "k")
+    assert (option(argv, "-t"), option(argv, "-tb"), option(argv, "-fa")) == ("4", "12", "off")
+    # AI 1 keeps its slot's prompt cache for the next CV; AI 2 stays cold.
+    assert "--no-cache-prompt" not in ai1 and "--no-cache-prompt" in ai2
     assert option(ai1, "-np") == "1" and option(ai1, "-ngl") == "0"
     for flag in ["--no-repack", "--no-warmup", "--no-webui", "--offline", "--jinja"]:
         assert flag in ai1
@@ -352,7 +362,9 @@ def test_fake_scenarios_give_the_documented_defects(
     if check == "quote_not_in_input":
         assert quotes[0]["text"] not in user
     else:
-        assert quotes == [{"page": 2, "text": "Kinh nghiệm 3 năm với PostgreSQL"}]
+        assert quotes == [
+            {"page": 2, "text": "Kinh nghiệm 3 năm với PostgreSQL", "kind": "CONTEXTUAL"}
+        ]
     if check == "margin_below_threshold":
         assert ranked[0][1] - ranked[1][1] < 0.10 and level["choice"] == ranked[0][0]
     elif check == "choice_not_argmax":
@@ -430,6 +442,46 @@ def test_a_breach_seen_by_the_last_sample_voids_the_run(
     with pytest.raises(LocalAIError) as caught, supervisor.model(ModelRole.AI1):
         over.set()
     assert caught.value.code == "AI_MEMORY_LIMIT"
+    report = supervisor.last_run
+    assert report is not None and report.code == "AI_MEMORY_LIMIT"
+
+
+def test_settle_reads_the_peak_at_once_after_an_answer(
+    paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The background sampler is slowed down to a minute, so only settle can see the breach:
+    the call itself raises, at once and inside the model block, so the request that just
+    returned is the one blamed, not the next, and the next request is refused without being
+    sent. What the block raises on leaving is a separate check (the last sample)."""
+    limit = 150 * MIB
+    over = threading.Event()
+    monkeypatch.setattr(supervisor_module, "SAMPLE_INTERVAL_S", 60.0)
+    monkeypatch.setattr(
+        supervisor_module._ChildProbe,
+        "peak_bytes",
+        lambda _self: limit + 1 if over.is_set() else 1,
+    )
+    supervisor = Supervisor(settings(peak_working_set_bytes=limit), paths, FakeLauncher())
+    # Read inside the block, checked after it: an assertion failing inside would be replaced
+    # by the error the block raises on leaving.
+    seen: list[object] = []
+    with pytest.raises(LocalAIError) as leaving, supervisor.model(ModelRole.AI1) as client:
+        client.post("/v1/chat/completions", chat("Python"), 10)
+        client.settle()
+        seen.append("settled under the ceiling")
+        over.set()
+        started = time.monotonic()
+        try:
+            client.settle()
+        except LocalAIError as error:
+            seen.append(error.code)
+        seen.append(time.monotonic() - started < 1)
+        try:
+            client.post("/v1/chat/completions", chat("Python"), 10)
+        except LocalAIError as error:
+            seen.append(error.code)
+    assert seen == ["settled under the ceiling", "AI_MEMORY_LIMIT", True, "AI_MEMORY_LIMIT"]
+    assert leaving.value.code == "AI_MEMORY_LIMIT"
     report = supervisor.last_run
     assert report is not None and report.code == "AI_MEMORY_LIMIT"
 

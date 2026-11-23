@@ -35,6 +35,7 @@
       },
       "AiCriterionProposal": {
         "additionalProperties": false,
+        "description": "One criterion's explanation card (AI_CV_Intelligence_PRD_Chi_Tiet.md, 13.6): the\nevidence (quotes), the reason (explanation_vi) and what the criterion names that the CV\ndoes not show yet, such as time, role, scale or results (missing_vi, empty when the CV\nshows all of it).",
         "properties": {
           "criterion_key": {
             "pattern": "^[a-z][a-z0-9_]{0,63}$",
@@ -65,6 +66,10 @@
             ],
             "title": "Level"
           },
+          "missing_vi": {
+            "title": "Missing Vi",
+            "type": "string"
+          },
           "probabilities": {
             "anyOf": [
               {
@@ -92,9 +97,20 @@
             "enum": [
               "scored",
               "no_quotes",
-              "low_confidence"
+              "low_confidence",
+              "declared_only"
             ],
             "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "MATCH",
+              "PARTIAL",
+              "NOT_SHOWN",
+              "UNKNOWN"
+            ],
+            "title": "Status",
             "type": "string"
           },
           "suggested_review_ids": {
@@ -110,10 +126,12 @@
           "criterion_key",
           "level",
           "reason",
+          "status",
           "probabilities",
           "quotes",
           "jd_keywords",
           "explanation_vi",
+          "missing_vi",
           "suggested_review_ids"
         ],
         "title": "AiCriterionProposal",
@@ -317,6 +335,15 @@
             "title": "End",
             "type": "integer"
           },
+          "kind": {
+            "enum": [
+              "DECLARED",
+              "CONTEXTUAL",
+              "SUPPORTED"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "page": {
             "minimum": 1.0,
             "title": "Page",
@@ -337,7 +364,8 @@
           "page",
           "start",
           "end",
-          "text"
+          "text",
+          "kind"
         ],
         "title": "AiQuote",
         "type": "object"

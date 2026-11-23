@@ -979,7 +979,13 @@ export interface components {
             job: components["schemas"]["AiJob"] | null;
             proposal: components["schemas"]["AiProposal"] | null;
         };
-        /** AiCriterionProposal */
+        /**
+         * AiCriterionProposal
+         * @description One criterion's explanation card (AI_CV_Intelligence_PRD_Chi_Tiet.md, 13.6): the
+         *     evidence (quotes), the reason (explanation_vi) and what the criterion names that the CV
+         *     does not show yet, such as time, role, scale or results (missing_vi, empty when the CV
+         *     shows all of it).
+         */
         AiCriterionProposal: {
             /** Criterion Key */
             criterion_key: string;
@@ -989,6 +995,8 @@ export interface components {
             jd_keywords: string[];
             /** Level */
             level: number | null;
+            /** Missing Vi */
+            missing_vi: string;
             /** Probabilities */
             probabilities: {
                 [key: string]: number;
@@ -999,7 +1007,12 @@ export interface components {
              * Reason
              * @enum {string}
              */
-            reason: "scored" | "no_quotes" | "low_confidence";
+            reason: "scored" | "no_quotes" | "low_confidence" | "declared_only";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "MATCH" | "PARTIAL" | "NOT_SHOWN" | "UNKNOWN";
             /** Suggested Review Ids */
             suggested_review_ids: string[];
         };
@@ -1093,6 +1106,11 @@ export interface components {
         AiQuote: {
             /** End */
             end: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "DECLARED" | "CONTEXTUAL" | "SUPPORTED";
             /** Page */
             page: number;
             /** Start */

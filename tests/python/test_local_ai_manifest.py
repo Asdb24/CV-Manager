@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from cv_api.app import create_app
 from cv_foundation.settings import Component, LocalAISettings, Profile, Settings, load_settings
+from cv_worker.local_ai.ai1 import ai1_requests, criterion_groups
 from cv_worker.local_ai.manifest import (
     HashCache,
     LocalAIManifest,
@@ -22,9 +23,10 @@ from cv_worker.local_ai.manifest import (
     load_manifest,
     verify,
 )
-from cv_worker.local_ai.qualification import prompt_digests
+from cv_worker.local_ai.qualification import PROBE_INPUT, prompt_digests
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from test_local_ai_ai1 import is_closing
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -42,6 +44,27 @@ def local_ai(**changes: Any) -> dict[str, Any]:
 PROMPTS = prompt_digests(LocalAISettings.model_validate(local_ai()))
 
 
+def test_the_probe_pins_a_request_without_and_one_with_the_closing_part() -> None:
+    """AI 1 sends one request per criterion group; the digest covers a middle request's schema
+    (criteria only) and the closing one's, in both profiles the manifest pins."""
+    for profile in ["development", "test"]:
+        raw = json.loads((ROOT / f"infra/config/{profile}.json").read_text(encoding="utf-8"))
+        settings = LocalAISettings.model_validate(raw["local_ai"])
+        assert len(criterion_groups(PROBE_INPUT, settings)) >= 2
+        requests = ai1_requests(PROBE_INPUT, settings)
+        assert not is_closing(requests[0]) and is_closing(requests[-1])
+
+
+def test_regrouping_the_criteria_changes_the_ai1_digest() -> None:
+    settings = LocalAISettings.model_validate(local_ai())
+    # Room for every probe criterion in one request: one closing request instead of two.
+    wide = LocalAISettings.model_validate(local_ai(ai1_max_tokens=8000))
+    assert len(criterion_groups(PROBE_INPUT, wide)) == 1
+    assert len(criterion_groups(PROBE_INPUT, settings)) >= 2
+    assert prompt_digests(wide)["ai1"] != prompt_digests(settings)["ai1"]
+    assert prompt_digests(wide)["ai2"] == prompt_digests(settings)["ai2"]
+
+
 def test_configured_local_ai_values() -> None:
     for profile in [Profile.DEVELOPMENT, Profile.TEST]:
         settings = load_settings(ROOT / f"infra/config/{profile}.json", profile, Component.API)
@@ -50,11 +73,24 @@ def test_configured_local_ai_values() -> None:
         assert (ai.ai1_context_tokens, ai.ai2_context_tokens, ai.ai1_max_tokens) == (
             16384,
             8192,
-            1200,
+            2400,
         )
         assert str(ai.ai2_min_probability) == "0.5" and str(ai.ai2_min_margin) == "0.10"
-        assert ai.task_timeout_ms == 180000 and ai.quotes_per_criterion == 3
-        assert ai.threads == (6 if profile == Profile.DEVELOPMENT else 2)
+        assert ai.quotes_per_criterion == 3
+        # A CV's budget grows with its work (owner, 22/11/2026): two minutes, plus 5 s per AI 1
+        # request and 55 s per criterion; four criteria in two requests have 350 s.
+        assert (ai.task_base_ms, ai.task_per_request_ms, ai.task_per_criterion_ms) == (
+            120000,
+            5000,
+            55000,
+        )
+        assert ai.task_budget_ms(2, 4) == 350000 and ai.request_timeout_ms == 180000
+        # From llama-bench on the development laptop (8 cores, 16 threads): generation is
+        # fastest at 8 threads, prompt reading at 16 with flash attention. Both profiles use
+        # the server options the manifest pins (qualification.prompt_digests).
+        development = profile == Profile.DEVELOPMENT
+        assert (ai.threads, ai.threads_batch, ai.flash_attention) == (8, 16, "on")
+        assert ai.batch_max_jobs == (5 if development else 3)
         assert ai.enabled is (profile == Profile.DEVELOPMENT)
 
 
@@ -66,8 +102,24 @@ def test_configured_local_ai_values() -> None:
         {"threads": 0},
         {"threads": 65},
         {"threads": "6"},
+        {"threads_batch": 0},
+        {"threads_batch": 65},
+        {"threads_batch": 16.0},
+        {"flash_attention": "yes"},
+        {"flash_attention": True},
+        {"flash_attention": "ON"},
+        {"batch_max_jobs": 0},
+        {"batch_max_jobs": 65},
+        {"batch_max_jobs": "5"},
         {"enabled": "true"},
-        {"task_timeout_ms": 600001},
+        {"task_base_ms": 600001},
+        {"task_base_ms": 0},
+        {"task_per_request_ms": -1},
+        {"task_per_criterion_ms": 600001},
+        {"task_per_criterion_ms": 55000.0},
+        # Gone: a rubric of any length the product allows runs, with the budget it needs.
+        {"ai1_max_requests": 2},
+        {"task_timeout_ms": 180000},
         {"ai1_max_tokens": 16384},
         {"request_timeout_ms": 180001},
         {"startup_timeout_ms": 180001},

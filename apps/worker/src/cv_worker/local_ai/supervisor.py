@@ -25,7 +25,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from enum import StrEnum
 from pathlib import Path
@@ -192,6 +192,8 @@ class _Run:
         self.failure: str | None = None
         self.peak: int | None = None
         self.closed = False
+        # One reading of the memory probe, set while the sampler watches the process.
+        self.sample: Callable[[], None] = _no_sample
         self._lock = threading.Lock()
 
     def fail(self, code: str) -> None:
@@ -200,6 +202,10 @@ class _Run:
             if self.failure is None:
                 self.failure = code
         self.process.kill()
+
+
+def _no_sample() -> None:
+    return None
 
 
 class ModelClient:
@@ -240,6 +246,16 @@ class ModelClient:
         except (OSError, http.client.HTTPException):
             return False
         return True
+
+    def settle(self) -> None:
+        """Read the process's peak working set now and raise its failure, if any. The pipeline
+        calls it after every turn (all AI 1 requests of one CV, or all AI 2 requests of one
+        CV): the peak never goes down, so a ceiling passed while that turn ran voids that CV,
+        not the next one, which the 250 ms sampler alone could blame. A breach in a turn's
+        first request is caught before the next one only if the sampler saw it (post checks)."""
+        self._check()
+        self._run.sample()
+        self._check()
 
     def post(self, path: str, body: dict[str, object], timeout_s: float) -> dict[str, object]:
         self._check()
@@ -507,6 +523,48 @@ else:
         return None
 
 
+def server_options(settings: LocalAISettings, role: ModelRole) -> list[str]:
+    """The llama-server options of a role, without the files, port, log and key of one start.
+    They decide how the model computes (threads, flash attention, cache), so the qualification
+    digest covers them (qualification.prompt_digests).
+
+    Flags verified against `llama-server --help` of the pinned build. --no-repack keeps Q4
+    weights from being expanded in RAM. -t threads generate, -tb threads read the prompt.
+    --cache-ram 0 keeps no prompt in RAM beyond the one slot (-np 1). AI 1 keeps that slot's
+    prompt cache: CVs of one position share everything before the CV message, and the server
+    checkpoints its state where that last user message starts, so the next CV reads only its
+    own text (pipeline.evaluate_batch). AI 2 stays cold (--no-cache-prompt), as qualified."""
+    context = {
+        ModelRole.AI1: settings.ai1_context_tokens,
+        ModelRole.AI2: settings.ai2_context_tokens,
+    }[role]
+    cache = [] if role == ModelRole.AI1 else ["--no-cache-prompt"]
+    return [
+        "-c",
+        str(context),
+        "-t",
+        str(settings.threads),
+        "-tb",
+        str(settings.threads_batch),
+        "-fa",
+        settings.flash_attention,
+        "-np",
+        "1",
+        "-ngl",
+        "0",
+        "--no-repack",
+        "--no-warmup",
+        "--no-webui",
+        "--offline",
+        "--cache-ram",
+        "0",
+        *cache,
+        "--jinja",
+        "--log-colors",
+        "off",
+    ]
+
+
 def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind((LOOPBACK, 0))
@@ -546,13 +604,6 @@ class Supervisor:
             run.fail(INTERRUPTED)
 
     def argv(self, role: ModelRole, port: int, api_key: str) -> list[str]:
-        context = {
-            ModelRole.AI1: self._settings.ai1_context_tokens,
-            ModelRole.AI2: self._settings.ai2_context_tokens,
-        }[role]
-        # Flags verified against `llama-server --help` of the pinned build. --no-repack keeps
-        # Q4 weights from being expanded in RAM; --cache-ram 0 and --no-cache-prompt keep every
-        # request cold so repeated runs are identical.
         return [
             str(self._paths.server),
             "-m",
@@ -561,24 +612,7 @@ class Supervisor:
             LOOPBACK,
             "--port",
             str(port),
-            "-c",
-            str(context),
-            "-t",
-            str(self._settings.threads),
-            "-np",
-            "1",
-            "-ngl",
-            "0",
-            "--no-repack",
-            "--no-warmup",
-            "--no-webui",
-            "--offline",
-            "--cache-ram",
-            "0",
-            "--no-cache-prompt",
-            "--jinja",
-            "--log-colors",
-            "off",
+            *server_options(self._settings, role),
             LOG_FILE_FLAG,
             str(self.log_path(role)),
             "--api-key",
@@ -669,13 +703,16 @@ class Supervisor:
             raise LocalAIError("AI_CRASHED" if exited else "AI_MEMORY_UNAVAILABLE") from None
         limit = self._settings.peak_working_set_bytes
         done = threading.Event()
+        # Read by the sampler thread and by ModelClient.settle on the caller's thread.
+        reading = threading.Lock()
 
         def sample() -> None:
-            peak = probe.peak_bytes()
-            if peak is not None:
-                run.peak = max(peak, run.peak or 0)
-                if peak > limit:
-                    run.fail("AI_MEMORY_LIMIT")
+            with reading:
+                peak = probe.peak_bytes()
+                if peak is not None:
+                    run.peak = max(peak, run.peak or 0)
+            if peak is not None and peak > limit:
+                run.fail("AI_MEMORY_LIMIT")
 
         def loop() -> None:
             while True:
@@ -684,6 +721,7 @@ class Supervisor:
                     return
 
         sampler = threading.Thread(target=loop, name="local-ai-memory", daemon=True)
+        run.sample = sample
         sampler.start()
         try:
             yield
@@ -691,6 +729,7 @@ class Supervisor:
             done.set()
             sampler.join()
             sample()
+            run.sample = _no_sample
             probe.close()
 
     def _await_health(

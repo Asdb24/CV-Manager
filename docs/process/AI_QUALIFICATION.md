@@ -16,8 +16,8 @@ depends on it: if the AI fails or is missing, staff score manually.
 | Model | Qwen3.5-4B Instruct, GGUF | LiquidAI d1-3B, GGUF |
 | License | Apache 2.0 | LFM Open License v1.0 (see section 8) |
 | Runtime | `llama-server` from one pinned llama.cpp release, Windows x64 CPU | same |
-| Input | Full CV text (private contact context removed), JD, rubric criteria with level descriptions | Per criterion: title, description, five level descriptions, AI 1 quotes that passed validation |
-| Output | JSON: per criterion keywords, verbatim quotes, matching level description, explanation; summary; items to verify; interview questions (Vietnamese) | Level 1–5 or Unknown per criterion |
+| Input | Full CV text (private contact context, the name heading and the values of labelled personal attribute lines such as age or photo removed), JD, rubric criteria with level descriptions | Per criterion: title, description, five level descriptions, AI 1 quotes that passed validation |
+| Output | JSON: per criterion keywords, verbatim quotes each with an evidence kind (DECLARED, CONTEXTUAL, SUPPORTED), a status (MATCH, PARTIAL, NOT_SHOWN), explanation, what the CV does not show yet; summary; items to verify; interview questions (Vietnamese) | Level 1–5 or Unknown per criterion |
 
 The backend, not a model, computes the weighted total
 (`sum(weight × level) / 100`, exact decimals, one half-up rounding to two places) and the
@@ -29,7 +29,11 @@ never change an application stage and never publish anything.
 AI 2 returns Unknown when the criterion has no validated quote (the model is not called), when
 the highest probability over the five level labels is below 0.5, or when the gap between the
 highest and second-highest probability is below 0.10. A value exactly at a threshold yields a
-level.
+level. When every validated quote of a criterion is DECLARED (the CV only lists the skill), a
+level above 2 is not proposed: the level is held at 2 and marked `declared_only`. The worker,
+not a model, marks a criterion's status UNKNOWN when AI 1's status cannot be checked against
+the validated quotes. Both rules come from the owner's scoring spec
+(`AI_CV_Intelligence_PRD_Chi_Tiet.md`, version 1.0, 21/11/2026, sections 8.2, 9.2 and 10.5).
 
 The two models are loaded one after the other, never at the same time.
 
@@ -40,8 +44,16 @@ Before the holdout run, the following are fixed and recorded in one manifest:
 - SHA-256 of the `llama-server` executable and both GGUF files, and the llama.cpp release tag;
 - prompt template versions, the JSON schema, decoding parameters (temperature 0, seed, threads,
   context size, output token limits);
-- Unknown thresholds (0.5 and 0.10);
+- Unknown thresholds (0.5 and 0.10) and the DECLARED-only level cap (2);
+- the time budget per CV (`task_base_ms`, `task_per_request_ms`, `task_per_criterion_ms`);
 - the prohibited-attribute term list and the quote normalisation rule;
+- the rules applied to AI 1's answer: the characters display text may hold, the safety gate
+  on display text (`ai1.shown`), when and how a criterion is asked again (`ai1.repair_ask`,
+  `ai1.criterion_terms`, the follow-up turn of `ai1.repair_request`) and when its answer
+  replaces the first one (`ai1.with_repair`), which explanation sentences are dropped beside the
+  validated quotes (`pipeline.consistent`), which name heading is hidden
+  (`citations.headline_name`) and which personal attribute lines are hidden
+  (`citations.without_attributes`);
 - the target laptop profile (CPU model, core count, RAM, Windows build, power plan).
 
 Changing any of these after the holdout run creates a new definition. A new definition needs a
@@ -124,10 +136,30 @@ percentage and does not present the result as a population estimate.
 | --- | --- | --- |
 | R1 | Repeats | Each holdout CV is run 3 times, each from a cold start with no result cache. Levels, Unknown status, totals, recommendations and the set of stored quotes are identical across the 3 runs. Differences in free text are reported but do not fail R1. |
 | R2 | Peak memory | Sum of the working sets of every AI process (`llama-server` and any helper), sampled at the configured interval during all runs: ≤ 5 GiB (5,368,709,120 bytes). At no sample are two model processes alive. |
-| R3 | Time per CV | From task start to all outputs stored, including both model loads and unloads, in single-CV mode on the target laptop: ≤ 180 s for every holdout CV. |
+| R3 | Time per CV | From task start to all outputs stored, including both model loads and unloads, in single-CV mode on the target laptop: within the CV's budget for every holdout CV. The budget is `task_base_ms` + AI 1 criterion groups × `task_per_request_ms` + criteria × `task_per_criterion_ms` of the frozen definition (120 s + 5 s per request + 55 s per criterion as configured: 350 s for 4 criteria, 640 s for 9). |
 
 The target laptop is the machine the user names before the run. Its profile is part of the
 frozen definition. Results on other machines are reported separately and do not replace R2 or R3.
+
+R3 was a fixed 180 s per CV until 22/11/2026. That day the owner allowed a longer evaluation for
+the best quality ("có thể tăng thời gian đánh giá để cho ra được chất lượng tốt nhất"), so the
+limit now grows with the work a rubric needs. The three budget values are derived from the
+slowest measured case of the development runs with a margin: the longest answer the AI 1
+grammar allows, at the lowest measured characters per token and the slowest measured
+generation speed, plus the measured model loads, prompt reading and AI 2 time
+(`docs/design/M2_LOCAL_AI.md`, deviation 18). Every rubric size the product allows can be
+evaluated; none is refused for its length. A repair request (AI 1 asked again for criteria it
+left without a quote, said NOT_SHOWN although the CV mentions them, or quoted the same passage
+twice or a passage the CV does not hold; deviation 21) has no share of its own and is paid
+from the same budget: the per-criterion share of 55 s is above the 31–42 s per criterion
+measured for whole CVs in the r3 sequential run, and in the r4 runs on an idle machine the
+slowest CV used 41% of its budget with 4 criteria and 34% with 9. From prompt m2-v9 a repair
+request also reads the CV turn again (its follow-up turn comes after it). The r5 runs
+(22/11/2026, prompt m2-v9, real models, idle machine) measured it: each repair request took
+14.2–48.3 s, the first repair of a CV read 628–652 tokens again and later ones 81–129, there
+were 5 repairs on the 5 CVs of the default fixture, and the slowest CV still used 46% of its
+budget with 4 criteria (162.5 of 350 s) and 42% with 9 (271.2 of 640 s). r5 failed only on
+T05 in English (`prd_checks` 5/6). Prompt m2-v10 has not been run on the real models yet.
 
 ## 5. Failure behaviour
 
