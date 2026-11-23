@@ -50,6 +50,11 @@ tiến trình riêng do Rust giám sát mà không viết lại.
    "gửi lại cùng khóa").
 6. Chỉ thị cho d1 viết bằng tiếng Việt, cố định bằng digest trong manifest.
 7. Bản cài: lõi không kèm mô hình, gói AI tách riêng (chủ dự án quyết ở M4).
+8. Lý do khác đề xuất (chủ dự án quyết ngày 23/11/2026: "Giữ như hiện tại"). Khi phiếu đã gắn
+   một đề xuất AI, mọi tiêu chí có mức khác mức đề xuất đều cần `override_reason`, kể cả tiêu chí
+   AI để "Chưa rõ" (`assessment_write_v3` trong 0052, "Unknown included"). Không sửa SQL này.
+   Giao diện giữ hai nút "Dùng tất cả đề xuất" và "Bỏ gắn đề xuất AI": nhân viên chỉ muốn dùng AI
+   cho vài tiêu chí thì ghi lý do cho các tiêu chí còn lại, hoặc bỏ gắn đề xuất.
 
 ## Kiểu dữ liệu và chữ ký
 
