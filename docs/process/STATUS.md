@@ -62,15 +62,23 @@ local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này
 ### M2 – Hai AI (tuần 2–3, đang làm trên nhánh `claude/m2-local-ai`)
 
 Đã tải và kiểm mã băm hai mô hình (Qwen3.5-4B Q4_K_M, d1-3B Q8_0). Cả hai chạy được trên
-llama.cpp b11681 trong trần RAM. Bản thiết kế ở `docs/design/M2_LOCAL_AI.md` trên nhánh M2.
+llama.cpp b11681 trong trần RAM. Bản thiết kế ở [docs/design/M2_LOCAL_AI.md](../design/M2_LOCAL_AI.md) trên nhánh M2.
 
-- AI 1 Qwen3.5-4B: trích dẫn theo tiêu chí, keyword khớp JD, tóm tắt, giải thích, thông tin
-  cần xác minh, câu hỏi phỏng vấn, tất cả tiếng Việt. Trích dẫn nào không phải chuỗi con của
-  văn bản trang thì bị loại.
-- AI 2 LiquidAI d1-3B: mức 1–5 hoặc "Chưa rõ" theo luật p ≥ 0,5 và margin ≥ 0,10. Nhân viên
-  xác nhận hoặc sửa; kết quả đi qua đúng API đánh giá của M1 với `source` là AI.
-- Nạp tuần tự, không bao giờ hai mô hình cùng lúc; trần RAM 5 GiB. Gỡ E5 khỏi manifest và
-  settings (`settings.py`, giới hạn AI đang theo E5).
+- AI 1 Qwen3.5-4B: trích dẫn nguyên văn theo tiêu chí (tối đa 3 đoạn, kèm loại căn cứ
+  `DECLARED`/`CONTEXTUAL`/`SUPPORTED` và trạng thái `MATCH`/`PARTIAL`/`NOT_SHOWN`), keyword
+  khớp JD, tóm tắt, giải thích, điều còn thiếu, thông tin cần xác minh, câu hỏi phỏng vấn,
+  tất cả tiếng Việt. Trích dẫn không khớp nguyên văn trang CV (sau chuẩn hóa `NFC+ws-collapse`),
+  bị lặp, cắt giữa từ hoặc chạm vùng `[đã ẩn]` bị loại; không còn trích dẫn hợp lệ thì worker
+  đặt `UNKNOWN`.
+- AI 2 LiquidAI d1-3B: mức 1–5 hoặc "Chưa rõ" theo luật `p ≥ 0,5` và `margin ≥ 0,10` (tiêu chí
+  chỉ có trích dẫn `DECLARED` giữ tối đa mức 2 `declared_only`). Nhân viên xác nhận hoặc sửa kèm
+  lý do; kết quả đi qua đúng API đánh giá của M1 (`assessment_write_v3` suy ra `source` là
+  `ai_confirmed` hoặc `ai_overridden`).
+- Nạp tuần tự, không bao giờ hai mô hình cùng lúc; trần RAM 5 GiB (`peak_working_set_bytes`
+  ≤ 5 368 709 120). Đã gỡ E5 khỏi `contracts/model-manifest.json` (`local-ai-v2`),
+  `settings.py` (`LocalAISettings`) và mã nguồn; người dùng đặt tay runtime và mô hình,
+  `GET /ready` kiểm tra kích thước, SHA-256 và digest prompt mà không tải từ mạng hay dùng
+  nhà cung cấp bên ngoài.
 - Đọc kỹ giấy phép LFM Open License v1.0 của d1 trước khi thương mại hoá.
 
 ### M3–M5 (tuần 3–6)

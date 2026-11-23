@@ -15,8 +15,8 @@ The required scope is defined in [product](PRODUCT_SPEC.md), [quality](QUALITY_A
 | Applicant/employer accounts and portals | Anonymous published-job browse/intake only; companies are internal records | New user-approved scope and identity/privacy design |
 | Separate public-web administration portal | Staff publish/unpublish/review from connected Windows | New user-approved scope |
 | OCR and DOCX resume intake | Text PDF only; scanned-only/unsupported/encrypted/malformed input gets explicit safe status | New parser/resource/privacy scope |
-| Training/fine-tuning models | Use pinned pretrained multilingual-e5-small ONNX INT8 CPU inference; build-time reproducible conversion is not model training | New approved dataset/license/resource scope |
-| Free-form local LLM generation | Semantic embeddings, conservative rule-plus-AI findings and versioned editable Vietnamese template questions are required now | New separately reviewed model/resource scope |
+| Training/fine-tuning models | No model training or fine-tuning; use the two pinned pretrained GGUF models (`Qwen3.5-4B-Q4_K_M.gguf` and `d1-3B-Q8_0.gguf`) with llama.cpp `b11681` CPU inference (see [M2 local AI design](../design/M2_LOCAL_AI.md)) | New approved dataset/license/resource scope |
+| Free-form local LLM generation | Schema-constrained local proposals from the two sequential GGUF models (`Qwen3.5-4B-Q4_K_M.gguf` and `d1-3B-Q8_0.gguf`) with verbatim quote verification and staff review are required now (see [M2 local AI design](../design/M2_LOCAL_AI.md)) | New separately reviewed model/resource scope |
 | Email/calendar integration | No sending, calendar operations or automated outreach | Explicit user authorization and new integration scope |
 | SLA, commercial offers/billing/service packages | No commercial workflows, availability promises or contractual service metrics | New product/legal authority |
 | Multi-agency management UI | One agency per workspace; second synthetic agency for isolation tests only | New product/authorization scope |
@@ -24,7 +24,7 @@ The required scope is defined in [product](PRODUCT_SPEC.md), [quality](QUALITY_A
 
 External AI provider APIs are PROHIBITED, not an optional deferred integration. Required local AI failure never authorizes an external fallback. Real personal datasets, paid hosting signups and public external deployment are not authorized by this phase. Final approved synthetic HTTPS qualification remains mandatory in Phase 17; absence there is STOP.
 
-Mandatory future implementation is not deferred: public job browse/search/detail, anonymous text-PDF/contact/consent intake, connected staff publication/inbox/review, standalone/connected identity/data boundaries, genuine employee-Windows AI in both modes, canonical exact scores, five manual stages, reports, private runtimes, installer/portable and offline zero recipient technical setup. All are UNVERIFIED runtime until their primary owners execute acceptance. [The phase index](../phases/PHASE_INDEX.md) records ownership and exact prompt filenames; no future prompt is generated here.
+Mandatory future implementation is not deferred: public job browse/search/detail, anonymous text-PDF/contact/consent intake, connected staff publication/inbox/review, standalone/connected identity/data boundaries, genuine employee-Windows AI in both modes, canonical exact scores, five manual stages, reports, private runtimes, installer/portable and offline zero recipient technical setup. All are UNVERIFIED runtime until their primary owners execute acceptance. [The phase roadmap](../architecture/PHASE_ROADMAP.md) records ownership and exact prompt filenames; no future prompt is generated here.
 
 ## Phase 05 amendment (2026-10-14)
 
