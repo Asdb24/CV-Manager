@@ -1,0 +1,1063 @@
+import { test, expect, type Page, type Route } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import type {
+  AiAssessmentLatest,
+  AiCriterionProposal,
+  AiJob,
+  AiProposal,
+  AssessmentContext,
+  AssessmentResult,
+  AssessmentWrite,
+} from "../../packages/api-client/src/assessment";
+
+// M2 end-to-end tests for the desktop "Đề xuất AI" proposal flow.
+// Uses the already-seeded development stack for authentication, candidate,
+// application, and PDF endpoints, while mocking AI assessment routes with
+// deterministic synthetic data. Never resets the database or prints secrets.
+const root = path.resolve(import.meta.dirname, "../..");
+const devConfig = JSON.parse(
+  readFileSync(path.join(root, "infra/config/development.json"), "utf8"),
+) as { network: { api_origin: string } };
+const apiOrigin = devConfig.network.api_origin;
+
+async function fetchLiveInstanceId(): Promise<string | null> {
+  try {
+    const response = await fetch(`${apiOrigin}/auth/v1/instance`);
+    if (!response.ok) return null;
+    const body = (await response.json()) as { instance_id?: unknown };
+    return typeof body.instance_id === "string" ? body.instance_id : null;
+  } catch {
+    return null;
+  }
+}
+
+function installationMatches(
+  dir: string,
+  liveInstanceId: string | null,
+): boolean {
+  if (!liveInstanceId) return true;
+  const installationPath = path.join(dir, "installation.json");
+  if (!existsSync(installationPath)) return false;
+  try {
+    const parsed = JSON.parse(readFileSync(installationPath, "utf8")) as {
+      instance_id?: unknown;
+    };
+    return parsed.instance_id === liveInstanceId;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveDevStateDir(): Promise<string> {
+  const candidates: string[] = [];
+  const envDir = process.env["CV_DEV_STATE_DIR"];
+  if (envDir) candidates.push(envDir);
+  candidates.push(path.join(root, ".local/dev"));
+  // In linked git worktrees, .local/dev is gitignored and may live in another
+  // worktree of the same repository that owns the running development stack.
+  try {
+    const output = execFileSync("git", ["worktree", "list", "--porcelain"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    for (const line of output.split(/\r?\n/u)) {
+      if (!line.startsWith("worktree ")) continue;
+      const worktreeRoot = line.slice("worktree ".length).trim();
+      candidates.push(path.join(worktreeRoot, ".local/dev"));
+    }
+  } catch {
+    // Ignore git lookup errors and rely on direct candidates above.
+  }
+
+  const valid = candidates.filter(
+    (dir, index) =>
+      candidates.indexOf(dir) === index &&
+      existsSync(path.join(dir, "admin.json")) &&
+      existsSync(path.join(dir, "seed.json")),
+  );
+  if (valid.length === 0) {
+    throw new Error(
+      "DEV_STATE_REQUIRED: .local/dev/admin.json and seed.json not found",
+    );
+  }
+  const liveInstanceId = await fetchLiveInstanceId();
+  const matched = valid.find((dir) => installationMatches(dir, liveInstanceId));
+  return matched ?? valid[0] ?? path.join(root, ".local/dev");
+}
+
+const shotsDir = path.join(root, "docs/demo/m2");
+mkdirSync(shotsDir, { recursive: true });
+
+let admin: { login_name: string; password: string } = {
+  login_name: "",
+  password: "",
+};
+let candidateId = "";
+let applicationId = "";
+
+const SYNTHETIC_JOB_ID = "11111111-2222-4333-8444-555555555551";
+const SYNTHETIC_PREV_JOB_ID = "11111111-2222-4333-8444-555555555550";
+const SYNTHETIC_FAILED_JOB_ID = "11111111-2222-4333-8444-555555555552";
+const SYNTHETIC_RETRY_JOB_ID = "11111111-2222-4333-8444-555555555553";
+const SYNTHETIC_PROPOSAL_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1";
+const SYNTHETIC_CREATED_AT = "2026-11-23T05:10:00Z";
+const SYNTHETIC_FINISHED_AT = "2026-11-23T05:11:30Z";
+
+function makeJob(overrides: Partial<AiJob> = {}): AiJob {
+  return {
+    id: SYNTHETIC_JOB_ID,
+    application_id: applicationId,
+    state: "completed",
+    error_code: null,
+    created_at: SYNTHETIC_CREATED_AT,
+    finished_at: SYNTHETIC_FINISHED_AT,
+    ...overrides,
+  };
+}
+
+function selectSuggestedFacts(context: AssessmentContext): {
+  pythonFacts: string[];
+  databaseFacts: string[];
+} {
+  const experienceKinds = new Set(context.evidence_policy.experience_kinds);
+  const experienceFacts = context.facts.filter(
+    (fact) => fact.kind !== null && experienceKinds.has(fact.kind),
+  );
+  const skillFacts = context.facts.filter(
+    (fact) => fact.kind === null || !experienceKinds.has(fact.kind),
+  );
+
+  // Pick one skill fact and one experience fact for Python (allows up to level 4).
+  const pythonFacts: string[] = [];
+  if (skillFacts[0]) pythonFacts.push(skillFacts[0].review_id);
+  if (experienceFacts[0]) pythonFacts.push(experienceFacts[0].review_id);
+  if (pythonFacts.length < 2) {
+    for (const fact of context.facts) {
+      if (!pythonFacts.includes(fact.review_id)) {
+        pythonFacts.push(fact.review_id);
+      }
+      if (pythonFacts.length === 2) break;
+    }
+  }
+
+  // Pick one experience fact for Database (allows up to level 3, so level 2 fits).
+  const databaseFacts: string[] = [];
+  const dbCandidate =
+    experienceFacts[1] ?? experienceFacts[0] ?? context.facts[0];
+  if (dbCandidate) databaseFacts.push(dbCandidate.review_id);
+
+  return { pythonFacts, databaseFacts };
+}
+
+function buildFourStatusContext(context: AssessmentContext): AssessmentContext {
+  const hasTesting = context.criteria.some((item) => item.key === "testing");
+  const testingCriterion: AssessmentContext["criteria"][number] = {
+    key: "testing",
+    title: "Kiểm thử tự động",
+    description: "Viết kiểm thử đơn vị và kiểm thử tích hợp cho API.",
+    weight: "0",
+    mandatory: null,
+    levels: [
+      {
+        level: 1,
+        description: "Chỉ nhắc tên công cụ kiểm thử.",
+        duration: null,
+      },
+      {
+        level: 2,
+        description: "Viết kiểm thử cơ bản theo hướng dẫn.",
+        duration: null,
+      },
+      {
+        level: 3,
+        description: "Chủ động viết unit test cho tính năng mới.",
+        duration: null,
+      },
+      {
+        level: 4,
+        description: "Thiết kế bộ kiểm thử tích hợp và CI.",
+        duration: null,
+      },
+      {
+        level: 5,
+        description: "Dẫn dắt chuẩn chất lượng kiểm thử toàn nhóm.",
+        duration: null,
+      },
+    ],
+  };
+  return {
+    ...context,
+    criteria: hasTesting
+      ? context.criteria
+      : [...context.criteria, testingCriterion],
+  };
+}
+
+function buildSyntheticProposal(
+  context: AssessmentContext,
+  options: { includeTestingCriterion: boolean; jobId?: string },
+): AiProposal {
+  const { pythonFacts, databaseFacts } = selectSuggestedFacts(context);
+  const criteria: AiCriterionProposal[] = [
+    {
+      criterion_key: "python",
+      status: "MATCH",
+      level: 4,
+      reason: "scored",
+      probabilities: { "1": 0.02, "2": 0.05, "3": 0.13, "4": 0.68, "5": 0.12 },
+      quotes: [
+        {
+          page: 1,
+          start: 35,
+          end: 59,
+          text: "3 years Python developer",
+          kind: "SUPPORTED",
+        },
+        {
+          page: 1,
+          start: 7,
+          end: 23,
+          text: "Python, SQL, Git",
+          kind: "CONTEXTUAL",
+        },
+      ],
+      jd_keywords: ["Python", "API"],
+      explanation_vi:
+        "CV nêu rõ 3 năm phát triển Python kèm bộ kỹ năng Python, SQL, Git phù hợp mức 4.",
+      missing_vi: "",
+      suggested_review_ids: pythonFacts,
+    },
+    {
+      criterion_key: "database",
+      status: "PARTIAL",
+      level: 2,
+      reason: "declared_only",
+      probabilities: { "1": 0.15, "2": 0.65, "3": 0.12, "4": 0.05, "5": 0.03 },
+      quotes: [
+        {
+          page: 1,
+          start: 60,
+          end: 78,
+          text: "2 years PostgreSQL",
+          kind: "DECLARED",
+        },
+      ],
+      jd_keywords: ["PostgreSQL", "cơ sở dữ liệu"],
+      explanation_vi:
+        "CV có đề cập PostgreSQL nhưng chưa mô tả bài toán tối ưu truy vấn hay thiết kế bảng.",
+      missing_vi: "Chưa có thông tin về tối ưu truy vấn, index hoặc migration.",
+      suggested_review_ids: databaseFacts,
+    },
+    {
+      criterion_key: "teamwork",
+      status: "NOT_SHOWN",
+      level: null,
+      reason: "no_quotes",
+      probabilities: null,
+      quotes: [],
+      jd_keywords: ["review code", "nhóm sản phẩm"],
+      explanation_vi:
+        "CV chưa đề cập kinh nghiệm phối hợp nhóm hoặc quy trình review code.",
+      missing_vi: "Cần làm rõ cách phối hợp nhóm và kinh nghiệm review code.",
+      suggested_review_ids: [],
+    },
+  ];
+
+  if (options.includeTestingCriterion) {
+    criteria.push({
+      criterion_key: "testing",
+      status: "UNKNOWN",
+      level: null,
+      reason: "low_confidence",
+      probabilities: { "1": 0.22, "2": 0.25, "3": 0.24, "4": 0.18, "5": 0.11 },
+      quotes: [
+        {
+          page: 1,
+          start: 7,
+          end: 23,
+          text: "Python, SQL, Git",
+          kind: "DECLARED",
+        },
+      ],
+      jd_keywords: ["unit test", "pytest"],
+      explanation_vi:
+        "Các đoạn trích hiện có chưa đủ căn cứ rõ ràng để xác định mức kiểm thử tự động.",
+      missing_vi: "Chưa nêu khung kiểm thử và độ phủ kiểm thử đã thực hiện.",
+      suggested_review_ids: [],
+    });
+  }
+
+  return {
+    id: SYNTHETIC_PROPOSAL_ID,
+    job_id: options.jobId ?? SYNTHETIC_JOB_ID,
+    application_id: applicationId,
+    rubric_definition_id:
+      context.rubric_id ?? "99999999-aaaa-4bbb-8ccc-ddddddddddd1",
+    runtime_tag: "b11681",
+    manifest_digest: "synthetic-manifest-digest-m2",
+    criteria,
+    summary_vi:
+      "Ứng viên có nền tảng Python và PostgreSQL tốt; cần làm rõ thêm về làm việc nhóm và kiểm thử.",
+    verify_items_vi: [
+      "Xác minh quy mô hệ thống Python đã triển khai trong 3 năm.",
+      "Hỏi thêm kinh nghiệm tối ưu truy vấn và migration trên PostgreSQL.",
+    ],
+    interview_questions_vi: [
+      "Bạn đã xử lý bài toán hiệu năng API Python nào đáng chú ý nhất?",
+      "Trong nhóm trước đây, quy trình review code của bạn diễn ra như thế nào?",
+    ],
+    rejected_quotes: 2,
+    created_at: SYNTHETIC_FINISHED_AT,
+  };
+}
+
+async function fetchJsonContext(route: Route): Promise<AssessmentContext> {
+  const response = await route.fetch();
+  expect(response.status()).toBe(200);
+  return (await response.json()) as AssessmentContext;
+}
+
+async function signIn(page: Page): Promise<void> {
+  await page.goto("/");
+  await page.getByLabel("Tên đăng nhập").fill(admin.login_name);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  // Assert on the signed-in logout button rather than the password input so
+  // Playwright error output can never echo the password input element.
+  await expect(
+    page.getByRole("button", { name: "Đăng xuất", exact: true }),
+  ).toBeVisible();
+}
+
+async function openApplicationAssessment(page: Page) {
+  // Switch away first so returning mounts ApplicationsWorkspace and AssessmentPanel cleanly.
+  await page.evaluate(() => {
+    location.hash = "overview";
+  });
+  await page.evaluate((id) => {
+    location.hash = `candidates/${id}`;
+  }, candidateId);
+  await page
+    .getByRole("button", { name: /^Xem ứng tuyển/u })
+    .first()
+    .click();
+  const panel = page.getByRole("region", {
+    name: "Đánh giá hồ sơ",
+    exact: true,
+  });
+  const aiPanel = panel.getByRole("region", {
+    name: "Đề xuất AI",
+    exact: true,
+  });
+  await expect(aiPanel).toBeVisible();
+  return { panel, aiPanel };
+}
+
+test.describe.serial("M2 AI proposal desktop UI", () => {
+  let sharedPage: Page;
+
+  test.beforeAll(async ({ browser }) => {
+    const stateDir = await resolveDevStateDir();
+    const readState = (name: string) =>
+      JSON.parse(readFileSync(path.join(stateDir, name), "utf8")) as Record<
+        string,
+        unknown
+      >;
+    admin = readState("admin.json") as {
+      login_name: string;
+      password: string;
+    };
+    const seed = readState("seed.json") as {
+      candidates: string[];
+      applications: string[];
+    };
+    candidateId = seed.candidates[0] ?? "";
+    applicationId = seed.applications[0] ?? "";
+    if (!candidateId || !applicationId) {
+      throw new Error("SEED_REQUIRED: seed.json missing candidate/application");
+    }
+    const context = await browser.newContext({
+      viewport: { width: 1360, height: 900 },
+      locale: "vi-VN",
+    });
+    sharedPage = await context.newPage();
+    await signIn(sharedPage);
+  });
+
+  test.afterEach(async () => {
+    await sharedPage.unrouteAll({ behavior: "wait" });
+  });
+
+  test.afterAll(async () => {
+    try {
+      const logout = sharedPage.getByRole("button", {
+        name: "Đăng xuất",
+        exact: true,
+      });
+      if (await logout.isVisible()) {
+        await logout.click();
+      }
+    } finally {
+      await sharedPage.context().close();
+    }
+  });
+
+  test("1. AI unavailable shows Vietnamese reason and disables run button", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const base = await fetchJsonContext(route);
+      const mocked: AssessmentContext = {
+        ...base,
+        ai: "unavailable",
+        ai_reason: "LOCAL_AI_MODEL_MISSING",
+        job: null,
+        proposal: null,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mocked),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      const payload: AiAssessmentLatest = { job: null, proposal: null };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
+
+    await expect(aiPanel.getByText("AI chưa khả dụng")).toBeVisible();
+    await expect(
+      aiPanel.getByText("Chưa cài đặt đầy đủ tệp mô hình AI trên máy."),
+    ).toBeVisible();
+    await expect(
+      aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }),
+    ).toBeDisabled();
+    // Manual scoring table remains visible and usable.
+    await expect(panel.getByRole("table").first()).toBeVisible();
+
+    await panel.screenshot({
+      path: path.join(shotsDir, "01-ai-chua-kha-dung.png"),
+    });
+  });
+
+  test("2. Run AI shows running state, polls once, renders complete proposal and opens quote PDF page", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const runUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    let builtProposal: AiProposal | null = null;
+    let startedRun = false;
+    let pollCallsAfterRun = 0;
+    let capturedIdempotencyKey = "";
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const base = buildFourStatusContext(await fetchJsonContext(route));
+      builtProposal = buildSyntheticProposal(base, {
+        includeTestingCriterion: true,
+      });
+      const mocked: AssessmentContext = {
+        ...base,
+        ai: "idle",
+        ai_reason: null,
+        job: null,
+        proposal: null,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mocked),
+      });
+    });
+
+    await sharedPage.route(runUrl, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      capturedIdempotencyKey =
+        route.request().headers()["idempotency-key"] ?? "";
+      startedRun = true;
+      const runningJob = makeJob({ state: "running", finished_at: null });
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify(runningJob),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      if (!startedRun) {
+        const empty: AiAssessmentLatest = { job: null, proposal: null };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(empty),
+        });
+        return;
+      }
+      pollCallsAfterRun += 1;
+      const done: AiAssessmentLatest = {
+        job: makeJob({ state: "completed" }),
+        proposal: builtProposal,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(done),
+      });
+    });
+
+    const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
+
+    const runButton = aiPanel.getByRole("button", { name: "Chạy đề xuất AI" });
+    await expect(runButton).toBeEnabled();
+    await runButton.click();
+
+    expect(capturedIdempotencyKey).not.toBe("");
+
+    // Assert running state with polite live region and manual scoring unlocked.
+    const liveRegion = aiPanel.locator('[aria-live="polite"]');
+    await expect(liveRegion).toContainText("AI đang đánh giá…");
+    await expect(liveRegion).toContainText(
+      "Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể chấm thủ công trong lúc chờ.",
+    );
+    await expect(
+      aiPanel.getByRole("button", { name: "AI đang đánh giá…" }),
+    ).toBeDisabled();
+
+    await aiPanel.screenshot({
+      path: path.join(shotsDir, "02-ai-dang-danh-gia.png"),
+    });
+
+    // After one poll, the full proposal renders.
+    await expect(aiPanel.getByText("Tóm tắt", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    expect(pollCallsAfterRun).toBe(1);
+
+    // Disclaimer, timestamp, and rejected_quotes note.
+    await expect(
+      aiPanel.getByText(
+        "Đề xuất của AI chỉ để tham khảo; nhân viên quyết định mức cuối cùng.",
+      ),
+    ).toBeVisible();
+    await expect(
+      aiPanel.locator(`time[datetime="${SYNTHETIC_FINISHED_AT}"]`),
+    ).toBeVisible();
+    await expect(
+      aiPanel.getByText(/2 trích dẫn không khớp CV đã bị loại/u),
+    ).toBeVisible();
+
+    // General proposal sections: summary, verify items, interview questions.
+    await expect(
+      aiPanel.getByRole("region", { name: "Tóm tắt đề xuất AI" }),
+    ).toContainText("Ứng viên có nền tảng Python và PostgreSQL tốt");
+    await expect(
+      aiPanel.getByRole("region", { name: "Điều cần xác minh" }),
+    ).toContainText(
+      "Xác minh quy mô hệ thống Python đã triển khai trong 3 năm.",
+    );
+    await expect(
+      aiPanel.getByRole("region", { name: "Câu hỏi phỏng vấn" }),
+    ).toContainText(
+      "Bạn đã xử lý bài toán hiệu năng API Python nào đáng chú ý nhất?",
+    );
+
+    // Criterion 1: MATCH, level 4/5, SUPPORTED + CONTEXTUAL quotes, empty missing_vi hidden.
+    const pythonCard = aiPanel.getByRole("listitem", {
+      name: "Đề xuất AI cho tiêu chí Kinh nghiệm Python",
+    });
+    await expect(pythonCard.getByText("Khớp", { exact: true })).toBeVisible();
+    await expect(pythonCard.getByText("Mức đề xuất: 4/5")).toBeVisible();
+    await expect(pythonCard.getByText("Có sản phẩm/kết quả")).toBeVisible();
+    await expect(pythonCard.getByText("Có ngữ cảnh")).toBeVisible();
+    await expect(
+      pythonCard.getByText("Giải thích", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      pythonCard.getByText("Thông tin còn thiếu", { exact: true }),
+    ).toHaveCount(0);
+    await expect(pythonCard.getByText("Python", { exact: true })).toBeVisible();
+
+    // Expand probabilities and verify screen-reader labels.
+    await pythonCard
+      .locator("summary", { hasText: "Phân bố xác suất các mức 1–5" })
+      .click();
+    const probTable = pythonCard.getByRole("table", {
+      name: "Xác suất các mức cho Kinh nghiệm Python",
+    });
+    await expect(probTable).toBeVisible();
+    await expect(probTable.locator('[aria-label="Mức 4: 68%"]')).toBeVisible();
+
+    // Criterion 2: PARTIAL, level 2/5, declared_only reason, DECLARED quote, missing_vi shown.
+    const databaseCard = aiPanel.getByRole("listitem", {
+      name: "Đề xuất AI cho tiêu chí Cơ sở dữ liệu",
+    });
+    await expect(
+      databaseCard.getByText("Khớp một phần", { exact: true }),
+    ).toBeVisible();
+    await expect(databaseCard.getByText("Mức đề xuất: 2/5")).toBeVisible();
+    await expect(
+      databaseCard.getByText("(CV chỉ liệt kê, mức bị giới hạn)"),
+    ).toBeVisible();
+    await expect(
+      databaseCard.getByText("Chỉ liệt kê", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      databaseCard.getByText("Thông tin còn thiếu", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      databaseCard.getByText(
+        "Chưa có thông tin về tối ưu truy vấn, index hoặc migration.",
+      ),
+    ).toBeVisible();
+
+    // Criterion 3: NOT_SHOWN, level null -> "Chưa rõ" + no_quotes reason.
+    const teamworkCard = aiPanel.getByRole("listitem", {
+      name: "Đề xuất AI cho tiêu chí Làm việc nhóm",
+    });
+    await expect(
+      teamworkCard.getByText("CV chưa thể hiện", { exact: true }),
+    ).toBeVisible();
+    await expect(teamworkCard.locator(".ai-criterion-level")).toHaveText(
+      "Chưa rõ",
+    );
+    await expect(
+      teamworkCard.getByText("(Không có trích dẫn hợp lệ)"),
+    ).toBeVisible();
+    await expect(
+      teamworkCard.getByText("Thông tin còn thiếu", { exact: true }),
+    ).toBeVisible();
+
+    // Criterion 4: UNKNOWN, level null -> "Chưa rõ" + low_confidence reason.
+    const testingCard = aiPanel.getByRole("listitem", {
+      name: "Đề xuất AI cho tiêu chí Kiểm thử tự động",
+    });
+    await expect(
+      testingCard.locator(".ai-criterion-badges").getByText("Chưa rõ").first(),
+    ).toBeVisible();
+    await expect(testingCard.locator(".ai-criterion-level")).toHaveText(
+      "Chưa rõ",
+    );
+    await expect(testingCard.getByText("(AI chưa đủ chắc chắn)")).toBeVisible();
+
+    await aiPanel.screenshot({
+      path: path.join(shotsDir, "03-de-xuat-ai.png"),
+    });
+
+    // Click "trang 1" on a quote and confirm the PDF viewer opens at page 1.
+    await pythonCard
+      .getByRole("button", { name: "Mở PDF tại trang 1" })
+      .first()
+      .click();
+    const pdfDialog = sharedPage.getByRole("dialog");
+    await expect(pdfDialog).toBeVisible();
+    await expect(pdfDialog.getByText(/Trang 1\s*\/\s*\d+/u)).toBeVisible();
+    await sharedPage.keyboard.press("Escape");
+    await expect(pdfDialog).toBeHidden();
+    await expect(panel).toBeVisible();
+  });
+
+  test("3. Apply proposal pre-fills level and suggested facts, requires override reason on change, and sends ai_proposal_id + override_reason on save", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    let builtProposal: AiProposal | null = null;
+    let capturedWriteBody: AssessmentWrite | null = null;
+    let writeCalls = 0;
+
+    await sharedPage.route(contextUrl, async (route) => {
+      const method = route.request().method();
+      if (method === "GET") {
+        const base = await fetchJsonContext(route);
+        // Ensure a clean revision-0 baseline so only AI override rules apply.
+        const cleanBase: AssessmentContext = {
+          ...base,
+          current_revision: 0,
+          history: [],
+          ai: "idle",
+          ai_reason: null,
+          job: makeJob({ state: "completed" }),
+          proposal: null,
+        };
+        builtProposal = buildSyntheticProposal(cleanBase, {
+          includeTestingCriterion: false,
+        });
+        cleanBase.proposal = builtProposal;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(cleanBase),
+        });
+        return;
+      }
+      if (method === "POST") {
+        writeCalls += 1;
+        capturedWriteBody = route.request().postDataJSON() as AssessmentWrite;
+        const syntheticResult: AssessmentResult = {
+          replayed: false,
+          assessment: {
+            id: "bbbbbbbb-cccc-4ddd-8eee-fffffffffff1",
+            application_id: applicationId,
+            rubric_definition_id:
+              builtProposal?.rubric_definition_id ??
+              "99999999-aaaa-4bbb-8ccc-ddddddddddd1",
+            ai_proposal_id: capturedWriteBody.ai_proposal_id ?? null,
+            revision: 1,
+            previous_id: null,
+            actor_id: "11111111-1111-4111-8111-111111111111",
+            actor_login_name: admin.login_name,
+            reason: capturedWriteBody.reason ?? null,
+            total: null,
+            exact_total: null,
+            recommendation: "pending",
+            reasons: [],
+            mandatory: {},
+            ratings: capturedWriteBody.ratings.map((item) => ({
+              criterion_key: item.criterion_key,
+              level: item.level,
+              evidence_confirmed: item.evidence_confirmed,
+              evidence: [],
+              override_reason: item.override_reason ?? null,
+              source:
+                capturedWriteBody?.ai_proposal_id != null
+                  ? item.override_reason
+                    ? "ai_overridden"
+                    : "ai_confirmed"
+                  : "staff",
+            })),
+            created_at: SYNTHETIC_FINISHED_AT,
+          },
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(syntheticResult),
+        });
+        return;
+      }
+      return route.continue();
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      const payload: AiAssessmentLatest = {
+        job: makeJob({ state: "completed" }),
+        proposal: builtProposal,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
+
+    // Apply Python and Database proposals via "Dùng đề xuất".
+    await aiPanel
+      .getByRole("button", { name: "Dùng đề xuất cho Kinh nghiệm Python" })
+      .click();
+    await aiPanel
+      .getByRole("button", { name: "Dùng đề xuất cho Cơ sở dữ liệu" })
+      .click();
+
+    const pythonSelect = panel.getByLabel("Kinh nghiệm Python", {
+      exact: true,
+    });
+    const databaseSelect = panel.getByLabel("Cơ sở dữ liệu", { exact: true });
+    await expect(pythonSelect).toHaveValue("4");
+    await expect(databaseSelect).toHaveValue("2");
+
+    // Verify suggested_review_ids were pre-checked in the evidence selectors.
+    const pythonRow = panel.getByRole("row").filter({
+      has: sharedPage.getByText("Kinh nghiệm Python", { exact: true }),
+    });
+    const databaseRow = panel
+      .getByRole("row")
+      .filter({ has: sharedPage.getByText("Cơ sở dữ liệu", { exact: true }) });
+    await expect(pythonRow).toContainText("Đã chọn 2 dữ kiện");
+    await expect(databaseRow).toContainText("Đã chọn 1 dữ kiện");
+
+    // Change Python level from 4 to 3 -> required override reason input appears.
+    await pythonSelect.selectOption("3");
+    const overrideInput = pythonRow.getByLabel(/Lý do khác đề xuất AI/u);
+    await expect(overrideInput).toBeVisible();
+
+    // Attempting to save with empty override reason must be blocked.
+    await panel.getByRole("button", { name: "Lưu đánh giá" }).click();
+    expect(writeCalls).toBe(0);
+    await expect(
+      panel.getByText(
+        "Vui lòng nhập lý do khác đề xuất AI cho tất cả tiêu chí đã thay đổi trước khi lưu.",
+      ),
+    ).toBeVisible();
+
+    // Fill the override reason and capture screenshot before saving.
+    const overrideText =
+      "Phỏng vấn xác nhận ứng viên có 2 năm kinh nghiệm Python thực tế trong dự án sản phẩm.";
+    await overrideInput.fill(overrideText);
+
+    await panel.screenshot({
+      path: path.join(shotsDir, "04-dung-de-xuat-va-ly-do-khac-ai.png"),
+    });
+
+    // Save and verify request body includes ai_proposal_id and override_reason.
+    await panel.getByRole("button", { name: "Lưu đánh giá" }).click();
+    await expect(panel.getByText("Đã lưu đánh giá.")).toBeVisible();
+
+    expect(writeCalls).toBe(1);
+    expect(capturedWriteBody).not.toBeNull();
+    const sent = capturedWriteBody as unknown as AssessmentWrite;
+    expect(sent.ai_proposal_id).toBe(SYNTHETIC_PROPOSAL_ID);
+
+    const pythonRating = sent.ratings.find(
+      (rating) => rating.criterion_key === "python",
+    );
+    const databaseRating = sent.ratings.find(
+      (rating) => rating.criterion_key === "database",
+    );
+    const teamworkRating = sent.ratings.find(
+      (rating) => rating.criterion_key === "teamwork",
+    );
+    expect(pythonRating?.level).toBe(3);
+    expect(pythonRating?.override_reason).toBe(overrideText);
+    expect(databaseRating?.level).toBe(2);
+    expect(databaseRating?.override_reason ?? null).toBeNull();
+    expect(teamworkRating?.level).toBeNull();
+    expect(teamworkRating?.override_reason ?? null).toBeNull();
+  });
+
+  test("4. Job failed shows Vietnamese error message, stale proposal badge, and retry button", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const runUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    let earlierProposal: AiProposal | null = null;
+    let retried = false;
+    const failedJob = makeJob({
+      id: SYNTHETIC_FAILED_JOB_ID,
+      state: "failed",
+      error_code: "AI_TIMEOUT",
+    });
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const base = await fetchJsonContext(route);
+      earlierProposal = buildSyntheticProposal(base, {
+        includeTestingCriterion: false,
+        jobId: SYNTHETIC_PREV_JOB_ID,
+      });
+      const mocked: AssessmentContext = {
+        ...base,
+        ai: "failed",
+        ai_reason: "AI_TIMEOUT",
+        job: failedJob,
+        proposal: earlierProposal,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mocked),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      const payload: AiAssessmentLatest = {
+        job: retried
+          ? makeJob({
+              id: SYNTHETIC_RETRY_JOB_ID,
+              state: "running",
+              finished_at: null,
+            })
+          : failedJob,
+        proposal: earlierProposal,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    await sharedPage.route(runUrl, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      retried = true;
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify(
+          makeJob({
+            id: SYNTHETIC_RETRY_JOB_ID,
+            state: "queued",
+            finished_at: null,
+          }),
+        ),
+      });
+    });
+
+    const { aiPanel } = await openApplicationAssessment(sharedPage);
+
+    await expect(
+      aiPanel.getByText("Chạy đề xuất AI không thành công"),
+    ).toBeVisible();
+    await expect(
+      aiPanel.getByText("Mô hình AI không trả lời kịp thời gian cho phép."),
+    ).toBeVisible();
+    await expect(aiPanel.getByText("Đề xuất từ lần chạy trước")).toBeVisible();
+
+    const retryButton = aiPanel.getByRole("button", { name: "Chạy lại" });
+    await expect(retryButton).toBeVisible();
+    await expect(retryButton).toBeEnabled();
+
+    await aiPanel.screenshot({
+      path: path.join(shotsDir, "05-ai-that-bai.png"),
+    });
+
+    await retryButton.click();
+    expect(retried).toBe(true);
+    await expect(aiPanel.locator('[aria-live="polite"]')).toContainText(
+      "AI đang đánh giá…",
+    );
+  });
+
+  test("5. AI_BUSY returns 409 and shows Vietnamese busy message", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const runUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const base = await fetchJsonContext(route);
+      const mocked: AssessmentContext = {
+        ...base,
+        ai: "idle",
+        ai_reason: null,
+        job: null,
+        proposal: null,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mocked),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      const payload: AiAssessmentLatest = { job: null, proposal: null };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    await sharedPage.route(runUrl, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "AI_BUSY",
+          message: "AI runner is currently busy with another application.",
+          field: null,
+          reason: null,
+        }),
+      });
+    });
+
+    const { aiPanel } = await openApplicationAssessment(sharedPage);
+
+    await aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }).click();
+    await expect(
+      aiPanel.getByText("AI đang bận xử lý hồ sơ khác. Vui lòng thử lại sau."),
+    ).toBeVisible();
+
+    await aiPanel.screenshot({
+      path: path.join(shotsDir, "06-ai-dang-ban.png"),
+    });
+  });
+
+  test("6. Unknown criteria never display forbidden wording or level 1", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    let builtProposal: AiProposal | null = null;
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const base = buildFourStatusContext(await fetchJsonContext(route));
+      builtProposal = buildSyntheticProposal(base, {
+        includeTestingCriterion: true,
+      });
+      const mocked: AssessmentContext = {
+        ...base,
+        ai: "idle",
+        ai_reason: null,
+        job: makeJob({ state: "completed" }),
+        proposal: builtProposal,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mocked),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      const payload: AiAssessmentLatest = {
+        job: makeJob({ state: "completed" }),
+        proposal: builtProposal,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    const { aiPanel } = await openApplicationAssessment(sharedPage);
+    await expect(aiPanel.getByText("Tóm tắt", { exact: true })).toBeVisible();
+
+    // Check visible displayed text across the entire AI proposal panel.
+    const visiblePanelText = (
+      await aiPanel.evaluate((el) => (el as HTMLElement).innerText)
+    ).toLowerCase();
+    expect(visiblePanelText).not.toContain("ứng viên không có");
+    expect(visiblePanelText).not.toContain("không biết");
+
+    // Check both level = null ("Chưa rõ") criteria cards.
+    for (const title of ["Làm việc nhóm", "Kiểm thử tự động"]) {
+      const card = aiPanel.getByRole("listitem", {
+        name: `Đề xuất AI cho tiêu chí ${title}`,
+      });
+      await expect(card.locator(".ai-criterion-level")).toHaveText("Chưa rõ");
+      const headerText = (
+        await card
+          .locator(".ai-criterion-header")
+          .evaluate((el) => (el as HTMLElement).innerText)
+      ).toLowerCase();
+      expect(headerText).not.toContain("mức 1");
+      expect(headerText).not.toContain("mức đề xuất: 1/5");
+      expect(headerText).not.toContain("mức đề xuất: 0/5");
+
+      const visibleCardText = (
+        await card.evaluate((el) => (el as HTMLElement).innerText)
+      ).toLowerCase();
+      expect(visibleCardText).not.toContain("ứng viên không có");
+      expect(visibleCardText).not.toContain("không biết");
+      // Forbid "mức 1" as a rating while allowing the "các mức 1–5" scale label.
+      expect(visibleCardText).not.toMatch(/mức\s*1(?![–—-]\s*5)/u);
+      expect(visibleCardText).not.toContain("mức đề xuất: 1/5");
+      expect(visibleCardText).not.toContain("mức đề xuất: 0/5");
+    }
+  });
+});
