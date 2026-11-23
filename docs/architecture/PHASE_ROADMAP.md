@@ -26,10 +26,10 @@ Each row is a planned ownership boundary, not a generated execution prompt or au
 | 18 | `PHASE_18_EVALUATION_API_AND_REUSE.md` | Guarded canonical claims, full calculation/evidence identity, retry/restart/reupload and erasure-safe reuse | UNVERIFIED |
 | 19 | `PHASE_19_VIETNAMESE_EXPLANATIONS.md` | Vietnamese projections from persisted components/evidence; no frontend recalculation | UNVERIFIED |
 | 20 | `PHASE_20_EVALUATION_AND_PIPELINE_UI.md` | Official evaluation/evidence and manual stage UI, all async/error states | UNVERIFIED |
-| 21 | `PHASE_21_WINDOWS_LOCAL_AI_PROCESS.md` | Pinned actual ONNX INT8 CPU process, bounded resources, on-demand loading, offline developer inference in both modes | UNVERIFIED |
-| 22 | `PHASE_22_AI_SEMANTIC_EVIDENCE_RETRIEVAL.md` | Approved CV–JD rankings, precision/ties, locators and bounded omissions | UNVERIFIED |
-| 23 | `PHASE_23_AI_INFORMATION_TO_VERIFY.md` | Conservative rule-plus-AI findings with neutral evidence/provenance and no score/stage effect | UNVERIFIED |
-| 24 | `PHASE_24_VIETNAMESE_INTERVIEW_QUESTIONS.md` | Versioned grounded/editable Vietnamese templates; no free-form generation | UNVERIFIED |
+| 21 | `PHASE_21_WINDOWS_LOCAL_AI_PROCESS.md` | Pinned llama.cpp b11681 CPU `llama-server` running two local models one at a time (AI 1 Qwen3.5-4B Q4_K_M, AI 2 LiquidAI d1-3B Q8_0; [model manifest](../../contracts/model-manifest.json)), total working set of `llama-server` and every helper ≤ 5 GiB, on-demand loading, offline developer inference in both modes. M2 replaces the earlier ONNX plan; see [M2 local AI](../design/M2_LOCAL_AI.md) | UNVERIFIED |
+| 22 | `PHASE_22_AI_SEMANTIC_EVIDENCE_RETRIEVAL.md` | AI 1 verbatim CV quotes per criterion (`DECLARED`/`CONTEXTUAL`/`SUPPORTED`, `NFC+ws-collapse`, max 3), dropped when fabricated; M2 replaces the earlier semantic ranking ([local AI](../product/LOCAL_AI_CONTRACT.md) AI-003) | UNVERIFIED |
+| 23 | `PHASE_23_AI_INFORMATION_TO_VERIFY.md` | AI 1 neutral Vietnamese explanations, items to verify and interview questions, with no score/stage effect ([local AI](../product/LOCAL_AI_CONTRACT.md) AI-004) | UNVERIFIED |
+| 24 | `PHASE_24_VIETNAMESE_INTERVIEW_QUESTIONS.md` | AI 2 levels 1–5 or Unknown; staff confirm or override every level, with `override_reason` ([local AI](../product/LOCAL_AI_CONTRACT.md) AI-005). M2 replaces the earlier template plan | UNVERIFIED |
 | 25 | `PHASE_25_ADVISORY_ATTACHMENT_AND_REVIEW.md` | Current server authorization/manifest checks, claimed execution provenance and separate staff advice review | UNVERIFIED |
 | 26 | `PHASE_26_CONNECTED_JOB_PUBLICATION.md` | Connected Windows approval/publish/unpublish with pinned public projection | UNVERIFIED |
 | 27 | `PHASE_27_PUBLIC_JOB_SEARCH_AND_DETAIL.md` | Next.js approved browse/search/filter/detail, mobile UX and restricted generated client | UNVERIFIED |
@@ -49,7 +49,7 @@ Each row is a planned ownership boundary, not a generated execution prompt or au
 | 41 | `PHASE_41_CLEAN_OFFLINE_WINDOWS_QUALIFICATION.md` | Downloaded hash-verified artifacts on clean offline Windows, both distributions/core/AI and zero recipient setup | UNVERIFIED |
 | 42 | `PHASE_42_APPROVED_HTTPS_CONNECTED_QUALIFICATION.md` | Authorized synthetic HTTPS public/connected flows, TLS/origin/cache/abuse/CSRF and own-server transmission | UNVERIFIED |
 | 43 | `PHASE_43_SECURITY_PRIVACY_AND_ERASURE_QUALIFICATION.md` | Actual permission/log/device/file/erasure/backup footprint/security limits | UNVERIFIED |
-| 44 | `PHASE_44_RESOURCE_AND_AI_QUALITY_MEASUREMENTS.md` | 100 synthetic CV offline rows, actual Windows peak 1.5 GiB bound, failures/relevance/findings/questions and approved thresholds | UNVERIFIED |
+| 44 | `PHASE_44_RESOURCE_AND_AI_QUALITY_MEASUREMENTS.md` | 100 synthetic CV offline rows, actual Windows peak total working set ≤ 5 GiB ([AI qualification](../process/AI_QUALIFICATION.md) R2), failures/quotes/levels/verify items/questions and approved thresholds | UNVERIFIED |
 | 45 | `PHASE_45_FINAL_ACCEPTANCE_AND_HANDOFF.md` | Complete requirement/evidence/manifest/license/user/operator/recovery handoff; no fabricated certification | UNVERIFIED |
 
 ## Release and qualification amendment

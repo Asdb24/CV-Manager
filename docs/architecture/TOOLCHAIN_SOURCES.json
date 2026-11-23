@@ -282,22 +282,6 @@
       "license": "LGPL-3.0-only",
       "source": "https://pypi.org/pypi/psycopg/json",
       "wheel_cp313_windows": false
-    },
-    {
-      "name": "onnxruntime",
-      "version": "1.31.0",
-      "python": ">=3.11",
-      "license": "MIT License",
-      "source": "https://pypi.org/pypi/onnxruntime/json",
-      "wheel_cp313_windows": true
-    },
-    {
-      "name": "tokenizers",
-      "version": "0.23.3",
-      "python": ">=3.10",
-      "license": null,
-      "source": "https://pypi.org/pypi/tokenizers/json",
-      "wheel_cp313_windows": false
     }
   ],
   "typescript_selected": {

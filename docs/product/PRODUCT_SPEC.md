@@ -12,7 +12,7 @@ This specification defines the agreed product for internal staff of one recruitm
 
 ## 1. Authority and reading order
 
-The original supplied objective is preserved in [the Phase 01 prompt](../phases/PHASE_01_PRODUCT_SCOPE_AND_ACCEPTANCE.md). Read this document with [quality](QUALITY_ACCEPTANCE.md), [release](RELEASE_CONTRACT.md), [local AI](LOCAL_AI_CONTRACT.md), [deferred scope](DEFERRED_SCOPE.md), [decisions](../DECISIONS.md), [status](../STATUS.md) and [phase order](../phases/PHASE_INDEX.md). These are this project's authorities. No other recruitment project contributes implementation, approval or gate evidence.
+The original supplied objective is preserved in [the Phase 01 prompt](../phases/PHASE_01_PRODUCT_SCOPE_AND_ACCEPTANCE.md). Read this document with [quality](QUALITY_ACCEPTANCE.md), [release](RELEASE_CONTRACT.md), [local AI](LOCAL_AI_CONTRACT.md), [deferred scope](DEFERRED_SCOPE.md), [decisions](../DECISIONS.md), [status](../process/STATUS.md) and [phase order](../architecture/PHASE_ROADMAP.md). These are this project's authorities. No other recruitment project contributes implementation, approval or gate evidence.
 
 MUST means mandatory agreed behavior. A requirement's Owner is the primary implementation/qualification phase; supporting phases are named in quality scenarios. Each table row defines a stable ID and acceptance `AC-<ID>`. All rows use Given/When/Then, abbreviated G/W/T. Table cell text is normative. Phase 01 checks the definition of every row; it does not execute its future acceptance. A future specification change appends a decision and affected verification, rather than silently removing an ID.
 
@@ -57,7 +57,7 @@ Phase 03 owns physical relational design, constraints and forward migrations. Th
 
 ## 4. Required workflows and failures
 
-The core demonstration is company → position/JD/rubric → candidate/text PDF → reviewed facts → deterministic score/evidence/Vietnamese explanation → staff stage → CSV/PDF. Repeat it for the same candidate and a second position to demonstrate job-specific results. AI advice supplements the review; it is required but does not supply numeric rating inputs.
+The core demonstration is company → position/JD/rubric → candidate/text PDF → reviewed facts → deterministic score/evidence/Vietnamese explanation → staff stage → CSV/PDF. Repeat it for the same candidate and a second position to demonstrate job-specific results. AI advice supplements the review: AI 2 proposes levels that staff must confirm or override (with a reason); the AI never writes a rating or `cv.assessment` itself.
 
 Connected demonstration: an authenticated staff member approves and publishes a job; an anonymous visitor browses/searches/reads it, submits a valid text PDF/contact/consent, then receives a durable safe receipt. Connected staff review the inbox and explicitly create/link a candidate/application. Unpublish/expiry/revocation between form opening and final commit rejects a new submission and recovers pending files.
 
@@ -110,7 +110,7 @@ Every other transition is rejected. Every successful event records actor, from/t
 
 ### Canonical score shared contract
 
-Each criterion has stable key, job-relevant definition, exact nonnegative decimal/rational weight, rating adapter/version, evidence requirements, null-handling definition and optional mandatory predicate. Active rubric weights MUST sum exactly to 100. Ratings are integers 0, 1, 2, 3, 4 or null (Unknown). The labels 0–4 are a range, not a generic interchangeable adapter. Each criterion's immutable adapter maps reviewed facts to these values with complete thresholds, units, inclusivity, absent/contradictory cases and evidence rules. Manual ordinal ratings also require an immutable anchored definition, authorized reviewer and cited facts. AI similarity never maps to ratings.
+Each criterion has stable key, job-relevant definition, exact nonnegative decimal/rational weight, rating adapter/version, evidence requirements, null-handling definition and optional mandatory predicate. Active rubric weights MUST sum exactly to 100. Ratings are integers 0, 1, 2, 3, 4 or null (Unknown). The labels 0–4 are a range, not a generic interchangeable adapter. Each criterion's immutable adapter maps reviewed facts to these values with complete thresholds, units, inclusivity, absent/contradictory cases and evidence rules. Manual ordinal ratings also require an immutable anchored definition, authorized reviewer and cited facts. An AI 2 level proposal (1–5 or Unknown) becomes a rating only when staff confirm or override it through `assessment_write_v3`; the AI never writes `cv.assessment` itself (see [local AI](LOCAL_AI_CONTRACT.md) AI-005). Open point for the owner: `cv.assessment_rating.level` (migration 0048) and the rubric validators accept levels 1–5, not the 0–4 range above.
 
 For all positively weighted known ratings, exact component contribution is `weight * rating / 4`. Exact total is `sum(weight * rating) / 4`. Preserve exact arithmetic throughout. Round the final nonnegative total to integer using half-up only (`floor(exact_total + 0.5)`), never intermediate rounding or binary floating-point as canonical arithmetic. If any positive-weight rating is null, exact and integer totals are null; preserve known components and list missing criteria. A zero-weight Unknown does not prevent numeric total, but may leave a separate mandatory predicate Unknown. Never replace null with 0, average known values or renormalize weights.
 
@@ -118,7 +118,7 @@ Mandatory predicates yield pass/fail/unknown. Aggregate status is fail if any pr
 
 Calculation identity includes factual content in canonical form, document bytes/extraction and semantic evidence definition, JD/rubric content/version definitions, criterion order/keys, adapter and mandatory-predicate versions, fact-normalization/extraction rules, exact weight/rating representation, scoring implementation/contract version, Unknown/rounding rules, and any explicitly fixed reference date/calendar rules. Record both full definition and its integrity identity; a hash alone is not authority. Pin fact content separately from revision/upload provenance IDs. Transport IDs, filenames, host/port, request/upload IDs, current clock and display language are excluded. Evidence equality compares semantic page/span/criterion content; occurrence-specific authorized file links and audit provenance may differ without changing components/evidence meaning. Any date-dependent criterion must supply its immutable reference date; never silently use today.
 
-Reuse identity is additionally confined to current realm, tenant, person, purpose and privacy epoch. Equal inputs permit reuse only after current authority checks. Erasure destroys personal outputs, embeddings, hashes and reusable caches; later reupload gets a new privacy epoch and cannot restore erased history or discover past existence through equality.
+Reuse identity is additionally confined to current realm, tenant, person, purpose and privacy epoch. Equal inputs permit reuse only after current authority checks. Erasure destroys personal outputs (including local AI jobs and proposals with their quotes, explanations and questions, and AI inputs still held in memory), hashes and reusable caches; later reupload gets a new privacy epoch and cannot restore erased history or discover past existence through equality.
 
 | ID | Owner | Actor/precondition and required behavior | Failure behavior | Acceptance |
 | --- | --- | --- | --- | --- |
@@ -172,12 +172,13 @@ flowchart LR
     Local[Private local FastAPI / bounded worker]
     LDB[(Private local PostgreSQL)]
     LFiles[(Protected local files)]
-    AI[Local ONNX INT8 CPU advisory process]
+    AI[Local llama.cpp CPU advisory process, AI 1 then AI 2, one model at a time]
     UI --> Native
     Native -->|standalone| Local
     Local --> LDB
     Local --> LFiles
-    Native -->|approved input in either mode| AI
+    Local -->|M2 standalone approved input| AI
+    Native -.->|future M4 connected approved input| AI
   end
   subgraph Approved_Central_Server
     API[Staff and restricted public FastAPI]
@@ -195,11 +196,11 @@ flowchart LR
   API -->|authorized snapshot and guarded attachment| Native
 ```
 
-There is no local-to-server database replication edge. AI process inputs/outputs travel through the chosen native authority; canonical scoring remains an exact application-domain calculation in the chosen local/server API realm. No AI inference exists in public web or the central worker. Docker Compose may host development/test central dependencies; it is not in the recipient launch path.
+There is no local-to-server database replication edge. In standalone M2 the local API's `AiJobRunner` passes approved input to the AI process and stores its proposal ([ai_assessments.py](../../apps/api/src/cv_api/ai_assessments.py)); connected-mode input through the native authority is future M4 scope ([status](../process/STATUS.md)). Canonical scoring remains an exact application-domain calculation in the chosen local/server API realm. No AI inference exists in public web or the central worker. Docker Compose may host development/test central dependencies; it is not in the recipient launch path.
 
 Future unit/golden checks prove exact arithmetic and state definitions; integration checks use actual PostgreSQL/API/files; Windows/native/offline/network checks qualify their environments. Required checks and measurements are defined in quality, release and AI documents. No coverage percentage, hardware minimum, processing speed or legal retention duration is invented here. Threshold owners must approve/version unresolved measurement targets before their qualification gate.
 
-Tauri 2 with React/TypeScript/Vite supplies the required Windows shell. Next.js/React/TypeScript owns only the required public website. FastAPI/PostgreSQL with Alembic owns canonical staff/public boundaries and schema history. Private runtimes enable offline zero-recipient-setup operation; Docker Compose is development/test tooling only. Local pretrained embedding inference supplies advisory evidence without external AI calls or free-form text generation. Each dependency is required by the supplied objective, with compatible patch versions/licenses owned by Phase 02 and release manifest phases.
+Tauri 2 with React/TypeScript/Vite supplies the required Windows shell. Next.js/React/TypeScript owns only the required public website. FastAPI/PostgreSQL with Alembic owns canonical staff/public boundaries and schema history. Private runtimes enable offline zero-recipient-setup operation; Docker Compose is development/test tooling only. Two local generative models on llama.cpp `b11681`, CPU only and one model process at a time, supply advisory proposals without external AI calls: AI 1 (Qwen3.5-4B Q4_K_M) returns, under a JSON grammar, verbatim CV quotes and Vietnamese explanations, items to verify and interview questions, and AI 2 (LiquidAI d1-3B Q8_0) proposes levels 1–5 or Unknown; staff confirm or override every level. This replaces the Phase 01 choice of a non-generative local model ([M2 local AI design](../design/M2_LOCAL_AI.md), [pinned manifest](../../contracts/model-manifest.json)). Each dependency is required by the supplied objective, with compatible patch versions/licenses owned by Phase 02 and release manifest phases.
 
 Official references are recorded with scope and access date in [decisions](../DECISIONS.md). They support feasibility/contract choices, not evidence of implementation, legal approval or model quality in this product. The final Phase 01 definition/link/ownership review appears in [verification](../phases/PHASE_01_VERIFICATION.md).
 
