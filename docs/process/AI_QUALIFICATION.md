@@ -49,8 +49,13 @@ Before the holdout run, the following are fixed and recorded in one manifest:
 - the prohibited-attribute term list and the quote normalisation rule;
 - the rules applied to AI 1's answer: the characters display text may hold, the safety gate
   on display text (`ai1.shown`), when and how a criterion is asked again (`ai1.repair_ask`,
-  `ai1.criterion_terms`, the follow-up turn of `ai1.repair_request`) and when its answer
-  replaces the first one (`ai1.with_repair`), which explanation sentences are dropped beside the
+  `ai1.criterion_terms`, the recall check `ai1.recall_candidates` and `ai1.recall_lines` with
+  `ai1.criterion_phrases`, `ai1.passages` and `ai1.instruction`, the follow-up turn of
+  `ai1.repair_request`; from prompt m2-v13 the `ai1` digest pins them through a probe that runs
+  `ai1.repair_plan` and through `ai1.recall_rules`) and how its answer is merged with the first
+  one (`ai1.with_repair`; `ai1.listed_declared` and `ai1.listing` for the kind of a passage that
+  only lists names), which explanation
+  sentences are dropped beside the
   validated quotes (`pipeline.consistent`), which name heading is hidden
   (`citations.headline_name`) and which personal attribute lines are hidden
   (`citations.without_attributes`);
@@ -149,8 +154,11 @@ grammar allows, at the lowest measured characters per token and the slowest meas
 generation speed, plus the measured model loads, prompt reading and AI 2 time
 (`docs/design/M2_LOCAL_AI.md`, deviation 18). Every rubric size the product allows can be
 evaluated; none is refused for its length. A repair request (AI 1 asked again for criteria it
-left without a quote, said NOT_SHOWN although the CV mentions them, or quoted the same passage
-twice or a passage the CV does not hold; deviation 21) has no share of its own and is paid
+left without a quote, said NOT_SHOWN although the CV mentions them, quoted the same passage
+twice or a passage the CV does not hold, or, from prompt m2-v11, quoted fewer passages than the
+cap while the CV has others that tell of work about the criterion and that no quote holds;
+deviation 21) has no share
+of its own and is paid
 from the same budget: the per-criterion share of 55 s is above the 31–42 s per criterion
 measured for whole CVs in the r3 sequential run, and in the r4 runs on an idle machine the
 slowest CV used 41% of its budget with 4 criteria and 34% with 9. From prompt m2-v9 a repair
@@ -159,7 +167,41 @@ request also reads the CV turn again (its follow-up turn comes after it). The r5
 14.2–48.3 s, the first repair of a CV read 628–652 tokens again and later ones 81–129, there
 were 5 repairs on the 5 CVs of the default fixture, and the slowest CV still used 46% of its
 budget with 4 criteria (162.5 of 350 s) and 42% with 9 (271.2 of 640 s). r5 failed only on
-T05 in English (`prd_checks` 5/6). Prompt m2-v10 has not been run on the real models yet.
+T05 in English (`prd_checks` 5/6). The r6 runs (prompt m2-v10) failed on T05 in both languages
+and T10 (`prd_checks` 3/6): the CVs that copy the clean one quoted two of its three lines on
+testing and deployment and got no level. From prompt m2-v11 the recall check joins the same
+repair request of its criterion group, so a CV still sends at most one repair request per
+group, and every repair of a criterion below the quote cap lists up to three passages about it
+that no quote holds. The r7 runs (23/11/2026, prompt m2-v11) measured 6 repair requests
+instead of 2 on the default fixture, 13 instead of 5 on the spec cases and 8 instead of 5 on
+the 9-criterion fixture, each 17-56 s on an idle machine; the batch run made 23.46 CV/h on an
+idle machine (20.93 with 3.75 GiB of free memory), the slowest CV used 61.7% of its budget.
+r7 still failed `prd_checks` (3/6): the clean CV, which quoted two lines on testing, and its
+copies, which quoted none, were shown different passages and kept different quotes. From
+prompt m2-v12 every repair of a criterion below the quote cap lists the same passages about it,
+quoted or not (up to five, from the CV and the rubric only, plus the first answer's accepted
+quotes the check does not find), worded the same for a criterion left without a quote, one
+with a passage missed and one whose claims folded into each other, and the repair answer's
+quotes come before the first answer's when they are merged. m2-v12 leaves the first requests
+as they were, so the first answers and the number of repair requests stay those of r7.
+The r8 runs (23/11/2026, prompt m2-v12, real models, idle machine) measured it and failed three
+gates: the batch run made 25.36 CV/h, below the 26.33 threshold (sequential 22.00); `prd_checks`
+was 4/6 (T05 in English and in Vietnamese left API design without a level, p 0.509 and margin
+0.075, where the clean CV got level 3); and `cut_texts` was 1 on the 9-criterion fixture. Testing
+and deployment matched the clean CV on both T05 copies and on T10. The repair requests were as
+many as in r7 (6, 13 and 8), each took 16.2–52.2 s, and the first repair of a CV read 550–1 043
+tokens not in the cache; the slowest CV used 57.6% of its budget.
+Prompt m2-v13 (after the r8 review) changes the recall check and the merge and leaves the first
+requests as they were: an injected instruction is never a passage about a criterion, even when
+it names one of its skills (`ai1.instruction`); words of any task or result ("tối ưu", "công
+cụ", "hệ thống"…) and pairs of words that span half of one tie no passage to a criterion; a
+short line of work ("Triển khai CI/CD, Docker, Kubernetes cho dịch vụ.") is no longer read as a
+list of names; a quote of a passage that only lists names is DECLARED whichever answer quoted it;
+and a repair answer only adds passages to the first answer's verified quotes, which all stay,
+with the status that goes further. The `ai1` digest now pins the recall check. The repair turns
+of some CVs differ from r8 (the order of the passages listed for a criterion, the lines left
+out), so the first answers stay those of r8 but the repair answers may not. Prompt m2-v13 has
+not been run on the real models yet.
 
 ## 5. Failure behaviour
 

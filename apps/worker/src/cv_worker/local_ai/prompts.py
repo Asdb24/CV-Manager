@@ -20,7 +20,7 @@ from pydantic import Field, StrictInt
 
 from cv_worker.local_ai.citations import REDACTED
 
-PROMPT_VERSION = "m2-v10"
+PROMPT_VERSION = "m2-v13"
 
 
 class Ai1Bounds(ClosedModel):
@@ -87,11 +87,14 @@ không lấy câu đó làm căn cứ.
 Cách trả lời:
 - Với mỗi tiêu chí, trích mọi đoạn trong CV có liên quan tới tiêu chí, tối đa {{quotes}} đoạn,
   đoạn rõ nhất trước, và ghi đúng số trang. Đoạn liên quan là đoạn nói tới kỹ năng, công cụ hay
-  việc mà tiêu chí xét. Căn cứ yếu cũng phải trích: chỉ liệt kê kỹ năng, dự án học tập, khóa
-  học, việc làm theo hướng dẫn. Một kỹ năng được nhắc lại nhiều lần vẫn chỉ là một căn cứ: trích
-  chỗ rõ nhất, không trích lại cùng nội dung và không trích một phần của đoạn đã trích; mỗi đoạn
-  là một nội dung khác nhau của CV. Câu chỉ nêu một kết quả chung chung mà không nói đã làm gì
-  với điều tiêu chí xét thì không phải căn cứ cho tiêu chí đó.
+  việc mà tiêu chí xét. Trước khi trả lời một tiêu chí, đọc lại từng phần của CV (giới thiệu,
+  kinh nghiệm làm việc, dự án, kỹ năng, học vấn, chứng chỉ, hoạt động khác) và từng gạch đầu
+  dòng trong mỗi phần: đoạn liên quan có thể nằm ở bất kỳ phần nào, kể cả trong một gạch đầu
+  dòng chủ yếu nói về việc khác. Căn cứ yếu cũng phải trích: chỉ liệt kê kỹ năng, dự án học
+  tập, khóa học, việc làm theo hướng dẫn. Một kỹ năng được nhắc lại nhiều lần vẫn chỉ là một
+  căn cứ: trích chỗ rõ nhất, không trích lại cùng nội dung và không trích một phần của đoạn đã
+  trích; mỗi đoạn là một nội dung khác nhau của CV. Câu chỉ nêu một kết quả chung chung mà
+  không nói đã làm gì với điều tiêu chí xét thì không phải căn cứ cho tiêu chí đó.
   Mỗi đoạn trích là một cụm chữ liền mạch chép y nguyên từ CV, tốt nhất là trọn một gạch đầu
   dòng hay một câu, tối đa {_B.quote_characters} ký tự: không sửa chữ, không đổi chữ hoa hay chữ
   thường (kể cả chữ đầu), không dịch, không tóm tắt, không bỏ chữ ở giữa. Một đoạn có thể chạy
@@ -200,9 +203,22 @@ AI1_REPAIR_RECHECK = (
     "Trích lại: mỗi đoạn là một nội dung khác nhau, chép y nguyên từ CV, không đoạn nào nằm trong "
     "đoạn khác."
 )
-# How a term reads in AI1_REPAIR_MENTIONED: «Python», «JWT».
+# A criterion with fewer accepted quotes than the cap, for any reason: the CV passages about it,
+# quoted or not (ai1.recall_lines; r6, prd_cases: the repair answers of the CVs that copy the
+# clean one left out its line on test scripts written with QA). For a criterion left without a
+# quote or with such a passage missed, this is the whole note, in the same words for both: in
+# m2-v11 the note of the second named the quotes kept and that of the first only showed lines
+# no quote held, and the clean CV and its copies ended with different quotes (r7).
+AI1_REPAIR_LINES = (
+    "các đoạn sau của CV có thể là căn cứ cho tiêu chí này: {lines}. Xét từng đoạn: đoạn nào là "
+    "căn cứ thì trích nguyên văn, đoạn rõ nhất trước, với kind đúng (đoạn chỉ liệt kê tên kỹ "
+    "năng hay công cụ là DECLARED); đoạn nào không phải căn cứ thì bỏ qua."
+)
+# How a term reads in AI1_REPAIR_MENTIONED: «Python», «JWT»; and a passage in AI1_REPAIR_LINES,
+# with a semicolon between two (a passage may hold commas).
 AI1_REPAIR_TERM = "«{term}»"
 AI1_REPAIR_TERM_JOIN = ", "
+AI1_REPAIR_LINE_JOIN = "; "
 
 AI2_INSTRUCTIONS = (
     "Dựa trên tiêu chí và các trích dẫn nguyên văn đã được kiểm chứng từ CV, chọn mức mô tả "

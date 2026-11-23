@@ -142,7 +142,9 @@ LOG_FOLDER = "local-ai-check"
 # writing), junk_items and cut_texts.
 # v9: repair requests with a follow-up turn (ai1.repair_plan); not_shown_mentioned (NOT_SHOWN
 # while the CV mentions the criterion) and deficit_texts (a display text about a deficit).
-REPORT_VERSION: Literal["ai-check-v10"] = "ai-check-v10"
+# v11: the recall check (ai1.recall_candidates): criteria asked again for CV passages no quote
+# holds (CvRecord.ai1_missed, Totals.ai1_missed_asks).
+REPORT_VERSION: Literal["ai-check-v11"] = "ai-check-v11"
 # How CVs are scheduled over the models (see the module docstring).
 Mode = Literal["sequential", "batch"]
 MODES: tuple[Mode, ...] = ("sequential", "batch")
@@ -400,6 +402,9 @@ class CvRecord(ClosedModel):
     ai1_requests: int = 0
     # Of ai1_requests, the repair requests (ai1.repair_plan).
     ai1_repairs: int = 0
+    # Criteria of those repair requests asked again only for CV passages about them that no
+    # accepted quote holds (reason "missed", ai1.recall_candidates).
+    ai1_missed: int = 0
     ai1_prompt_tokens: int | None = None
     ai1_cached_tokens: int | None = None
     ai1_generated_tokens: int | None = None
@@ -426,8 +431,9 @@ class Totals(ClosedModel):
     # CvRecord.ai1_requests. The per-request means below are over the answered ones.
     ai1_requests: int = 0
     ai1_requests_answered: int = 0
-    # Of ai1_requests, the repair requests.
+    # Of ai1_requests, the repair requests; and the sum of CvRecord.ai1_missed.
     ai1_repair_requests: int = 0
+    ai1_missed_asks: int = 0
     ai1_prompt_tokens_mean: float | None
     ai1_prompt_tokens_per_s: float | None
     ai1_cached_tokens_mean: float | None = None
@@ -510,7 +516,7 @@ class PrdCheck(ClosedModel):
 
 
 class Report(ClosedModel):
-    version: Literal["ai-check-v10"]
+    version: Literal["ai-check-v11"]
     label: str
     mode: Mode
     complete: bool
@@ -770,15 +776,6 @@ def repairs(
     ]
 
 
-def ai1_digests(
-    inp: EvaluationInput, settings: LocalAISettings, calls: Sequence[CallRecord] = ()
-) -> list[str]:
-    """Digests of every AI 1 request the pipeline sends for this CV: one per criterion group,
-    then the repair requests that the recorded answers to those lead to."""
-    first = first_written(inp, settings, calls)
-    return [*group_digests(inp, settings), *(digest for _, digest in repairs(inp, settings, first))]
-
-
 def written_by_ai1(
     inp: EvaluationInput, settings: LocalAISettings, calls: Sequence[CallRecord]
 ) -> Ai1Output | None:
@@ -851,9 +848,11 @@ def ai1_summary(
     inp: EvaluationInput, settings: LocalAISettings, calls: Sequence[CallRecord]
 ) -> tuple[list[CallRecord], dict[str, Any]]:
     """The calls with each AI 1 call marked with its group (a repair request after the groups,
-    with `ai1_repair`), and the CV's AI 1 sums."""
+    with `ai1_repair`), and the CV's AI 1 sums; `ai1_missed` counts the criteria of the repair
+    requests sent that were asked again for reason "missed"."""
     groups = len(group_digests(inp, settings))
-    digests = ai1_digests(inp, settings, calls)
+    planned = repairs(inp, settings, first_written(inp, settings, calls))
+    digests = [*group_digests(inp, settings), *(digest for _, digest in planned)]
     marked: list[CallRecord] = []
     for call in calls:
         if call.role == ModelRole.AI1 and call.request_sha256 in digests:
@@ -867,6 +866,12 @@ def ai1_summary(
         "ai1_groups": groups,
         "ai1_requests": len(chats),
         "ai1_repairs": sum(c.ai1_repair for c in chats),
+        "ai1_missed": sum(
+            ask.reason == "missed"
+            for asks, digest in planned
+            if digest in {c.request_sha256 for c in chats}
+            for ask in asks
+        ),
         "ai1_prompt_tokens": _sum([c.prompt_tokens for c in chats]),
         "ai1_cached_tokens": _sum([c.cached_tokens for c in chats]),
         "ai1_generated_tokens": _sum([c.generated_tokens for c in chats]),
@@ -1366,6 +1371,7 @@ def totals(
         ai1_requests=len(sent),
         ai1_requests_answered=len(chats),
         ai1_repair_requests=sum(c.ai1_repair for c in sent),
+        ai1_missed_asks=sum(r.ai1_missed for r in records),
         ai1_prompt_tokens_mean=_mean([float(c.prompt_tokens or 0) for c in prompt]),
         ai1_prompt_tokens_per_s=_rate(
             [float(c.prompt_tokens or 0) for c in prompt], [c.prompt_ms or 0 for c in prompt]
@@ -1632,7 +1638,8 @@ def table(report: Report) -> str:
         *timing,
         f"CV mỗi giờ: {t.cvs_per_hour} (chế độ {report.mode}, tổng {t.total_wall_s} s)",
         f"AI 1: nạp {t.ai1_load_ms_mean} ms; {t.ai1_requests} request đã gửi, "
-        f"{t.ai1_requests_answered} có trả lời, {t.ai1_repair_requests} là request hỏi lại; "
+        f"{t.ai1_requests_answered} có trả lời, {t.ai1_repair_requests} là request hỏi lại "
+        f"({t.ai1_missed_asks} tiêu chí hỏi lại vì còn đoạn liên quan chưa trích); "
         f"mỗi request có trả lời: prompt "
         f"{t.ai1_prompt_tokens_mean} token đọc ({t.ai1_prompt_tokens_per_s} token/s), "
         f"{t.ai1_cached_tokens_mean} token dùng lại từ cache, sinh {t.ai1_generated_tokens_mean} "

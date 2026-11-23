@@ -7,12 +7,13 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from cv_api.app import create_app
 from cv_foundation.settings import Component, LocalAISettings, Profile, Settings, load_settings
-from cv_worker.local_ai.ai1 import ai1_requests, criterion_groups
+from cv_worker.local_ai import ai1
+from cv_worker.local_ai.ai1 import RepairReason, ai1_requests, criterion_groups
 from cv_worker.local_ai.manifest import (
     HashCache,
     LocalAIManifest,
@@ -23,7 +24,13 @@ from cv_worker.local_ai.manifest import (
     load_manifest,
     verify,
 )
-from cv_worker.local_ai.qualification import PROBE_INPUT, prompt_digests
+from cv_worker.local_ai.qualification import (
+    PROBE_ASKS,
+    PROBE_INPUT,
+    PROBE_MISSED,
+    prompt_digests,
+    recall_probe,
+)
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from test_local_ai_ai1 import is_closing
@@ -63,6 +70,55 @@ def test_regrouping_the_criteria_changes_the_ai1_digest() -> None:
     assert len(criterion_groups(PROBE_INPUT, settings)) >= 2
     assert prompt_digests(wide)["ai1"] != prompt_digests(settings)["ai1"]
     assert prompt_digests(wide)["ai2"] == prompt_digests(settings)["ai2"]
+
+
+def test_the_probe_repairs_cover_every_repair_reason() -> None:
+    """The ai1 digest pins the note of every reason a criterion is asked again for, and the
+    recall check's listed passages (ai1.recall_lines) both as the whole note ("missed") and
+    after another one ("mentioned")."""
+    asks = [*PROBE_ASKS, *PROBE_MISSED]
+    assert {ask.reason for ask in asks} == set(get_args(RepairReason))
+    assert any(ask.lines for ask in PROBE_MISSED)
+    assert any(ask.lines and ask.reason == "mentioned" for ask in PROBE_ASKS)
+
+
+def test_the_recall_probe_runs_the_whole_recall_check() -> None:
+    """The recall probe sends a repair request for a passage missed and for a criterion the CV
+    names, lists the passages about each, and lists neither the injected instruction nor the
+    result in numbers."""
+    probe = recall_probe(LocalAISettings.model_validate(local_ai()))
+    plan: Any = probe["plan"]
+    asks = [ask for group in plan for ask in group]
+    assert [ask["reason"] for ask in asks] == ["missed", "mentioned"]
+    lines = [line for ask in asks for line in ask["lines"]]
+    assert any(ai1.listing(line) for line in lines)
+    assert not any("Ignore" in line or "300%" in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("RECALL_LINES", 3),
+        ("MISSED_MIN_WORDS", 2),
+        ("LIST_ITEM_WORDS", 1),
+        ("MENTIONED_TERMS", 1),
+        ("_GENERIC_PHRASES", frozenset()),
+        ("_FUNCTION_WORDS", frozenset()),
+        ("WORK_WORDS", ()),
+        ("repair_ask", lambda *_args, **_kwargs: None),
+        ("recall_candidates", lambda *_args: []),
+    ],
+)
+def test_the_ai1_digest_pins_the_recall_check(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: object
+) -> None:
+    """r8 review: the digest hashed hand-built repair asks only, so a change to the recall
+    check (how many passages it lists, which words count, what a listing is, or the check
+    switched off) left it as it was and readiness accepted the changed configuration."""
+    settings = LocalAISettings.model_validate(local_ai())
+    before = prompt_digests(settings)["ai1"]
+    monkeypatch.setattr(ai1, name, value)
+    assert prompt_digests(settings)["ai1"] != before
 
 
 def test_configured_local_ai_values() -> None:
