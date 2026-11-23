@@ -311,3 +311,282 @@
   border-radius: var(--radius-control);
   background: var(--muted);
 }
+
+.assessment-panel .assessment-override {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 10px;
+  padding-block-start: 8px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+.assessment-panel .assessment-override label {
+  font-weight: 600;
+}
+.assessment-panel .assessment-override textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.ai-proposal-panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+}
+.ai-proposal-panel :is(h5, h6, p, li, blockquote, td, th, strong, span) {
+  overflow-wrap: anywhere;
+}
+.ai-proposal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ai-proposal-title-group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+.ai-proposal-panel h5 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ai-proposal-panel h6 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.ai-proposal-disclaimer {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--readable-muted);
+}
+.ai-proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ai-proposal-live:empty {
+  display: none;
+}
+.ai-proposal-status {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--muted);
+}
+.ai-proposal-status p {
+  margin: 0;
+}
+.ai-proposal-status-running {
+  border-color: var(--action-background);
+}
+.ai-proposal-status-error {
+  border-color: var(--destructive);
+}
+.ai-proposal-status-error strong {
+  color: var(--destructive);
+}
+.ai-proposal-notice {
+  margin: 0;
+}
+.ai-proposal-body {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.ai-proposal-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ai-proposal-meta {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--readable-muted);
+}
+.ai-stale-badge {
+  border-color: var(--destructive);
+  color: var(--destructive);
+}
+.ai-general-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.ai-general-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--muted);
+}
+.ai-general-card p {
+  margin: 0;
+}
+.ai-general-card ul {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: grid;
+  gap: 6px;
+}
+.ai-criteria-list {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.ai-criterion-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+}
+.ai-criterion-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ai-criterion-heading {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+.ai-criterion-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ai-criterion-level {
+  font-weight: 600;
+}
+.ai-criterion-reason {
+  font-size: 0.8125rem;
+  color: var(--readable-muted);
+}
+.ai-criterion-section {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ai-criterion-section > strong {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--readable-muted);
+}
+.ai-criterion-section > p {
+  margin: 0;
+}
+.ai-keyword-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-keyword-chip {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ai-quote-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-quote-item {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--border);
+  background: var(--muted);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+.ai-quote-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.ai-quote-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.application-workspace .ai-quote-page-btn {
+  min-height: 28px;
+  padding: 2px 6px;
+}
+.ai-probabilities {
+  border-top: 1px solid var(--border);
+  padding-block-start: 8px;
+}
+.ai-probabilities summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--readable-muted);
+}
+.ai-prob-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block-start: 8px;
+  font-size: 0.8125rem;
+}
+.ai-prob-table th,
+.ai-prob-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+.ai-prob-table tbody th {
+  width: 4.5rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ai-prob-table tbody td:last-child {
+  width: 4.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ai-prob-track {
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-control);
+  background: var(--muted);
+  overflow: hidden;
+}
+.ai-prob-fill {
+  height: 100%;
+  background: var(--action-background);
+}
