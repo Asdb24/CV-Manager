@@ -3,6 +3,8 @@
 import unicodedata
 
 import pytest
+from cv_api.ai_assessments import evaluation_input
+from cv_worker.local_ai.ai1 import EvaluationInput
 from cv_worker.local_ai.citations import (
     REDACTED,
     Span,
@@ -18,8 +20,9 @@ from cv_worker.local_ai.citations import (
     without_attributes,
     without_name,
 )
-from cv_worker.pdf_normalization import Assertion, normalize_pdf_pages
+from cv_worker.pdf_normalization import MAX_ASSERTIONS, Assertion, normalize_pdf_pages
 from cv_worker.pdf_normalization import Span as ExtractionSpan
+from test_rubric_definitions import definition_data
 
 PAGE_1 = (
     "Nguyễn Văn An\n"
@@ -356,10 +359,77 @@ def test_unclassified_lines_hide_what_the_parser_withheld(withheld: str) -> None
     contact = hidden_spans(extraction.assertions)
     # Contact spans alone leave the withheld line readable.
     assert "example.invalid" in redact_pages([text], contact)[0]
-    spans = unclassified_lines([text], extraction.assertions)
+    spans = unclassified_lines(
+        [text], extraction.assertions, limit_reached=extraction.coverage.assertion_limit_reached
+    )
     [page] = redact_pages([text], [*contact, *spans])
     assert "example.invalid" not in page and "0901234567" not in page
     assert "3 năm Python tại Công ty Mẫu" in page
+
+
+def capped_cv(before: int, *, cut: str, after: str = "Điện thoại: 0901234567") -> list[str]:
+    """Pages of a CV with `before` one-skill lines, then the line `cut` and the line `after`
+    (each a line of its own), and a second page with a contact line."""
+    return [
+        "\n".join(["Kỹ năng: Python"] * before + [cut, after]),
+        "Kinh nghiệm\nEmail: page.two@example.invalid",
+    ]
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        # The limit falls inside the mixed line: its skill is kept, its contact dropped.
+        MAX_ASSERTIONS - 1,
+        # The limit falls exactly before the mixed line: nothing of it is kept.
+        MAX_ASSERTIONS,
+    ],
+)
+def test_unclassified_lines_hide_the_line_cut_by_the_assertion_limit(before: int) -> None:
+    pages = capped_cv(before, cut="Kỹ năng: SQL | Email: cut.line@example.invalid")
+    extraction = normalize_pdf_pages(
+        [
+            {"page": number, "state": "extracted", "text": text, "reason": None}
+            for number, text in enumerate(pages, start=1)
+        ],
+        content_digest="0" * 64,
+    )
+    assert extraction.coverage.assertion_limit_reached
+    assert len(extraction.assertions) == MAX_ASSERTIONS
+    contact = hidden_spans(extraction.assertions)
+    spans = unclassified_lines(pages, extraction.assertions, limit_reached=True)
+    redacted = redact_pages(pages, [*contact, *spans])
+    text = "\n".join(redacted)
+    # Neither the cut line, the lines after it nor the next page reach AI 1.
+    assert "example.invalid" not in text and "0901234567" not in text and "SQL" not in text
+    assert redacted[0].splitlines()[-2:] == [REDACTED, REDACTED]
+    assert redacted[1] == f"{REDACTED}\n{REDACTED}"
+    # Fully classified lines before the limit stay readable (one at most is lost).
+    assert redacted[0].splitlines()[: before - 1] == ["Kỹ năng: Python"] * (before - 1)
+
+
+def test_ai1_input_hides_the_contact_the_assertion_limit_dropped() -> None:
+    pages = capped_cv(MAX_ASSERTIONS - 1, cut="Kỹ năng: SQL | Email: cut.line@example.invalid")
+    extraction = normalize_pdf_pages(
+        [{"page": 1, "state": "extracted", "text": pages[0], "reason": None}],
+        content_digest="0" * 64,
+    )
+    kept = [a for a in extraction.assertions if pages[0][a.locator.start :].startswith("SQL")]
+    # The parser kept the skill of the cut line and dropped its contact assertion.
+    assert kept and not any(a.kind == "contact" for a in extraction.assertions)
+    inp = evaluation_input(
+        {
+            "extraction": extraction.model_dump(mode="json"),
+            "reviews": [],
+            "definition": definition_data(),
+            "position_title": "Lập trình viên Python",
+            "jd_text": "Cần kinh nghiệm Python.",
+        }
+    )
+    assert isinstance(inp, EvaluationInput)
+    [page] = inp.pages
+    assert "cut.line@example.invalid" not in page and "0901234567" not in page
+    assert page.splitlines()[-2:] == [REDACTED, REDACTED]
 
 
 def test_unclassified_lines_keep_every_line_with_an_assertion() -> None:
@@ -367,6 +437,7 @@ def test_unclassified_lines_keep_every_line_with_an_assertion() -> None:
     found = unclassified_lines(
         [text, "trang hai"],
         [assertion("skill", hidden(1, text, "Python")), assertion("skill", hidden(1, text, "Git"))],
+        limit_reached=False,
     )
     summary = text.index("Tóm tắt")
     # Only the lines without an assertion, without their outer space; a blank line is skipped.

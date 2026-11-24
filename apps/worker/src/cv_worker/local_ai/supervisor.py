@@ -1,10 +1,12 @@
 """Starts one pinned llama-server at a time, watches its memory and always stops it.
 
-A model process lives only inside `Supervisor.model(role)`. Before it starts, free physical
-memory must cover the model file plus the configured headroom. While it runs, a sampler reads
-its peak working set every 250 ms and kills it above the configured ceiling. On leaving the
-block, normally or by an exception, the process is terminated, given 5 s, then killed; the lock
-that keeps a second model from starting is released only after the process has exited.
+A model process lives only inside `Supervisor.model(role)`. Before it starts, the preflight
+(`pinned_preflight` in production) rehashes the runtime and the model against the manifest, and
+free physical memory must cover the model file plus the configured headroom. While it runs, a
+sampler reads its peak working set every 250 ms and kills it above the configured ceiling. On
+leaving the block, normally or by an exception, the process is terminated, given 5 s, then
+killed; the lock that keeps a second model from starting is released only after the process has
+exited.
 
 The child gets an allowlisted environment and runs in the runtime's own folder, so neither a
 secret of the API nor a library outside the manifest reaches it. A model is trusted only once
@@ -34,7 +36,14 @@ from typing import Protocol
 from cv_foundation.settings import ClosedModel, LocalAISettings
 from pydantic import Field, model_validator
 
-from cv_worker.local_ai.manifest import AssetRole, LocalAIManifest
+from cv_worker.local_ai.manifest import (
+    DEFAULT_CACHE,
+    AssetRole,
+    HashCache,
+    LocalAIManifest,
+    VerificationState,
+    verify_launch,
+)
 from cv_worker.local_ai.manifest import locate as locate_asset
 
 LOOPBACK = "127.0.0.1"
@@ -62,6 +71,7 @@ class ModelRole(StrEnum):
 MESSAGES_VI = {
     "AI_RUNTIME_MISSING": "Thiếu chương trình chạy mô hình AI.",
     "AI_MODEL_MISSING": "Thiếu tệp mô hình AI.",
+    "AI_MODEL_CORRUPT": "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
     "AI_MEMORY_UNAVAILABLE": "Máy không còn đủ RAM trống để nạp mô hình AI.",
     "AI_MEMORY_LIMIT": "Mô hình AI dùng vượt mức RAM cho phép nên đã bị dừng.",
     "AI_START_TIMEOUT": "Mô hình AI không khởi động kịp thời gian cho phép.",
@@ -97,6 +107,34 @@ class Launcher(Protocol):
     """Starts the runtime from an argument list, never through a shell."""
 
     def __call__(self, argv: list[str], env: dict[str, str]) -> subprocess.Popen[bytes]: ...
+
+
+# Checks the pinned files right before `role`'s process starts; raises LocalAIError if not.
+Preflight = Callable[[ModelRole], None]
+LAUNCH_CODES = {
+    # A runtime that differs from the pinned build is not the runtime we qualified.
+    VerificationState.RUNTIME_MISSING: "AI_RUNTIME_MISSING",
+    VerificationState.MODEL_MISSING: "AI_MODEL_MISSING",
+    VerificationState.MODEL_CORRUPT: "AI_MODEL_CORRUPT",
+}
+
+
+def pinned_preflight(
+    manifest: LocalAIManifest,
+    runtime_root: Path,
+    model_root: Path,
+    *,
+    cache: HashCache = DEFAULT_CACHE,
+) -> Preflight:
+    """`manifest.verify_launch` before every start: a digest readiness remembers is never
+    enough to run a file, since a file can change without changing what readiness compares."""
+
+    def preflight(role: ModelRole) -> None:
+        result = verify_launch(manifest, runtime_root, model_root, role.value, cache=cache)
+        if result.state != VerificationState.READY:
+            raise LocalAIError(LAUNCH_CODES[result.state])
+
+    return preflight
 
 
 def scrubbed_environment(source: Mapping[str, str]) -> dict[str, str]:
@@ -158,7 +196,7 @@ class LocalAIPaths(ClosedModel):
     def resolve(
         cls, manifest: LocalAIManifest, runtime_root: Path, model_root: Path, log_root: Path
     ) -> LocalAIPaths:
-        """Absolute paths of the pinned files. Hashes are checked by `manifest.verify`."""
+        """Absolute paths of the pinned files. Hashes are checked by `pinned_preflight`."""
         server = next(
             a for a in manifest.assets if a.role == AssetRole.RUNTIME and a.path == manifest.server
         )
@@ -578,10 +616,13 @@ class Supervisor:
         settings: LocalAISettings,
         paths: LocalAIPaths,
         launcher: Launcher = popen_launcher,
+        *,
+        preflight: Preflight | None = None,
     ) -> None:
         self._settings = settings
         self._paths = paths
         self._launcher = launcher
+        self._preflight = preflight
         self._lock = threading.Lock()
         self._job = _new_job()
         # Guards `_active` and `_stopping` between the caller and `stop`.
@@ -643,6 +684,13 @@ class Supervisor:
                     raise LocalAIError("AI_RUNTIME_MISSING")
                 if not model.path.is_file():
                     raise LocalAIError("AI_MODEL_MISSING")
+                if self._preflight is not None:
+                    self._preflight(role)
+                    # A stop asked for while the files were hashed starts no process.
+                    if self._stopping:
+                        raise LocalAIError(INTERRUPTED)
+                    # Hashing is not loading: load_ms and the startup timeout start after it.
+                    started = time.monotonic()
                 available = available_memory_bytes()
                 if available is None or available < (
                     model.bytes + self._settings.memory_headroom_bytes

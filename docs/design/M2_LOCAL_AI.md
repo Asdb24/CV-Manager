@@ -114,8 +114,12 @@ class LocalAIManifest(ClosedModel):
 
 `verify(manifest, runtime_root, model_root) -> Verification` với
 `state ∈ {ready, disabled, runtime_missing, model_missing, model_corrupt}`; băm được nhớ theo
-(đường dẫn, kích thước, mtime). `/ready` báo `local_ai` từ đây, không bao giờ nạp mô hình để
-kiểm tra.
+đường dẫn và định danh file (`st_dev`, `st_ino`, kích thước, `st_mtime_ns`, `st_ctime_ns`).
+`/ready` báo `local_ai` từ đây, không bao giờ nạp mô hình để kiểm tra. Mã băm đã nhớ chỉ quyết
+định có nhận việc hay không, không đủ để chạy file: trên Windows, file bị ghi đè tại chỗ rồi
+đặt lại mtime giữ nguyên mọi trường trên. Vì vậy `verify_launch(manifest, runtime_root,
+model_root, key)` băm lại runtime và mô hình `key` ngay trước mỗi lần khởi động
+(`supervisor.pinned_preflight`) và ghi kết quả vào bộ nhớ băm, để `/ready` cũng thấy file đổi.
 
 ### Gói chạy (`apps/worker/src/cv_worker/local_ai/`)
 
@@ -123,7 +127,7 @@ kiểm tra.
 # supervisor.py
 class ModelRole(StrEnum): AI1 = "ai1"; AI2 = "ai2"
 class LocalAIError(Exception): code: str   # AI_RUNTIME_MISSING, AI_MODEL_MISSING,
-    # AI_MEMORY_UNAVAILABLE, AI_MEMORY_LIMIT, AI_START_TIMEOUT, AI_TIMEOUT,
+    # AI_MODEL_CORRUPT, AI_MEMORY_UNAVAILABLE, AI_MEMORY_LIMIT, AI_START_TIMEOUT, AI_TIMEOUT,
     # AI_OUTPUT_INVALID, AI_CRASHED, AI_INTERRUPTED
 class Launcher(Protocol):
     def __call__(self, argv: list[str], env: dict[str, str]) -> subprocess.Popen[bytes]: ...
@@ -131,10 +135,12 @@ class ModelClient:
     def post(self, path: str, body: dict[str, object], timeout_s: float) -> dict[str, object]: ...
 class Supervisor:
     def __init__(self, settings: LocalAISettings, paths: LocalAIPaths,
-                 launcher: Launcher = popen_launcher) -> None: ...
+                 launcher: Launcher = popen_launcher, *,
+                 preflight: Preflight | None = None) -> None: ...
     @contextmanager
     def model(self, role: ModelRole) -> Iterator[ModelClient]:
-        """Một mô hình tại một thời điểm (khóa), kiểm RAM trước khi nạp, chờ /health,
+        """Một mô hình tại một thời điểm (khóa), chạy preflight (băm lại file sẽ chạy),
+        kiểm RAM trước khi nạp, chờ /health,
         lấy mẫu working set mỗi 250 ms và giết khi vượt trần, luôn giết khi thoát."""
 
 # citations.py
@@ -301,10 +307,17 @@ vẫn chạy như M1.
     khác (`AI_INTERRUPTED`). Giả định mỗi database chỉ có một tiến trình API.
 14. CV không có chữ thì việc vẫn được tạo nhưng hỏng ngay (202, `state=failed`). Mã mới:
     `AI_CV_TEXT_MISSING`, `AI_CV_TEXT_INVALID`, `AI_INPUT_INVALID`, `AI_RUNNER_FAILED`.
-    `reason` của 409 `AI_UNAVAILABLE` có thêm `LOCAL_AI_RUNNER_STOPPED`.
+    `reason` của 409 `AI_UNAVAILABLE` có thêm `LOCAL_AI_RUNNER_STOPPED`. AI 1 chỉ đọc bản trích
+    xuất của bản PDF mới nhất mà nhân sự mở được (chưa gỡ, không bị cách ly, không chờ quét),
+    cũng là bản desktop mở khi xem trích dẫn. Bản đó chưa trích xuất xong thì việc hỏng với
+    `AI_CV_TEXT_MISSING`, không lấy chữ của bản cũ hơn.
 15. Khi parser đã bỏ qua dòng (`omitted_assertion_lines > 0` hoặc chạm giới hạn assertion), mọi
     dòng không chứa trọn một assertion đều bị ẩn trước khi gửi AI 1, để thông tin liên hệ không
-    lọt qua. Trong trường hợp này AI 1 mất cả tiêu đề mục (lệch quyết định 3).
+    lọt qua. Trong trường hợp này AI 1 mất cả tiêu đề mục (lệch quyết định 3). Khi chạm giới hạn
+    4096 assertion, parser giữ phần assertion còn vừa của dòng đang đọc và bỏ phần sau, nên dòng
+    "Kỹ năng: SQL | Email: …" có thể còn SQL mà mất assertion liên hệ. Vì vậy dòng chứa assertion
+    cuối cùng (theo trang và vị trí) cũng bị ẩn cả dòng. Nếu giới hạn rơi đúng giữa hai dòng thì
+    đó là một dòng đã phân loại đủ bị ẩn thừa.
 16. `ai_job_complete_v1` bỏ các `suggested_review_ids` không còn dùng được và từ chối id ngoài
     phạm vi ứng viên. `latest` trả đề xuất mới nhất của hồ sơ, có thể thuộc việc trước; client
     so `job_id` để biết.

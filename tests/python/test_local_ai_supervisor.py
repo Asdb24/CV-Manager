@@ -307,6 +307,43 @@ def test_missing_files_never_start_a_process(paths: LocalAIPaths) -> None:
     assert caught.value.code == "AI_RUNTIME_MISSING" and launcher.calls == []
 
 
+def test_the_preflight_runs_before_every_start_and_can_refuse_it(paths: LocalAIPaths) -> None:
+    launcher = FakeLauncher()
+    checked: list[tuple[ModelRole, int]] = []
+    refused = {ModelRole.AI2}
+
+    def preflight(role: ModelRole) -> None:
+        checked.append((role, len(launcher.calls)))
+        if role in refused:
+            raise LocalAIError("AI_MODEL_CORRUPT")
+
+    supervisor = Supervisor(settings(), paths, launcher, preflight=preflight)
+    with pytest.raises(LocalAIError) as caught, supervisor.model(ModelRole.AI2):
+        pass
+    assert caught.value.code == "AI_MODEL_CORRUPT" and launcher.calls == []
+    assert supervisor.last_run is not None and supervisor.last_run.code == "AI_MODEL_CORRUPT"
+    with supervisor.model(ModelRole.AI1):
+        pass
+    # Each start is checked again, before its process is launched.
+    assert checked == [(ModelRole.AI2, 0), (ModelRole.AI1, 0)] and len(launcher.calls) == 1
+    assert launcher.all_exited()
+
+
+def test_a_stop_during_the_preflight_starts_no_process(paths: LocalAIPaths) -> None:
+    """Hashing a model takes seconds; a stop asked for meanwhile must not launch it after."""
+    launcher = FakeLauncher()
+    supervisor: Supervisor
+
+    def preflight(_role: ModelRole) -> None:
+        supervisor.stop()
+
+    supervisor = Supervisor(settings(), paths, launcher, preflight=preflight)
+    with pytest.raises(LocalAIError) as caught, supervisor.model(ModelRole.AI1):
+        pass
+    assert caught.value.code == "AI_INTERRUPTED" and launcher.calls == []
+    assert supervisor.last_run is not None and supervisor.last_run.code == "AI_INTERRUPTED"
+
+
 def test_an_unknown_flag_stops_the_stand_in(paths: LocalAIPaths) -> None:
     """The stand-in rejects flags the pinned server would not get, so argv drift is caught."""
 

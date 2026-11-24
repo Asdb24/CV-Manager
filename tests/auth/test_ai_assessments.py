@@ -17,6 +17,7 @@ import weakref
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -52,7 +53,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from phase12_fixture import network_workspace
 from psycopg.types.json import Jsonb
-from test_ai_proposal_sql import second_application
+from test_ai_proposal_sql import second_application, staff_call
 from test_phase12_backend import APPLICATIONS, Recruitment, checked, refusal, setup_recruitment
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -361,8 +362,10 @@ def store_extraction(
     r: Recruitment,
     application: dict[str, Any],
     lines: list[tuple[str | None, str]] | None = None,
+    content: str = CONTENT,
 ) -> dict[str, int]:
-    """A stored Phase 15 extraction of a one-page CV; returns the item number of each fact."""
+    """A newly uploaded one-page CV and its stored Phase 15 extraction; returns the item number
+    of each fact."""
     lines = lines or [("job_text", EXPERIENCE), ("skill", SKILLS), ("contact", CONTACT)]
     text = "\n".join(line for _, line in lines)
     assertions: list[Assertion] = []
@@ -404,20 +407,95 @@ def store_extraction(
             ),
         }
     )
-    insert_extraction(r, application, result)
+    insert_extraction(r, application, result, content)
     return items
 
 
-def store_parsed(r: Recruitment, application: dict[str, Any], text: str) -> Extraction:
+def parsed(text: str, content: str = CONTENT) -> Extraction:
     """A one-page CV as the Phase 15 parser stores it."""
-    result = normalize_pdf_pages(
-        [{"page": 1, "state": "extracted", "text": text, "reason": None}], content_digest=CONTENT
+    return normalize_pdf_pages(
+        [{"page": 1, "state": "extracted", "text": text, "reason": None}], content_digest=content
     )
+
+
+def store_parsed(r: Recruitment, application: dict[str, Any], text: str) -> Extraction:
+    result = parsed(text)
     insert_extraction(r, application, result)
     return result
 
 
-def insert_extraction(r: Recruitment, application: dict[str, Any], result: Extraction) -> None:
+def store_upload(
+    r: Recruitment, application: dict[str, Any], content: str = CONTENT, **storage: Any
+) -> UUID:
+    """The candidate's next admitted staff PDF, as Phase 13/14 store it; returns its intent id.
+
+    `storage` overrides file_intent columns (storage_removed_at, storage_scan_required, ...)."""
+    intent = uuid4()
+    columns: dict[str, Any] = {
+        "storage_removed_at": None,
+        "storage_invalidated_at": None,
+        "storage_scan_required": False,
+        **storage,
+    }
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.file_intent(tenant_id,scope_id,id,object_key,purpose,state,byte_count,"
+            "content_digest,expires_at,revision,storage_instance_id,storage_candidate_id,"
+            "storage_epoch,storage_candidate_revision,storage_actor_id,storage_operation_key,"
+            "storage_document_id,storage_scan_required,storage_integrity_verified_at,"
+            "storage_removed_at,storage_invalidated_at) "
+            "SELECT s.tenant_id,s.id,%s,%s,'resume','finalized',1,%s,now()+interval '1 day',1,"
+            "%s,s.candidate_id,s.privacy_epoch,1,%s,%s,%s,%s,now(),%s,%s "
+            "FROM cv.application a JOIN cv.privacy_scope s "
+            "ON (s.tenant_id,s.id)=(a.tenant_id,a.scope_id) "
+            "WHERE a.id=%s",
+            (
+                intent,
+                uuid4(),
+                content,
+                r.workspace.instance_id,
+                r.recruiter.user,
+                uuid4(),
+                uuid4(),
+                columns["storage_scan_required"],
+                columns["storage_removed_at"],
+                columns["storage_invalidated_at"],
+                application_id(application),
+            ),
+        )
+        db.execute(
+            "INSERT INTO cv.document_version(tenant_id,scope_id,id,intent_id,version,"
+            "content_digest,media_type,byte_count,source_at,integrity_verified_at,"
+            "security_state,parser_state) "
+            "SELECT i.tenant_id,i.scope_id,i.storage_document_id,i.id,1,i.content_digest,"
+            "'application/pdf',1,now(),now(),'not_required','pending' "
+            "FROM cv.file_intent i WHERE i.id=%s",
+            (intent,),
+        )
+        db.execute(
+            "INSERT INTO cv.staff_pdf_upload(tenant_id,scope_id,intent_id,file_name,"
+            "duplicate_allowed,page_count,version_number) "
+            "SELECT i.tenant_id,i.scope_id,i.id,'cv.pdf',true,1,"
+            "(SELECT coalesce(max(p.version_number),0)+1 FROM cv.staff_pdf_upload p "
+            " WHERE (p.tenant_id,p.scope_id)=(i.tenant_id,i.scope_id)) "
+            "FROM cv.file_intent i WHERE i.id=%s",
+            (intent,),
+        )
+    return intent
+
+
+def insert_extraction(
+    r: Recruitment,
+    application: dict[str, Any],
+    result: Extraction,
+    content: str = CONTENT,
+    *,
+    uploaded: bool = False,
+) -> None:
+    """The extraction of `content`, uploaded now unless `uploaded`: AI 1 reads only the
+    newest upload staff can open."""
+    if not uploaded:
+        store_upload(r, application, content)
     with r.workspace.connect() as db:
         db.execute(
             "INSERT INTO cv.staff_pdf_extraction(tenant_id,scope_id,instance_id,content_digest,"
@@ -425,7 +503,7 @@ def insert_extraction(r: Recruitment, application: dict[str, Any], result: Extra
             "SELECT a.tenant_id,a.scope_id,%s,%s,%s,%s,%s FROM cv.application a WHERE a.id=%s",
             (
                 r.workspace.instance_id,
-                CONTENT,
+                content,
                 parser_digest(r),
                 "e" * 64,
                 Jsonb(result.model_dump(mode="json")),
@@ -817,6 +895,46 @@ def test_a_cv_without_extracted_text_fails_the_job_at_once(ai: AiCase) -> None:
     shown = context(r, application)
     assert (shown["ai"], shown["ai_reason"]) == ("failed", "AI_CV_TEXT_MISSING")
     assert job_rows(r) == [(application_id(application), "failed", "AI_CV_TEXT_MISSING")]
+
+
+def test_a_newer_cv_not_yet_extracted_is_never_answered_from_the_older_one(ai: AiCase) -> None:
+    r = ai.r
+    application = r.create()
+    store_extraction(r, application)
+    # A changed PDF uploaded since, whose extraction has not finished: the desktop opens it for
+    # citations, so a proposal from the older CV's text would cite pages it does not show.
+    store_upload(r, application, "d" * 64)
+    job = checked(request_ai(r, application), 202)
+    assert (job["state"], job["error_code"]) == ("failed", "AI_CV_TEXT_MISSING")
+    assert ai.stub.inputs == [] and latest(r, application)["proposal"] is None
+    assert job_rows(r) == [(application_id(application), "failed", "AI_CV_TEXT_MISSING")]
+
+
+def source_text(r: Recruitment, application: dict[str, Any]) -> str | None:
+    """The CV text cv.ai_assessment_source_v1 gives AI 1, or None when there is none."""
+    source = staff_call(
+        r,
+        "SELECT cv.ai_assessment_source_v1(%s,%s::cv.digest)",
+        (application_id(application), parser_digest(r)),
+    )
+    extraction = source["extraction"]
+    return None if extraction is None else str(extraction["pages"][0]["text"])
+
+
+def test_ai1_reads_the_newest_cv_staff_can_open(ai: AiCase) -> None:
+    r = ai.r
+    application = r.create()
+    store_extraction(r, application, [("job_text", "Bản CV thứ nhất")])
+    assert source_text(r, application) == "Bản CV thứ nhất"
+    store_upload(r, application, "d" * 64)
+    assert source_text(r, application) is None
+    insert_extraction(r, application, parsed("Bản CV thứ hai", "d" * 64), "d" * 64, uploaded=True)
+    assert source_text(r, application) == "Bản CV thứ hai"
+    # Removed and quarantined uploads are not opened by the desktop, so AI 1 skips them too.
+    for column, content in (("storage_removed_at", "e" * 64), ("storage_invalidated_at", "f" * 64)):
+        store_upload(r, application, content, **{column: datetime.now(UTC)})
+        insert_extraction(r, application, parsed("Bản đã gỡ", content), content, uploaded=True)
+        assert source_text(r, application) == "Bản CV thứ hai"
 
 
 def test_unfinished_jobs_of_an_earlier_process_fail_at_startup(

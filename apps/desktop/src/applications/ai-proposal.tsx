@@ -37,6 +37,7 @@ const UNAVAILABLE_REASONS: Record<string, string> = {
 const JOB_ERROR_MESSAGES: Record<string, string> = {
   AI_RUNTIME_MISSING: "Thiếu chương trình chạy mô hình AI.",
   AI_MODEL_MISSING: "Thiếu tệp mô hình AI.",
+  AI_MODEL_CORRUPT: "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
   AI_MEMORY_UNAVAILABLE: "Máy không còn đủ RAM trống để nạp mô hình AI.",
   AI_MEMORY_LIMIT: "Mô hình AI dùng vượt mức RAM cho phép nên đã bị dừng.",
   AI_START_TIMEOUT: "Mô hình AI không khởi động kịp thời gian cho phép.",

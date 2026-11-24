@@ -90,17 +90,30 @@ def hidden_spans(assertions: Iterable[Assertion]) -> list[Locator]:
     return [assertion.locator for assertion in assertions if assertion.kind in HIDDEN_KINDS]
 
 
-def unclassified_lines(pages: Sequence[str], assertions: Iterable[Assertion]) -> list[Span]:
+def unclassified_lines(
+    pages: Sequence[str], assertions: Iterable[Assertion], *, limit_reached: bool
+) -> list[Span]:
     """Every non-blank line that holds no whole assertion, as a span without its outer space.
 
     When the parser withheld lines from classification (mixed or uncertain columns, an
     over-long or wrapped line, the assertion limit), it never decided whether they hold
     contact or private text, and they produce no assertion. A line holding an assertion was
-    classified, so its contact and private parts are assertions of their own."""
+    classified, so its contact and private parts are assertions of their own.
+
+    One exception: with the assertion limit reached (limit_reached), the parser keeps the
+    assertions of the line it stopped at that still fit and drops the rest, so that line may
+    keep "Python" and lose the contact assertion after it ("Python | Email: …"). The line
+    holding the last assertion (by page and offset) is that line, so it is returned too.
+    When the limit fell exactly between two lines, it is a fully classified line hidden for
+    nothing: one line of evidence lost in a CV with thousands of assertions."""
     classified: dict[int, list[tuple[int, int]]] = {}
+    last: tuple[int, int] | None = None
     for assertion in assertions:
         span = assertion.locator
         classified.setdefault(span.page, []).append((span.start, span.end))
+        if last is None or (span.page, span.start) > last:
+            last = (span.page, span.start)
+    cut = last if limit_reached else None
     out: list[Span] = []
     for index, text in enumerate(pages):
         inside = classified.get(index + 1, [])
@@ -109,7 +122,10 @@ def unclassified_lines(pages: Sequence[str], assertions: Iterable[Assertion]) ->
             line_end = line_start + len(raw)
             start = line_start + len(raw) - len(raw.lstrip())
             end = line_start + len(raw.rstrip())
-            if start < end and not any(line_start <= a and b <= line_end for a, b in inside):
+            holds_cut = cut is not None and cut[0] == index + 1 and line_start <= cut[1] < line_end
+            if start < end and (
+                holds_cut or not any(line_start <= a and b <= line_end for a, b in inside)
+            ):
                 out.append(Span(page=index + 1, start=start, end=end))
             line_start = line_end
     return out

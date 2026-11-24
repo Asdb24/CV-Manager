@@ -444,14 +444,17 @@ BEGIN
 END $$;
 
 -- What AI 1 reads for an application: the position title, the JD the pinned rubric
--- was written from, the rubric, and the candidate's stored extraction under the
--- given parser definition (of the newest uploaded version when several exist; NULL
--- when none). Reviews are the usable fact reviews of that extraction; they only
--- suggest citations. The API redacts contact and private spans before any model
--- reads the pages.
+-- was written from, the rubric, and the stored extraction, under the given parser
+-- definition, of the candidate's newest upload that staff can open (the PDF the
+-- desktop opens for citations: not removed, not quarantined, no scan pending).
+-- NULL when that upload has none yet: an older version's text is never used.
+-- Reviews are the usable fact reviews of that extraction; they only suggest
+-- citations. The API redacts contact and private spans before any model reads
+-- the pages.
 CREATE FUNCTION cv.ai_assessment_source_v1(target uuid,definition cv.digest) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
-DECLARE actor jsonb; t uuid; a cv.application; rd cv.rubric_definition; e cv.staff_pdf_extraction;
+DECLARE actor jsonb; t uuid; a cv.application; rd cv.rubric_definition; f cv.file_intent;
+ e cv.staff_pdf_extraction;
 BEGIN
  actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
  IF target IS NULL OR definition IS NULL THEN
@@ -468,13 +471,20 @@ BEGIN
  IF rd.id IS NULL OR rd.status<>'approved' THEN
   RAISE EXCEPTION 'ASSESSMENT_RUBRIC_REQUIRED' USING ERRCODE='P1502';
  END IF;
+ -- The filter of storage_record_v1's security_state and the desktop's viewable PDF.
+ SELECT i.* INTO f FROM cv.file_intent i
+ JOIN cv.staff_pdf_upload p ON (p.tenant_id,p.scope_id,p.intent_id)=(i.tenant_id,i.scope_id,i.id)
+ JOIN cv.privacy_scope s ON (s.tenant_id,s.id)=(i.tenant_id,i.scope_id)
+ LEFT JOIN cv.document_version d ON (d.tenant_id,d.scope_id,d.intent_id)=(i.tenant_id,i.scope_id,i.id)
+ WHERE (i.tenant_id,i.scope_id,i.storage_epoch)=(t,a.scope_id,s.privacy_epoch)
+ AND i.state='finalized' AND p.version_number IS NOT NULL
+ AND i.storage_removed_at IS NULL AND i.storage_invalidated_at IS NULL
+ AND coalesce(d.security_state,CASE WHEN i.storage_scan_required THEN 'scan_pending'
+  ELSE 'not_required' END)='not_required'
+ ORDER BY p.version_number DESC LIMIT 1;
  SELECT x.* INTO e FROM cv.staff_pdf_extraction x
- WHERE (x.tenant_id,x.scope_id,x.definition_digest)=(t,a.scope_id,definition)
- ORDER BY (SELECT max(p.version_number) FROM cv.file_intent i JOIN cv.staff_pdf_upload p
-   ON (p.tenant_id,p.scope_id,p.intent_id)=(i.tenant_id,i.scope_id,i.id)
-   WHERE (i.tenant_id,i.scope_id,i.content_digest)=(x.tenant_id,x.scope_id,x.content_digest))
-  DESC NULLS LAST,x.content_digest
- LIMIT 1;
+ WHERE (x.tenant_id,x.scope_id,x.instance_id,x.content_digest,x.definition_digest)=
+  (t,a.scope_id,f.storage_instance_id,f.content_digest,definition);
  RETURN jsonb_build_object('rubric_definition_id',rd.id,
   'position_title',(SELECT p.title FROM cv.position p WHERE (p.tenant_id,p.id)=(t,a.position_id)),
   'jd_text',(SELECT j.content FROM cv.jd_version j

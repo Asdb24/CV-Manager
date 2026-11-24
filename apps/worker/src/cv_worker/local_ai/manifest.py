@@ -1,15 +1,20 @@
 """The pinned local AI files: runtime and both models, checked by size and SHA-256.
 
-Checking never starts the runtime or loads a model. Hashes are remembered per file by
-(path, size, mtime), so readiness re-reads a multi-gigabyte model only after it changes, and
-readiness hashes on a background thread, never on a request thread (LocalAIReadiness).
+Checking never starts the runtime or loads a model. For readiness, hashes are remembered per
+file by its identity (device, file id, size, modification and change/creation time in ns), so
+readiness re-reads a multi-gigabyte model only after it changes, on a background thread, never
+on a request thread (LocalAIReadiness). That identity cannot see every rewrite (on Windows a file
+rewritten in place with its modification time put back keeps all of it), so a remembered digest
+never lets a file run: `verify_launch` rehashes the runtime and the model right before each
+model process starts.
 """
 
 from __future__ import annotations
 
 import hashlib
+import os
 import threading
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
@@ -139,30 +144,39 @@ class Verification(ClosedModel):
         )
 
 
+FileIdentity = tuple[int, int, int, int, int]
+
+
+def _identity(stat: os.stat_result) -> FileIdentity:
+    # st_ctime_ns is the change time on POSIX and the creation time on Windows; a file replaced
+    # by another (copy, rename) gets a new file id either way.
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
 class HashCache:
-    """SHA-256 per file, reused while the file keeps its size and modification time."""
+    """SHA-256 per file, reused while the file keeps its identity (`_identity`)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._entries: dict[Path, tuple[int, int, str]] = {}
+        self._entries: dict[Path, tuple[FileIdentity, str]] = {}
         self.hashed = 0
 
-    def sha256(self, path: Path) -> str | None:
-        """The file's digest, or None when the file changed while it was read."""
+    def sha256(self, path: Path, *, rehash: bool = False) -> str | None:
+        """The file's digest, or None when the file changed while it was read. `rehash` reads
+        the file even when its identity is unchanged, and remembers what it read."""
         # One lock: concurrent readiness calls wait for a running hash instead of repeating it.
         with self._lock:
-            before = path.stat()
+            before = _identity(path.stat())
             entry = self._entries.get(path)
-            if entry is not None and entry[:2] == (before.st_size, before.st_mtime_ns):
-                return entry[2]
+            if not rehash and entry is not None and entry[0] == before:
+                return entry[1]
             with path.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
             self.hashed += 1
-            after = path.stat()
-            if (after.st_size, after.st_mtime_ns) != (before.st_size, before.st_mtime_ns):
+            if _identity(path.stat()) != before:
                 self._entries.pop(path, None)
                 return None
-            self._entries[path] = (before.st_size, before.st_mtime_ns, digest)
+            self._entries[path] = (before, digest)
             return digest
 
 
@@ -178,10 +192,12 @@ def locate(root: Path, asset: Asset) -> Path | None:
     return path
 
 
-def _matches(path: Path, asset: Asset, cache: HashCache, *, hashes: bool) -> bool:
+def _matches(
+    path: Path, asset: Asset, cache: HashCache, *, hashes: bool, rehash: bool = False
+) -> bool:
     try:
         return path.stat().st_size == asset.bytes and (
-            not hashes or cache.sha256(path) == asset.sha256
+            not hashes or cache.sha256(path, rehash=rehash) == asset.sha256
         )
     except OSError:
         return False
@@ -213,17 +229,45 @@ def verify(
 ) -> Verification:
     """Check every pinned file. Cheap failures (absent, wrong size, an unpinned backend
     library) are found before hashing; `hashes=False` stops there."""
+    return _verify(manifest, runtime_root, model_root, cache=cache, hashes=hashes)
+
+
+def verify_launch(
+    manifest: LocalAIManifest,
+    runtime_root: Path,
+    model_root: Path,
+    key: ModelKey,
+    *,
+    cache: HashCache = DEFAULT_CACHE,
+) -> Verification:
+    """Check what starting `key` runs, the runtime and that model, reading every file again
+    whatever the cache holds. The digests read are remembered, so readiness sees a change too."""
+    return _verify(
+        manifest, runtime_root, model_root, cache=cache, hashes=True, rehash=True, keys={key}
+    )
+
+
+def _verify(
+    manifest: LocalAIManifest,
+    runtime_root: Path,
+    model_root: Path,
+    *,
+    cache: HashCache,
+    hashes: bool,
+    rehash: bool = False,
+    keys: Collection[ModelKey] = ("ai1", "ai2"),
+) -> Verification:
     for asset in manifest.assets:
         if asset.role != AssetRole.RUNTIME:
             continue
         path = locate(runtime_root, asset)
-        if path is None or not _matches(path, asset, cache, hashes=hashes):
+        if path is None or not _matches(path, asset, cache, hashes=hashes, rehash=rehash):
             # A runtime that differs from the pinned build is not the runtime we qualified.
             return Verification(state=VerificationState.RUNTIME_MISSING, asset=asset.path)
     extra = _unpinned_backend(manifest, runtime_root)
     if extra is not None:
         return Verification(state=VerificationState.RUNTIME_MISSING, asset=extra)
-    models = [a for a in manifest.assets if a.role != AssetRole.RUNTIME]
+    models = [a for a in manifest.assets if a.role != AssetRole.RUNTIME and a.role.value in keys]
     found: list[tuple[Asset, Path]] = []
     for asset in models:
         path = locate(model_root, asset)
@@ -240,7 +284,7 @@ def verify(
     if not hashes:
         return Verification(state=VerificationState.READY)
     for asset, path in found:
-        if not _matches(path, asset, cache, hashes=True):
+        if not _matches(path, asset, cache, hashes=True, rehash=rehash):
             return Verification(state=VerificationState.MODEL_CORRUPT, asset=asset.path)
     return Verification(state=VerificationState.READY)
 

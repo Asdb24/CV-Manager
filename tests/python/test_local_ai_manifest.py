@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, get_args
 
 import pytest
+from cv_api.ai_assessments import supervised_evaluator
 from cv_api.app import create_app
 from cv_foundation.settings import Component, LocalAISettings, Profile, Settings, load_settings
 from cv_worker.local_ai import ai1, ai2
@@ -18,12 +19,15 @@ from cv_worker.local_ai.manifest import (
     HashCache,
     LocalAIManifest,
     LocalAIReadiness,
+    ModelKey,
     Verification,
     VerificationState,
     check,
     load_manifest,
     verify,
+    verify_launch,
 )
+from cv_worker.local_ai.pipeline import Outcome
 from cv_worker.local_ai.prompts import PROMPT_VERSION
 from cv_worker.local_ai.qualification import (
     PROBE_ASKS,
@@ -32,9 +36,11 @@ from cv_worker.local_ai.qualification import (
     prompt_digests,
     recall_probe,
 )
+from cv_worker.local_ai.supervisor import LocalAIError
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from test_local_ai_ai1 import is_closing
+from test_local_ai_pipeline import candidate
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -311,6 +317,84 @@ def test_verify_ready_and_cache_reuse(roots: tuple[Path, Path]) -> None:
     assert cache.hashed == 5
 
 
+def swap_keeping_size_and_time(path: Path, *, in_place: bool) -> None:
+    """Different bytes of the same size, with the old modification time put back."""
+    stat = path.stat()
+    altered = path.read_bytes().upper()
+    if in_place:
+        path.write_bytes(altered)
+    else:
+        replacement = path.with_suffix(".new")
+        replacement.write_bytes(altered)
+        os.replace(replacement, path)
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    assert path.stat().st_size == stat.st_size and path.stat().st_mtime_ns == stat.st_mtime_ns
+
+
+def test_a_replaced_file_of_the_same_size_and_time_is_hashed_again(
+    roots: tuple[Path, Path],
+) -> None:
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = HashCache()
+    assert verify(manifest, *roots, cache=cache).state == VerificationState.READY
+    swap_keeping_size_and_time(roots[1] / "writer.gguf", in_place=False)
+    result = verify(manifest, *roots, cache=cache)
+    assert result.state == VerificationState.MODEL_CORRUPT and result.asset == "writer.gguf"
+
+
+@pytest.mark.parametrize(
+    ("root", "name", "key", "state"),
+    [
+        (1, "writer.gguf", "ai1", VerificationState.MODEL_CORRUPT),
+        (1, "scorer.gguf", "ai2", VerificationState.MODEL_CORRUPT),
+        (0, "engine.dll", "ai2", VerificationState.RUNTIME_MISSING),
+    ],
+)
+def test_a_launch_rehashes_what_it_runs_whatever_the_cache_holds(
+    roots: tuple[Path, Path], root: int, name: str, key: ModelKey, state: VerificationState
+) -> None:
+    """A file rewritten in place with its time put back can keep every field readiness compares
+    (on Windows nothing in os.stat changes), so the check before a start reads the files again."""
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = HashCache()
+    assert verify(manifest, *roots, cache=cache).state == VerificationState.READY
+    swap_keeping_size_and_time(roots[root] / name, in_place=True)
+    result = verify_launch(manifest, *roots, key, cache=cache)
+    assert result.state == state and result.asset == name
+    # What the launch read is remembered: readiness reports the change from now on.
+    assert verify(manifest, *roots, cache=cache).state == state
+
+
+def test_a_launch_checks_only_the_model_it_starts(roots: tuple[Path, Path]) -> None:
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = HashCache()
+    swap_keeping_size_and_time(roots[1] / "writer.gguf", in_place=True)
+    assert verify_launch(manifest, *roots, "ai2", cache=cache).state == VerificationState.READY
+    assert verify_launch(manifest, *roots, "ai1", cache=cache).state == (
+        VerificationState.MODEL_CORRUPT
+    )
+
+
+def test_the_api_evaluator_never_starts_a_model_that_no_longer_matches(
+    tmp_path: Path, roots: tuple[Path, Path]
+) -> None:
+    """Readiness said ready from its remembered digests; the job still fails before any start."""
+    settings = enabled_settings(tmp_path, roots, enabled=True)
+    raw = settings.model_dump(mode="json")
+    raw["dependencies"]["temporary_root"] = str(tmp_path / "inputs")
+    settings = Settings.model_validate(raw)
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    readiness = LocalAIReadiness(settings, manifest, PROMPTS, cache=HashCache())
+    assert wait_for(readiness).code == "LOCAL_AI_READY"
+    swap_keeping_size_and_time(roots[1] / "writer.gguf", in_place=True)
+    heard: list[Outcome] = []
+    evaluator = supervised_evaluator(settings, manifest)
+    [outcome] = evaluator([lambda: candidate(3)], lambda _index, done: heard.append(done))
+    assert isinstance(outcome, LocalAIError) and outcome.code == "AI_MODEL_CORRUPT"
+    assert [getattr(done, "code", None) for done in heard] == ["AI_MODEL_CORRUPT"]
+    assert not (tmp_path / "inputs").exists()
+
+
 @pytest.mark.parametrize(
     ("root", "name", "action", "state"),
     [
@@ -396,9 +480,9 @@ class SlowCache(HashCache):
         super().__init__()
         self.release = threading.Event()
 
-    def sha256(self, path: Path) -> str | None:
+    def sha256(self, path: Path, *, rehash: bool = False) -> str | None:
         self.release.wait(30)
-        return super().sha256(path)
+        return super().sha256(path, rehash=rehash)
 
 
 def test_readiness_never_waits_for_hashing(tmp_path: Path, roots: tuple[Path, Path]) -> None:

@@ -69,9 +69,12 @@ script không sao chép gì. `GET /ready` báo `capabilities.local_ai`: `LOCAL_A
 `LOCAL_AI_MODEL_MISSING`, `LOCAL_AI_MODEL_CORRUPT`, `LOCAL_AI_PROMPT_MISMATCH` (prompt, lược
 đồ hay tham số giải mã trong code khác digest `prompts` của manifest, tức cấu hình chưa được
 kiểm định) hoặc `LOCAL_AI_CHECKING`. API băm hai mô hình trên một luồng nền ngay khi khởi động
-(vài giây); trong lúc đó `/ready` trả `LOCAL_AI_CHECKING` mà không chờ. Các lần sau dùng lại
-kết quả khi kích thước và thời điểm sửa file không đổi. `local_ai` không ảnh hưởng tới cờ
-`ready` chung.
+(vài giây); trong lúc đó `/ready` trả `LOCAL_AI_CHECKING` mà không chờ. Các lần sau `/ready`
+dùng lại kết quả khi file giữ nguyên định danh (ổ đĩa, mã file, kích thước, thời điểm sửa và
+thời điểm đổi/tạo tính bằng ns). Trước mỗi lần khởi động một mô hình, API băm lại runtime và
+file mô hình đó (khoảng 2 s cho mỗi file GGUF 2,7–2,9 GB trên máy phát triển); file không khớp
+thì việc AI hỏng với `AI_RUNTIME_MISSING`, `AI_MODEL_MISSING` hoặc `AI_MODEL_CORRUPT` và không
+tiến trình nào được chạy. `local_ai` không ảnh hưởng tới cờ `ready` chung.
 
 Tốc độ chạy nằm trong mục `local_ai` của cấu hình, không viết cứng trong code:
 

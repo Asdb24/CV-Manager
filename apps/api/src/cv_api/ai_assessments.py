@@ -59,7 +59,9 @@ from cv_worker.local_ai.supervisor import (
     Launcher,
     LocalAIError,
     LocalAIPaths,
+    Preflight,
     Supervisor,
+    pinned_preflight,
     popen_launcher,
 )
 from cv_worker.pdf_extract import definition_digest, parser_definition
@@ -113,17 +115,21 @@ EvaluatorFactory = Callable[[Settings, LocalAIManifest], Evaluator]
 
 class SupervisedEvaluator:
     """pipeline.evaluate_leased over one Supervisor. The pinned files are located on the first
-    job, so an API whose models are missing still starts; that job fails with the file's code."""
+    job, so an API whose models are missing still starts; that job fails with the file's code.
+    `preflight` runs before every model start (Supervisor)."""
 
     def __init__(
         self,
         settings: LocalAISettings,
         paths: Callable[[], LocalAIPaths],
         launcher: Launcher = popen_launcher,
+        *,
+        preflight: Preflight | None = None,
     ) -> None:
         self._settings = settings
         self._paths = paths
         self._launcher = launcher
+        self._preflight = preflight
         self._lock = threading.Lock()
         self._supervisor: Supervisor | None = None
         self._stopped = False
@@ -133,7 +139,9 @@ class SupervisedEvaluator:
             if self._stopped:
                 raise LocalAIError(INTERRUPTED)
             if self._supervisor is None:
-                self._supervisor = Supervisor(self._settings, self._paths(), self._launcher)
+                self._supervisor = Supervisor(
+                    self._settings, self._paths(), self._launcher, preflight=self._preflight
+                )
             return self._supervisor
 
     def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
@@ -148,16 +156,16 @@ class SupervisedEvaluator:
 
 
 def supervised_evaluator(settings: Settings, manifest: LocalAIManifest) -> Evaluator:
-    """The production evaluator: the manifest's runtime and models, started by popen."""
+    """The production evaluator: the manifest's runtime and models, started by popen once
+    rehashed (readiness's remembered digests decide only whether a job is accepted)."""
     dependencies = settings.dependencies
+    runtime_root, model_root = Path(dependencies.runtime_root), Path(dependencies.model_root)
     return SupervisedEvaluator(
         settings.local_ai,
         lambda: LocalAIPaths.resolve(
-            manifest,
-            Path(dependencies.runtime_root),
-            Path(dependencies.model_root),
-            Path(dependencies.temporary_root) / LOG_FOLDER,
+            manifest, runtime_root, model_root, Path(dependencies.temporary_root) / LOG_FOLDER
         ),
+        preflight=pinned_preflight(manifest, runtime_root, model_root),
     )
 
 
@@ -191,8 +199,11 @@ def evaluation_input(source: Mapping[str, Any]) -> EvaluationInput | str:
     coverage = extraction.coverage
     if coverage.omitted_assertion_lines or coverage.assertion_limit_reached:
         # Lines the parser withheld were never checked for contact or private text and hold no
-        # assertion. With any withheld, every line without an assertion is hidden, headings too.
-        hidden += unclassified_lines(texts, extraction.assertions)
+        # assertion. With any withheld, every line without an assertion is hidden, headings too,
+        # and so is the line the assertion limit cut, whose later assertions were dropped.
+        hidden += unclassified_lines(
+            texts, extraction.assertions, limit_reached=coverage.assertion_limit_reached
+        )
     try:
         pages = redact_pages(texts, hidden)
     except ValueError:
