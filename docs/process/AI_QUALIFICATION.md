@@ -273,8 +273,10 @@ instead of 6 and its repair answers are longer. r11-batch (24/11/2026, after com
 same digests) ran on mains power: its output and token counts equal r10-batch (1373 generated
 tokens per CV), but other applications kept the machine 23.9% busy at the start, AI 1 generated
 9.63 tokens/s and the batch made 19.51 CV/h. The spread between runs comes from the machine, not
-the code. Still to do: the owner decides whether the 26.33 CV/h gate stays (quality first, more
-time per CV allowed), or it is measured on a dedicated machine.
+the code. On 24/11/2026 the owner dropped the 26.33 CV/h batch gate and kept m2-v14 for its
+quality (decision 9 in `docs/design/M2_LOCAL_AI.md`). Batch CV/h is still reported for tracking
+but is no longer a pass condition; the time gates are R3 (each CV within its `task_budget_ms`)
+and R2 (memory).
 
 ## 5. Failure behaviour
 

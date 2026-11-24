@@ -226,7 +226,9 @@ Tốc độ chạy nằm trong mục `local_ai` của cấu hình, không viết
   nên tốc độ không so trực tiếp được với `r8`; quy về tốc độ máy của `r8` vẫn dưới ngưỡng (khoảng
   24,5–25,4 CV/giờ, ước tính). Đo lại khi cắm sạc (`r11-batch`): đầu ra giống hệt `r10-batch`
   nhưng máy bận 23,9% vì ứng dụng khác, AI 1 sinh 9,63 token/s, 19,51 CV/giờ; chênh lệch do máy,
-  không do mã. Còn phải: chủ dự án quyết định có giữ ngưỡng 26,33 hay không. Digest `ai1`
+  không do mã. Ngày 24/11/2026 chủ dự án bỏ ngưỡng batch 26,33 và giữ m2-v14 vì chất lượng
+  (quyết định 9 trong `docs/design/M2_LOCAL_AI.md`); `ai_check.py` vẫn báo CV/giờ để theo dõi,
+  còn điều kiện về thời gian chỉ là R3 (mỗi CV trong ngân sách của nó). Digest `ai1`
   từ m2-v13 ghim cả phần kiểm độ phủ (`qualification.recall_probe`: chạy `ai1.repair_plan` trên
   một CV mẫu, cộng các giá trị cố định `ai1.recall_rules`), nên đổi số câu, bộ từ hay cách nhận
   đoạn liệt kê thì readiness từ chối cấu hình cũ.

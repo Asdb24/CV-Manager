@@ -55,6 +55,11 @@ tiến trình riêng do Rust giám sát mà không viết lại.
    AI để "Chưa rõ" (`assessment_write_v3` trong 0052, "Unknown included"). Không sửa SQL này.
    Giao diện giữ hai nút "Dùng tất cả đề xuất" và "Bỏ gắn đề xuất AI": nhân viên chỉ muốn dùng AI
    cho vài tiêu chí thì ghi lý do cho các tiêu chí còn lại, hoặc bỏ gắn đề xuất.
+9. Ngưỡng tốc độ batch (chủ dự án quyết ngày 24/11/2026: "Bỏ ngưỡng, giữ chất lượng"). Bỏ
+   ngưỡng batch 26,33 CV/giờ (nhanh hơn 5% so với baseline 25,08), vì bản m2-v14 đạt mọi điều
+   kiện chất lượng nhưng chậm hơn do hỏi lại từng tiêu chí riêng. Giữ m2-v14. Về thời gian, vẫn
+   giữ R3 (mỗi CV xong trong `task_budget_ms` của nó, ngân sách tăng theo số tiêu chí) và R2 (bộ
+   nhớ). `ai_check.py` vẫn báo CV/giờ để theo dõi, nhưng con số này không còn là điều kiện đạt.
 
 ## Kiểu dữ liệu và chữ ký
 
@@ -320,9 +325,9 @@ làm trong chữ hiển thị, mục 22) và **không đạt** ba điều kiện
 `prd_checks` 4/6, `cut_texts` 1 (mục 21). m2-v13 (sửa phần kiểm độ phủ và cách gộp câu trả lời
 hỏi lại sau rà soát `r8`) không được đo riêng. `r9` (báo cáo `ai-check-v11`) và `r10`
 (`ai-check-v12`) đo bản m2-v14 hiện tại (digest `ai1` `1deeb89f…`, `ai2` `10532866…`), cho đầu
-ra giống hệt nhau ở cả 21 CV, và **không đạt** một điều kiện: batch 22,49 CV/giờ ở `r10` (`r9`:
-22,54; ngưỡng 26,33), đo khi máy chạy pin. `prd_checks` 6/6 và mọi cờ chất lượng bằng 0 ở cả bốn
-lượt `r10` (mục 21).
+ra giống hệt nhau ở cả 21 CV. Batch 22,49 CV/giờ ở `r10` (`r9`: 22,54), đo khi máy chạy pin,
+dưới ngưỡng 26,33 cũ; chủ dự án bỏ ngưỡng này ngày 24/11/2026 (quyết định 9), nên m2-v14 đạt mọi
+điều kiện còn lại: `prd_checks` 6/6 và mọi cờ chất lượng bằng 0 ở cả bốn lượt `r10` (mục 21).
 
 17. **Tùy chọn máy chủ và digest.** `LocalAISettings` thêm `threads_batch` (1–64, `-tb`),
     `flash_attention` (`"on"`/`"off"`/`"auto"`, `-fa`) và `batch_max_jobs` (1–64). Cấu hình
@@ -527,8 +532,8 @@ lượt `r10` (mục 21).
     digest): đầu ra và số token giống hệt `r10-batch` (1373 token sinh mỗi CV), nhưng máy bận 23,9%
     lúc bắt đầu vì ứng dụng khác (WebView, launcher), AI 1 sinh 9,63 token/s, batch 19,51 CV/giờ.
     Vậy chênh lệch giữa các lượt là do máy, không do mã; ở tốc độ máy tốt nhất đã đo (`r8`) m2-v14
-    vẫn dưới ngưỡng. Còn phải: chủ dự án quyết định có giữ ngưỡng 26,33 hay không ("chất lượng
-    trước, được tăng thời gian mỗi CV"), hoặc đo trên máy dành riêng.
+    vẫn dưới ngưỡng. Ngày 24/11/2026 chủ dự án bỏ ngưỡng batch và giữ m2-v14 vì chất lượng
+    (quyết định 9); R3 và R2 vẫn là điều kiện.
     - **Grammar JSON gọn.** Request không còn `response_format`; trường `grammar` mang GBNF do
       `ai1.compact_grammar` dựng từ schema: khóa theo thứ tự schema, không khoảng trắng ngoài
       chuỗi, mọi chuỗi và danh sách trong giới hạn (danh sách có thể có số mục tối thiểu),
