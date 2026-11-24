@@ -19,7 +19,7 @@ if (action === "generate" && artifactArgument >= 0)
 const scratchRoot = path.join(root, ".local");
 await mkdir(scratchRoot, { recursive: true });
 const scratch = await mkdtemp(path.join(scratchRoot, "client-check-"));
-const kinds = ["public", "staff", "local-ai", "configuration"];
+const kinds = ["public", "staff", "configuration"];
 try {
   // Explicit isolated synthetic test settings select the schema factory, never runtime fallback.
   const result = spawnSync(
@@ -123,7 +123,7 @@ try {
   console.log(
     action === "generate"
       ? "OPENAPI_CLIENTS_GENERATED"
-      : "OPENAPI_CLIENTS_CURRENT; PUBLIC/STAFF/AI STALE PROBES REJECTED",
+      : "OPENAPI_CLIENTS_CURRENT; PUBLIC/STAFF STALE PROBES REJECTED",
   );
 } finally {
   if (path.resolve(scratch).startsWith(path.resolve(scratchRoot) + path.sep))

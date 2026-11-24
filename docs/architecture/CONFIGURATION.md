@@ -34,18 +34,18 @@ Production public CSP uses self plus per-request script nonce, object/base/frame
 
 ## Units, limits and policy
 
-All operational values below are required fields with positive, strict integer bounds. Upper validator guards are foundation safety bounds, not performance, legal or onboarding approval.
+All operational values below are required fields with strict bounds. They are positive integers unless the row says otherwise. Upper validator guards are foundation safety bounds, not performance, legal or onboarding approval.
 
 | Group | Central fields / units | Current synthetic policy |
 | --- | --- | --- |
 | HTTP lifecycle | request/shutdown milliseconds; keep-alive seconds | 10000/5000 ms, 5 s; shutdown must convert exactly to whole Uvicorn seconds |
-| AI process | working-set bytes, threads, batch, concurrency, timeout ms, tokens/chunks | 1610612736-byte ceiling (1.5 GiB), 2 threads, batch 4, concurrency 1, 60000 ms, 512 tokens, 128 chunks |
+| AI process (`LocalAISettings`) | on/off, bytes, threads, flash attention, jobs per batch, context/output tokens, ms, quotes, AI 2 thresholds (decimal text) | Enabled in development, disabled in test. 5368709120-byte peak working-set limit (5 GiB): the local API's AI runner (`Supervisor`) stops a model process whose sampled peak passes it (`AI_MEMORY_LIMIT`), and AI_QUALIFICATION R2 bounds the total of `llama-server` and every helper by the same 5 GiB. 536870912-byte free memory needed above the model file size before a load (may be 0). Threads 8, threads_batch 16, flash attention `on`. Up to 5 jobs per batch (test: 3). Context 16384 tokens for AI 1, 8192 for AI 2; AI 1 output up to 2400 tokens per request. Startup 60000 ms, request 180000 ms. CV budget 120000 ms + 5000 ms per AI 1 request + 55000 ms per criterion (the per-request and per-criterion shares may be 0). 3 quotes per criterion. AI 2 gives Unknown below probability 0.5 or margin 0.10 |
 | Documents | byte/page/text-character bounds | 10 MiB, 100 pages, 500000 characters; runtime owner 08/09 |
 | Worker | queue items, concurrency, per-task ms | 16, 1, 60000 ms; no document runner currently |
 | Temporary input | lifetime seconds, total stored bytes | 900 s and 256 MiB, metadata included; synthetic task retention only |
 | Public API | page size, submission quota | 20/10; future enforcement owner 06/08 |
 
-Model dimensions/token ceiling/prefixes and ranking definitions are pinned model-contract facts. Canonical ratings, weight sum, rounding, stages and authority checks are fixed domain/security invariants. None is a switch that disables permission or scoring rules.
+Model facts are not settings. `contracts/model-manifest.json` (`local-ai-v2`) pins the llama.cpp tag b11681, the two model files with repository revision and license, the size and SHA-256 of every runtime and model file, and the prompt digests. `DECLARED_LEVEL_CAP` (2) is a constant in `packages/foundation/src/cv_foundation/ai_proposal_contracts.py`. Canonical ratings, weight sum, rounding, stages and authority checks are fixed domain/security invariants. None is a switch that disables permission or scoring rules.
 
 Every sample names `synthetic-resource-v1` and `synthetic-only-v1`, with source/consent/purpose/retention/erasure versions and an explicit workspace/agency-admin custodian role. Real onboarding is false and data class synthetic-only. Real policy approval, custodian identity, activation and legal-purpose decisions remain UNVERIFIED owners 03/04/18; synthetic task lifetime cannot be used as a production retention policy.
 

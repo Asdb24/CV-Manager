@@ -28,7 +28,6 @@ dev = [
     "jsonschema==4.26.0",
     "types-jsonschema==4.26.0.20261006",
 ]
-model-contract = ["onnxruntime==1.31.0", "tokenizers==0.23.3"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["packages/foundation/src/cv_foundation", "apps/api/src/cv_api", "apps/worker/src/cv_worker"]
@@ -64,4 +63,4 @@ exclude = ["apps/api/migrations/versions/0005_public_advisory.py", "apps/api/mig
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["packages/foundation/src", "apps/api/src", "apps/worker/src", "tests/python", "tests/database", "tests/auth", "scripts/database_cluster.py", "scripts/test_postgres.py", "scripts/dev_stack.py", "scripts/dev_seed.py", "scripts/database_migrate.py", "scripts/database_migration_check.py", "scripts/database_query_evidence.py", "scripts/database_catalog.py", "scripts/database_legacy_precision_check.py", "scripts/verification", "scripts/evidence_pytest.py", "tests/verification"]
+files = ["packages/foundation/src", "apps/api/src", "apps/worker/src", "tests/python", "tests/database", "tests/auth", "scripts/database_cluster.py", "scripts/test_postgres.py", "scripts/dev_stack.py", "scripts/dev_seed.py", "scripts/ai_check.py", "scripts/database_migrate.py", "scripts/database_migration_check.py", "scripts/database_query_evidence.py", "scripts/database_catalog.py", "scripts/database_legacy_precision_check.py", "scripts/verification", "scripts/evidence_pytest.py", "tests/verification"]

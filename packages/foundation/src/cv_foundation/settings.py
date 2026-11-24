@@ -4,12 +4,22 @@ from __future__ import annotations
 
 import argparse
 import json
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    SecretStr,
+    ValidationError,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
 
 
 class ClosedModel(BaseModel):
@@ -127,13 +137,6 @@ class Network(ClosedModel):
 class Resources(ClosedModel):
     policy_version: str = Field(min_length=1)
     validation_error_limit: int = Field(gt=0, le=64, strict=True)
-    ai_peak_working_set_bytes: int = Field(gt=0, le=1610612736, strict=True)
-    ai_threads: int = Field(gt=0, le=64, strict=True)
-    ai_batch_size: int = Field(gt=0, le=64, strict=True)
-    ai_concurrency: int = Field(gt=0, le=8, strict=True)
-    ai_timeout_ms: int = Field(gt=0, le=120000, strict=True)
-    ai_max_tokens: int = Field(gt=0, le=512, strict=True)
-    ai_max_chunks: int = Field(gt=0, le=2048, strict=True)
     max_pdf_bytes: int = Field(gt=0, le=1073741824, strict=True)
     max_pdf_pages: int = Field(gt=0, le=10000, strict=True)
     max_text_characters: int = Field(gt=0, le=10000000, strict=True)
@@ -202,6 +205,79 @@ class Resources(ClosedModel):
         return self
 
 
+def decimal_text(value: object) -> object:
+    # Thresholds are written as decimal strings; a JSON float would already be rounded.
+    if isinstance(value, Decimal):
+        return value
+    if not isinstance(value, str):
+        raise PydanticCustomError("decimal_text_required", "DECIMAL_TEXT_REQUIRED")
+    return value
+
+
+DecimalText = Annotated[Decimal, BeforeValidator(decimal_text), Field(allow_inf_nan=False)]
+
+
+class LocalAISettings(ClosedModel):
+    """Two local models run one at a time by llama-server; file names live in the manifest."""
+
+    enabled: bool = Field(strict=True)
+    # Peak working set of one model process, measured with PSAPI (AI_QUALIFICATION R2).
+    peak_working_set_bytes: int = Field(gt=0, le=5368709120, strict=True)
+    # Free physical memory required beyond the model file size before a model is loaded.
+    memory_headroom_bytes: int = Field(ge=0, le=17179869184, strict=True)
+    # llama-server -t: threads that generate tokens, one at a time.
+    threads: int = Field(ge=1, le=64, strict=True)
+    # llama-server -tb: threads that read the prompt in batches; prompt reading scales with
+    # threads further than generation does.
+    threads_batch: int = Field(ge=1, le=64, strict=True)
+    # llama-server -fa.
+    flash_attention: Literal["on", "off", "auto"]
+    # Most queued jobs one batch takes: AI 1 is loaded once for them all, then AI 2 once.
+    # Each job still has its own budget (task_budget_ms). A job's result is stored when the
+    # stage of its last model turn ends (AI 1 for one without a validated quote, else AI 2), so
+    # a larger batch delays every result, the first one too, by the other jobs' turns there.
+    batch_max_jobs: int = Field(ge=1, le=64, strict=True)
+    ai1_context_tokens: int = Field(gt=0, le=262144, strict=True)
+    ai2_context_tokens: int = Field(gt=0, le=262144, strict=True)
+    # Most tokens one AI 1 request (one criterion group, ai1.criterion_groups) may generate.
+    ai1_max_tokens: int = Field(gt=0, le=262144, strict=True)
+    startup_timeout_ms: int = Field(gt=0, le=600000, strict=True)
+    request_timeout_ms: int = Field(gt=0, le=600000, strict=True)
+    # A CV's time budget grows with its work (task_budget_ms): a base, plus one share per AI 1
+    # request and one per criterion. It counts the CV's requests plus each model process it
+    # used, from load until the process is gone (AI_QUALIFICATION R3); in a batch, an even
+    # share of each shared load and stop.
+    task_base_ms: int = Field(gt=0, le=600000, strict=True)
+    task_per_request_ms: int = Field(ge=0, le=600000, strict=True)
+    task_per_criterion_ms: int = Field(ge=0, le=600000, strict=True)
+    ai2_min_probability: DecimalText
+    ai2_min_margin: DecimalText
+    quotes_per_criterion: int = Field(ge=1, le=20, strict=True)
+
+    def task_budget_ms(self, requests: int, criteria: int) -> int:
+        """The time budget of a CV whose rubric has `criteria` criteria, sent to AI 1 in
+        `requests` requests (ai1.criterion_groups)."""
+        return (
+            self.task_base_ms
+            + requests * self.task_per_request_ms
+            + criteria * self.task_per_criterion_ms
+        )
+
+    @model_validator(mode="after")
+    def local_ai_bounds(self) -> LocalAISettings:
+        if self.ai1_max_tokens >= self.ai1_context_tokens:
+            raise ValueError("LOCAL_AI_OUTPUT_EXCEEDS_CONTEXT")
+        # No model start or request may wait longer than the smallest CV may take.
+        if self.startup_timeout_ms > self.task_base_ms or self.request_timeout_ms > (
+            self.task_budget_ms(1, 1)
+        ):
+            raise ValueError("LOCAL_AI_TIMEOUT_EXCEEDS_TASK")
+        for threshold in [self.ai2_min_probability, self.ai2_min_margin]:
+            if not Decimal(0) < threshold < Decimal(1):
+                raise ValueError("LOCAL_AI_THRESHOLD_INVALID")
+        return self
+
+
 class DocumentStoragePolicy(ClosedModel):
     staging_capacity_bytes: int = Field(gt=0, le=2**63 - 1, strict=True)
     free_reserve_bytes: int = Field(ge=0, le=2**63 - 1, strict=True)
@@ -217,6 +293,9 @@ class Dependencies(ClosedModel):
     document_storage: DocumentStoragePolicy | None = None
     temporary_root: str = Field(min_length=1)
     model_manifest: str = Field(min_length=1)
+    # Folders holding the manifest's assets; relative paths resolve against the working directory.
+    model_root: str = Field(min_length=1)
+    runtime_root: str = Field(min_length=1)
 
 
 class PrivacyPolicy(ClosedModel):
@@ -290,6 +369,7 @@ class Settings(ClosedModel):
     release_manifest: str | None
     network: Network
     resources: Resources
+    local_ai: LocalAISettings
     dependencies: Dependencies
     privacy: PrivacyPolicy
     company_ui: CompanyUIPolicy

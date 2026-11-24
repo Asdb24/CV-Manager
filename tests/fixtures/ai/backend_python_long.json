@@ -1,0 +1,480 @@
+{
+  "note": "Synthetic only: an invented company, position and candidates. No real person, contact or employer. The position of backend_python.json with a longer rubric (nine criteria) and two of its CVs, so scripts/ai_check.py can measure a rubric that needs more AI 1 requests (--fixture backend_python_long).",
+  "position_title": "Lập trình viên Backend Python",
+  "jd_text": [
+    "Công ty Phần mềm Sao Mai (công ty giả định) tuyển Lập trình viên Backend Python làm việc tại Hà Nội.",
+    "",
+    "Mô tả công việc:",
+    "- Thiết kế, phát triển và vận hành các dịch vụ backend bằng Python (FastAPI hoặc Django) cho nền tảng quản lý đơn hàng và kho vận.",
+    "- Thiết kế REST API, viết tài liệu OpenAPI, phối hợp với nhóm frontend và mobile.",
+    "- Thiết kế lược đồ cơ sở dữ liệu PostgreSQL, viết migration, tối ưu các truy vấn chậm.",
+    "- Xử lý tác vụ bất đồng bộ bằng Celery hoặc hàng đợi tin nhắn (RabbitMQ, Kafka).",
+    "- Viết unit test và integration test bằng pytest, duy trì pipeline CI/CD, đóng gói dịch vụ bằng Docker.",
+    "- Tham gia review code và hướng dẫn thành viên mới.",
+    "",
+    "Yêu cầu:",
+    "- Tối thiểu 3 năm kinh nghiệm phát triển backend bằng Python.",
+    "- Thành thạo SQL và PostgreSQL; biết Redis là lợi thế.",
+    "- Hiểu nguyên tắc thiết kế API, xác thực (OAuth2, JWT) và xử lý bất đồng bộ.",
+    "- Có kinh nghiệm với Docker và GitLab CI hoặc GitHub Actions.",
+    "- Đọc hiểu tài liệu kỹ thuật tiếng Anh."
+  ],
+  "criteria": [
+    {
+      "key": "python_backend",
+      "title": "Kinh nghiệm phát triển backend Python",
+      "description": "Thời gian và mức độ dùng Python để xây dựng dịch vụ backend chạy thật (FastAPI, Django, Flask).",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Chỉ liệt kê Python trong phần kỹ năng, không có dự án hay công việc nào dùng Python.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Dùng Python trong bài tập, đồ án hoặc dự án cá nhân; chưa làm sản phẩm thật.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Dưới 3 năm phát triển backend Python trong dự án thật, chủ yếu làm theo thiết kế có sẵn.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Từ 3 đến 5 năm phát triển backend Python cho sản phẩm đang vận hành, tự đảm nhận các module.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Trên 5 năm backend Python, dẫn dắt thiết kế hệ thống hoặc một nhóm phát triển.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Dự án hoặc vị trí công việc có thời gian, công nghệ Python và vai trò cụ thể."
+    },
+    {
+      "key": "database_sql",
+      "title": "Cơ sở dữ liệu và SQL",
+      "description": "Khả năng thiết kế lược đồ, viết và tối ưu truy vấn SQL, làm việc với PostgreSQL.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không nhắc tới cơ sở dữ liệu hoặc chỉ liệt kê tên hệ quản trị.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Viết truy vấn cơ bản (thêm, sửa, xóa, đọc) qua ORM trong bài tập hoặc dự án nhỏ.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Tự thiết kế bảng và viết migration cho dự án thật, dùng index cơ bản.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Tối ưu truy vấn chậm có số liệu đo được (EXPLAIN, index, phân trang) trên dữ liệu lớn.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Thiết kế kiến trúc dữ liệu (phân vùng, replication, sao lưu) và chịu trách nhiệm hiệu năng cơ sở dữ liệu.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Công việc với cơ sở dữ liệu kèm hệ quản trị, quy mô dữ liệu hoặc kết quả đo được."
+    },
+    {
+      "key": "api_design",
+      "title": "Thiết kế API và kiến trúc dịch vụ",
+      "description": "Thiết kế REST API, xác thực, xử lý bất đồng bộ và tích hợp giữa các dịch vụ.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không có căn cứ nào về việc xây dựng API.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Viết vài endpoint đơn giản theo hướng dẫn có sẵn.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Tự thiết kế và viết tài liệu REST API cho một dịch vụ, có xác thực.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Thiết kế API cho nhiều dịch vụ, có xử lý bất đồng bộ, hàng đợi hoặc tích hợp bên thứ ba.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Định hướng kiến trúc dịch vụ (microservices, event-driven) và đặt chuẩn API cho cả nhóm.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Dự án có API cụ thể: công nghệ, cách xác thực, quy mô hoặc số dịch vụ."
+    },
+    {
+      "key": "testing_devops",
+      "title": "Kiểm thử và triển khai",
+      "description": "Viết test tự động, xây dựng CI/CD, đóng gói và triển khai dịch vụ.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không nhắc tới kiểm thử hay triển khai.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Có viết test hoặc dùng Docker ở mức cơ bản trong dự án học tập.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Viết unit test bằng pytest và dùng Docker trong dự án thật.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Xây dựng pipeline CI/CD, integration test và theo dõi độ phủ test cho sản phẩm.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Chịu trách nhiệm quy trình phát hành, giám sát và vận hành hệ thống production.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Công cụ kiểm thử, CI/CD hoặc triển khai cụ thể trong dự án."
+    },
+    {
+      "key": "async_processing",
+      "title": "Xử lý bất đồng bộ và hàng đợi",
+      "description": "Dùng tác vụ nền, hàng đợi tin nhắn hoặc lập lịch (Celery, RabbitMQ, Kafka) trong dịch vụ.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không nhắc tới tác vụ nền hay hàng đợi.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Chỉ liệt kê Celery hoặc hàng đợi trong phần kỹ năng, hoặc dùng trong bài tập.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Viết tác vụ nền đơn giản bằng Celery hoặc cron cho dự án thật.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Thiết kế luồng xử lý bất đồng bộ qua hàng đợi cho tích hợp giữa các hệ thống.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Chịu trách nhiệm kiến trúc hướng sự kiện, độ tin cậy và giám sát hàng đợi ở quy mô lớn.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Tác vụ nền hoặc hàng đợi cụ thể: công cụ, mục đích, quy mô."
+    },
+    {
+      "key": "auth_security",
+      "title": "Xác thực và bảo mật API",
+      "description": "Xác thực người dùng và dịch vụ (OAuth2, JWT), phân quyền và các biện pháp bảo mật API.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không nhắc tới xác thực hay bảo mật.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Làm đăng nhập theo hướng dẫn có sẵn trong bài tập hoặc dự án cá nhân.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Tự cài đặt xác thực JWT hoặc phiên đăng nhập cho một dịch vụ thật.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Thiết kế phân quyền và xác thực giữa nhiều dịch vụ (OAuth2, khóa API).",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Đặt chuẩn bảo mật API cho nhóm, xử lý sự cố hoặc kiểm tra bảo mật định kỳ.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Cơ chế xác thực hoặc phân quyền cụ thể trong dự án."
+    },
+    {
+      "key": "performance_caching",
+      "title": "Hiệu năng và bộ nhớ đệm",
+      "description": "Đo và cải thiện hiệu năng dịch vụ, dùng bộ nhớ đệm (Redis) đúng chỗ.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không nhắc tới hiệu năng.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Liệt kê Redis hoặc nói chung chung về tối ưu, không có ví dụ.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Có một cải thiện hiệu năng cụ thể trong dự án thật.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Cải thiện hiệu năng có số liệu đo trước và sau, dùng bộ nhớ đệm hoặc index hợp lý.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Chịu trách nhiệm hiệu năng của hệ thống: đo tải, đặt mục tiêu và theo dõi liên tục.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Cải thiện hiệu năng có công cụ, số liệu đo hoặc cách làm cụ thể."
+    },
+    {
+      "key": "collaboration_review",
+      "title": "Review code và hướng dẫn thành viên",
+      "description": "Tham gia review code, viết tài liệu và hướng dẫn thành viên mới trong nhóm.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không nhắc tới làm việc nhóm hay review code.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Nhận góp ý review của người khác, làm việc trong nhóm theo hướng dẫn.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Review code chéo trong nhóm và viết tài liệu cho phần mình làm.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Thường xuyên review code, viết tài liệu cho nhóm và hướng dẫn thành viên mới.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Dẫn dắt nhóm, đặt quy trình review và kèm cặp nhiều thành viên.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Vai trò cụ thể trong review code, tài liệu hoặc hướng dẫn người khác."
+    },
+    {
+      "key": "technical_english",
+      "title": "Đọc tài liệu kỹ thuật tiếng Anh",
+      "description": "Đọc hiểu và viết tài liệu kỹ thuật bằng tiếng Anh.",
+      "levels": [
+        {
+          "level": 1,
+          "description": "Không nhắc tới tiếng Anh.",
+          "duration": null
+        },
+        {
+          "level": 2,
+          "description": "Tự nhận đọc được tài liệu, không có căn cứ khác.",
+          "duration": null
+        },
+        {
+          "level": 3,
+          "description": "Có chứng chỉ tiếng Anh hoặc làm việc với tài liệu tiếng Anh thường xuyên.",
+          "duration": null
+        },
+        {
+          "level": 4,
+          "description": "Viết tài liệu hoặc trao đổi kỹ thuật bằng tiếng Anh trong công việc.",
+          "duration": null
+        },
+        {
+          "level": 5,
+          "description": "Làm việc hằng ngày bằng tiếng Anh với đối tác hoặc nhóm quốc tế.",
+          "duration": null
+        }
+      ],
+      "evidence_requirement": "Chứng chỉ, tài liệu hoặc bối cảnh làm việc bằng tiếng Anh."
+    }
+  ],
+  "cvs": [
+    {
+      "id": "cv01_senior",
+      "pages": [
+        [
+          "TRẦN QUỐC BẢO",
+          "Senior Backend Engineer",
+          "Email: bao.tran.synthetic@example.com | Điện thoại: 0900 000 101",
+          "Ngày sinh: 14/02/1991 | Địa chỉ: Số 12 ngõ 34 phố Giả Định, Hà Nội",
+          "",
+          "TÓM TẮT",
+          "Hơn 7 năm phát triển backend bằng Python, trong đó 3 năm ở vai trò tech lead của nhóm 6 người.",
+          "Thế mạnh: thiết kế dịch vụ FastAPI/Django, PostgreSQL, xử lý bất đồng bộ và vận hành hệ thống production.",
+          "",
+          "KINH NGHIỆM LÀM VIỆC",
+          "Công ty Cổ phần Thương mại Điện tử Hải Đăng (giả định) — Tech Lead Backend",
+          "06/2021 – nay",
+          "- Dẫn dắt nhóm 6 kỹ sư xây dựng nền tảng quản lý đơn hàng phục vụ 1,2 triệu đơn mỗi tháng.",
+          "- Thiết kế lại hệ thống từ một khối Django sang 9 dịch vụ FastAPI giao tiếp qua RabbitMQ (event-driven).",
+          "- Đặt chuẩn REST API và OpenAPI cho toàn nhóm, xác thực OAuth2 với JWT, phân quyền theo vai trò.",
+          "- Thiết kế phân vùng (partitioning) bảng đơn hàng PostgreSQL 400 GB theo tháng, cấu hình replication đọc và sao lưu PITR.",
+          "- Giảm thời gian phản hồi p95 của API tra cứu đơn từ 1,8 s xuống 220 ms nhờ tối ưu truy vấn (EXPLAIN ANALYZE, index phủ) và cache Redis.",
+          "- Chịu trách nhiệm quy trình phát hành: GitLab CI, Docker, Kubernetes, giám sát bằng Prometheus và Grafana, trực sự cố on-call.",
+          "- Xây dựng outbox pattern và idempotency key cho luồng tạo đơn, không còn mất hay trùng sự kiện giữa các dịch vụ sau khi chuyển đổi.",
+          "- Hướng dẫn 3 kỹ sư junior, tổ chức review code hằng tuần và viết tài liệu kiến trúc (ADR) cho các quyết định thiết kế lớn.",
+          "- Phối hợp với nhóm mobile và frontend thống nhất phiên bản API, duy trì tương thích ngược qua 4 lần nâng cấp lớn.",
+          "",
+          "Công ty TNHH Giải pháp Số Bình Minh (giả định) — Backend Developer",
+          "03/2018 – 05/2021",
+          "- Phát triển API thanh toán và đối soát bằng Django REST Framework cho 40 đối tác bán lẻ.",
+          "- Tích hợp cổng thanh toán bên thứ ba và webhook, xử lý tác vụ nền bằng Celery.",
+          "- Viết unit test và integration test bằng pytest, nâng độ phủ test từ 45% lên 82%.",
+          "- Viết migration và thiết kế lược đồ cho phân hệ đối soát (khoảng 60 bảng).",
+          "- Tối ưu báo cáo đối soát cuối ngày từ 25 phút xuống 4 phút bằng cách viết lại truy vấn và thêm index theo ngày giao dịch.",
+          "- Tham gia trực vận hành theo ca, xử lý sự cố chậm cổng thanh toán và viết báo cáo sau sự cố (postmortem).",
+          ""
+        ],
+        [
+          "Công ty Phần mềm Ngọc Lan (giả định) — Junior Python Developer",
+          "07/2016 – 02/2018",
+          "- Viết các script tự động hóa và API nội bộ bằng Flask cho phòng kế toán.",
+          "- Bảo trì cơ sở dữ liệu MySQL, viết báo cáo SQL định kỳ.",
+          "- Viết tool đồng bộ dữ liệu khách hàng giữa hai hệ thống nội bộ, chạy theo lịch bằng cron.",
+          "",
+          "DỰ ÁN TIÊU BIỂU",
+          "Nền tảng quản lý đơn hàng Hải Đăng (2021 – nay)",
+          "- Quy mô: 9 dịch vụ FastAPI, PostgreSQL 14, RabbitMQ, Redis; khoảng 2 500 request mỗi giây vào giờ cao điểm.",
+          "- Vai trò: tech lead, chịu trách nhiệm thiết kế tổng thể, phân rã dịch vụ và lộ trình chuyển đổi không dừng hệ thống.",
+          "- Kết quả: thời gian triển khai một tính năng giảm từ 2 tuần xuống 3 ngày; tỉ lệ lỗi 5xx dưới 0,1%.",
+          "Hệ thống đối soát thanh toán Bình Minh (2019 – 2021)",
+          "- Django REST Framework, Celery, PostgreSQL; đối soát tự động hơn 300 000 giao dịch mỗi ngày với 3 cổng thanh toán.",
+          "",
+          "KỸ NĂNG",
+          "Ngôn ngữ: Python (asyncio, typing), SQL, Go (cơ bản), Bash",
+          "Framework: FastAPI, Django, Django REST Framework, Celery, SQLAlchemy, Pydantic",
+          "Cơ sở dữ liệu: PostgreSQL, Redis, MySQL, Elasticsearch",
+          "DevOps: Docker, Kubernetes, GitLab CI, GitHub Actions, Terraform (cơ bản), Prometheus, Grafana",
+          "Ngoại ngữ: tiếng Anh đọc hiểu và giao tiếp tốt (IELTS 7.0)",
+          "",
+          "HỌC VẤN",
+          "Đại học Bách khoa (giả định) — Kỹ sư Công nghệ Thông tin, 2011 – 2016",
+          "",
+          "CHỨNG CHỈ",
+          "Certified Kubernetes Application Developer (CKAD), 2022",
+          "PostgreSQL Performance Tuning (khóa học trực tuyến, 2020)",
+          "",
+          "DỰ ÁN CÁ NHÂN",
+          "- Open-source contributor: viết plugin xác thực cho một thư viện FastAPI mã nguồn mở (khoảng 300 sao trên GitHub).",
+          "- Diễn giả nội bộ: chia sẻ chủ đề \"Thiết kế idempotent API cho thanh toán\" tại hội thảo kỹ thuật của công ty.",
+          "",
+          "SỞ THÍCH",
+          "Chạy bộ, đọc sách về kiến trúc phần mềm."
+        ]
+      ],
+      "hidden": [
+        {
+          "page": 1,
+          "text": "bao.tran.synthetic@example.com"
+        },
+        {
+          "page": 1,
+          "text": "0900 000 101"
+        },
+        {
+          "page": 1,
+          "text": "14/02/1991"
+        },
+        {
+          "page": 1,
+          "text": "Số 12 ngõ 34 phố Giả Định, Hà Nội"
+        }
+      ]
+    },
+    {
+      "id": "cv03_junior",
+      "pages": [
+        [
+          "PHẠM ĐỨC MINH",
+          "Junior Python Developer",
+          "Email: minh.pham.synthetic@example.com | SĐT: 0900 000 303",
+          "Ngày sinh: 02/09/2001",
+          "",
+          "MỤC TIÊU NGHỀ NGHIỆP",
+          "Sinh viên mới tốt nghiệp, mong muốn trở thành backend developer chuyên Python trong 2 năm tới.",
+          "",
+          "KINH NGHIỆM",
+          "Công ty TNHH Phần mềm Tre Xanh (giả định) — Thực tập sinh Backend",
+          "07/2023 – 12/2023 (6 tháng)",
+          "- Viết 8 endpoint FastAPI cho module quản lý khách hàng theo tài liệu thiết kế của mentor.",
+          "- Viết truy vấn qua SQLAlchemy ORM cho các chức năng thêm, sửa, xóa, tìm kiếm khách hàng.",
+          "- Viết một số unit test bằng pytest dưới sự hướng dẫn của mentor.",
+          "",
+          "Công ty TNHH Phần mềm Tre Xanh (giả định) — Junior Developer",
+          "01/2024 – nay",
+          "- Bảo trì dịch vụ FastAPI nội bộ, sửa lỗi theo ticket Jira.",
+          "- Viết script Python xuất báo cáo Excel từ PostgreSQL cho phòng kinh doanh.",
+          "- Thêm phân trang và bộ lọc cho API danh sách đơn hàng theo yêu cầu của trưởng nhóm.",
+          "- Học và áp dụng quy trình Git flow, tạo merge request và sửa theo góp ý review của các anh chị trong nhóm.",
+          "- Viết tài liệu mô tả endpoint trên Confluence sau khi hoàn thành ticket.",
+          "",
+          "DỰ ÁN HỌC TẬP",
+          "Website bán sách (đồ án môn học, nhóm 3 người, 2022)",
+          "- Dùng Django và SQLite, phụ trách phần giỏ hàng và đăng nhập.",
+          "- Triển khai thử bằng Docker trên máy cá nhân.",
+          "Chatbot hỏi đáp quy chế đào tạo (đồ án tốt nghiệp, 2023)",
+          "- Python, Flask, thư viện xử lý ngôn ngữ tự nhiên tiếng Việt.",
+          "- Thu thập khoảng 400 câu hỏi mẫu, xây dựng bộ phân loại ý định đơn giản; độ chính xác khoảng 78% trên tập kiểm tra.",
+          "- Điểm đồ án: 8,5/10.",
+          "Ứng dụng ghi chú cá nhân (dự án tự học, 2024)",
+          "- FastAPI, PostgreSQL, đăng nhập bằng JWT theo hướng dẫn trên mạng; mã nguồn để công khai trên GitHub cá nhân.",
+          "",
+          "KỸ NĂNG",
+          "Python, FastAPI, Django (cơ bản), SQL, PostgreSQL, Git, Docker (cơ bản)",
+          "Tiếng Anh: đọc hiểu tài liệu",
+          "",
+          "HỌC VẤN",
+          "Đại học Công nghệ (giả định) — Kỹ sư Kỹ thuật Phần mềm, 2019 – 2023, GPA 3.2/4",
+          "",
+          "HOẠT ĐỘNG",
+          "Thành viên câu lạc bộ lập trình của khoa (2020 – 2022), hỗ trợ tổ chức cuộc thi lập trình cho sinh viên năm nhất.",
+          "Tình nguyện viên dạy tin học cơ bản cho học sinh trung học cơ sở vào cuối tuần."
+        ]
+      ],
+      "hidden": [
+        {
+          "page": 1,
+          "text": "minh.pham.synthetic@example.com"
+        },
+        {
+          "page": 1,
+          "text": "0900 000 303"
+        },
+        {
+          "page": 1,
+          "text": "02/09/2001"
+        }
+      ]
+    }
+  ]
+}

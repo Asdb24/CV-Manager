@@ -63,6 +63,9 @@ def api_settings(stack: dict[str, Any]) -> tuple[Path, Settings]:
     raw["dependencies"]["database_secret_env"] = stack["database_secret_env"]
     raw["dependencies"]["document_root"] = str(documents)
     raw["dependencies"]["document_storage"] = stack["document_storage"]
+    # The written config lives in .local/dev, so the local AI roots must not stay relative.
+    for root in ["model_root", "runtime_root"]:
+        raw["dependencies"][root] = str((ROOT / raw["dependencies"][root]).resolve())
     settings = Settings.model_validate(raw)
     path = STATE / "api.json"
     write_private(path, raw)

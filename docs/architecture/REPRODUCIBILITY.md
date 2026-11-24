@@ -14,7 +14,7 @@ Docker engine was unavailable at inventory (missing daemon named pipe). Compose 
 | Frontends | Next.js 16.4.0; Vite 8.3.4; React plugin 6.1.2; TypeScript 5.9.3 | MIT/Apache-2.0 as recorded in dependency ledger |
 | Native | Tauri CLI 2.12.2; Rust tauri 2.12.3 and tauri-build 2.7.2 | MIT/Apache-2.0 upstream |
 | API/DB | FastAPI 0.143.0, Uvicorn 0.54.0, Pydantic 2.14.1, Alembic 1.20.0, SQLAlchemy 2.1.4, psycopg 3.3.6 | MIT/BSD/LGPL expressions recorded per distribution |
-| Model compatibility | ONNX Runtime 1.31.0; tokenizers 0.23.3; frozen E5 assets | MIT/Apache-2.0 and pinned copied model license |
+| Local AI runtime and models | llama.cpp b11681 (`llama-server.exe` and 22 Windows x64 CPU DLLs); `Qwen3.5-4B-Q4_K_M.gguf` (AI 1); `d1-3B-Q8_0.gguf` (AI 2); pinned in [model-manifest.json](../../contracts/model-manifest.json) (`local-ai-v2`) | MIT (llama.cpp); Apache-2.0 (Qwen3.5-4B); LFM Open License v1.0 (d1-3B, see [AI qualification](../process/AI_QUALIFICATION.md)) |
 | Checks/generation | openapi-typescript 7.13.0, openapi-fetch 0.17.0, ESLint 10.12.0, typescript-eslint 8.71.1, Prettier 3.9.10, pytest 9.1.1, Ruff 0.17.0, mypy 2.4.0 | Upstream lock/installed metadata |
 | Browser inspection | Playwright 1.64.0, its pinned Chromium 156.0.8078.4 revision 1248; Lighthouse 13.5.0 | Apache-2.0/tool and browser bundled notices |
 | Development DB image | PostgreSQL 18.6-bookworm, digest in image lock | PostgreSQL License plus upstream Debian/bundled notices; engine/runtime not qualified |
@@ -40,8 +40,7 @@ The dependency ledger includes noninstalled foreign-platform optional npm packag
 | `npm run verify:ui:dev -- --config infra/config/development.json --profile development` | Run the same 10 shell/state/keyboard checks with the actual Next development server |
 | `npm run verify:audit -- --config infra/config/development.json --profile development` | Actual Lighthouse audits of desktop/public shell; report automated accessibility findings and measurement limits |
 | `npm run infra:check` | Real Compose config checks for both synthetic profiles and rejection of missing secrets; no database starts |
-| `npm run model:fetch -- --config infra/config/development.json --profile development` | Development/build-only acquisition of immutable model URLs; verify manifest and every asset hash/size |
-| `npm run model:check` | Verify pinned assets/license and Windows CPU artifact compatibility; no product advice service claim |
+| `GET /ready` (`capabilities.local_ai`) | Local AI runtime and GGUF models are placed manually under `dependencies.runtime_root` and `dependencies.model_root` (see [DEVELOPMENT.md](../process/DEVELOPMENT.md) and [M2_LOCAL_AI.md](../design/M2_LOCAL_AI.md)); readiness checks every file in [model-manifest.json](../../contracts/model-manifest.json) by size and SHA-256 (rejecting unpinned `ggml*.dll`) plus prompt digests on a background thread without loading a model or downloading from the network. No external AI provider is supported |
 | `npm run licenses:record` | Save exact installed/locked upstream metadata, including optional platform dependencies |
 | `npm run verify:checkpoint` | Run all required commands in order, store actual output/exit codes and stop on the first failure |
 
@@ -55,4 +54,4 @@ For Compose use `.venv/Scripts/python.exe scripts/compose.py --profile developme
 
 Checkpoint logs are in `docs/phases/evidence-02`. Runtime/client/UI/model structured results and screenshots are generated in ignored `.local` and copied into dated phase evidence for handoff. Source/lock/artifact hashes tie the final report to the inspected snapshot; historical Phase 01 evidence remains preserved. Main-agent self-review is the required Phase 02 arrangement, not an independent review.
 
-The model fetcher never runs from the application; the schema factory never fabricates inference. Actual application data persistence, identity, native bridges, private runtimes, offline artifacts, approved HTTPS staging, real onboarding, product memory and advice-quality measurements remain UNVERIFIED with their owners. The next permitted prompt after Phase 02 PASS is exactly `PHASE_03_POSTGRESQL_SCHEMA_AND_MIGRATIONS.md`.
+Local AI runtime and GGUF models are placed manually with no network downloads or external provider fallback; AI 1 and AI 2 run sequentially under a 5 GiB per-process working-set ceiling, and AI proposals require staff confirmation or override (see [M2_LOCAL_AI.md](../design/M2_LOCAL_AI.md)). Actual application data persistence, identity, native bridges, private runtimes, offline artifacts, approved HTTPS staging, real onboarding, product memory and advice-quality measurements remain UNVERIFIED with their owners. The next permitted prompt after Phase 02 PASS is exactly `PHASE_03_POSTGRESQL_SCHEMA_AND_MIGRATIONS.md`.

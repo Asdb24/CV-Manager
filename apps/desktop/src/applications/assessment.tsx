@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AssessmentRepository,
   AssessmentRequestError,
+  type AiCriterionProposal,
+  type AiProposal,
   type AssessmentContext,
   type AssessmentRecord,
 } from "@cv/api-client/assessment";
@@ -10,6 +12,7 @@ import { Button } from "@cv/ui/reference/components/ui/button";
 import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
 import { Textarea } from "@cv/ui/reference/components/ui/textarea";
 import { formatTimestamp, recommendationLabel } from "../format";
+import { AiProposalBlock } from "./ai-proposal";
 
 type Draft = Record<
   string,
@@ -126,6 +129,19 @@ export function AssessmentPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [compare, setCompare] = useState<string[]>([]);
+  const [appliedProposal, setAppliedProposal] = useState<AiProposal | null>(
+    null,
+  );
+  const [appliedCriteria, setAppliedCriteria] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [overrideReasons, setOverrideReasons] = useState<
+    Record<string, string>
+  >({});
+  const [overrideError, setOverrideError] = useState<string | null>(null);
+  const [criterionHints, setCriterionHints] = useState<Record<string, string>>(
+    {},
+  );
   // Reused after a lost response so a retry cannot create a second revision.
   const pendingKey = useRef<string | null>(null);
 
@@ -168,33 +184,178 @@ export function AssessmentPanel({
   const revising = context.current_revision > 0;
   const editable = canWrite && !context.archived;
   const complete = context.criteria.every((c) => c.key in draft);
+  const citing = context.facts.length > 0 || context.reviewable_facts > 0;
+
+  function clearCriterionHint(key: string) {
+    setCriterionHints((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+      delete next[key];
+      return next;
+    });
+  }
+
+  function applyProposalItems(
+    proposal: AiProposal,
+    items: AiCriterionProposal[],
+  ) {
+    if (!context) return;
+    const usable = new Set(context.facts.map((fact) => fact.review_id));
+    const switchingProposal =
+      appliedProposal !== null && appliedProposal.id !== proposal.id;
+
+    setAppliedProposal(proposal);
+    setAppliedCriteria((prev) => {
+      const next = switchingProposal ? new Set<string>() : new Set(prev);
+      for (const item of items) next.add(item.criterion_key);
+      return next;
+    });
+    if (switchingProposal) {
+      setOverrideReasons({});
+      setCriterionHints({});
+    }
+    setOverrideError(null);
+    setMessage(null);
+
+    const nextHints: Record<string, string> = switchingProposal
+      ? {}
+      : { ...criterionHints };
+    const nextDraft: Draft = { ...draft };
+
+    for (const item of items) {
+      const current = nextDraft[item.criterion_key] ?? {
+        level: null,
+        evidence: false,
+        facts: [],
+      };
+      const suggested = item.suggested_review_ids.filter((id) =>
+        usable.has(id),
+      );
+      if (citing) {
+        const nextFacts =
+          suggested.length > 0
+            ? Array.from(new Set([...current.facts, ...suggested]))
+            : current.facts;
+        if (item.level === null) {
+          nextDraft[item.criterion_key] = {
+            ...current,
+            facts: nextFacts,
+            level: null,
+          };
+          // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+          delete nextHints[item.criterion_key];
+        } else if (nextFacts.length > 0) {
+          const allowed = levelCap(context, nextFacts);
+          const capped = Math.min(item.level, allowed);
+          nextDraft[item.criterion_key] = {
+            ...current,
+            facts: nextFacts,
+            level: capped,
+          };
+          if (capped < item.level) {
+            nextHints[item.criterion_key] =
+              `AI đề xuất mức ${String(item.level)}/5 nhưng căn cứ hiện tại chỉ cho phép tối đa mức ${String(allowed)}. Chọn thêm dữ kiện kinh nghiệm hoặc nhập lý do khác đề xuất AI.`;
+          } else {
+            // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+            delete nextHints[item.criterion_key];
+          }
+        } else {
+          nextDraft[item.criterion_key] = {
+            ...current,
+            facts: nextFacts,
+            level: null,
+          };
+          nextHints[item.criterion_key] =
+            `AI đề xuất mức ${String(item.level)}/5. Chọn ít nhất một dữ kiện làm căn cứ để áp dụng mức này.`;
+        }
+      } else if (item.level === null) {
+        nextDraft[item.criterion_key] = { ...current, level: null };
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        delete nextHints[item.criterion_key];
+      } else {
+        nextDraft[item.criterion_key] = {
+          ...current,
+          evidence: true,
+          level: item.level,
+        };
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        delete nextHints[item.criterion_key];
+      }
+    }
+
+    setDraft(nextDraft);
+    setCriterionHints(nextHints);
+  }
+
+  function clearAppliedProposal() {
+    setAppliedProposal(null);
+    setAppliedCriteria(new Set());
+    setOverrideReasons({});
+    setOverrideError(null);
+    setCriterionHints({});
+  }
 
   async function save() {
     if (!context) return;
+    if (appliedProposal !== null) {
+      const missingOverrides = context.criteria.filter((criterion) => {
+        const aiItem = appliedProposal.criteria.find(
+          (item) => item.criterion_key === criterion.key,
+        );
+        if (!aiItem) return false;
+        const chosen = draft[criterion.key]?.level ?? null;
+        return (
+          chosen !== aiItem.level &&
+          (overrideReasons[criterion.key] ?? "").trim() === ""
+        );
+      });
+      if (missingOverrides.length > 0) {
+        setOverrideError(
+          "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
+        );
+        const first = missingOverrides[0];
+        if (first) {
+          window.document
+            .getElementById(`assessment-${applicationId}-${first.key}-override`)
+            ?.focus();
+        }
+        return;
+      }
+    }
+    setOverrideError(null);
     setSaving(true);
     setMessage(null);
     pendingKey.current ??= crypto.randomUUID();
     try {
       await repository.current.write(applicationId, pendingKey.current, {
         expected_revision: context.current_revision,
+        ai_proposal_id: appliedProposal ? appliedProposal.id : null,
         ratings: context.criteria.map((criterion) => {
           const value = draft[criterion.key];
-          const cited =
-            context.facts.length > 0 || context.reviewable_facts > 0;
-          const facts = cited ? (value?.facts ?? []) : [];
+          const facts = citing ? (value?.facts ?? []) : [];
+          const level = value?.level ?? null;
+          const aiItem = appliedProposal?.criteria.find(
+            (item) => item.criterion_key === criterion.key,
+          );
+          const overridden = aiItem !== undefined && level !== aiItem.level;
           return {
             criterion_key: criterion.key,
-            level: value?.level ?? null,
-            evidence_confirmed: cited
+            level,
+            evidence_confirmed: citing
               ? facts.length > 0
               : (value?.evidence ?? false),
             evidence: facts,
+            override_reason: overridden
+              ? (overrideReasons[criterion.key]?.trim() ?? null)
+              : null,
           };
         }),
         reason: revising ? reason.trim() || null : null,
       });
       pendingKey.current = null;
       setReason("");
+      clearAppliedProposal();
       await load();
       setMessage("Đã lưu đánh giá.");
     } catch (error) {
@@ -208,6 +369,17 @@ export function AssessmentPanel({
         setMessage(
           "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần.",
         );
+      } else if (failure?.code === "ASSESSMENT_OVERRIDE_REASON_REQUIRED") {
+        setOverrideError(
+          "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
+        );
+      } else if (failure?.code === "ASSESSMENT_PROPOSAL_INVALID") {
+        // Saving again with the same proposal would fail the same way: unbind it
+        // and keep the staff's levels so they can save without it.
+        clearAppliedProposal();
+        setMessage(
+          "Đề xuất AI đã gắn không còn dùng được cho hồ sơ này nên đã được bỏ gắn. Mức đã chọn vẫn giữ; lưu lại để ghi đánh giá không kèm đề xuất, hoặc chạy lại AI.",
+        );
       } else {
         setMessage(failure?.detail ?? "Chưa lưu được đánh giá.");
       }
@@ -217,16 +389,30 @@ export function AssessmentPanel({
   }
 
   const compared = context.history.filter((h) => compare.includes(h.id));
-  const citing = context.facts.length > 0 || context.reviewable_facts > 0;
   // The CV has facts to review but none is confirmed yet: review comes first.
   const reviewFirst = citing && context.facts.length === 0;
 
   return (
     <section className="assessment-panel" aria-label="Đánh giá hồ sơ">
       <h4>Đánh giá</h4>
-      <p className="assessment-ai" role="note">
-        AI chưa khả dụng. Bạn vẫn có thể chấm thủ công theo bộ tiêu chí.
-      </p>
+      <AiProposalBlock
+        session={session}
+        repository={repository.current}
+        applicationId={applicationId}
+        context={context}
+        editable={editable}
+        canWrite={canWrite}
+        saving={saving}
+        appliedProposalId={appliedProposal?.id ?? null}
+        appliedCriteria={appliedCriteria}
+        onApplyCriterion={(proposal, item) => {
+          applyProposalItems(proposal, [item]);
+        }}
+        onApplyAll={(proposal) => {
+          applyProposalItems(proposal, proposal.criteria);
+        }}
+        onClearApplied={clearAppliedProposal}
+      />
       {context.unavailable_reason ? (
         <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>
       ) : (
@@ -298,6 +484,13 @@ export function AssessmentPanel({
                 const anchor = criterion.levels.find(
                   (l) => l.level === value.level,
                 );
+                const aiItem = appliedProposal?.criteria.find(
+                  (item) => item.criterion_key === criterion.key,
+                );
+                const needsOverrideReason =
+                  aiItem !== undefined && value.level !== aiItem.level;
+                const overrideValue = overrideReasons[criterion.key] ?? "";
+                const criterionHint = criterionHints[criterion.key];
                 return (
                   <tr key={criterion.key}>
                     <th scope="row">
@@ -338,6 +531,8 @@ export function AssessmentPanel({
                                       // Without a cited fact the rating is Unknown;
                                       // fewer citations can lower the allowed level.
                                       const allowed = levelCap(context, facts);
+                                      clearCriterionHint(criterion.key);
+                                      setOverrideError(null);
                                       setDraft({
                                         ...draft,
                                         [criterion.key]: {
@@ -364,6 +559,8 @@ export function AssessmentPanel({
                             disabled={!editable || saving}
                             onCheckedChange={(checked) => {
                               const evidence = checked === true;
+                              clearCriterionHint(criterion.key);
+                              setOverrideError(null);
                               // Without confirmed evidence the rating is Unknown.
                               setDraft({
                                 ...draft,
@@ -393,6 +590,8 @@ export function AssessmentPanel({
                           const level = event.target.value
                             ? Number(event.target.value)
                             : null;
+                          clearCriterionHint(criterion.key);
+                          setOverrideError(null);
                           setDraft({
                             ...draft,
                             [criterion.key]: { ...value, level },
@@ -426,6 +625,45 @@ export function AssessmentPanel({
                             : `Tối đa mức ${String(cap)} với ${String(value.facts.length)} dữ kiện. Chọn thêm dữ kiện để mở mức cao hơn.`}
                         </small>
                       )}
+                      {criterionHint && (
+                        <small className="assessment-cap">
+                          {criterionHint}
+                        </small>
+                      )}
+                      {needsOverrideReason && (
+                        <div className="assessment-override">
+                          <label htmlFor={`${id}-override`}>
+                            Lý do khác đề xuất AI
+                          </label>
+                          <small className="assessment-anchor">
+                            {aiItem.level === null
+                              ? "AI đề xuất: Chưa rõ. Bắt buộc nhập lý do khi chọn mức khác."
+                              : `AI đề xuất: Mức ${String(aiItem.level)}/5. Bắt buộc nhập lý do khi chọn mức khác.`}
+                          </small>
+                          <Textarea
+                            id={`${id}-override`}
+                            required
+                            aria-required="true"
+                            aria-invalid={
+                              overrideError !== null &&
+                              overrideValue.trim() === ""
+                            }
+                            value={overrideValue}
+                            maxLength={context.reason_characters}
+                            disabled={!editable || saving}
+                            placeholder="Nhập lý do chọn mức khác đề xuất AI"
+                            onChange={(event) => {
+                              setOverrideReasons((prev) => ({
+                                ...prev,
+                                [criterion.key]: event.target.value,
+                              }));
+                              if (overrideError !== null) {
+                                setOverrideError(null);
+                              }
+                            }}
+                          />
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -444,6 +682,17 @@ export function AssessmentPanel({
                 }}
               />
             </label>
+          )}
+          {appliedProposal !== null && (
+            <p className="application-help" role="status">
+              Đang lưu kèm đề xuất AI. Mức khác đề xuất AI cần nhập lý do trước
+              khi lưu.
+            </p>
+          )}
+          {overrideError && (
+            <p role="alert" className="application-feedback">
+              {overrideError}
+            </p>
           )}
           <Button
             type="button"

@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 from cv_api.app import create_app
-from cv_foundation.ai_contract import create_contract_app
 from cv_foundation.settings import Component, Profile, load_settings
 
 from scripts.verification.core import no_links
@@ -41,7 +40,7 @@ def partition(document: dict[str, Any], tags: set[str]) -> dict[str, Any]:
                 references(child)
 
     references(result["paths"])
-    if tags & {"staff", "local-ai"}:
+    if "staff" in tags:
         reachable["securitySchemes"] = document.get("components", {}).get("securitySchemes", {})
     result["components"] = reachable
     return result
@@ -65,7 +64,6 @@ def main() -> None:
         "staff": partition(full, {"staff", "system"}),
         "public": partition(full, {"public"}),
         "configuration": partition(full, {"contract"}),
-        "local-ai": create_contract_app().openapi(),
     }
     args.output.mkdir(parents=True, exist_ok=True)
     for name, document in docs.items():

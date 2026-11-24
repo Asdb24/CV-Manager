@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0051_assessment_evidence"
+SCHEMA_REVISION = "0052_ai_proposal"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -103,11 +103,18 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1505": "ASSESSMENT_REASON_REQUIRED",
         "P1506": "ASSESSMENT_EVIDENCE_REQUIRED",
         "P1507": "ASSESSMENT_EVIDENCE_INVALID",
+        "P1508": "ASSESSMENT_OVERRIDE_REASON_REQUIRED",
+        "P1509": "ASSESSMENT_PROPOSAL_INVALID",
         "P1601": "FACT_EXTRACTION_REQUIRED",
         "P1602": "FACT_INPUT_INVALID",
         "P1603": "FACT_NOT_FOUND",
         "P1604": "FACT_REVISION_CONFLICT",
         "P1605": "FACT_NOTE_REQUIRED",
+        "P1701": "AI_BUSY",
+        "P1702": "AI_JOB_CONFLICT",
+        "P1703": "AI_JOB_NOT_FOUND",
+        "P1704": "AI_PROPOSAL_INVALID",
+        "P1705": "AI_INPUT_INVALID",
         "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",
@@ -320,9 +327,11 @@ def database_readiness(
     database: Database | None,
     *,
     document_storage_configured: bool = False,
+    local_ai: Capability | None = None,
 ) -> Readiness:
     available = database is not None and database.ready()
-    capabilities = unavailable_capabilities()
+    # Local AI is reported, never part of the aggregate: manual scoring works without it.
+    capabilities = unavailable_capabilities(local_ai)
     capabilities["database"] = Capability(
         state="ready" if available else "unavailable",
         required_dependencies=["database"],

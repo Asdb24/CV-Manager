@@ -106,34 +106,6 @@ class ApprovedInputManifest(ClosedModel):
     manifest_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
-class AITaskRequest(ClosedModel):
-    input_manifest: ApprovedInputManifest
-    owned_input_handle: str = Field(pattern=r"^[a-f0-9]{64}$")
-    model_manifest_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
-    rule_version: str
-    template_version: str
-    operation_key: UUID
-
-
-class AdvisoryProvenance(ClosedModel):
-    input_manifest_digest: str
-    model_manifest_digest: str
-    tokenizer_digest: str
-    runtime_version: str
-    rule_version: str
-    template_version: str
-    ranking_version: str
-    execution_mode: Literal["standalone", "connected"]
-    device_session_reference: str
-
-
-class SemanticSuggestion(ClosedModel):
-    criterion_key: str
-    evidence: EvidenceReference
-    advisory_similarity: float = Field(allow_inf_nan=False, ge=-1, le=1)
-    rank: int = Field(gt=0)
-
-
 class VerificationFinding(ClosedModel):
     rule_key: str
     message_vi: str
@@ -147,24 +119,16 @@ class InterviewQuestion(ClosedModel):
     evidence: list[EvidenceReference]
 
 
-class AdvisoryAttachment(ClosedModel):
-    task_id: UUID
-    provenance: AdvisoryProvenance
-    input_manifest: ApprovedInputManifest
-    semantic_evidence: list[SemanticSuggestion]
-    findings: list[VerificationFinding]
-    questions: list[InterviewQuestion]
-
-
-class AITaskStatus(ClosedModel):
-    task_id: UUID
-    state: Literal["queued", "running", "completed", "cancelled", "failed"]
-    processed_chunks: int = Field(ge=0)
-    total_chunks: int = Field(ge=0)
-    code: str | None
-
-
-def unavailable_capabilities() -> dict[str, Capability]:
+def unavailable_capabilities(local_ai: Capability | None = None) -> dict[str, Capability]:
+    """Capabilities before runtime checks. `local_ai` is the API's manifest verification."""
+    if local_ai is None:
+        # Only the API owns the local AI runtime; other components report that.
+        local_ai = Capability(
+            state="unavailable",
+            required_dependencies=["local_ai_runtime", "local_ai_models"],
+            code="LOCAL_AI_API_REQUIRED",
+            owner_phase="M2",
+        )
     return {
         "shell": Capability(
             state="ready", required_dependencies=[], code="SHELL_ONLY", owner_phase="02"
@@ -187,10 +151,5 @@ def unavailable_capabilities() -> dict[str, Capability]:
             code="DOCUMENT_API_REQUIRED",
             owner_phase="08",
         ),
-        "local_ai": Capability(
-            state="unavailable",
-            required_dependencies=["windows_model_runner"],
-            code="AI_SCHEMA_ONLY",
-            owner_phase="10",
-        ),
+        "local_ai": local_ai,
     }

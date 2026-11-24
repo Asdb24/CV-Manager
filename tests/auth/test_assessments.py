@@ -79,7 +79,8 @@ def test_context_lists_pinned_rubric_criteria_and_ai_unavailable(recruitment: Re
     assert [c["key"] for c in context["criteria"]] == ["practice"]
     assert context["criteria"][0]["weight"] == "100"
     assert context["current_revision"] == 0 and context["history"] == []
-    assert context["ai"] == "unavailable"
+    assert (context["ai"], context["ai_reason"]) == ("unavailable", "AI_DISABLED")
+    assert context["job"] is None and context["proposal"] is None
 
 
 @pytest.mark.parametrize(
@@ -115,6 +116,7 @@ def test_server_computes_total_and_recommendation(
             "evidence_confirmed": True,
             # No reviewed CV facts exist in this fixture, so the attestation stands alone.
             "evidence": [],
+            "override_reason": None,
         }
     ]
 
@@ -197,6 +199,7 @@ def test_a_level_needs_confirmed_evidence(recruitment: Recruitment) -> None:
         "source": "staff",
         "evidence_confirmed": False,
         "evidence": [],
+        "override_reason": None,
     }
     assert result["recommendation"] == "pending"
 
@@ -209,7 +212,6 @@ def test_sql_refuses_a_level_without_evidence(recruitment: Recruitment) -> None:
             {
                 "criterion_key": "practice",
                 "level": 4,
-                "source": "staff",
                 "evidence_confirmed": False,
             }
         ],
@@ -224,7 +226,7 @@ def test_sql_refuses_a_level_without_evidence(recruitment: Recruitment) -> None:
         with r.workspace.connect("cv_runtime") as db:
             db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.recruiter.token))
             db.execute(
-                "SELECT cv.assessment_write_v2(%s,0,%s,%s,%s)",
+                "SELECT cv.assessment_write_v3(%s,0,%s,%s,%s,NULL)",
                 (application["application"]["id"], uuid4(), Jsonb(body), 500),
             )
     assert counts(r) == (0, 0)
@@ -251,7 +253,9 @@ def test_ai_request_is_unavailable_and_writes_nothing(recruitment: Recruitment) 
     response = r.workspace.client.post(
         path(application, "ai-assessments"), headers=r.recruiter.headers()
     )
-    assert response.status_code == 503 and response.json()["code"] == "AI_UNAVAILABLE"
+    # AI is off in the test configuration: 409 with the reason, never 503 (resend).
+    assert response.status_code == 409 and response.json()["code"] == "AI_UNAVAILABLE"
+    assert response.json()["reason"] == "AI_DISABLED"
     assert counts(r) == (0, 0)
 
 
@@ -409,7 +413,6 @@ def test_sql_refuses_a_result_that_does_not_follow_from_the_ratings(
             {
                 "criterion_key": "practice",
                 "level": 1,
-                "source": "staff",
                 "evidence_confirmed": True,
             }
         ],
@@ -424,7 +427,7 @@ def test_sql_refuses_a_result_that_does_not_follow_from_the_ratings(
         with r.workspace.connect("cv_runtime") as db:
             db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.recruiter.token))
             db.execute(
-                "SELECT cv.assessment_write_v2(%s,0,%s,%s,%s)",
+                "SELECT cv.assessment_write_v3(%s,0,%s,%s,%s,NULL)",
                 (application["application"]["id"], uuid4(), Jsonb(body), 500),
             )
     assert counts(r) == (0, 0)
