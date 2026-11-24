@@ -687,15 +687,17 @@ def fitted(text: str, limit: int) -> str:
     anyway). One its limit cut off ends at its last whole sentence when that keeps at least
     half of it, else at its last whole word followed by "…". A sentence end at the limit itself
     is the grammar's (SENTENCE_PATTERN: with one character left only an end is allowed, in
-    mid-word or not), so a text that reaches its limit was cut there whatever it ends with. A
-    text without a letter ("," in r2) is no text and becomes empty. Never used on quotes: they
-    must stay verbatim."""
+    mid-word or not), so a text that reaches its limit was cut there whatever it ends with,
+    however short collapsing its whitespace leaves it (a doubled space counts toward the limit
+    in the grammar, not on display). A text without a letter ("," in r2) is no text and becomes
+    empty. Never used on quotes: they must stay verbatim."""
     forced = len(text) >= limit
     text = " ".join(text.split())
     if not _worded(text):
         return ""
-    if len(text) < limit - CUT_MARGIN or (
-        text.endswith(_SENTENCE_ENDS) and len(text) < limit - END_MARGIN
+    if not forced and (
+        len(text) < limit - CUT_MARGIN
+        or (text.endswith(_SENTENCE_ENDS) and len(text) < limit - END_MARGIN)
     ):
         return text
     ends = [match.end() for match in _SENTENCE_END.finditer(text)]
@@ -1515,10 +1517,18 @@ def _words_of(text: str) -> list[str]:
 
 def misquoted(claims: Sequence[str], pages: Sequence[str]) -> list[Passage]:
     """The CV passages (passages) that claims not in the CV garble, each once, in CV order: for
-    each claim of at least MISSED_MIN_WORDS words, the passage that holds the most of its words
-    in order, when that is at least MISQUOTE_SHARE of them (the first such passage on a tie).
-    Never an injected instruction (instruction). A claim joined from two lines, or made up,
-    garbles none.
+    each claim of at least MISSED_MIN_WORDS words, of the passages that hold at least
+    MISQUOTE_SHARE of its words in order, the one closest to it: the most words in order
+    relative to the words of both (difflib's ratio, 2 * held / (claim + passage words)), then
+    the most words held, then the first. Never an injected instruction (instruction). A claim
+    joined from two lines, or made up, garbles none.
+
+    Ranking by the claim's words alone let a long passage that holds them scattered among many
+    others beat the short line the claim garbles: "Xây dựng REST API bằng Django cho 3 dịch
+    vụ." holds 9 of its 10 words in "Xây dựng REST API bằng FastAPI cho 3 dịch vụ." and all 10
+    in a 27-word line on an internal REST system "…viết API bằng Python và Django…" (ratio 0.90
+    against 0.54). Asking the passage to hold most of its words too would lose a claim that
+    garbles part of a longer line.
 
     Such a passage is what the first answer meant to quote, so a repair lists it as it lists an
     accepted quote (recall_lines): r8, T05 in English and in Vietnamese misquoted the warehouse
@@ -1531,13 +1541,16 @@ def misquoted(claims: Sequence[str], pages: Sequence[str]) -> list[Passage]:
         wanted = _words_of(claim)
         if len(wanted) < MISSED_MIN_WORDS:
             continue
-        best, held = None, 0
+        best, rank = None, (0.0, 0)
         for passage, own in zip(every, words, strict=True):
             matcher = difflib.SequenceMatcher(None, wanted, own, autojunk=False)
-            size = sum(block.size for block in matcher.get_matching_blocks())
-            if size > held:
-                best, held = passage, size
-        if best is not None and held >= MISQUOTE_SHARE * len(wanted) and best not in found:
+            held = sum(block.size for block in matcher.get_matching_blocks())
+            if held < MISQUOTE_SHARE * len(wanted):
+                continue
+            closeness = (2 * held / (len(wanted) + len(own)), held)
+            if closeness > rank:
+                best, rank = passage, closeness
+        if best is not None and best not in found:
             found.append(best)
     return sorted(found, key=lambda passage: (passage.page, passage.start))
 

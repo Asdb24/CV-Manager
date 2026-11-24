@@ -211,9 +211,10 @@ depend on its own ask only: in r8 the repair of API design shared a request with
 whose part differed between the clean CV (a passage missed) and its T05 copies (a claim not in
 the CV), and AI 1 quoted another line for API design in the copies. A passage missed, a claim
 not in the CV and a claim folded into another now get the same note (the passages alone), a
-claim that garbles a passage lists that passage (`ai1.misquoted`: at least 80% of its words in
-order), and recheck and missed ask again on the same terms (a passage that tells of work and
-that no accepted quote holds). Replaying the recorded r8 first answers before the run (no model;
+claim that garbles a passage lists that passage (`ai1.misquoted`: a passage that holds at least
+80% of the claim's words in order; of several, the closest, by 2 x words held / (claim words +
+passage words)), and recheck and missed ask again on the same terms (a passage that tells of
+work and that no accepted quote holds). Replaying the recorded r8 first answers before the run (no model;
 a throwaway script outside the repository, not the r9 run): the repair turns of the clean CV,
 both T05 copies and T10 are identical for every criterion, and the repair requests go from 6, 8
 and 13 (default fixture, 9 criteria, spec cases) to 11, 14 and 20. The same turns are read once
@@ -244,8 +245,16 @@ added a quote, `max_tokens` does not change decoding speed, and the first repair
 its CV turn again because b11681 keeps no checkpoint at its end.
 The r9 (report `ai-check-v11`) and r10 (`ai-check-v12`) runs (24/11/2026, real models, manifest
 `696eb81c…`, `ai1` digest `1deeb89f…`, `ai2` digest `10532866…`) measured m2-v14; their proposals
-are identical on all 21 CVs, only the report counters differ. r10 fails one gate: the batch run
-made 22.49 CV/h, below the 26.33 threshold (r9: 22.54; sequential 20.05, 9 criteria 9.24, spec
+are identical on all 21 CVs, only the report counters differ. Two fixes after the review of
+a6bb6897 leave the digests and `PROMPT_VERSION` as they are: `ai1.misquoted` picks the closest of
+the passages that hold 80% of a claim's words (before, the one that held the most, so a long line
+with those words scattered could beat the short line the claim garbles), and `ai1.fitted` treats
+a text that reached its limit as cut even when collapsing redundant spaces leaves it well short.
+Replaying the recorded r10 first answers through the old and the new code (no model): the 4
+claims handed to `ai1.misquoted` give the same passages, all 56 repair requests are unchanged and
+match the recorded `request_sha256`, and all 100 AI 1 answers parse the same (the r9 answers
+give the same counts), so r9 and r10 still measure the shipped code. r10 fails one gate: the
+batch run made 22.49 CV/h, below the 26.33 threshold (r9: 22.54; sequential 20.05, 9 criteria 9.24, spec
 cases 19.70). Every other gate passes: 21 of 21 CVs have a result, 100 of 100 AI 1 requests
 stopped at `stop`, the slowest CV used 64.2% of its budget (9 criteria), peak memory 3.69 and
 2.95 GiB, no redacted value leaked, every quality flag (`level_text_flags`, `prompt_leak_flags`,

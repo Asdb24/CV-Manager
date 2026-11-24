@@ -614,10 +614,24 @@ lượt `r10` (mục 21).
       hỏi lại, vì câu trả lời hỏi lại chỉ được giữ khi thêm đoạn mới. Nhờ vậy việc có hỏi lại hay
       không chỉ do câu trích đã giữ quyết, không do câu trích khác của câu trả lời đầu có nguyên
       văn hay không (`r8`, T05: CV gốc `missed`, bản sao `recheck`). Câu trích không có nguyên văn
-      trong CV mà giữ ít nhất 80% số từ của một đoạn CV, đúng thứ tự (`ai1.misquoted`,
-      `MISQUOTE_SHARE`; không bao giờ là câu chèn), được tính là đoạn đó: `r8`, T05 tiếng Anh và
+      trong CV được tính là đoạn CV chứa ít nhất 80% số từ của câu trích đó, đúng thứ tự
+      (`ai1.misquoted`, `MISQUOTE_SHARE`; không bao giờ là câu chèn): `r8`, T05 tiếng Anh và
       tiếng Việt chép sai dòng hệ thống kho ("…Django 4 và Django PostgreSQL.", 15/16 và 17/18 từ)
-      mà CV gốc trích nguyên văn, nên lượt hỏi lại của chúng thiếu dòng ấy.
+      mà CV gốc trích nguyên văn, nên lượt hỏi lại của chúng thiếu dòng ấy. Khi nhiều đoạn đạt
+      ngưỡng, đoạn gần câu trích nhất thắng: tỉ lệ 2 × số từ khớp / (số từ câu trích + số từ
+      đoạn), rồi nhiều từ khớp hơn, rồi đoạn đứng trước (rà soát sau a6bb6897). Chỉ đếm số từ
+      khớp thì dòng dài chứa các từ ấy rải rác giữa nhiều từ khác thắng dòng ngắn bị chép sai:
+      "Xây dựng REST API bằng Django cho 3 dịch vụ." khớp 9/10 từ với "Xây dựng REST API bằng
+      FastAPI cho 3 dịch vụ." và 10/10 với một dòng 27 từ về hệ thống REST nội bộ "…viết API
+      bằng Python và Django…" (tỉ lệ 0,90 và 0,54). Không đòi đoạn chứa phần lớn từ của câu
+      trích, vì câu chép sai một phần của dòng dài sẽ không còn tìm được dòng ấy. Digest không
+      đổi (CV mẫu của `recall_probe` chỉ có một đoạn đạt ngưỡng), `PROMPT_VERSION` vẫn m2-v14.
+      Phát lại câu trả lời AI 1 đầu tiên đã ghi của bốn lượt `r10` (không chạy mô hình) qua cách
+      chọn cũ và mới: 4 câu trích được đưa vào `misquoted`, cả hai cách cho cùng kết quả (T05
+      tiếng Anh và tiếng Việt: dòng hệ thống kho; hai câu khác: không đoạn nào), 56/56 request
+      hỏi lại giống nhau và trùng `request_sha256` đã ghi; 100/100 câu trả lời AI 1 (đầu và hỏi
+      lại) parse ra như nhau với `ai1.fitted` cũ và mới; câu trả lời của `r9` cho cùng các số
+      đếm. Vậy số đo `r9`/`r10` vẫn đúng cho mã hiện tại.
 
       Phần kiểm độ phủ (m2-v11, tất định: `ai1.passages`, `recall_candidates`, `recall_lines`,
       `criterion_phrases`, `listing`). CV được chia thành từng câu của từng dòng, bỏ gạch đầu
@@ -760,20 +774,25 @@ lượt `r10` (mục 21).
       18,0–32,0 s ở 9 tiêu chí, 21,5–34,6 s ở `prd_cases`; batch 22,49 CV/giờ, `prd_cases` 19,70,
       9 tiêu chí 9,24 (`r9` gần như bằng). Đánh đổi: cụm hai từ là phép đoán (ví dụ "cơ sở" của "cơ sở dữ
       liệu" khớp "trung học cơ sở"); AI 1 quyết từng đoạn, và đoạn không liên quan chỉ tốn chỗ
-      trong lượt hỏi lại. Digest `ai1` băm một request hỏi lại của đầu vào mẫu có ba lý do đầu
-      (`qualification.PROBE_ASKS`, `mentioned` kèm danh sách) và một request lý do `missed` cùng
-      một `recheck` kèm danh sách (`PROBE_MISSED`). Từ m2-v13 nó băm thêm cả phần kiểm độ phủ:
-      `qualification.recall_probe` chạy `ai1.repair_plan` trên một CV mẫu (một câu đã trích dưới
-      trần, câu kể việc, câu liệt kê, câu chèn nêu tên kỹ năng, câu số liệu, một tiêu chí CV có
-      nhắc tới mà AI 1 nói `NOT_SHOWN`) và băm kế hoạch cùng các request hỏi lại của nó, cộng các
-      giá trị cố định `ai1.recall_rules` (số câu, số từ, bộ hư từ, cụm chung, từ chỉ việc làm, các
-      mẫu regex). Ở m2-v12 digest chỉ băm các lượt hỏi lại dựng tay, nên đổi `RECALL_LINES` hay
-      tắt hẳn phần kiểm vẫn giữ digest cũ (rà soát `r8`).
+      trong lượt hỏi lại. Từ m2-v14 digest `ai1` băm (khóa `repairs`) năm request hỏi lại của
+      đầu vào mẫu, mỗi request một tiêu chí, một cho mỗi phần tử của `[*PROBE_ASKS,
+      *PROBE_MISSED]` (`qualification`): `unquoted`, `mentioned` kèm danh sách, `recheck` không
+      danh sách, `missed` kèm danh sách và `recheck` kèm danh sách. Từ m2-v13 nó băm thêm cả phần
+      kiểm độ phủ: `qualification.recall_probe` chạy `ai1.repair_plan` trên một CV mẫu (một câu
+      đã trích dưới trần, câu kể việc, câu liệt kê, câu chèn nêu tên kỹ năng, câu số liệu, một
+      tiêu chí CV có nhắc tới mà AI 1 nói `NOT_SHOWN`; từ m2-v14 thêm một câu trích chép sai một
+      dòng mà phần kiểm không tìm thấy, `RECALL_GARBLED`) và băm kế hoạch cùng các request hỏi lại
+      của nó, cộng các giá trị cố định `ai1.recall_rules` (số câu, số từ, `MISQUOTE_SHARE`, bộ hư
+      từ, cụm chung, từ chỉ việc làm, các mẫu regex). Ở m2-v12 digest chỉ băm các lượt hỏi lại
+      dựng tay, nên đổi `RECALL_LINES` hay tắt hẳn phần kiểm vẫn giữ digest cũ (rà soát `r8`).
     - **Dọn chữ hiển thị sau parse** (`ai1.fitted`, `ai1.shown`, `_items`, không bao giờ áp cho
       câu trích): chữ chạm giới hạn được cắt về câu trọn hoặc từ trọn kèm "…" (`r2`, cv05: "…trong
       các dựán" ở 300/300); từ m2-v7 chữ kết thúc câu trong vòng 4 ký tự cuối của giới hạn cũng
-      coi là bị cắt (`r3` T03: tóm tắt dừng ở "…vận hành hệ." tại 498/500); chữ không có chữ cái
-      thành rỗng; mục không có chữ cái, ngắn hơn 10 ký tự (`r2`, cv01: `","`) hay dưới ba từ
+      coi là bị cắt (`r3` T03: tóm tắt dừng ở "…vận hành hệ." tại 498/500); chữ chạm giới hạn
+      vẫn coi là bị cắt khi gộp khoảng trắng thừa làm nó ngắn hơn hẳn giới hạn (khoảng trắng đôi
+      vẫn tính vào giới hạn của grammar), nên dấu câu cuối do grammar ép không được giữ (rà soát
+      sau a6bb6897); chữ không có chữ cái thành rỗng; mục không có chữ cái, ngắn hơn 10 ký tự
+      (`r2`, cv01: `","`) hay dưới ba từ
       (m2-v8, `ai1.ITEM_MIN_WORDS`: khi grammar cấm `_`, mã tiêu chí có thể thành "python
       backend") bị bỏ. Phần còn lại của cổng an toàn ở mục 22.
 22. **Đặc tả chấm CV của chủ dự án** (`AI_CV_Intelligence_PRD_Chi_Tiet.md`, bản 1.0,

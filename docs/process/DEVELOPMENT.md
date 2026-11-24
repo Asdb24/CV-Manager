@@ -167,8 +167,10 @@ Tốc độ chạy nằm trong mục `local_ai` của cấu hình, không viết
   trích nằm trong câu khác, lời dặn chỉ còn danh sách đó, cùng một câu chữ, nên hai câu trả lời
   đầu khác nhau về cùng một CV (`r7`: CV gốc trích hai dòng, bản sao của nó không trích gì)
   gửi cùng một lượt hỏi lại. Từ m2-v14 điều đó áp cả cho `recheck` có câu trích không có
-  nguyên văn trong CV: lời dặn không nêu câu đó nữa, và đoạn CV mà câu đó chép sai (giữ ít nhất
-  80% số từ của nó, đúng thứ tự: `ai1.misquoted`) được liệt kê như một câu trích hợp lệ; `recheck`
+  nguyên văn trong CV: lời dặn không nêu câu đó nữa, và đoạn CV mà câu đó chép sai (đoạn chứa
+  ít nhất 80% số từ của câu trích, đúng thứ tự; khi nhiều đoạn đạt ngưỡng thì đoạn gần câu trích
+  nhất theo tỉ lệ 2 × số từ khớp / tổng số từ của cả hai: `ai1.misquoted`) được liệt kê như một
+  câu trích hợp lệ; `recheck`
   và `missed` cùng một điều kiện: còn đoạn kể việc về tiêu chí mà không câu trích hợp lệ nào
   chứa. Ở `r8`, T05 tiếng Anh và tiếng Việt chép sai dòng hệ thống kho cho tiêu chí SQL, nên
   lượt hỏi lại của chúng nêu câu sai và thiếu dòng đó, khác CV gốc.
