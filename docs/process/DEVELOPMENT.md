@@ -224,8 +224,9 @@ Tốc độ chạy nằm trong mục `local_ai` của cấu hình, không viết
   dẫn hợp lệ và 17/20 tiêu chí có mức ở fixture 5 CV, mỗi request hỏi lại 18,0–34,6 s. Cả hai
   lượt chạy bằng pin khi CPU rảnh (AI 1 sinh 11,09 token/s ở `r10-batch`, `r8-batch`: 12,13),
   nên tốc độ không so trực tiếp được với `r8`; quy về tốc độ máy của `r8` vẫn dưới ngưỡng (khoảng
-  24,5–25,4 CV/giờ, ước tính). Còn phải đo lại khi cắm sạc, và chủ dự án quyết định có giữ ngưỡng
-  26,33 hay không. Digest `ai1`
+  24,5–25,4 CV/giờ, ước tính). Đo lại khi cắm sạc (`r11-batch`): đầu ra giống hệt `r10-batch`
+  nhưng máy bận 23,9% vì ứng dụng khác, AI 1 sinh 9,63 token/s, 19,51 CV/giờ; chênh lệch do máy,
+  không do mã. Còn phải: chủ dự án quyết định có giữ ngưỡng 26,33 hay không. Digest `ai1`
   từ m2-v13 ghim cả phần kiểm độ phủ (`qualification.recall_probe`: chạy `ai1.repair_plan` trên
   một CV mẫu, cộng các giá trị cố định `ai1.recall_rules`), nên đổi số câu, bộ từ hay cách nhận
   đoạn liệt kê thì readiness từ chối cấu hình cũ.

@@ -269,9 +269,12 @@ the prompt at 109.35 tokens/s on r10-batch against 12.13 and 128.87 on r8-batch,
 read fell to 83.53 tokens/s late in r10-prd, below 20% battery. Their speed therefore does not
 compare directly with r5–r8; at r8's machine speed the batch run would make about 24.5–25.4 CV/h
 (an estimate, not measured), still below the gate, because m2-v14 sends 11 repair requests
-instead of 6 and its repair answers are longer. Still to do: measure again on mains power with
-nothing else running, and the owner decides whether the 26.33 CV/h gate stays (quality first,
-more time per CV allowed).
+instead of 6 and its repair answers are longer. r11-batch (24/11/2026, after commit 021da1ed,
+same digests) ran on mains power: its output and token counts equal r10-batch (1373 generated
+tokens per CV), but other applications kept the machine 23.9% busy at the start, AI 1 generated
+9.63 tokens/s and the batch made 19.51 CV/h. The spread between runs comes from the machine, not
+the code. Still to do: the owner decides whether the 26.33 CV/h gate stays (quality first, more
+time per CV allowed), or it is measured on a dedicated machine.
 
 ## 5. Failure behaviour
 

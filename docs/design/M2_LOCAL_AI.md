@@ -523,8 +523,12 @@ lượt `r10` (mục 21).
     khi pin dưới 20%, đọc prompt còn 83,53 token/s. Nên tốc độ `r9`/`r10` không so trực tiếp được
     với `r5`–`r8`. Quy về tốc độ máy của `r8`, batch vào khoảng 24,5–25,4 CV/giờ (ước tính, chưa
     đo), vẫn dưới ngưỡng, vì m2-v14 có 11 request hỏi lại thay vì 6 và câu trả lời hỏi lại dài hơn
-    (mục hỏi lại dưới). Còn phải: đo lại khi cắm sạc và không chạy gì khác; chủ dự án quyết định có
-    giữ ngưỡng 26,33 hay không ("chất lượng trước, được tăng thời gian mỗi CV").
+    (mục hỏi lại dưới). Đo lại khi cắm sạc ở `r11-batch` (24/11/2026, sau commit 021da1ed, cùng
+    digest): đầu ra và số token giống hệt `r10-batch` (1373 token sinh mỗi CV), nhưng máy bận 23,9%
+    lúc bắt đầu vì ứng dụng khác (WebView, launcher), AI 1 sinh 9,63 token/s, batch 19,51 CV/giờ.
+    Vậy chênh lệch giữa các lượt là do máy, không do mã; ở tốc độ máy tốt nhất đã đo (`r8`) m2-v14
+    vẫn dưới ngưỡng. Còn phải: chủ dự án quyết định có giữ ngưỡng 26,33 hay không ("chất lượng
+    trước, được tăng thời gian mỗi CV"), hoặc đo trên máy dành riêng.
     - **Grammar JSON gọn.** Request không còn `response_format`; trường `grammar` mang GBNF do
       `ai1.compact_grammar` dựng từ schema: khóa theo thứ tự schema, không khoảng trắng ngoài
       chuỗi, mọi chuỗi và danh sách trong giới hạn (danh sách có thể có số mục tối thiểu),
