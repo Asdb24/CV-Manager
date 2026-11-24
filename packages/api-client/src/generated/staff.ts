@@ -1094,10 +1094,30 @@ export interface components {
             rubric_definition_id: string;
             /** Runtime Tag */
             runtime_tag: string;
+            source: components["schemas"]["AiProposalSource"];
             /** Summary Vi */
             summary_vi: string;
             /** Verify Items Vi */
             verify_items_vi: string[];
+        };
+        /**
+         * AiProposalSource
+         * @description The CV upload AI 1 read, fixed when the job was queued. Quote offsets belong to it, so a
+         *     citation opens this document (`PdfRecord.id`), never a newer upload.
+         */
+        AiProposalSource: {
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "current" | "replaced" | "unavailable";
+            /** Version Number */
+            version_number: number;
         };
         /**
          * AiQuote

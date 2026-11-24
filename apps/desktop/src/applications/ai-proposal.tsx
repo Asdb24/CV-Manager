@@ -6,6 +6,7 @@ import {
   type AiCriterionStatus,
   type AiJob,
   type AiProposal,
+  type AiProposalSource,
   type AiQuoteKind,
   type AssessmentContext,
   type AssessmentRepository,
@@ -29,9 +30,19 @@ const UNAVAILABLE_REASONS: Record<string, string> = {
   LOCAL_AI_PROMPT_MISMATCH:
     "Cấu hình chỉ thị AI chưa khớp bản kiểm định hiện tại.",
   LOCAL_AI_CHECKING:
-    "Hệ thống đang kiểm tra tệp mô hình AI; thử lại sau ít phút.",
+    "Hệ thống đang kiểm tra tệp mô hình AI; trang sẽ tự cập nhật khi kiểm tra xong.",
   LOCAL_AI_RUNNER_STOPPED: "Trình chạy AI cục bộ đang dừng hoạt động.",
 };
+
+// Reasons that clear by themselves: the API hashes the pinned models in the background after
+// it starts. The others need someone to fix the installation and restart the API.
+const TRANSIENT_REASONS: ReadonlySet<string> = new Set(["LOCAL_AI_CHECKING"]);
+
+function readinessReason(context: AssessmentContext): string | null {
+  return context.ai === "unavailable"
+    ? (context.ai_reason ?? "AI_DISABLED")
+    : null;
+}
 
 // Mirrors MESSAGES_VI from apps/worker/src/cv_worker/local_ai/supervisor.py.
 const JOB_ERROR_MESSAGES: Record<string, string> = {
@@ -74,6 +85,26 @@ const QUOTE_KIND_LABELS: Record<AiQuoteKind, string> = {
   CONTEXTUAL: "Có ngữ cảnh",
   SUPPORTED: "Có sản phẩm/kết quả",
 };
+
+function viewable(record: PdfRecord): boolean {
+  return (
+    !record.removed_at &&
+    !record.invalidated_at &&
+    record.security_state === "not_required"
+  );
+}
+
+// What a reviewer needs to know when the CV the AI read is no longer the newest one.
+function sourceNote(source: AiProposalSource): string | null {
+  const version = String(source.version_number);
+  if (source.state === "replaced") {
+    return `CV của ứng viên đã có phiên bản mới hơn sau khi AI chạy. Các trích dẫn dưới đây thuộc phiên bản ${version} mà AI đã đọc; bấm số trang sẽ mở đúng phiên bản đó. Hãy chạy lại AI nếu muốn đánh giá theo CV mới.`;
+  }
+  if (source.state === "unavailable") {
+    return `Phiên bản ${version} của CV mà AI đã đọc đã bị gỡ hoặc không còn được phép mở, nên không mở được trang của các trích dẫn dưới đây. Hãy chạy lại AI hoặc chấm tay theo CV hiện có.`;
+  }
+  return null;
+}
 
 function unavailableMessage(reason: string | null): string {
   return (
@@ -172,12 +203,16 @@ export function AiProposalBlock({
   onClearApplied,
 }: AiProposalBlockProps) {
   const [unavailableReason, setUnavailableReason] = useState<string | null>(
-    context.ai === "unavailable" ? (context.ai_reason ?? "AI_DISABLED") : null,
+    readinessReason(context),
   );
   const [job, setJob] = useState<AiJob | null>(context.job);
   const [proposal, setProposal] = useState<AiProposal | null>(context.proposal);
   const [requesting, setRequesting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Said once in the live region when the model check finishes while the page is open.
+  const [readinessNote, setReadinessNote] = useState<
+    "ready" | "unavailable" | null
+  >(null);
   const [openingPdf, setOpeningPdf] = useState(false);
   const [pdfViewer, setPdfViewer] = useState<{
     target: PdfTarget;
@@ -194,11 +229,7 @@ export function AiProposalBlock({
 
   // Sync baseline state whenever assessment context refreshes from the server.
   useEffect(() => {
-    setUnavailableReason(
-      context.ai === "unavailable"
-        ? (context.ai_reason ?? "AI_DISABLED")
-        : null,
-    );
+    setUnavailableReason(readinessReason(context));
     if (context.job !== null) setJob(context.job);
     if (context.proposal !== null) setProposal(context.proposal);
   }, [context]);
@@ -286,9 +317,53 @@ export function AiProposalBlock({
     };
   }, [effectiveState, repository, applicationId]);
 
+  // While the API is still checking the model files, read readiness again at the same pace
+  // until it gives a lasting answer. Only the AI fields are taken from the fresh context, so
+  // the staff's unsaved manual scoring is never replaced.
+  const checkingModels =
+    unavailableReason !== null && TRANSIENT_REASONS.has(unavailableReason);
+  useEffect(() => {
+    if (!checkingModels) return;
+    const controller = new AbortController();
+    let timer: number | undefined;
+
+    const poll = async () => {
+      try {
+        const fresh = await repository.context(
+          applicationId,
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        const reason = readinessReason(fresh);
+        if (reason === null || !TRANSIENT_REASONS.has(reason)) {
+          setUnavailableReason(reason);
+          if (fresh.job !== null) setJob(fresh.job);
+          if (fresh.proposal !== null) setProposal(fresh.proposal);
+          setReadinessNote(reason === null ? "ready" : "unavailable");
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      timer = window.setTimeout(() => {
+        void poll();
+      }, POLL_INTERVAL_MS);
+    };
+
+    timer = window.setTimeout(() => {
+      void poll();
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      controller.abort();
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [checkingModels, repository, applicationId]);
+
   async function runAi() {
     setRequesting(true);
     setNotice(null);
+    setReadinessNote(null);
     pendingKey.current ??= crypto.randomUUID();
     try {
       const created = await repository.requestAi(
@@ -333,10 +408,18 @@ export function AiProposalBlock({
     }
   }
 
-  async function openQuotePage(page: number) {
+  // Opens the upload the proposal was made from: quote pages and offsets belong to it, so
+  // a newer or another upload is never opened in its place.
+  async function openQuotePage(source: AiProposalSource, page: number) {
     setNotice(null);
-    if (pdfCache.current) {
-      setPdfViewer({ ...pdfCache.current, page });
+    const missing = `Không mở được phiên bản ${String(source.version_number)} của CV mà AI đã đọc: tệp đã bị gỡ hoặc không còn được phép mở. Hệ thống không mở phiên bản khác vì số trang của trích dẫn có thể không khớp.`;
+    if (source.state === "unavailable") {
+      setNotice(missing);
+      return;
+    }
+    const cached = pdfCache.current;
+    if (cached?.record.id === source.document_id) {
+      setPdfViewer({ ...cached, page });
       return;
     }
     pdfAbort.current?.abort();
@@ -369,24 +452,25 @@ export function AiProposalBlock({
         candidate_id: candidateId,
         revision: candidateResult.data.revision,
       };
-      const pdfPage = await listPdfs(session, target, controller.signal);
-      if (controller.signal.aborted) return;
-      const viewable = pdfPage.items
-        .filter(
-          (item) =>
-            !item.removed_at &&
-            !item.invalidated_at &&
-            item.security_state === "not_required",
-        )
-        .sort((a, b) => b.version_number - a.version_number)[0];
-      if (!viewable) {
-        setNotice(
-          "Không tìm thấy tài liệu PDF khả dụng để mở trang trích dẫn.",
+      let record: PdfRecord | undefined;
+      let after: number | undefined;
+      do {
+        const pdfPage = await listPdfs(
+          session,
+          target,
+          controller.signal,
+          after,
         );
+        if (controller.signal.aborted) return;
+        record = pdfPage.items.find((item) => item.id === source.document_id);
+        after = pdfPage.next_after ?? undefined;
+      } while (record === undefined && after !== undefined);
+      if (record === undefined || !viewable(record)) {
+        setNotice(missing);
         return;
       }
-      pdfCache.current = { target, record: viewable };
-      setPdfViewer({ target, record: viewable, page });
+      pdfCache.current = { target, record };
+      setPdfViewer({ target, record, page });
     } catch {
       if (!controller.signal.aborted) {
         setNotice("Chưa mở được tài liệu PDF. Hãy thử lại.");
@@ -404,6 +488,14 @@ export function AiProposalBlock({
     !editable ||
     !rubricReady;
 
+  // Invites a run only when this staff member can start one for this application now.
+  const readinessText =
+    readinessNote === "unavailable"
+      ? "Đã kiểm tra xong mô hình AI nhưng AI vẫn chưa khả dụng."
+      : editable && rubricReady
+        ? "Đã kiểm tra xong mô hình AI. Bạn có thể chạy đề xuất AI."
+        : "Đã kiểm tra xong mô hình AI; AI đã sẵn sàng.";
+
   const runButtonLabel =
     effectiveState === "failed"
       ? "Chạy lại"
@@ -416,6 +508,9 @@ export function AiProposalBlock({
 
   const proposalApplied =
     proposal !== null && appliedProposalId === proposal.id;
+
+  const sourceNotice = proposal === null ? null : sourceNote(proposal.source);
+  const sourceUnavailable = proposal?.source.state === "unavailable";
 
   const usableFactIds = new Set(context.facts.map((fact) => fact.review_id));
   const criterionTitles = new Map(
@@ -488,6 +583,11 @@ export function AiProposalBlock({
             </p>
           </div>
         )}
+        {effectiveState !== "running" &&
+          !checkingModels &&
+          readinessNote !== null && (
+            <p className="ai-proposal-note">{readinessText}</p>
+          )}
       </div>
 
       {effectiveState === "unavailable" && (
@@ -533,6 +633,12 @@ export function AiProposalBlock({
               </Badge>
             )}
           </div>
+
+          {sourceNotice !== null && (
+            <p className="ai-proposal-note" role="note">
+              {sourceNotice}
+            </p>
+          )}
 
           <div className="ai-general-grid">
             <section
@@ -701,10 +807,13 @@ export function AiProposalBlock({
                                 variant="link"
                                 size="sm"
                                 className="ai-quote-page-btn"
-                                disabled={openingPdf}
+                                disabled={openingPdf || sourceUnavailable}
                                 aria-label={`Mở PDF tại trang ${String(quote.page)}`}
                                 onClick={() => {
-                                  void openQuotePage(quote.page);
+                                  void openQuotePage(
+                                    proposal.source,
+                                    quote.page,
+                                  );
                                 }}
                               >
                                 trang {quote.page}

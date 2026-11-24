@@ -298,6 +298,9 @@
             "title": "Runtime Tag",
             "type": "string"
           },
+          "source": {
+            "$ref": "#/components/schemas/AiProposalSource"
+          },
           "summary_vi": {
             "title": "Summary Vi",
             "type": "string"
@@ -322,9 +325,42 @@
           "rubric_definition_id",
           "runtime_tag",
           "manifest_digest",
+          "source",
           "created_at"
         ],
         "title": "AiProposal",
+        "type": "object"
+      },
+      "AiProposalSource": {
+        "additionalProperties": false,
+        "description": "The CV upload AI 1 read, fixed when the job was queued. Quote offsets belong to it, so a\ncitation opens this document (`PdfRecord.id`), never a newer upload.",
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "current",
+              "replaced",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version_number": {
+            "minimum": 1.0,
+            "title": "Version Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "version_number",
+          "state"
+        ],
+        "title": "AiProposalSource",
         "type": "object"
       },
       "AiQuote": {

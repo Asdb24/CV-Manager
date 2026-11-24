@@ -121,6 +121,21 @@ class AiProposalDraft(ClosedModel):
         return self
 
 
+# Where a proposal's source upload stands now. current: it is still the newest CV staff can
+# open, the one a new job would read; replaced: a newer upload exists, so the quotes belong to
+# the earlier version; unavailable: it can no longer be opened (removed, quarantined or erased).
+AiSourceState = Literal["current", "replaced", "unavailable"]
+
+
+class AiProposalSource(ClosedModel):
+    """The CV upload AI 1 read, fixed when the job was queued. Quote offsets belong to it, so a
+    citation opens this document (`PdfRecord.id`), never a newer upload."""
+
+    document_id: UUID
+    version_number: StrictInt = Field(ge=1)
+    state: AiSourceState
+
+
 class AiProposal(AiProposalDraft):
     id: UUID
     job_id: UUID
@@ -128,6 +143,7 @@ class AiProposal(AiProposalDraft):
     rubric_definition_id: UUID
     runtime_tag: StrictStr
     manifest_digest: StrictStr
+    source: AiProposalSource
     created_at: datetime
 
 

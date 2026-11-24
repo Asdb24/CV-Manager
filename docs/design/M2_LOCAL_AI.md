@@ -214,8 +214,13 @@ class AiProposal(ClosedModel):
     verify_items_vi: list[str]
     interview_questions_vi: list[str]
     rejected_quotes: int
+    source: AiProposalSource  # bản CV AI đã đọc: document_id, version_number, state
     created_at
 ```
+
+`AiProposalSource.state`: `current` (vẫn là bản mới nhất nhân sự mở được), `replaced` (đã có
+bản mới hơn; trích dẫn thuộc bản cũ), `unavailable` (bản đó không còn mở được: đã gỡ, bị cách
+ly hoặc thuộc kỳ quyền riêng tư trước).
 
 `AssessmentContext.ai` thành `Literal["unavailable", "idle", "running", "failed"]` kèm
 `ai_reason: str | None`, `job: AiJob | None`, `proposal: AiProposal | None`.
@@ -226,6 +231,8 @@ class AiProposal(ClosedModel):
 - `cv.ai_assessment_job`: một việc chưa kết thúc mỗi đơn vị (unique index một phần);
   `ai_job_create_v1`, `ai_job_claim_v1`, `ai_job_complete_v1(job, proposal jsonb)`,
   `ai_job_fail_v1(job, code)`, `ai_job_interrupt_running_v1()` (gọi khi API khởi động).
+  Lúc tạo, việc ghi bản PDF nó sẽ đọc (`source_document_id`, `source_version`; không đổi về
+  sau). Việc không có bản nào thì không bao giờ hoàn tất.
 - `cv.ai_assessment_proposal`: chỉ thêm; `ai_job_complete_v1` kiểm mỗi tiêu chí của rubric
   xuất hiện đúng một lần và mức ∈ 1..5 hoặc null.
 - `cv.assessment_rating.override_reason`, `CHECK ((source='ai_overridden') = (override_reason IS NOT NULL))`.
@@ -244,9 +251,15 @@ class AiProposal(ClosedModel):
 
 Khung Đánh giá thêm khối "Đề xuất AI": nút "Chạy AI", trạng thái (đang chạy/thất bại kèm lý do),
 mỗi tiêu chí hiện mức AI, xác suất, trích dẫn (bấm để mở trang PDF), giải thích; nút
-"Dùng đề xuất" điền sẵn mức; sửa khác mức AI thì bắt buộc lý do. Khối tóm tắt, điều cần xác minh
+"Dùng đề xuất" điền sẵn mức; sửa khác mức AI thì bắt buộc lý do. Bấm trích dẫn luôn mở đúng bản
+PDF AI đã đọc (`proposal.source.document_id`), không bao giờ thay bằng bản khác. CV đã có bản mới
+hơn thì khối đề xuất ghi rõ trích dẫn thuộc phiên bản cũ; bản đó không còn mở được thì nút trang
+bị khóa và có ghi chú. Khối tóm tắt, điều cần xác minh
 và câu hỏi phỏng vấn hiện riêng. AI tắt hoặc thiếu mô hình → "AI chưa khả dụng" kèm lý do; chấm tay
-vẫn chạy như M1.
+vẫn chạy như M1. Lý do `LOCAL_AI_CHECKING` (API còn đang băm mô hình sau khi khởi động) tự hết: khối
+đề xuất đọc lại ngữ cảnh đánh giá mỗi 3,5 giây, chỉ lấy phần AI nên không xóa mức đang chấm dở, và
+dừng khi có câu trả lời khác; xong thì nút chạy AI mở mà không phải tải lại trang và vùng thông báo
+đọc một câu báo kiểm tra xong. Các lý do khác cần sửa cài đặt và khởi động lại API nên không hỏi lại.
 
 ## Đơn vị việc (mỗi đơn vị kết thúc ở trạng thái kiểm chứng được)
 
@@ -308,9 +321,13 @@ vẫn chạy như M1.
 14. CV không có chữ thì việc vẫn được tạo nhưng hỏng ngay (202, `state=failed`). Mã mới:
     `AI_CV_TEXT_MISSING`, `AI_CV_TEXT_INVALID`, `AI_INPUT_INVALID`, `AI_RUNNER_FAILED`.
     `reason` của 409 `AI_UNAVAILABLE` có thêm `LOCAL_AI_RUNNER_STOPPED`. AI 1 chỉ đọc bản trích
-    xuất của bản PDF mới nhất mà nhân sự mở được (chưa gỡ, không bị cách ly, không chờ quét),
-    cũng là bản desktop mở khi xem trích dẫn. Bản đó chưa trích xuất xong thì việc hỏng với
-    `AI_CV_TEXT_MISSING`, không lấy chữ của bản cũ hơn.
+    xuất của bản PDF mới nhất mà nhân sự mở được (chưa gỡ, không bị cách ly, không chờ quét)
+    lúc tạo việc. Bản đó chưa trích xuất xong thì việc hỏng với `AI_CV_TEXT_MISSING`, không lấy
+    chữ của bản cũ hơn. Bổ sung 24/11/2026 (rà soát Codex): `ai_job_create_v1` ghi bản đó lên
+    việc (`source_document_id`, `source_version`), `ai_assessment_source_v1(job, definition)`
+    đọc lại đúng bản của việc, và đề xuất trả `source` kèm `state`. Trước đó desktop mở bản mới
+    nhất lúc bấm trích dẫn, nên một CV tải lên sau khi việc đọc đầu vào làm trang và câu trích
+    trỏ vào hai nội dung khác nhau.
 15. Khi parser đã bỏ qua dòng (`omitted_assertion_lines > 0` hoặc chạm giới hạn assertion), mọi
     dòng không chứa trọn một assertion đều bị ẩn trước khi gửi AI 1, để thông tin liên hệ không
     lọt qua. Trong trường hợp này AI 1 mất cả tiêu đề mục (lệch quyết định 3). Khi chạm giới hạn

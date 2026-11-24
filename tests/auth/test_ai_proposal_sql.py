@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import hashlib
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -62,6 +63,87 @@ def application_id(application: dict[str, Any]) -> str:
     return str(application["application"]["id"])
 
 
+def store_upload(
+    r: Recruitment, application: dict[str, Any], content: str = DIGEST, **storage: Any
+) -> UUID:
+    """The candidate's next admitted staff PDF, as Phase 13/14 store it; returns its intent id.
+
+    `storage` overrides file_intent columns (storage_removed_at, storage_scan_required, ...)."""
+    intent = uuid4()
+    columns: dict[str, Any] = {
+        "storage_removed_at": None,
+        "storage_invalidated_at": None,
+        "storage_scan_required": False,
+        **storage,
+    }
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.file_intent(tenant_id,scope_id,id,object_key,purpose,state,byte_count,"
+            "content_digest,expires_at,revision,storage_instance_id,storage_candidate_id,"
+            "storage_epoch,storage_candidate_revision,storage_actor_id,storage_operation_key,"
+            "storage_document_id,storage_scan_required,storage_integrity_verified_at,"
+            "storage_removed_at,storage_invalidated_at) "
+            "SELECT s.tenant_id,s.id,%s,%s,'resume','finalized',1,%s,now()+interval '1 day',1,"
+            "%s,s.candidate_id,s.privacy_epoch,1,%s,%s,%s,%s,now(),%s,%s "
+            "FROM cv.application a JOIN cv.privacy_scope s "
+            "ON (s.tenant_id,s.id)=(a.tenant_id,a.scope_id) "
+            "WHERE a.id=%s",
+            (
+                intent,
+                uuid4(),
+                content,
+                r.workspace.instance_id,
+                r.recruiter.user,
+                uuid4(),
+                uuid4(),
+                columns["storage_scan_required"],
+                columns["storage_removed_at"],
+                columns["storage_invalidated_at"],
+                application_id(application),
+            ),
+        )
+        db.execute(
+            "INSERT INTO cv.document_version(tenant_id,scope_id,id,intent_id,version,"
+            "content_digest,media_type,byte_count,source_at,integrity_verified_at,"
+            "security_state,parser_state) "
+            "SELECT i.tenant_id,i.scope_id,i.storage_document_id,i.id,1,i.content_digest,"
+            "'application/pdf',1,now(),now(),'not_required','pending' "
+            "FROM cv.file_intent i WHERE i.id=%s",
+            (intent,),
+        )
+        db.execute(
+            "INSERT INTO cv.staff_pdf_upload(tenant_id,scope_id,intent_id,file_name,"
+            "duplicate_allowed,page_count,version_number) "
+            "SELECT i.tenant_id,i.scope_id,i.id,'cv.pdf',true,1,"
+            "(SELECT coalesce(max(p.version_number),0)+1 FROM cv.staff_pdf_upload p "
+            " WHERE (p.tenant_id,p.scope_id)=(i.tenant_id,i.scope_id)) "
+            "FROM cv.file_intent i WHERE i.id=%s",
+            (intent,),
+        )
+    return intent
+
+
+def document_of(r: Recruitment, intent: UUID) -> str:
+    """The document id staff open an upload by (PdfRecord.id)."""
+    with r.workspace.connect() as db:
+        row = db.execute(
+            "SELECT storage_document_id FROM cv.file_intent WHERE id=%s", (intent,)
+        ).fetchone()
+    assert row is not None
+    return str(row[0])
+
+
+def has_upload(r: Recruitment, application: dict[str, Any]) -> bool:
+    with r.workspace.connect() as db:
+        row = db.execute(
+            "SELECT EXISTS (SELECT 1 FROM cv.staff_pdf_upload p JOIN cv.application a "
+            "ON (a.tenant_id,a.scope_id)=(p.tenant_id,p.scope_id) WHERE a.id=%s)",
+            (application_id(application),),
+        ).fetchone()
+    assert row is not None
+    return bool(row[0])
+
+
 def create_job(
     r: Recruitment,
     application: dict[str, Any],
@@ -69,7 +151,12 @@ def create_job(
     *,
     runner: UUID = RUNNER,
     secret: bytes = SECRET,
+    upload: bool = True,
 ) -> Any:
+    """Queues a job as the API does. A job fixes the CV upload it reads, and only a job that
+    had one can complete, so the candidate gets one first unless `upload` is off."""
+    if upload and not has_upload(r, application):
+        store_upload(r, application)
     return staff_call(
         r,
         "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)",
@@ -575,6 +662,72 @@ def test_latest_reads_the_newest_job_and_proposal(recruitment: Recruitment) -> N
     assert latest["job"] == newer and latest["proposal"] == stored
     with pytest.raises(psycopg.Error, match="APPLICATION_NOT_FOUND"):
         staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (uuid4(),))
+
+
+def source_rows(r: Recruitment) -> list[tuple[Any, ...]]:
+    with r.workspace.connect() as db:
+        return db.execute(
+            "SELECT source_document_id::text,source_version FROM cv.ai_assessment_job "
+            "ORDER BY created_at"
+        ).fetchall()
+
+
+def test_a_job_fixes_its_upload_and_the_proposal_says_where_it_stands(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    application = r.create()
+    target = application_id(application)
+    first = document_of(r, store_upload(r, application))
+    # Removed and quarantined uploads, even newer ones, are never a job's source.
+    store_upload(r, application, "d" * 64, storage_removed_at=datetime.now(UTC))
+    store_upload(r, application, "e" * 64, storage_invalidated_at=datetime.now(UTC))
+    job = create_job(r, application)["job"]
+    assert source_rows(r) == [(first, 1)]
+    claim(r, job["id"])
+    stored = complete(r, job["id"], proposal())
+    assert stored["source"] == {"document_id": first, "version_number": 1, "state": "current"}
+    # A newer upload: the proposal keeps its source and says its quotes belong to the older one.
+    second = document_of(r, store_upload(r, application, "a" * 64))
+    shown = staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (target,))["proposal"]
+    assert shown["source"] == {"document_id": first, "version_number": 1, "state": "replaced"}
+    # A job queued now reads the newer one.
+    newer = create_job(r, application)["job"]
+    assert source_rows(r) == [(first, 1), (second, 4)]
+    # The binding is part of the job: it never changes once queued.
+    with r.workspace.connect() as db:
+        with pytest.raises(psycopg.Error, match="AI_JOB_CONFLICT"):
+            db.execute(
+                "UPDATE cv.ai_assessment_job SET source_document_id=%s,state='failed',"
+                "error_code='AI_TIMEOUT',finished_at=clock_timestamp() WHERE id=%s",
+                (first, newer["id"]),
+            )
+        db.rollback()
+    fail_job(r, newer["id"], "AI_TIMEOUT")
+    # The source no longer opens: the desktop says so and never opens another upload instead.
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.file_intent SET storage_removed_at=now() WHERE storage_document_id=%s",
+            (first,),
+        )
+    shown = staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (target,))["proposal"]
+    assert shown["source"] == {"document_id": first, "version_number": 1, "state": "unavailable"}
+
+
+def test_a_job_without_an_upload_never_completes(recruitment: Recruitment) -> None:
+    r = recruitment
+    job = create_job(r, r.create(), upload=False)["job"]
+    assert source_rows(r) == [(None, None)]
+    claim(r, job["id"])
+    with pytest.raises(psycopg.Error, match="AI_INPUT_INVALID"):
+        complete(r, job["id"], proposal())
+    assert proposal_count(r) == 0
+    # Even a writer that skips the functions cannot complete it.
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.ai_assessment_job SET state='completed',finished_at=clock_timestamp()"
+            )
 
 
 def assess(

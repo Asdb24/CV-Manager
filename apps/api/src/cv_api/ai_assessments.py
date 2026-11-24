@@ -671,10 +671,11 @@ class AiAssessments:
             job = AiJob.model_validate(created["job"])
             if created["replayed"]:
                 return job
+            # The upload the job fixed when it was queued: its quotes open that PDF.
             source = self.assessments.value(
                 tx,
                 "SELECT cv.ai_assessment_source_v1(%s,%s::cv.digest)",
-                (application, self.definition),
+                (job.id, self.definition),
             )
             built = evaluation_input(source)
             if isinstance(built, str):

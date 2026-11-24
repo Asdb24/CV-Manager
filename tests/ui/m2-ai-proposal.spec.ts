@@ -7,10 +7,15 @@ import type {
   AiCriterionProposal,
   AiJob,
   AiProposal,
+  AiProposalSource,
   AssessmentContext,
   AssessmentResult,
   AssessmentWrite,
 } from "../../packages/api-client/src/assessment";
+import type { components } from "../../packages/api-client/src/generated/staff";
+
+type PdfRecord = components["schemas"]["PdfRecord"];
+type PdfPage = components["schemas"]["PdfPage"];
 
 // M2 end-to-end tests for the desktop "Đề xuất AI" proposal flow.
 // Uses the already-seeded development stack for authentication, candidate,
@@ -165,6 +170,37 @@ async function routeTwoPagePdf(page: Page): Promise<void> {
   );
 }
 
+// The seeded CV's PDFs as the API lists them (newest first), read with the session of an
+// intercepted desktop request, so a synthetic proposal can name a real upload as its source.
+async function listSeededPdfs(page: Page, route: Route): Promise<PdfPage> {
+  const headers = {
+    authorization: (await route.request().allHeaders())["authorization"] ?? "",
+  };
+  const candidate = await page.request.get(
+    `${apiOrigin}/staff/v1/candidates/${candidateId}`,
+    { headers },
+  );
+  expect(candidate.ok()).toBe(true);
+  const { revision } = (await candidate.json()) as { revision: number };
+  const listed = await page.request.get(
+    `${apiOrigin}/staff/v1/candidates/${candidateId}/pdfs?revision=${String(revision)}`,
+    { headers },
+  );
+  expect(listed.ok()).toBe(true);
+  return (await listed.json()) as PdfPage;
+}
+
+function sourceOf(
+  record: PdfRecord,
+  state: AiProposalSource["state"],
+): AiProposalSource {
+  return {
+    document_id: record.id,
+    version_number: record.version_number,
+    state,
+  };
+}
+
 const shotsDir = path.join(root, "docs/demo/m2");
 mkdirSync(shotsDir, { recursive: true });
 
@@ -180,6 +216,8 @@ const SYNTHETIC_PREV_JOB_ID = "11111111-2222-4333-8444-555555555550";
 const SYNTHETIC_FAILED_JOB_ID = "11111111-2222-4333-8444-555555555552";
 const SYNTHETIC_RETRY_JOB_ID = "11111111-2222-4333-8444-555555555553";
 const SYNTHETIC_PROPOSAL_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1";
+const SYNTHETIC_SOURCE_DOCUMENT_ID = "bbbbbbbb-cccc-4ddd-8eee-fffffffffff1";
+const SYNTHETIC_NEWER_DOCUMENT_ID = "bbbbbbbb-cccc-4ddd-8eee-fffffffffff2";
 const SYNTHETIC_CREATED_AT = "2026-11-23T05:10:00Z";
 const SYNTHETIC_FINISHED_AT = "2026-11-23T05:11:30Z";
 
@@ -275,7 +313,11 @@ function buildFourStatusContext(context: AssessmentContext): AssessmentContext {
 
 function buildSyntheticProposal(
   context: AssessmentContext,
-  options: { includeTestingCriterion: boolean; jobId?: string },
+  options: {
+    includeTestingCriterion: boolean;
+    jobId?: string;
+    source?: AiProposalSource;
+  },
 ): AiProposal {
   const { pythonFacts, databaseFacts } = selectSuggestedFacts(context);
   const criteria: AiCriterionProposal[] = [
@@ -387,6 +429,12 @@ function buildSyntheticProposal(
       "Trong nhóm trước đây, quy trình review code của bạn diễn ra như thế nào?",
     ],
     rejected_quotes: 2,
+    // Only tests that open a quote need a real upload here.
+    source: options.source ?? {
+      document_id: SYNTHETIC_SOURCE_DOCUMENT_ID,
+      version_number: 1,
+      state: "current",
+    },
     created_at: SYNTHETIC_FINISHED_AT,
   };
 }
@@ -542,8 +590,11 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await sharedPage.route(contextUrl, async (route) => {
       if (route.request().method() !== "GET") return route.continue();
       const base = buildFourStatusContext(await fetchJsonContext(route));
+      const [newest] = (await listSeededPdfs(sharedPage, route)).items;
+      if (newest === undefined) throw new Error("SEED_REQUIRED: no CV PDF");
       const built = buildSyntheticProposal(base, {
         includeTestingCriterion: true,
+        source: sourceOf(newest, "current"),
       });
       const pageTwoQuote = built.criteria[0]?.quotes[0];
       if (pageTwoQuote) pageTwoQuote.page = 2;
@@ -1564,5 +1615,222 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(notice).toBeVisible();
     await expect(runButton).toBeEnabled();
     await expect(liveRegion).not.toContainText("AI đang đánh giá…");
+  });
+
+  test("10. A proposal made from an older CV opens that CV at the quoted page and says a newer CV exists", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+    const origin = new URL(apiOrigin).origin;
+    const pdfsPath = `/staff/v1/candidates/${candidateId}/pdfs`;
+
+    // The seeded CV is the one the AI read; a newer upload arrived after the job ran.
+    let older: PdfRecord | null = null;
+    let proposal: AiProposal | null = null;
+    let sourceState: AiProposalSource["state"] = "replaced";
+    const opened: string[] = [];
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const base = await fetchJsonContext(route);
+      const [seeded] = (await listSeededPdfs(sharedPage, route)).items;
+      if (seeded === undefined) throw new Error("SEED_REQUIRED: no CV PDF");
+      older = seeded;
+      proposal = buildSyntheticProposal(base, {
+        includeTestingCriterion: false,
+        source: sourceOf(seeded, sourceState),
+      });
+      const pageTwoQuote = proposal.criteria[0]?.quotes[0];
+      if (pageTwoQuote) pageTwoQuote.page = 2;
+      const mocked: AssessmentContext = {
+        ...base,
+        ai: "idle",
+        ai_reason: null,
+        job: makeJob(),
+        proposal,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mocked),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      const payload: AiAssessmentLatest = { job: makeJob(), proposal };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    // The list puts a newer upload first, as the API does once one is admitted.
+    await sharedPage.route(
+      (url) => url.origin === origin && url.pathname === pdfsPath,
+      async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        const response = await route.fetch();
+        const listed = (await response.json()) as PdfPage;
+        const seeded = listed.items.map((item) => ({ ...item, page_count: 2 }));
+        const [first] = seeded;
+        const newer: PdfRecord[] =
+          first === undefined
+            ? []
+            : [
+                {
+                  ...first,
+                  id: SYNTHETIC_NEWER_DOCUMENT_ID,
+                  document_id: SYNTHETIC_NEWER_DOCUMENT_ID,
+                  file_name: "CV cập nhật.pdf",
+                  content_digest: "f".repeat(64),
+                  version_number: first.version_number + 1,
+                },
+              ];
+        await route.fulfill({
+          response,
+          json: { ...listed, items: [...newer, ...seeded] },
+        });
+      },
+    );
+    await sharedPage.route(
+      (url) =>
+        url.origin === origin &&
+        url.pathname.startsWith(`${pdfsPath}/`) &&
+        url.pathname.endsWith("/content"),
+      async (route) => {
+        const parts = new URL(route.request().url()).pathname.split("/");
+        opened.push(parts[parts.length - 2] ?? "");
+        await route.fulfill({
+          status: 200,
+          contentType: "application/pdf",
+          body: twoPagePdf(),
+        });
+      },
+    );
+
+    const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
+    await expect(aiPanel.getByText("Tóm tắt", { exact: true })).toBeVisible();
+    const source = older as PdfRecord | null;
+    if (source === null) throw new Error("SEED_REQUIRED: no CV PDF");
+    const version = String(source.version_number);
+
+    const note = aiPanel
+      .getByRole("note")
+      .filter({ hasText: "CV của ứng viên đã có phiên bản mới hơn" });
+    await expect(note).toBeVisible();
+    await expect(note).toContainText(
+      `Các trích dẫn dưới đây thuộc phiên bản ${version} mà AI đã đọc`,
+    );
+
+    // The quote opens the older CV the AI read, at the quoted page, never the newer one.
+    const pythonCard = aiPanel.getByRole("listitem", {
+      name: "Đề xuất AI cho tiêu chí Kinh nghiệm Python",
+    });
+    await pythonCard
+      .getByRole("button", { name: "Mở PDF tại trang 2" })
+      .click();
+    const pdfDialog = sharedPage.getByRole("dialog");
+    await expect(pdfDialog).toBeVisible();
+    await expect(pdfDialog.locator(".pdf-file-name")).toHaveText(
+      source.file_name,
+    );
+    await expect(pdfDialog.getByText(`Phiên bản ${version} ·`)).toBeVisible();
+    await expect(pdfDialog.getByText(/Trang 2\s*\/\s*2/u)).toBeVisible();
+    await expect(
+      pdfDialog.locator('canvas[aria-label="Trang 2 của tài liệu PDF"]'),
+    ).toBeVisible();
+    expect(opened.length).toBeGreaterThan(0);
+    expect(new Set(opened)).toEqual(new Set([source.id]));
+    await sharedPage.keyboard.press("Escape");
+    await expect(pdfDialog).toBeHidden();
+
+    // Once the CV the AI read can no longer be opened, its quotes stay closed with a note.
+    sourceState = "unavailable";
+    opened.length = 0;
+    const reopened = await openApplicationAssessment(sharedPage);
+    const gone = reopened.aiPanel
+      .getByRole("note")
+      .filter({ hasText: "không còn được phép mở" });
+    await expect(gone).toBeVisible();
+    await expect(gone).toContainText(`Phiên bản ${version} của CV`);
+    await expect(
+      reopened.aiPanel
+        .getByRole("listitem", {
+          name: "Đề xuất AI cho tiêu chí Kinh nghiệm Python",
+        })
+        .getByRole("button", { name: "Mở PDF tại trang 2" }),
+    ).toBeDisabled();
+    expect(opened).toEqual([]);
+    await expect(panel).toBeVisible();
+  });
+
+  test("11. While the API is still checking the model files, the page asks again and enables AI once they are ready", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    // The API hashes the pinned models after it starts; the test decides when that ends.
+    let modelsChecked = false;
+    let contextReads = 0;
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      contextReads += 1;
+      const base = await fetchJsonContext(route);
+      const mocked: AssessmentContext = {
+        ...base,
+        ai: modelsChecked ? "idle" : "unavailable",
+        ai_reason: modelsChecked ? null : "LOCAL_AI_CHECKING",
+        job: null,
+        proposal: null,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mocked),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      const payload: AiAssessmentLatest = { job: null, proposal: null };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
+    const runButton = aiPanel.getByRole("button", { name: "Chạy đề xuất AI" });
+    const liveRegion = aiPanel.locator('[aria-live="polite"]');
+    const checkingNote = aiPanel
+      .getByRole("note")
+      .filter({ hasText: "AI chưa khả dụng" });
+
+    await expect(checkingNote).toContainText(
+      "Hệ thống đang kiểm tra tệp mô hình AI; trang sẽ tự cập nhật khi kiểm tra xong.",
+    );
+    await expect(runButton).toBeDisabled();
+
+    // Still checking: the page keeps asking, nothing is announced and AI stays off.
+    const readsAtOpen = contextReads;
+    await expect
+      .poll(() => contextReads, { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(readsAtOpen + 2);
+    await expect(runButton).toBeDisabled();
+    await expect(liveRegion).toHaveText("");
+
+    // The check finishes: AI becomes available without reloading the page.
+    modelsChecked = true;
+    await expect(runButton).toBeEnabled({ timeout: 15_000 });
+    await expect(checkingNote).toHaveCount(0);
+    await expect(liveRegion).toHaveText(
+      "Đã kiểm tra xong mô hình AI. Bạn có thể chạy đề xuất AI.",
+    );
+    await expect(panel.getByRole("table").first()).toBeVisible();
+
+    // A lasting answer stops the readiness checks.
+    const readsWhenReady = contextReads;
+    await sharedPage.waitForTimeout(5_000);
+    expect(contextReads).toBe(readsWhenReady);
   });
 });

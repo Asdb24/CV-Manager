@@ -11,15 +11,26 @@
 -- job's input, and stores only its SHA-256 (runner_digest) with its runner id.
 -- Claiming, completing and failing a job need that secret, so a cv_runtime
 -- connection without it can neither take a job nor store a proposal.
+--
+-- A job also fixes, when it is queued, the CV upload AI 1 reads (source_document_id,
+-- the document id the desktop opens). A proposal's quotes are offsets into that
+-- upload, so the desktop opens exactly it for a citation, never a newer upload; the
+-- proposal record says whether it is still the newest one staff can open.
 CREATE TABLE cv.ai_assessment_job (
  tenant_id uuid NOT NULL, scope_id uuid NOT NULL, id uuid NOT NULL UNIQUE,
  application_id uuid NOT NULL, position_id uuid NOT NULL, rubric_definition_id uuid NOT NULL,
+ -- The upload AI 1 reads (cv.ai_source_upload_v1 when the job is queued) and its
+ -- version number; null when the candidate had none staff can open, and such a job
+ -- fails at once (AI_CV_TEXT_MISSING), so a completed job always has one.
+ source_document_id uuid, source_version integer CHECK (source_version>=1),
  state text NOT NULL CHECK (state IN ('queued','running','completed','failed')),
  error_code text CHECK (error_code ~ '^AI_[A-Z0-9_]{1,60}$'),
  runner_id uuid NOT NULL, runner_digest cv.digest NOT NULL,
  created_by uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  started_at timestamptz, finished_at timestamptz,
  PRIMARY KEY (tenant_id,scope_id,id),
+ CHECK ((source_document_id IS NULL)=(source_version IS NULL)),
+ CHECK (state<>'completed' OR source_document_id IS NOT NULL),
  CHECK (
   (state='queued' AND started_at IS NULL AND finished_at IS NULL AND error_code IS NULL) OR
   (state='running' AND started_at IS NOT NULL AND finished_at IS NULL AND error_code IS NULL) OR
@@ -100,8 +111,9 @@ CREATE FUNCTION cv.ai_job_transition_v1() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,cv AS $$
 BEGIN
  IF (NEW.tenant_id,NEW.scope_id,NEW.id,NEW.application_id,NEW.position_id,NEW.rubric_definition_id,
-  NEW.runner_id,NEW.runner_digest,NEW.created_by,NEW.created_at) IS DISTINCT FROM (OLD.tenant_id,
-  OLD.scope_id,OLD.id,OLD.application_id,OLD.position_id,OLD.rubric_definition_id,OLD.runner_id,
+  NEW.source_document_id,NEW.source_version,NEW.runner_id,NEW.runner_digest,NEW.created_by,
+  NEW.created_at) IS DISTINCT FROM (OLD.tenant_id,OLD.scope_id,OLD.id,OLD.application_id,
+  OLD.position_id,OLD.rubric_definition_id,OLD.source_document_id,OLD.source_version,OLD.runner_id,
   OLD.runner_digest,OLD.created_by,OLD.created_at)
  OR NOT ((OLD.state='queued' AND NEW.state IN ('running','failed'))
   OR (OLD.state='running' AND NEW.state IN ('completed','failed'))) THEN
@@ -109,6 +121,43 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
+
+-- The candidate's upload staff can open (the filter of storage_record_v1's
+-- security_state and the desktop's viewable PDF: finalized and admitted, of the
+-- current privacy epoch, not removed, not quarantined, no scan pending): the newest
+-- one, or the given document when it is still one of them. NULL when there is none.
+CREATE FUNCTION cv.ai_source_upload_v1(t uuid,scope uuid,document uuid) RETURNS cv.file_intent
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+ SELECT i.* FROM cv.file_intent i
+ JOIN cv.staff_pdf_upload p ON (p.tenant_id,p.scope_id,p.intent_id)=(i.tenant_id,i.scope_id,i.id)
+ JOIN cv.privacy_scope s ON (s.tenant_id,s.id)=(i.tenant_id,i.scope_id)
+ LEFT JOIN cv.document_version d ON (d.tenant_id,d.scope_id,d.intent_id)=(i.tenant_id,i.scope_id,i.id)
+ WHERE (i.tenant_id,i.scope_id,i.storage_epoch)=
+  (ai_source_upload_v1.t,ai_source_upload_v1.scope,s.privacy_epoch)
+ AND (ai_source_upload_v1.document IS NULL OR i.storage_document_id=ai_source_upload_v1.document)
+ AND i.state='finalized' AND p.version_number IS NOT NULL
+ AND i.storage_removed_at IS NULL AND i.storage_invalidated_at IS NULL
+ AND coalesce(d.security_state,CASE WHEN i.storage_scan_required THEN 'scan_pending'
+  ELSE 'not_required' END)='not_required'
+ ORDER BY p.version_number DESC LIMIT 1
+$$;
+
+-- The upload a proposal's quotes belong to, and where it stands now: current while
+-- it is the newest upload staff can open (the one a new job would read), replaced
+-- while a newer one is, unavailable once it can no longer be opened (removed,
+-- quarantined, or of an earlier privacy epoch). Matches
+-- cv_foundation.ai_proposal_contracts.AiProposalSource.
+CREATE FUNCTION cv.ai_proposal_source_v1(p cv.ai_assessment_proposal) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+ SELECT jsonb_build_object('document_id',j.source_document_id,'version_number',j.source_version,
+  'state',CASE
+   WHEN (cv.ai_source_upload_v1(j.tenant_id,j.scope_id,NULL)).storage_document_id=j.source_document_id
+    THEN 'current'
+   WHEN (cv.ai_source_upload_v1(j.tenant_id,j.scope_id,j.source_document_id)).id IS NOT NULL
+    THEN 'replaced'
+   ELSE 'unavailable' END)
+ FROM cv.ai_assessment_job j WHERE (j.tenant_id,j.scope_id,j.id)=(p.tenant_id,p.scope_id,p.job_id)
+$$;
 
 -- Matches cv_foundation.ai_proposal_contracts.AiJob.
 CREATE FUNCTION cv.ai_job_record_v1(j cv.ai_assessment_job) RETURNS jsonb
@@ -124,7 +173,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
   'rubric_definition_id',p.rubric_definition_id,'runtime_tag',p.runtime_tag,
   'manifest_digest',p.manifest_digest,'criteria',p.criteria,'summary_vi',p.summary_vi,
   'verify_items_vi',p.verify_items_vi,'interview_questions_vi',p.interview_questions_vi,
-  'rejected_quotes',p.rejected_quotes,'created_at',p.created_at)
+  'rejected_quotes',p.rejected_quotes,'source',cv.ai_proposal_source_v1(p),
+  'created_at',p.created_at)
 $$;
 
 -- True when every element of a JSON array is a string free of control characters
@@ -230,12 +280,13 @@ BEGIN
 END $$;
 
 -- Queues one AI evaluation of an application on its pinned, approved rubric, held
--- by the given runner under the SHA-256 of the job's secret. A replay returns the
--- stored job whatever runner asks.
+-- by the given runner under the SHA-256 of the job's secret, and fixes the CV upload
+-- it reads: the newest one staff can open now. A replay returns the stored job
+-- whatever runner asks.
 CREATE FUNCTION cv.ai_job_create_v1(target uuid,key uuid,runner uuid,secret_digest cv.digest)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE actor jsonb; t uuid; u uuid; a cv.application; rd cv.rubric_definition; j cv.ai_assessment_job;
- fingerprint cv.digest; prior uuid;
+ fingerprint cv.digest; prior uuid; f cv.file_intent; upload_version integer;
 BEGIN
  actor:=cv.staff_require_v2('candidate.write');t:=(actor->>'tenant_id')::uuid;u:=(actor->>'user_id')::uuid;
  IF target IS NULL OR key IS NULL OR runner IS NULL OR secret_digest IS NULL THEN
@@ -270,10 +321,14 @@ BEGIN
   AND state IN ('queued','running')) THEN
   RAISE EXCEPTION 'AI_BUSY' USING ERRCODE='P1701';
  END IF;
+ -- Chosen under the scope lock and read back by ai_assessment_source_v1 through the job.
+ f:=cv.ai_source_upload_v1(t,a.scope_id,NULL);
+ SELECT p.version_number INTO upload_version FROM cv.staff_pdf_upload p
+ WHERE (p.tenant_id,p.scope_id,p.intent_id)=(t,a.scope_id,f.id);
  INSERT INTO cv.ai_assessment_job(tenant_id,scope_id,id,application_id,position_id,
-  rubric_definition_id,state,runner_id,runner_digest,created_by)
- VALUES(t,a.scope_id,gen_random_uuid(),target,a.position_id,a.rubric_definition_id,'queued',
-  runner,secret_digest,u)
+  rubric_definition_id,source_document_id,source_version,state,runner_id,runner_digest,created_by)
+ VALUES(t,a.scope_id,gen_random_uuid(),target,a.position_id,a.rubric_definition_id,
+  f.storage_document_id,upload_version,'queued',runner,secret_digest,u)
  RETURNING * INTO j;
  PERFORM cv.command_finish_v2('evaluation.ai_job',key,fingerprint,a.scope_id,j.id);
  RETURN jsonb_build_object('job',cv.ai_job_record_v1(j),'replayed',false);
@@ -369,6 +424,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE j cv.ai_assessment_job; rd cv.rubric_definition; p cv.ai_assessment_proposal; kept jsonb;
 BEGIN
  j:=cv.ai_job_lock_v1(job,secret,ARRAY['running']);
+ -- Quotes are offsets into the job's upload; a job that had none never read a CV.
+ IF j.source_document_id IS NULL THEN RAISE EXCEPTION 'AI_INPUT_INVALID' USING ERRCODE='P1705'; END IF;
  SELECT * INTO STRICT rd FROM cv.rubric_definition
  WHERE (tenant_id,position_id,id)=(j.tenant_id,j.position_id,j.rubric_definition_id);
  IF proposal IS NULL OR NOT cv.ai_proposal_valid_v1(proposal,rd,j.scope_id) THEN
@@ -443,59 +500,51 @@ BEGIN
    ORDER BY p.created_at DESC,p.id DESC LIMIT 1));
 END $$;
 
--- What AI 1 reads for an application: the position title, the JD the pinned rubric
--- was written from, the rubric, and the stored extraction, under the given parser
--- definition, of the candidate's newest upload that staff can open (the PDF the
--- desktop opens for citations: not removed, not quarantined, no scan pending).
--- NULL when that upload has none yet: an older version's text is never used.
--- Reviews are the usable fact reviews of that extraction; they only suggest
--- citations. The API redacts contact and private spans before any model reads
--- the pages.
-CREATE FUNCTION cv.ai_assessment_source_v1(target uuid,definition cv.digest) RETURNS jsonb
+-- What AI 1 reads for a job: the position title, the JD the job's rubric was
+-- written from, the rubric, and the stored extraction, under the given parser
+-- definition, of the upload the job fixed when it was queued (the newest PDF staff
+-- could open then, which the desktop opens for the proposal's citations). NULL when
+-- that upload has none yet or can no longer be opened: another version's text is
+-- never used. Reviews are the usable fact reviews of that extraction; they only
+-- suggest citations. The API redacts contact and private spans before any model
+-- reads the pages.
+CREATE FUNCTION cv.ai_assessment_source_v1(job uuid,definition cv.digest) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
-DECLARE actor jsonb; t uuid; a cv.application; rd cv.rubric_definition; f cv.file_intent;
- e cv.staff_pdf_extraction;
+DECLARE actor jsonb; t uuid; j cv.ai_assessment_job; a cv.application; rd cv.rubric_definition;
+ f cv.file_intent; e cv.staff_pdf_extraction;
 BEGIN
  actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
- IF target IS NULL OR definition IS NULL THEN
+ IF job IS NULL OR definition IS NULL THEN
   RAISE EXCEPTION 'AI_INPUT_INVALID' USING ERRCODE='P1705';
  END IF;
- SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target);
+ SELECT * INTO j FROM cv.ai_assessment_job WHERE (tenant_id,id)=(t,job);
+ IF NOT FOUND THEN RAISE EXCEPTION 'AI_JOB_NOT_FOUND' USING ERRCODE='P1703'; END IF;
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,scope_id,id)=(t,j.scope_id,j.application_id);
  IF NOT FOUND OR NOT cv.application_candidate_v1(a) THEN
   RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208';
  END IF;
- IF a.rubric_definition_id IS NOT NULL THEN
-  SELECT * INTO rd FROM cv.rubric_definition
-  WHERE (tenant_id,position_id,id)=(t,a.position_id,a.rubric_definition_id);
- END IF;
+ SELECT * INTO rd FROM cv.rubric_definition
+ WHERE (tenant_id,position_id,id)=(t,j.position_id,j.rubric_definition_id);
  IF rd.id IS NULL OR rd.status<>'approved' THEN
   RAISE EXCEPTION 'ASSESSMENT_RUBRIC_REQUIRED' USING ERRCODE='P1502';
  END IF;
- -- The filter of storage_record_v1's security_state and the desktop's viewable PDF.
- SELECT i.* INTO f FROM cv.file_intent i
- JOIN cv.staff_pdf_upload p ON (p.tenant_id,p.scope_id,p.intent_id)=(i.tenant_id,i.scope_id,i.id)
- JOIN cv.privacy_scope s ON (s.tenant_id,s.id)=(i.tenant_id,i.scope_id)
- LEFT JOIN cv.document_version d ON (d.tenant_id,d.scope_id,d.intent_id)=(i.tenant_id,i.scope_id,i.id)
- WHERE (i.tenant_id,i.scope_id,i.storage_epoch)=(t,a.scope_id,s.privacy_epoch)
- AND i.state='finalized' AND p.version_number IS NOT NULL
- AND i.storage_removed_at IS NULL AND i.storage_invalidated_at IS NULL
- AND coalesce(d.security_state,CASE WHEN i.storage_scan_required THEN 'scan_pending'
-  ELSE 'not_required' END)='not_required'
- ORDER BY p.version_number DESC LIMIT 1;
+ IF j.source_document_id IS NOT NULL THEN
+  f:=cv.ai_source_upload_v1(t,j.scope_id,j.source_document_id);
+ END IF;
  SELECT x.* INTO e FROM cv.staff_pdf_extraction x
  WHERE (x.tenant_id,x.scope_id,x.instance_id,x.content_digest,x.definition_digest)=
-  (t,a.scope_id,f.storage_instance_id,f.content_digest,definition);
+  (t,j.scope_id,f.storage_instance_id,f.content_digest,definition);
  RETURN jsonb_build_object('rubric_definition_id',rd.id,
-  'position_title',(SELECT p.title FROM cv.position p WHERE (p.tenant_id,p.id)=(t,a.position_id)),
-  'jd_text',(SELECT j.content FROM cv.jd_version j
-   WHERE (j.tenant_id,j.position_id,j.id)=(t,a.position_id,rd.jd_id)),
+  'position_title',(SELECT p.title FROM cv.position p WHERE (p.tenant_id,p.id)=(t,j.position_id)),
+  'jd_text',(SELECT d.content FROM cv.jd_version d
+   WHERE (d.tenant_id,d.position_id,d.id)=(t,j.position_id,rd.jd_id)),
   'definition',rd.definition,
   'extraction',e.result,
   'reviews',coalesce((SELECT jsonb_agg(jsonb_build_object('id',r.id,'item',r.item)
     ORDER BY r.item,r.id)
    FROM cv.fact_review r
    WHERE (r.tenant_id,r.scope_id,r.content_digest,r.definition_digest)=
-    (t,a.scope_id,e.content_digest,e.definition_digest)
+    (t,j.scope_id,e.content_digest,e.definition_digest)
    AND cv.fact_review_usable_v1(r)),'[]'::jsonb));
 END $$;
 
@@ -745,7 +794,8 @@ BEGIN
  RETURN jsonb_build_object('assessment',cv.assessment_record_v3(x),'replayed',result->'replayed');
 END $$;
 
-REVOKE ALL ON FUNCTION cv.ai_job_record_v1(cv.ai_assessment_job),
+REVOKE ALL ON FUNCTION cv.ai_source_upload_v1(uuid,uuid,uuid),
+ cv.ai_proposal_source_v1(cv.ai_assessment_proposal),cv.ai_job_record_v1(cv.ai_assessment_job),
  cv.ai_proposal_record_v1(cv.ai_assessment_proposal),cv.ai_texts_valid_v1(jsonb),
  cv.ai_proposal_valid_v1(jsonb,cv.rubric_definition,uuid),cv.ai_job_create_v1(uuid,uuid,uuid,cv.digest),
  cv.ai_job_replay_v1(uuid,uuid),cv.ai_job_lock_v1(uuid,bytea,text[]),cv.ai_job_held_v1(uuid[],bytea[]),

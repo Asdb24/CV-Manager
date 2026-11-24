@@ -176,6 +176,8 @@ DROP FUNCTION cv.ai_proposal_valid_v1(jsonb,cv.rubric_definition,uuid);
 DROP FUNCTION cv.ai_texts_valid_v1(jsonb);
 DROP FUNCTION cv.ai_proposal_record_v1(cv.ai_assessment_proposal);
 DROP FUNCTION cv.ai_job_record_v1(cv.ai_assessment_job);
+DROP FUNCTION cv.ai_proposal_source_v1(cv.ai_assessment_proposal);
+DROP FUNCTION cv.ai_source_upload_v1(uuid,uuid,uuid);
 ALTER TABLE cv.assessment_rating DROP CONSTRAINT assessment_rating_override_reason_check,
  DROP COLUMN override_reason;
 ALTER TABLE cv.assessment DROP COLUMN ai_proposal_id;

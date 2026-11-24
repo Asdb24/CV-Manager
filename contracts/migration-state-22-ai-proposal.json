@@ -203,8 +203,8 @@
     "apps/api/migrations/versions/0051_assessment_evidence.sql": "8befae9818a3d4a3a5aeafd163dc709b79eddb6d6282874e51521c6605c83591",
     "apps/api/migrations/versions/0051_assessment_evidence_down.sql": "c7adb7f0fbf22aa90a5d9c984fd9e344a5993ec115c21566a1f438f90d1d9f1f",
     "apps/api/migrations/versions/0052_ai_proposal.py": "d1daa9a1f2fa6970a2043c509460c94935df1873b0dae79f9715a5af322afc70",
-    "apps/api/migrations/versions/0052_ai_proposal.sql": "490a51f6098e4d6afc488cb65383010b20c8e8b4a11ba95ea0b7d657e9e03f7b",
-    "apps/api/migrations/versions/0052_ai_proposal_down.sql": "16f1f5475201e272b1d031f3ae79f4dffc083dda285a3d39f47dcdde9af885d0"
+    "apps/api/migrations/versions/0052_ai_proposal.sql": "96706673e573e84e812f1a0aa634073bbf7c0631007da8d1d76d632aebb5124b",
+    "apps/api/migrations/versions/0052_ai_proposal_down.sql": "d74633fe69fd685d8028125a6c71d92d2d8907d42b4dcf444bc28a0c14eada4a"
   },
   "head": "0052_ai_proposal",
   "owner_phase": "M2-ai-proposal",
