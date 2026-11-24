@@ -1427,10 +1427,24 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]?.ai_proposal_id).toBe(SYNTHETIC_PROPOSAL_ID);
     await expect(panel.getByText(overrideMessage)).toHaveCount(1);
+    await expect(
+      panel.getByText("Cần lý do khi mức khác đề xuất AI."),
+    ).toHaveCount(0);
+    // No second override message in a status line: the only status that
+    // mentions a reason is the "saving with the AI proposal" help.
+    await expect(
+      panel.getByRole("status").filter({ hasText: /lý do/u }),
+    ).toHaveText([
+      "Đang lưu kèm đề xuất AI. Mức khác đề xuất AI cần nhập lý do trước khi lưu.",
+    ]);
+    await expect(panel.getByText("Chưa lưu được đánh giá.")).toHaveCount(0);
+    await expect(unbindButton).toBeVisible();
+    await expect(pythonSelect).toHaveValue("4");
 
     // The proposal is no longer valid: it is unbound and the levels stay.
     await saveButton.click();
     await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1]?.ai_proposal_id).toBe(SYNTHETIC_PROPOSAL_ID);
     await expect(
       panel.getByText(/Đề xuất AI đã gắn không còn dùng được cho hồ sơ này/u),
     ).toBeVisible();
@@ -1457,5 +1471,98 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await saveButton.click();
     await expect.poll(() => writes.length).toBe(4);
     expect(writes[3]?.ai_proposal_id ?? null).toBeNull();
+  });
+
+  test("9. AI_BUSY without a readable job shows a retry notice and does not stay running", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const runUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    // The server says a job is running, but the latest status cannot be read:
+    // first it lists no job, then it fails.
+    let runs = 0;
+    let latestAfterRun = 0;
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const base = await fetchJsonContext(route);
+      const mocked: AssessmentContext = {
+        ...base,
+        ai: "idle",
+        ai_reason: null,
+        job: null,
+        proposal: null,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mocked),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      if (runs > 0) latestAfterRun += 1;
+      if (runs >= 2) {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({
+            code: "INTERNAL_ERROR",
+            message: "Máy chủ gặp lỗi.",
+            field: null,
+            reason: null,
+          }),
+        });
+        return;
+      }
+      const payload: AiAssessmentLatest = { job: null, proposal: null };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    await sharedPage.route(runUrl, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      runs += 1;
+      await route.fulfill({
+        status: 409,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "AI_BUSY",
+          message:
+            "AI đang chạy cho hồ sơ này. Chờ lượt chạy xong rồi xem đề xuất.",
+          field: null,
+          reason: null,
+        }),
+      });
+    });
+
+    const { aiPanel } = await openApplicationAssessment(sharedPage);
+
+    const runButton = aiPanel.getByRole("button", { name: "Chạy đề xuất AI" });
+    const notice = aiPanel.getByRole("alert");
+    const liveRegion = aiPanel.locator('[aria-live="polite"]');
+    const busyNotice =
+      "AI đang chạy cho hồ sơ này nhưng chưa đọc được trạng thái. Hãy thử lại.";
+
+    // The latest status lists no job.
+    await runButton.click();
+    await expect.poll(() => runs).toBe(1);
+    await expect.poll(() => latestAfterRun).toBe(1);
+    await expect(notice).toHaveText(busyNotice);
+    await expect(notice).toBeVisible();
+    await expect(runButton).toBeEnabled();
+    await expect(liveRegion).not.toContainText("AI đang đánh giá…");
+
+    // The latest status fails to load.
+    await runButton.click();
+    await expect.poll(() => runs).toBe(2);
+    await expect.poll(() => latestAfterRun).toBe(2);
+    await expect(notice).toHaveText(busyNotice);
+    await expect(notice).toBeVisible();
+    await expect(runButton).toBeEnabled();
+    await expect(liveRegion).not.toContainText("AI đang đánh giá…");
   });
 });
