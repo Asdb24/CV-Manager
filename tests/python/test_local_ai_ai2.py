@@ -12,6 +12,7 @@ from cv_worker.local_ai.ai2 import (
     admitted_choice,
     ai2_request,
     ai2_state,
+    canonical_quotes,
     run_ai2,
 )
 from cv_worker.local_ai.citations import Quote
@@ -169,12 +170,38 @@ def test_state_escapes_chat_template_markers() -> None:
 
 
 def test_each_quote_reaches_ai2_with_its_evidence_kind() -> None:
-    state = json.loads(ai2_state(brief("python", "Python"), [LISTED, QUOTE]))
+    skills = LISTED.model_copy(update={"page": 2})
+    state = json.loads(ai2_state(brief("python", "Python"), [skills, QUOTE]))
     assert state["validated_quotes"] == [
-        "(chỉ liệt kê, chưa có ví dụ áp dụng) Kỹ năng: Python, FastAPI",
         "(áp dụng trong công việc hoặc dự án) 3 năm lập trình Python",
+        "(chỉ liệt kê, chưa có ví dụ áp dụng) Kỹ năng: Python, FastAPI",
     ]
     assert set(prompts.AI2_KIND_TAGS) == {"DECLARED", "CONTEXTUAL", "SUPPORTED"}
+
+
+def test_ai2_reads_the_quotes_in_cv_order_whatever_ai1_wrote() -> None:
+    """r7 and r8, cv03 on testing: the same three quotes with the same kinds in another order
+    gave p 0.543 (level 2) and 0.463 (Unknown). AI 2 reads the quotes by place in the CV (page,
+    start, end), then kind, so every order of one set of quotes sends the same request."""
+    page = (
+        "Viết unit test bằng pytest.\nKỹ năng: Python, pytest, Docker\nTriển khai thử bằng Docker."
+    )
+    texts = page.split("\n")
+    kinds = ["CONTEXTUAL", "DECLARED", "CONTEXTUAL"]
+    quotes = [
+        Quote(page=1, start=page.index(t), end=page.index(t) + len(t), text=t, kind=k)  # type: ignore[arg-type]
+        for t, k in zip(texts, kinds, strict=True)
+    ]
+    criterion = brief("testing", "Kiểm thử")
+    orders = [quotes, quotes[::-1], [quotes[0], quotes[2], quotes[1]]]
+    requests = [ai2_request(criterion, order) for order in orders]
+    assert requests[0] == requests[1] == requests[2]
+    state: Any = json.loads(str(requests[0]["state"]))
+    assert [q.split(") ", 1)[1] for q in state["validated_quotes"]] == texts
+    assert canonical_quotes(quotes[::-1]) == quotes
+    # A later page comes after an earlier one, whatever its offset.
+    later = quotes[0].model_copy(update={"page": 2, "start": 0, "end": 3})
+    assert canonical_quotes([later, quotes[2]]) == [quotes[2], later]
 
 
 @pytest.mark.parametrize(

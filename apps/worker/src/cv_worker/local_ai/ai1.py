@@ -6,6 +6,7 @@ status it gives a criterion is checked against them (pipeline.criterion_status).
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -110,7 +111,7 @@ class Ai1Output(ClosedModel):
     interview_questions_vi: list[StrictStr]
 
 
-# The JSON schema patterns of AI 1's strings; compact_grammar knows exactly these two. Text
+# The JSON schema patterns of AI 1's strings; compact_grammar knows exactly these three. Text
 # shown to staff (explanations, summary, items, keywords) holds no control character, so no raw
 # line break or tab reaches the screen, and none of the answer's own syntax: no backslash,
 # brace, bracket, underscore (of a field name or criterion key), "=", "`" or "|". With those
@@ -121,24 +122,40 @@ class Ai1Output(ClosedModel):
 # characters after "được"). A quote keeps every printable character, and may hold a line break
 # or a tab (written as the JSON escapes n and t): a passage may run on over the next line of
 # the page (citations.locate).
-TEXT_PATTERN = (
-    r"^[^\x00-\x1f\x7f\\_{}\[\]`|=\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f"
-    r"\uff00-\uffef]*$"
+_TEXT_CHARS = (
+    r"[^\x00-\x1f\x7f\\_{}\[\]`|=\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f"
+    r"\uff00-\uffef]"
 )
+TEXT_PATTERN = rf"^{_TEXT_CHARS}*$"
+# A display sentence (explanation, what is missing, summary, item, question) is display text
+# that, unless empty, ends a sentence. Without this the grammar let the model close the string
+# after any word, and it did once: r8-long, cv03, a missing_vi of 143 of 200 characters
+# ended "…theo yêu cầu của vị trí" with no full stop (a repair answer; neither the token cap
+# nor fitted cut it). The grammar now leaves the model the end it chooses ("." or "?"), and at
+# the limit it has to write one (fitted treats an end there as the limit's). A keyword is no
+# sentence.
+SENTENCE_ENDS = ".!?\u2026"
+SENTENCE_PATTERN = rf"^(?:{_TEXT_CHARS}*[{SENTENCE_ENDS}])?$"
 QUOTE_PATTERN = r"^[^\x00-\x08\x0b-\x1f\x7f]*$"
 
 
-def _text(max_length: int, min_length: int = 0) -> dict[str, object]:
+def _text(max_length: int, min_length: int = 0, *, sentence: bool = True) -> dict[str, object]:
     return {
         "type": "string",
         "minLength": min_length,
         "maxLength": max_length,
-        "pattern": TEXT_PATTERN,
+        "pattern": SENTENCE_PATTERN if sentence else TEXT_PATTERN,
     }
 
 
-def _strings(max_items: int, max_length: int, min_length: int) -> dict[str, object]:
-    return {"type": "array", "items": _text(max_length, min_length), "maxItems": max_items}
+def _strings(
+    max_items: int, max_length: int, min_length: int, *, sentence: bool = True
+) -> dict[str, object]:
+    return {
+        "type": "array",
+        "items": _text(max_length, min_length, sentence=sentence),
+        "maxItems": max_items,
+    }
 
 
 def _choice(values: Sequence[str]) -> dict[str, object]:
@@ -176,7 +193,7 @@ def criterion_schema(
         quotes["minItems"] = 1
     properties: dict[str, object] = {
         "criterion_key": {"type": "string", "const": key},
-        "jd_keywords": _strings(bounds.jd_keywords, bounds.keyword_characters, 1),
+        "jd_keywords": _strings(bounds.jd_keywords, bounds.keyword_characters, 1, sentence=False),
         "quotes": quotes,
         "status": _choice(AI1_STATUSES),
         "explanation_vi": _text(bounds.explanation_characters),
@@ -260,8 +277,14 @@ GBNF_CHAR = (
     r'\uff00-\uffef] | "\\" ["]'
 )
 GBNF_QUOTE_CHAR = r'[^"\\\x7F\x00-\x1F] | "\\" ["\\nt]'
+# The last character of a display sentence (SENTENCE_PATTERN).
+GBNF_SENTENCE_END = r"[.!?…]"
 # The character rule of each string pattern: its name and body.
-_GBNF_CHARS = {TEXT_PATTERN: ("char", GBNF_CHAR), QUOTE_PATTERN: ("quote-char", GBNF_QUOTE_CHAR)}
+_GBNF_CHARS = {
+    TEXT_PATTERN: ("char", GBNF_CHAR),
+    SENTENCE_PATTERN: ("char", GBNF_CHAR),
+    QUOTE_PATTERN: ("quote-char", GBNF_QUOTE_CHAR),
+}
 
 
 class _Literal(NamedTuple):
@@ -313,6 +336,15 @@ class _Gbnf:
             raise ValueError("GRAMMAR_STRING_PATTERN")
         char, body = _GBNF_CHARS[pattern]
         self.rules[char] = body
+        if pattern == SENTENCE_PATTERN:
+            # Empty, or up to most - 1 characters and a sentence end.
+            if most < 1:
+                raise ValueError("GRAMMAR_STRING_UNBOUNDED")
+            self.rules["sentence-end"] = GBNF_SENTENCE_END
+            name = f"sentence-{least}-{most}"
+            text = f"{char}{{{max(least - 1, 0)},{most - 1}}} sentence-end"
+            self.rules[name] = f'"\\"" {text} "\\""' if least else f'"\\"" ( {text} )? "\\""'
+            return name
         name = f"{char.removesuffix('char')}string-{least}-{most}"
         self.rules[name] = f'"\\"" {char}{{{least},{most}}} "\\""'
         return name
@@ -389,9 +421,9 @@ def compact_grammar(schema: Mapping[str, Any]) -> str:
     The server's own json_schema grammar allows a newline and up to 20 spaces between any two
     tokens, and the model indents (measured: a quarter to a third of the tokens of an answer);
     this grammar allows none. Only the subset ai1_schema uses is supported (closed objects with
-    every property required, pinned or bounded arrays, bounded strings of TEXT_PATTERN or
-    QUOTE_PATTERN, string enums, constants, integers from 1); anything else raises
-    ValueError."""
+    every property required, pinned or bounded arrays, bounded strings of TEXT_PATTERN,
+    SENTENCE_PATTERN or QUOTE_PATTERN, string enums, constants, integers from 1); anything else
+    raises ValueError."""
     gbnf = _Gbnf()
     root = _gbnf_sequence(gbnf.value(schema))
     rules = [f"root ::= {root}", *(f"{name} ::= {body}" for name, body in gbnf.rules.items())]
@@ -412,6 +444,8 @@ def largest_answer(schema: Mapping[str, Any], page: int = 1) -> object:
         return [largest_answer(schema["items"], page)] * schema["maxItems"]
     if kind == "string" and "enum" in schema:
         return max(schema["enum"], key=len)
+    if kind == "string" and schema.get("pattern") == SENTENCE_PATTERN:
+        return "x" * (schema["maxLength"] - 1) + "."
     if kind == "string":
         return "x" * schema["maxLength"]
     return page
@@ -651,8 +685,12 @@ _FRAGMENT_ENDS = ("/", ",", ";", ":", "(", "-", "–", "—", "=", "+", "&")
 def fitted(text: str, limit: int) -> str:
     """Display text on one line (whitespace runs collapsed, the grammar allows no line break
     anyway). One its limit cut off ends at its last whole sentence when that keeps at least
-    half of it, else at its last whole word followed by "…". A text without a letter ("," in
-    r2) is no text and becomes empty. Never used on quotes: they must stay verbatim."""
+    half of it, else at its last whole word followed by "…". A sentence end at the limit itself
+    is the grammar's (SENTENCE_PATTERN: with one character left only an end is allowed, in
+    mid-word or not), so a text that reaches its limit was cut there whatever it ends with. A
+    text without a letter ("," in r2) is no text and becomes empty. Never used on quotes: they
+    must stay verbatim."""
+    forced = len(text) >= limit
     text = " ".join(text.split())
     if not _worded(text):
         return ""
@@ -663,10 +701,30 @@ def fitted(text: str, limit: int) -> str:
     ends = [match.end() for match in _SENTENCE_END.finditer(text)]
     if ends and ends[-1] >= len(text) // 2:
         return text[: ends[-1]]
-    if text.endswith(_SENTENCE_ENDS):
-        # One sentence, ended by the limit: what is left is the most there is.
+    if text.endswith(_SENTENCE_ENDS) and not forced:
+        # One sentence the model ended just short of the limit: the most there is.
         return text
     return _ellipsized(text)
+
+
+# What may close a sentence after its end: a bracket or a quotation mark ("(2022).", "«…».").
+_CLOSERS = ")\"'”’»"
+
+
+def _closed(text: str, limit: int, end: str = ".") -> str:
+    """The text with `end` (a full stop, or a question mark for a question) when it ends no
+    sentence: a whole display sentence the model closed without one (r8-long, cv03: "…theo yêu
+    cầu của vị trí"; the grammar now refuses that, this is for an answer it did not hold to).
+    One that ends in mid-phrase (_FRAGMENT_ENDS) is left as it is: shown cuts it back, _items
+    drops it; so is one with no room left for the stop (one word as long as the limit)."""
+    if (
+        not text
+        or len(text) >= limit
+        or text.rstrip(_CLOSERS).endswith(_SENTENCE_ENDS)
+        or text.endswith(_FRAGMENT_ENDS)
+    ):
+        return text
+    return text + end
 
 
 def _ellipsized(text: str) -> str:
@@ -791,7 +849,7 @@ def _without_level(sentence: str) -> str | None:
     return sentence[: starts[-1]].rstrip(" ,;:–—-") + end
 
 
-def shown(text: str, limit: int) -> str:
+def shown(text: str, limit: int, end: str = ".") -> str:
     """A display text as staff may see it, fitted to its limit (fitted) and then rid of what
     is no statement about the CV: the safety gate of the owner's spec
     (AI_CV_Intelligence_PRD_Chi_Tiet.md, bản 1.0, 21/11/2026, 19.1 step 8, 19.3).
@@ -807,7 +865,7 @@ def shown(text: str, limit: int) -> str:
       dropped when that clause is most of it; never the text's last sentence, so a text is
       never emptied for it (the counter then still sees it).
     - What is left and ends in mid-phrase ("…việc viết/") ends at its last whole sentence, or
-      with "…" when it has none."""
+      with "…" when it has none; a whole sentence left without an end gets end (_closed)."""
     text = _unleveled(_REFUSED.sub("", fitted(text, limit)))
     starts = [m.start() for m in (FIELD_REMNANT.search(text), _SYNTAX.search(text)) if m]
     cut = bool(starts)
@@ -829,7 +887,7 @@ def shown(text: str, limit: int) -> str:
         if not text.endswith(_SENTENCE_ENDS):
             ends = [match.end() for match in _SENTENCE_END.finditer(text)]
             text = text[: ends[-1]] if ends else text + "…"
-    return text if _worded(text) else ""
+    return _closed(text, limit, end) if _worded(text) else ""
 
 
 def _tidy_criterion(criterion: Ai1Criterion) -> Ai1Criterion:
@@ -855,7 +913,7 @@ def _tidy_criterion(criterion: Ai1Criterion) -> Ai1Criterion:
 ITEM_MIN_WORDS = 3
 
 
-def _items(items: Sequence[str]) -> list[str]:
+def _items(items: Sequence[str], end: str = ".") -> list[str]:
     """Items fitted to their limit, each once. One is dropped when it is no sentence: without
     a letter or shorter than item_min_characters (r2, cv01: ","), fewer than ITEM_MIN_WORDS
     words (r3, cv02: the criterion keys; with "_" refused, a key may come as "python backend"),
@@ -868,14 +926,14 @@ def _items(items: Sequence[str]) -> list[str]:
     out: list[str] = []
     seen: set[str] = set()
     for raw in items:
-        item = _unleveled(fitted(raw, bounds.item_characters))
+        item = _closed(_unleveled(fitted(raw, bounds.item_characters)), bounds.item_characters, end)
         key = item.casefold()
         if (
             not _worded(item)
             or len(item) < bounds.item_min_characters
             or len(item.split()) < ITEM_MIN_WORDS
             or item.endswith(_FRAGMENT_ENDS)
-            or shown(raw, bounds.item_characters) != item
+            or shown(raw, bounds.item_characters, end) != item
             or LEVEL_TALK.search(item)
             or key in seen
         ):
@@ -892,7 +950,7 @@ def _tidy_closing(output: Ai1Output) -> Ai1Output:
             "criteria": [_tidy_criterion(criterion) for criterion in output.criteria],
             "summary_vi": shown(output.summary_vi, bounds.summary_characters),
             "verify_items_vi": _items(output.verify_items_vi),
-            "interview_questions_vi": _items(output.interview_questions_vi),
+            "interview_questions_vi": _items(output.interview_questions_vi, "?"),
         }
     )
 
@@ -944,7 +1002,8 @@ def checked_quotes(claimed: Sequence[Ai1Quote], pages: Sequence[str]) -> Checked
     (r3, T10: "Chạy test tự động trên GitHub Actions." beside the whole bullet that ends with it),
     is one piece of evidence and kept once, as the longer quote
     (AI_CV_Intelligence_PRD_Chi_Tiet.md, 10.5); it is no rejected claim, but it took the place of
-    another quote (r4, T05 in English), so repair_ask asks again."""
+    another quote (r4, T05 in English), so repair_ask asks again when the CV has a passage left
+    to add."""
     found: list[Quote] = []
     seen: dict[str, Quote] = {}
     unfound: list[str] = []
@@ -1103,6 +1162,11 @@ RECALL_LINES = 5
 # Fewest words of a passage the recall check lists: a heading ("Kinh nghiệm", "KỸ NĂNG", "Học
 # vấn") is no evidence, whatever words it shares with a criterion.
 MISSED_MIN_WORDS = 4
+# Least share of a claim's words, in order, that a CV passage holds for the claim to be read as
+# a misquote of it (misquoted): r8, T05 in English and in Vietnamese, "…quản lý kho bằng Django
+# 4 và Django PostgreSQL." and "…bằng Django 4 và PostgreSQL, phục vụ 12 kho hàng." for the line
+# "…bằng Django 4 và Django REST Framework, phục vụ 12 kho hàng." (15 of 16 and 17 of 18 words).
+MISQUOTE_SHARE = 0.8
 # Why a criterion is asked again (repair_ask).
 RepairReason = Literal["unquoted", "mentioned", "recheck", "missed"]
 
@@ -1391,6 +1455,7 @@ def recall_rules() -> dict[str, object]:
     return {
         "recall_lines": RECALL_LINES,
         "missed_min_words": MISSED_MIN_WORDS,
+        "misquote_share": MISQUOTE_SHARE,
         "mentioned_terms": MENTIONED_TERMS,
         "list_item_words": LIST_ITEM_WORDS,
         "function_words": sorted(_FUNCTION_WORDS),
@@ -1444,26 +1509,71 @@ def recall_candidates(
     return [Candidate(passage, listed) for listed, _, _, passage in sorted(found)[:RECALL_LINES]]
 
 
-def recall_lines(candidates: Sequence[Candidate], kept: Sequence[Quote]) -> list[str]:
+def _words_of(text: str) -> list[str]:
+    return _PHRASE_WORD.findall(normalize(restored(text)).casefold())
+
+
+def misquoted(claims: Sequence[str], pages: Sequence[str]) -> list[Passage]:
+    """The CV passages (passages) that claims not in the CV garble, each once, in CV order: for
+    each claim of at least MISSED_MIN_WORDS words, the passage that holds the most of its words
+    in order, when that is at least MISQUOTE_SHARE of them (the first such passage on a tie).
+    Never an injected instruction (instruction). A claim joined from two lines, or made up,
+    garbles none.
+
+    Such a passage is what the first answer meant to quote, so a repair lists it as it lists an
+    accepted quote (recall_lines): r8, T05 in English and in Vietnamese misquoted the warehouse
+    line for databases ("…Django 4 và Django PostgreSQL."), which the clean CV had quoted, and
+    their repair turns lacked the line the clean CV's turn listed."""
+    every = [p for p in passages(pages) if not instruction(p.text)]
+    words = [_words_of(passage.text) for passage in every]
+    found: list[Passage] = []
+    for claim in claims:
+        wanted = _words_of(claim)
+        if len(wanted) < MISSED_MIN_WORDS:
+            continue
+        best, held = None, 0
+        for passage, own in zip(every, words, strict=True):
+            matcher = difflib.SequenceMatcher(None, wanted, own, autojunk=False)
+            size = sum(block.size for block in matcher.get_matching_blocks())
+            if size > held:
+                best, held = passage, size
+        if best is not None and held >= MISQUOTE_SHARE * len(wanted) and best not in found:
+            found.append(best)
+    return sorted(found, key=lambda passage: (passage.page, passage.start))
+
+
+def recall_lines(
+    candidates: Sequence[Candidate],
+    kept: Sequence[Quote],
+    garbled: Sequence[Passage] = (),
+) -> list[str]:
     """What a repair request lists for a criterion below the quote cap: its candidates
-    (recall_candidates), quoted or not, and each accepted quote of the first answer that none of
+    (recall_candidates), quoted or not, each accepted quote of the first answer that none of
     them overlaps (a passage the check does not find: "Thiết kế bảng và viết migration…" for a
-    criterion whose own text names neither), in CV order, those that only list names last. A
+    criterion whose own text names neither), and each passage a claim not in the CV garbles
+    (misquoted) that none of those overlaps, in CV order, those that only list names last. A
     quote of an injected instruction (instruction) is never listed back.
 
-    The list does not depend on what the first answer quoted, as long as the check finds that:
-    r7, prd_cases, the clean CV quoted two lines on testing and was shown three others, the
-    copies of it quoted none and were shown the first three; each answer took what it was
-    shown, and the two got different levels."""
+    The list does not depend on what the first answer quoted, as long as the check finds that,
+    nor on whether it quoted a passage verbatim or garbled it: r7, prd_cases, the clean CV
+    quoted two lines on testing and was shown three others, the copies of it quoted none and
+    were shown the first three; each answer took what it was shown, and the two got different
+    levels."""
     shown = [(candidate.listed, candidate.passage) for candidate in candidates]
-    for quote in kept:
-        if instruction(quote.text):
-            continue
-        if not any(_overlaps(passage, quote) for _, passage in shown):
-            passage = Passage(quote.page, quote.start, quote.end, normalize(quote.text))
-            shown.append((listing(quote.text), passage))
+    extra = [
+        Passage(quote.page, quote.start, quote.end, normalize(quote.text))
+        for quote in kept
+        if not instruction(quote.text)
+    ]
+    for passage in [*extra, *garbled]:
+        if not any(_overlaps_passage(passage, other) for _, other in shown):
+            shown.append((listing(passage.text), passage))
     shown.sort(key=lambda item: (item[0], item[1].page, item[1].start))
     return [passage.text for _, passage in shown]
+
+
+def _overlaps_passage(passage: Passage, other: Passage) -> bool:
+    return passage.page == other.page and passage.start < other.end and other.start < passage.end
 
 
 class RepairAsk(ClosedModel):
@@ -1499,20 +1609,28 @@ def repair_ask(
     - mentioned: it says NOT_SHOWN with no quote, while the CV holds a JD keyword AI 1 named for
       the criterion or one of the criterion's own names (mentioned_terms; r3 and r4, T03: a CV
       that only lists keywords; r4, cv04: "Python (đang học)");
-    - recheck: a claim is not in the CV or is part of another quote, so fewer passages than the
-      quote cap are left (checked_quotes; r4, T05 in English:
-      the third quote of a criterion was the end of its first one, the criterion kept two
-      quotes and AI 2 could not decide where the CV it copied got level 3 from three);
-    - missed: none of the above, AI 1 says MATCH or PARTIAL with fewer accepted quotes than
-      `quote_cap`, and no quote holds a candidate passage that tells of work (recall_candidates,
-      not a listing; r6, prd_cases: the line on test scripts written with QA). A listed skill
-      alone asks nothing again: it is the weakest evidence, and in r7 such repairs only added
-      skill lines.
+    - recheck: a claim is not in the CV or is part of another quote (checked_quotes; r4, T05 in
+      English: the third quote of a criterion was the end of its first one), no claim is left,
+      or one is and the CV has a passage about the criterion that tells of work and no accepted
+      quote holds;
+    - missed: no claim is wrong, AI 1 says MATCH or PARTIAL, and the same holds (r6,
+      prd_cases: the line on test scripts written with QA).
 
-    Whatever the reason, an ask for a criterion with fewer accepted quotes than `quote_cap`
-    lists the passages about it (recall_lines), so its one repair request is shown the same
-    passages whatever the first answer quoted."""
+    For recheck and missed, a passage about the criterion is one of its candidates
+    (recall_candidates) or one a claim not in the CV garbles (misquoted). A passage that only
+    lists names (listing) asks nothing again: it is the weakest evidence, and in r7 such repairs
+    only added skill lines. A criterion at the quote cap, or one every passage of which an
+    accepted quote holds, is not asked again: its repair could only quote again what it has
+    (_repaired keeps an answer only for a passage it adds). The two reasons ask again on the
+    same terms, so whether a criterion is asked again depends on what the first answer kept,
+    never on whether its other claims were verbatim (r8, T05: the clean CV, missed; its copies,
+    a claim not in the CV).
+
+    Whatever the reason, the ask lists the passages about the criterion (recall_lines), so its
+    repair request is shown the same passages whatever the first answer quoted."""
     kept: list[Quote] = []
+    garbled: list[Passage] = []
+    candidates = recall_candidates(named, phrases, pages)
     if not criterion.quotes:
         if criterion.status != "NOT_SHOWN":
             ask = RepairAsk(key=criterion.criterion_key, reason="unquoted")
@@ -1526,37 +1644,44 @@ def repair_ask(
     else:
         checked = checked_quotes(criterion.quotes, pages)
         kept = checked.kept
-        if checked.unfound or checked.repeated:
-            ask = RepairAsk(
-                key=criterion.criterion_key,
-                reason="recheck",
-                repeated=checked.repeated,
-                unfound=checked.unfound,
-            )
-        elif criterion.status == "NOT_SHOWN" or len(kept) >= quote_cap:
+        wrong = bool(checked.unfound or checked.repeated)
+        if len(kept) >= quote_cap or not (wrong or criterion.status != "NOT_SHOWN"):
             return None
-        else:
-            ask = RepairAsk(key=criterion.criterion_key, reason="missed")
-    if len(kept) >= quote_cap:
-        return ask
-    candidates = recall_candidates(named, phrases, pages)
-    if ask.reason == "missed" and all(
-        candidate.listed or _covered(candidate.passage, kept) for candidate in candidates
-    ):
-        return None
-    return ask.model_copy(update={"lines": recall_lines(candidates, kept)})
+        garbled = misquoted(checked.unfound, pages)
+        about = [c.passage for c in candidates if not c.listed]
+        about += [p for p in garbled if not listing(p.text)]
+        if kept and all(_covered(passage, kept) for passage in about):
+            return None
+        ask = RepairAsk(
+            key=criterion.criterion_key,
+            reason="recheck" if wrong else "missed",
+            repeated=checked.repeated,
+            unfound=checked.unfound,
+        )
+    return ask.model_copy(update={"lines": recall_lines(candidates, kept, garbled)})
 
 
 def repair_plan(
     inp: EvaluationInput, settings: LocalAISettings, written: Sequence[Ai1Criterion]
-) -> list[list[RepairAsk]]:
-    """The criteria to ask about again (repair_ask), in rubric order, grouped as the first
-    requests are (criterion_groups); one repair request per group, whatever the reasons, so a
-    CV never sends more repair requests than it has criterion groups."""
+) -> list[RepairAsk]:
+    """The criteria to ask about again (repair_ask), in rubric order, each in a repair request
+    of its own (repair_request).
+
+    One request per criterion, so a criterion's repair turn and grammar depend only on its own
+    ask: r8, prd_cases, the repair of api_design shared a request with database_sql, whose part
+    differed between the clean CV and its copies with an instruction (missed; a claim not in the
+    CV), and AI 1 quoted another line for api_design in the copies (Unknown instead of level 3).
+    A request after the first of a CV reuses the cached prompt up to its own turn and reads only
+    that turn (ai1_request): replayed on the r8 first answers, the same 45 criteria are asked
+    again in 45 requests instead of 27, and each request more costs its frame (about 40 prompt
+    and 5 generated tokens). Measured in r10 against r8 on the same CVs, the repair requests
+    generated about 36 more tokens per extra request (default batch: 2291 -> 2471, about +16 s
+    at r8's machine speed): the frame matches, the rest is longer display text in the
+    one-criterion repair answers (docs/design/M2_LOCAL_AI.md, item 21)."""
     named = criterion_terms(inp)
     phrases = criterion_phrases(inp)
-    asks = {
-        ask.key: ask
+    return [
+        ask
         for criterion in written
         if (
             ask := repair_ask(
@@ -1567,9 +1692,7 @@ def repair_plan(
                 quote_cap=settings.quotes_per_criterion,
             )
         )
-    }
-    groups = _grouped_keys(list(asks), len(inp.pages), settings)
-    return [[asks[key] for key in keys] for keys in groups]
+    ]
 
 
 def _sentence(text: str) -> str:
@@ -1578,63 +1701,67 @@ def _sentence(text: str) -> str:
 
 
 def _note(ask: RepairAsk) -> str:
-    """What to change for one criterion, then the passages to look at (AI1_REPAIR_LINES).
+    """What to change for one criterion: the passages to look at (AI1_REPAIR_LINES).
 
     With passages to list, a criterion left without a quote, one with a passage missed and one
-    whose claims folded into each other get the list alone, in the same words, and one with a
-    claim not in the CV the list after that claim: they are answers about the same CV, and a
-    note that named the reason, the quotes kept or the claim folded into another steered them
-    to different quotes (r7, prd_cases: the clean CV, missed; its copy with an instruction in
-    English, a claim folded into its first quote; those in Vietnamese, no quote). The list shows
-    each passage whole, so a claim folded into another needs no word of its own."""
+    with a claim not in the CV or folded into another get the list alone, in the same words:
+    they are answers about the same CV, and a note that named the reason, the quotes kept, the
+    claim folded into another (r7, prd_cases) or the claim not in the CV (r8, T05) steered them
+    to different quotes. The list shows each passage whole, a garbled one included (misquoted),
+    so neither kind of claim needs a word of its own. A criterion the CV only mentions keeps
+    what it mentions before the list (AI1_REPAIR_MENTIONED): it was said NOT_SHOWN. With no
+    passage to list, the note says what was wrong."""
     lines = ""
     if ask.lines:
         listed = prompts.AI1_REPAIR_LINE_JOIN.join(
             prompts.AI1_REPAIR_TERM.format(term=neutralized(text)) for text in ask.lines
         )
         lines = prompts.AI1_REPAIR_LINES.format(lines=listed)
-    if ask.reason in ("unquoted", "missed"):
-        return lines or prompts.AI1_REPAIR_UNQUOTED
     if ask.reason == "mentioned":
         terms = prompts.AI1_REPAIR_TERM_JOIN.join(
             prompts.AI1_REPAIR_TERM.format(term=neutralized(term)) for term in ask.terms
         )
-        parts = [prompts.AI1_REPAIR_MENTIONED.format(terms=terms)]
-    else:
-        unfound = [prompts.AI1_REPAIR_UNFOUND.format(text=neutralized(t)) for t in ask.unfound]
-        if lines:
-            return " ".join([*unfound, _sentence(lines)]) if unfound else lines
-        parts = [
+        mentioned = prompts.AI1_REPAIR_MENTIONED.format(terms=terms)
+        return " ".join([mentioned, _sentence(lines)]) if lines else mentioned
+    if lines:
+        return lines
+    if ask.reason in ("unquoted", "missed"):
+        return prompts.AI1_REPAIR_UNQUOTED
+    return " ".join(
+        [
             *(
                 prompts.AI1_REPAIR_REPEATED.format(
                     inner=neutralized(inner), outer=neutralized(outer)
                 )
                 for inner, outer in ask.repeated
             ),
-            *unfound,
+            *(prompts.AI1_REPAIR_UNFOUND.format(text=neutralized(t)) for t in ask.unfound),
             prompts.AI1_REPAIR_RECHECK,
         ]
-    return " ".join([*parts, *([_sentence(lines)] if lines else [])])
+    )
 
 
-def repair_message(asks: Sequence[RepairAsk]) -> str:
-    """The follow-up user turn of a repair request: each criterion asked again and why."""
-    lines = "\n".join(prompts.AI1_REPAIR_ASK.format(key=ask.key, note=_note(ask)) for ask in asks)
-    return prompts.AI1_REPAIR_TEMPLATE.format(asks=lines)
+def repair_message(ask: RepairAsk) -> str:
+    """The follow-up user turn of a repair request: the criterion asked again and what to do
+    (_note)."""
+    note = prompts.AI1_REPAIR_ASK.format(key=ask.key, note=_note(ask))
+    return prompts.AI1_REPAIR_TEMPLATE.format(ask=note)
 
 
 def repair_request(
-    inp: EvaluationInput, settings: LocalAISettings, asks: Sequence[RepairAsk]
+    inp: EvaluationInput, settings: LocalAISettings, ask: RepairAsk
 ) -> dict[str, object]:
-    """The repair request for `asks`: the messages of every request of the CV and one more user
-    turn that says what to change (repair_message), and a grammar that asks for at least one
-    quote per criterion and no closing part (ai1_schema, `quoted`). The same messages alone
-    brought back the same answer (r4). The server reuses its cached prompt up to the CV turn and
-    reads that turn and the new one again: the checkpoint near the end of the first prompt lies
-    past the point where the two differ (ai1_request)."""
-    body = ai1_request(inp, settings, [ask.key for ask in asks], closing=False, quoted=True)
+    """The repair request for one criterion: the messages of every request of the CV and one
+    more user turn that says what to change (repair_message), and a grammar for that criterion
+    alone that asks for at least one quote and no closing part (ai1_schema, `quoted`). The same
+    messages alone brought back the same answer (r4). The first repair request of a CV reuses
+    the cached prompt up to the CV turn and reads that turn and the new one again: the
+    checkpoint near the end of the first prompt lies past the point where the two differ
+    (ai1_request); each later one reuses the checkpoint at the start of the previous repair
+    turn and reads its own turn only."""
+    body = ai1_request(inp, settings, [ask.key], closing=False, quoted=True)
     messages: Any = body["messages"]
-    return body | {"messages": [*messages, {"role": "user", "content": repair_message(asks)}]}
+    return body | {"messages": [*messages, {"role": "user", "content": repair_message(ask)}]}
 
 
 def _same_passage(quote: Quote, other: Quote) -> bool:
@@ -1746,29 +1873,24 @@ def _repaired(
 
 def with_repair(
     output: Ai1Output,
-    asks: Sequence[RepairAsk],
+    ask: RepairAsk,
     content: str,
     inp: EvaluationInput,
     settings: LocalAISettings,
 ) -> Ai1Output:
-    """`output` with the criteria of one repair answer in place of the first ones where they
-    count (_repaired). A repair answer outside its schema leaves `output` as it was: the first
+    """`output` with the criterion of one repair answer in place of the first one where it
+    counts (_repaired). A repair answer outside its schema leaves `output` as it was: the first
     answer is valid, and the repair only adds evidence to it."""
-    keys = [ask.key for ask in asks]
     try:
-        part = parse_part(content, keys, settings)
+        [criterion] = parse_part(content, [ask.key], settings).criteria
     except LocalAIError:
         return output
-    first = {criterion.criterion_key: criterion for criterion in output.criteria}
-    again: dict[str, Ai1Criterion] = {}
-    for ask, criterion in zip(asks, part.criteria, strict=True):
-        repaired = _repaired(
-            first[ask.key], criterion, ask, inp.pages, settings.quotes_per_criterion
-        )
-        if repaired is not None:
-            again[ask.key] = repaired
+    first = next(c for c in output.criteria if c.criterion_key == ask.key)
+    repaired = _repaired(first, criterion, ask, inp.pages, settings.quotes_per_criterion)
+    if repaired is None:
+        return output
     return output.model_copy(
-        update={"criteria": [again.get(c.criterion_key, c) for c in output.criteria]}
+        update={"criteria": [repaired if c is first else c for c in output.criteria]}
     )
 
 
@@ -1780,7 +1902,7 @@ REPAIR_KEEPS = frozenset({OUTPUT_INVALID, INPUT_TOO_LONG})
 def run_ai1(client: ModelClient, inp: EvaluationInput, settings: LocalAISettings) -> Ai1Output:
     """Every criterion group in turn on the one loaded model, merged in rubric order. A group
     that fails fails the CV; a quote of a passage that only lists names is DECLARED
-    (listed_declared). Then one repair request per group of criteria to ask about again
+    (listed_declared). Then one repair request per criterion to ask about again
     (repair_plan); a repair answer outside its schema, cut off or refused as too long keeps the
     first answer (with_repair), any other failure of it fails the CV."""
     timeout_s = settings.request_timeout_ms / 1000
@@ -1796,14 +1918,14 @@ def run_ai1(client: ModelClient, inp: EvaluationInput, settings: LocalAISettings
     merged = sorted([*written, *last.criteria], key=lambda c: order[c.criterion_key])
     output = last.model_copy(update={"criteria": [listed_declared(c) for c in merged]})
     check_output(output, inp, settings)
-    for asks in repair_plan(inp, settings, output.criteria):
+    for ask in repair_plan(inp, settings, output.criteria):
         try:
-            body = client.post(CHAT_PATH, repair_request(inp, settings, asks), timeout_s)
+            body = client.post(CHAT_PATH, repair_request(inp, settings, ask), timeout_s)
             content = _content(body, settings)
         except LocalAIError as error:
             if error.code not in REPAIR_KEEPS:
                 raise
             continue
-        output = with_repair(output, asks, content, inp, settings)
+        output = with_repair(output, ask, content, inp, settings)
     check_output(output, inp, settings)
     return output

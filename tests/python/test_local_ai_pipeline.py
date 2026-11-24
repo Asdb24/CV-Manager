@@ -139,11 +139,11 @@ def test_full_evaluation_runs_one_model_at_a_time() -> None:
     assert draft.verify_items_vi and draft.interview_questions_vi
     paths = [call[0] for call in supervisor.clients[ModelRole.AI2].calls]
     assert paths == [SYSTEMONE_PATH, SYSTEMONE_PATH]
-    # Two of the Python quotes are not in the CV, so AI 1 is asked again (ai1.repair_ask); the
-    # stub answers that with the first answer, which is no answer to it, so the first stands.
+    # Two of the Python quotes are not in the CV, but the one passage of the CV about Python is
+    # quoted (and the made-up one garbles it), so a repair could only quote it again and none is
+    # sent (ai1.repair_ask, m2-v14).
     ai1_calls = supervisor.clients[ModelRole.AI1].calls
-    assert [call[0] for call in ai1_calls] == [CHAT_PATH, CHAT_PATH]
-    assert request_keys(ai1_calls[1][1]) == ["python"]
+    assert [call[0] for call in ai1_calls] == [CHAT_PATH]
     AiProposalDraft.model_validate_json(draft.model_dump_json())
 
 

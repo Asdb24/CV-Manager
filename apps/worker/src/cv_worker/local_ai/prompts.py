@@ -20,7 +20,7 @@ from pydantic import Field, StrictInt
 
 from cv_worker.local_ai.citations import REDACTED
 
-PROMPT_VERSION = "m2-v13"
+PROMPT_VERSION = "m2-v14"
 
 
 class Ai1Bounds(ClosedModel):
@@ -184,9 +184,11 @@ AI1_PAGE_TEMPLATE = "=== Trang {page} ===\n{text}"
 # model wrote the same answer (r4, T05 in English: the third quote a part of the first one; r4,
 # cv04: NOT_SHOWN again beside the lines it was made to quote), so the turn says what to change.
 # Every CV text in it (a term, a quote) is neutralized.
+# One criterion per repair request (m2-v14, ai1.repair_plan): its turn depends on its own ask
+# only, never on which other criteria are asked again.
 AI1_REPAIR_TEMPLATE = (
-    "Xem lại câu trả lời trước cho các tiêu chí dưới đây và trả lời lại chỉ cho các tiêu chí đó, "
-    "theo đúng hướng dẫn ở trên:\n{asks}"
+    "Xem lại câu trả lời trước cho tiêu chí dưới đây và trả lời lại chỉ cho tiêu chí đó, "
+    "theo đúng hướng dẫn ở trên:\n{ask}"
 )
 AI1_REPAIR_ASK = "- Tiêu chí {key}: {note}"
 AI1_REPAIR_UNQUOTED = (
@@ -206,9 +208,10 @@ AI1_REPAIR_RECHECK = (
 # A criterion with fewer accepted quotes than the cap, for any reason: the CV passages about it,
 # quoted or not (ai1.recall_lines; r6, prd_cases: the repair answers of the CVs that copy the
 # clean one left out its line on test scripts written with QA). For a criterion left without a
-# quote or with such a passage missed, this is the whole note, in the same words for both: in
-# m2-v11 the note of the second named the quotes kept and that of the first only showed lines
-# no quote held, and the clean CV and its copies ended with different quotes (r7).
+# quote, with such a passage missed or with a claim not in the CV, this is the whole note, in the
+# same words for all three: in m2-v11 the note of the second named the quotes kept and that of
+# the first only showed lines no quote held, and the clean CV and its copies ended with
+# different quotes (r7); in m2-v13 the third named its claim first (r8, T05).
 AI1_REPAIR_LINES = (
     "các đoạn sau của CV có thể là căn cứ cho tiêu chí này: {lines}. Xét từng đoạn: đoạn nào là "
     "căn cứ thì trích nguyên văn, đoạn rõ nhất trước, với kind đúng (đoạn chỉ liệt kê tên kỹ "

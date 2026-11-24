@@ -38,14 +38,28 @@ class Ai2Decision(ClosedModel):
 NO_QUOTES = Ai2Decision(level=None, probabilities=None, p_max=None, margin=None, reason="no_quotes")
 
 
+# Where each evidence kind goes among quotes at one place of the CV (canonical_quotes).
+_KIND_ORDER = {kind: index for index, kind in enumerate(prompts.AI2_KIND_TAGS)}
+
+
+def canonical_quotes(quotes: Sequence[Quote]) -> list[Quote]:
+    """The quotes in the order AI 2 reads them: by place in the CV (page, start, end), then
+    evidence kind and text, never in the order AI 1 wrote them. r7 and r8, cv03 on testing:
+    the same three quotes with the same kinds in another order gave p 0.543 (level 2) and 0.463
+    (Unknown); AI 2 reads the quotes in sequence, so their order alone moved the level."""
+    return sorted(quotes, key=lambda q: (q.page, q.start, q.end, _KIND_ORDER[q.kind], q.text))
+
+
 def ai2_state(criterion: CriterionBrief, quotes: Sequence[Quote]) -> str:
-    """The criterion and its validated quotes, each led by its evidence kind in Vietnamese
-    (prompts.AI2_KIND_TAGS), so a listed keyword reads as the weak evidence it is."""
+    """The criterion and its validated quotes in canonical order (canonical_quotes), each led
+    by its evidence kind in Vietnamese (prompts.AI2_KIND_TAGS), so a listed keyword reads as the
+    weak evidence it is."""
     state = json.dumps(
         {
             "criterion": {"title": criterion.title, "description": criterion.description},
             "validated_quotes": [
-                f"({prompts.AI2_KIND_TAGS[quote.kind]}) {quote.text}" for quote in quotes
+                f"({prompts.AI2_KIND_TAGS[quote.kind]}) {quote.text}"
+                for quote in canonical_quotes(quotes)
             ],
         },
         ensure_ascii=False,

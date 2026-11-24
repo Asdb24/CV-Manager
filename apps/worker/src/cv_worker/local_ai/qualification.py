@@ -10,13 +10,16 @@ configuration whose digests differ (AI_QUALIFICATION, frozen definition).
 
 The probe has three criteria, so AI 1 splits it into two requests at the configured output
 length (ai1.criterion_groups): the digest covers the grammar of a request without the closing
-part as well as the closing one, and how the criteria are grouped; and a repair request
-(ai1.repair_request) with one criterion asked again for each reason (PROBE_ASKS, PROBE_MISSED):
-its grammar and the follow-up turn that says what to change. A second probe (RECALL_INPUT,
-RECALL_WRITTEN) runs the whole recall check on a CV and a first answer (ai1.repair_plan: which
-criteria are asked again, why and with which passages, and the repair requests sent for them),
-and the digest holds the check's fixed values (ai1.recall_rules): a change to how passages are
-found, scored, listed or cut changes what AI 1 is asked on real CVs (r8 review).
+part as well as the closing one, and how the criteria are grouped; and the repair request
+(ai1.repair_request, one per criterion) for one criterion asked again for each reason, with and
+without passages listed (PROBE_ASKS, PROBE_MISSED): its grammar and the follow-up turn that says
+what to change. A second probe (RECALL_INPUT, RECALL_WRITTEN) runs the whole recall check on a
+CV and a first answer (ai1.repair_plan: which criteria are asked again, why and with which
+passages, a misquoted one included, and the repair requests sent for them), and the digest holds
+the check's fixed values (ai1.recall_rules): a change to how passages are found, scored, listed
+or cut changes what AI 1 is asked on real CVs (r8 review). The AI 2 probe has two quotes in an
+order that is not the CV's, so the digest pins the order AI 2 reads them in
+(ai2.canonical_quotes).
 
 The exact batch size is not part of it: from the second CV of a position on, every request
 reuses the same checkpoint, whatever the number of CVs before it.
@@ -84,9 +87,18 @@ PROBE_QUOTE = Quote(
     text=PROBE_QUOTE_TEXT,
     kind="CONTEXTUAL",
 )
-# Each reason a criterion is asked again for (ai1.repair_ask), so the digest pins every note:
-# three criteria in one repair request, and a second request for the fourth reason and for a
-# recheck with passages listed (ai1.recall_lines), whose note is shorter.
+# A quote of an earlier line, given to AI 2 after PROBE_QUOTE (ai2.canonical_quotes).
+PROBE_EARLIER_TEXT = "Ứng viên mẫu"
+PROBE_EARLIER = Quote(
+    page=1,
+    start=PROBE_PAGE.index(PROBE_EARLIER_TEXT),
+    end=PROBE_PAGE.index(PROBE_EARLIER_TEXT) + len(PROBE_EARLIER_TEXT),
+    text=PROBE_EARLIER_TEXT,
+    kind="DECLARED",
+)
+# Each reason a criterion is asked again for (ai1.repair_ask), each in a repair request of its
+# own, so the digest pins every note: without passages listed (the note says what was wrong),
+# and with them (ai1.recall_lines: the list alone, or after what the CV mentions).
 PROBE_ASKS = [
     RepairAsk(key=PROBE_CRITERION.key, reason="unquoted"),
     RepairAsk(key="probe_2", reason="mentioned", terms=["Kinh nghiệm"], lines=[PROBE_QUOTE_TEXT]),
@@ -115,8 +127,8 @@ PROBE_MISSED = [
 
 # The recall probe: a criterion on testing quoted once below the cap beside other passages about
 # it (a line of work, one with an amount, a line that lists names, an injected instruction that
-# names a skill, a result in numbers), and a criterion the first answer said NOT_SHOWN although
-# the CV names it.
+# names a skill, a result in numbers) and with a claim that garbles a line the check does not
+# find (ai1.misquoted), and a criterion the first answer said NOT_SHOWN although the CV names it.
 RECALL_CRITERIA = [
     PROBE_CRITERION.model_copy(
         update={
@@ -152,11 +164,15 @@ RECALL_PAGE = "\n".join(
     ]
 )
 RECALL_INPUT = PROBE_INPUT.model_copy(update={"criteria": RECALL_CRITERIA, "pages": [RECALL_PAGE]})
+RECALL_GARBLED = "Kinh nghiệm phát triển các công cụ nội bộ cho nhóm mẫu."
 RECALL_WRITTEN = [
     Ai1Criterion(
         criterion_key=PROBE_CRITERION.key,
         jd_keywords=["pytest"],
-        quotes=[Ai1Quote(page=1, text=RECALL_TESTED, kind="SUPPORTED")],
+        quotes=[
+            Ai1Quote(page=1, text=RECALL_TESTED, kind="SUPPORTED"),
+            Ai1Quote(page=1, text=RECALL_GARBLED, kind="CONTEXTUAL"),
+        ],
         status="MATCH",
         explanation_vi="Mẫu.",
         missing_vi="",
@@ -176,8 +192,8 @@ def recall_probe(settings: LocalAISettings) -> dict[str, object]:
     """What the recall check asks of the recall probe: the repair plan and its requests."""
     plan = repair_plan(RECALL_INPUT, settings, RECALL_WRITTEN)
     return {
-        "plan": [[ask.model_dump(mode="json") for ask in asks] for asks in plan],
-        "requests": [repair_request(RECALL_INPUT, settings, asks) for asks in plan],
+        "plan": [ask.model_dump(mode="json") for ask in plan],
+        "requests": [repair_request(RECALL_INPUT, settings, ask) for ask in plan],
         "rules": recall_rules(),
     }
 
@@ -196,8 +212,10 @@ def prompt_digests(settings: LocalAISettings) -> dict[ModelKey, str]:
         "ai1": _digest(
             {
                 "requests": ai1_requests(PROBE_INPUT, settings),
-                "repair": repair_request(PROBE_INPUT, settings, PROBE_ASKS),
-                "repair_missed": repair_request(PROBE_INPUT, settings, PROBE_MISSED),
+                "repairs": [
+                    repair_request(PROBE_INPUT, settings, ask)
+                    for ask in [*PROBE_ASKS, *PROBE_MISSED]
+                ],
                 "recall": recall_probe(settings),
                 "server": server_options(settings, ModelRole.AI1),
                 "prefix_reuse": settings.batch_max_jobs > 1,
@@ -205,7 +223,7 @@ def prompt_digests(settings: LocalAISettings) -> dict[ModelKey, str]:
         ),
         "ai2": _digest(
             {
-                "request": ai2_request(PROBE_CRITERION, [PROBE_QUOTE]),
+                "request": ai2_request(PROBE_CRITERION, [PROBE_QUOTE, PROBE_EARLIER]),
                 "server": server_options(settings, ModelRole.AI2),
             }
         ),

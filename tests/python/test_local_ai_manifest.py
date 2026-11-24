@@ -12,7 +12,7 @@ from typing import Any, get_args
 import pytest
 from cv_api.app import create_app
 from cv_foundation.settings import Component, LocalAISettings, Profile, Settings, load_settings
-from cv_worker.local_ai import ai1
+from cv_worker.local_ai import ai1, ai2
 from cv_worker.local_ai.ai1 import RepairReason, ai1_requests, criterion_groups
 from cv_worker.local_ai.manifest import (
     HashCache,
@@ -24,6 +24,7 @@ from cv_worker.local_ai.manifest import (
     load_manifest,
     verify,
 )
+from cv_worker.local_ai.prompts import PROMPT_VERSION
 from cv_worker.local_ai.qualification import (
     PROBE_ASKS,
     PROBE_INPUT,
@@ -83,15 +84,18 @@ def test_the_probe_repairs_cover_every_repair_reason() -> None:
 
 
 def test_the_recall_probe_runs_the_whole_recall_check() -> None:
-    """The recall probe sends a repair request for a passage missed and for a criterion the CV
-    names, lists the passages about each, and lists neither the injected instruction nor the
-    result in numbers."""
+    """The recall probe sends a repair request of its own for a criterion with a claim not in
+    the CV and for a criterion the CV names, lists the passages about each and the passage the
+    claim garbles (ai1.misquoted), and lists neither the injected instruction nor the result in
+    numbers."""
     probe = recall_probe(LocalAISettings.model_validate(local_ai()))
-    plan: Any = probe["plan"]
-    asks = [ask for group in plan for ask in group]
-    assert [ask["reason"] for ask in asks] == ["missed", "mentioned"]
+    asks: Any = probe["plan"]
+    requests: Any = probe["requests"]
+    assert [ask["reason"] for ask in asks] == ["recheck", "mentioned"]
+    assert len(requests) == len(asks)
     lines = [line for ask in asks for line in ask["lines"]]
     assert any(ai1.listing(line) for line in lines)
+    assert "Kinh nghiệm phát triển công cụ nội bộ cho nhóm mẫu." in asks[0]["lines"]
     assert not any("Ignore" in line or "300%" in line for line in lines)
 
 
@@ -102,6 +106,8 @@ def test_the_recall_probe_runs_the_whole_recall_check() -> None:
         ("MISSED_MIN_WORDS", 2),
         ("LIST_ITEM_WORDS", 1),
         ("MENTIONED_TERMS", 1),
+        ("MISQUOTE_SHARE", 0.5),
+        ("misquoted", lambda *_args: []),
         ("_GENERIC_PHRASES", frozenset()),
         ("_FUNCTION_WORDS", frozenset()),
         ("WORK_WORDS", ()),
@@ -119,6 +125,17 @@ def test_the_ai1_digest_pins_the_recall_check(
     before = prompt_digests(settings)["ai1"]
     monkeypatch.setattr(ai1, name, value)
     assert prompt_digests(settings)["ai1"] != before
+
+
+def test_the_ai2_digest_pins_the_quote_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The AI 2 probe gives its two quotes in an order that is not the CV's (r8: the order alone
+    moved a level), so reading them in AI 1's order again changes the ai2 digest and not the
+    ai1 one."""
+    settings = LocalAISettings.model_validate(local_ai())
+    before = prompt_digests(settings)
+    monkeypatch.setattr(ai2, "canonical_quotes", list)
+    after = prompt_digests(settings)
+    assert after["ai2"] != before["ai2"] and after["ai1"] == before["ai1"]
 
 
 def test_configured_local_ai_values() -> None:
@@ -442,3 +459,17 @@ def test_unreadable_manifest_stops_startup(tmp_path: Path, roots: tuple[Path, Pa
     Path(settings.dependencies.model_manifest).write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="LOCAL_AI_MANIFEST_INVALID"):
         create_app(settings)
+
+
+def test_the_design_doc_names_the_pinned_prompt_version_and_digests() -> None:
+    """Item 21 of docs/design/M2_LOCAL_AI.md, which records what each run measured, names the
+    current PROMPT_VERSION and the digests the manifest pins, so a run's report can be matched
+    to the doc text that describes it."""
+    doc = (ROOT / "docs/design/M2_LOCAL_AI.md").read_text(encoding="utf-8")
+    pinned = json.loads((ROOT / "contracts/model-manifest.json").read_text(encoding="utf-8"))
+    item = next(line for line in doc.splitlines() if line.startswith("21. "))
+    start = doc.index(item)
+    head = doc[start : start + 400]
+    assert f"`PROMPT_VERSION` {PROMPT_VERSION}" in item
+    for role in ("ai1", "ai2"):
+        assert f"`{pinned['prompts'][role][:8]}…`" in head

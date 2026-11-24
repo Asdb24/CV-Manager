@@ -47,14 +47,17 @@ Before the holdout run, the following are fixed and recorded in one manifest:
 - Unknown thresholds (0.5 and 0.10) and the DECLARED-only level cap (2);
 - the time budget per CV (`task_base_ms`, `task_per_request_ms`, `task_per_criterion_ms`);
 - the prohibited-attribute term list and the quote normalisation rule;
-- the rules applied to AI 1's answer: the characters display text may hold, the safety gate
-  on display text (`ai1.shown`), when and how a criterion is asked again (`ai1.repair_ask`,
+- the rules applied to AI 1's answer: the characters display text may hold, that a display
+  sentence ends a sentence (`ai1.SENTENCE_PATTERN`, from prompt m2-v14), the safety gate on
+  display text (`ai1.shown`), when and how a criterion is asked again (`ai1.repair_ask`,
   `ai1.criterion_terms`, the recall check `ai1.recall_candidates` and `ai1.recall_lines` with
-  `ai1.criterion_phrases`, `ai1.passages` and `ai1.instruction`, the follow-up turn of
+  `ai1.criterion_phrases`, `ai1.passages`, `ai1.instruction` and, from prompt m2-v14,
+  `ai1.misquoted`, one repair request per criterion with the follow-up turn of
   `ai1.repair_request`; from prompt m2-v13 the `ai1` digest pins them through a probe that runs
   `ai1.repair_plan` and through `ai1.recall_rules`) and how its answer is merged with the first
   one (`ai1.with_repair`; `ai1.listed_declared` and `ai1.listing` for the kind of a passage that
-  only lists names), which explanation
+  only lists names); the order in which AI 2 reads the quotes (`ai2.canonical_quotes`, pinned
+  by the `ai2` digest from prompt m2-v14); which explanation
   sentences are dropped beside the
   validated quotes (`pipeline.consistent`), which name heading is hidden
   (`citations.headline_name`) and which personal attribute lines are hidden
@@ -200,8 +203,66 @@ list of names; a quote of a passage that only lists names is DECLARED whichever 
 and a repair answer only adds passages to the first answer's verified quotes, which all stay,
 with the status that goes further. The `ai1` digest now pins the recall check. The repair turns
 of some CVs differ from r8 (the order of the passages listed for a criterion, the lines left
-out), so the first answers stay those of r8 but the repair answers may not. Prompt m2-v13 has
-not been run on the real models yet.
+out), so the first answers stay those of r8 but the repair answers may not. Prompt m2-v13 was
+not measured on its own.
+Prompt m2-v14 (24/11/2026, measured in r9 and r10) fixes the three r8 failures at their
+root. (1) A criterion is asked again in a repair request of its own, so its turn and grammar
+depend on its own ask only: in r8 the repair of API design shared a request with databases,
+whose part differed between the clean CV (a passage missed) and its T05 copies (a claim not in
+the CV), and AI 1 quoted another line for API design in the copies. A passage missed, a claim
+not in the CV and a claim folded into another now get the same note (the passages alone), a
+claim that garbles a passage lists that passage (`ai1.misquoted`: at least 80% of its words in
+order), and recheck and missed ask again on the same terms (a passage that tells of work and
+that no accepted quote holds). Replaying the recorded r8 first answers before the run (no model;
+a throwaway script outside the repository, not the r9 run): the repair turns of the clean CV,
+both T05 copies and T10 are identical for every criterion, and the repair requests go from 6, 8
+and 13 (default fixture, 9 criteria, spec cases) to 11, 14 and 20. The same turns are read once
+either way, so the replay estimated the cost as the frame of each extra request only (about 40
+prompt and 5 generated tokens, +3.9 s on the default batch, 0.55% of r8-batch). The r10 runs
+supersede that estimate. Against r8 on the same CVs, with the first answers almost unchanged
+(4 397 and 4 394 generated tokens on the default batch), the repair requests generated 180 more
+tokens on the default batch (2 291 to 2 471, about 36 per extra request), 325 more on the
+9-criterion fixture and 252 more on the spec cases, and read 202, 78 and 355 more prompt tokens:
+at r8's machine speed about +16 s on the default batch (2.3% of r8-batch), +30 s on 9 criteria
+and +24 s on the spec cases, 4.2 to 6.4 times the estimate. The frame itself matches the estimate
+(40 more prompt tokens and about 4 more generated tokens per extra request on the default batch).
+The rest is longer display text in the repair answers: `explanation_vi` and `missing_vi` grow by
+533 characters on the default batch (3 754 to 4 287), 1 280 on 9 criteria and 443 on the spec
+cases, fewer `missing_vi` are empty (1 to 0, 6 to 2, 2 to 0), and some sentences run on past
+their end in text the worker drops before display (cv04 on databases: "…verify items vi:.").
+How much of that growth comes from one criterion per answer and how much from the sentence-end
+grammar (3, below) is not separated, since both came in m2-v14. Canonical blocks in shared requests would cost nothing but
+still tie a criterion to which others share its request (T09: its database part differs, its API
+design part does not). (2) AI 2 reads the quotes by place in the CV, then kind
+(`ai2.canonical_quotes`), so their order in AI 1's answer no longer moves the level (r7 and r8,
+cv03 on testing: p 0.543 and 0.463 for the same three quotes); 17 of the 62 r8 AI 2 requests with
+two or more quotes get another order. (3) Every display sentence ends with ".", "!", "?" or "…"
+in the grammar, and the worker closes one the grammar did not hold to: the r8 `missing_vi` that
+failed `cut_texts` was a whole sentence of 143 of its 200 characters that the model closed
+without a full stop. No speed gain without a quality cost was found: every r8 repair request
+added a quote, `max_tokens` does not change decoding speed, and the first repair of a CV reads
+its CV turn again because b11681 keeps no checkpoint at its end.
+The r9 (report `ai-check-v11`) and r10 (`ai-check-v12`) runs (24/11/2026, real models, manifest
+`696eb81c…`, `ai1` digest `1deeb89f…`, `ai2` digest `10532866…`) measured m2-v14; their proposals
+are identical on all 21 CVs, only the report counters differ. r10 fails one gate: the batch run
+made 22.49 CV/h, below the 26.33 threshold (r9: 22.54; sequential 20.05, 9 criteria 9.24, spec
+cases 19.70). Every other gate passes: 21 of 21 CVs have a result, 100 of 100 AI 1 requests
+stopped at `stop`, the slowest CV used 64.2% of its budget (9 criteria), peak memory 3.69 and
+2.95 GiB, no redacted value leaked, every quality flag (`level_text_flags`, `prompt_leak_flags`,
+`junk_items`, `cut_texts`, `not_shown_mentioned`) is 0 on all four runs, 56 valid and 0 rejected
+quotes and 17 of 20 criteria with a level on the default fixture, and `prd_checks` 6/6 (r8: 4/6;
+both T05 copies and T10 now match the clean CV on all four criteria). The one `prompt_leak_flags`
+of r9-long is text AI 1 copied from the CV, which report v12 no longer counts. Each repair
+request took 20.2–29.6 s on the default batch, 18.0–32.0 s on 9 criteria and 21.5–34.6 s on the
+spec cases. All r9 and r10 runs ran on battery (no charger, Balanced power plan; the battery fell
+from 56% to 10% during r10) on an otherwise idle machine: AI 1 generated 11.09 tokens/s and read
+the prompt at 109.35 tokens/s on r10-batch against 12.13 and 128.87 on r8-batch, and the prompt
+read fell to 83.53 tokens/s late in r10-prd, below 20% battery. Their speed therefore does not
+compare directly with r5–r8; at r8's machine speed the batch run would make about 24.5–25.4 CV/h
+(an estimate, not measured), still below the gate, because m2-v14 sends 11 repair requests
+instead of 6 and its repair answers are longer. Still to do: measure again on mains power with
+nothing else running, and the owner decides whether the 26.33 CV/h gate stays (quality first,
+more time per CV allowed).
 
 ## 5. Failure behaviour
 

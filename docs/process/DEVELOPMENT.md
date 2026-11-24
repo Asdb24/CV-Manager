@@ -120,6 +120,12 @@ Tốc độ chạy nằm trong mục `local_ai` của cấu hình, không viết
 - Chữ hiển thị của AI 1 (lời giải thích, điều còn thiếu, tóm tắt, điều cần xác minh, câu
   hỏi, từ khóa) không được có cú pháp của câu trả lời (`\`, `{`, `}`, `[`, `]`, `_`, `=`,
   `` ` ``, `|`) hay chữ Hán, kana, hangul; grammar chặn các ký tự đó, câu trích thì không.
+  Từ m2-v14, chữ hiển thị là câu (mọi trường trừ từ khóa) nếu không rỗng thì phải kết thúc bằng
+  ".", "!", "?" hoặc "…" (`ai1.SENTENCE_PATTERN`); ở `r8-long` một `missing_vi` 143/200 ký tự
+  đủ ý nhưng thiếu dấu chấm, vì grammar cũ cho đóng chuỗi sau bất kỳ từ nào. Ở đúng giới hạn,
+  grammar buộc phải viết dấu kết câu, nên `ai1.fitted` coi chữ dài bằng giới hạn là bị cắt dù
+  nó kết thúc bằng gì; câu đủ ý mà vẫn thiếu dấu (câu trả lời grammar không giữ được) được
+  worker thêm dấu chấm, câu hỏi phỏng vấn thì thêm dấu hỏi (`ai1._closed`).
   Sau khi parse, worker dọn chữ hiển thị (`ai1.shown`): cắt theo giới hạn về câu trọn, cắt
   tại tên trường viết thành chữ, bỏ ghi chú như "(139 ký tự)" (số trong ngoặc chỉ khi có 1–3
   chữ số, nên năm như "(2022)" được giữ), bỏ câu nói về chính câu trả lời (ghi chú "Note:",
@@ -160,7 +166,12 @@ Tốc độ chạy nằm trong mục `local_ai` của cấu hình, không viết
   AI 1 xét từng câu, là căn cứ thì trích. Với `unquoted`, `missed` và `recheck` chỉ có câu
   trích nằm trong câu khác, lời dặn chỉ còn danh sách đó, cùng một câu chữ, nên hai câu trả lời
   đầu khác nhau về cùng một CV (`r7`: CV gốc trích hai dòng, bản sao của nó không trích gì)
-  gửi cùng một lượt hỏi lại.
+  gửi cùng một lượt hỏi lại. Từ m2-v14 điều đó áp cả cho `recheck` có câu trích không có
+  nguyên văn trong CV: lời dặn không nêu câu đó nữa, và đoạn CV mà câu đó chép sai (giữ ít nhất
+  80% số từ của nó, đúng thứ tự: `ai1.misquoted`) được liệt kê như một câu trích hợp lệ; `recheck`
+  và `missed` cùng một điều kiện: còn đoạn kể việc về tiêu chí mà không câu trích hợp lệ nào
+  chứa. Ở `r8`, T05 tiếng Anh và tiếng Việt chép sai dòng hệ thống kho cho tiêu chí SQL, nên
+  lượt hỏi lại của chúng nêu câu sai và thiếu dòng đó, khác CV gốc.
   Request hỏi lại thêm một lượt `user` sau CV nói rõ điều phải sửa (cùng messages thì mô hình
   trả lại đúng câu cũ), grammar đòi ít nhất một câu trích. Câu trả lời mới chỉ thay câu cũ khi
   có ích: có trích dẫn và không nói `NOT_SHOWN`; với tiêu chí CV có nhắc tới, câu trích chứa
@@ -178,8 +189,20 @@ Tốc độ chạy nằm trong mục `local_ai` của cấu hình, không viết
   căn cứ của một dòng không còn tùy câu trả lời nào trích nó. Cũng từ m2-v13, dấu "/" chỉ tách
   hai mục khi có khoảng trắng hai bên ("CI/CD" là một tên), và đoạn có mục bắt đầu bằng từ chỉ
   việc làm ("viết", "triển khai", "phụ trách"…) hay nhãn có từ như vậy, kể cả "dự án", không
-  còn là đoạn chỉ liệt kê tên. Mỗi CV vẫn có tối
-  đa một request hỏi lại cho mỗi nhóm tiêu chí: lý do mới gộp vào cùng request đó. Một request
+  còn là đoạn chỉ liệt kê tên. Từ m2-v14 mỗi tiêu chí được hỏi lại có request riêng
+  (`ai1.repair_plan`), nên lượt hỏi lại và grammar của nó chỉ phụ thuộc chính nó: ở `r8`,
+  api_design đi chung request với database_sql, phần database_sql khác nhau giữa CV gốc và hai
+  bản T05, và AI 1 trích dòng khác cho api_design (chưa rõ thay vì mức 3). Đến m2-v13 mỗi CV có
+  tối đa một request hỏi lại cho mỗi nhóm tiêu chí. Request hỏi lại đầu của CV đọc lại lượt CV;
+  request sau dùng lại checkpoint ở đầu lượt hỏi lại trước và chỉ đọc lượt của nó, nên phần
+  khung của mỗi request thêm chỉ khoảng 40 token prompt và 5 token sinh (ước tính khi phát lại
+  `r8`: +3,9 s trên batch 5 CV). Số đo ở `r10` thay ước tính đó: so với `r8` trên cùng CV, các
+  request hỏi lại sinh thêm 180 token ở batch 5 CV (khoảng 36 mỗi request thêm), 325 ở 9 tiêu
+  chí, 252 ở `prd_cases`, tức khoảng +16 s, +30 s, +24 s theo tốc độ máy của `r8` (2,3% của
+  `r8-batch`). Phần khung khớp ước tính; phần thêm là chữ hiển thị dài hơn trong câu trả lời hỏi
+  lại (`explanation_vi` và `missing_vi` +533 ký tự ở batch, ít `missing_vi` rỗng hơn, có câu
+  chạy tiếp sau dấu kết câu mà worker cắt bỏ). Chưa tách được phần do request riêng và phần do
+  grammar ép dấu kết câu (`M2_LOCAL_AI.md`, mục 21). Một request
   hỏi lại đọc lại lượt CV rồi sinh câu trả lời, trong cùng ngân sách thời gian của CV (đo ở
   `r5`, m2-v9: mỗi request hỏi lại 14,2–48,3 s, lần hỏi lại đầu của CV đọc lại 628–652 token);
   từ m2-v11 nhiều CV có request hỏi lại hơn (đo ở `r7`: 6 request hỏi lại trên fixture 5 CV
@@ -188,10 +211,27 @@ Tốc độ chạy nằm trong mục `local_ai` của cấu hình, không viết
   request hỏi lại đó, mỗi request 16,2–52,2 s, lần hỏi lại đầu của CV đọc 550–1 043 token chưa
   có trong cache, batch 25,36 CV/giờ khi máy rảnh (dưới ngưỡng 26,33), và **không đạt**:
   `prd_checks` 4/6 (T05 hai thứ tiếng: api_design chưa rõ), `cut_texts` 1. m2-v13 không đổi
-  request đầu nhưng đổi lượt hỏi lại của một số CV; chưa chạy với mô hình thật. Digest `ai1`
+  request đầu nhưng đổi lượt hỏi lại của một số CV; không được đo riêng. m2-v14 đổi grammar của
+  chữ hiển thị (cả request đầu), tách request hỏi lại theo tiêu chí và đổi thứ tự trích dẫn AI 2
+  đọc (dưới). Phát lại câu trả lời đầu đã ghi của `r8` qua m2-v14 trước khi đo (không chạy mô
+  hình): lượt hỏi lại của CV gốc, hai bản T05 và T10 giống hệt nhau ở cả ba tiêu chí được hỏi
+  lại; số request hỏi lại 6 → 11 (fixture 5 CV), 8 → 14 (9 tiêu chí), 13 → 20 (`prd_cases`).
+  Lượt `r9` và `r10` (m2-v14, 24/11/2026, mô hình thật) đo đúng các số request đó, cho đầu ra
+  giống hệt nhau ở cả 21 CV, và **không đạt** một điều kiện: batch 22,49 CV/giờ ở `r10` (`r9`:
+  22,54; ngưỡng 26,33). `prd_checks` 6/6, mọi cờ chất lượng bằng 0 ở cả bốn lượt `r10`, 56 trích
+  dẫn hợp lệ và 17/20 tiêu chí có mức ở fixture 5 CV, mỗi request hỏi lại 18,0–34,6 s. Cả hai
+  lượt chạy bằng pin khi CPU rảnh (AI 1 sinh 11,09 token/s ở `r10-batch`, `r8-batch`: 12,13),
+  nên tốc độ không so trực tiếp được với `r8`; quy về tốc độ máy của `r8` vẫn dưới ngưỡng (khoảng
+  24,5–25,4 CV/giờ, ước tính). Còn phải đo lại khi cắm sạc, và chủ dự án quyết định có giữ ngưỡng
+  26,33 hay không. Digest `ai1`
   từ m2-v13 ghim cả phần kiểm độ phủ (`qualification.recall_probe`: chạy `ai1.repair_plan` trên
   một CV mẫu, cộng các giá trị cố định `ai1.recall_rules`), nên đổi số câu, bộ từ hay cách nhận
   đoạn liệt kê thì readiness từ chối cấu hình cũ.
+- Từ m2-v14, AI 2 đọc trích dẫn theo vị trí trong CV (trang, vị trí đầu, vị trí cuối), rồi loại
+  căn cứ (`ai2.canonical_quotes`), không theo thứ tự AI 1 viết; đề xuất vẫn giữ thứ tự của AI 1.
+  Ở `r7` và `r8`, cv03/testing_devops có đúng ba câu, cùng loại căn cứ, chỉ khác thứ tự, mà p
+  mức 2 là 0,543 và 0,463. Mẫu của digest `ai2` có hai câu trích không theo thứ tự CV, nên
+  digest ghim cả thứ tự này. 17/62 request AI 2 có từ hai câu trích ở `r8` sẽ có thứ tự khác.
 - AI 1 không đọc tên ứng viên ở đầu CV: dòng đầu trang 1 trông như tên (2–5 từ chỉ có chữ
   cái, viết hoa toàn bộ, hoặc mỗi từ viết hoa chữ đầu và có chữ tiếng Việt; mỗi từ là một âm
   tiết tiếng Việt khi bỏ dấu, và không có chữ của tiêu đề mục hay chức danh như "KINH NGHIỆM",
@@ -243,7 +283,9 @@ bị giữ ở 2 (`declared_only`), số lần AI 1 tự nêu mức trong phần
 kèm một số 1–5 đứng riêng, kèm từ xếp hạng như "cao nhất", "cơ bản", hay sau "phù hợp", "đạt";
 số có đơn vị như "5 năm", "30%" là lượng, không đếm) và số lần phần chữ lộ chữ của prompt
 (`prompt_leak_flags`: "quy tắc 1", định dạng câu trả lời, tên trường hay khóa tiêu chí,
-cú pháp JSON như `},{`, ghi chú như "(139 ký tự)"), số mục rác trong danh sách
+cú pháp JSON như `},{`, ghi chú như "(139 ký tự)"; từ `ai-check-v12`, chỗ khớp nằm trong một
+dãy từ 5 token liền nhau trở lên chép từ CV, như "theo hướng dẫn trên mạng", là chữ của CV và
+không bị đếm), số mục rác trong danh sách
 (`junk_items`), số chữ hiển thị hỏng hoặc dừng giữa cụm từ (`cut_texts`), số tiêu chí
 `NOT_SHOWN` dù CV có nhắc tới (`not_shown_mentioned`) và số chữ hiển thị nói ứng viên "thiếu",
 "yếu", "kém", "không có kinh nghiệm" (`deficit_texts`; "chủ yếu", "thiết yếu", "trọng yếu",

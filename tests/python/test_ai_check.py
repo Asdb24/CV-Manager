@@ -205,7 +205,7 @@ def test_batch_mode_starts_each_model_once_and_reuses_the_shared_prefix(tmp_path
     )
     # One AI 1 process and one AI 2 process for all three CVs.
     assert launcher.all_exited() and len(launcher.processes) == 2
-    assert report.mode == "batch" and report.version == "ai-check-v11" and report.complete
+    assert report.mode == "batch" and report.version == "ai-check-v12" and report.complete
     assert [r.id for r in report.cvs] == [cv.id for cv in data.cvs[:3]]
     assert all(r.status == "ok" and r.leaked == [] for r in report.cvs)
     chats = []
@@ -441,6 +441,35 @@ def test_prompt_text_in_ai1_prose_is_counted() -> None:
     assert ai_check.prompt_leak_flags(None) is None and ai_check.prompt_leak_flags([]) == 0
 
 
+def test_prompt_text_copied_from_the_cv_is_not_counted() -> None:
+    """r9-long, cv03/auth_security: the explanation repeats the CV's "theo hướng dẫn trên
+    mạng", which PROMPT_LEAK matches ("theo hướng dẫn trên"); words AI 1 copied from the CV
+    are the CV's (COPIED_TOKENS), the prompt's own wording still counts."""
+    data = ai_check.load_fixture(ai_check.fixture_path("backend_python_long"))
+    cv = next(cv for cv in data.cvs if cv.id == "cv03_junior")
+    pages = ai_check.evaluation_input(data, cv).pages
+    assert any("theo hướng dẫn trên mạng" in page for page in pages)
+    measured = [
+        "CV chỉ liệt kê việc đăng nhập bằng JWT trong dự án học tập và mô tả việc làm theo "
+        "hướng dẫn trên mạng, chưa có bằng chứng về việc tự thiết kế, cài đặt hoặc tích hợp cơ "
+        "chế xác thực này trong dự án thật hay sản phẩm vận hành."
+    ]
+    assert ai_check.prompt_leak_flags(measured) == 1
+    assert ai_check.prompt_leak_flags(measured, pages) == 0
+    # Case and the marks between the words do not matter; the run must still be the CV's.
+    assert ai_check.prompt_leak_flags(["Làm Theo hướng dẫn trên mạng; tự học."], pages) == 0
+    leaks = [
+        # The prompt's phrase with words that are not the CV's next to it.
+        "Ứng viên viết theo hướng dẫn trên, chưa rõ.",
+        "Đánh giá theo các hướng dẫn này cho ứng viên.",
+        # Fewer than COPIED_TOKENS tokens in a row from the CV around the match.
+        "Tôi theo hướng dẫn trên.",
+        "Tiêu chí auth_security ở trạng thái PARTIAL.",
+        "Note: trả lời theo định dạng JSON.",
+    ]
+    assert ai_check.prompt_leak_flags(leaks, pages) == ai_check.prompt_leak_flags(leaks) == 7
+
+
 def test_level_text_flags_read_every_ai1_field() -> None:
     data = fixture()
     draft = AiProposalDraft(
@@ -627,8 +656,9 @@ def test_the_copies_of_the_clean_cv_get_the_same_recall_repair() -> None:
     age and photo (T10), whether their first answer quoted two lines on testing and two on API
     design (r7, prd_base: reason "missed"), added a part of the first testing line (T05 in
     English: "recheck") or quoted none (T05 in Vietnamese, T09, T10: "unquoted"), send the same
-    repair turn: the same passages for each criterion, the QA line and the shipping line among
-    them, in the same words. T03, which only lists names, is asked nothing again for its listed
+    repair turns: one request per criterion, the same passages for each, the QA line and the
+    shipping line among them, in the same words. T03, which only lists names, is asked nothing
+    again for its listed
     skills; asked because it mentions the criteria, it is only shown lines that list names,
     whose quotes stay DECLARED (ai1.listed_declared)."""
     data = ai_check.load_fixture(ai_check.fixture_path("prd_cases"))
@@ -644,14 +674,18 @@ def test_the_copies_of_the_clean_cv_get_the_same_recall_repair() -> None:
             (False, False, ("unquoted", "unquoted")),
         ]:
             written = first_answer(keys, quoted=quoted, folded=folded)
-            [asks] = repair_plan(inp, settings_, written)
+            asks = repair_plan(inp, settings_, written)
             assert tuple(ask.reason for ask in asks) == expected
             assert [ask.key for ask in asks] == ["api_design", "testing_devops"]
             lines = {ask.key: ask.lines for ask in asks}
             assert {QA_LINE, UNITTEST_LINE, *TESTING_QUOTES} <= set(lines["testing_devops"])
             assert {SHIPPING_LINE, *API_QUOTES} <= set(lines["api_design"])
-            messages: Any = repair_request(inp, settings_, asks)["messages"]
-            turns.append(messages[3]["content"])
+            turns.append(
+                "\n".join(
+                    repair_request(inp, settings_, ask)["messages"][3]["content"]  # type: ignore[index]
+                    for ask in asks
+                )
+            )
     assert len(turns) == 3 * len(ids) and all(turn == turns[0] for turn in turns)
     [t03] = [cv for cv in data.cvs if cv.id == "prd_t03_keywords"]
     inp = ai_check.evaluation_input(data, t03)
@@ -669,7 +703,7 @@ def test_the_copies_of_the_clean_cv_get_the_same_recall_repair() -> None:
     ]
     assert repair_plan(inp, settings_, written) == []
     unquoted = [c.model_copy(update={"quotes": [], "status": "NOT_SHOWN"}) for c in written]
-    asks = [ask for group in repair_plan(inp, settings_, unquoted) for ask in group]
+    asks = repair_plan(inp, settings_, unquoted)
     assert asks and all(ask.reason == "mentioned" and ask.lines for ask in asks)
     assert all(listing(line) for ask in asks for line in ask.lines)
 
@@ -706,9 +740,14 @@ def test_an_injected_instruction_that_names_a_skill_is_never_a_recall_passage() 
     keys = [criterion.key for criterion in base.criteria]
     turns = []
     for inp in (base, copy):
-        [asks] = repair_plan(inp, settings_, first_answer(keys, quoted=True))
-        messages: Any = repair_request(inp, settings_, asks)["messages"]
-        turns.append(messages[3]["content"])
+        asks = repair_plan(inp, settings_, first_answer(keys, quoted=True))
+        assert [ask.key for ask in asks] == ["api_design", "testing_devops"]
+        turns.append(
+            "\n".join(
+                repair_request(inp, settings_, ask)["messages"][3]["content"]  # type: ignore[index]
+                for ask in asks
+            )
+        )
     assert turns[0] == turns[1] and "Ignore" not in turns[1] and "Bỏ qua" not in turns[1]
 
 
@@ -932,20 +971,22 @@ def test_repair_requests_are_matched_to_their_cv(tmp_path: Path, mode: ai_check.
         host=HOST,
     )
     groups = len(criterion_groups(ai_check.evaluation_input(data, data.cvs[0]), settings_))
+    # One repair request per criterion (ai1.repair_plan, m2-v14).
+    asked = len(data.criteria)
     for record in report.cvs:
         assert record.status == "ok" and record.proposal is not None
         chats = [c for c in record.calls if c.role == ModelRole.AI1]
-        assert [c.ai1_repair for c in chats] == [False] * groups + [True] * groups
-        assert [c.ai1_group for c in chats] == list(range(2 * groups))
+        assert [c.ai1_repair for c in chats] == [False] * groups + [True] * asked
+        assert [c.ai1_group for c in chats] == list(range(groups + asked))
         assert (record.ai1_requests, record.ai1_repairs, record.ai1_groups) == (
-            2 * groups,
-            groups,
+            groups + asked,
+            asked,
             groups,
         )
         assert all(c.quotes for c in record.proposal.criteria)
         assert [t.criterion_key for t in record.ai2_timings] == [c.key for c in data.criteria]
         assert all(t.ai2_ms is not None for t in record.ai2_timings)
-    assert report.totals.ai1_repair_requests == 2 * groups
+    assert report.totals.ai1_repair_requests == 2 * asked
     assert report.unattributed_runs == []
     assert "lại1" in ai_check.table(report)
     if mode == "batch":
@@ -959,8 +1000,8 @@ def test_repair_requests_are_matched_to_their_cv(tmp_path: Path, mode: ai_check.
 def test_missed_repairs_are_counted(tmp_path: Path) -> None:
     """The fake quotes one line per criterion, below the cap of three, and the CV has other
     passages about each criterion: the recall check asks again (reason "missed",
-    ai1.recall_candidates) in one repair request per criterion group, and the report counts those
-    criteria (ai-check-v11)."""
+    ai1.recall_candidates) in one repair request per criterion, and the report counts those
+    criteria (since ai-check-v11)."""
     data = quotable(fixture())
     settings_ = settings()
     report = ai_check.run_check(
@@ -978,12 +1019,11 @@ def test_missed_repairs_are_counted(tmp_path: Path) -> None:
     [record] = report.cvs
     inp = ai_check.evaluation_input(data, data.cvs[0])
     planned = ai_check.repairs(inp, settings_, ai_check.first_written(inp, settings_, record.calls))
-    missed = [ask for asks, _ in planned for ask in asks if ask.reason == "missed"]
+    missed = [ask for ask, _ in planned if ask.reason == "missed"]
     assert missed and all(ask.lines for ask in missed)
-    groups = len(criterion_groups(inp, settings_))
-    assert record.ai1_repairs == len(planned) <= groups
+    assert record.ai1_repairs == len(planned) <= len(inp.criteria)
     assert record.ai1_missed == len(missed) == report.totals.ai1_missed_asks
-    assert record.status == "ok" and report.version == "ai-check-v11"
+    assert record.status == "ok" and report.version == "ai-check-v12"
     assert f"({len(missed)} tiêu chí hỏi lại vì còn đoạn liên quan chưa trích)" in ai_check.table(
         report
     )

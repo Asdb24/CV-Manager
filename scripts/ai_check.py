@@ -62,6 +62,7 @@ import statistics
 import subprocess
 import sys
 import time
+import unicodedata
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -144,7 +145,9 @@ LOG_FOLDER = "local-ai-check"
 # while the CV mentions the criterion) and deficit_texts (a display text about a deficit).
 # v11: the recall check (ai1.recall_candidates): criteria asked again for CV passages no quote
 # holds (CvRecord.ai1_missed, Totals.ai1_missed_asks).
-REPORT_VERSION: Literal["ai-check-v11"] = "ai-check-v11"
+# v12: prompt_leak_flags leaves out a match inside a run of words AI 1 copied from the CV
+# (COPIED_TOKENS): such a phrase is the CV's, not the prompt's.
+REPORT_VERSION: Literal["ai-check-v12"] = "ai-check-v12"
 # How CVs are scheduled over the models (see the module docstring).
 Mode = Literal["sequential", "batch"]
 MODES: tuple[Mode, ...] = ("sequential", "batch")
@@ -183,6 +186,13 @@ PROMPT_LEAK = re.compile(
     r"|(?<!\w)JSON(?!\w)(?=.*(?:structure|output|format|valid|định\s*dạng|cấu\s*trúc))",
     re.IGNORECASE,
 )
+# A PROMPT_LEAK match is the CV's own wording, not the prompt's, when it lies inside a run of at
+# least this many tokens (words or single marks, _LEAK_TOKEN) that the CV holds in the same
+# order (r9-long, cv03/auth_security: "…làm theo hướng dẫn trên mạng…" matched "theo hướng
+# dẫn trên", and repeats the CV's "đăng nhập bằng JWT theo hướng dẫn trên mạng"). Five: the
+# four words of the longest phrase of the prompt the pattern names, and one more of the CV.
+COPIED_TOKENS = 5
+_LEAK_TOKEN = re.compile(r"\w+|[^\w\s]")
 # A number in AI 1's prose; T09 checks each one is in the CV, the JD or the rubric.
 NUMBER = re.compile(r"\d+")
 
@@ -384,7 +394,8 @@ class CvRecord(ClosedModel):
     # LEVEL_TEXT matches in AI 1's summary, explanations, items to verify and interview
     # questions; None when AI 1 gave no readable answer.
     level_text_flags: int | None = None
-    # PROMPT_LEAK matches in the same texts; None as above.
+    # PROMPT_LEAK matches in the same texts but for those copied from the CV (COPIED_TOKENS);
+    # None as above.
     prompt_leak_flags: int | None = None
     # Items to verify and interview questions of the proposal that are no sentence (junk_items),
     # and display texts that are broken or cut (cut_texts); None without a proposal.
@@ -516,7 +527,7 @@ class PrdCheck(ClosedModel):
 
 
 class Report(ClosedModel):
-    version: Literal["ai-check-v11"]
+    version: Literal["ai-check-v12"]
     label: str
     mode: Mode
     complete: bool
@@ -765,14 +776,14 @@ def first_written(
 
 def repairs(
     inp: EvaluationInput, settings: LocalAISettings, first: Ai1Output | None
-) -> list[tuple[list[RepairAsk], str]]:
-    """The repair requests the pipeline sends after `first` (ai1.repair_plan), each as what it
-    asks and its digest."""
+) -> list[tuple[RepairAsk, str]]:
+    """The repair requests the pipeline sends after `first` (ai1.repair_plan, one per
+    criterion), each as what it asks and its digest."""
     if first is None:
         return []
     return [
-        (asks, request_digest(repair_request(inp, settings, asks)))
-        for asks in repair_plan(inp, settings, first.criteria)
+        (ask, request_digest(repair_request(inp, settings, ask)))
+        for ask in repair_plan(inp, settings, first.criteria)
     ]
 
 
@@ -787,7 +798,7 @@ def written_by_ai1(
     written = first_written(inp, settings, calls)
     answers = _answers(calls)
     kept = {c.request_sha256 for c in calls if c.content is None and c.error_code in REPAIR_KEEPS}
-    for asks, digest in repairs(inp, settings, written):
+    for ask, digest in repairs(inp, settings, written):
         answer = answers.get(digest)
         if written is None:
             return None
@@ -795,7 +806,7 @@ def written_by_ai1(
             if digest in kept:
                 continue
             return None
-        written = with_repair(written, asks, answer, inp, settings)
+        written = with_repair(written, ask, answer, inp, settings)
     return written
 
 
@@ -868,9 +879,8 @@ def ai1_summary(
         "ai1_repairs": sum(c.ai1_repair for c in chats),
         "ai1_missed": sum(
             ask.reason == "missed"
-            for asks, digest in planned
+            for ask, digest in planned
             if digest in {c.request_sha256 for c in chats}
-            for ask in asks
         ),
         "ai1_prompt_tokens": _sum([c.prompt_tokens for c in chats]),
         "ai1_cached_tokens": _sum([c.cached_tokens for c in chats]),
@@ -883,8 +893,41 @@ def level_text_flags(texts: Sequence[str] | None) -> int | None:
     return None if texts is None else sum(len(LEVEL_TEXT.findall(text)) for text in texts)
 
 
-def prompt_leak_flags(texts: Sequence[str] | None) -> int | None:
-    return None if texts is None else sum(len(PROMPT_LEAK.findall(text)) for text in texts)
+def _leak_tokens(text: str) -> list[re.Match[str]]:
+    return list(_LEAK_TOKEN.finditer(unicodedata.normalize("NFC", text).casefold()))
+
+
+def _copied(tokens: Sequence[re.Match[str]], start: int, end: int, cv: str) -> bool:
+    """Whether the tokens over text[start:end] lie in a run of COPIED_TOKENS or more tokens
+    that `cv` (tokens joined by spaces, a space at each end) holds in the same order."""
+    inside = [i for i, token in enumerate(tokens) if token.start() < end and token.end() > start]
+    if not inside:
+        return False
+    first, last = inside[0], inside[-1]
+    size = max(COPIED_TOKENS, last - first + 1)
+    for begin in range(max(0, last + 1 - size), min(first, len(tokens) - size) + 1):
+        run = " ".join(token.group() for token in tokens[begin : begin + size])
+        if f" {run} " in cv:
+            return True
+    return False
+
+
+def prompt_leak_flags(texts: Sequence[str] | None, cv_pages: Sequence[str] = ()) -> int | None:
+    """PROMPT_LEAK matches in `texts`, but not one AI 1 copied from the CV's `cv_pages` (the
+    redacted pages it read; COPIED_TOKENS)."""
+    if texts is None:
+        return None
+    cv = " " + " ".join(t.group() for page in cv_pages for t in _leak_tokens(page)) + " "
+    flags = 0
+    for text in texts:
+        # NFC and casefold keep the length of these texts (Vietnamese, ASCII), so the match
+        # offsets hold for the tokens; a text where they do not is counted whole.
+        tokens = _leak_tokens(text)
+        same = len(unicodedata.normalize("NFC", text).casefold()) == len(text)
+        for match in PROMPT_LEAK.finditer(text):
+            if not (same and _copied(tokens, match.start(), match.end(), cv)):
+                flags += 1
+    return flags
 
 
 # What r3 counted by hand (25 junk items, 24 broken texts over four runs): the answer's syntax
@@ -1055,7 +1098,7 @@ def measure_cv(
         budget_ms=budget,
         criteria=len(inp.criteria),
         level_text_flags=level_text_flags(ai1_texts(draft, calls)),
-        prompt_leak_flags=prompt_leak_flags(ai1_texts(draft, calls)),
+        prompt_leak_flags=prompt_leak_flags(ai1_texts(draft, calls), inp.pages),
         junk_items=junk_items(draft),
         cut_texts=cut_texts(draft),
         not_shown_mentioned=not_shown_mentioned(inp, draft),
@@ -1179,7 +1222,7 @@ def measure_batch(
                 budget_ms=budget,
                 criteria=len(inp.criteria),
                 level_text_flags=level_text_flags(ai1_texts(draft, mine)),
-                prompt_leak_flags=prompt_leak_flags(ai1_texts(draft, mine)),
+                prompt_leak_flags=prompt_leak_flags(ai1_texts(draft, mine), inp.pages),
                 junk_items=junk_items(draft),
                 cut_texts=cut_texts(draft),
                 not_shown_mentioned=not_shown_mentioned(inp, draft),
