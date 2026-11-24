@@ -33,11 +33,7 @@ async function fetchLiveInstanceId(): Promise<string | null> {
   }
 }
 
-function installationMatches(
-  dir: string,
-  liveInstanceId: string | null,
-): boolean {
-  if (!liveInstanceId) return true;
+function installationMatches(dir: string, liveInstanceId: string): boolean {
   const installationPath = path.join(dir, "installation.json");
   if (!existsSync(installationPath)) return false;
   try {
@@ -50,11 +46,27 @@ function installationMatches(
   }
 }
 
+function hasDevState(dir: string): boolean {
+  return (
+    existsSync(path.join(dir, "admin.json")) &&
+    existsSync(path.join(dir, "seed.json"))
+  );
+}
+
+// Finds the .local/dev folder of the running development stack. CV_DEV_STATE_DIR
+// names it explicitly; otherwise the folder must belong to the stack that answers,
+// so a stale folder of another worktree is never used.
 async function resolveDevStateDir(): Promise<string> {
-  const candidates: string[] = [];
   const envDir = process.env["CV_DEV_STATE_DIR"];
-  if (envDir) candidates.push(envDir);
-  candidates.push(path.join(root, ".local/dev"));
+  if (envDir) {
+    if (!hasDevState(envDir)) {
+      throw new Error(
+        "DEV_STATE_REQUIRED: CV_DEV_STATE_DIR has no admin.json and seed.json",
+      );
+    }
+    return envDir;
+  }
+  const candidates: string[] = [path.join(root, ".local/dev")];
   // In linked git worktrees, .local/dev is gitignored and may live in another
   // worktree of the same repository that owns the running development stack.
   try {
@@ -68,14 +80,11 @@ async function resolveDevStateDir(): Promise<string> {
       candidates.push(path.join(worktreeRoot, ".local/dev"));
     }
   } catch {
-    // Ignore git lookup errors and rely on direct candidates above.
+    // Ignore git lookup errors and rely on this worktree's folder.
   }
 
   const valid = candidates.filter(
-    (dir, index) =>
-      candidates.indexOf(dir) === index &&
-      existsSync(path.join(dir, "admin.json")) &&
-      existsSync(path.join(dir, "seed.json")),
+    (dir, index) => candidates.indexOf(dir) === index && hasDevState(dir),
   );
   if (valid.length === 0) {
     throw new Error(
@@ -83,8 +92,77 @@ async function resolveDevStateDir(): Promise<string> {
     );
   }
   const liveInstanceId = await fetchLiveInstanceId();
+  if (liveInstanceId === null) {
+    throw new Error(
+      "DEV_STACK_REQUIRED: the development API does not answer; start scripts.dev_stack first",
+    );
+  }
   const matched = valid.find((dir) => installationMatches(dir, liveInstanceId));
-  return matched ?? valid[0] ?? path.join(root, ".local/dev");
+  if (matched === undefined) {
+    throw new Error(
+      "DEV_STATE_MISMATCH: no .local/dev folder belongs to the running development stack; set CV_DEV_STATE_DIR",
+    );
+  }
+  return matched;
+}
+
+// A valid two-page blank PDF, so a quote on page 2 must open page 2 (the seeded CV has one page).
+function twoPagePdf(): Buffer {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 420] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 420] >>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((object, index) => {
+    offsets.push(body.length);
+    body += `${String(index + 1)} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${String(objects.length + 1)}\n0000000000 65535 f \n`;
+  for (const offset of offsets) {
+    body += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  }
+  body += `trailer\n<< /Size ${String(objects.length + 1)} /Root 1 0 R >>\nstartxref\n${String(xref)}\n%%EOF\n`;
+  return Buffer.from(body, "latin1");
+}
+
+// Serves the seeded CV's PDF list with two pages and the two-page PDF as its content.
+async function routeTwoPagePdf(page: Page): Promise<void> {
+  const origin = new URL(apiOrigin).origin;
+  const pdfsPath = `/staff/v1/candidates/${candidateId}/pdfs`;
+  await page.route(
+    (url) => url.origin === origin && url.pathname === pdfsPath,
+    async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      const listed = (await response.json()) as {
+        items: Record<string, unknown>[];
+      };
+      await route.fulfill({
+        response,
+        json: {
+          ...listed,
+          items: listed.items.map((item) => ({ ...item, page_count: 2 })),
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) =>
+      url.origin === origin &&
+      url.pathname.startsWith(`${pdfsPath}/`) &&
+      url.pathname.endsWith("/content"),
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/pdf",
+        body: twoPagePdf(),
+      });
+    },
+  );
 }
 
 const shotsDir = path.join(root, "docs/demo/m2");
@@ -451,7 +529,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     });
   });
 
-  test("2. Run AI shows running state, polls once, renders complete proposal and opens quote PDF page", async () => {
+  test("2. Run AI shows running state, polls once, renders complete proposal and opens the quoted PDF page", async () => {
     const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
     const runUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments`;
     const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
@@ -464,9 +542,12 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await sharedPage.route(contextUrl, async (route) => {
       if (route.request().method() !== "GET") return route.continue();
       const base = buildFourStatusContext(await fetchJsonContext(route));
-      builtProposal = buildSyntheticProposal(base, {
+      const built = buildSyntheticProposal(base, {
         includeTestingCriterion: true,
       });
+      const pageTwoQuote = built.criteria[0]?.quotes[0];
+      if (pageTwoQuote) pageTwoQuote.page = 2;
+      builtProposal = built;
       const mocked: AssessmentContext = {
         ...base,
         ai: "idle",
@@ -516,16 +597,27 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       });
     });
 
+    await routeTwoPagePdf(sharedPage);
+
     const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
 
     const runButton = aiPanel.getByRole("button", { name: "Chạy đề xuất AI" });
     await expect(runButton).toBeEnabled();
+
+    // The polite live region exists and is rendered while still empty, so the
+    // first "AI đang đánh giá…" is announced.
+    const liveRegion = aiPanel.locator('[aria-live="polite"]');
+    await expect(liveRegion).toHaveCount(1);
+    await expect(liveRegion).toBeEmpty();
+    expect(
+      await liveRegion.evaluate((element) => getComputedStyle(element).display),
+    ).not.toBe("none");
+
     await runButton.click();
 
     expect(capturedIdempotencyKey).not.toBe("");
 
     // Assert running state with polite live region and manual scoring unlocked.
-    const liveRegion = aiPanel.locator('[aria-live="polite"]');
     await expect(liveRegion).toContainText("AI đang đánh giá…");
     await expect(liveRegion).toContainText(
       "Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể chấm thủ công trong lúc chờ.",
@@ -654,14 +746,16 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       path: path.join(shotsDir, "03-de-xuat-ai.png"),
     });
 
-    // Click "trang 1" on a quote and confirm the PDF viewer opens at page 1.
+    // The SUPPORTED quote is on page 2 of a two-page PDF: the viewer must open page 2.
     await pythonCard
-      .getByRole("button", { name: "Mở PDF tại trang 1" })
-      .first()
+      .getByRole("button", { name: "Mở PDF tại trang 2" })
       .click();
     const pdfDialog = sharedPage.getByRole("dialog");
     await expect(pdfDialog).toBeVisible();
-    await expect(pdfDialog.getByText(/Trang 1\s*\/\s*\d+/u)).toBeVisible();
+    await expect(pdfDialog.getByText(/Trang 2\s*\/\s*2/u)).toBeVisible();
+    await expect(
+      pdfDialog.locator('canvas[aria-label="Trang 2 của tài liệu PDF"]'),
+    ).toBeVisible();
     await sharedPage.keyboard.press("Escape");
     await expect(pdfDialog).toBeHidden();
     await expect(panel).toBeVisible();
@@ -797,7 +891,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     expect(writeCalls).toBe(0);
     await expect(
       panel.getByText(
-        "Vui lòng nhập lý do khác đề xuất AI cho tất cả tiêu chí đã thay đổi trước khi lưu.",
+        "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
       ),
     ).toBeVisible();
 
@@ -929,10 +1023,14 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     );
   });
 
-  test("5. AI_BUSY returns 409 and shows Vietnamese busy message", async () => {
+  test("5. AI_BUSY shows the job already running for this application and polls it", async () => {
     const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
     const runUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments`;
     const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    // Another staff device started a job after this screen loaded.
+    let busy = false;
+    let pollsWhileBusy = 0;
 
     await sharedPage.route(contextUrl, async (route) => {
       if (route.request().method() !== "GET") return route.continue();
@@ -952,7 +1050,13 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     });
 
     await sharedPage.route(latestUrl, async (route) => {
-      const payload: AiAssessmentLatest = { job: null, proposal: null };
+      if (busy) pollsWhileBusy += 1;
+      const payload: AiAssessmentLatest = busy
+        ? {
+            job: makeJob({ state: "running", finished_at: null }),
+            proposal: null,
+          }
+        : { job: null, proposal: null };
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -962,12 +1066,14 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     await sharedPage.route(runUrl, async (route) => {
       if (route.request().method() !== "POST") return route.continue();
+      busy = true;
       await route.fulfill({
         status: 409,
         contentType: "application/json",
         body: JSON.stringify({
           code: "AI_BUSY",
-          message: "AI runner is currently busy with another application.",
+          message:
+            "AI đang chạy cho hồ sơ này. Chờ lượt chạy xong rồi xem đề xuất.",
           field: null,
           reason: null,
         }),
@@ -977,16 +1083,120 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     const { aiPanel } = await openApplicationAssessment(sharedPage);
 
     await aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }).click();
+    await expect(aiPanel.locator('[aria-live="polite"]')).toContainText(
+      "AI đang đánh giá…",
+    );
     await expect(
-      aiPanel.getByText("AI đang bận xử lý hồ sơ khác. Vui lòng thử lại sau."),
-    ).toBeVisible();
+      aiPanel.getByRole("button", { name: "AI đang đánh giá…" }),
+    ).toBeDisabled();
+    await expect(aiPanel.getByRole("alert")).toHaveCount(0);
+    // The block keeps polling the running job (once on AI_BUSY, then every 3.5 s).
+    await expect
+      .poll(() => pollsWhileBusy, { timeout: 15_000 })
+      .toBeGreaterThan(1);
 
     await aiPanel.screenshot({
       path: path.join(shotsDir, "06-ai-dang-ban.png"),
     });
   });
 
-  test("6. Unknown criteria never display forbidden wording or level 1", async () => {
+  test("6. Idempotency-Key: an unknown outcome resends the same key, a new run uses a new key", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const runUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    const keys: string[] = [];
+    let failed = false;
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const base = await fetchJsonContext(route);
+      const mocked: AssessmentContext = {
+        ...base,
+        ai: "idle",
+        ai_reason: null,
+        job: null,
+        proposal: null,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mocked),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      const payload: AiAssessmentLatest = {
+        job: failed
+          ? makeJob({
+              id: SYNTHETIC_FAILED_JOB_ID,
+              state: "failed",
+              error_code: "AI_TIMEOUT",
+            })
+          : keys.length >= 2
+            ? makeJob({ state: "running", finished_at: null })
+            : null,
+        proposal: null,
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    await sharedPage.route(runUrl, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      keys.push(route.request().headers()["idempotency-key"] ?? "");
+      if (keys.length === 1) {
+        // The outcome is unknown: the client must resend the same key.
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({
+            code: "SERVICE_UNAVAILABLE",
+            message: "Máy chủ tạm thời chưa trả lời.",
+            field: null,
+            reason: null,
+          }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify(
+          makeJob({
+            id: keys.length === 2 ? SYNTHETIC_JOB_ID : SYNTHETIC_RETRY_JOB_ID,
+            state: "queued",
+            finished_at: null,
+          }),
+        ),
+      });
+    });
+
+    const { aiPanel } = await openApplicationAssessment(sharedPage);
+
+    const runButton = aiPanel.getByRole("button", { name: "Chạy đề xuất AI" });
+    await runButton.click();
+    await expect.poll(() => keys.length).toBe(1);
+    await expect(runButton).toBeEnabled();
+    await runButton.click();
+    await expect.poll(() => keys.length).toBe(2);
+    expect(keys[0]).not.toBe("");
+    expect(keys[1]).toBe(keys[0]);
+
+    // The job then fails; "Chạy lại" is a new command with a new key.
+    failed = true;
+    const retryButton = aiPanel.getByRole("button", { name: "Chạy lại" });
+    await expect(retryButton).toBeEnabled({ timeout: 15_000 });
+    await retryButton.click();
+    await expect.poll(() => keys.length).toBe(3);
+    expect(keys[2]).not.toBe("");
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  test("7. Unknown criteria never display forbidden wording or level 1", async () => {
     const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
     const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
 
@@ -1059,5 +1269,193 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       expect(visibleCardText).not.toContain("mức đề xuất: 1/5");
       expect(visibleCardText).not.toContain("mức đề xuất: 0/5");
     }
+  });
+
+  test("8. Save errors and a newer proposal keep the staff's levels and let them unbind", async () => {
+    const contextUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/assessments`;
+    const runUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments`;
+    const latestUrl = `${apiOrigin}/staff/v1/applications/${applicationId}/ai-assessments/latest`;
+
+    const NEWER_PROPOSAL_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee2";
+    let firstProposal: AiProposal | null = null;
+    let newerProposal: AiProposal | null = null;
+    let reran = false;
+    const writes: AssessmentWrite[] = [];
+
+    const refusal = (code: string, message: string) => ({
+      status: 422,
+      contentType: "application/json",
+      body: JSON.stringify({ code, message, field: null, reason: null }),
+    });
+
+    await sharedPage.route(contextUrl, async (route) => {
+      const method = route.request().method();
+      if (method === "GET") {
+        const base = await fetchJsonContext(route);
+        const cleanBase: AssessmentContext = {
+          ...base,
+          current_revision: 0,
+          history: [],
+          ai: "idle",
+          ai_reason: null,
+          job: makeJob({ state: "completed" }),
+          proposal: null,
+        };
+        firstProposal = buildSyntheticProposal(cleanBase, {
+          includeTestingCriterion: false,
+        });
+        newerProposal = {
+          ...buildSyntheticProposal(cleanBase, {
+            includeTestingCriterion: false,
+            jobId: SYNTHETIC_RETRY_JOB_ID,
+          }),
+          id: NEWER_PROPOSAL_ID,
+        };
+        cleanBase.proposal = firstProposal;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(cleanBase),
+        });
+        return;
+      }
+      if (method !== "POST") return route.continue();
+      const body = route.request().postDataJSON() as AssessmentWrite;
+      writes.push(body);
+      if (writes.length === 1) {
+        await route.fulfill(
+          refusal(
+            "ASSESSMENT_OVERRIDE_REASON_REQUIRED",
+            "Cần lý do khi mức khác đề xuất AI.",
+          ),
+        );
+        return;
+      }
+      if (writes.length === 2) {
+        await route.fulfill(
+          refusal(
+            "ASSESSMENT_PROPOSAL_INVALID",
+            "Đề xuất AI không dùng được cho hồ sơ này.",
+          ),
+        );
+        return;
+      }
+      const result: AssessmentResult = {
+        replayed: false,
+        assessment: {
+          id: "bbbbbbbb-cccc-4ddd-8eee-fffffffffff2",
+          application_id: applicationId,
+          rubric_definition_id:
+            firstProposal?.rubric_definition_id ??
+            "99999999-aaaa-4bbb-8ccc-ddddddddddd1",
+          ai_proposal_id: body.ai_proposal_id ?? null,
+          revision: 1,
+          previous_id: null,
+          actor_id: "11111111-1111-4111-8111-111111111111",
+          actor_login_name: admin.login_name,
+          reason: null,
+          total: null,
+          exact_total: null,
+          recommendation: "pending",
+          reasons: [],
+          mandatory: {},
+          ratings: body.ratings.map((item) => ({
+            criterion_key: item.criterion_key,
+            level: item.level,
+            evidence_confirmed: item.evidence_confirmed,
+            evidence: [],
+            override_reason: item.override_reason ?? null,
+            source: "staff",
+          })),
+          created_at: SYNTHETIC_FINISHED_AT,
+        },
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(result),
+      });
+    });
+
+    await sharedPage.route(latestUrl, async (route) => {
+      const payload: AiAssessmentLatest = reran
+        ? {
+            job: makeJob({ id: SYNTHETIC_RETRY_JOB_ID, state: "completed" }),
+            proposal: newerProposal,
+          }
+        : { job: makeJob({ state: "completed" }), proposal: firstProposal };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(payload),
+      });
+    });
+
+    await sharedPage.route(runUrl, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      reran = true;
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify(
+          makeJob({
+            id: SYNTHETIC_RETRY_JOB_ID,
+            state: "running",
+            finished_at: null,
+          }),
+        ),
+      });
+    });
+
+    const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
+    const pythonSelect = panel.getByLabel("Kinh nghiệm Python", {
+      exact: true,
+    });
+    const saveButton = panel.getByRole("button", { name: "Lưu đánh giá" });
+    const unbindButton = aiPanel.getByRole("button", {
+      name: "Bỏ gắn đề xuất AI",
+    });
+    const overrideMessage =
+      "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.";
+
+    await aiPanel.getByRole("button", { name: "Dùng tất cả đề xuất" }).click();
+    await expect(pythonSelect).toHaveValue("4");
+    await expect(unbindButton).toBeVisible();
+
+    // The server asks for an override reason: one message, not two.
+    await saveButton.click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]?.ai_proposal_id).toBe(SYNTHETIC_PROPOSAL_ID);
+    await expect(panel.getByText(overrideMessage)).toHaveCount(1);
+
+    // The proposal is no longer valid: it is unbound and the levels stay.
+    await saveButton.click();
+    await expect.poll(() => writes.length).toBe(2);
+    await expect(
+      panel.getByText(/Đề xuất AI đã gắn không còn dùng được cho hồ sơ này/u),
+    ).toBeVisible();
+    await expect(unbindButton).toHaveCount(0);
+    await expect(pythonSelect).toHaveValue("4");
+
+    // Saving again sends no proposal.
+    await saveButton.click();
+    await expect(panel.getByText("Đã lưu đánh giá.")).toBeVisible();
+    expect(writes).toHaveLength(3);
+    expect(writes[2]?.ai_proposal_id ?? null).toBeNull();
+
+    // Attach the first proposal, then a new run brings a newer one: the staff can
+    // still see that the older one is attached and unbind it.
+    await aiPanel.getByRole("button", { name: "Dùng tất cả đề xuất" }).click();
+    await aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }).click();
+    const staleNote = aiPanel.getByText(/Đang gắn đề xuất từ lần chạy trước/u);
+    await expect(staleNote).toBeVisible({ timeout: 15_000 });
+    await expect(unbindButton).toBeVisible();
+    await unbindButton.click();
+    await expect(staleNote).toHaveCount(0);
+    await expect(unbindButton).toHaveCount(0);
+
+    await saveButton.click();
+    await expect.poll(() => writes.length).toBe(4);
+    expect(writes[3]?.ai_proposal_id ?? null).toBeNull();
   });
 });

@@ -312,7 +312,7 @@ export function AssessmentPanel({
       });
       if (missingOverrides.length > 0) {
         setOverrideError(
-          "Vui lòng nhập lý do khác đề xuất AI cho tất cả tiêu chí đã thay đổi trước khi lưu.",
+          "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
         );
         const first = missingOverrides[0];
         if (first) {
@@ -370,11 +370,15 @@ export function AssessmentPanel({
           "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần.",
         );
       } else if (failure?.code === "ASSESSMENT_OVERRIDE_REASON_REQUIRED") {
-        setOverrideError("Vui lòng nhập lý do khi chọn mức khác đề xuất AI.");
-        setMessage("Vui lòng nhập lý do khi chọn mức khác với đề xuất AI.");
+        setOverrideError(
+          "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
+        );
       } else if (failure?.code === "ASSESSMENT_PROPOSAL_INVALID") {
+        // Saving again with the same proposal would fail the same way: unbind it
+        // and keep the staff's levels so they can save without it.
+        clearAppliedProposal();
         setMessage(
-          "Đề xuất AI không thuộc hồ sơ này hoặc đã hết hiệu lực. Tải lại rồi chấm lại.",
+          "Đề xuất AI đã gắn không còn dùng được cho hồ sơ này nên đã được bỏ gắn. Mức đã chọn vẫn giữ; lưu lại để ghi đánh giá không kèm đề xuất, hoặc chạy lại AI.",
         );
       } else {
         setMessage(failure?.detail ?? "Chưa lưu được đánh giá.");

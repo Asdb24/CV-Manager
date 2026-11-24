@@ -329,6 +329,7 @@
 }
 
 .ai-proposal-panel {
+  position: relative;
   display: grid;
   gap: 14px;
   min-width: 0;
@@ -376,8 +377,18 @@
   align-items: center;
   gap: 8px;
 }
+/* Keep the live region in the accessibility tree while empty so screen readers announce what appears in it. */
 .ai-proposal-live:empty {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ai-proposal-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--readable-muted);
 }
 .ai-proposal-status {
   display: grid;

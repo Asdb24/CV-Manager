@@ -310,11 +310,21 @@ export function AiProposalBlock({
       if (failure?.status === 409 && failure.code === "AI_UNAVAILABLE") {
         setUnavailableReason(failure.reason ?? "AI_DISABLED");
       } else if (failure?.status === 409 && failure.code === "AI_BUSY") {
-        setNotice("AI đang bận xử lý hồ sơ khác. Vui lòng thử lại sau.");
+        // AI_BUSY means this application already has a queued or running job:
+        // show that job (the running state polls it) instead of starting another.
+        try {
+          const latest = await repository.latestAi(applicationId);
+          if (latest.job === null) throw new Error("AI_JOB_NOT_FOUND");
+          setJob(latest.job);
+          setProposal(latest.proposal);
+        } catch {
+          setNotice(
+            "AI đang chạy cho hồ sơ này nhưng chưa đọc được trạng thái. Hãy thử lại.",
+          );
+        }
       } else {
         setNotice(
-          failure?.detail ??
-            "Chưa khởi chạy được đề xuất AI. Vui lòng thử lại.",
+          failure?.detail ?? "Chưa khởi chạy được đề xuất AI. Hãy thử lại.",
         );
       }
     } finally {
@@ -378,7 +388,7 @@ export function AiProposalBlock({
       setPdfViewer({ target, record: viewable, page });
     } catch {
       if (!controller.signal.aborted) {
-        setNotice("Chưa mở được tài liệu PDF. Vui lòng thử lại.");
+        setNotice("Chưa mở được tài liệu PDF. Hãy thử lại.");
       }
     } finally {
       if (!controller.signal.aborted) setOpeningPdf(false);
@@ -422,30 +432,28 @@ export function AiProposalBlock({
         </div>
         <div className="ai-proposal-actions">
           {proposal !== null && rubricReady && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!editable || saving}
-                onClick={() => {
-                  onApplyAll(proposal);
-                }}
-              >
-                Dùng tất cả đề xuất
-              </Button>
-              {proposalApplied && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={!editable || saving}
-                  onClick={onClearApplied}
-                >
-                  Bỏ gắn đề xuất AI
-                </Button>
-              )}
-            </>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!editable || saving}
+              onClick={() => {
+                onApplyAll(proposal);
+              }}
+            >
+              Dùng tất cả đề xuất
+            </Button>
+          )}
+          {appliedProposalId !== null && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={!editable || saving}
+              onClick={onClearApplied}
+            >
+              Bỏ gắn đề xuất AI
+            </Button>
           )}
           <Button
             type="button"
@@ -462,12 +470,16 @@ export function AiProposalBlock({
         </div>
       </header>
 
+      {appliedProposalId !== null && !proposalApplied && (
+        <p className="ai-proposal-note" role="note">
+          Đang gắn đề xuất từ lần chạy trước. Chọn “Dùng tất cả đề xuất” để gắn
+          đề xuất đang hiện, hoặc chọn “Bỏ gắn đề xuất AI”.
+        </p>
+      )}
+
       <div aria-live="polite" className="ai-proposal-live">
         {effectiveState === "running" && (
-          <div
-            className="ai-proposal-status ai-proposal-status-running"
-            role="status"
-          >
+          <div className="ai-proposal-status ai-proposal-status-running">
             <strong>AI đang đánh giá…</strong>
             <p>
               Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể
