@@ -22,7 +22,7 @@ Each row is a planned ownership boundary, not a generated execution prompt or au
 | 14 | `PHASE_14_PDF_UPLOAD_AND_PREVIEW.md` | Bounded text-PDF upload/private preview and failure states | UNVERIFIED |
 | 15 | `PHASE_15_PDF_PARSING_AND_EVIDENCE.md` | Versioned text parsing/normalization and approved semantic spans | UNVERIFIED |
 | 16 | `PHASE_16_FACT_REVIEW_AND_AI_INPUT.md` | Immutable reviewed facts/protected-trait exclusion and authorized AI snapshot manifests | UNVERIFIED |
-| 17 | `PHASE_17_EXACT_SCORING_ENGINE.md` | Actual exact canonical math, Unknown/mandatory rules and 69/70/71 golden fixtures | UNVERIFIED |
+| 17 | `PHASE_17_EXACT_SCORING_ENGINE.md` | Actual exact canonical math, Unknown/mandatory rules and golden fixtures just below, on and just above a recommendation interval bound (1–5 scale, [SCR-005](../product/PRODUCT_SPEC.md)) | UNVERIFIED |
 | 18 | `PHASE_18_EVALUATION_API_AND_REUSE.md` | Guarded canonical claims, full calculation/evidence identity, retry/restart/reupload and erasure-safe reuse | UNVERIFIED |
 | 19 | `PHASE_19_VIETNAMESE_EXPLANATIONS.md` | Vietnamese projections from persisted components/evidence; no frontend recalculation | UNVERIFIED |
 | 20 | `PHASE_20_EVALUATION_AND_PIPELINE_UI.md` | Official evaluation/evidence and manual stage UI, all async/error states | UNVERIFIED |

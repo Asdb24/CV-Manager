@@ -16,7 +16,7 @@ Every runnable developer service requires `--config` and `--profile`. Profile mi
 
 Allowed contract means structural settings validation, not completed runtime. Tests exercise all 25 combinations, including rejected release combinations and both manifest distribution kinds.
 
-`realm=local` pairs with `execution_mode=standalone`; `realm=server` pairs with `connected`. The explicit `realm_key` namespaces future identities, requests and caches, and cannot authenticate a caller. Native release manifests require a nonempty version, owner `native-release` and kind `installed` or `portable`. A release manifest cannot select execution mode. Development/test prohibit release manifests.
+`realm=local` pairs with `execution_mode=standalone`; `realm=server` pairs with `connected`. `local_ai.enabled=true` is allowed only in the local realm; a server-realm configuration with it is rejected (`SERVER_LOCAL_AI_FORBIDDEN`). The explicit `realm_key` namespaces future identities, requests and caches, and cannot authenticate a caller. Native release manifests require a nonempty version, owner `native-release` and kind `installed` or `portable`. A release manifest cannot select execution mode. Development/test prohibit release manifests.
 
 The two committed configurations are isolated synthetic fixtures. Their configured API/desktop/web/worker/AI ports are respectively 8127/1427/3027/8137/8147 and 8237/1527/3127/8247/8257. These numbers occur in fixture settings and matching negative tests, never as a UI/service fallback. Required settings do not inherit values from these files.
 

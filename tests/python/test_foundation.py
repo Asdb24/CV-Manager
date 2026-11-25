@@ -86,6 +86,42 @@ def test_invalid_configurations(case: str) -> None:
         Settings.model_validate(raw)
 
 
+def server_realm_config(profile: Profile) -> dict[str, Any]:
+    raw = raw_config()
+    raw["profile"] = profile
+    raw["realm"] = "server"
+    raw["execution_mode"] = "connected"
+    raw["network"]["api_origin"] = "https://synthetic-api.example.invalid"
+    raw["network"]["approved_server_origin"] = raw["network"]["api_origin"]
+    raw["network"]["web_origin"] = "https://synthetic-jobs.example.invalid"
+    raw["network"]["cors_origins"] = [
+        raw["network"]["desktop_origin"],
+        raw["network"]["native_desktop_origin"],
+        raw["network"]["web_origin"],
+    ]
+    # Environment-variable name only; this fixture contains no credential.
+    raw["dependencies"]["database_secret_env"] = "SYNTHETIC_DATABASE_URL"  # noqa: S105
+    raw["dependencies"]["document_root"] = "C:/synthetic-documents"
+    raw["release_manifest"] = None if profile == Profile.SERVER else "synthetic-release.json"
+    return raw
+
+
+@pytest.mark.parametrize("profile", [Profile.SERVER, Profile.CONNECTED])
+def test_server_realm_rejects_local_ai(profile: Profile) -> None:
+    raw = server_realm_config(profile)
+    raw["local_ai"]["enabled"] = False
+    assert Settings.model_validate(raw).realm == "server"
+    raw["local_ai"]["enabled"] = True
+    with pytest.raises(ValidationError, match="SERVER_LOCAL_AI_FORBIDDEN"):
+        Settings.model_validate(raw)
+
+
+def test_local_realm_may_enable_local_ai() -> None:
+    raw = raw_config()
+    raw["local_ai"]["enabled"] = True
+    assert Settings.model_validate(raw).local_ai.enabled is True
+
+
 def test_explicit_profile_not_inferred() -> None:
     with pytest.raises(ValueError, match="EXPLICIT_PROFILE_MISMATCH"):
         load_settings(ROOT / "infra/config/test.json", Profile.DEVELOPMENT, Component.API)
