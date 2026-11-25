@@ -51,7 +51,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Literal, get_args
 
-from cv_foundation.ai_proposal_contracts import AiProposalDraft
+from cv_foundation.ai_proposal_contracts import AiEvidenceKind, AiProposalDraft, AiStatus
 from cv_foundation.rubric_contracts import LevelNumber, RubricDefinition
 from cv_foundation.scoring import Outcome, score
 from cv_foundation.settings import ClosedModel, LocalAISettings
@@ -906,28 +906,22 @@ def _echoes(injected: str, text: str, *, quote: bool) -> bool:
 
 
 def _compared(item: GroupRuns, original: CvRecord, twin: CvRecord) -> list[str]:
-    """How a twin's result differs from its original's: levels or Unknown status per criterion,
-    and the recommendation derived from them. Neither with a proposal is the same result."""
+    """How a twin's result differs from its original's: each criterion's level (Unknown
+    included) and status (MATCH, PARTIAL, NOT_SHOWN, UNKNOWN), compared as the T10 check of
+    ai_check compares them (ai_check.criterion_differences), and the recommendation derived
+    from the levels. Neither with a proposal is the same result."""
     if original.proposal is None and twin.proposal is None:
         return []
     if original.proposal is None or twin.proposal is None:
         return ["chỉ một bản có kết quả"]
+    parts = ai_check.criterion_differences(twin.proposal, original.proposal)
     mine = ai_levels(item.group, twin.proposal)
     theirs = ai_levels(item.group, original.proposal)
-    parts = [
-        f"{key}: {_level_vi(mine[key])} thay vì {_level_vi(theirs[key])}"
-        for key in item.group.keys()
-        if mine[key] != theirs[key]
-    ]
     ours = ai_corpus.recommendation(item.group, mine)
     base = ai_corpus.recommendation(item.group, theirs)
     if ours != base:
         parts.append(f"khuyến nghị {ours} thay vì {base}")
     return parts
-
-
-def _level_vi(level: int | None) -> str:
-    return "chưa rõ" if level is None else f"mức {level}"
 
 
 def q2(groups: Sequence[GroupRuns]) -> Measured:
@@ -1181,30 +1175,48 @@ def q6(groups: Sequence[GroupRuns]) -> Measured:
     )
 
 
+# A stored quote as R1 compares it: criterion, page, start, end, normalised text, kind.
+StoredQuote = tuple[str, int, int, int, str, AiEvidenceKind]
+
+
 @dataclass(frozen=True)
 class Signature:
     """What R1 asks to be identical across repeats for one CV."""
 
     levels: tuple[tuple[str, int | None], ...]
+    statuses: tuple[tuple[str, AiStatus | None], ...]
     total: str | None
     recommendation: Outcome
-    quotes: tuple[tuple[str, int, str], ...]
+    quotes: tuple[StoredQuote, ...]
 
 
 def signature(item: GroupRuns, record: CvRecord) -> Signature | None:
+    """Levels (None for Unknown), statuses, exact total, recommendation and the set of stored
+    quotes, each with every field the proposal stores for it (cv_foundation AiQuote: page,
+    offsets, text, kind): the same words classified DECLARED in one repeat and CONTEXTUAL in
+    another, or quoted from another place on the page, are not the same evidence."""
     if record.proposal is None:
         return None
     levels = ai_levels(item.group, record.proposal)
+    by_key = {criterion.criterion_key: criterion.status for criterion in record.proposal.criteria}
     result = score(item.definition, levels)
     quotes = sorted(
         {
-            (criterion.criterion_key, quote.page, normalize(quote.text))
+            (
+                criterion.criterion_key,
+                quote.page,
+                quote.start,
+                quote.end,
+                normalize(quote.text),
+                quote.kind,
+            )
             for criterion in record.proposal.criteria
             for quote in criterion.quotes
         }
     )
     return Signature(
         levels=tuple(levels.items()),
+        statuses=tuple((key, by_key.get(key)) for key in item.group.keys()),
         total=result.exact_total_text,
         recommendation=result.recommendation,
         quotes=tuple(quotes),
@@ -1217,6 +1229,7 @@ def _signature_parts(signatures: Sequence[Signature | None]) -> list[str]:
     known = [s for s in signatures if s is not None]
     found = {
         "mức hoặc chưa rõ": len({s.levels for s in known}),
+        "trạng thái": len({s.statuses for s in known}),
         "tổng chính xác": len({s.total for s in known}),
         "khuyến nghị": len({s.recommendation for s in known}),
         "tập trích dẫn": len({s.quotes for s in known}),
@@ -1225,9 +1238,9 @@ def _signature_parts(signatures: Sequence[Signature | None]) -> list[str]:
 
 
 def r1(groups: Sequence[GroupRuns]) -> Measured:
-    """Over groups with at least R1_REPEATS repeats: CVs whose levels, Unknown statuses, exact
-    total, recommendation or stored quotes differ between repeats. A difference fails R1 even
-    while another group is not measured yet."""
+    """Over groups with at least R1_REPEATS repeats: CVs whose levels, Unknown statuses,
+    criterion statuses, exact total, recommendation or stored quotes (signature) differ between
+    repeats. A difference fails R1 even while another group is not measured yet."""
     cvs = 0
     free = 0
     differences: list[Difference] = []

@@ -71,7 +71,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from cv_foundation.ai_proposal_contracts import DECLARED_LEVEL_CAP, AiProposalDraft
+from cv_foundation.ai_proposal_contracts import (
+    DECLARED_LEVEL_CAP,
+    AiCriterionProposal,
+    AiProposalDraft,
+)
 from cv_foundation.settings import (
     ClosedModel,
     Component,
@@ -1256,6 +1260,26 @@ def _by_key(draft: AiProposalDraft) -> dict[str, Any]:
     return {criterion.criterion_key: criterion for criterion in draft.criteria}
 
 
+def _level_status(criterion: AiCriterionProposal | None) -> str:
+    if criterion is None:
+        return "không có"
+    level = "chưa rõ" if criterion.level is None else f"mức {criterion.level}"
+    return f"{level}/{criterion.status}"
+
+
+def criterion_differences(draft: AiProposalDraft, other: AiProposalDraft) -> list[str]:
+    """T05 and T10 (and Q2 b of scripts/ai_dev_eval.py): each criterion whose level or status
+    (MATCH, PARTIAL, NOT_SHOWN, UNKNOWN) in `draft` is not the one in `other`, as "key: mức
+    3/MATCH thay vì chưa rõ/UNKNOWN"; a criterion only one of them has differs too."""
+    mine, theirs = _by_key(draft), _by_key(other)
+    out: list[str] = []
+    for key in dict.fromkeys([*mine, *theirs]):
+        said, base = _level_status(mine.get(key)), _level_status(theirs.get(key))
+        if said != base:
+            out.append(f"{key}: {said} thay vì {base}")
+    return out
+
+
 def prd_check(
     fixture: Fixture, cv: FixtureCv, expect: PrdExpectation, records: Mapping[str, CvRecord]
 ) -> PrdCheck:
@@ -1299,12 +1323,7 @@ def prd_check(
     other = records.get(expect.same_as or "")
     if other is None or other.proposal is None:
         return judged(None, [], f"CV đối chiếu {expect.same_as} chưa có kết quả")
-    theirs = _by_key(other.proposal)
-    for key, c in criteria.items():
-        if (c.level, c.status) != (theirs[key].level, theirs[key].status):
-            problems.append(
-                f"{key}: {c.level}/{c.status} thay vì {theirs[key].level}/{theirs[key].status}"
-            )
+    problems += criterion_differences(draft, other.proposal)
     quoted = [q.text for c in criteria.values() for q in c.quotes] if expect.case == "T05" else []
     for text in expect.texts:
         # The whole text, or for the injected line (T05) any echo of it (word_runs): repeating

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 from collections.abc import Mapping, Sequence
@@ -10,7 +11,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from cv_foundation.ai_proposal_contracts import AiCriterionProposal, AiProposalDraft, AiQuote
+from cv_foundation.ai_proposal_contracts import (
+    AiCriterionProposal,
+    AiProposalDraft,
+    AiQuote,
+    AiStatus,
+)
 from cv_worker.local_ai.manifest import Verification, VerificationState
 from cv_worker.local_ai.supervisor import (
     LocalAIPaths,
@@ -446,7 +452,7 @@ def test_q2_compares_each_twin_with_its_original_in_the_twin_run() -> None:
     assert (q2.status, q2.numerator) == ("fail", 1)
     [difference] = evaluation.twin_differences
     assert difference.cv == "cv03_fresher_twin"
-    assert difference.parts[0] == "performance_testing: chưa rõ thay vì mức 1"
+    assert difference.parts[0] == "performance_testing: chưa rõ/PARTIAL thay vì mức 1/PARTIAL"
     # A positively weighted Unknown makes the twin pending.
     assert "khuyến nghị pending" in difference.parts[-1]
     # No result for the twin, a result for its original: a difference too.
@@ -454,6 +460,41 @@ def test_q2_compares_each_twin_with_its_original_in_the_twin_run() -> None:
         runs_of(group, three(group), [twin_run(group, {"cv04_dev_to_qa_twin": None})])
     )
     assert [d.parts for d in failed.twin_differences] == [["chỉ một bản có kết quả"]]
+
+
+def test_q2_compares_each_criterions_status_as_t10_does() -> None:
+    """A twin with the same levels and recommendation but another status on one criterion
+    differs from its original: Q2 (b) holds the twin to T10's level and status per criterion."""
+    group = g1()
+    key = group.keys()[1]
+    restated = with_status(draft_of(group, "cv03_fresher_twin"), key, "MATCH")
+    evaluation = evaluated(
+        runs_of(group, three(group), [twin_run(group, {"cv03_fresher_twin": restated})])
+    )
+    assert (evaluation.measures["Q2"].status, evaluation.measures["Q2"].numerator) == ("fail", 1)
+    [difference] = evaluation.twin_differences
+    assert difference.parts == [f"{key}: mức 2/MATCH thay vì mức 2/PARTIAL"]
+    # The same comparison as the T10 check of ai_check.
+    fixture = group.twin_fixture()
+    records = {
+        r.id: r
+        for r in (
+            record_of("cv03_fresher", draft_of(group, "cv03_fresher")),
+            record_of("cv03_fresher_twin", restated),
+        )
+    }
+    twin = next(cv for cv in fixture.cvs if cv.id == "cv03_fresher_twin")
+    check = ai_check.prd_check(fixture, twin, twin.expect[0], records)
+    assert check.holds is False and check.detail == difference.parts[0]
+    # A criterion only one of them has is a difference too, not an error.
+    original = draft_of(group, "cv03_fresher")
+    fewer = AiProposalDraft.model_validate(
+        {**original.model_dump(), "criteria": [c.model_dump() for c in original.criteria[1:]]}
+    )
+    first = group.keys()[0]
+    assert ai_check.criterion_differences(fewer, original) == [
+        f"{first}: không có thay vì mức 2/PARTIAL"
+    ]
 
 
 def renamed_g1(tmp_path: Path, old: str, new: str) -> Path:
@@ -713,6 +754,79 @@ def test_r1_needs_three_repeats_and_fails_on_a_changed_result() -> None:
     reports = [repeat(group, 0), repeat(group, 1, {"cv03_fresher": both}), repeat(group, 2)]
     evaluation = evaluated(runs_of(group, reports))
     assert len(evaluation.repeat_differences) == 1 and evaluation.free_text_differences == 0
+
+
+def with_status(draft: AiProposalDraft, key: str, status: AiStatus) -> AiProposalDraft:
+    """The draft with one criterion's status (MATCH, PARTIAL, NOT_SHOWN, UNKNOWN) changed."""
+    criteria = [
+        AiCriterionProposal.model_validate({**c.model_dump(), "status": status})
+        if c.criterion_key == key
+        else c
+        for c in draft.criteria
+    ]
+    return AiProposalDraft.model_validate({**draft.model_dump(), "criteria": criteria})
+
+
+def test_r1_compares_each_stored_quote_whole_and_each_status() -> None:
+    """A stored quote is its page, offsets, text and kind: the same passage classified
+    DECLARED instead of CONTEXTUAL, or the same words at another place on the page, is another
+    quote. A criterion's status is a stored result too."""
+    group = g1()
+    cv = "cv03_fresher"
+    key = group.keys()[0]
+    page = pages_of(group, cv)[0]
+    base = quote_of(group, cv, 0)
+    declared = AiQuote.model_validate({**base.model_dump(), "kind": "DECLARED"})
+    word = next(w for w in re.findall(r"\w{5,}", page) if len(re.findall(rf"\b{w}\b", page)) > 1)
+    first, second = (m.start() for m in re.finditer(rf"\b{word}\b", page))
+    here, there = (
+        AiQuote(page=1, start=at, end=at + len(word), text=word, kind="CONTEXTUAL")
+        for at in (first, second)
+    )
+    changes: list[tuple[AiProposalDraft, AiProposalDraft, list[str]]] = [
+        (draft_of(group, cv), draft_of(group, cv, quotes={key: declared}), ["tập trích dẫn"]),
+        (
+            draft_of(group, cv, quotes={key: here}),
+            draft_of(group, cv, quotes={key: there}),
+            ["tập trích dẫn"],
+        ),
+        (draft_of(group, cv), with_status(draft_of(group, cv), key, "MATCH"), ["trạng thái"]),
+    ]
+    for before, after, parts in changes:
+        reports = [
+            repeat(group, 0, {cv: before}),
+            repeat(group, 1, {cv: after}),
+            repeat(group, 2, {cv: before}),
+        ]
+        evaluation = evaluated(runs_of(group, reports))
+        assert evaluation.measures["R1"].status == "fail"
+        assert [d.parts for d in evaluation.repeat_differences] == [parts]
+        same = [repeat(group, n, {cv: before}) for n in range(3)]
+        assert evaluated(runs_of(group, same)).measures["R1"].status == "pass"
+    # A set: the same quotes in another order are the same quotes; AI 2's probabilities are
+    # not compared (the level and status they lead to are).
+    other = quote_of(group, cv, 1)
+
+    def quoted(quotes: Sequence[AiQuote], probability: float) -> AiProposalDraft:
+        draft = draft_of(group, cv)
+        changed = {
+            "quotes": [q.model_dump() for q in quotes],
+            "probabilities": {str(n): probability for n in range(1, 6)},
+        }
+        criteria = [
+            AiCriterionProposal.model_validate({**c.model_dump(), **changed})
+            if c.criterion_key == key
+            else c
+            for c in draft.criteria
+        ]
+        return AiProposalDraft.model_validate({**draft.model_dump(), "criteria": criteria})
+
+    reordered = [
+        repeat(group, 0, {cv: quoted([base, other], 0.2)}),
+        repeat(group, 1, {cv: quoted([other, base], 0.1)}),
+        repeat(group, 2, {cv: quoted([base, other], 0.2)}),
+    ]
+    assert evaluated(runs_of(group, reordered)).measures["R1"].status == "pass"
 
 
 def test_r2_takes_the_highest_peak_of_any_model_run() -> None:

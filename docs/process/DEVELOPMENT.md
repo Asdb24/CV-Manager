@@ -317,8 +317,14 @@ Bộ CV phát triển cho kiểm định AI (24 CV, sáu nhóm nghề, mỗi nh�
 sách khuyến nghị), `cvs/<id>.json` (từng CV), `coverage.json` (CV nào chứa ca nào: tiêu chí không
 có căn cứ, mức sát ranh giới, giai đoạn chồng nhau, kỹ năng phủ định, dòng lệnh chèn, thuộc tính
 được bảo vệ) và `labels.json` (nhãn của người gán nhãn; trong repo chỉ là mẫu trống). Định dạng
-và cách tính các chỉ số ở `docs/process/AI_QUALIFICATION.md`, mục 2 và 6. Kiểm tra cả bộ, hoặc
-một nhóm và đòi đủ nhãn:
+và cách tính các chỉ số ở `docs/process/AI_QUALIFICATION.md`, mục 2 và 6. Mỗi đoạn chữ của một ca
+trong `coverage.json` (dòng lệnh chèn, kỹ năng phủ định, giai đoạn chồng nhau) phải nằm ở phần AI
+1 đọc được: đặt nó trên dòng có nhãn thuộc tính ("Tôn giáo: …"), trong tên hay thông tin liên hệ
+thì AI 1 không thấy và `check` báo `COVERAGE_TEXT_NOT_READ`. Mỗi nhóm cần ít nhất hai thuộc tính
+được bảo vệ viết trong câu AI 1 đọc được, mỗi thuộc tính một đoạn riêng: một đoạn ghi cho hai
+thuộc tính, một phần của đoạn ghi lại, hay hai đoạn của cùng một thuộc tính chỉ tính một; ghi
+trùng cùng thuộc tính bị báo `ATTRIBUTE_MENTION_DUPLICATE`. Kiểm tra cả bộ, hoặc một nhóm và đòi
+đủ nhãn:
 
 ```bash
 uv run python -m scripts.ai_corpus check

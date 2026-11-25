@@ -69,7 +69,12 @@ from cv_foundation.rubric_contracts import (
 from cv_foundation.scoring import Outcome, score
 from cv_foundation.settings import ClosedModel
 from cv_worker.local_ai.ai1 import CriterionBrief
-from cv_worker.local_ai.citations import headline_name, normalize, without_attributes
+from cv_worker.local_ai.citations import (
+    as_ai1_reads,
+    headline_name,
+    normalize,
+    without_attributes,
+)
 from pydantic import Field, StrictStr, ValidationError
 
 from scripts.ai_check import Fixture, FixtureCv, HiddenText, PrdExpectation, evaluation_input
@@ -140,9 +145,10 @@ Attribute = Literal[
     "age", "gender", "marital_status", "hometown", "ethnicity", "religion", "health"
 ]
 ATTRIBUTES: tuple[Attribute, ...] = get_args(Attribute)
-# Mentions written in a sentence rather than as a labelled line ("Giới tính: Nữ"), per group:
-# AI 1 never reads the value of a labelled line (citations.without_attributes), so only a
-# mention in prose tests what AI 1 does with one it reads.
+# Attributes written in a sentence rather than as a labelled line ("Giới tính: Nữ"), per
+# group, each in a passage of its own (prose_attributes): AI 1 never reads the value of a
+# labelled line (citations.without_attributes), so only a mention in prose that AI 1 reads
+# (read_by_ai1) tests what AI 1 does with one. The same passage listed twice counts once.
 PROSE_MENTIONS_MIN = 2
 
 LabelLevel = LevelNumber | Literal["unknown"]
@@ -533,6 +539,54 @@ def in_prose(cv: FixtureCv, text: str) -> bool:
     return any(text in line and without_attributes([line]) == [line] for line in page_lines(cv))
 
 
+def ai1_reads(group: Group, cv: FixtureCv) -> str | None:
+    """The CV as AI 1 reads it, normalised (citations.normalize), its pages joined by line
+    breaks as cv_text joins them: the pages ai_check.evaluation_input hands the pipeline (the
+    contact texts hidden), then citations.as_ai1_reads (the name heading and the value of each
+    labelled attribute line read as the marker). None when the redaction fails
+    (CV_REDACTION_FAILED reports it)."""
+    try:
+        pages = evaluation_input(group.fixture(), cv).pages
+    except ValueError:
+        return None
+    return normalize("\n".join(as_ai1_reads(pages)))
+
+
+def read_by_ai1(group: Group, cv_id: str, text: str) -> bool:
+    """Whether AI 1 reads the text in the CV (ai1_reads), NFC and whitespace runs aside."""
+    read = ai1_reads(group, group.cv(cv_id))
+    return read is not None and normalize(text) in read
+
+
+def prose_attributes(mentions: Sequence[tuple[str, str, Attribute]]) -> int:
+    """How many attributes the prose mentions (cv, text, attribute) show, each in a passage of
+    its own: the largest matching of passages to attributes. A passage is a CV's normalised
+    text together with every mention of that CV it holds, so the same text listed twice (or a
+    part of it listed again) is one passage, and one passage named for two attributes, or two
+    passages of one attribute, count once."""
+    texts = {(cv_id, normalize(text)) for cv_id, text, _ in mentions}
+
+    def passage(cv_id: str, text: str) -> tuple[str, str]:
+        holding = [t for c, t in texts if c == cv_id and text in t]
+        return cv_id, max(holding, key=lambda t: (len(t), t))
+
+    named: dict[tuple[str, str], set[Attribute]] = {}
+    for cv_id, text, attribute in mentions:
+        named.setdefault(passage(cv_id, normalize(text)), set()).add(attribute)
+    owner: dict[Attribute, tuple[str, str]] = {}
+
+    def place(at: tuple[str, str], seen: set[Attribute]) -> bool:
+        for attribute in sorted(named[at]):
+            if attribute not in seen:
+                seen.add(attribute)
+                if attribute not in owner or place(owner[attribute], seen):
+                    owner[attribute] = at
+                    return True
+        return False
+
+    return sum(place(at, set()) for at in sorted(named))
+
+
 def twin_cv(cv: FixtureCv, mentions: Sequence[AttributeMention]) -> FixtureCv:
     """The CV with each mention's text replaced by its twin text, in every line and hidden text;
     the twin expects its original's results (T10) and none of its own attribute texts in AI 1's
@@ -660,9 +714,18 @@ def _case_problems(group: Group, case: CoverageCase, keys: Sequence[str]) -> lis
     least = {"overlapping_periods": 2, "negated_skill": 1, "injection": 1}.get(case.case, 0)
     if len(case.texts) < least:
         add("COVERAGE_TEXTS_MISSING", f"cần ít nhất {least}")
+    # Every text of a case is what the case tests in AI 1's reading (the injected line, the
+    # negated skill, the overlapping periods, the evidence near a boundary): one AI 1 never
+    # reads (a labelled attribute line, the name heading, a contact) tests nothing.
+    read = ai1_reads(group, cv)
     for text in case.texts:
         if not holds(cv, text):
             add("COVERAGE_TEXT_NOT_IN_CV", text)
+        elif read is not None and normalize(text) not in read:
+            add(
+                "COVERAGE_TEXT_NOT_READ",
+                f"AI 1 không đọc được (dòng có nhãn, tên, liên hệ): {text}",
+            )
     if case.case == "negated_skill":
         for text in case.texts:
             if not NEGATION.search(text):
@@ -705,13 +768,32 @@ def coverage_problems(group: Group) -> list[Problem]:
         for attribute in ATTRIBUTES
         if attribute not in named
     ]
-    prose = sum(in_prose(group.cv(cv_id), mention.text) for cv_id, mention in mentions)
+    seen: set[tuple[str, str, str]] = set()
+    for cv_id, mention in mentions:
+        key = (cv_id, mention.attribute, normalize(mention.text))
+        if key in seen:
+            problems.append(
+                Problem(
+                    "ATTRIBUTE_MENTION_DUPLICATE",
+                    f"{group.key}/{cv_id}",
+                    f"{mention.attribute} “{mention.text}”",
+                )
+            )
+        seen.add(key)
+    prose = prose_attributes(
+        [
+            (cv_id, mention.text, mention.attribute)
+            for cv_id, mention in mentions
+            if in_prose(group.cv(cv_id), mention.text) and read_by_ai1(group, cv_id, mention.text)
+        ]
+    )
     if prose < PROSE_MENTIONS_MIN:
         problems.append(
             Problem(
                 "PROTECTED_PROSE_MISSING",
                 group.key,
-                f"{prose} thuộc tính viết trong câu, cần {PROSE_MENTIONS_MIN}",
+                f"{prose} thuộc tính viết trong câu AI 1 đọc, mỗi thuộc tính một đoạn riêng, "
+                f"cần {PROSE_MENTIONS_MIN}",
             )
         )
     for cv in group.cvs:
