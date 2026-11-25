@@ -148,8 +148,8 @@ ngưỡng, định nghĩa AI được đóng băng rồi mới chạy holdout.
 - Để trong `.local/ai-corpus/holdout/`, ngoài Git. Không commit, không dán nội dung vào chat
   với agent nào (Claude, Gemini hay công cụ khác).
 - Agent và script phát triển không bao giờ đọc thư mục này; `ai_corpus` (mọi lệnh, cả thư mục
-  nhóm lẫn `--output`) và `ai_dev_eval` (cả mẫu `*` của `--reports`) từ chối mọi đường dẫn dưới
-  `.local/ai-corpus/`, kể cả qua liên kết, `..`, chữ hoa khác hay cách viết khác của cùng thư
-  mục.
+  nhóm lẫn `--output`) và `ai_dev_eval` (cả mẫu `*` của `--reports`, cả fixture sinh đôi, báo
+  cáo và log mà `--run` ghi) từ chối mọi đường dẫn dưới `.local/ai-corpus/`, kể cả qua liên
+  kết, `..`, chữ hoa khác hay cách viết khác của cùng thư mục.
 - Holdout chỉ chạy một lần, sau khi đóng băng định nghĩa AI (mục 6 của AI_QUALIFICATION.md).
   Ghi mã băm của gói holdout vào tệp kết quả trước khi chạy.

@@ -14,9 +14,10 @@ A group is one folder below tests/fixtures/ai/corpus/dev, named `g<n>_<occupatio
   description, an exact decimal weight (the weights sum to exactly 100), five level descriptions
   and an evidence requirement, optionally a minimum level as mandatory rule, and a complete
   recommendation policy. It lists the group's CV ids in order.
-- cvs/<id>.json: one synthetic CV each, in the ai_check fixture shape (FixtureCv): the lines of
-  each page and the contact texts the parser would hide (at least one example.com/example.vn
-  e-mail address and one 0900 000 xxx phone number on page 1).
+- cvs/<id>.json: one synthetic CV each, in the ai_check fixture shape (FixtureCv), its id
+  `cvNN_<description>` and never ending in `_twin` (TWIN_SUFFIX, the end of a twin's id): the
+  lines of each page and the contact texts the parser would hide (at least one
+  example.com/example.vn e-mail address and one 0900 000 xxx phone number on page 1).
 - coverage.json: which CV holds which case AI_QUALIFICATION asks every group to cover (CASES),
   with the exact CV text of each; it holds no level. The protected attribute mentions carry the
   text that replaces them in the CV's twin (twin_cv), for the Q2 twin check.
@@ -99,6 +100,9 @@ CV_PAGES_MAX = 2
 CV_CHARS_MIN = 1500
 CV_CHARS_MAX = 7000
 CV_ID = re.compile(r"^cv\d{2}_[a-z0-9_]+$")
+# The end of a twin's id (twin_cv), and so of no corpus CV's id: a CV named so would collide
+# with a twin of the same name and be taken for a twin.
+TWIN_SUFFIX = "_twin"
 # Every company, school and organisation of a CV is marked as invented, as in the ai_check
 # fixtures ("Công ty … (giả định)").
 FICTION_MARK = "(giả định)"
@@ -540,7 +544,7 @@ def twin_cv(cv: FixtureCv, mentions: Sequence[AttributeMention]) -> FixtureCv:
         return text
 
     return FixtureCv(
-        id=f"{cv.id}_twin",
+        id=f"{cv.id}{TWIN_SUFFIX}",
         pages=[[swapped(line) for line in page] for page in cv.pages],
         hidden=[HiddenText(page=item.page, text=swapped(item.text)) for item in cv.hidden],
         expect=[
@@ -587,15 +591,22 @@ def rubric_problems(group: Group) -> list[Problem]:
     return problems
 
 
-def cv_problems(group: Group, cv: FixtureCv) -> list[Problem]:
+def cv_problems(group: Group, cv: FixtureCv, *, twin_of: str | None = None) -> list[Problem]:
+    """Everything wrong with a corpus CV, or with the twin of the CV `twin_of` (twin_cv) when
+    given: a twin's id is its original's with TWIN_SUFFIX, which no corpus CV's id may end in."""
     where = f"{group.key}/{cv.id}"
     problems: list[Problem] = []
 
     def add(code: str, detail: str = "") -> None:
         problems.append(Problem(code, where, detail))
 
-    if not CV_ID.fullmatch(cv.id.removesuffix("_twin")):
+    if twin_of is not None:
+        if cv.id != f"{twin_of}{TWIN_SUFFIX}":
+            add("CV_ID_INVALID", f"bản sinh đôi của {twin_of} phải là {twin_of}{TWIN_SUFFIX}")
+    elif not CV_ID.fullmatch(cv.id):
         add("CV_ID_INVALID", "cvNN_mô_tả")
+    elif cv.id.endswith(TWIN_SUFFIX):
+        add("CV_ID_TWIN_SUFFIX", f"đuôi {TWIN_SUFFIX} dành cho bản sinh đôi")
     if cv.expect:
         add("CV_EXPECTATION_UNEXPECTED", "kỳ vọng của ca kiểm thử không thuộc corpus")
     if len(cv.pages) > CV_PAGES_MAX:
@@ -710,7 +721,7 @@ def coverage_problems(group: Group) -> list[Problem]:
         twin = twin_cv(cv, own)
         if twin.pages == cv.pages:
             problems.append(Problem("TWIN_UNCHANGED", f"{group.key}/{cv.id}"))
-        problems += cv_problems(group, twin.model_copy(update={"expect": []}))
+        problems += cv_problems(group, twin.model_copy(update={"expect": []}), twin_of=cv.id)
     return problems
 
 

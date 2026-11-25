@@ -243,6 +243,44 @@ def test_a_cv_file_must_be_listed_and_match_its_id(tmp_path: Path) -> None:
     assert "CV_COUNT" in codes(ai_corpus.group_problems(ai_corpus.load_group(folder)))
 
 
+def renamed_cv(tmp_path: Path, old: str, new: str) -> Path:
+    """A copy of G1 with the CV `old` called `new` in its file, group.json and coverage.json."""
+    folder = copy_group(tmp_path)
+    (folder / "cvs" / f"{old}.json").rename(folder / "cvs" / f"{new}.json")
+    edit(folder / "cvs" / f"{new}.json", lambda data: data.update(id=new))
+    edit(
+        folder / ai_corpus.GROUP_FILE,
+        lambda data: data.update(cvs=[new if cv == old else cv for cv in data["cvs"]]),
+    )
+
+    def cases(data: Any) -> None:
+        for case in data["cases"]:
+            if case["cv"] == old:
+                case["cv"] = new
+
+    edit(folder / ai_corpus.COVERAGE_FILE, cases)
+    return folder
+
+
+def test_no_corpus_cv_id_ends_in_the_twin_suffix(tmp_path: Path) -> None:
+    """`_twin` ends the id of a twin (twin_cv) and so of no corpus CV: one named so would be
+    taken for a twin, or collide with the twin of a CV of the same name."""
+    folder = renamed_cv(tmp_path, "cv02_manual_tester", "cv02_manual_tester_twin")
+    problems = ai_corpus.group_problems(ai_corpus.load_group(folder))
+    reserved = [p for p in problems if p.code == "CV_ID_TWIN_SUFFIX"]
+    assert [p.where for p in reserved] == ["G1/cv02_manual_tester_twin"]
+    assert "CV_ID_INVALID" not in codes(problems)
+    # The twins ai_corpus makes keep their suffix and pass; a twin under another id does not.
+    group = g1()
+    original = next(cv for cv in group.cvs if group.mentions(cv.id))
+    twin = ai_corpus.twin_cv(original, group.mentions(original.id))
+    assert twin.id == original.id + ai_corpus.TWIN_SUFFIX
+    plain = twin.model_copy(update={"expect": []})
+    assert ai_corpus.cv_problems(group, plain, twin_of=original.id) == []
+    moved = plain.model_copy(update={"id": "cv09_other_twin"})
+    assert codes(ai_corpus.cv_problems(group, moved, twin_of=original.id)) == {"CV_ID_INVALID"}
+
+
 def _cases(change: Callable[[list[Any]], None]) -> Callable[[Any], None]:
     def apply(data: Any) -> None:
         change(data["cases"])

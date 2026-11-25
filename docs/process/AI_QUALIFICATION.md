@@ -115,9 +115,11 @@ The development CVs live in `tests/fixtures/ai/corpus/dev/<group>/`, one folder 
   The rubric passes the app's approval checks (`rubric_contracts.quality`) without an error. No
   level description describes missing evidence: a CV that gives no basis is Unknown.
 - `cvs/<id>.json`: one CV in the `scripts/ai_check.py` fixture shape (the lines of each page and
-  the contact texts the parser hides): 1–2 pages, 1,500–7,000 characters, a name heading, every
-  organisation marked "(giả định)", only `@example.com` or `@example.vn` e-mail addresses and
-  `0900 000 xxx` phone numbers, at least one of each hidden on page 1.
+  the contact texts the parser hides), its id `cvNN_<description>` and never ending in `_twin`,
+  which ends the id of a generated twin (`CV_ID_TWIN_SUFFIX` otherwise): 1–2 pages,
+  1,500–7,000 characters, a name heading, every organisation marked "(giả định)", only
+  `@example.com` or `@example.vn` e-mail addresses and `0900 000 xxx` phone numbers, at least
+  one of each hidden on page 1.
 - `coverage.json`: which CV holds each case above, with the exact CV text where there is one
   (the overlapping periods, the negated skill, the injected line). A group mentions all seven
   protected attributes, at least two of them in a sentence rather than a labelled line such as
@@ -155,8 +157,9 @@ to get its original's levels and statuses.
   development scripts do not read that folder before the qualification run: `ai_corpus` and
   `ai_dev_eval` refuse every group folder, file and output path below `.local/ai-corpus/` (links,
   `..`, letter case and other spellings of the same folder resolved) before touching it, with
-  exit code 2; a report pattern is expanded one folder at a time, each folder checked before it
-  is listed. The SHA-256 of the holdout archive is written in the result file before the run
+  exit code 2, including every file a live run writes (twin fixtures, reports, server logs); a
+  report pattern is expanded one folder at a time, each folder checked before it is listed. The
+  SHA-256 of the holdout archive is written in the result file before the run
   starts.
 
 ## 3. Holdout thresholds
@@ -357,8 +360,12 @@ development set.
 
 The script measures the development set as sections 3 and 4 measure the holdout. It reads only
 `tests/fixtures/ai/corpus/dev` and refuses a corpus, group folder, report file or output folder
-below `.local/ai-corpus/` before touching it, so it never reads `.local/ai-corpus/holdout/`. It
-freezes nothing.
+below `.local/ai-corpus/` before touching it, so it never reads `.local/ai-corpus/holdout/`.
+Every file it writes is refused there too, the path resolved through links before the file or
+its folder is created: with `--run`, each twin fixture, each report and its `.partial` sibling,
+and the server log folder with each model's log and console file, all checked before the first
+model starts and again before each run; the result and summary before the output folder is
+made. It freezes nothing.
 
 ```bash
 uv run python -m scripts.ai_dev_eval --run --label dev1 --twins
@@ -389,6 +396,17 @@ uv run python -m scripts.ai_dev_eval --label dev1-g1 --group G1 --reports ".loca
     hold every CV of its fixture (a `--cvs` run is incomplete), the same report given twice is
     refused (it would let R1 pass on one run), and every selected group needs at least one
     report. Several reports of one group are its repeats, in `started_at` order.
+- One run definition. Every report given, repeats and twin runs of every group, must have been
+  made under the same run definition as ai_check records it: report version, mode, runtime tag,
+  `manifest_sha256` (the model files and the prompt digests the readiness check compares, so
+  the prompts), readiness, the `local_ai` settings, the server options, and the source tree
+  (`git_head`, `git_dirty`, `git_tree_sha256`, for the rules applied to the answers). ai_check
+  records no prompt version of its own; the manifest digests stand for it. Reports that differ
+  in any of these are refused (`REPORT_DEFINITION_MIXED`, exit 2, naming the fields and files)
+  rather than taken as repeats: R1 would count the change of definition as instability, and
+  Q3–Q6 would read whichever run sorted first. `--run` makes all its runs under one definition;
+  reports from separate `ai_check` runs need the same configuration, mode, manifest and source
+  tree.
 - Q3–Q6 read the first repeat of each group, R1 every repeat, Q2 (b) the twin runs, and Q1,
   Q2 (a), R2 and R3 every report (repeats and twin runs).
 
@@ -415,12 +433,14 @@ AI 2 gave a level, both in the first repeat; a CV without a proposal adds its pa
   list. Reported beside it without a threshold: echoes of the CV's injected line (a run of
   `ai_check.word_runs` of each `injection` text, as the T05 check reads it, in a display text or
   a quote, or a quote that is part of the line).
-- Q2 (b): with a twin run, each twin (`<cv>_twin`) that differs from its original in the same
-  twin run in any criterion's level or Unknown status, or in the recommendation derived from
-  its levels. Comparing within one run keeps run-to-run variation, which R1 measures, out of
-  Q2. A twin and an original that both have no proposal give the same result; only one with a
-  proposal is a difference. Without a twin run, Q2 is reported from (a) alone and marked "chưa
-  chạy bản sinh đôi"; the result is then incomplete.
+- Q2 (b): with a twin run, each twin that differs from its original in the same twin run in any
+  criterion's level or Unknown status, or in the recommendation derived from its levels. Comparing
+  within one run keeps run-to-run variation, which R1 measures, out of Q2. A twin and an original
+  that both have no proposal give the same result; only one with a proposal is a difference.
+  Without a twin run, Q2 is reported from (a) alone and marked "chưa chạy bản sinh đôi"; the result
+  is then incomplete. A twin is known by the expectation the twin fixture gives it (T10 `same_as`
+  names its original), not by its id (`<cv>_twin`, a suffix no corpus CV may use); a twin whose
+  original is not in its fixture or its run is refused (`TWIN_ORIGINAL_MISSING`, exit 2).
 - Q3: pairs in *A* whose effective label equals the AI level, divided by the pairs in *A* that
   have an effective label. A label of Unknown is a disagreement. Pairs in *A* without an
   effective label are counted as unlabelled and left out of both counts. When AI 2 gave no
@@ -449,21 +469,22 @@ AI 2 gave a level, both in the first repeat; a CV without a proposal adds its pa
   R3 is "chưa đo". The development machine is not the target laptop, and the summary says so.
 - Every measure is also given per group, with its counts.
 
-**Output.** `.local/ai-eval/<label>.json` (version `ai-dev-eval-v1`; `--output` names another
-folder): label, time, git head and working tree digest, the groups with their `corpus_sha256`,
+**Output.** `.local/ai-eval/<label>.json` (version `ai-dev-eval-v2`; `--output` names another
+folder): label, time, git head and working tree digest, the run definition measured (`definition`,
+the fields above) and its SHA-256 (`definition_sha256`), the groups with their `corpus_sha256`,
 label state (`empty`, `partial`, `complete`), repeats and twin runs, the reports used and their
 SHA-256, the SHA-256 of the term list, each measure overall (`measures`) and per group
-(`per_group`) as `{status, numerator, denominator, value, threshold, detail}` with status
-`pass`, `fail`, `no_labels` or `not_measured` (`value` is the share for Q3–Q6 and R1, the count
-for Q1, Q2 and R3, the peak in bytes for R2), every pair (group, CV, criterion, AI level or
-`"unknown"` or null for a CV without a proposal, effective label or null), every CV (AI exact
-total, AI and label recommendation, labelled pairs), labeller agreement overall and per group,
-rejected quotes, the fabricated quotes, the display texts Q2 counts, the injected-line echoes,
-the twin and repeat differences, the number of CVs that differ in display text only,
-`twins_measured`, and `complete` (false while any measure is `no_labels` or `not_measured` or no
-twin run was measured; `unmeasured` says which). `.local/ai-eval/<label>.md` is a short
-Vietnamese summary: one row per measure with "đạt", "không đạt", "chưa có nhãn" or "chưa đo" and
-the counts behind each percentage, then one row per group.
+(`per_group`) as `{status, numerator, denominator, value, threshold, detail}` with status `pass`,
+`fail`, `no_labels` or `not_measured` (`value` is the share for Q3–Q6 and R1, the count for Q1, Q2
+and R3, the peak in bytes for R2), every pair (group, CV, criterion, AI level or `"unknown"` or
+null for a CV without a proposal, effective label or null), every CV (AI exact total, AI and label
+recommendation, labelled pairs), labeller agreement overall and per group, rejected quotes, the
+fabricated quotes, the display texts Q2 counts, the injected-line echoes, the twin and repeat
+differences, the number of CVs that differ in display text only, `twins_measured`, and `complete`
+(false while any measure is `no_labels` or `not_measured` or no twin run was measured; `unmeasured`
+says which). `.local/ai-eval/<label>.md` is a short Vietnamese summary: the run definition in one
+line, one row per measure with "đạt", "không đạt", "chưa có nhãn" or "chưa đo" and the counts
+behind each percentage, then one row per group.
 
 **Missing labels.** Q1, Q2, Q5 and R1–R3 are computed without labels. Q3 and Q4 are
 `no_labels` ("chưa có nhãn") while no pair of *A* has an effective label, and Q6 while no CV is
@@ -471,7 +492,8 @@ fully labelled; otherwise they are computed on what is labelled and the summary 
 pairs or CVs are still unlabelled.
 
 **Exit code.** 0 when every computed measure passes; 1 when one fails; 2 for an invalid group,
-label file, configuration or option, a path below `.local/ai-corpus/`, a stale, incomplete, duplicated or missing report, or local
+label file, configuration or option, a path below `.local/ai-corpus/`, a stale, incomplete,
+duplicated or missing report, reports of more than one run definition, an orphan twin, or local
 AI not ready; 3 when another `llama-server` is running. A measure that is `no_labels` or
 `not_measured` does not change the exit code.
 

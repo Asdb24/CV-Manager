@@ -369,12 +369,21 @@ uv run python -m scripts.ai_dev_eval --label dev1 --group G1 --reports ".local/a
 Báo cáo thuộc nhóm có `corpus_sha256` bằng `fixture_sha256` của nó (chạy `ai_check --fixture`
 với thư mục nhóm), hoặc là lượt sinh đôi khi chạy với tệp của
 `ai_corpus fixture <nhóm> --twins`; sửa CV hay bộ tiêu chí sau khi chạy thì báo cáo cũ bị từ
-chối. Kết quả ở `.local/ai-eval/<label>.json` và bản tóm tắt tiếng Việt `<label>.md`: mỗi chỉ số
-"đạt", "không đạt", "chưa có nhãn" (Q3, Q4, Q6 khi `labels.json` còn trống) hoặc "chưa đo" (R1
-dưới 3 lượt, R3 không có báo cáo `sequential`), kèm số đếm, rồi từng nhóm. Mã thoát: 0 mọi chỉ
+chối. Mọi báo cáo đưa vào một lần đo phải cùng một định nghĩa lượt chạy như `ai_check` ghi:
+phiên bản báo cáo, chế độ, runtime, `manifest_sha256` (mô hình và mã băm prompt), cấu hình
+`local_ai`, tùy chọn server và mã nguồn (`git_head`, `git_tree_sha256`); khác một trong số đó thì
+bị từ chối (`REPORT_DEFINITION_MIXED`, mã thoát 2) chứ không coi là lượt lặp. `--run` luôn chạy
+mọi lượt cùng một định nghĩa. Bản sinh đôi được nhận ra theo kỳ vọng T10 (`same_as`) của
+fixture sinh đôi, không theo đuôi mã; mã CV của corpus không được kết thúc bằng `_twin`
+(`CV_ID_TWIN_SUFFIX`). Kết quả ở `.local/ai-eval/<label>.json` và bản tóm tắt tiếng Việt
+`<label>.md`: định nghĩa lượt chạy đã đo, mỗi chỉ số "đạt", "không đạt", "chưa có nhãn" (Q3,
+Q4, Q6 khi `labels.json` còn trống) hoặc "chưa đo" (R1 dưới 3 lượt, R3 không có báo cáo
+`sequential`), kèm số đếm, rồi từng nhóm. Mã thoát: 0 mọi chỉ
 số đo được đều đạt, 1 có chỉ số không đạt, 2 nhóm, nhãn hay báo cáo không hợp lệ hoặc AI chưa sẵn
 sàng, 3 đang có `llama-server` khác. `ai_dev_eval` và `ai_corpus` không bao giờ đọc hay ghi dưới
-`.local/ai-corpus/` (nơi để holdout): đường dẫn ở đó bị từ chối với mã thoát 2.
+`.local/ai-corpus/` (nơi để holdout): đường dẫn ở đó bị từ chối với mã thoát 2, kể cả khi đi
+qua liên kết; với `--run`, fixture sinh đôi, báo cáo (cả tệp `.partial`), thư mục log và các
+tệp log của từng mô hình được kiểm tra trước khi mô hình đầu tiên chạy.
 
 Khi API đang chạy, nạp một bộ dữ liệu mẫu (công ty, vị trí có bộ tiêu chí đã duyệt, hai ứng
 viên và hồ sơ ứng tuyển) qua chính API:

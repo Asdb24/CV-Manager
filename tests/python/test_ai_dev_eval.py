@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import shutil
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,13 @@ from typing import Any
 import pytest
 from cv_foundation.ai_proposal_contracts import AiCriterionProposal, AiProposalDraft, AiQuote
 from cv_worker.local_ai.manifest import Verification, VerificationState
-from cv_worker.local_ai.supervisor import LocalAIPaths, ModelFile, ModelRole
+from cv_worker.local_ai.supervisor import (
+    LocalAIPaths,
+    ModelFile,
+    ModelRole,
+    Supervisor,
+    console_log,
+)
 from test_local_ai_supervisor import FakeLauncher, settings
 
 from scripts import ai_check, ai_corpus, ai_dev_eval
@@ -267,6 +274,52 @@ def test_reports_are_matched_to_their_group_by_fixture_sha256() -> None:
     assert refused([twin_run(group)]) == "REPORT_MISSING"
 
 
+def test_reports_of_another_run_definition_are_never_repeats(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reports of one fixture made with another prompt (manifest), setting, mode or source tree
+    are refused, whichever group they are of: R1 would count the change as instability and
+    Q3–Q6 would read whichever sorted first."""
+    group = g1()
+    first, second, third = three(group)
+
+    def changed(**update: Any) -> LoadedReport:
+        report = second.report
+        context = report.context.model_copy(update=update.pop("context", {}))
+        return loaded(report.model_copy(update={"context": context, **update}))
+
+    others = {
+        "local_ai": changed(local_ai={"threads": 8}),
+        "server_options": changed(server_options={role: ["-t", "8"] for role in ModelRole}),
+        "mode": repeat(group, 1, mode="batch"),
+        "manifest_sha256": changed(context={"manifest_sha256": "1" * 64}),
+        "runtime_tag": changed(context={"runtime_tag": "b9999"}),
+        "git_tree_sha256": changed(context={"git_dirty": True, "git_tree_sha256": "2" * 64}),
+    }
+    for field_name, other in others.items():
+        with pytest.raises(DevEvalError) as caught:
+            runs_of(group, [first, other, third])
+        assert caught.value.code == "REPORT_DEFINITION_MIXED" and caught.value.exit_code == 2
+        assert field_name in caught.value.detail
+    # A twin run of another definition is no part of the measurement either.
+    twins = twin_run(group)
+    odd_twins = loaded(twins.report.model_copy(update={"local_ai": {"threads": 8}}))
+    with pytest.raises(DevEvalError, match="REPORT_DEFINITION_MIXED"):
+        runs_of(group, [first, second, third], [odd_twins])
+    # One definition: measured, and the result says which.
+    evaluation = evaluated(runs_of(group, [first, second, third], [twins]))
+    definition = ai_dev_eval.run_definition(first.report)
+    assert evaluation.definition == definition and definition.mode == "sequential"
+    assert evaluation.definition_sha256 == ai_dev_eval.definition_sha256(definition)
+    assert evaluation.definition_sha256 in ai_dev_eval.summary(evaluation)
+    # The command: exit 2, nothing written.
+    corpus = corpus_with_g1(tmp_path)
+    paths = write_reports(tmp_path, [first, others["local_ai"], third])
+    assert run_main(tmp_path, corpus, "--reports", *paths) == 2
+    assert capsys.readouterr().err.startswith("REPORT_DEFINITION_MIXED:")
+    assert not (tmp_path / "out").exists()
+
+
 def test_an_unfinished_or_foreign_report_file_is_refused(tmp_path: Path) -> None:
     group = g1()
     report = report_of(records_of(group), ai_corpus.corpus_sha256(group))
@@ -401,6 +454,61 @@ def test_q2_compares_each_twin_with_its_original_in_the_twin_run() -> None:
         runs_of(group, three(group), [twin_run(group, {"cv04_dev_to_qa_twin": None})])
     )
     assert [d.parts for d in failed.twin_differences] == [["chỉ một bản có kết quả"]]
+
+
+def renamed_g1(tmp_path: Path, old: str, new: str) -> Path:
+    """A copy of G1 below tmp_path/dev with the CV `old` called `new` everywhere."""
+    folder = tmp_path / "dev" / G1.name
+    shutil.copytree(G1, folder)
+    (folder / "cvs" / f"{old}.json").rename(folder / "cvs" / f"{new}.json")
+    for name in (f"cvs/{new}.json", ai_corpus.GROUP_FILE, ai_corpus.COVERAGE_FILE):
+        path = folder / name
+        path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+    return folder
+
+
+def test_a_twin_is_known_by_its_expectation_not_by_its_id(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A CV whose own id ends in "_twin" is no twin: Q2 (b) still compares the three twins with
+    their originals (it used to look up "cv02_manual_tester" and stop on a KeyError). The
+    command refuses such a group (CV_ID_TWIN_SUFFIX) before it reads a report."""
+    folder = renamed_g1(tmp_path, "cv02_manual_tester", "cv02_manual_tester_twin")
+    group = ai_corpus.load_group(folder)
+    runs = runs_of(group, three(group), [twin_run(group)])
+    q2 = evaluated(runs).measures["Q2"]
+    assert (q2.status, q2.numerator) == ("pass", 0) and "0/3 bản sinh đôi" in q2.detail
+    assert not runs[0].is_twin("cv02_manual_tester_twin")
+    assert runs[0].originals["cv03_fresher_twin"] == "cv03_fresher"
+    paths = write_reports(tmp_path, [*three(group), twin_run(group)])
+    assert run_main(tmp_path, folder.parent, "--reports", *paths) == 2
+    assert "CV_ID_TWIN_SUFFIX" in capsys.readouterr().err
+
+
+def test_an_orphan_twin_is_refused_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A twin whose original is not in its fixture, or a twin record without its original in
+    the same run: a DevEvalError, never a KeyError."""
+    group = g1()
+    fixture = group.twin_fixture()
+    twin = fixture.cvs[-1]
+    expect = [e.model_copy(update={"same_as": "cv09_gone"}) for e in twin.expect]
+    orphaned = fixture.model_copy(
+        update={"cvs": [*fixture.cvs[:-1], twin.model_copy(update={"expect": expect})]}
+    )
+    with monkeypatch.context() as patch:
+        patch.setattr(Group, "twin_fixture", lambda self: orphaned)
+        with pytest.raises(DevEvalError) as caught:
+            runs_of(group, three(group))
+    assert caught.value.code == "TWIN_ORIGINAL_MISSING" and "cv09_gone" in caught.value.detail
+    runs = runs_of(group, three(group), [twin_run(group)])
+    report = runs[0].twins[0].report
+    original = runs[0].originals[twin.id]
+    runs[0].twins[0] = loaded(
+        report.model_copy(update={"cvs": [r for r in report.cvs if r.id != original]})
+    )
+    with pytest.raises(DevEvalError) as caught:
+        evaluated(runs)
+    assert caught.value.code == "TWIN_ORIGINAL_MISSING"
 
 
 def test_without_a_twin_run_q2_is_reported_from_its_texts_alone() -> None:
@@ -690,7 +798,8 @@ def test_the_command_writes_the_result_and_exits_by_the_measures(
     paths = write_reports(tmp_path, [*three(group), twin_run(group)])
     assert run_main(tmp_path, corpus, "--reports", *paths) == 0
     result = Evaluation.model_validate_json((tmp_path / "out/t.json").read_text(encoding="utf-8"))
-    assert result.version == "ai-dev-eval-v1" and result.groups[0].group == "G1"
+    assert result.version == "ai-dev-eval-v2" and result.groups[0].group == "G1"
+    assert result.definition == ai_dev_eval.run_definition(three(group)[0].report)
     assert [r.repeat for r in result.reports] == [1, 2, 3, None]
     summary = (tmp_path / "out/t.md").read_text(encoding="utf-8")
     assert "chưa có nhãn" in summary and "| G1 |" in summary
@@ -888,6 +997,73 @@ def test_a_live_run_on_the_fake_server_is_measured_from_its_reports(tmp_path: Pa
     assert measures["R1"].status == "not_measured"
     assert measures["R2"].status == "pass" and measures["R3"].status == "pass"
     assert measures["Q1"].status == "pass"
+
+
+def folder_link(link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        # Without the privilege symbolic links need on Windows, a junction (no privilege).
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+
+
+def test_the_server_log_files_are_those_the_supervisor_writes(tmp_path: Path) -> None:
+    """log_files names the folder and every file a Supervisor writes in it, so a link at any of
+    them is refused (test_a_live_run_never_writes_through_a_link_into_the_holdout)."""
+    paths = fake_paths(tmp_path)
+    supervisor = Supervisor(settings(), paths, FakeLauncher())
+    expected = {paths.log_root}
+    for role in ModelRole:
+        console = console_log(supervisor.argv(role, 0, ""))
+        assert console is not None
+        expected |= {supervisor.log_path(role), console}
+    assert set(ai_dev_eval.log_files(paths)) == expected
+
+
+@pytest.mark.parametrize("linked", ["fixtures", "reports", "logs", "logs/ai1.log", "out"])
+def test_a_live_run_never_writes_through_a_link_into_the_holdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], linked: str
+) -> None:
+    """The twin fixture, the reports (and their .partial files), the server logs and the result
+    are refused below the holdout's parent, a link on the way resolved, before any model starts
+    or anything is written (a stand-in holdout below tmp_path)."""
+    parent = tmp_path / "local" / "ai-corpus"
+    monkeypatch.setattr(ai_dev_eval, "HOLDOUT_ROOT", parent)
+    monkeypatch.setattr(ai_corpus, "HOLDOUT_PARENT", parent)
+    holdout = parent / "holdout"
+    holdout.mkdir(parents=True)
+    (tmp_path / linked).parent.mkdir(parents=True, exist_ok=True)
+    folder_link(tmp_path / linked, holdout)
+    group = g1()
+    if linked == "out":
+        paths = write_reports(tmp_path, three(group))
+        assert run_main(tmp_path, corpus_with_g1(tmp_path), "--reports", *paths) == 2
+        assert capsys.readouterr().err.startswith("CORPUS_HOLDOUT:")
+        assert list(holdout.iterdir()) == []
+        return
+    launcher = FakeLauncher()
+    with pytest.raises(DevEvalError) as caught:
+        ai_dev_eval.run_live(
+            ai_dev_eval.LiveSetup(
+                settings=settings(quotes_per_criterion=1),
+                paths=fake_paths(tmp_path),
+                context=CONTEXT,
+            ),
+            [group],
+            label="fake",
+            repeats=1,
+            twins=True,
+            report_root=tmp_path / "reports",
+            fixture_root=tmp_path / "fixtures",
+            launcher=launcher,
+            host=HOST,
+        )
+    assert caught.value.code == "CORPUS_HOLDOUT" and caught.value.exit_code == 2
+    assert launcher.calls == [] and list(holdout.iterdir()) == []
 
 
 def test_prohibited_terms_are_folded_and_matched_on_word_boundaries() -> None:

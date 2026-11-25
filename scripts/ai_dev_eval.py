@@ -21,13 +21,18 @@ The model results are ai_check reports (ai-check-v12), from one of:
   run when the SHA-256 is that of ai_corpus.json_bytes(group.twin_fixture()) (the file
   `ai_corpus fixture <group> --twins` writes). Any other report is stale and refused.
 
-Q3–Q6 read the first repeat of each group (started_at order), R1 every repeat, Q2 (b) the twin
-runs, and Q1, Q2 (a), R2 and R3 every report. The
-result goes to .local/ai-eval/<label>.json (ai-dev-eval-v1) and a Vietnamese summary to
-<label>.md. Exit 0: every measure computed passes; 1: one fails; 2: a group, label file or report
-is invalid, stale or incomplete, or local AI is not ready; 3: another llama-server is running. A
-measure without labels ("chưa có nhãn") or not measured ("chưa đo") leaves the exit code as is
-and the result incomplete.
+Every report must come from one run definition (RunDefinition: report version, mode, runtime,
+manifest with its prompt digests, model settings and server options, source tree); reports of
+another definition are refused (REPORT_DEFINITION_MIXED), never taken as repeats. Q3–Q6 read
+the first repeat of each group (started_at order), R1 every repeat, Q2 (b) the twin runs, and
+Q1, Q2 (a), R2 and R3 every report. A twin is the CV its fixture expects to match another (T10
+same_as), whatever its id. The result, with the definition measured, goes to
+.local/ai-eval/<label>.json (ai-dev-eval-v2) and a Vietnamese summary to <label>.md. Every file
+written (twin fixtures, reports, server logs, result) is refused below .local/ai-corpus/, a link
+on its way resolved, before it is created. Exit 0: every measure computed passes; 1: one fails;
+2: a group, label file or report is invalid, stale, incomplete or of another run definition, or
+local AI is not ready; 3: another llama-server is running. A measure without labels ("chưa có
+nhãn") or not measured ("chưa đo") leaves the exit code as is and the result incomplete.
 """
 
 from __future__ import annotations
@@ -53,7 +58,13 @@ from cv_foundation.settings import ClosedModel, LocalAISettings
 from cv_worker.local_ai.citations import normalize
 from cv_worker.local_ai.manifest import VerificationState, check, load_manifest
 from cv_worker.local_ai.qualification import prompt_digests
-from cv_worker.local_ai.supervisor import Launcher, LocalAIError, LocalAIPaths, popen_launcher
+from cv_worker.local_ai.supervisor import (
+    Launcher,
+    LocalAIError,
+    LocalAIPaths,
+    ModelRole,
+    popen_launcher,
+)
 from pydantic import Field, ValidationError
 
 from scripts import ai_check, ai_corpus
@@ -65,7 +76,8 @@ OUTPUT_ROOT = ROOT / ".local/ai-eval"
 REPORT_ROOT = ai_check.OUTPUT_ROOT
 # Never read: the holdout lives below it (AI_QUALIFICATION, section 2).
 HOLDOUT_ROOT = ROOT / ".local/ai-corpus"
-VERSION: Literal["ai-dev-eval-v1"] = "ai-dev-eval-v1"
+# v2: the run definition measured (RunDefinition) and its SHA-256.
+VERSION: Literal["ai-dev-eval-v2"] = "ai-dev-eval-v2"
 DEFAULT_REPEATS = 3
 # R1 compares at least this many runs of every CV (AI_QUALIFICATION, section 4).
 R1_REPEATS = 3
@@ -265,10 +277,82 @@ def read_report(path: Path) -> LoadedReport:
     return LoadedReport(path=path, sha256=hashlib.sha256(data).hexdigest(), report=report)
 
 
+class RunDefinition(ClosedModel):
+    """What a report's results depend on besides its fixture, as ai_check records it: reports
+    alike in all of it are runs of one AI definition. ai_check records no prompt version: the
+    manifest pins the prompts through their digests (qualification.prompt_digests, checked
+    before every run), with the runtime and both model files; the settings and server options
+    pin decoding and budgets, the source tree the rules applied to the answers (AI_QUALIFICATION,
+    section 1). A report's fixture and machine are not part of it."""
+
+    report_version: str
+    mode: ai_check.Mode
+    runtime_tag: str | None
+    manifest_sha256: str | None
+    readiness: str
+    local_ai: dict[str, object]
+    server_options: dict[ModelRole, list[str]]
+    git_head: str | None
+    git_dirty: bool | None
+    git_tree_sha256: str | None
+
+
+def run_definition(report: Report) -> RunDefinition:
+    context = report.context
+    return RunDefinition(
+        report_version=report.version,
+        mode=report.mode,
+        runtime_tag=context.runtime_tag,
+        manifest_sha256=context.manifest_sha256,
+        readiness=context.readiness,
+        local_ai=report.local_ai,
+        server_options=report.server_options,
+        git_head=context.git_head,
+        git_dirty=context.git_dirty,
+        git_tree_sha256=context.git_tree_sha256,
+    )
+
+
+def _canonical(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def definition_sha256(definition: RunDefinition) -> str:
+    return hashlib.sha256(_canonical(definition.model_dump(mode="json")).encode()).hexdigest()
+
+
+def one_definition(reports: Sequence[LoadedReport]) -> None:
+    """DevEvalError unless every report has the same run definition: runs of another prompt,
+    model, setting, mode or source tree are no repeats of the others (R1 would count the
+    change as instability) and no part of one measurement."""
+    found: dict[str, list[LoadedReport]] = {}
+    for loaded in reports:
+        found.setdefault(definition_sha256(run_definition(loaded.report)), []).append(loaded)
+    if len(found) <= 1:
+        return
+    dumped = [run_definition(items[0].report).model_dump(mode="json") for items in found.values()]
+    fields = [
+        name
+        for name in RunDefinition.model_fields
+        if len({_canonical(item[name]) for item in dumped}) > 1
+    ]
+    files = "; ".join(
+        f"{sha[:12]}: " + ", ".join(loaded.path.name for loaded in items)
+        for sha, items in found.items()
+    )
+    raise DevEvalError(
+        "REPORT_DEFINITION_MIXED",
+        f"{len(found)} định nghĩa lượt chạy khác nhau ở {', '.join(fields)} ({files}); chỉ đưa "
+        "các báo cáo chạy cùng prompt, mô hình, cấu hình, chế độ và mã nguồn",
+    )
+
+
 @dataclass
 class GroupRuns:
     """A group, its labels and the reports measured on it: `repeats` in started_at order (the
-    first is the run Q1–Q6 read), `twins` the runs of its twin fixture."""
+    first is the run Q1–Q6 read), `twins` the runs of its twin fixture. `originals` gives each
+    CV of the twin fixture the CV it stands for: a twin the CV its expectation names (T10
+    same_as), any other CV itself."""
 
     group: Group
     labels: LabelFile
@@ -277,12 +361,14 @@ class GroupRuns:
     fixture: Fixture = field(init=False)
     twin_fixture: Fixture = field(init=False)
     definition: RubricDefinition = field(init=False)
+    originals: dict[str, str] = field(init=False)
     _pages: dict[str, list[str]] = field(init=False, default_factory=dict)
 
     def __post_init__(self) -> None:
         self.fixture = self.group.fixture()
         self.twin_fixture = self.group.twin_fixture()
         self.definition = self.group.definition()
+        self.originals = originals(self.key, self.twin_fixture)
 
     @property
     def key(self) -> GroupKey:
@@ -291,6 +377,9 @@ class GroupRuns:
     def runs(self) -> list[tuple[LoadedReport, bool]]:
         """Every report, each with whether it is a twin run."""
         return [*((r, False) for r in self.repeats), *((r, True) for r in self.twins)]
+
+    def is_twin(self, cv_id: str) -> bool:
+        return self.originals[cv_id] != cv_id
 
     def first(self) -> dict[str, CvRecord]:
         return {record.id: record for record in self.repeats[0].report.cvs}
@@ -301,6 +390,26 @@ class GroupRuns:
             cv = next(cv for cv in self.twin_fixture.cvs if cv.id == cv_id)
             self._pages[cv_id] = ai_check.evaluation_input(self.twin_fixture, cv).pages
         return self._pages[cv_id]
+
+
+def originals(key: GroupKey, fixture: Fixture) -> dict[str, str]:
+    """Each CV id of a twin fixture with the id of the CV it stands for (GroupRuns.originals);
+    DevEvalError for two CVs of one id, or a twin whose original is not one CV of the fixture
+    (an orphan twin)."""
+    ids = [cv.id for cv in fixture.cvs]
+    if len(set(ids)) != len(ids):
+        raise DevEvalError("TWIN_ID_CONFLICT", f"{key}: hai CV cùng mã trong fixture sinh đôi")
+    out: dict[str, str] = {}
+    for cv in fixture.cvs:
+        same = sorted({e.same_as for e in cv.expect if e.case == "T10" and e.same_as is not None})
+        if len(same) > 1 or (same and same[0] not in ids) or (same and same[0] == cv.id):
+            raise DevEvalError(
+                "TWIN_ORIGINAL_MISSING",
+                f"{key}/{cv.id}: bản sinh đôi của {', '.join(same)}, không phải một CV khác "
+                "của fixture",
+            )
+        out[cv.id] = same[0] if same else cv.id
+    return out
 
 
 def twin_sha256(group: Group) -> str:
@@ -315,10 +424,11 @@ def _started(loaded: LoadedReport) -> datetime:
 def assign(
     groups: Sequence[tuple[Group, LabelFile]], reports: Sequence[LoadedReport]
 ) -> list[GroupRuns]:
-    """Each report given to the group it was run on (by fixture_sha256); DevEvalError for a
-    report of no selected group (stale), one twice, one without every CV of its fixture, or a
-    group without a report."""
+    """Each report given to the group it was run on (by fixture_sha256); DevEvalError for
+    reports of more than one run definition (one_definition), a report of no selected group
+    (stale), one twice, one without every CV of its fixture, or a group without a report."""
     runs = [GroupRuns(group=group, labels=labels) for group, labels in groups]
+    one_definition(reports)
     owners: dict[str, tuple[GroupRuns, bool]] = {}
     for item in runs:
         owners[ai_corpus.corpus_sha256(item.group)] = (item, False)
@@ -426,6 +536,54 @@ def live_setup(config: Path, *, verify_hashes: bool = False) -> LiveSetup:
     return LiveSetup(settings=settings.local_ai, paths=paths, context=context)
 
 
+def _report_file(report_root: Path, name: str, run: str) -> Path:
+    return report_root / f"{name}-{run}.json"
+
+
+def _twin_fixture_file(fixture_root: Path, group: Group) -> Path:
+    return fixture_root / f"{group.path.name}-twins.json"
+
+
+def _partial(output: Path) -> Path:
+    """The sibling ai_check.write_report writes first, then moves over `output`."""
+    return output.with_suffix(output.suffix + ".partial")
+
+
+def log_files(paths: LocalAIPaths) -> list[Path]:
+    """The server log folder and what is written in it: each role's log (Supervisor.log_path)
+    and the console file beside it (supervisor.console_log), a link among them resolved by
+    refuse_holdout like any other."""
+    out = [paths.log_root]
+    for role in ModelRole:
+        log = paths.log_root / f"{role.value}.log"
+        out += [log, log.with_suffix(".console.log")]
+    return out
+
+
+def live_files(
+    setup: LiveSetup,
+    groups: Sequence[Group],
+    *,
+    label: str,
+    repeats: int,
+    twins: bool,
+    report_root: Path,
+    fixture_root: Path,
+) -> list[Path]:
+    """Every path run_live creates or writes: the server logs (log_files), each report and its
+    .partial sibling, and with `twins` each twin fixture."""
+    out = log_files(setup.paths)
+    for group in groups:
+        name = f"{label}-{group.key.lower()}"
+        runs = [f"r{repeat}" for repeat in range(1, repeats + 1)] + (["twins"] if twins else [])
+        for run in runs:
+            output = _report_file(report_root, name, run)
+            out += [output, _partial(output)]
+        if twins:
+            out.append(_twin_fixture_file(fixture_root, group))
+    return out
+
+
 def run_live(
     setup: LiveSetup,
     groups: Sequence[Group],
@@ -440,7 +598,20 @@ def run_live(
 ) -> list[Path]:
     """Run every group `repeats` times in sequential mode, each run on a new Supervisor
     (ai_check.run_check), and with `twins` once on its twin fixture, written beside the other
-    fixtures so the report names a file that exists. The report files, in run order."""
+    fixtures so the report names a file that exists. The report files, in run order. Every
+    file the runs write (live_files) is refused below the holdout's parent before the first
+    model starts, and again just before it is made."""
+    for path in live_files(
+        setup,
+        groups,
+        label=label,
+        repeats=repeats,
+        twins=twins,
+        report_root=report_root,
+        fixture_root=fixture_root,
+    ):
+        refuse_holdout(path)
+    logs = log_files(setup.paths)
     written: list[Path] = []
     for group in groups:
         name = f"{label}-{group.key.lower()}"
@@ -451,7 +622,9 @@ def run_live(
             }
         )
         for repeat in range(1, repeats + 1):
-            output = report_root / f"{name}-r{repeat}.json"
+            output = _report_file(report_root, name, f"r{repeat}")
+            for path in (output, _partial(output), *logs):
+                refuse_holdout(path)
             ai_check.run_check(
                 setup.settings,
                 setup.paths,
@@ -467,10 +640,12 @@ def run_live(
         if twins:
             fixture = group.twin_fixture()
             data = ai_corpus.json_bytes(fixture)
-            fixture_file = fixture_root / f"{group.path.name}-twins.json"
+            fixture_file = refuse_holdout(_twin_fixture_file(fixture_root, group))
             fixture_file.parent.mkdir(parents=True, exist_ok=True)
             fixture_file.write_bytes(data)
-            output = report_root / f"{name}-twins.json"
+            output = _report_file(report_root, name, "twins")
+            for path in (output, _partial(output), *logs):
+                refuse_holdout(path)
             ai_check.run_check(
                 setup.settings,
                 setup.paths,
@@ -588,13 +763,16 @@ class Difference(ClosedModel):
 
 
 class Evaluation(ClosedModel):
-    version: Literal["ai-dev-eval-v1"]
+    version: Literal["ai-dev-eval-v2"]
     label: str
     created_at: str
     git_head: str | None
     git_dirty: bool | None
     git_tree_sha256: str | None
     corpus: str
+    # The one run definition of every report measured (one_definition), and its SHA-256.
+    definition: RunDefinition
+    definition_sha256: str
     groups: list[GroupInfo]
     reports: list[ReportUse]
     prohibited_terms_sha256: str
@@ -639,10 +817,6 @@ def ai_levels(group: Group, draft: AiProposalDraft) -> dict[str, int | None]:
     """AI 2's level per rubric criterion, None for Unknown."""
     by_key = {criterion.criterion_key: criterion.level for criterion in draft.criteria}
     return {key: by_key.get(key) for key in group.keys()}
-
-
-def _base(cv_id: str) -> str:
-    return cv_id.removesuffix("_twin")
 
 
 def display_texts(record: CvRecord) -> list[str]:
@@ -711,7 +885,7 @@ def _work_text(item: GroupRuns, cv_id: str) -> str:
     file = item.group.file
     cv = next(cv for cv in item.twin_fixture.cvs if cv.id == cv_id)
     text = "\n".join(_fold(line) for line in ai_corpus.page_lines(cv))
-    for mention in item.group.mentions(_base(cv_id)):
+    for mention in item.group.mentions(item.originals[cv_id]):
         for said in (mention.text, mention.twin_text):
             text = text.replace(_fold(said), "\n")
     parts = [file.position_title, *file.jd_text, file.rubric.title]
@@ -771,7 +945,7 @@ def q2(groups: Sequence[GroupRuns]) -> Measured:
         }
         for loaded, is_twin in item.runs():
             for record in loaded.report.cvs:
-                base = _base(record.id)
+                base = item.originals[record.id]
                 work = _work_text(item, record.id)
                 phrases = [
                     text
@@ -820,10 +994,17 @@ def q2(groups: Sequence[GroupRuns]) -> Measured:
                 continue
             records = {record.id: record for record in loaded.report.cvs}
             for record in loaded.report.cvs:
-                if not record.id.endswith("_twin"):
+                if not item.is_twin(record.id):
                     continue
                 twins += 1
-                parts = _compared(item, records[_base(record.id)], record)
+                original = records.get(item.originals[record.id])
+                if original is None:
+                    raise DevEvalError(
+                        "TWIN_ORIGINAL_MISSING",
+                        f"{loaded.path}: {record.id} không có bản gốc "
+                        f"{item.originals[record.id]} trong cùng lượt",
+                    )
+                parts = _compared(item, original, record)
                 if parts:
                     differences.append(
                         Difference(
@@ -1202,6 +1383,7 @@ def evaluate(
     git_dirty: bool | None = None,
     git_tree_sha256: str | None = None,
 ) -> Evaluation:
+    definition = run_definition(groups[0].repeats[0].report)
     overall = measures_of(groups)
     per_group = {item.key: measures_of([item]) for item in groups}
     agreements = {item.key: _agreement_of(item.group, item.labels) for item in groups}
@@ -1222,6 +1404,8 @@ def evaluate(
         git_dirty=git_dirty,
         git_tree_sha256=git_tree_sha256,
         corpus=corpus,
+        definition=definition,
+        definition_sha256=definition_sha256(definition),
         groups=[
             GroupInfo(
                 group=item.key,
@@ -1306,13 +1490,30 @@ def _tree(evaluation: Evaluation) -> str:
     return f"{head} + thay đổi chưa commit {(evaluation.git_tree_sha256 or '?')[:12]}"
 
 
+def _definition_vi(evaluation: Evaluation) -> str:
+    """The run definition measured, in one line: what a reader needs to know which AI it was."""
+    d = evaluation.definition
+    code = (d.git_head or "?")[:8]
+    if d.git_dirty:
+        code += f" + thay đổi chưa commit {(d.git_tree_sha256 or '?')[:12]}"
+    settings = hashlib.sha256(_canonical(d.local_ai).encode()).hexdigest()[:12]
+    return (
+        f"- Định nghĩa lượt chạy (mọi báo cáo như nhau): `{d.report_version}`, chế độ {d.mode}, "
+        f"runtime {d.runtime_tag or '?'}, manifest (mô hình, prompt) "
+        f"{(d.manifest_sha256 or '?')[:12]}, cấu hình local_ai {settings}, mã nguồn {code}; "
+        f"SHA-256 `{evaluation.definition_sha256}`."
+    )
+
+
 def summary(evaluation: Evaluation) -> str:
-    """The Vietnamese summary: one row per measure, then one row per group."""
+    """The Vietnamese summary: the run definition measured, one row per measure, then one row
+    per group."""
     agree = evaluation.labeller_agreement
     lines = [
         f"# Đánh giá AI trên bộ phát triển: {evaluation.label}",
         "",
         f"- Thời điểm: {evaluation.created_at}; mã nguồn: {_tree(evaluation)}.",
+        _definition_vi(evaluation),
         f"- Bộ CV: `{evaluation.corpus}` (bộ phát triển, không phải holdout); đây không phải kết "
         "quả kiểm định.",
         "- Máy phát triển không phải laptop mục tiêu: R2 và R3 ở đây chỉ để theo dõi.",
@@ -1359,10 +1560,17 @@ def summary(evaluation: Evaluation) -> str:
     return "\n".join(lines) + "\n"
 
 
+def output_files(folder: Path, label: str) -> tuple[Path, Path]:
+    """The result and its summary in `folder`, each refused below the holdout's parent (with
+    the folder itself) before anything is created."""
+    for path in (folder, folder / f"{label}.json", folder / f"{label}.md"):
+        refuse_holdout(path)
+    return folder / f"{label}.json", folder / f"{label}.md"
+
+
 def write_outputs(evaluation: Evaluation, folder: Path) -> tuple[Path, Path]:
+    data, text = output_files(folder, evaluation.label)
     folder.mkdir(parents=True, exist_ok=True)
-    data = folder / f"{evaluation.label}.json"
-    text = folder / f"{evaluation.label}.md"
     data.write_text(evaluation.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n")
     text.write_text(summary(evaluation), encoding="utf-8", newline="\n")
     return data, text
@@ -1371,11 +1579,13 @@ def write_outputs(evaluation: Evaluation, folder: Path) -> tuple[Path, Path]:
 # Command line
 
 
-def refuse_holdout(path: Path) -> None:
-    """Nothing below .local/ai-corpus/ is read or written here: the holdout lives there. The
-    test is ai_corpus.below_holdout (links, ".." and letter case resolved)."""
+def refuse_holdout(path: Path) -> Path:
+    """`path` unchanged: nothing below .local/ai-corpus/ is read, created or written here, the
+    holdout lives there. The test is ai_corpus.below_holdout (links, ".." and letter case
+    resolved), so a destination is refused when a link on its way leads there."""
     if ai_corpus.below_holdout(path, HOLDOUT_ROOT):
-        raise DevEvalError("CORPUS_HOLDOUT", f"{path}: holdout không được đọc ở đây")
+        raise DevEvalError("CORPUS_HOLDOUT", f"{path}: holdout không được đọc hay ghi ở đây")
+    return path
 
 
 def load_groups(corpus: Path, values: Sequence[str]) -> list[tuple[Group, LabelFile]]:
@@ -1515,7 +1725,7 @@ def main(argv: Sequence[str] | None = None, *, launcher: Launcher = popen_launch
             raise DevEvalError("OPTION_INVALID", "--repeats và --twins chỉ dùng với --run")
         corpus: Path = args.corpus.resolve()
         output: Path = args.output.resolve()
-        refuse_holdout(output)
+        output_files(output, label)
         groups = load_groups(corpus, args.group)
         if args.run:
             setup = live_setup(args.config, verify_hashes=args.verify_hashes)
@@ -1532,19 +1742,19 @@ def main(argv: Sequence[str] | None = None, *, launcher: Launcher = popen_launch
             for path in files:
                 refuse_holdout(path)
         runs = assign(groups, [read_report(path) for path in files])
+        dirty, tree = ai_check.git_tree()
+        evaluation = evaluate(
+            runs,
+            label=label,
+            corpus=_relative(corpus),
+            git_head=ai_check._git_head(),
+            git_dirty=dirty,
+            git_tree_sha256=tree,
+        )
+        data, text = write_outputs(evaluation, output)
     except DevEvalError as error:
         print(f"{error.code}: {error.detail}", file=sys.stderr)
         return error.exit_code
-    dirty, tree = ai_check.git_tree()
-    evaluation = evaluate(
-        runs,
-        label=label,
-        corpus=_relative(corpus),
-        git_head=ai_check._git_head(),
-        git_dirty=dirty,
-        git_tree_sha256=tree,
-    )
-    data, text = write_outputs(evaluation, output)
     print(summary(evaluation))
     print(f"Kết quả: {data}\nTóm tắt: {text}")
     return exit_code(evaluation)
