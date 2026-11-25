@@ -64,7 +64,8 @@ Mở `tests/fixtures/ai/corpus/dev/<thư mục nhóm>/labels.json`. Mỗi CV có
 
 - `a`: người A (chủ dự án) điền.
 - `b`: người B (giáo viên) điền. Chỉ một người gán thì để nguyên `b` toàn `null`.
-- `final`: nhãn cuối sau khi hai người thảo luận, chỉ cần cho tiêu chí hai người ghi khác nhau.
+- `final`: nhãn cuối sau khi hai người thảo luận, chỉ ghi cho tiêu chí mà A và B đều đã gán và
+  ghi khác nhau. Chỉ một người gán thì nhãn nằm ở `a`, không ở `final`.
 
 Trong khối của mình, điền:
 
@@ -112,6 +113,7 @@ xong, dòng kết quả ghi `nhãn: complete`.
 | `CORPUS_FILE` | JSON sai cú pháp (thiếu dấu phẩy, ngoặc) hoặc giá trị sai kiểu, ví dụ mức `6` hay `"3"` |
 | `LABELLER_MISSING` | khối đã có mức nhưng chưa ghi `labeller` |
 | `LABELS_B_WITHOUT_A` | người B đã gán CV mà người A chưa gán |
+| `LABEL_FINAL_UNNEEDED` | `final` có mức ở tiêu chí A và B không khác nhau (chỉ một người gán, hai người giống nhau, hay chưa ai gán), hoặc có `recommendation` mà CV không có tiêu chí nào hai người khác nhau: xóa giá trị đó; nhãn của một người gán ghi vào `a` |
 | `LABEL_MISSING` | cặp chưa có nhãn nào |
 | `LABEL_UNRESOLVED` | A và B ghi khác nhau mà `final` chưa có: thảo luận rồi ghi vào `final` |
 | `LABELS_STALE` | CV hay bộ tiêu chí đã đổi sau khi tạo tệp nhãn: xem lại các CV đã đổi rồi báo agent |
@@ -120,12 +122,17 @@ xong, dòng kết quả ghi `nhãn: complete`.
 
 Nhãn dùng để đo cho một cặp (CV, tiêu chí) là:
 
-1. `final`, nếu đã ghi;
-2. nếu không, nhãn của A khi B chưa gán CV đó, hoặc khi A và B ghi giống nhau;
-3. nếu không, cặp đó chưa có nhãn (chưa được đo).
+1. khi A và B đều đã ghi cặp đó và ghi khác nhau: `final` (chưa ghi `final` thì cặp chưa có
+   nhãn);
+2. nếu không, nhãn của A khi B chưa ghi mức nào (1–5 hay `"unknown"`) cho CV đó (B chỉ ghi
+   `recommendation` thì vẫn tính là chưa gán), hoặc khi A và B ghi giống nhau;
+3. nếu không, cặp đó chưa có nhãn, chưa được đo (B đã gán CV nhưng chưa gán tiêu chí này).
 
-Vì vậy chỉ cần ghi `final` cho những tiêu chí hai người ghi khác nhau. Mức khớp giữa hai người
-trước khi thảo luận được báo trong kết quả đo, không có ngưỡng.
+Vì vậy chỉ ghi `final` cho những tiêu chí hai người ghi khác nhau. `final` ở mọi tiêu chí khác,
+kể cả khi bằng đúng nhãn chung của hai người, không bao giờ được dùng để đo và bị `check` báo
+`LABEL_FINAL_UNNEEDED`. `recommendation` của `final` chỉ ghi khi CV có ít nhất một tiêu chí hai
+người khác nhau. Mức khớp giữa hai người trước khi thảo luận được báo trong kết quả đo, không có
+ngưỡng.
 
 ### 5. Sau khi gán xong
 
@@ -140,7 +147,9 @@ ngưỡng, định nghĩa AI được đóng băng rồi mới chạy holdout.
   của người thật.
 - Để trong `.local/ai-corpus/holdout/`, ngoài Git. Không commit, không dán nội dung vào chat
   với agent nào (Claude, Gemini hay công cụ khác).
-- Agent và script phát triển không bao giờ đọc thư mục này; `ai_dev_eval` từ chối mọi đường dẫn
-  dưới `.local/ai-corpus/`.
+- Agent và script phát triển không bao giờ đọc thư mục này; `ai_corpus` (mọi lệnh, cả thư mục
+  nhóm lẫn `--output`) và `ai_dev_eval` (cả mẫu `*` của `--reports`) từ chối mọi đường dẫn dưới
+  `.local/ai-corpus/`, kể cả qua liên kết, `..`, chữ hoa khác hay cách viết khác của cùng thư
+  mục.
 - Holdout chỉ chạy một lần, sau khi đóng băng định nghĩa AI (mục 6 của AI_QUALIFICATION.md).
   Ghi mã băm của gói holdout vào tệp kết quả trước khi chạy.

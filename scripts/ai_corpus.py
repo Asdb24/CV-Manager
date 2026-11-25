@@ -32,7 +32,8 @@ runs its CVs (ai_check.load_fixture). `fixture --twins` writes the CVs and their
 fixture file, each twin expected to get the same results as its original (T10).
 
 The holdout (.local/ai-corpus/holdout/) is written by the owner outside Git; nothing here reads
-or writes it.
+or writes it: every group folder, file read and output path below .local/ai-corpus/ is refused
+(refuse_holdout, exit 2) before it is opened, listed or created.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import re
 import sys
 from collections.abc import Mapping, Sequence
@@ -157,6 +159,61 @@ class CorpusError(ValueError):
     """A corpus file is missing or does not parse; the message names the file."""
 
 
+class HoldoutRefused(CorpusError):
+    """A path below .local/ai-corpus/, where the holdout lives: refused before it is read,
+    listed or written."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(
+            f"CORPUS_HOLDOUT {path}: không đọc, không ghi dưới .local/ai-corpus/ (nơi để holdout)"
+        )
+        self.path = path
+
+
+def _folded(path: Path) -> str:
+    """A resolved path as compared: letter case folded, and on Windows without the \\\\?\\
+    prefix (\\\\?\\UNC\\ becomes \\\\), which Path.resolve keeps when it is given."""
+    value = os.path.normcase(path).casefold()
+    if value.startswith("\\\\?\\unc\\"):
+        return "\\\\" + value[8:]
+    return value.removeprefix("\\\\?\\")
+
+
+def below_holdout(path: Path, holdout: Path | None = None) -> bool:
+    """Whether `path` is `holdout` (HOLDOUT_PARENT when None) or below it once resolved:
+    symbolic links, junctions and ".." followed, letter case aside (case-insensitive file
+    systems, Windows first; elsewhere a path differing only in case is refused too, which costs
+    nothing). When the holdout's parent exists, a folder on the way to `path` that is the same
+    folder under another spelling (\\\\?\\C:\\..., a share of the drive) is found by its
+    identity (os.path.samestat)."""
+    parent = (HOLDOUT_PARENT if holdout is None else holdout).resolve()
+    target = path.resolve()
+    try:
+        if os.path.commonpath([_folded(parent), _folded(target)]) == _folded(parent):
+            return True
+    except ValueError:
+        # Another drive or a share (Windows): only the identity test below applies.
+        pass
+    try:
+        mark = parent.stat()
+    except OSError:
+        return False
+    for folder in (target, *target.parents):
+        try:
+            if os.path.samestat(folder.stat(), mark):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def refuse_holdout(path: Path) -> Path:
+    """`path` unchanged; HoldoutRefused when it is below HOLDOUT_PARENT (below_holdout)."""
+    if below_holdout(path):
+        raise HoldoutRefused(path)
+    return path
+
+
 # Files
 
 
@@ -234,10 +291,14 @@ class LabelBlock(ClosedModel):
     recommendation: LabelRecommendation | None = None
     criteria: dict[Key, LabelValue]
 
+    def rated(self) -> bool:
+        """Whether the block gives a level (or Unknown) for at least one criterion: what makes
+        a labeller's block a label of the CV (effective_label)."""
+        return any(value.level is not None for value in self.criteria.values())
+
     def labelled(self) -> bool:
-        return self.recommendation is not None or any(
-            value.level is not None for value in self.criteria.values()
-        )
+        """Whether anything is filled in, the informative recommendation included."""
+        return self.recommendation is not None or self.rated()
 
 
 class CvLabels(ClosedModel):
@@ -362,6 +423,7 @@ class Group:
 
 
 def _read[T: ClosedModel](model: type[T], path: Path) -> T:
+    refuse_holdout(path)
     try:
         return model.model_validate_json(path.read_bytes())
     except OSError as error:
@@ -373,28 +435,33 @@ def _read[T: ClosedModel](model: type[T], path: Path) -> T:
 
 
 def load_group(path: Path) -> Group:
-    """The group in folder `path`; CorpusError when a file is missing or does not parse."""
+    """The group in folder `path`; CorpusError when a file is missing or does not parse, or
+    the folder is below the holdout's parent (HoldoutRefused)."""
+    refuse_holdout(path)
     file = _read(GroupFile, path / GROUP_FILE)
     cvs = tuple(_read(FixtureCv, path / CV_FOLDER / f"{cv_id}.json") for cv_id in file.cvs)
     return Group(path=path, file=file, cvs=cvs, coverage=_read(Coverage, path / COVERAGE_FILE))
 
 
 def group_dirs(root: Path = DEV_ROOT) -> list[Path]:
-    """Every group folder below root, in name order."""
+    """Every group folder below root, in name order; root below the holdout's parent is
+    refused before it is listed."""
+    refuse_holdout(root)
     if not root.is_dir():
         return []
     return sorted(path for path in root.iterdir() if (path / GROUP_FILE).is_file())
 
 
 def group_dir(value: str, root: Path = DEV_ROOT) -> Path:
-    """A group key ("G1") names its folder below root; anything else is a path."""
+    """A group key ("G1") names its folder below root; anything else is a path. Either is
+    refused (HoldoutRefused) when it is below the holdout's parent."""
     if value.upper() in GROUP_KEYS:
         prefix = value.lower() + "_"
         found = [path for path in group_dirs(root) if path.name.startswith(prefix)]
         if len(found) != 1:
             raise CorpusError(f"CORPUS_GROUP_NOT_FOUND {value}: {len(found)} thư mục")
-        return found[0]
-    return Path(value)
+        return refuse_holdout(found[0])
+    return refuse_holdout(Path(value))
 
 
 def _canonical(value: object) -> bytes:
@@ -695,16 +762,23 @@ def load_labels(path: Path) -> LabelFile:
     return _read(LabelFile, path)
 
 
+def disagreement(cv: CvLabels, key: str) -> bool:
+    """Whether A and B both labelled the pair, with different labels: the only pair a final
+    label is for."""
+    a, b = cv.a.criteria[key].level, cv.b.criteria[key].level
+    return a is not None and b is not None and a != b
+
+
 def effective_label(cv: CvLabels, key: str) -> LabelLevel | None:
-    """The label a measure uses for one pair: the final one when recorded; else labeller A's
-    when B labelled nothing of this CV (one labeller) or when A and B agree; else None (not
-    labelled yet, or a disagreement not yet discussed)."""
-    final = cv.final.criteria[key].level
-    if final is not None:
-        return final
+    """The label a measure uses for one pair: where A and B disagree, the final one (None until
+    it is recorded); else labeller A's when B gave no level for any criterion of this CV (one
+    labeller; B's recommendation alone does not count) or when A and B give the same label;
+    else None (not labelled yet by both). A final value on any other pair is never used
+    (label_problems reports it as LABEL_FINAL_UNNEEDED)."""
+    if disagreement(cv, key):
+        return cv.final.criteria[key].level
     a = cv.a.criteria[key].level
-    b = cv.b.criteria[key].level
-    if not cv.b.labelled() or a == b:
+    if not cv.b.rated() or a == cv.b.criteria[key].level:
         return a
     return None
 
@@ -759,6 +833,26 @@ def label_problems(group: Group, labels: LabelFile, *, complete: bool = False) -
             continue
         if cv.b.labelled() and not cv.a.labelled():
             problems.append(Problem("LABELS_B_WITHOUT_A", f"{group.key}/{cv.cv}"))
+        # final is only for a pair A and B both labelled differently; a single labeller's label
+        # belongs in A, and a final equal to an agreement of A and B is reported too.
+        disputed = [key for key in sorted(keys) if disagreement(cv, key)]
+        problems += [
+            Problem(
+                "LABEL_FINAL_UNNEEDED",
+                f"{group.key}/{cv.cv}/{key}",
+                "final chỉ ghi cho tiêu chí A và B đều đã gán mà khác nhau; xóa giá trị này",
+            )
+            for key in sorted(keys)
+            if cv.final.criteria[key].level is not None and key not in disputed
+        ]
+        if cv.final.recommendation is not None and not disputed:
+            problems.append(
+                Problem(
+                    "LABEL_FINAL_UNNEEDED",
+                    f"{group.key}/{cv.cv}/final",
+                    "recommendation của final chỉ ghi khi A và B khác nhau ở một tiêu chí",
+                )
+            )
         if complete:
             for key in sorted(keys):
                 if effective_label(cv, key) is None:
@@ -958,7 +1052,8 @@ def _check(args: argparse.Namespace) -> int:
 def _template(args: argparse.Namespace) -> int:
     path = group_dir(args.group)
     group = load_group(path)
-    target = path / LABELS_FILE
+    # The labels file itself may be a link (even one to a file not yet there) into the holdout.
+    target = refuse_holdout(path / LABELS_FILE)
     if target.is_file():
         existing = load_labels(target)
         if any(block.labelled() for cv in existing.cvs for block in (cv.a, cv.b, cv.final)):
@@ -977,7 +1072,7 @@ def _fixture(args: argparse.Namespace) -> int:
     group = load_group(path)
     fixture = group.twin_fixture() if args.twins else group.fixture()
     name = path.name + ("-twins" if args.twins else "")
-    output: Path = args.output or FIXTURE_OUTPUT / f"{name}.json"
+    output: Path = refuse_holdout(args.output or FIXTURE_OUTPUT / f"{name}.json")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(json_bytes(fixture))
     print(f"Đã ghi fixture ({len(fixture.cvs)} CV): {output}")
@@ -987,10 +1082,7 @@ def _fixture(args: argparse.Namespace) -> int:
 def _sheet(args: argparse.Namespace) -> int:
     path = group_dir(args.group)
     group = load_group(path)
-    output: Path = args.output or SHEET_OUTPUT / f"{path.name}.md"
-    if output.resolve().is_relative_to(HOLDOUT_PARENT.resolve()):
-        print(f"{output}: không ghi vào .local/ai-corpus/ (nơi để holdout)", file=sys.stderr)
-        return 2
+    output: Path = refuse_holdout(args.output or SHEET_OUTPUT / f"{path.name}.md")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(label_sheet(group).encode())
     print(f"Đã ghi phiếu gán nhãn ({len(group.cvs)} CV): {output}")

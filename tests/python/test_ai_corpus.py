@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -539,3 +540,246 @@ def test_sheet_shows_the_rubric_and_cvs_but_no_coverage(tmp_path: Path) -> None:
     refused = ai_corpus.HOLDOUT_PARENT / "sheet-test" / "g1.md"
     assert ai_corpus.main(["sheet", "G1", "--output", str(refused)]) == 2
     assert not refused.parent.exists()
+
+
+# The holdout (Codex review, PR #15): a stand-in holdout below tmp_path, never the real one.
+
+
+def stand_in_holdout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """HOLDOUT_PARENT moved below tmp_path, with a copy of G1 where a holdout group would be."""
+    parent = tmp_path / "local" / "ai-corpus"
+    monkeypatch.setattr(ai_corpus, "HOLDOUT_PARENT", parent)
+    shutil.copytree(G1, parent / "holdout" / G1.name)
+    return parent
+
+
+def holdout_spellings(parent: Path) -> list[Path]:
+    """The holdout group as given, through "..", and (where the file system ignores letter
+    case) in capitals."""
+    group = parent / "holdout" / G1.name
+    out = [group, parent / "holdout" / ".." / "holdout" / G1.name]
+    upper = Path(str(group).upper())
+    if upper.exists():
+        out.append(upper)
+    if sys.platform == "win32":
+        # The extended-length spelling, which Path.resolve keeps as it is given.
+        out.append(Path("\\\\?\\" + str(group.resolve())))
+    return out
+
+
+@pytest.mark.parametrize("command", ["check", "sheet", "fixture", "template"])
+def test_a_holdout_group_is_refused_before_it_is_read(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+) -> None:
+    parent = stand_in_holdout(tmp_path, monkeypatch)
+    output = tmp_path / "out" / "written"
+    labels = parent / "holdout" / G1.name / ai_corpus.LABELS_FILE
+    before = labels.read_bytes()
+    for path in holdout_spellings(parent):
+        args = [command, str(path)]
+        if command in ("sheet", "fixture"):
+            args += ["--output", str(output)]
+        assert ai_corpus.main(args) == 2
+        assert "CORPUS_HOLDOUT" in capsys.readouterr().err
+    assert not output.parent.exists()
+    assert labels.read_bytes() == before
+    with pytest.raises(ai_corpus.HoldoutRefused):
+        ai_corpus.load_group(parent / "holdout" / G1.name)
+    with pytest.raises(ai_corpus.HoldoutRefused):
+        ai_corpus.group_dirs(parent / "holdout")
+
+
+def test_a_link_into_the_holdout_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    parent = stand_in_holdout(tmp_path, monkeypatch)
+    link = tmp_path / "linked"
+    target = parent / "holdout" / G1.name
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        # Without the privilege symbolic links need on Windows, a junction (no privilege).
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    assert ai_corpus.main(["check", str(link)]) == 2
+    assert "CORPUS_HOLDOUT" in capsys.readouterr().err
+
+
+def test_the_same_folder_under_another_spelling_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A spelling of the holdout's parent the path text does not show (an extended-length path,
+    a share of the drive) is found by the folder's identity."""
+    parent = stand_in_holdout(tmp_path, monkeypatch)
+    (tmp_path / "local" / "ai-corpus-not").mkdir()
+    # Every path text unlike every other, as \\localhost\C$\... is unlike C:\...
+    monkeypatch.setattr(ai_corpus, "_folded", lambda path: f"spelled{id(path)}")
+    assert ai_corpus.below_holdout(parent)
+    assert ai_corpus.below_holdout(parent / "holdout" / G1.name / ai_corpus.GROUP_FILE)
+    assert ai_corpus.below_holdout(parent / "new" / "out.json")
+    assert not ai_corpus.below_holdout(tmp_path / "local" / "ai-corpus-not" / "out.json")
+    assert not ai_corpus.below_holdout(G1)
+
+
+def test_template_never_writes_through_a_link_into_the_holdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    parent = stand_in_holdout(tmp_path, monkeypatch)
+    folder = copy_group(tmp_path)
+    labels = folder / ai_corpus.LABELS_FILE
+    labels.unlink()
+    # A link to a file not there yet: is_file() is False, so only the path test stops it.
+    target = parent / "holdout" / "written.json"
+    try:
+        labels.symlink_to(target)
+    except OSError:
+        # Without the privilege file links need (Windows): the file written is the holdout.
+        monkeypatch.setattr(ai_corpus, "HOLDOUT_PARENT", labels)
+        target = labels
+    assert ai_corpus.main(["template", str(folder)]) == 2
+    assert "CORPUS_HOLDOUT" in capsys.readouterr().err
+    assert not target.exists()
+
+
+@pytest.mark.parametrize("command", ["sheet", "fixture"])
+def test_nothing_is_written_below_the_holdout(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+) -> None:
+    parent = stand_in_holdout(tmp_path, monkeypatch)
+    target = parent / "holdout" / G1.name / ai_corpus.GROUP_FILE
+    before = target.read_bytes()
+    for output in (
+        target,
+        parent / "new" / "out.json",
+        tmp_path / "elsewhere" / ".." / "local" / "ai-corpus" / "x.json",
+    ):
+        assert ai_corpus.main([command, "G1", "--output", str(output)]) == 2
+        assert "CORPUS_HOLDOUT" in capsys.readouterr().err
+    assert target.read_bytes() == before
+    assert not (parent / "new").exists() and not (parent / "x.json").exists()
+    # Beside the holdout's parent, not below it, is written.
+    beside = tmp_path / "local" / "ai-corpus-not" / "out.json"
+    assert ai_corpus.main([command, "G1", "--output", str(beside)]) == 0
+    assert beside.is_file()
+
+
+# Final labels and labeller B's recommendation (Codex review, PR #15)
+
+
+def _final_on(data: Any, cv: int, level: Any) -> None:
+    final = data["cvs"][cv]["final"]
+    final["labeller"] = "chu_du_an"
+    final["criteria"]["manual_testing"]["level"] = level
+
+
+def _agreed(level: Any) -> Callable[[Any], None]:
+    def apply(data: Any) -> None:
+        fill("a", 3)(data)
+        fill("b", 3, "giao_vien")(data)
+        _final_on(data, 0, level)
+
+    return apply
+
+
+def test_a_final_label_counts_only_where_a_and_b_disagree() -> None:
+    group = g1()
+
+    # One labeller: the label belongs in A; a final value is reported and never used.
+    def alone(data: Any) -> None:
+        fill("a", 3)(data)
+        _final_on(data, 0, 5)
+
+    labels = labels_with(alone)
+    assert ai_corpus.effective_labels(group, labels)["cv01_senior_qa"]["manual_testing"] == 3
+    problems = ai_corpus.label_problems(group, labels)
+    assert [(p.code, p.where) for p in problems] == [
+        ("LABEL_FINAL_UNNEEDED", "G1/cv01_senior_qa/manual_testing")
+    ]
+    # Nobody labelled the pair: a final value alone is no label.
+    labels = labels_with(lambda data: _final_on(data, 0, 4))
+    assert ai_corpus.effective_labels(group, labels)["cv01_senior_qa"]["manual_testing"] is None
+    assert codes(ai_corpus.label_problems(group, labels)) == {"LABEL_FINAL_UNNEEDED"}
+
+    # A and B agree: the agreement stands, and a final value is reported even when equal to it.
+    for level in (4, 3):
+        labels = labels_with(_agreed(level))
+        assert ai_corpus.effective_labels(group, labels)["cv01_senior_qa"]["manual_testing"] == 3
+        assert codes(ai_corpus.label_problems(group, labels)) == {"LABEL_FINAL_UNNEEDED"}
+
+    # Only one of A and B labelled the pair: not a disagreement either.
+    def half(data: Any) -> None:
+        _agreed(4)(data)
+        data["cvs"][0]["b"]["criteria"]["manual_testing"]["level"] = None
+
+    labels = labels_with(half)
+    assert ai_corpus.effective_labels(group, labels)["cv01_senior_qa"]["manual_testing"] is None
+    assert codes(ai_corpus.label_problems(group, labels)) == {"LABEL_FINAL_UNNEEDED"}
+
+
+def test_a_final_recommendation_needs_a_disagreement_on_the_cv() -> None:
+    group = g1()
+
+    def recommended(data: Any) -> None:
+        fill("a", 3)(data)
+        fill("b", 3, "giao_vien")(data)
+        data["cvs"][0]["final"]["labeller"] = "chu_du_an"
+        data["cvs"][0]["final"]["recommendation"] = "tot"
+
+    labels = labels_with(recommended)
+    problems = ai_corpus.label_problems(group, labels)
+    assert [(p.code, p.where) for p in problems] == [
+        ("LABEL_FINAL_UNNEEDED", "G1/cv01_senior_qa/final")
+    ]
+
+    def disputed(data: Any) -> None:
+        recommended(data)
+        data["cvs"][0]["b"]["criteria"]["manual_testing"]["level"] = 4
+        data["cvs"][0]["final"]["criteria"]["manual_testing"]["level"] = 4
+
+    labels = labels_with(disputed)
+    assert ai_corpus.label_problems(group, labels, complete=True) == []
+    assert ai_corpus.effective_labels(group, labels)["cv01_senior_qa"]["manual_testing"] == 4
+
+
+def test_a_recommendation_alone_is_not_a_label_of_b() -> None:
+    """B labels a CV with a level for at least one of its criteria; B's own recommendation is
+    informative and leaves A's labels the ones used."""
+    group = g1()
+
+    def recommendation_only(data: Any) -> None:
+        fill("a", 3)(data)
+        data["cvs"][0]["b"]["labeller"] = "giao_vien"
+        data["cvs"][0]["b"]["recommendation"] = "xem_xet"
+
+    labels = labels_with(recommendation_only)
+    assert ai_corpus.effective_labels(group, labels)["cv01_senior_qa"] == dict.fromkeys(
+        group.keys(), 3
+    )
+    assert ai_corpus.label_problems(group, labels, complete=True) == []
+    assert ai_corpus.label_state(group, labels) == "complete"
+
+    # Once B gives one level, B labels the CV: each pair B has not rated waits for B.
+    def one_level(data: Any) -> None:
+        recommendation_only(data)
+        data["cvs"][0]["b"]["criteria"]["manual_testing"]["level"] = 3
+
+    labels = labels_with(one_level)
+    effective = ai_corpus.effective_labels(group, labels)["cv01_senior_qa"]
+    assert effective["manual_testing"] == 3
+    assert [key for key, level in effective.items() if level is None] == [
+        key for key in group.keys() if key != "manual_testing"
+    ]
+    # B with a recommendation but no level, and A empty, is still B without A.
+    labels = labels_with(
+        lambda data: data["cvs"][0]["b"].update(labeller="giao_vien", recommendation="loai")
+    )
+    assert codes(ai_corpus.label_problems(group, labels)) == {"LABELS_B_WITHOUT_A"}

@@ -1372,8 +1372,9 @@ def write_outputs(evaluation: Evaluation, folder: Path) -> tuple[Path, Path]:
 
 
 def refuse_holdout(path: Path) -> None:
-    """Nothing below .local/ai-corpus/ is read or written here: the holdout lives there."""
-    if path.resolve().is_relative_to(HOLDOUT_ROOT.resolve()):
+    """Nothing below .local/ai-corpus/ is read or written here: the holdout lives there. The
+    test is ai_corpus.below_holdout (links, ".." and letter case resolved)."""
+    if ai_corpus.below_holdout(path, HOLDOUT_ROOT):
         raise DevEvalError("CORPUS_HOLDOUT", f"{path}: holdout không được đọc ở đây")
 
 
@@ -1382,6 +1383,10 @@ def load_groups(corpus: Path, values: Sequence[str]) -> list[tuple[Group, LabelF
     refuse_holdout(corpus)
     try:
         paths = [ai_corpus.group_dir(value, corpus) for value in values]
+    except ai_corpus.HoldoutRefused as error:
+        raise DevEvalError(
+            "CORPUS_HOLDOUT", f"{error.path}: holdout không được đọc ở đây"
+        ) from error
     except ai_corpus.CorpusError as error:
         raise DevEvalError("GROUP_INVALID", str(error)) from error
     for path in paths:
@@ -1404,17 +1409,35 @@ def load_groups(corpus: Path, values: Sequence[str]) -> list[tuple[Group, LabelF
     return out
 
 
+def expand(pattern: str) -> list[Path]:
+    """The paths a pattern names, one part at a time: each folder is refused (refuse_holdout)
+    before it is listed, so a wildcard in a folder name (".local/ai-*/holdout/*.json") never
+    lists the holdout."""
+    path = Path(pattern)
+    found = [Path(path.anchor)] if path.anchor else [Path()]
+    for part in path.parts[1:] if path.anchor else path.parts:
+        if not glob.has_magic(part):
+            found = [folder / part for folder in found]
+            continue
+        listed: list[Path] = []
+        for folder in found:
+            refuse_holdout(folder)
+            listed += [folder / name for name in glob.glob(part, root_dir=folder)]
+        found = listed
+    return sorted(path for path in found if path.exists())
+
+
 def report_paths(values: Sequence[str]) -> list[Path]:
     """The report files named, a pattern with * or ? expanded (PowerShell passes it as is)."""
     out: list[Path] = []
     for value in values:
         # Before a pattern is expanded: not even the holdout folder's listing is read.
         refuse_holdout(Path(value))
-        if any(mark in value for mark in "*?["):
-            found = sorted(glob.glob(value))
+        if glob.has_magic(value):
+            found = expand(value)
             if not found:
                 raise DevEvalError("REPORT_UNREADABLE", f"{value}: không có tệp nào")
-            out += [Path(item) for item in found]
+            out += found
         else:
             out.append(Path(value))
     return out

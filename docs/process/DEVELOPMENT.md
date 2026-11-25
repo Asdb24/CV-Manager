@@ -336,11 +336,12 @@ uv run python -m scripts.ai_corpus fixture G1 --twins
 ```
 
 Người gán nhãn điền `labels.json` của nhóm trước khi xem bất kỳ kết quả AI nào của CV đó và
-trước khi đọc `coverage.json`: khối `a` (chủ dự án), `b` (giáo viên, nếu có), `final` (nhãn cuối
-khi hai người khác nhau). Mỗi tiêu chí là mức 1–5 hoặc `"unknown"` khi CV không cho căn cứ. Sửa CV
-sau khi đã gán nhãn thì `check` báo `LABELS_STALE`; tệp còn trống thì tạo lại bằng
-`uv run python -m scripts.ai_corpus template G1` (lệnh này không bao giờ ghi đè tệp đã có nhãn).
-Hướng dẫn từng bước cho người gán nhãn ở
+trước khi đọc `coverage.json`: khối `a` (chủ dự án), `b` (giáo viên, nếu có), `final` (nhãn cuối,
+chỉ cho tiêu chí A và B đều gán mà khác nhau; `final` ở tiêu chí khác bị báo
+`LABEL_FINAL_UNNEEDED` và không được dùng). Mỗi tiêu chí là mức 1–5 hoặc `"unknown"` khi CV
+không cho căn cứ. Sửa CV sau khi đã gán nhãn thì `check` báo `LABELS_STALE`; tệp còn trống thì
+tạo lại bằng `uv run python -m scripts.ai_corpus template G1` (lệnh này không bao giờ ghi đè tệp
+đã có nhãn). Hướng dẫn từng bước cho người gán nhãn ở
 [tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md](../../tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md).
 Phiếu gán nhãn của một nhóm (tin tuyển dụng, bộ tiêu chí với năm mô tả mức và chính sách, nội dung
 từng CV; không có `coverage.json`) ghi vào `.local/ai-label/<thư mục nhóm>.md`:
@@ -372,7 +373,8 @@ chối. Kết quả ở `.local/ai-eval/<label>.json` và bản tóm tắt tiế
 "đạt", "không đạt", "chưa có nhãn" (Q3, Q4, Q6 khi `labels.json` còn trống) hoặc "chưa đo" (R1
 dưới 3 lượt, R3 không có báo cáo `sequential`), kèm số đếm, rồi từng nhóm. Mã thoát: 0 mọi chỉ
 số đo được đều đạt, 1 có chỉ số không đạt, 2 nhóm, nhãn hay báo cáo không hợp lệ hoặc AI chưa sẵn
-sàng, 3 đang có `llama-server` khác. Script không bao giờ đọc `.local/ai-corpus/holdout/`.
+sàng, 3 đang có `llama-server` khác. `ai_dev_eval` và `ai_corpus` không bao giờ đọc hay ghi dưới
+`.local/ai-corpus/` (nơi để holdout): đường dẫn ở đó bị từ chối với mã thoát 2.
 
 Khi API đang chạy, nạp một bộ dữ liệu mẫu (công ty, vị trí có bộ tiêu chí đã duyệt, hai ứng
 viên và hồ sơ ứng tuyển) qua chính API:

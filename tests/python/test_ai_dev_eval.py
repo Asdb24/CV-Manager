@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -550,6 +551,27 @@ def test_labeller_agreement_and_unresolved_pairs() -> None:
     assert evaluation.measures["Q3"].numerator == 3
 
 
+def test_a_final_label_off_a_disagreement_never_reaches_the_measures(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A final value where only A labelled is ignored, and B's recommendation without a level
+    leaves A's labels in use; the command refuses such a labels file (LABEL_FINAL_UNNEEDED)."""
+    group = g1()
+    levels = as_labels(LEVELS["cv01_senior_qa"])
+    data = labels_of(
+        group, {"a": {"cv01_senior_qa": levels}, "final": {"cv01_senior_qa": [1] * 6}}
+    ).model_dump(mode="json")
+    data["cvs"][0]["b"].update(labeller="teacher", recommendation="loai")
+    labels = LabelFile.model_validate(data)
+    evaluation = evaluated(runs_of(group, three(group), labels=labels))
+    assert [pair.label for pair in evaluation.pairs if pair.cv == "cv01_senior_qa"] == levels
+    q3 = evaluation.measures["Q3"]
+    assert (q3.numerator, q3.denominator) == (6, 6)
+    corpus = corpus_with_g1(tmp_path, labels)
+    assert run_main(tmp_path, corpus, "--reports", *write_reports(tmp_path, three(group))) == 2
+    assert "LABEL_FINAL_UNNEEDED" in capsys.readouterr().err
+
+
 # R1-R3
 
 
@@ -707,6 +729,7 @@ def test_labels_in_the_group_folder_are_read(tmp_path: Path) -> None:
         "holdout_group",
         "holdout_report",
         "holdout_output",
+        "holdout_spelling",
         "twins_without_run",
         "missing_file",
     ],
@@ -744,13 +767,52 @@ def test_invalid_input_exits_2(
         args = ["--reports", str(ai_dev_eval.HOLDOUT_ROOT / "holdout" / "*.json")]
     elif case == "holdout_output":
         args += ["--output", str(ai_dev_eval.HOLDOUT_ROOT / "eval")]
+    elif case == "holdout_spelling":
+        # Through ".." and in other letter case: the same folder.
+        spelled = ai_dev_eval.HOLDOUT_ROOT / ".." / ai_dev_eval.HOLDOUT_ROOT.name.upper()
+        args += ["--group", str(spelled / "holdout" / "g1_software")]
     elif case == "twins_without_run":
         args.append("--twins")
     else:
         args = ["--reports", str(tmp_path / "missing.json")]
     assert run_main(tmp_path, corpus, *args) == 2
-    assert capsys.readouterr().err.strip()
+    err = capsys.readouterr().err
+    assert err.strip()
+    if case.startswith("holdout"):
+        assert err.startswith("CORPUS_HOLDOUT:")
     assert not (tmp_path / "out").exists()
+
+
+def test_a_report_pattern_never_lists_the_holdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A wildcard in a folder name that matches the holdout's parent: refused before that
+    folder is listed (a stand-in holdout below tmp_path)."""
+    parent = tmp_path / "local" / "ai-corpus"
+    monkeypatch.setattr(ai_dev_eval, "HOLDOUT_ROOT", parent)
+    monkeypatch.setattr(ai_corpus, "HOLDOUT_PARENT", parent)
+    (parent / "holdout").mkdir(parents=True)
+    (parent / "holdout" / "eval-g1-r1.json").write_text("{}", encoding="utf-8")
+    group = g1()
+    corpus = corpus_with_g1(tmp_path)
+    paths = write_reports(tmp_path, three(group))
+    listed: list[str] = []
+    scandir = os.scandir
+
+    def spied(path: Any = ".") -> Any:
+        listed.append(os.path.normcase(os.path.abspath(path)))
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", spied)
+    for pattern in ("ai-*/holdout/*.json", "*/*/*.json", "ai-corpus/../ai-c*/holdout/*.json"):
+        assert run_main(tmp_path, corpus, "--reports", str(tmp_path / "local" / pattern)) == 2
+        assert capsys.readouterr().err.startswith("CORPUS_HOLDOUT:")
+    assert listed and not any(
+        item.startswith(os.path.normcase(str(parent.resolve()))) for item in listed
+    )
+    # A pattern outside the holdout is still expanded.
+    pattern = str(Path(paths[0]).parent / "eval-g1-*.json")
+    assert ai_dev_eval.report_paths([pattern]) == sorted(Path(path) for path in paths)
 
 
 def test_run_refuses_when_local_ai_is_not_ready(

@@ -128,9 +128,12 @@ The development CVs live in `tests/fixtures/ai/corpus/dev/<group>/`, one folder 
   labeller id, the date and an optional recommendation of the labeller's own (informative only:
   Q6 derives recommendations from levels). The corpus ships it as a template with every value
   null and the SHA-256 of the group and CV files it was made for; labels written for an earlier
-  version of a CV are refused. The label a measure uses for a pair is the final one when it is
-  recorded; otherwise A's, when B labelled nothing of that CV or gives the same label; otherwise
-  none yet.
+  version of a CV are refused. The label a measure uses for a pair is, where A and B both
+  labelled it differently, the final one (none until it is recorded); otherwise A's, when B gave
+  no level for any criterion of that CV (a recommendation alone is not a label) or gives the
+  same label; otherwise none yet. A final value on any other pair, one equal to an agreement of
+  A and B included, is never used and is reported (`LABEL_FINAL_UNNEEDED`), as is a final
+  recommendation on a CV without a disagreement; a single labeller's labels belong in A.
 
 A group folder can be given to `scripts/ai_check.py --fixture` as it is. `python -m
 scripts.ai_corpus fixture <group> --twins` writes the group plus a twin of every CV that
@@ -146,11 +149,15 @@ to get its original's levels and statuses.
   reads (the JD, the rubric with its level descriptions and policy, every CV's text, nothing of
   `coverage.json`) to `.local/ai-label/`; the Vietnamese step-by-step guide is
   [tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md](../../tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md).
-- With two labellers, disagreements are discussed and one final label is recorded. Agreement
-  between the labellers before discussion is reported.
+- With two labellers, disagreements are discussed and one final label is recorded, for those
+  pairs only. Agreement between the labellers before discussion is reported.
 - Holdout CVs and labels live in `.local/ai-corpus/holdout/`, outside Git. Coding agents and
-  development scripts do not read that folder before the qualification run. The SHA-256 of the
-  holdout archive is written in the result file before the run starts.
+  development scripts do not read that folder before the qualification run: `ai_corpus` and
+  `ai_dev_eval` refuse every group folder, file and output path below `.local/ai-corpus/` (links,
+  `..`, letter case and other spellings of the same folder resolved) before touching it, with
+  exit code 2; a report pattern is expanded one folder at a time, each folder checked before it
+  is listed. The SHA-256 of the holdout archive is written in the result file before the run
+  starts.
 
 ## 3. Holdout thresholds
 
