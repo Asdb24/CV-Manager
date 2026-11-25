@@ -1,0 +1,60 @@
+{
+  "id": "cv02_manual_tester",
+  "pages": [
+    [
+      "ĐỖ MINH KHOA",
+      "Tester – Kiểm thử phần mềm ngân hàng",
+      "Email: khoa.do.g1@example.vn | Điện thoại: 0900 000 612",
+      "Địa chỉ: Số 5 ngõ 18 phố Giả Định, Quận Mẫu, Hà Nội",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Trở thành kỹ sư kiểm thử vững nghiệp vụ ngân hàng, trong 2 năm tới chuyển dần sang kiểm thử tự động.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty Cổ phần Phần mềm Ngân hàng Hồng Hà (giả định) — Tester",
+      "09/2024 – nay",
+      "- Kiểm thử chức năng ứng dụng Internet Banking cho khách hàng doanh nghiệp: chuyển tiền theo lô, phê duyệt nhiều cấp, tra cứu sao kê.",
+      "- Viết khoảng 450 test case cho phân hệ chuyển tiền dựa trên tài liệu đặc tả nghiệp vụ; thực hiện kiểm thử hồi quy trước mỗi bản phát hành hằng tháng.",
+      "- Tháng 03/2025 tự lập test plan cho bản phát hành nâng hạn mức giao dịch; trưởng nhóm duyệt và dùng làm mẫu cho các bản sau.",
+      "- Gửi request bằng Postman để kiểm tra API chuyển tiền theo tài liệu Swagger do nhóm phát triển cung cấp.",
+      "- Viết truy vấn SQL (Oracle) có JOIN để đối chiếu trạng thái giao dịch giữa bảng lệnh chuyển tiền và bảng hạch toán.",
+      "- Ghi và theo dõi lỗi trên Jira; tham gia daily standup, sprint planning và sprint review của nhóm Scrum 9 người.",
+      "- Phối hợp với bộ phận nghiệp vụ trong 2 đợt kiểm thử chấp nhận (UAT) với ngân hàng khách hàng.",
+      "",
+      "Công ty TNHH Dịch vụ Phần mềm Phương Nam (giả định) — Tester",
+      "11/2023 – 08/2024",
+      "- Kiểm thử website đặt vé xe khách theo test case có sẵn; từ tháng thứ tư tự viết test case cho chức năng thanh toán và hoàn vé.",
+      "- Ghi lỗi trên Redmine theo mẫu của công ty, kiểm tra lại lỗi sau khi lập trình viên sửa.",
+      "",
+      "HỌC VẤN",
+      "Trường Cao đẳng Công nghệ Mẫu (giả định) — Công nghệ Thông tin, 2020 – 2023",
+      "",
+      "KỸ NĂNG",
+      "- Kiểm thử chức năng, kiểm thử hồi quy, kiểm thử chấp nhận người dùng (UAT)",
+      "- Công cụ: Postman, Jira, Redmine, TestLink",
+      "- SQL: Oracle, viết truy vấn đối chiếu dữ liệu giao dịch",
+      "- Tự động hóa: đang tự học Selenium với Python qua khóa học trực tuyến; chưa từng dùng công cụ kiểm thử tự động trong dự án thật.",
+      "- Tiếng Anh: đọc hiểu tài liệu đặc tả, TOEIC 550 (2023)",
+      "",
+      "CHỨNG CHỈ",
+      "Khóa học Kiểm thử phần mềm căn bản (trực tuyến, 2023)",
+      "",
+      "SỞ THÍCH",
+      "Bóng đá, đọc sách về tài chính cá nhân."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "khoa.do.g1@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 612"
+    },
+    {
+      "page": 1,
+      "text": "Số 5 ngõ 18 phố Giả Định, Quận Mẫu, Hà Nội"
+    }
+  ]
+}

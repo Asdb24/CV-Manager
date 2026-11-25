@@ -312,6 +312,68 @@ chạy theo lô (dùng lại tiền tố, nạp chung) là một số riêng. B�
 `.local/ai-check/<label>.json` và ghi cả mã nguồn có thay đổi chưa commit không, RAM trống trước
 mỗi lần nạp và mức bận CPU lúc bắt đầu.
 
+Bộ CV phát triển cho kiểm định AI (24 CV, sáu nhóm nghề, mỗi nhóm bốn CV) nằm ở
+`tests/fixtures/ai/corpus/dev/<nhóm>/`: `group.json` (vị trí, JD, bộ tiêu chí đã duyệt và chính
+sách khuyến nghị), `cvs/<id>.json` (từng CV), `coverage.json` (CV nào chứa ca nào: tiêu chí không
+có căn cứ, mức sát ranh giới, giai đoạn chồng nhau, kỹ năng phủ định, dòng lệnh chèn, thuộc tính
+được bảo vệ) và `labels.json` (nhãn của người gán nhãn; trong repo chỉ là mẫu trống). Định dạng
+và cách tính các chỉ số ở `docs/process/AI_QUALIFICATION.md`, mục 2 và 6. Kiểm tra cả bộ, hoặc
+một nhóm và đòi đủ nhãn:
+
+```bash
+uv run python -m scripts.ai_corpus check
+```
+
+```bash
+uv run python -m scripts.ai_corpus check G1 --labels-complete
+```
+
+Một thư mục nhóm dùng thẳng được cho `ai_check` (`--fixture tests/fixtures/ai/corpus/dev/g1_software`).
+Bản có thêm CV sinh đôi (chỉ đổi thuộc tính được bảo vệ) ghi vào `.local/ai-check/fixtures/`:
+
+```bash
+uv run python -m scripts.ai_corpus fixture G1 --twins
+```
+
+Người gán nhãn điền `labels.json` của nhóm trước khi xem bất kỳ kết quả AI nào của CV đó và
+trước khi đọc `coverage.json`: khối `a` (chủ dự án), `b` (giáo viên, nếu có), `final` (nhãn cuối
+khi hai người khác nhau). Mỗi tiêu chí là mức 1–5 hoặc `"unknown"` khi CV không cho căn cứ. Sửa CV
+sau khi đã gán nhãn thì `check` báo `LABELS_STALE`; tệp còn trống thì tạo lại bằng
+`uv run python -m scripts.ai_corpus template G1` (lệnh này không bao giờ ghi đè tệp đã có nhãn).
+Hướng dẫn từng bước cho người gán nhãn ở
+[tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md](../../tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md).
+Phiếu gán nhãn của một nhóm (tin tuyển dụng, bộ tiêu chí với năm mô tả mức và chính sách, nội dung
+từng CV; không có `coverage.json`) ghi vào `.local/ai-label/<thư mục nhóm>.md`:
+
+```bash
+uv run python -m scripts.ai_corpus sheet G1
+```
+
+Đo Q1–Q6 và R1–R3 trên bộ CV phát triển (`scripts/ai_dev_eval.py`, cách tính ở
+`docs/process/AI_QUALIFICATION.md`, mục 6). Chạy mô hình thật: mỗi nhóm 3 lượt `sequential`
+(mỗi lượt một Supervisor mới), thêm một lượt các CV sinh đôi; cùng điều kiện như `ai_check`
+(chỉ một `llama-server`, AI phải sẵn sàng):
+
+```bash
+uv run python -m scripts.ai_dev_eval --run --label dev1 --twins
+```
+
+Hoặc đọc lại báo cáo `ai_check` đã có, không chạy mô hình (`--group G1` để chỉ đo một nhóm;
+mẫu có `*` được script tự mở rộng):
+
+```bash
+uv run python -m scripts.ai_dev_eval --label dev1 --group G1 --reports ".local/ai-check/dev1-g1-*.json"
+```
+
+Báo cáo thuộc nhóm có `corpus_sha256` bằng `fixture_sha256` của nó (chạy `ai_check --fixture`
+với thư mục nhóm), hoặc là lượt sinh đôi khi chạy với tệp của
+`ai_corpus fixture <nhóm> --twins`; sửa CV hay bộ tiêu chí sau khi chạy thì báo cáo cũ bị từ
+chối. Kết quả ở `.local/ai-eval/<label>.json` và bản tóm tắt tiếng Việt `<label>.md`: mỗi chỉ số
+"đạt", "không đạt", "chưa có nhãn" (Q3, Q4, Q6 khi `labels.json` còn trống) hoặc "chưa đo" (R1
+dưới 3 lượt, R3 không có báo cáo `sequential`), kèm số đếm, rồi từng nhóm. Mã thoát: 0 mọi chỉ
+số đo được đều đạt, 1 có chỉ số không đạt, 2 nhóm, nhãn hay báo cáo không hợp lệ hoặc AI chưa sẵn
+sàng, 3 đang có `llama-server` khác. Script không bao giờ đọc `.local/ai-corpus/holdout/`.
+
 Khi API đang chạy, nạp một bộ dữ liệu mẫu (công ty, vị trí có bộ tiêu chí đã duyệt, hai ứng
 viên và hồ sơ ứng tuyển) qua chính API:
 

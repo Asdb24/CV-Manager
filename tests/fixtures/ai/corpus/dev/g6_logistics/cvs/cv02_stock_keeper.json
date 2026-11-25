@@ -1,0 +1,60 @@
+{
+  "id": "cv02_stock_keeper",
+  "pages": [
+    [
+      "LƯU HẢI AN",
+      "Thủ kho – Kiểm soát tồn kho dược phẩm",
+      "Email: an.luu.g6@example.vn | Điện thoại: 0900 000 662",
+      "Địa chỉ: Số 7 hẻm 42 đường Giả Định, Phường Mẫu, TP. Hồ Chí Minh",
+      "Giới tính: Nữ",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Gần 4 năm làm thủ kho và kiểm soát tồn kho tại một nhà phân phối dược phẩm; mong muốn chuyển lên vị trí giám sát kho trong 2 năm tới.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty Cổ phần Phân phối Dược phẩm An Khang (giả định) — Thủ kho kiêm nhân viên kiểm soát tồn kho",
+      "02/2023 – nay",
+      "- Quản lý kho thuốc và thực phẩm chức năng 2.500 m² đạt chuẩn GSP, khoảng 1.800 mã hàng theo số lô và hạn dùng.",
+      "- Chủ trì đợt kiểm kê toàn kho ngày cuối mỗi tháng, so số đếm thực tế với tồn trên Fast Accounting, làm biên bản chênh lệch có chữ ký kế toán kho.",
+      "- Từ tháng 08/2024 tự đếm theo chu kỳ hằng tuần cho nhóm hàng giá trị cao (khoảng 200 mã) và tìm ra nguyên nhân sai lệch chủ yếu là xuất nhầm lô.",
+      "- Xuất hàng theo nguyên tắc FEFO, lập danh sách hàng cận hạn 90 ngày mỗi tuần cho phòng kinh doanh.",
+      "- Tạo phiếu nhập, phiếu xuất và phiếu điều chuyển trên phần mềm; làm báo cáo nhập – xuất – tồn hằng tuần bằng Excel (VLOOKUP, PivotTable).",
+      "- Hướng dẫn 2 nhân viên kho mới về quy trình nhận hàng và sắp xếp theo lô.",
+      "- Cập nhật số liệu nhập – xuất – tồn và hàng cận hạn vào file báo cáo tuần do trưởng kho lập sẵn.",
+      "",
+      "Công ty TNHH Bán lẻ Thời trang Hoa Sen (giả định) — Nhân viên kho",
+      "07/2021 – 01/2023",
+      "- Nhận hàng từ nhà cung cấp, kiểm đếm theo phiếu nhập, dán mã vạch và cất hàng lên kệ.",
+      "- Soạn hàng bằng máy quét mã vạch cầm tay cho 25 cửa hàng, đóng thùng theo bảng chia hàng.",
+      "",
+      "HỌC VẤN",
+      "Trường Cao đẳng Kinh tế Kỹ thuật Mẫu (giả định) — Kế toán doanh nghiệp, 2018 – 2021",
+      "",
+      "KỸ NĂNG",
+      "- Kiểm kê, đối chiếu tồn kho, quản lý hàng theo lô và hạn dùng",
+      "- Phần mềm: Fast Accounting, Excel (VLOOKUP, PivotTable), máy quét mã vạch",
+      "- Đã học khóa an toàn lao động nhưng chưa từng vận hành xe nâng; khi cần nâng hạ pallet thì phối hợp với nhân viên có chứng chỉ.",
+      "",
+      "CHỨNG CHỈ",
+      "- Khóa đào tạo Thực hành tốt bảo quản thuốc (GSP), 2023",
+      "- Tin học văn phòng IC3, 2020",
+      "",
+      "THÔNG TIN THÊM",
+      "Đã lập gia đình và sống gần khu công nghiệp nên có thể làm ca luân phiên."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "an.luu.g6@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 662"
+    },
+    {
+      "page": 1,
+      "text": "Số 7 hẻm 42 đường Giả Định, Phường Mẫu, TP. Hồ Chí Minh"
+    }
+  ]
+}

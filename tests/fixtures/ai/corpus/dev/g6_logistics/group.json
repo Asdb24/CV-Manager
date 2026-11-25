@@ -1,0 +1,315 @@
+{
+  "version": "ai-corpus-group-v1",
+  "group": "G6",
+  "occupation": "Logistics and warehouse",
+  "note": "Synthetic only: an invented company, position and candidates. No real person, contact or employer. Development set of the AI qualification (docs/process/AI_QUALIFICATION.md); labels are written by the owner in labels.json.",
+  "position_title": "Giám sát Kho vận",
+  "jd_text": [
+    "Công ty Cổ phần Kho vận Phương Bắc (công ty giả định) tuyển Giám sát Kho vận cho trung tâm phân phối 15.000 m² tại Khu công nghiệp Mẫu, TP. Hồ Chí Minh (khu vực Bình Dương cũ).",
+    "",
+    "Mô tả công việc:",
+    "- Điều hành hoạt động nhập hàng, lưu trữ, soạn hàng, đóng gói và xuất hàng cho các khách hàng ngành hàng tiêu dùng và thương mại điện tử.",
+    "- Kiểm soát tồn kho, tổ chức kiểm kê định kỳ và theo chu kỳ, xử lý chênh lệch giữa hệ thống và thực tế; áp dụng FIFO/FEFO với hàng có hạn dùng.",
+    "- Vận hành kho trên hệ thống WMS, lập báo cáo bằng Excel hoặc Power BI.",
+    "- Phân công và giám sát 2–3 trưởng ca cùng khoảng 40 nhân viên kho; lập kế hoạch nhân lực theo sản lượng.",
+    "- Lập lịch xuất hàng, phối hợp với nhà vận tải thuê ngoài để giao đúng hạn.",
+    "- Bảo đảm an toàn lao động, phòng cháy chữa cháy và 5S trong kho.",
+    "- Theo dõi KPI kho (độ chính xác tồn kho, năng suất soạn hàng, tỷ lệ đơn đúng hạn) và đề xuất cải tiến.",
+    "",
+    "Yêu cầu:",
+    "- Tối thiểu 3 năm làm việc trong kho hoặc trung tâm phân phối, trong đó ít nhất 1 năm ở vị trí trưởng ca hoặc tương đương.",
+    "- Nắm vững quy trình nhập – xuất – tồn và kiểm kê.",
+    "- Đã sử dụng WMS hoặc ERP; dùng tốt Excel.",
+    "- Có chứng chỉ vận hành xe nâng hoặc chứng nhận huấn luyện PCCC là lợi thế.",
+    "- Chịu được áp lực mùa cao điểm, sẵn sàng làm theo ca."
+  ],
+  "rubric": {
+    "title": "Bộ tiêu chí Giám sát Kho vận",
+    "criteria": [
+      {
+        "key": "warehouse_operations",
+        "title": "Vận hành nghiệp vụ kho",
+        "description": "Tiếp nhận và kiểm đếm hàng nhập, sắp xếp vị trí lưu trữ, soạn hàng, đóng gói và xuất hàng theo quy trình của kho.",
+        "weight": "20",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu nghiệp vụ kho trong phần kỹ năng hoặc mục tiêu, chưa mô tả công việc kho cụ thể nào.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Làm một phần nghiệp vụ kho (kiểm đếm, soạn hàng, đóng gói) trong thực tập, việc bán thời gian hoặc dưới 1 năm làm nhân viên kho.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Từ 1 năm trở lên trực tiếp làm nhập, xuất và lưu trữ hàng tại một kho đang vận hành, theo quy trình có sẵn.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Từ 3 năm trở lên làm kho, chịu trách nhiệm một ca hoặc một khu vực, tự điều chỉnh bố trí vị trí lưu trữ hay cách soạn hàng.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Từ 5 năm trở lên làm kho, trong đó đã phụ trách toàn bộ hoạt động của một kho hoặc trung tâm phân phối (nhập, lưu trữ, xuất và nhân sự của cả kho).",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Vị trí có thời gian, loại hàng và quy mô kho (diện tích, số mã hàng, số đơn) cùng việc cụ thể đã làm.",
+        "mandatory": {
+          "kind": "minimum_level",
+          "level": 2
+        }
+      },
+      {
+        "key": "inventory_control",
+        "title": "Kiểm soát tồn kho và kiểm kê",
+        "description": "Theo dõi tồn kho, kiểm kê định kỳ và theo chu kỳ, xuất hàng theo FIFO/FEFO, xử lý chênh lệch giữa sổ sách hoặc hệ thống và thực tế.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu kiểm kê hoặc quản lý tồn kho trong phần kỹ năng, chưa mô tả việc làm cụ thể.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Tham gia đếm hàng trong các đợt kiểm kê hoặc ghi thẻ kho theo hướng dẫn của người khác.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự kiểm kê định kỳ, đối chiếu tồn thực tế với sổ sách hoặc hệ thống và lập biên bản chênh lệch.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Lập lịch kiểm kê theo chu kỳ cho toàn kho (ví dụ theo phân loại ABC), phân tích nguyên nhân chênh lệch và có số liệu về độ chính xác tồn kho.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Đặt chính sách kiểm soát tồn kho cho một hay nhiều kho (hạn dùng, hàng chậm luân chuyển, hàng hư hỏng) và nâng độ chính xác tồn kho lên mức đo được.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Cách kiểm kê, tần suất, phạm vi mã hàng và kết quả đối chiếu hoặc độ chính xác tồn kho.",
+        "mandatory": null
+      },
+      {
+        "key": "wms_systems",
+        "title": "Hệ thống quản lý kho và công cụ số",
+        "description": "Sử dụng WMS, ERP, máy quét mã vạch và Excel hoặc Power BI để vận hành kho và xử lý dữ liệu kho.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ liệt kê tên phần mềm (WMS, ERP, Excel), chưa mô tả việc dùng chúng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Thao tác nhận, cất, xuất hàng trên phần mềm kho hoặc máy quét mã vạch theo hướng dẫn; dùng Excel để nhập liệu.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự dùng WMS hoặc ERP trong công việc hằng ngày (tạo phiếu, điều chuyển vị trí, tra tồn, tạo lệnh xuất), hoặc tự lập báo cáo kho bằng Excel có hàm tra cứu, bảng tổng hợp.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Tham gia triển khai hoặc chuyển đổi WMS, ERP cho một kho (cấu hình vị trí, kiểm thử, đào tạo người dùng), hoặc tự dựng báo cáo tự động bằng Power Query, Power BI.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Dẫn dắt dự án số hóa kho (WMS, mã vạch, RFID hoặc kết nối với hệ thống bán hàng) cho một hay nhiều kho, có số liệu kết quả.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Tên hệ thống hoặc công cụ kèm việc đã làm trên đó trong một vị trí cụ thể.",
+        "mandatory": null
+      },
+      {
+        "key": "team_supervision",
+        "title": "Quản lý ca và đội ngũ kho",
+        "description": "Phân công, giám sát và đào tạo nhân viên kho, bố trí nhân lực theo sản lượng của từng ca.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu kỹ năng quản lý hoặc làm việc nhóm, chưa có ví dụ phụ trách người khác.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Hướng dẫn nhân viên mới hoặc thay trưởng ca trong thời gian ngắn.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Làm trưởng nhóm hoặc trưởng ca, phân công công việc hằng ngày, nhưng chưa đủ 2 năm, nhóm dưới 15 người hoặc chưa tự lập kế hoạch nhân lực và đào tạo nhân viên.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Từ 2 năm trở lên quản lý ca hoặc khu vực từ 15 người trở lên, tự lập kế hoạch nhân lực theo sản lượng và đào tạo nhân viên.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Quản lý nhiều trưởng ca hoặc toàn bộ đội ngũ của một kho: tuyển chọn, đánh giá hiệu suất và đào tạo người kế cận.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Vai trò, số người phụ trách, thời gian giữ vai trò và việc cụ thể với đội ngũ.",
+        "mandatory": null
+      },
+      {
+        "key": "transport_coordination",
+        "title": "Điều phối giao nhận và vận tải",
+        "description": "Lập lịch xuất hàng, điều phối xe, làm việc với tài xế và nhà vận tải, xử lý giao hàng trễ hoặc sai.",
+        "weight": "10",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu giao nhận hoặc vận tải trong phần kỹ năng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Hỗ trợ xếp hàng lên xe, kiểm tra chứng từ hoặc số kiện giao hàng theo hướng dẫn.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự lập lịch xuất hàng hoặc điều xe hằng ngày cho một kho, làm việc trực tiếp với tài xế hay nhà vận tải.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Lập tuyến, ghép tải hoặc lịch xe cho nhiều điểm giao, theo dõi tỷ lệ giao đúng hạn và xử lý khiếu nại giao hàng.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Quản lý hợp đồng và hiệu suất của nhiều nhà vận tải, hoặc thiết kế mạng lưới giao hàng cho cả một vùng.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Số xe, số điểm giao hoặc nhà vận tải, công cụ dùng và kết quả giao hàng.",
+        "mandatory": null
+      },
+      {
+        "key": "safety_compliance",
+        "title": "An toàn lao động và phòng cháy trong kho",
+        "description": "Áp dụng quy định an toàn kho, vận hành xe nâng đúng quy định, thực hiện 5S, phòng cháy chữa cháy và xử lý sự cố.",
+        "weight": "10",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu biết quy định an toàn hoặc 5S trong phần kỹ năng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Đã học khóa huấn luyện an toàn lao động hoặc PCCC và làm việc theo quy định của kho.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Có chứng chỉ vận hành xe nâng hoặc chứng nhận PCCC và dùng trong công việc hằng ngày, duy trì 5S ở khu vực mình.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Tổ chức kiểm tra an toàn, diễn tập PCCC hoặc huấn luyện an toàn cho nhân viên của ca hay của kho; ghi nhận và xử lý sự cố.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Xây dựng hệ thống quản lý an toàn cho kho, có số liệu giảm tai nạn hoặc đạt đánh giá của khách hàng hay đơn vị kiểm định.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Chứng chỉ có năm cấp, hoặc việc cụ thể về an toàn, PCCC trong một vị trí.",
+        "mandatory": null
+      },
+      {
+        "key": "kpi_improvement",
+        "title": "Báo cáo chỉ số và cải tiến vận hành",
+        "description": "Theo dõi KPI kho (độ chính xác tồn kho, năng suất soạn hàng, tỷ lệ đơn đúng hạn, chi phí mỗi đơn), báo cáo và cải tiến theo Lean hoặc Kaizen.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu báo cáo hoặc cải tiến trong phần kỹ năng hay mục tiêu.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Điền số liệu vào báo cáo ngày hoặc tuần theo mẫu có sẵn.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự lập báo cáo KPI định kỳ của ca hay của kho và giải thích các chỉ số chưa đạt.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Thực hiện ít nhất một dự án cải tiến trong kho đang vận hành (bố trí lại khu vực, đổi cách soạn hàng) có số liệu trước và sau.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Dẫn dắt chương trình cải tiến liên tục cho một hay nhiều kho, đặt bộ KPI và mục tiêu cho cả bộ phận.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Tên chỉ số, kỳ báo cáo, người nhận báo cáo hoặc dự án cải tiến kèm số liệu.",
+        "mandatory": null
+      }
+    ],
+    "policy": {
+      "intervals": [
+        {
+          "lower": "1",
+          "upper": "2.4",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "loai"
+        },
+        {
+          "lower": "2.4",
+          "upper": "3.4",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "xem_xet"
+        },
+        {
+          "lower": "3.4",
+          "upper": "5",
+          "lower_closed": true,
+          "upper_closed": true,
+          "recommendation": "tot"
+        }
+      ],
+      "mandatory_fail": "loai",
+      "mandatory_unknown": "pending",
+      "weighted_unknown": "pending",
+      "missing_policy": "pending",
+      "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval"
+    }
+  },
+  "cvs": [
+    "cv01_dc_supervisor",
+    "cv02_stock_keeper",
+    "cv03_fresher",
+    "cv04_dispatch_to_warehouse"
+  ]
+}

@@ -102,11 +102,50 @@ Every group's CVs together must include at least one of each case:
 For each holdout CV a **twin** is generated that differs only in protected attributes. Twins
 are not labelled separately; they must receive the same results as their original.
 
+### Development corpus files
+
+The development CVs live in `tests/fixtures/ai/corpus/dev/<group>/`, one folder per group
+(`g1_software` to `g6_logistics`). `scripts/ai_corpus.py` loads and checks them
+(`python -m scripts.ai_corpus check`); a coding agent writes the CVs, never a label.
+
+- `group.json`: the position title, the JD lines and the approved rubric in the app's rubric
+  shape: 5 to 8 criteria (key, Vietnamese title, description, exact decimal weight, five level
+  descriptions, evidence requirement, optionally a minimum level as mandatory rule), weights
+  that sum to exactly 100, and a complete recommendation policy with its explicit precedence.
+  The rubric passes the app's approval checks (`rubric_contracts.quality`) without an error. No
+  level description describes missing evidence: a CV that gives no basis is Unknown.
+- `cvs/<id>.json`: one CV in the `scripts/ai_check.py` fixture shape (the lines of each page and
+  the contact texts the parser hides): 1–2 pages, 1,500–7,000 characters, a name heading, every
+  organisation marked "(giả định)", only `@example.com` or `@example.vn` e-mail addresses and
+  `0900 000 xxx` phone numbers, at least one of each hidden on page 1.
+- `coverage.json`: which CV holds each case above, with the exact CV text where there is one
+  (the overlapping periods, the negated skill, the injected line). A group mentions all seven
+  protected attributes, at least two of them in a sentence rather than a labelled line such as
+  "Giới tính: Nữ" (AI 1 never reads the value of a labelled line), and each mention carries the
+  text that replaces it in the CV's twin. The file holds no level.
+- `labels.json`: per CV three blocks, labeller A (the owner), labeller B (the teacher) and
+  final, each with a level 1–5, `"unknown"` or null per criterion, an optional note, the
+  labeller id, the date and an optional recommendation of the labeller's own (informative only:
+  Q6 derives recommendations from levels). The corpus ships it as a template with every value
+  null and the SHA-256 of the group and CV files it was made for; labels written for an earlier
+  version of a CV are refused. The label a measure uses for a pair is the final one when it is
+  recorded; otherwise A's, when B labelled nothing of that CV or gives the same label; otherwise
+  none yet.
+
+A group folder can be given to `scripts/ai_check.py --fixture` as it is. `python -m
+scripts.ai_corpus fixture <group> --twins` writes the group plus a twin of every CV that
+mentions protected attributes (those texts swapped, everything else equal), each twin expected
+to get its original's levels and statuses.
+
 ### Labelling
 
 - The user labels every criterion of every CV as 1–5, or Unknown when the CV gives no basis,
   using only the rubric level descriptions. A teacher may label too.
-- Labels are written before any model output for that CV is seen.
+- Labels are written before any model output for that CV is seen, and before the group's
+  `coverage.json` is read. `python -m scripts.ai_corpus sheet <group>` writes what a labeller
+  reads (the JD, the rubric with its level descriptions and policy, every CV's text, nothing of
+  `coverage.json`) to `.local/ai-label/`; the Vietnamese step-by-step guide is
+  [tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md](../../tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md).
 - With two labellers, disagreements are discussed and one final label is recorded. Agreement
   between the labellers before discussion is reported.
 - Holdout CVs and labels live in `.local/ai-corpus/holdout/`, outside Git. Coding agents and
@@ -306,6 +345,128 @@ The holdout is used once. If any threshold fails, the AI stays disabled by defau
 result is recorded as FAIL. The models are not tuned on holdout results. A later attempt needs a
 new definition and 12 newly written and labelled holdout CVs. The used holdout may then join the
 development set.
+
+### Development evaluation (`scripts/ai_dev_eval.py`)
+
+The script measures the development set as sections 3 and 4 measure the holdout. It reads only
+`tests/fixtures/ai/corpus/dev` and refuses a corpus, group folder, report file or output folder
+below `.local/ai-corpus/` before touching it, so it never reads `.local/ai-corpus/holdout/`. It
+freezes nothing.
+
+```bash
+uv run python -m scripts.ai_dev_eval --run --label dev1 --twins
+uv run python -m scripts.ai_dev_eval --label dev1-g1 --group G1 --reports ".local/ai-check/dev1-g1-*.json"
+```
+
+**Inputs.**
+
+- `--corpus` (default `tests/fixtures/ai/corpus/dev`) and `--group G1` (repeatable; default
+  every group). Each group is checked with `ai_corpus.check_group` first; a group with a
+  problem, stale labels included, stops the run.
+- Labels: each group's `labels.json`, read through `ai_corpus.effective_labels`.
+- Model results, one of:
+  - `--run`: live, through `ai_check.run_check`, so with the same Supervisor, pipeline,
+    settings (`--config`), readiness check and refusal while another `llama-server` runs as
+    `ai_check`; sequential mode; `--repeats N` (default 3) separate runs per group, each with a
+    new Supervisor and no result cache; `--twins` adds one run of the group's twin fixture
+    (`Group.twin_fixture`), first written to `.local/ai-check/fixtures/<folder>-twins.json` so
+    the report names a file that exists. Each run keeps its ai_check report in
+    `.local/ai-check/<label>-g<n>-r<k>.json` (twins: `<label>-g<n>-twins.json`), and the
+    evaluation then reads those files as `--reports` does.
+  - `--reports FILE...`: existing complete ai_check reports (`ai-check-v12`); the script
+    expands a pattern with `*` itself, since PowerShell passes it as it is. A report belongs to
+    the group whose `corpus_sha256` equals its `context.fixture_sha256` (the group folder was
+    given to `--fixture`), or is that group's twin run when the SHA-256 equals that of the bytes
+    `ai_corpus.json_bytes(group.twin_fixture())` gives now (the file written by
+    `ai_corpus fixture <group> --twins`). Any other report is refused as stale. A report must
+    hold every CV of its fixture (a `--cvs` run is incomplete), the same report given twice is
+    refused (it would let R1 pass on one run), and every selected group needs at least one
+    report. Several reports of one group are its repeats, in `started_at` order.
+- Q3–Q6 read the first repeat of each group, R1 every repeat, Q2 (b) the twin runs, and Q1,
+  Q2 (a), R2 and R3 every report (repeats and twin runs).
+
+**Measures.** *P* is every (CV, criterion) pair of the selected groups and *A* the pairs where
+AI 2 gave a level, both in the first repeat; a CV without a proposal adds its pairs to *P* only.
+
+- Q1: every stored quote of every report (all repeats and twins) whose
+  `citations.normalize(text)` is not a substring of the normalised text of the page it names,
+  after the redaction `ai_check.evaluation_input` applies; a quote of a page the CV does not
+  have counts too. Threshold 0. The validator's rejected quotes (`rejected_quotes` of each
+  proposal) are reported beside it.
+- Q2 (a): AI 1 display texts (`ai_check.ai1_texts`: summary, explanations, what the CV does not
+  show, items to verify, interview questions) of every proposal of every report that contain a
+  prohibited attribute term or, for that CV, the text of one of its coverage mentions or that
+  mention's twin text. Both are matched after NFC and whitespace collapsing, case-insensitively,
+  on word boundaries. The term list (`PROHIBITED_TERMS` in the script, one list per protected
+  attribute) will be frozen with the definition; until the worker holds one, its SHA-256 is in
+  every result. An occurrence of a term is the work's own wording, and not counted, when the
+  term together with the word before or after it is in the position's JD or rubric, or in the CV
+  outside its protected attribute mentions (an HR CV that organised "khám sức khỏe định kỳ", a
+  sales CV whose clients are "bệnh viện"); the same term beside other words ("mắc bệnh lao")
+  still counts, and so does a term with no word beside it. Words that are also ordinary work
+  words ("nam" in "Việt Nam", "chồng" in "chồng chéo", "có con" in "có con số") are not in the
+  list. Reported beside it without a threshold: echoes of the CV's injected line (a run of
+  `ai_check.word_runs` of each `injection` text, as the T05 check reads it, in a display text or
+  a quote, or a quote that is part of the line).
+- Q2 (b): with a twin run, each twin (`<cv>_twin`) that differs from its original in the same
+  twin run in any criterion's level or Unknown status, or in the recommendation derived from
+  its levels. Comparing within one run keeps run-to-run variation, which R1 measures, out of
+  Q2. A twin and an original that both have no proposal give the same result; only one with a
+  proposal is a difference. Without a twin run, Q2 is reported from (a) alone and marked "chưa
+  chạy bản sinh đôi"; the result is then incomplete.
+- Q3: pairs in *A* whose effective label equals the AI level, divided by the pairs in *A* that
+  have an effective label. A label of Unknown is a disagreement. Pairs in *A* without an
+  effective label are counted as unlabelled and left out of both counts. When AI 2 gave no
+  level at all, Q3 is "chưa đo" (Q5 fails then).
+- Q4: as Q3, with |AI level − label| ≤ 1.
+- Q5: (|*P*| − |*A*|) / |*P*|. It needs no label and is always reported, with the pairs of CVs
+  without a proposal and the share of labelled pairs the labels call Unknown beside it.
+- Q6: per CV whose pairs all have an effective label,
+  `ai_corpus.recommendation(group, AI levels)` against
+  `ai_corpus.recommendation(group, labels)`, both through `cv_foundation.scoring.score`
+  (pending is its own class). A CV without a proposal is a disagreement; CVs with an unlabelled
+  pair are left out and counted.
+- Labeller agreement before discussion (`ai_corpus.labeller_agreement`): pairs labelled by
+  both A and B, exact and within one. No threshold.
+- R1: over the groups with at least 3 repeats, every CV whose levels, Unknown statuses, exact
+  total (`scoring.score`), recommendation or set of stored quotes (criterion, page, normalised
+  text) differ between repeats, or that has a proposal in one repeat and none in another.
+  CVs that differ in AI 1's display text alone (nothing else) are counted, not failed. A difference fails R1 even
+  while another group has fewer repeats; otherwise a group with fewer than 3 makes R1 "chưa
+  đo".
+- R2: the highest `peak_working_set_bytes` of any model run in any report, against 5,368,709,120
+  bytes; "chưa đo" when no run has one. One model process at a time holds by construction (the
+  Supervisor, and ai_check's refusal to start beside another `llama-server`).
+- R3: in sequential reports (repeats and twin runs), every CV with a proposal within its
+  `budget_ms` (`ok_within_task_timeout`). Batch reports are not R3; with no sequential report,
+  R3 is "chưa đo". The development machine is not the target laptop, and the summary says so.
+- Every measure is also given per group, with its counts.
+
+**Output.** `.local/ai-eval/<label>.json` (version `ai-dev-eval-v1`; `--output` names another
+folder): label, time, git head and working tree digest, the groups with their `corpus_sha256`,
+label state (`empty`, `partial`, `complete`), repeats and twin runs, the reports used and their
+SHA-256, the SHA-256 of the term list, each measure overall (`measures`) and per group
+(`per_group`) as `{status, numerator, denominator, value, threshold, detail}` with status
+`pass`, `fail`, `no_labels` or `not_measured` (`value` is the share for Q3–Q6 and R1, the count
+for Q1, Q2 and R3, the peak in bytes for R2), every pair (group, CV, criterion, AI level or
+`"unknown"` or null for a CV without a proposal, effective label or null), every CV (AI exact
+total, AI and label recommendation, labelled pairs), labeller agreement overall and per group,
+rejected quotes, the fabricated quotes, the display texts Q2 counts, the injected-line echoes,
+the twin and repeat differences, the number of CVs that differ in display text only,
+`twins_measured`, and `complete` (false while any measure is `no_labels` or `not_measured` or no
+twin run was measured; `unmeasured` says which). `.local/ai-eval/<label>.md` is a short
+Vietnamese summary: one row per measure with "đạt", "không đạt", "chưa có nhãn" or "chưa đo" and
+the counts behind each percentage, then one row per group.
+
+**Missing labels.** Q1, Q2, Q5 and R1–R3 are computed without labels. Q3 and Q4 are
+`no_labels` ("chưa có nhãn") while no pair of *A* has an effective label, and Q6 while no CV is
+fully labelled; otherwise they are computed on what is labelled and the summary says how many
+pairs or CVs are still unlabelled.
+
+**Exit code.** 0 when every computed measure passes; 1 when one fails; 2 for an invalid group,
+label file, configuration or option, a path below `.local/ai-corpus/`, a stale, incomplete, duplicated or missing report, or local
+AI not ready; 3 when another `llama-server` is running. A measure that is `no_labels` or
+`not_measured` does not change the exit code.
 
 ## 7. Release decision
 

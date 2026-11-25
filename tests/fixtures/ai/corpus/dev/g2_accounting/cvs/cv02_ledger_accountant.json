@@ -1,0 +1,61 @@
+{
+  "id": "cv02_ledger_accountant",
+  "pages": [
+    [
+      "LÊ QUANG VINH",
+      "Kế toán tổng hợp",
+      "Email: vinh.le.g2@example.vn | Điện thoại: 0900 000 622",
+      "Địa chỉ: Số 8 ngõ 15 đường Mô Phỏng, Quận Mẫu, Hà Nội",
+      "Tuổi: 29",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Củng cố kinh nghiệm kế toán tổng hợp tại doanh nghiệp phân phối, hướng tới vị trí kế toán trưởng trong 3–4 năm tới.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty Cổ phần Phân phối Thiết bị Điện Trường Thịnh (giả định) — Kế toán tổng hợp",
+      "10/2023 – nay",
+      "- Hạch toán và đối chiếu sổ chi tiết với sổ cái cho doanh nghiệp có 3 chi nhánh, doanh thu khoảng 350 tỷ đồng mỗi năm.",
+      "- Kết chuyển, khóa sổ hằng tháng và lập bảng cân đối số phát sinh; từ 01/2026 kiểm tra bút toán của 2 kế toán phần hành (kho và công nợ) trước khi khóa sổ.",
+      "- Tự lập báo cáo tài chính năm 2024 và 2025 theo Thông tư 200, chuẩn bị hồ sơ và giải trình số dư công nợ cho kiểm toán độc lập.",
+      "- Lập và nộp tờ khai thuế GTGT hằng tháng, TNCN hằng quý trên HTKK và cổng thuế điện tử; chuẩn bị số liệu quyết toán thuế TNDN để kế toán trưởng soát xét và ký.",
+      "- Dùng MISA SME hằng ngày ở các phân hệ tiền, kho, công nợ và tài sản cố định; dựng file Excel đối chiếu công nợ bằng SUMIFS và PivotTable cho khoảng 1.200 khách hàng.",
+      "",
+      "Công ty TNHH Vận tải Hải Đăng (giả định) — Kế toán công nợ",
+      "06/2021 – 09/2023",
+      "- Theo dõi công nợ phải thu của khoảng 300 khách hàng doanh nghiệp, lập biên bản đối chiếu công nợ hằng quý.",
+      "- Nhập hóa đơn đầu vào, đầu ra trên Fast Accounting và hạch toán theo hướng dẫn của kế toán tổng hợp.",
+      "",
+      "Kế toán dịch vụ tự do (làm ngoài giờ)",
+      "01/2024 – 12/2025",
+      "- Làm sổ sách, kê khai thuế GTGT hằng quý cho 1 công ty thương mại nhỏ và lập tờ khai thuế khoán năm cho 3 hộ kinh doanh.",
+      "",
+      "HỌC VẤN",
+      "Trường Đại học Thương mại Mẫu (giả định) — Cử nhân Kế toán, 2017 – 2021",
+      "",
+      "KỸ NĂNG",
+      "- Phần mềm: MISA SME, Fast Accounting, HTKK, hóa đơn điện tử",
+      "- Excel: SUMIFS, VLOOKUP, PivotTable",
+      "- Thuế: GTGT, TNCN, TNDN; chưa từng làm việc trực tiếp với cơ quan thuế trong đợt kiểm tra hay thanh tra.",
+      "",
+      "CHỨNG CHỈ",
+      "Chứng chỉ Kế toán thực hành trên phần mềm MISA, Trung tâm Đào tạo Sao Khuê (giả định), 2021",
+      "",
+      "THÔNG TIN THÊM",
+      "Đã kết hôn và có một con nhỏ; sẵn sàng tăng ca trong các đợt khóa sổ và quyết toán cuối năm."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "vinh.le.g2@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 622"
+    },
+    {
+      "page": 1,
+      "text": "Số 8 ngõ 15 đường Mô Phỏng, Quận Mẫu, Hà Nội"
+    }
+  ]
+}

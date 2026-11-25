@@ -1,0 +1,64 @@
+{
+  "id": "cv03_fresher",
+  "pages": [
+    [
+      "HOÀNG GIA HUY",
+      "Junior Tester",
+      "Email: huy.hoang.g1@example.vn | Điện thoại: 0900 000 613",
+      "Địa chỉ: Số 3 ngõ 7 đường Thử Nghiệm, Quận Mẫu, Đà Nẵng",
+      "Tuổi: 23",
+      "Quê quán: Thanh Hóa",
+      "Dân tộc: Tày",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Kỹ sư mới tốt nghiệp ngành Kỹ thuật phần mềm, muốn làm kiểm thử lâu dài và phát triển theo hướng kiểm thử tự động.",
+      "",
+      "HỌC VẤN",
+      "Trường Đại học Bách khoa Mẫu (giả định) — Kỹ sư Kỹ thuật phần mềm, 09/2021 – 06/2025, điểm trung bình 3,2/4",
+      "Đồ án tốt nghiệp: xây dựng bộ kiểm thử tự động cho một website thương mại điện tử mẫu bằng Cypress, gồm 85 kịch bản, chạy bằng GitHub Actions trên kho mã cá nhân.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty Cổ phần Thương mại Điện tử Mây Trắng (giả định) — Junior Tester",
+      "07/2025 – nay",
+      "- Kiểm thử chức năng và hồi quy cho website bán hàng và trang quản trị đơn hàng.",
+      "- Tự viết test case cho các tính năng mới của 3 sprint gần nhất (giỏ hàng, mã giảm giá, đổi trả).",
+      "- Viết kịch bản Cypress cho luồng đăng nhập và giỏ hàng, chạy trên máy cá nhân trước khi bàn giao; chưa đưa vào CI của công ty.",
+      "- Viết câu SELECT để kiểm tra đơn hàng sau khi đặt trên môi trường kiểm thử.",
+      "- Ghi lỗi trên Jira và tham gia daily standup của nhóm.",
+      "",
+      "Công ty TNHH Phần mềm Sông Hàn (giả định) — Thực tập sinh QA",
+      "06/2024 – 12/2024 (song song với năm học thứ tư)",
+      "- Thực hiện kiểm thử theo test case có sẵn cho ứng dụng web đặt lịch khám, ghi lỗi trên Jira theo mẫu của nhóm.",
+      "- Viết thêm 30 test case cho chức năng đổi lịch dưới sự hướng dẫn của người kèm cặp.",
+      "- Gửi request bằng Postman để kiểm tra API đăng nhập và đặt lịch.",
+      "",
+      "Trung tâm Gia sư Tin học Mẫu (giả định) — Gia sư bán thời gian",
+      "09/2022 – 05/2025",
+      "- Dạy lập trình Python căn bản cho học sinh trung học phổ thông, 6 giờ mỗi tuần.",
+      "",
+      "KỸ NĂNG",
+      "- Kiểm thử: viết test case, kiểm thử chức năng, kiểm thử hồi quy",
+      "- Công cụ: Cypress (JavaScript), Postman, Jira, Git",
+      "- Cơ sở dữ liệu: SQL căn bản (MySQL)",
+      "- Chưa từng làm kiểm thử hiệu năng; mới đọc tài liệu giới thiệu JMeter.",
+      "- Tiếng Anh: đọc hiểu tài liệu kỹ thuật, TOEIC 650 (2025)",
+      "",
+      "HOẠT ĐỘNG",
+      "Thành viên ban tổ chức cuộc thi lập trình của Câu lạc bộ Tin học trường (2023, 2024)."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "huy.hoang.g1@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 613"
+    },
+    {
+      "page": 1,
+      "text": "Số 3 ngõ 7 đường Thử Nghiệm, Quận Mẫu, Đà Nẵng"
+    }
+  ]
+}

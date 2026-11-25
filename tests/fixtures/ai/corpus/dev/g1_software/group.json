@@ -1,0 +1,280 @@
+{
+  "version": "ai-corpus-group-v1",
+  "group": "G1",
+  "occupation": "Software and IT",
+  "note": "Synthetic only: an invented company, position and candidates. No real person, contact or employer. Development set of the AI qualification (docs/process/AI_QUALIFICATION.md); labels are written by the owner in labels.json.",
+  "position_title": "Kỹ sư Kiểm thử Phần mềm (QA)",
+  "jd_text": [
+    "Công ty TNHH Phần mềm Ánh Dương (công ty giả định) tuyển Kỹ sư Kiểm thử Phần mềm làm việc tại TP. Hồ Chí Minh.",
+    "",
+    "Mô tả công việc:",
+    "- Phân tích tài liệu yêu cầu, viết test case và test plan cho ứng dụng web và mobile của khách hàng trong lĩnh vực tài chính và bán lẻ.",
+    "- Thực hiện kiểm thử chức năng, kiểm thử hồi quy và kiểm thử chấp nhận cùng khách hàng.",
+    "- Xây dựng và duy trì kịch bản kiểm thử tự động (Playwright, Selenium hoặc Cypress) chạy trong CI.",
+    "- Kiểm thử REST API bằng Postman hoặc REST Assured, dùng SQL để kiểm tra dữ liệu sau mỗi thao tác.",
+    "- Ghi nhận và theo dõi lỗi trên Jira, tham gia quy trình Scrum cùng nhóm phát triển.",
+    "- Tham gia kiểm thử hiệu năng trước các đợt phát hành lớn.",
+    "",
+    "Yêu cầu:",
+    "- Tối thiểu 2 năm kinh nghiệm kiểm thử phần mềm.",
+    "- Viết được test case rõ ràng, nắm các kỹ thuật thiết kế ca kiểm thử.",
+    "- Đã dùng ít nhất một công cụ kiểm thử tự động là lợi thế lớn.",
+    "- Biết SQL cơ bản và kiểm thử API.",
+    "- Đọc hiểu tài liệu tiếng Anh, viết được báo cáo lỗi bằng tiếng Anh.",
+    "- Có chứng chỉ ISTQB là một lợi thế."
+  ],
+  "rubric": {
+    "title": "Bộ tiêu chí Kỹ sư Kiểm thử Phần mềm",
+    "criteria": [
+      {
+        "key": "manual_testing",
+        "title": "Thiết kế và thực hiện kiểm thử thủ công",
+        "description": "Phân tích yêu cầu, viết test case, test plan và thực hiện kiểm thử chức năng, hồi quy cho sản phẩm phần mềm.",
+        "weight": "25",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu kiểm thử thủ công trong phần kỹ năng hoặc mục tiêu, không mô tả việc kiểm thử cụ thể nào.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Thực hiện kiểm thử theo test case có sẵn trong bài tập, đồ án hoặc thực tập; chưa tự viết test case cho sản phẩm thật.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự viết test case và thực hiện kiểm thử chức năng, hồi quy cho sản phẩm thật, nhưng chưa đủ 3 năm hoặc chưa tự lập test plan hay chiến lược kiểm thử.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Từ 3 năm trở lên kiểm thử sản phẩm thật, tự lập test plan hoặc chiến lược kiểm thử cho một phân hệ hay một bản phát hành.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Từ 5 năm trở lên, dẫn dắt nhóm kiểm thử hoặc đặt quy trình kiểm thử cho nhiều dự án.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Vị trí hoặc dự án có thời gian, loại sản phẩm, tài liệu kiểm thử đã viết và vai trò cụ thể.",
+        "mandatory": {
+          "kind": "minimum_level",
+          "level": 2
+        }
+      },
+      {
+        "key": "test_automation",
+        "title": "Kiểm thử tự động",
+        "description": "Viết và duy trì kịch bản kiểm thử tự động cho giao diện web, mobile hoặc API bằng công cụ như Selenium, Playwright, Cypress, Appium.",
+        "weight": "20",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ liệt kê tên công cụ kiểm thử tự động, chưa có kịch bản hay dự án nào dùng chúng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Viết kịch bản tự động trong khóa học, bài tập hoặc dự án cá nhân; chưa chạy cho sản phẩm thật.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Viết và sửa kịch bản tự động cho sản phẩm thật trên framework có sẵn.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Tự xây dựng framework kiểm thử tự động (cấu trúc dự án, page object, dữ liệu kiểm thử) và đưa vào chạy trong CI.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Định hướng chiến lược tự động hóa cho nhiều sản phẩm hoặc nhiều nhóm, có số liệu về độ phủ hay thời gian kiểm thử hồi quy giảm được.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Công cụ, ngôn ngữ, phạm vi kịch bản và nơi chạy (máy cá nhân, CI) trong một dự án cụ thể.",
+        "mandatory": null
+      },
+      {
+        "key": "api_database",
+        "title": "Kiểm thử API và kiểm tra dữ liệu",
+        "description": "Kiểm thử REST API (Postman, REST Assured) và dùng SQL để kiểm tra dữ liệu sau thao tác.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu Postman hoặc SQL trong phần kỹ năng, không kèm việc làm cụ thể.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Gửi request thủ công bằng Postman hoặc viết câu SELECT đơn giản trong bài tập, thực tập hay việc kiểm tra nhanh.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Kiểm thử API của sản phẩm thật theo tài liệu, viết truy vấn SQL có điều kiện và JOIN để đối chiếu dữ liệu.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Viết bộ kiểm thử API tự động có kiểm tra schema và luồng xác thực, chuẩn bị dữ liệu kiểm thử bằng SQL.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Thiết kế chiến lược kiểm thử tích hợp giữa nhiều dịch vụ, gồm kiểm thử hợp đồng API hoặc kiểm tra dữ liệu trên quy mô lớn.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Tên công cụ kèm hệ thống hay API được kiểm thử và việc đã làm với dữ liệu.",
+        "mandatory": null
+      },
+      {
+        "key": "defect_process",
+        "title": "Quản lý lỗi và quy trình làm việc",
+        "description": "Ghi nhận, theo dõi lỗi trên công cụ quản lý (Jira, Redmine) và làm việc theo quy trình Agile/Scrum cùng nhóm phát triển.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu tên công cụ quản lý lỗi hoặc Agile, không mô tả việc làm.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Ghi lỗi theo mẫu có sẵn trong thực tập hoặc dự án nhỏ.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Ghi và theo dõi vòng đời lỗi trên Jira hoặc công cụ tương đương, tham gia các buổi Scrum của nhóm.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Phân loại mức độ nghiêm trọng, ưu tiên lỗi cùng trưởng nhóm và báo cáo chất lượng cho mỗi bản phát hành.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Xây dựng hoặc cải tiến quy trình quản lý lỗi và chỉ số chất lượng cho cả bộ phận.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Công cụ, quy trình và việc cụ thể với lỗi hoặc báo cáo chất lượng.",
+        "mandatory": null
+      },
+      {
+        "key": "performance_testing",
+        "title": "Kiểm thử hiệu năng",
+        "description": "Lập kịch bản và chạy kiểm thử tải, kiểm thử hiệu năng (JMeter, k6, Gatling) và đọc kết quả đo.",
+        "weight": "10",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu tên công cụ kiểm thử hiệu năng, chưa có lần chạy nào.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Chạy kịch bản tải có sẵn trong khóa học hoặc theo hướng dẫn, chưa tự đọc kết quả.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự viết kịch bản tải cho một chức năng của sản phẩm thật và báo cáo thời gian phản hồi.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Lập kế hoạch kiểm thử hiệu năng cho một hệ thống và chỉ ra điểm nghẽn có số liệu đo được.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Chịu trách nhiệm hiệu năng cho nhiều hệ thống, đặt ngưỡng và đưa kiểm thử hiệu năng vào quy trình phát hành.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Công cụ, hệ thống được đo, số người dùng hoặc tải giả lập và kết quả đo.",
+        "mandatory": null
+      },
+      {
+        "key": "english_docs",
+        "title": "Tiếng Anh trong công việc kiểm thử",
+        "description": "Đọc tài liệu yêu cầu, viết test case và báo cáo lỗi bằng tiếng Anh, trao đổi với khách hàng nước ngoài.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ ghi biết tiếng Anh, không kèm chứng chỉ hay việc dùng tiếng Anh cụ thể.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Đọc hiểu tài liệu tiếng Anh hoặc có chứng chỉ tiếng Anh, nhưng chưa nêu việc viết tài liệu hay trao đổi bằng tiếng Anh trong dự án thật.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Viết test case hoặc báo cáo lỗi bằng tiếng Anh trong dự án thật.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Trao đổi trực tiếp (họp, email) bằng tiếng Anh với khách hàng hoặc đồng nghiệp nước ngoài trong dự án thật, hoặc viết tài liệu kiểm thử bằng tiếng Anh kèm chứng chỉ tương đương IELTS 6.5 hay TOEIC 750 trở lên.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Trình bày và thống nhất phạm vi kiểm thử bằng tiếng Anh với khách hàng, viết tài liệu quy trình bằng tiếng Anh cho cả nhóm.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Chứng chỉ có điểm, hoặc tài liệu, cuộc trao đổi bằng tiếng Anh trong một công việc cụ thể.",
+        "mandatory": null
+      }
+    ],
+    "policy": {
+      "intervals": [
+        {
+          "lower": "1",
+          "upper": "2.5",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "loai"
+        },
+        {
+          "lower": "2.5",
+          "upper": "3.5",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "xem_xet"
+        },
+        {
+          "lower": "3.5",
+          "upper": "5",
+          "lower_closed": true,
+          "upper_closed": true,
+          "recommendation": "tot"
+        }
+      ],
+      "mandatory_fail": "loai",
+      "mandatory_unknown": "pending",
+      "weighted_unknown": "pending",
+      "missing_policy": "pending",
+      "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval"
+    }
+  },
+  "cvs": [
+    "cv01_senior_qa",
+    "cv02_manual_tester",
+    "cv03_fresher",
+    "cv04_dev_to_qa"
+  ]
+}

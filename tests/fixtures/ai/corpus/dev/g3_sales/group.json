@@ -1,0 +1,279 @@
+{
+  "version": "ai-corpus-group-v1",
+  "group": "G3",
+  "occupation": "Sales and business development",
+  "note": "Synthetic only: an invented company, position and candidates. No real person, contact or employer. Development set of the AI qualification (docs/process/AI_QUALIFICATION.md); labels are written by the owner in labels.json.",
+  "position_title": "Nhân viên Kinh doanh B2B Thiết bị Văn phòng",
+  "jd_text": [
+    "Công ty Cổ phần Thiết bị Văn phòng Kim Long (công ty giả định) tuyển Nhân viên Kinh doanh B2B làm việc tại Hà Nội, phụ trách khách hàng doanh nghiệp, trường học và cơ quan ở Hà Nội và các tỉnh lân cận.",
+    "",
+    "Mô tả công việc:",
+    "- Tìm kiếm khách hàng doanh nghiệp mới có nhu cầu mua hoặc thuê máy photocopy, máy in đa chức năng, máy chiếu và hợp đồng bảo trì.",
+    "- Khảo sát nhu cầu in ấn của khách hàng, đề xuất cấu hình máy và phương án mua, thuê hoặc thuê theo số bản in; lập báo giá và đàm phán hợp đồng.",
+    "- Đạt chỉ tiêu doanh số tháng, quý và năm do Trưởng phòng Kinh doanh giao.",
+    "- Chăm sóc khách hàng hiện có: theo dõi lịch bảo trì, gia hạn hợp đồng thuê, bán thêm vật tư và nâng cấp máy.",
+    "- Cập nhật khách hàng, cơ hội bán hàng trên phần mềm CRM của công ty và báo cáo kết quả hằng tuần.",
+    "- Phối hợp với bộ phận kỹ thuật lắp đặt, bàn giao máy và hướng dẫn khách hàng sử dụng.",
+    "",
+    "Yêu cầu:",
+    "- Tối thiểu 2 năm kinh nghiệm kinh doanh, ưu tiên bán hàng cho khách hàng doanh nghiệp (B2B).",
+    "- Có kinh nghiệm tự tìm khách hàng, lập báo giá và đàm phán hợp đồng.",
+    "- Hiểu biết về máy in, máy photocopy hoặc thiết bị văn phòng là lợi thế lớn.",
+    "- Sử dụng thành thạo Excel, đã dùng phần mềm CRM là lợi thế.",
+    "- Chịu được áp lực doanh số, sẵn sàng đi công tác các tỉnh lân cận Hà Nội."
+  ],
+  "rubric": {
+    "title": "Bộ tiêu chí Nhân viên Kinh doanh B2B Thiết bị Văn phòng",
+    "criteria": [
+      {
+        "key": "prospecting",
+        "title": "Tìm kiếm và phát triển khách hàng mới",
+        "description": "Tự tìm, liên hệ và tạo cơ hội bán hàng với khách hàng doanh nghiệp, trường học, cơ quan mới qua gọi điện, gặp trực tiếp, hội chợ, đối tác giới thiệu.",
+        "weight": "20",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu tìm kiếm khách hàng trong phần kỹ năng hoặc mục tiêu, không kèm việc làm cụ thể.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Gọi điện, nhắn tin hoặc hẹn gặp theo danh sách khách hàng có sẵn do công ty giao (thực tập, tập sự, bán thời gian), có số cuộc gọi hoặc cuộc hẹn; khách hàng mới chủ yếu đến từ danh sách được giao.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự tìm nguồn và liên hệ khách hàng doanh nghiệp mới ngoài danh sách được giao (gọi lạnh, gặp trực tiếp, hội chợ, người quen giới thiệu), có số cuộc gặp hoặc số khách hàng mới trong một khoảng thời gian.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Từ 3 năm trở lên phát triển khách hàng doanh nghiệp, tự xây kênh tìm khách riêng (đối tác giới thiệu, hiệp hội, mạng xã hội nghề nghiệp) và mở được một khu vực hoặc một ngành khách hàng mới.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Lập kế hoạch phát triển thị trường cho cả nhóm hoặc một vùng, hướng dẫn người khác tìm khách và có số liệu khách hàng mới của cả nhóm.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Cách tìm khách, loại khách hàng, khu vực và số khách hàng hoặc cuộc gặp mới trong một khoảng thời gian cụ thể.",
+        "mandatory": null
+      },
+      {
+        "key": "consultative_selling",
+        "title": "Tư vấn giải pháp và đàm phán hợp đồng",
+        "description": "Khảo sát nhu cầu của khách hàng doanh nghiệp, đề xuất cấu hình thiết bị và phương án mua, thuê, lập báo giá, đàm phán giá và điều khoản rồi chốt hợp đồng.",
+        "weight": "20",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu kỹ năng tư vấn hoặc đàm phán trong phần kỹ năng, không mô tả lần tư vấn hay đàm phán cụ thể nào.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Giới thiệu sản phẩm và gửi báo giá theo bảng giá có sẵn (khách lẻ, khách đến cửa hàng hoặc doanh nghiệp nhỏ), chưa tự khảo sát nhu cầu hay đề xuất cấu hình.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Khảo sát nhu cầu của khách hàng doanh nghiệp, đề xuất cấu hình thiết bị, lập báo giá và tham gia đàm phán cùng cấp trên.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Tự đàm phán giá, chiết khấu và điều khoản hợp đồng (bảo trì, thuê máy, thanh toán) với khách hàng doanh nghiệp và tự chốt hợp đồng.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Chủ trì các thương vụ có nhiều người ra quyết định hoặc hồ sơ dự thầu, tự thiết kế gói giải pháp tổng thể (thuê máy theo số bản in, dịch vụ quản lý in) cho khách hàng lớn.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Khách hàng hoặc ngành, nhu cầu đã khảo sát, giải pháp đề xuất và vai trò của ứng viên trong đàm phán, chốt hợp đồng.",
+        "mandatory": null
+      },
+      {
+        "key": "sales_results",
+        "title": "Kết quả doanh số",
+        "description": "Doanh số, tỷ lệ đạt chỉ tiêu và giá trị hợp đồng ứng viên đã mang về, đặc biệt với khách hàng doanh nghiệp.",
+        "weight": "25",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ ghi có kinh nghiệm bán hàng hoặc đạt chỉ tiêu, không kèm con số, thời gian hay loại khách hàng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Có kết quả bán hàng kèm con số với khách lẻ, trong thực tập hoặc thời gian tập sự, hay vài đơn nhỏ với khách hàng doanh nghiệp; chưa có chỉ tiêu doanh số B2B cá nhân.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Có doanh số với khách hàng doanh nghiệp kèm con số, đạt hoặc gần đạt chỉ tiêu cá nhân trong ít nhất một năm.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Đạt hoặc vượt chỉ tiêu doanh số B2B từ 2 năm trở lên, hoặc tự chốt hợp đồng có giá trị từ 1 tỷ đồng trở lên.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Vượt chỉ tiêu B2B nhiều năm liền ở quy mô từ 10 tỷ đồng mỗi năm, dẫn đầu phòng kinh doanh hoặc chịu trách nhiệm chỉ tiêu của cả nhóm.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Con số doanh số, tỷ lệ đạt chỉ tiêu hoặc giá trị hợp đồng kèm năm và loại khách hàng.",
+        "mandatory": {
+          "kind": "minimum_level",
+          "level": 2
+        }
+      },
+      {
+        "key": "account_management",
+        "title": "Chăm sóc và giữ chân khách hàng doanh nghiệp",
+        "description": "Quản lý danh sách khách hàng hiện có, theo dõi bảo trì, gia hạn hợp đồng thuê, xử lý khiếu nại và bán thêm vật tư, nâng cấp máy.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu chăm sóc khách hàng trong phần kỹ năng hoặc mục tiêu, không kèm việc làm cụ thể.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Trả lời thắc mắc, ghi nhận phản ánh của khách hàng rồi chuyển cho bộ phận kỹ thuật hoặc cấp trên xử lý.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Trực tiếp phụ trách một danh sách khách hàng doanh nghiệp: theo dõi lịch bảo trì, gia hạn hợp đồng và tự xử lý khiếu nại.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Phụ trách nhóm khách hàng lớn, có số liệu về tỷ lệ gia hạn hợp đồng hoặc doanh thu bán thêm (vật tư, nâng cấp máy) từ khách hàng cũ.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Xây dựng chương trình chăm sóc khách hàng chủ chốt cho cả phòng, đặt chỉ tiêu giữ chân khách hàng và theo dõi kết quả.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Số khách hàng phụ trách, việc chăm sóc cụ thể và kết quả gia hạn, bán thêm hay xử lý khiếu nại.",
+        "mandatory": null
+      },
+      {
+        "key": "crm_reporting",
+        "title": "Sử dụng CRM và báo cáo bán hàng",
+        "description": "Cập nhật khách hàng và cơ hội bán hàng trên phần mềm CRM hoặc Excel, lập báo cáo kết quả và dùng số liệu để lập kế hoạch bán hàng.",
+        "weight": "10",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ liệt kê tên phần mềm CRM hoặc Excel trong phần kỹ năng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Nhập thông tin khách hàng, đơn hàng vào CRM hoặc tệp Excel theo mẫu có sẵn.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Cập nhật đầy đủ cơ hội bán hàng trên CRM (Salesforce, HubSpot, Bitrix24, Odoo hoặc tương đương) và tự lập báo cáo tuần, tháng cho cấp trên.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Dùng số liệu CRM để phân tích phễu bán hàng, dự báo doanh số và đề xuất điều chỉnh kế hoạch bán hàng.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Thiết lập hoặc chuẩn hóa quy trình CRM và bộ báo cáo bán hàng cho cả phòng kinh doanh.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Tên công cụ kèm việc làm với dữ liệu bán hàng và loại báo cáo đã lập.",
+        "mandatory": null
+      },
+      {
+        "key": "product_knowledge",
+        "title": "Hiểu biết sản phẩm thiết bị văn phòng",
+        "description": "Hiểu các dòng máy photocopy, máy in đa chức năng, máy chiếu và dịch vụ đi kèm để tư vấn đúng nhu cầu và chi phí cho khách hàng.",
+        "weight": "10",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ ghi am hiểu thiết bị văn phòng một cách chung chung, không nêu dòng sản phẩm nào.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Nắm thông tin cơ bản của một vài dòng máy in hoặc máy photocopy để giới thiệu cho khách.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tư vấn đúng cấu hình máy (tốc độ in, khổ giấy, chi phí mỗi bản in) theo nhu cầu của khách hàng doanh nghiệp và so sánh được giữa các hãng.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Nắm sâu nhiều nhóm sản phẩm (máy photocopy, máy in, máy chiếu, phần mềm quản lý in) cùng dịch vụ đi kèm, có chứng nhận đào tạo sản phẩm.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Được giao đào tạo sản phẩm cho đội kinh doanh hoặc tham gia chọn dòng sản phẩm mới để công ty phân phối.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Dòng sản phẩm, thông số hoặc chi phí đã dùng khi tư vấn, chứng nhận đào tạo sản phẩm.",
+        "mandatory": null
+      }
+    ],
+    "policy": {
+      "intervals": [
+        {
+          "lower": "1",
+          "upper": "2.4",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "loai"
+        },
+        {
+          "lower": "2.4",
+          "upper": "3.4",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "xem_xet"
+        },
+        {
+          "lower": "3.4",
+          "upper": "5",
+          "lower_closed": true,
+          "upper_closed": true,
+          "recommendation": "tot"
+        }
+      ],
+      "mandatory_fail": "loai",
+      "mandatory_unknown": "pending",
+      "weighted_unknown": "pending",
+      "missing_policy": "pending",
+      "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval"
+    }
+  },
+  "cvs": [
+    "cv01_key_account",
+    "cv02_b2b_sales",
+    "cv03_fresher",
+    "cv04_retail_to_b2b"
+  ]
+}

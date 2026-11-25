@@ -1,0 +1,61 @@
+{
+  "id": "cv03_hr_fresher",
+  "pages": [
+    [
+      "VŨ HẢI YẾN",
+      "Nhân viên Hành chính Nhân sự",
+      "Email: yen.vu.g4@example.vn | Điện thoại: 0900 000 643",
+      "Địa chỉ: Số 12 ngõ 31 phố Thử Nghiệm, Quận Mẫu, Hà Nội",
+      "Tuổi: 23",
+      "Dân tộc: Mường",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Cử nhân Quản trị nhân lực mới đi làm hơn một năm, muốn phát triển theo hướng tuyển dụng và tiền lương trong doanh nghiệp sản xuất.",
+      "",
+      "HỌC VẤN",
+      "Học viện Hành chính Mẫu (giả định) — Cử nhân Quản trị nhân lực, 09/2021 – 06/2025, điểm trung bình 3,35/4",
+      "Khóa luận tốt nghiệp: giải pháp giảm tỷ lệ nghỉ việc của công nhân trong 3 tháng đầu tại một doanh nghiệp may (giả định), khảo sát 120 công nhân.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty TNHH May mặc Phương Nam (giả định) — Nhân viên Hành chính Nhân sự",
+      "08/2025 – nay",
+      "- Tổng hợp dữ liệu từ máy chấm công vân tay cho 350 công nhân, đối chiếu đơn nghỉ phép và gửi bảng công cho chuyên viên tiền lương trước ngày 3 hằng tháng.",
+      "- Soạn hợp đồng lao động theo mẫu có sẵn và nhập hồ sơ nhân viên mới vào file Excel quản lý chung.",
+      "- Đăng tin tuyển dụng và gọi điện hẹn lịch phỏng vấn khoảng 20 ứng viên mỗi tuần theo danh sách chuyên viên tuyển dụng chuyển sang.",
+      "- Nhận gửi công văn, đặt phòng họp và tổng hợp nhu cầu văn phòng phẩm của 6 phòng ban mỗi tháng.",
+      "- Chuẩn bị thẻ nhân viên, đồng phục và tài liệu nội quy cho buổi định hướng công nhân mới vào thứ Hai hằng tuần.",
+      "",
+      "Công ty Cổ phần Thực phẩm Đồng Xanh (giả định) — Thực tập sinh Nhân sự",
+      "01/2025 – 05/2025 (thực tập trong học kỳ cuối)",
+      "- Lọc khoảng 300 hồ sơ ứng tuyển vị trí công nhân đóng gói theo tiêu chí của người hướng dẫn.",
+      "- Sắp xếp lịch phỏng vấn và nhập kết quả phỏng vấn vào Excel.",
+      "",
+      "Văn phòng Luật sư Minh Chính (giả định) — Trợ lý hành chính bán thời gian",
+      "10/2023 – 12/2024",
+      "- Trực lễ tân buổi chiều, nghe điện thoại và sắp xếp, lưu trữ hồ sơ khách hàng theo mã số.",
+      "",
+      "KỸ NĂNG",
+      "- Excel: VLOOKUP, lọc dữ liệu, định dạng có điều kiện; Word, Canva",
+      "- Hiểu các quy định cơ bản của Bộ luật Lao động về hợp đồng và thời gian thử việc",
+      "- Chưa từng sử dụng phần mềm tính lương; đang học khóa Excel cho tiền lương vào buổi tối.",
+      "- Tiếng Anh: TOEIC 550 (2024)",
+      "",
+      "HOẠT ĐỘNG",
+      "Phó ban Nhân sự Câu lạc bộ Kỹ năng sinh viên của học viện (2022 – 2024), phụ trách tuyển thành viên mới mỗi kỳ."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "yen.vu.g4@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 643"
+    },
+    {
+      "page": 1,
+      "text": "Số 12 ngõ 31 phố Thử Nghiệm, Quận Mẫu, Hà Nội"
+    }
+  ]
+}

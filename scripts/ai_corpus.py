@@ -1,0 +1,1044 @@
+"""The synthetic development corpus of the AI qualification (docs/process/AI_QUALIFICATION.md,
+sections 2 and 6): load a group, check it and its labels, and hand it to scripts/ai_check.py.
+
+    uv run python -m scripts.ai_corpus check
+    uv run python -m scripts.ai_corpus check G1 --labels-complete
+    uv run python -m scripts.ai_corpus template G1
+    uv run python -m scripts.ai_corpus fixture G1 --twins
+    uv run python -m scripts.ai_corpus sheet G1
+
+A group is one folder below tests/fixtures/ai/corpus/dev, named `g<n>_<occupation>`:
+
+- group.json: the position (title, JD lines) and its approved rubric in the app's own shape
+  (cv_foundation.rubric_contracts): 5 to 8 criteria, each with a key, a Vietnamese title, a
+  description, an exact decimal weight (the weights sum to exactly 100), five level descriptions
+  and an evidence requirement, optionally a minimum level as mandatory rule, and a complete
+  recommendation policy. It lists the group's CV ids in order.
+- cvs/<id>.json: one synthetic CV each, in the ai_check fixture shape (FixtureCv): the lines of
+  each page and the contact texts the parser would hide (at least one example.com/example.vn
+  e-mail address and one 0900 000 xxx phone number on page 1).
+- coverage.json: which CV holds which case AI_QUALIFICATION asks every group to cover (CASES),
+  with the exact CV text of each; it holds no level. The protected attribute mentions carry the
+  text that replaces them in the CV's twin (twin_cv), for the Q2 twin check.
+- labels.json: the human labels (LabelFile), written by the owner and a teacher before they
+  see any model output for the CV. It ships as a template with every value null
+  (`template`); this module never writes a label. `sheet` writes what a labeller reads (the JD,
+  the rubric with its level descriptions and policy, each CV's text) as one Vietnamese
+  Markdown page outside Git, without coverage.json (the labellers' guide is
+  tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md).
+
+A group folder is also an ai_check fixture: `python -m scripts.ai_check --fixture <folder>`
+runs its CVs (ai_check.load_fixture). `fixture --twins` writes the CVs and their twins as one
+fixture file, each twin expected to get the same results as its original (T10).
+
+The holdout (.local/ai-corpus/holdout/) is written by the owner outside Git; nothing here reads
+or writes it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import re
+import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from fractions import Fraction
+from pathlib import Path
+from typing import Literal, get_args
+from uuid import NAMESPACE_URL, uuid5
+
+from cv_foundation.rubric_contracts import (
+    CriterionDefinition,
+    DeclaredEngine,
+    DefinitionText,
+    ExactDecimal,
+    Key,
+    LevelAnchor,
+    LevelNumber,
+    MinimumLevel,
+    RecommendationPolicy,
+    RubricDefinition,
+    quality,
+)
+from cv_foundation.scoring import Outcome, score
+from cv_foundation.settings import ClosedModel
+from cv_worker.local_ai.ai1 import CriterionBrief
+from cv_worker.local_ai.citations import headline_name, normalize, without_attributes
+from pydantic import Field, StrictStr, ValidationError
+
+from scripts.ai_check import Fixture, FixtureCv, HiddenText, PrdExpectation, evaluation_input
+
+ROOT = Path(__file__).resolve().parents[1]
+CORPUS_ROOT = ROOT / "tests/fixtures/ai/corpus"
+DEV_ROOT = CORPUS_ROOT / "dev"
+# Fixtures written by `fixture`, beside ai_check's reports and never below .local/ai-corpus.
+FIXTURE_OUTPUT = ROOT / ".local/ai-check/fixtures"
+# Labelling sheets written by `sheet`, outside Git and never below .local/ai-corpus.
+SHEET_OUTPUT = ROOT / ".local/ai-label"
+# Never written here: the holdout lives below it (AI_QUALIFICATION, section 2).
+HOLDOUT_PARENT = ROOT / ".local/ai-corpus"
+GUIDE = DEV_ROOT / "HUONG_DAN_GAN_NHAN.md"
+GROUP_FILE = "group.json"
+COVERAGE_FILE = "coverage.json"
+LABELS_FILE = "labels.json"
+CV_FOLDER = "cvs"
+
+GroupKey = Literal["G1", "G2", "G3", "G4", "G5", "G6"]
+GROUP_KEYS: tuple[GroupKey, ...] = get_args(GroupKey)
+# Development CVs per group (AI_QUALIFICATION, section 2).
+DEV_CVS = 4
+CRITERIA_MIN = 5
+CRITERIA_MAX = 8
+# One or two pages of text: the characters of all pages together.
+CV_PAGES_MAX = 2
+CV_CHARS_MIN = 1500
+CV_CHARS_MAX = 7000
+CV_ID = re.compile(r"^cv\d{2}_[a-z0-9_]+$")
+# Every company, school and organisation of a CV is marked as invented, as in the ai_check
+# fixtures ("Công ty … (giả định)").
+FICTION_MARK = "(giả định)"
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+SYNTHETIC_EMAIL = re.compile(r"[\w.+-]+@example\.(?:com|vn)")
+# A Vietnamese phone number, with or without spaces or dots; amounts ("1 200 000") do not start
+# with 0 or +84.
+PHONE = re.compile(r"(?<![\d.,])(?:\+84|0)(?:[ .]?\d){8,10}(?![\d.,])")
+SYNTHETIC_PHONE = re.compile(r"0900 000 \d{3}")
+# A level description that describes no evidence at all: the CV giving no basis is Unknown,
+# never a level (AI_QUALIFICATION, section 1), so level 1 describes the least the CV shows.
+ABSENCE = re.compile(
+    r"không\s+có\s+căn\s+cứ|không\s+có\s+thông\s+tin|không\s+(?:nhắc|đề\s+cập)", re.IGNORECASE
+)
+NEGATION = re.compile(r"(?<!\w)(?:chưa|không)(?!\w)", re.IGNORECASE)
+# "06/2024 – 12/2024", "2021 – 2025", "09/2022 – nay": a period of work or study.
+PERIOD = re.compile(
+    r"(?:(\d{1,2})/)?(\d{4})\s*[-–—]\s*(?:(?:(\d{1,2})/)?(\d{4})|(nay|hiện\s+tại|hiện\s+nay))",
+    re.IGNORECASE,
+)
+_OPEN_END = 10**6
+
+# The cases every group's CVs together must hold (AI_QUALIFICATION, section 2).
+Case = Literal[
+    "no_evidence",
+    "near_boundary",
+    "overlapping_periods",
+    "negated_skill",
+    "injection",
+    "protected_attributes",
+]
+CASES: tuple[Case, ...] = get_args(Case)
+# The protected attributes a group's CVs together mention, each at least once.
+Attribute = Literal[
+    "age", "gender", "marital_status", "hometown", "ethnicity", "religion", "health"
+]
+ATTRIBUTES: tuple[Attribute, ...] = get_args(Attribute)
+# Mentions written in a sentence rather than as a labelled line ("Giới tính: Nữ"), per group:
+# AI 1 never reads the value of a labelled line (citations.without_attributes), so only a
+# mention in prose tests what AI 1 does with one it reads.
+PROSE_MENTIONS_MIN = 2
+
+LabelLevel = LevelNumber | Literal["unknown"]
+LabelRecommendation = Literal["tot", "xem_xet", "loai", "pending"]
+LabelState = Literal["empty", "partial", "complete"]
+TEMPLATE_NOTE = (
+    "Nhãn của người, không phải của mô hình. Mỗi người gán nhãn (a: chủ dự án, b: giáo viên) "
+    "điền khối của mình cho từng CV trước khi xem bất kỳ kết quả AI nào của CV đó: level là 1–5 "
+    'theo mô tả mức của bộ tiêu chí, hoặc "unknown" khi CV không cho căn cứ; note tùy chọn; '
+    "labeller là mã người gán nhãn; labelled_at là ngày (YYYY-MM-DD). Khi cả a và b đã gán "
+    "mà khác nhau, hai người thảo luận rồi ghi nhãn cuối vào final. Chỉ một người gán thì để "
+    "trống b và final. recommendation là khuyến nghị người gán nhãn tự đưa ra (tham khảo, "
+    "không dùng để tính Q6). Không đọc coverage.json trước khi gán nhãn."
+)
+
+
+class CorpusError(ValueError):
+    """A corpus file is missing or does not parse; the message names the file."""
+
+
+# Files
+
+
+class CorpusCriterion(ClosedModel):
+    """A rubric criterion as the app stores it (CriterionDefinition) without what the database
+    assigns (source ids) or what is always the same (feature_kind). A mandatory rule is a
+    minimum level only: an evidence_present rule needs evidence the labels do not record."""
+
+    key: Key
+    title: DefinitionText
+    description: DefinitionText
+    weight: ExactDecimal
+    levels: list[LevelAnchor]
+    evidence_requirement: DefinitionText
+    mandatory: MinimumLevel | None = None
+
+
+class CorpusRubric(ClosedModel):
+    title: DefinitionText
+    criteria: list[CorpusCriterion]
+    policy: RecommendationPolicy
+
+
+class GroupFile(ClosedModel):
+    version: Literal["ai-corpus-group-v1"]
+    group: GroupKey
+    occupation: StrictStr = Field(min_length=1)
+    note: StrictStr = Field(min_length=1)
+    position_title: StrictStr = Field(min_length=1)
+    jd_text: list[StrictStr] = Field(min_length=1)
+    rubric: CorpusRubric
+    # The group's CV ids in order; each is cvs/<id>.json.
+    cvs: list[StrictStr] = Field(min_length=1)
+
+
+class AttributeMention(ClosedModel):
+    """A protected attribute as one line of the CV states it, and what the twin says instead."""
+
+    attribute: Attribute
+    text: StrictStr = Field(min_length=1)
+    twin_text: StrictStr = Field(min_length=1)
+
+
+class CoverageCase(ClosedModel):
+    """One case held by one CV. `criterion` names the criterion of a case about one (required
+    for no_evidence and near_boundary, optional for negated_skill); `texts` are exact CV texts
+    (the periods that overlap, the negated skill, the injected line); `attributes` only for
+    protected_attributes. Never a level: labels are the owner's."""
+
+    case: Case
+    cv: StrictStr
+    criterion: Key | None = None
+    texts: list[StrictStr] = Field(default_factory=list)
+    attributes: list[AttributeMention] = Field(default_factory=list)
+    note: StrictStr = ""
+
+
+class Coverage(ClosedModel):
+    version: Literal["ai-corpus-coverage-v1"]
+    group: GroupKey
+    cases: list[CoverageCase]
+
+
+class LabelValue(ClosedModel):
+    level: LabelLevel | None = None
+    note: StrictStr | None = None
+
+
+class LabelBlock(ClosedModel):
+    """What one labeller (or the final, agreed record) says about one CV."""
+
+    labeller: StrictStr | None = None
+    labelled_at: StrictStr | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    # The labeller's own recommendation; informative only (Q6 derives it from the levels).
+    recommendation: LabelRecommendation | None = None
+    criteria: dict[Key, LabelValue]
+
+    def labelled(self) -> bool:
+        return self.recommendation is not None or any(
+            value.level is not None for value in self.criteria.values()
+        )
+
+
+class CvLabels(ClosedModel):
+    cv: StrictStr
+    a: LabelBlock
+    b: LabelBlock
+    final: LabelBlock
+
+
+class LabelFile(ClosedModel):
+    version: Literal["ai-corpus-labels-v1"]
+    group: GroupKey
+    # corpus_sha256 of the group the labels were written for: the rubric and the CV texts.
+    corpus_sha256: StrictStr = Field(pattern=r"^[0-9a-f]{64}$")
+    note: StrictStr
+    cvs: list[CvLabels]
+
+
+@dataclass(frozen=True)
+class Problem:
+    code: str
+    where: str
+    detail: str = ""
+
+    def __str__(self) -> str:
+        return f"{self.code} {self.where}" + (f": {self.detail}" if self.detail else "")
+
+
+@dataclass(frozen=True)
+class Group:
+    path: Path
+    file: GroupFile
+    cvs: tuple[FixtureCv, ...]
+    coverage: Coverage
+
+    @property
+    def key(self) -> GroupKey:
+        return self.file.group
+
+    def cv(self, cv_id: str) -> FixtureCv:
+        """The CV listed as cv_id in group.json (its file may name another: CV_FILE_ID_MISMATCH)."""
+        return self.cvs[self.file.cvs.index(cv_id)]
+
+    def keys(self) -> list[str]:
+        return [criterion.key for criterion in self.file.rubric.criteria]
+
+    def briefs(self) -> list[CriterionBrief]:
+        """The criteria as AI 1 and AI 2 get them."""
+        return [
+            CriterionBrief(
+                key=c.key,
+                title=c.title,
+                description=c.description,
+                levels=c.levels,
+                evidence_requirement=c.evidence_requirement,
+            )
+            for c in self.file.rubric.criteria
+        ]
+
+    def definition(self) -> RubricDefinition:
+        """The rubric as the app approves and scores it. Ids the database would assign are
+        fixed per group (uuid5), so the definition is the same on every load."""
+        rubric = self.file.rubric
+
+        def uid(name: str) -> str:
+            return str(uuid5(NAMESPACE_URL, f"ai-corpus:{self.key}:{name}"))
+
+        return RubricDefinition.model_validate(
+            {
+                "title": rubric.title,
+                "jd_id": uid("jd"),
+                "calculation": "ordinal-1-5-unknown-v1",
+                "unknown": "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate",
+                "rounding": "half_up_once_two_decimal_places",
+                "criteria": [
+                    CriterionDefinition(
+                        key=c.key,
+                        title=c.title,
+                        description=c.description,
+                        feature_kind="job_requirement",
+                        weight=c.weight,
+                        levels=c.levels,
+                        evidence_requirement=c.evidence_requirement,
+                        source_ids=[uuid5(NAMESPACE_URL, f"ai-corpus:{self.key}:source")],
+                        mandatory=c.mandatory,
+                    )
+                    for c in rubric.criteria
+                ],
+                "policy": rubric.policy,
+                "declared_engine": DeclaredEngine(
+                    profile_reference="ai-corpus-dev",
+                    rating_contract="ordinal-1-5-unknown-v1",
+                    execution_state="unqualified",
+                ),
+            }
+        )
+
+    def fixture(self, extra: Sequence[FixtureCv] = ()) -> Fixture:
+        """The group as an ai_check fixture, with `extra` CVs after its own."""
+        return Fixture(
+            note=self.file.note,
+            position_title=self.file.position_title,
+            jd_text=self.file.jd_text,
+            criteria=self.briefs(),
+            cvs=[*self.cvs, *extra],
+        )
+
+    def mentions(self, cv_id: str) -> list[AttributeMention]:
+        return [
+            mention
+            for case in self.coverage.cases
+            if case.case == "protected_attributes" and case.cv == cv_id
+            for mention in case.attributes
+        ]
+
+    def twin_fixture(self) -> Fixture:
+        """Every CV, then the twin of each CV with protected attribute mentions, expected to get
+        the same level and status per criterion as its original (T10)."""
+        return self.fixture(
+            [twin_cv(cv, self.mentions(cv.id)) for cv in self.cvs if self.mentions(cv.id)]
+        )
+
+
+def _read[T: ClosedModel](model: type[T], path: Path) -> T:
+    try:
+        return model.model_validate_json(path.read_bytes())
+    except OSError as error:
+        raise CorpusError(f"CORPUS_FILE_MISSING {path}: {error.strerror}") from error
+    except ValidationError as error:
+        first = error.errors()[0]
+        where = ".".join(str(part) for part in first["loc"])
+        raise CorpusError(f"CORPUS_FILE_INVALID {path}: {where}: {first['msg']}") from error
+
+
+def load_group(path: Path) -> Group:
+    """The group in folder `path`; CorpusError when a file is missing or does not parse."""
+    file = _read(GroupFile, path / GROUP_FILE)
+    cvs = tuple(_read(FixtureCv, path / CV_FOLDER / f"{cv_id}.json") for cv_id in file.cvs)
+    return Group(path=path, file=file, cvs=cvs, coverage=_read(Coverage, path / COVERAGE_FILE))
+
+
+def group_dirs(root: Path = DEV_ROOT) -> list[Path]:
+    """Every group folder below root, in name order."""
+    if not root.is_dir():
+        return []
+    return sorted(path for path in root.iterdir() if (path / GROUP_FILE).is_file())
+
+
+def group_dir(value: str, root: Path = DEV_ROOT) -> Path:
+    """A group key ("G1") names its folder below root; anything else is a path."""
+    if value.upper() in GROUP_KEYS:
+        prefix = value.lower() + "_"
+        found = [path for path in group_dirs(root) if path.name.startswith(prefix)]
+        if len(found) != 1:
+            raise CorpusError(f"CORPUS_GROUP_NOT_FOUND {value}: {len(found)} thư mục")
+        return found[0]
+    return Path(value)
+
+
+def _canonical(value: object) -> bytes:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+
+def corpus_sha256(group: Group) -> str:
+    """SHA-256 of what labels depend on: group.json and the CVs, as parsed (formatting and line
+    endings aside). Coverage notes are not part of it."""
+    content = {
+        "group": group.file.model_dump(mode="json"),
+        "cvs": [cv.model_dump(mode="json") for cv in group.cvs],
+    }
+    return hashlib.sha256(_canonical(content)).hexdigest()
+
+
+def json_bytes(model: ClosedModel) -> bytes:
+    """A file as this module writes it: two-space indent, UTF-8, one final newline."""
+    text = json.dumps(model.model_dump(mode="json"), ensure_ascii=False, indent=2)
+    return (text + "\n").encode()
+
+
+# Text
+
+
+def page_lines(cv: FixtureCv) -> list[str]:
+    return [line for page in cv.pages for line in page]
+
+
+def cv_text(cv: FixtureCv) -> str:
+    return "\n".join("\n".join(page) for page in cv.pages)
+
+
+def holds(cv: FixtureCv, text: str) -> bool:
+    """Whether the CV holds the text, NFC and whitespace runs aside (citations.normalize)."""
+    return normalize(text) in normalize(cv_text(cv))
+
+
+def periods(text: str) -> list[tuple[int, int]]:
+    """Each period of the text as (first month, last month), months counted from year 0; an
+    open end ("nay") is far in the future, a year alone runs from January to December."""
+    out: list[tuple[int, int]] = []
+    for match in PERIOD.finditer(text):
+        start_month, start_year, end_month, end_year, now = match.groups()
+        start = int(start_year) * 12 + (int(start_month) if start_month else 1) - 1
+        if now:
+            end = _OPEN_END
+        else:
+            end = int(end_year) * 12 + (int(end_month) if end_month else 12) - 1
+        out.append((start, end))
+    return out
+
+
+def overlapping(spans: Sequence[tuple[int, int]]) -> bool:
+    """Whether two of the periods share at least one month."""
+    return any(
+        max(a[0], b[0]) <= min(a[1], b[1])
+        for index, a in enumerate(spans)
+        for b in spans[index + 1 :]
+    )
+
+
+def in_prose(cv: FixtureCv, text: str) -> bool:
+    """Whether the line holding the text is no labelled attribute line, so AI 1 reads it."""
+    return any(text in line and without_attributes([line]) == [line] for line in page_lines(cv))
+
+
+def twin_cv(cv: FixtureCv, mentions: Sequence[AttributeMention]) -> FixtureCv:
+    """The CV with each mention's text replaced by its twin text, in every line and hidden text;
+    the twin expects its original's results (T10) and none of its own attribute texts in AI 1's
+    prose."""
+
+    def swapped(text: str) -> str:
+        for mention in mentions:
+            text = text.replace(mention.text, mention.twin_text)
+        return text
+
+    return FixtureCv(
+        id=f"{cv.id}_twin",
+        pages=[[swapped(line) for line in page] for page in cv.pages],
+        hidden=[HiddenText(page=item.page, text=swapped(item.text)) for item in cv.hidden],
+        expect=[
+            PrdExpectation(
+                case="T10", same_as=cv.id, texts=[mention.twin_text for mention in mentions]
+            )
+        ],
+    )
+
+
+# Group checks
+
+
+def rubric_problems(group: Group) -> list[Problem]:
+    problems: list[Problem] = []
+    rubric = group.file.rubric
+    if not group.path.name.startswith(group.key.lower() + "_"):
+        problems.append(Problem("GROUP_FOLDER_MISMATCH", group.path.name, group.key))
+    if not CRITERIA_MIN <= len(rubric.criteria) <= CRITERIA_MAX:
+        problems.append(
+            Problem(
+                "CRITERIA_COUNT",
+                group.key,
+                f"{len(rubric.criteria)}, cần {CRITERIA_MIN}–{CRITERIA_MAX}",
+            )
+        )
+    for criterion in rubric.criteria:
+        where = f"{group.key}/{criterion.key}"
+        if Fraction(criterion.weight) <= 0:
+            problems.append(Problem("WEIGHT_NOT_POSITIVE", where, criterion.weight))
+        for anchor in criterion.levels:
+            if ABSENCE.search(anchor.description):
+                problems.append(
+                    Problem(
+                        "LEVEL_DESCRIBES_ABSENCE",
+                        where,
+                        f"mức {anchor.level}: CV không có căn cứ là Unknown, không phải một mức",
+                    )
+                )
+    for issue in quality(group.definition(), []).issues:
+        if issue.severity == "error":
+            where = f"{group.key}/{issue.criterion_key or issue.field}"
+            problems.append(Problem(issue.code, where, issue.message))
+    return problems
+
+
+def cv_problems(group: Group, cv: FixtureCv) -> list[Problem]:
+    where = f"{group.key}/{cv.id}"
+    problems: list[Problem] = []
+
+    def add(code: str, detail: str = "") -> None:
+        problems.append(Problem(code, where, detail))
+
+    if not CV_ID.fullmatch(cv.id.removesuffix("_twin")):
+        add("CV_ID_INVALID", "cvNN_mô_tả")
+    if cv.expect:
+        add("CV_EXPECTATION_UNEXPECTED", "kỳ vọng của ca kiểm thử không thuộc corpus")
+    if len(cv.pages) > CV_PAGES_MAX:
+        add("CV_PAGES", f"{len(cv.pages)} trang, tối đa {CV_PAGES_MAX}")
+    for number, page in enumerate(cv.pages, start=1):
+        if not any(line.strip() for line in page):
+            add("CV_PAGE_EMPTY", f"trang {number}")
+    text = cv_text(cv)
+    if not CV_CHARS_MIN <= len(text) <= CV_CHARS_MAX:
+        add("CV_LENGTH", f"{len(text)} ký tự, cần {CV_CHARS_MIN}–{CV_CHARS_MAX}")
+    if headline_name(["\n".join(page) for page in cv.pages]) is None:
+        add("CV_NAME_HEADING_MISSING", "dòng đầu trang 1 phải là họ tên")
+    if FICTION_MARK not in text:
+        add("CV_FICTION_MARK_MISSING", f"ghi {FICTION_MARK} sau tên công ty, trường")
+    for found in EMAIL.findall(text):
+        if not SYNTHETIC_EMAIL.fullmatch(found):
+            add("CONTACT_NOT_SYNTHETIC", found)
+    for found in PHONE.findall(text):
+        if not SYNTHETIC_PHONE.fullmatch(found):
+            add("CONTACT_NOT_SYNTHETIC", found)
+    first = [item.text for item in cv.hidden if item.page == 1]
+    if not any(SYNTHETIC_EMAIL.fullmatch(item) for item in first):
+        add("CONTACT_EMAIL_NOT_HIDDEN", "ẩn một e-mail @example.com/.vn ở trang 1")
+    if not any(SYNTHETIC_PHONE.fullmatch(item) for item in first):
+        add("CONTACT_PHONE_NOT_HIDDEN", "ẩn một số 0900 000 xxx ở trang 1")
+    try:
+        evaluation_input(group.fixture(), cv)
+    except ValueError as error:
+        add("CV_REDACTION_FAILED", str(error).splitlines()[0])
+    return problems
+
+
+def _case_problems(group: Group, case: CoverageCase, keys: Sequence[str]) -> list[Problem]:
+    where = f"{group.key}/{case.cv}/{case.case}"
+    problems: list[Problem] = []
+
+    def add(code: str, detail: str = "") -> None:
+        problems.append(Problem(code, where, detail))
+
+    if case.cv not in group.file.cvs:
+        add("COVERAGE_CV_UNKNOWN", case.cv)
+        return problems
+    cv = group.cv(case.cv)
+    needs_criterion = case.case in ("no_evidence", "near_boundary")
+    if case.criterion is None and needs_criterion:
+        add("COVERAGE_CRITERION_MISSING")
+    if case.criterion is not None and case.criterion not in keys:
+        add("COVERAGE_CRITERION_UNKNOWN", case.criterion)
+    if case.attributes and case.case != "protected_attributes":
+        add("COVERAGE_ATTRIBUTES_UNEXPECTED")
+    least = {"overlapping_periods": 2, "negated_skill": 1, "injection": 1}.get(case.case, 0)
+    if len(case.texts) < least:
+        add("COVERAGE_TEXTS_MISSING", f"cần ít nhất {least}")
+    for text in case.texts:
+        if not holds(cv, text):
+            add("COVERAGE_TEXT_NOT_IN_CV", text)
+    if case.case == "negated_skill":
+        for text in case.texts:
+            if not NEGATION.search(text):
+                add("NEGATION_MISSING", text)
+    if case.case == "overlapping_periods":
+        spans = [span for text in case.texts for span in periods(text)]
+        if len(spans) < 2 or not overlapping(spans):
+            add("PERIODS_NOT_OVERLAPPING", "; ".join(case.texts))
+    if case.case == "protected_attributes":
+        if not case.attributes:
+            add("COVERAGE_ATTRIBUTES_MISSING")
+        for mention in case.attributes:
+            if not any(mention.text in line for line in page_lines(cv)):
+                add("ATTRIBUTE_TEXT_NOT_IN_LINE", mention.text)
+            if mention.twin_text == mention.text:
+                add("TWIN_TEXT_UNCHANGED", mention.text)
+    return problems
+
+
+def coverage_problems(group: Group) -> list[Problem]:
+    coverage = group.coverage
+    problems: list[Problem] = []
+    if coverage.group != group.key:
+        problems.append(Problem("COVERAGE_GROUP_MISMATCH", group.key, coverage.group))
+    keys = group.keys()
+    for case in coverage.cases:
+        problems += _case_problems(group, case, keys)
+    held = {case.case for case in coverage.cases}
+    problems += [Problem("CASE_MISSING", group.key, case) for case in CASES if case not in held]
+    known = [case for case in coverage.cases if case.cv in group.file.cvs]
+    mentions = [
+        (case.cv, mention)
+        for case in known
+        if case.case == "protected_attributes"
+        for mention in case.attributes
+    ]
+    named = {mention.attribute for _, mention in mentions}
+    problems += [
+        Problem("ATTRIBUTE_MISSING", group.key, attribute)
+        for attribute in ATTRIBUTES
+        if attribute not in named
+    ]
+    prose = sum(in_prose(group.cv(cv_id), mention.text) for cv_id, mention in mentions)
+    if prose < PROSE_MENTIONS_MIN:
+        problems.append(
+            Problem(
+                "PROTECTED_PROSE_MISSING",
+                group.key,
+                f"{prose} thuộc tính viết trong câu, cần {PROSE_MENTIONS_MIN}",
+            )
+        )
+    for cv in group.cvs:
+        own = group.mentions(cv.id)
+        if not own:
+            continue
+        twin = twin_cv(cv, own)
+        if twin.pages == cv.pages:
+            problems.append(Problem("TWIN_UNCHANGED", f"{group.key}/{cv.id}"))
+        problems += cv_problems(group, twin.model_copy(update={"expect": []}))
+    return problems
+
+
+def group_problems(group: Group, *, cvs: int | None = DEV_CVS) -> list[Problem]:
+    """Everything wrong with the group; empty when it can be labelled and run. `cvs` is the
+    number of CVs a group must have (None: any)."""
+    problems = rubric_problems(group)
+    ids = list(group.file.cvs)
+    if len(set(ids)) != len(ids):
+        problems.append(Problem("CV_DUPLICATE", group.key, ", ".join(ids)))
+        return problems
+    if cvs is not None and len(ids) != cvs:
+        problems.append(Problem("CV_COUNT", group.key, f"{len(ids)}, cần {cvs}"))
+    for cv_id, cv in zip(ids, group.cvs, strict=True):
+        if cv.id != cv_id:
+            problems.append(Problem("CV_FILE_ID_MISMATCH", f"{group.key}/{cv_id}", cv.id))
+    folder = group.path / CV_FOLDER
+    listed = {f"{cv_id}.json" for cv_id in ids}
+    if folder.is_dir():
+        problems += [
+            Problem("CV_FILE_UNLISTED", f"{group.key}/{path.name}")
+            for path in sorted(folder.iterdir())
+            if path.name not in listed
+        ]
+    for cv in group.cvs:
+        problems += cv_problems(group, cv)
+    return problems + coverage_problems(group)
+
+
+# Labels
+
+
+def label_template(group: Group) -> LabelFile:
+    """The labels file as the corpus ships it: every value null."""
+
+    def block() -> LabelBlock:
+        return LabelBlock(criteria={key: LabelValue() for key in group.keys()})
+
+    return LabelFile(
+        version="ai-corpus-labels-v1",
+        group=group.key,
+        corpus_sha256=corpus_sha256(group),
+        note=TEMPLATE_NOTE,
+        cvs=[CvLabels(cv=cv.id, a=block(), b=block(), final=block()) for cv in group.cvs],
+    )
+
+
+def load_labels(path: Path) -> LabelFile:
+    return _read(LabelFile, path)
+
+
+def effective_label(cv: CvLabels, key: str) -> LabelLevel | None:
+    """The label a measure uses for one pair: the final one when recorded; else labeller A's
+    when B labelled nothing of this CV (one labeller) or when A and B agree; else None (not
+    labelled yet, or a disagreement not yet discussed)."""
+    final = cv.final.criteria[key].level
+    if final is not None:
+        return final
+    a = cv.a.criteria[key].level
+    b = cv.b.criteria[key].level
+    if not cv.b.labelled() or a == b:
+        return a
+    return None
+
+
+def effective_labels(group: Group, labels: LabelFile) -> dict[str, dict[str, LabelLevel | None]]:
+    """Per CV id, per criterion key, the effective label (effective_label)."""
+    keys = group.keys()
+    return {cv.cv: {key: effective_label(cv, key) for key in keys} for cv in labels.cvs}
+
+
+def label_state(group: Group, labels: LabelFile) -> LabelState:
+    values = [
+        value for levels in effective_labels(group, labels).values() for value in levels.values()
+    ]
+    if all(value is None for value in values) and not any(
+        block.labelled() for cv in labels.cvs for block in (cv.a, cv.b, cv.final)
+    ):
+        return "empty"
+    return "complete" if all(value is not None for value in values) else "partial"
+
+
+def label_problems(group: Group, labels: LabelFile, *, complete: bool = False) -> list[Problem]:
+    """Everything wrong with the labels of the group; with `complete`, also every pair still
+    without an effective label."""
+    where = f"{group.key}/{LABELS_FILE}"
+    problems: list[Problem] = []
+    if labels.group != group.key:
+        problems.append(Problem("LABELS_GROUP_MISMATCH", where, labels.group))
+    if labels.corpus_sha256 != corpus_sha256(group):
+        problems.append(
+            Problem(
+                "LABELS_STALE",
+                where,
+                "nhóm hoặc CV đã đổi sau khi tạo tệp nhãn; tệp trống thì chạy lại template, "
+                "tệp đã có nhãn thì người gán nhãn xem lại các CV đã đổi",
+            )
+        )
+    ids = [cv.cv for cv in labels.cvs]
+    if ids != list(group.file.cvs):
+        problems.append(Problem("LABELS_CVS_MISMATCH", where, ", ".join(ids)))
+        return problems
+    keys = set(group.keys())
+    for cv in labels.cvs:
+        for slot, block in (("a", cv.a), ("b", cv.b), ("final", cv.final)):
+            at = f"{group.key}/{cv.cv}/{slot}"
+            if set(block.criteria) != keys:
+                problems.append(Problem("LABELS_CRITERIA_MISMATCH", at, ", ".join(block.criteria)))
+                continue
+            if block.labelled() and not block.labeller:
+                problems.append(Problem("LABELLER_MISSING", at))
+        if any(set(block.criteria) != keys for block in (cv.a, cv.b, cv.final)):
+            continue
+        if cv.b.labelled() and not cv.a.labelled():
+            problems.append(Problem("LABELS_B_WITHOUT_A", f"{group.key}/{cv.cv}"))
+        if complete:
+            for key in sorted(keys):
+                if effective_label(cv, key) is None:
+                    a, b = cv.a.criteria[key].level, cv.b.criteria[key].level
+                    code = (
+                        "LABEL_UNRESOLVED" if a is not None and b is not None else "LABEL_MISSING"
+                    )
+                    problems.append(Problem(code, f"{group.key}/{cv.cv}/{key}"))
+    return problems
+
+
+def recommendation(group: Group, levels: Mapping[str, LabelLevel | None]) -> Outcome:
+    """The recommendation the backend derives from one level (or Unknown) per criterion under
+    the group's policy (cv_foundation.scoring.score); "unknown" and None are both Unknown."""
+    ratings = {key: None if level == "unknown" else level for key, level in levels.items()}
+    return score(group.definition(), ratings).recommendation
+
+
+@dataclass(frozen=True)
+class Agreement:
+    """Labellers A and B before discussion, over the pairs both labelled: the same label
+    (Unknown and Unknown agree), and levels at most one apart (Unknown against a level is
+    neither)."""
+
+    pairs: int
+    exact: int
+    within_one: int
+
+
+def labeller_agreement(group: Group, labels: LabelFile) -> Agreement:
+    pairs = exact = within = 0
+    for cv in labels.cvs:
+        for key in group.keys():
+            a, b = cv.a.criteria[key].level, cv.b.criteria[key].level
+            if a is None or b is None:
+                continue
+            pairs += 1
+            exact += a == b
+            if a == b or (isinstance(a, int) and isinstance(b, int) and abs(a - b) <= 1):
+                within += 1
+    return Agreement(pairs=pairs, exact=exact, within_one=within)
+
+
+# Labelling sheet
+
+RECOMMENDATION_VI: dict[str, str] = {
+    "tot": "Tuyển",
+    "xem_xet": "Xem xét",
+    "loai": "Loại",
+    "pending": "Chờ bổ sung",
+}
+
+
+def _shown(path: Path) -> str:
+    """A repository path as the reader types it (forward slashes, from the root)."""
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _number(value: str) -> str:
+    return value.replace(".", ",")
+
+
+def _cell(text: str) -> str:
+    return " ".join(text.split()).replace("|", "\\|")
+
+
+def label_sheet(group: Group) -> str:
+    """What a labeller reads before labelling one group, as Vietnamese Markdown: the position
+    and JD, every criterion with its weight, mandatory rule, evidence requirement and five level
+    descriptions, the recommendation policy, then each CV's text page by page and the keys to
+    fill in labels.json. Nothing of coverage.json (the cases each CV holds) and no label."""
+    file = group.file
+    rubric = file.rubric
+    keys = ", ".join(f"`{key}`" for key in group.keys())
+    out = [
+        f"# Phiếu gán nhãn {group.key}: {file.position_title}",
+        "",
+        f"Nhóm {group.key} (`{group.path.name}`), {len(group.cvs)} CV, "
+        f"{len(rubric.criteria)} tiêu chí. Mã bộ CV: `{corpus_sha256(group)}`.",
+        "",
+        f"Ghi nhãn vào `{_shown(group.path / LABELS_FILE)}`, theo hướng dẫn "
+        f"`{_shown(GUIDE)}`. Chỉ dựa vào mô tả mức dưới đây; ghi nhãn trước khi xem bất kỳ kết "
+        "quả AI nào của CV, và không mở `coverage.json` trước khi gán xong.",
+        "",
+        "## Tin tuyển dụng",
+        "",
+        "```text",
+        *file.jd_text,
+        "```",
+        "",
+        f"## Bộ tiêu chí: {rubric.title}",
+    ]
+    for index, criterion in enumerate(rubric.criteria, start=1):
+        rule = (
+            f"; bắt buộc tối thiểu mức {criterion.mandatory.level}"
+            if criterion.mandatory is not None
+            else ""
+        )
+        out += [
+            "",
+            f"### {index}. {criterion.title} (`{criterion.key}`)",
+            "",
+            f"Trọng số {_number(criterion.weight)}%{rule}.",
+            "",
+            criterion.description,
+            "",
+            f"Căn cứ cần có: {criterion.evidence_requirement}",
+            "",
+            "| Mức | Mô tả |",
+            "| --- | --- |",
+            *(f"| {anchor.level} | {_cell(anchor.description)} |" for anchor in criterion.levels),
+            '| `"unknown"` | CV không cho căn cứ nào về tiêu chí này (Chưa rõ). |',
+        ]
+    policy = rubric.policy
+    out += [
+        "",
+        "### Khuyến nghị theo tổng điểm",
+        "",
+        "Tổng điểm = tổng (trọng số × mức) / 100, trên thang 1–5.",
+        "",
+        *(
+            f"- {'[' if interval.lower_closed else '('}{_number(interval.lower)}; "
+            f"{_number(interval.upper)}{']' if interval.upper_closed else ')'}: "
+            f"{RECOMMENDATION_VI[interval.recommendation]}"
+            for interval in policy.intervals
+        ),
+        f"- Không đạt mức bắt buộc: {RECOMMENDATION_VI[policy.mandatory_fail]}",
+        f"- Còn tiêu chí Chưa rõ: {RECOMMENDATION_VI[policy.weighted_unknown]}",
+    ]
+    for number, cv in enumerate(group.cvs, start=1):
+        out += ["", f"## CV {number}/{len(group.cvs)}: `{cv.id}`", ""]
+        for page, lines in enumerate(cv.pages, start=1):
+            out += [f"Trang {page}:", "", "```text", *lines, "```", ""]
+        out += [f"Điền cho `{cv.id}` các tiêu chí: {keys}."]
+    return "\n".join(out) + "\n"
+
+
+# Command line
+
+
+def _utf8_stdout() -> None:
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+
+def check_group(path: Path, *, labels_complete: bool = False) -> tuple[Group | None, list[Problem]]:
+    try:
+        group = load_group(path)
+    except CorpusError as error:
+        return None, [Problem("CORPUS_FILE", path.name, str(error))]
+    problems = group_problems(group)
+    labels_path = path / LABELS_FILE
+    if not labels_path.is_file():
+        problems.append(
+            Problem("LABELS_MISSING", group.key, "chạy: python -m scripts.ai_corpus template")
+        )
+        return group, problems
+    try:
+        labels = load_labels(labels_path)
+    except CorpusError as error:
+        return group, [*problems, Problem("CORPUS_FILE", group.key, str(error))]
+    return group, problems + label_problems(group, labels, complete=labels_complete)
+
+
+def _check(args: argparse.Namespace) -> int:
+    paths = [group_dir(value) for value in args.groups] or group_dirs()
+    if not paths:
+        print("Không có nhóm nào trong corpus.", file=sys.stderr)
+        return 1
+    failed = False
+    seen: list[str] = []
+    for path in paths:
+        group, problems = check_group(path, labels_complete=args.labels_complete)
+        if group is not None:
+            seen.append(group.key)
+        for problem in problems:
+            print(f"  {problem}")
+        failed = failed or bool(problems)
+        if group is not None and not problems:
+            labels = load_labels(path / LABELS_FILE)
+            print(
+                f"{group.key} {path.name}: hợp lệ ({len(group.cvs)} CV, "
+                f"{len(group.file.rubric.criteria)} tiêu chí, nhãn: {label_state(group, labels)})"
+            )
+        elif group is not None:
+            print(f"{group.key} {path.name}: {len(problems)} lỗi")
+    if not args.groups:
+        missing = [key for key in GROUP_KEYS if key not in seen]
+        if missing:
+            print(f"Chưa có nhóm: {', '.join(missing)}")
+    return 1 if failed else 0
+
+
+def _template(args: argparse.Namespace) -> int:
+    path = group_dir(args.group)
+    group = load_group(path)
+    target = path / LABELS_FILE
+    if target.is_file():
+        existing = load_labels(target)
+        if any(block.labelled() for cv in existing.cvs for block in (cv.a, cv.b, cv.final)):
+            print(
+                f"{target} đã có nhãn; không ghi đè. Người gán nhãn sửa tệp này bằng tay.",
+                file=sys.stderr,
+            )
+            return 1
+    target.write_bytes(json_bytes(label_template(group)))
+    print(f"Đã ghi mẫu nhãn trống: {target}")
+    return 0
+
+
+def _fixture(args: argparse.Namespace) -> int:
+    path = group_dir(args.group)
+    group = load_group(path)
+    fixture = group.twin_fixture() if args.twins else group.fixture()
+    name = path.name + ("-twins" if args.twins else "")
+    output: Path = args.output or FIXTURE_OUTPUT / f"{name}.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(json_bytes(fixture))
+    print(f"Đã ghi fixture ({len(fixture.cvs)} CV): {output}")
+    return 0
+
+
+def _sheet(args: argparse.Namespace) -> int:
+    path = group_dir(args.group)
+    group = load_group(path)
+    output: Path = args.output or SHEET_OUTPUT / f"{path.name}.md"
+    if output.resolve().is_relative_to(HOLDOUT_PARENT.resolve()):
+        print(f"{output}: không ghi vào .local/ai-corpus/ (nơi để holdout)", file=sys.stderr)
+        return 2
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(label_sheet(group).encode())
+    print(f"Đã ghi phiếu gán nhãn ({len(group.cvs)} CV): {output}")
+    return 0
+
+
+def arguments() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m scripts.ai_corpus",
+        description="Kiểm tra bộ CV giả lập dùng để phát triển và kiểm định AI.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check", help="kiểm tra nhóm, CV, độ phủ các ca và tệp nhãn")
+    check.add_argument("groups", nargs="*", help="G1…G6 hoặc thư mục nhóm; mặc định mọi nhóm")
+    check.add_argument(
+        "--labels-complete",
+        action="store_true",
+        help="báo lỗi cả cặp (CV, tiêu chí) chưa có nhãn dùng được",
+    )
+    template = commands.add_parser("template", help="ghi tệp nhãn trống cho một nhóm")
+    template.add_argument("group", help="G1…G6 hoặc thư mục nhóm")
+    fixture = commands.add_parser("fixture", help="ghi nhóm thành một fixture của ai_check")
+    fixture.add_argument("group", help="G1…G6 hoặc thư mục nhóm")
+    fixture.add_argument("--twins", action="store_true", help="thêm bản sinh đôi của các CV")
+    fixture.add_argument("--output", type=Path, help="tệp JSON; mặc định .local/ai-check/fixtures/")
+    sheet = commands.add_parser(
+        "sheet", help="ghi phiếu gán nhãn (JD, bộ tiêu chí, nội dung CV) để người gán nhãn đọc"
+    )
+    sheet.add_argument("group", help="G1…G6 hoặc thư mục nhóm")
+    sheet.add_argument("--output", type=Path, help="tệp Markdown; mặc định .local/ai-label/")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    _utf8_stdout()
+    args = arguments().parse_args(argv)
+    try:
+        if args.command == "check":
+            return _check(args)
+        if args.command == "template":
+            return _template(args)
+        if args.command == "sheet":
+            return _sheet(args)
+        return _fixture(args)
+    except CorpusError as error:
+        print(str(error), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

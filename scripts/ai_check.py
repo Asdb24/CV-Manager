@@ -10,7 +10,9 @@
 The inputs come from a fixture: one synthetic position (JD and rubric) and synthetic CVs, named
 by --fixture as one of FIXTURES in tests/fixtures/ai (backend_python by default:
 four criteria; backend_python_long: the same position with nine, a rubric that needs more AI 1
-requests; prd_cases: the test cases of the owner's scoring spec) or given as a path. A fixture CV
+requests; prd_cases: the test cases of the owner's scoring spec) or given as a path, which may
+be a group folder of the AI corpus (scripts/ai_corpus.py; the report's fixture_sha256 is then
+the group's corpus_sha256). A fixture CV
 may carry expectations of those test cases (PrdExpectation: T03, T04, T05, T09, T10 of
 AI_CV_Intelligence_PRD_Chi_Tiet.md, 21.4); the report says for each whether it holds
 (prd_checks). Each CV becomes an EvaluationInput directly, without a database; its
@@ -269,7 +271,23 @@ def fixture_path(value: str) -> Path:
 
 
 def load_fixture(path: Path) -> Fixture:
+    """A fixture file, or a group folder of the AI corpus (scripts/ai_corpus.py) as one."""
+    if path.is_dir():
+        # Imported here: ai_corpus builds on this module.
+        from scripts import ai_corpus
+
+        group = ai_corpus.load_group(path)
+        return Fixture.model_validate(group.fixture().model_dump())
     return Fixture.model_validate_json(path.read_bytes())
+
+
+def fixture_sha256(path: Path) -> str:
+    """SHA-256 of a fixture file, or the corpus_sha256 of a corpus group folder."""
+    if path.is_dir():
+        from scripts import ai_corpus
+
+        return ai_corpus.corpus_sha256(ai_corpus.load_group(path))
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def page_texts(cv: FixtureCv) -> list[str]:
@@ -1820,7 +1838,8 @@ def arguments() -> argparse.ArgumentParser:
     parser.add_argument(
         "--fixture",
         default=FIXTURES[0],
-        help=f"tệp CV giả lập: một tên trong {', '.join(FIXTURES)} hoặc một đường dẫn",
+        help=f"tệp CV giả lập: một tên trong {', '.join(FIXTURES)}, một đường dẫn tệp, hoặc "
+        "thư mục một nhóm của corpus (tests/fixtures/ai/corpus/dev/<nhóm>)",
     )
     parser.add_argument("--cvs", type=int, help="chỉ đo N CV đầu tiên")
     parser.add_argument(
@@ -1894,7 +1913,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if fixture_file.is_relative_to(ROOT)
             else str(fixture_file)
         ),
-        fixture_sha256=hashlib.sha256(fixture_file.read_bytes()).hexdigest(),
+        fixture_sha256=fixture_sha256(fixture_file),
         git_head=_git_head(),
         git_dirty=dirty,
         git_tree_sha256=tree,

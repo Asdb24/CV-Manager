@@ -1,0 +1,392 @@
+{
+  "version": "ai-corpus-labels-v1",
+  "group": "G3",
+  "corpus_sha256": "0d873ba8f751b2bd4e3d01d5c98641879becff8250468bd905f961a4051fc159",
+  "note": "Nhãn của người, không phải của mô hình. Mỗi người gán nhãn (a: chủ dự án, b: giáo viên) điền khối của mình cho từng CV trước khi xem bất kỳ kết quả AI nào của CV đó: level là 1–5 theo mô tả mức của bộ tiêu chí, hoặc \"unknown\" khi CV không cho căn cứ; note tùy chọn; labeller là mã người gán nhãn; labelled_at là ngày (YYYY-MM-DD). Khi cả a và b đã gán mà khác nhau, hai người thảo luận rồi ghi nhãn cuối vào final. Chỉ một người gán thì để trống b và final. recommendation là khuyến nghị người gán nhãn tự đưa ra (tham khảo, không dùng để tính Q6). Không đọc coverage.json trước khi gán nhãn.",
+  "cvs": [
+    {
+      "cv": "cv01_key_account",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv02_b2b_sales",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv03_fresher",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv04_retail_to_b2b",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "prospecting": {
+            "level": null,
+            "note": null
+          },
+          "consultative_selling": {
+            "level": null,
+            "note": null
+          },
+          "sales_results": {
+            "level": null,
+            "note": null
+          },
+          "account_management": {
+            "level": null,
+            "note": null
+          },
+          "crm_reporting": {
+            "level": null,
+            "note": null
+          },
+          "product_knowledge": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    }
+  ]
+}

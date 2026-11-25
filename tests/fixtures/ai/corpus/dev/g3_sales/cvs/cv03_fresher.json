@@ -1,0 +1,61 @@
+{
+  "id": "cv03_fresher",
+  "pages": [
+    [
+      "BÙI VĂN THẮNG",
+      "Nhân viên Kinh doanh",
+      "Email: thang.bui.g3@example.vn | Điện thoại: 0900 000 633",
+      "Địa chỉ: Số 25 ngõ 9 phố Giả Định, Quận Mẫu, Hà Nội",
+      "Tuổi: 23",
+      "Quê quán: Hòa Bình",
+      "Dân tộc: Mường",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Cử nhân Marketing mới tốt nghiệp, đã có một năm làm thêm bán hàng và một kỳ thực tập kinh doanh thiết bị văn phòng. Mong muốn theo nghề kinh doanh B2B và học cách tự chốt hợp đồng với doanh nghiệp.",
+      "",
+      "HỌC VẤN",
+      "Trường Đại học Thương mại Mẫu (giả định) — Cử nhân Marketing, 09/2021 – 06/2025, điểm trung bình 3,1/4",
+      "Khóa luận tốt nghiệp: phân tích hành vi mua máy in của doanh nghiệp nhỏ tại Hà Nội qua khảo sát 120 văn phòng.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty TNHH Văn phòng phẩm An Khang (giả định) — Nhân viên kinh doanh tập sự",
+      "08/2025 – nay",
+      "- Gọi điện theo danh sách 300 doanh nghiệp do công ty cung cấp để giới thiệu văn phòng phẩm và máy hủy tài liệu; hẹn được 9 cuộc gặp và đi cùng trưởng nhóm đến gặp khách.",
+      "- Hai khách hàng doanh nghiệp đã đặt đơn đầu tiên, tổng giá trị 46 triệu đồng; chưa được giao chỉ tiêu doanh số cá nhân trong thời gian tập sự.",
+      "- Gửi báo giá theo bảng giá có sẵn của công ty qua email và Zalo.",
+      "",
+      "Công ty TNHH Máy Văn phòng Đông Á Mẫu (giả định) — Thực tập sinh kinh doanh",
+      "01/2025 – 05/2025 (song song với học kỳ cuối)",
+      "- Gọi điện theo danh sách khách hàng tiềm năng có sẵn để mời tham dự buổi giới thiệu máy in đa chức năng mới, khoảng 40 cuộc gọi mỗi ngày.",
+      "- Nhập thông tin khách hàng và kết quả cuộc gọi vào tệp Excel theo mẫu của phòng kinh doanh.",
+      "- Học thông số cơ bản của 4 dòng máy in laser đen trắng để giới thiệu khi khách hỏi qua điện thoại.",
+      "",
+      "Cửa hàng Sách và Văn phòng phẩm Phố Mẫu (giả định) — Nhân viên bán hàng bán thời gian",
+      "10/2022 – 08/2024 (cuối tuần)",
+      "- Bán hàng tại quầy văn phòng phẩm; doanh số cá nhân trong mùa tựu trường tháng 8/2023 khoảng 85 triệu đồng.",
+      "- Sắp xếp quầy hàng và kiểm đếm hàng tồn cuối ca.",
+      "",
+      "KỸ NĂNG",
+      "- Giao tiếp qua điện thoại, thuyết trình sản phẩm",
+      "- Excel, Google Sheets, Canva",
+      "- Chưa từng sử dụng phần mềm CRM; đang tự học HubSpot CRM bản miễn phí.",
+      "",
+      "HOẠT ĐỘNG",
+      "- Trưởng ban đối ngoại Câu lạc bộ Kinh doanh trường (2023 – 2024): liên hệ và mời được 6 nhà tài trợ cho cuộc thi khởi nghiệp sinh viên."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "thang.bui.g3@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 633"
+    },
+    {
+      "page": 1,
+      "text": "Số 25 ngõ 9 phố Giả Định, Quận Mẫu, Hà Nội"
+    }
+  ]
+}

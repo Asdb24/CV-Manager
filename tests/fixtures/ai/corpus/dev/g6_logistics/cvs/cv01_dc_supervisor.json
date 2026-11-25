@@ -1,0 +1,69 @@
+{
+  "id": "cv01_dc_supervisor",
+  "pages": [
+    [
+      "NGÔ ĐỨC THẮNG",
+      "Giám sát Kho vận – Trung tâm phân phối hàng tiêu dùng",
+      "Email: thang.ngo.g6@example.vn | Điện thoại: 0900 000 661",
+      "Địa chỉ: Số 18 đường Kho Mẫu, Phường Giả Định, TP. Thuận An, Bình Dương",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Hơn 11 năm làm kho cho hàng tiêu dùng nhanh và thương mại điện tử, gần 6 năm gần nhất phụ trách vận hành một trung tâm phân phối. Mong muốn quản lý kho quy mô lớn và chuẩn hóa cách vận hành cho nhiều điểm kho.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty TNHH Dịch vụ Logistics Đông Phong (giả định) — Giám sát Kho vận",
+      "03/2021 – nay",
+      "- Phụ trách trung tâm phân phối 18.000 m² với khoảng 6.500 mã hàng của 4 khách hàng ngành hàng tiêu dùng và mỹ phẩm; xuất trung bình 9.000 đơn mỗi ngày, ngày cao điểm 21.000 đơn.",
+      "- Quản lý 3 trưởng ca và 62 nhân viên kho chia ba ca; lập kế hoạch nhân lực theo dự báo sản lượng hằng tuần, tuyển và kèm cặp 2 trưởng ca kế cận.",
+      "- Dẫn dắt việc chuyển từ quản lý bằng Excel sang Infor WMS năm 2022: cấu hình 11.000 vị trí kệ, viết kịch bản kiểm thử nghiệp vụ, đào tạo 70 người dùng; thời gian soạn một đơn trung bình giảm từ 14 phút xuống 6 phút.",
+      "- Áp dụng kiểm kê theo chu kỳ phân loại ABC (nhóm A đếm hằng tuần, nhóm C mỗi quý) và quy trình FEFO cho mỹ phẩm có hạn dùng; độ chính xác tồn kho tăng từ 97,2% lên 99,6% sau 12 tháng.",
+      "- Làm việc với 3 nhà vận tải thuê ngoài, duyệt lịch xe xuất hàng hằng ngày cho 40 cửa hàng khu vực miền Đông; tỷ lệ giao đúng hạn giữ ở mức 96%.",
+      "- Báo cáo KPI tuần cho giám đốc vận hành trên Power BI: năng suất soạn hàng, tỷ lệ đơn đúng hạn, độ chính xác tồn kho, chi phí mỗi đơn.",
+      "- Dự án Kaizen bố trí lại khu soạn hàng theo tần suất xuất của từng mã: quãng đường đi bộ trung bình mỗi lượt soạn giảm 35%.",
+      "",
+      "Công ty Cổ phần Phân phối Hàng tiêu dùng Sao Việt (giả định) — Trưởng ca kho",
+      "07/2017 – 02/2021",
+      "- Phụ trách ca ngày gồm 20 nhân viên tại kho 6.000 m²; phân công nhận hàng, soạn hàng và xếp hàng lên xe.",
+      "- Kiểm soát nhập – xuất trên SAP (phân hệ MM), xử lý chênh lệch sau mỗi đợt kiểm kê tháng và lập biên bản cùng kế toán kho.",
+      "- Tổ chức diễn tập PCCC hai lần mỗi năm cùng đội PCCC cơ sở; hướng dẫn an toàn xe nâng cho nhân viên mới.",
+      "",
+      "Công ty TNHH Thương mại Minh Khang (giả định) — Nhân viên kho",
+      "05/2015 – 06/2017",
+      "- Kiểm đếm hàng nhập, ghi thẻ kho, soạn hàng theo phiếu xuất cho khoảng 60 đại lý."
+    ],
+    [
+      "HỌC VẤN",
+      "Trường Đại học Giao thông Vận tải Mẫu (giả định) — Cử nhân Logistics và Quản lý chuỗi cung ứng, 2011 – 2015",
+      "",
+      "CHỨNG CHỈ",
+      "- Chứng chỉ huấn luyện an toàn, vệ sinh lao động nhóm 1 (2023)",
+      "- Giấy chứng nhận huấn luyện nghiệp vụ phòng cháy chữa cháy (2022)",
+      "- Lean Six Sigma Yellow Belt (2020)",
+      "- Chứng chỉ vận hành xe nâng hàng (2016)",
+      "",
+      "KỸ NĂNG",
+      "- Vận hành kho: nhập – xuất, quản lý vị trí, soạn hàng theo đợt, cross-docking",
+      "- Phần mềm: Infor WMS, SAP MM, Excel (Power Query, PivotTable), Power BI",
+      "- Quản lý: lập kế hoạch nhân lực theo ca, đào tạo, đánh giá hiệu suất",
+      "- An toàn: 5S, đánh giá rủi ro khu vực kệ cao, PCCC",
+      "",
+      "HOẠT ĐỘNG KHÁC",
+      "- Sáng Chủ nhật thường nấu cơm phát miễn phí ở bệnh viện huyện cùng các Phật tử chùa Phước Lâm (giả định).",
+      "- Hướng dẫn sinh viên thực tập ngành logistics của các trường đối tác mỗi mùa hè."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "thang.ngo.g6@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 661"
+    },
+    {
+      "page": 1,
+      "text": "Số 18 đường Kho Mẫu, Phường Giả Định, TP. Thuận An, Bình Dương"
+    }
+  ]
+}

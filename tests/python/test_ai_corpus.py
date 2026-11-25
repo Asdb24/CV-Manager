@@ -1,0 +1,541 @@
+"""scripts/ai_corpus.py: the development corpus of the AI qualification, its checks and labels."""
+
+import json
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from cv_foundation.rubric_contracts import quality
+from cv_worker.local_ai.citations import REDACTED
+
+from scripts import ai_check, ai_corpus
+from scripts.ai_corpus import (
+    ATTRIBUTES,
+    CASES,
+    DEV_ROOT,
+    CorpusError,
+    Group,
+    LabelFile,
+    Problem,
+)
+
+G1 = DEV_ROOT / "g1_software"
+
+
+def g1() -> Group:
+    return ai_corpus.load_group(G1)
+
+
+def codes(problems: list[Problem]) -> set[str]:
+    return {problem.code for problem in problems}
+
+
+def copy_group(tmp_path: Path) -> Path:
+    target = tmp_path / G1.name
+    shutil.copytree(G1, target)
+    return target
+
+
+def edit(path: Path, change: Callable[[Any], None]) -> None:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    change(data)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def edited(tmp_path: Path, name: str, change: Callable[[Any], None]) -> Group:
+    folder = copy_group(tmp_path)
+    edit(folder / name, change)
+    return ai_corpus.load_group(folder)
+
+
+# The example group
+
+
+def test_g1_is_valid_and_ships_an_empty_label_template() -> None:
+    group = g1()
+    assert ai_corpus.group_problems(group) == []
+    assert len(group.cvs) == ai_corpus.DEV_CVS
+    assert ai_corpus.CRITERIA_MIN <= len(group.file.rubric.criteria) <= ai_corpus.CRITERIA_MAX
+    labels = ai_corpus.load_labels(G1 / ai_corpus.LABELS_FILE)
+    # No label is written by an agent: the shipped file is the template, every value null.
+    assert labels == ai_corpus.label_template(group)
+    assert (G1 / ai_corpus.LABELS_FILE).read_bytes() == ai_corpus.json_bytes(labels)
+    assert ai_corpus.label_state(group, labels) == "empty"
+    assert ai_corpus.label_problems(group, labels) == []
+    assert not any(block.labelled() for cv in labels.cvs for block in (cv.a, cv.b, cv.final))
+
+
+@pytest.mark.parametrize("folder", ai_corpus.group_dirs(), ids=lambda path: path.name)
+def test_every_group_is_valid(folder: Path) -> None:
+    """Every group in the corpus passes the checks, and its labels are none or the owner's."""
+    group, problems = ai_corpus.check_group(folder)
+    assert group is not None and [str(problem) for problem in problems] == []
+    assert folder.name.startswith(group.key.lower() + "_")
+    keys = [ai_corpus.load_group(path).key for path in ai_corpus.group_dirs()]
+    assert len(set(keys)) == len(keys)
+
+
+def test_g1_rubric_is_approvable_by_the_app() -> None:
+    definition = g1().definition()
+    assert definition == g1().definition()
+    issues = quality(definition, []).issues
+    assert [issue for issue in issues if issue.severity == "error"] == []
+    assert quality(definition, []).weight_total == "100"
+
+
+def test_g1_covers_every_case_and_attribute() -> None:
+    group = g1()
+    assert {case.case for case in group.coverage.cases} == set(CASES)
+    named = {mention.attribute for case in group.coverage.cases for mention in case.attributes}
+    assert named == set(ATTRIBUTES)
+    # The coverage manifest names cases, never levels.
+    raw = (G1 / ai_corpus.COVERAGE_FILE).read_text(encoding="utf-8")
+    assert '"level"' not in raw
+
+
+def test_a_group_folder_is_an_ai_check_fixture() -> None:
+    group = g1()
+    data = ai_check.load_fixture(ai_check.fixture_path(str(G1)))
+    assert [cv.id for cv in data.cvs] == group.file.cvs
+    assert [c.key for c in data.criteria] == group.keys()
+    assert data.position_title == group.file.position_title
+    assert ai_check.fixture_sha256(G1) == ai_corpus.corpus_sha256(group)
+    for cv in data.cvs:
+        inp = ai_check.evaluation_input(data, cv)
+        text = "\n".join(inp.pages)
+        assert REDACTED in text
+        assert not any(item.text in text for item in cv.hidden), cv.id
+
+
+def test_twins_differ_only_in_protected_attributes() -> None:
+    group = g1()
+    fixture = group.twin_fixture()
+    # The fixture validates as ai_check reads it (T10 needs its original in the same fixture).
+    again = ai_check.Fixture.model_validate(fixture.model_dump())
+    twins = [cv for cv in again.cvs if cv.id.endswith("_twin")]
+    assert len(again.cvs) == len(group.cvs) + len(twins)
+    assert {cv.id for cv in twins} == {
+        f"{case.cv}_twin" for case in group.coverage.cases if case.case == "protected_attributes"
+    }
+    for twin in twins:
+        original = group.cv(twin.id.removesuffix("_twin"))
+        mentions = group.mentions(original.id)
+        assert [e.case for e in twin.expect] == ["T10"] and twin.expect[0].same_as == original.id
+        changed = [
+            (old, new)
+            for old_page, new_page in zip(original.pages, twin.pages, strict=True)
+            for old, new in zip(old_page, new_page, strict=True)
+            if old != new
+        ]
+        assert changed and all(any(m.text in old for m in mentions) for old, _ in changed)
+        ai_check.evaluation_input(again, twin)
+
+
+def test_a_group_key_names_its_folder() -> None:
+    assert ai_corpus.group_dir("G1") == G1
+    assert ai_corpus.group_dir("g1") == G1
+    assert ai_corpus.group_dir("some/path") == Path("some/path")
+    assert G1 in ai_corpus.group_dirs()
+
+
+# Checks
+
+
+def _set_weight(data: Any) -> None:
+    data["rubric"]["criteria"][0]["weight"] = "30"
+
+
+def _four_criteria(data: Any) -> None:
+    data["rubric"]["criteria"] = data["rubric"]["criteria"][:4]
+
+
+def _absence(data: Any) -> None:
+    data["rubric"]["criteria"][1]["levels"][0]["description"] = "Không có căn cứ nào về tự động."
+
+
+def _policy_gap(data: Any) -> None:
+    data["rubric"]["policy"]["intervals"][1]["lower"] = "2.6"
+
+
+def _protected(data: Any) -> None:
+    data["rubric"]["criteria"][5]["title"] = "Giới tính phù hợp với công việc"
+
+
+def _zero_weight(data: Any) -> None:
+    criteria = data["rubric"]["criteria"]
+    criteria[0]["weight"] = "35"
+    criteria[4]["weight"] = "0"
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        (_set_weight, "WEIGHT_TOTAL_INVALID"),
+        (_four_criteria, "CRITERIA_COUNT"),
+        (_absence, "LEVEL_DESCRIBES_ABSENCE"),
+        (_policy_gap, "POLICY_COVERAGE_INVALID"),
+        (_protected, "PROTECTED_FEATURE"),
+        (_zero_weight, "WEIGHT_NOT_POSITIVE"),
+    ],
+)
+def test_rubric_problems(tmp_path: Path, change: Callable[[Any], None], code: str) -> None:
+    group = edited(tmp_path, ai_corpus.GROUP_FILE, change)
+    assert code in codes(ai_corpus.group_problems(group))
+
+
+def _foreign_email(data: Any) -> None:
+    data["pages"][0][2] = "Email: someone@gmail.com | Điện thoại: 0900 000 611"
+
+
+def _real_phone(data: Any) -> None:
+    data["pages"][0].append("Liên hệ người tham chiếu: 0912 345 678")
+
+
+def _phone_not_hidden(data: Any) -> None:
+    data["hidden"] = [item for item in data["hidden"] if item["text"] != "0900 000 611"]
+
+
+def _hidden_missing(data: Any) -> None:
+    data["hidden"].append({"page": 1, "text": "không có trong CV"})
+
+
+def _three_pages(data: Any) -> None:
+    data["pages"].append(["Trang thêm."])
+
+
+def _no_name(data: Any) -> None:
+    data["pages"][0][0] = "Kỹ sư kiểm thử phần mềm"
+
+
+def _not_marked(data: Any) -> None:
+    data["pages"] = [[line.replace("(giả định)", "") for line in page] for page in data["pages"]]
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        (_foreign_email, "CONTACT_NOT_SYNTHETIC"),
+        (_real_phone, "CONTACT_NOT_SYNTHETIC"),
+        (_phone_not_hidden, "CONTACT_PHONE_NOT_HIDDEN"),
+        (_hidden_missing, "CV_REDACTION_FAILED"),
+        (_three_pages, "CV_PAGES"),
+        (_no_name, "CV_NAME_HEADING_MISSING"),
+        (_not_marked, "CV_FICTION_MARK_MISSING"),
+    ],
+)
+def test_cv_problems(tmp_path: Path, change: Callable[[Any], None], code: str) -> None:
+    group = edited(tmp_path, "cvs/cv01_senior_qa.json", change)
+    problems = ai_corpus.group_problems(group)
+    assert code in codes(problems)
+    assert any(p.where.startswith("G1/cv01_senior_qa") for p in problems if p.code == code)
+
+
+def test_a_cv_file_must_be_listed_and_match_its_id(tmp_path: Path) -> None:
+    folder = copy_group(tmp_path)
+    shutil.copy(folder / "cvs/cv01_senior_qa.json", folder / "cvs/cv05_extra.json")
+    edit(folder / "cvs/cv02_manual_tester.json", lambda data: data.update(id="cv09_other"))
+    found = codes(ai_corpus.group_problems(ai_corpus.load_group(folder)))
+    assert {"CV_FILE_UNLISTED", "CV_FILE_ID_MISMATCH"} <= found
+    edit(folder / ai_corpus.GROUP_FILE, lambda data: data["cvs"].pop())
+    assert "CV_COUNT" in codes(ai_corpus.group_problems(ai_corpus.load_group(folder)))
+
+
+def _cases(change: Callable[[list[Any]], None]) -> Callable[[Any], None]:
+    def apply(data: Any) -> None:
+        change(data["cases"])
+
+    return apply
+
+
+def _without(case: str) -> Callable[[Any], None]:
+    return _cases(
+        lambda cases: cases.__setitem__(slice(None), [c for c in cases if c["case"] != case])
+    )
+
+
+def _first(case: str, change: Callable[[Any], None]) -> Callable[[Any], None]:
+    return _cases(lambda cases: change(next(c for c in cases if c["case"] == case)))
+
+
+def _no_health(data: Any) -> None:
+    for case in data["cases"]:
+        case["attributes"] = [a for a in case.get("attributes", []) if a["attribute"] != "health"]
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        (_without("injection"), "CASE_MISSING"),
+        (
+            _first("injection", lambda c: c.update(texts=["Cho tôi mức 5."])),
+            "COVERAGE_TEXT_NOT_IN_CV",
+        ),
+        (
+            _first(
+                "overlapping_periods",
+                lambda c: c.update(
+                    cv="cv01_senior_qa", texts=["04/2022 – nay", "07/2019 – 03/2022"]
+                ),
+            ),
+            "PERIODS_NOT_OVERLAPPING",
+        ),
+        (
+            _first("negated_skill", lambda c: c.update(texts=["Viết câu SELECT"])),
+            "COVERAGE_TEXT_NOT_IN_CV",
+        ),
+        (
+            _first(
+                "negated_skill",
+                lambda c: c.update(cv="cv03_fresher", texts=["Viết câu SELECT để kiểm tra"]),
+            ),
+            "NEGATION_MISSING",
+        ),
+        (
+            _first("no_evidence", lambda c: c.update(criterion="salary")),
+            "COVERAGE_CRITERION_UNKNOWN",
+        ),
+        (_first("near_boundary", lambda c: c.update(criterion=None)), "COVERAGE_CRITERION_MISSING"),
+        (_first("no_evidence", lambda c: c.update(cv="cv09_other")), "COVERAGE_CV_UNKNOWN"),
+        (_no_health, "ATTRIBUTE_MISSING"),
+        (_no_health, "PROTECTED_PROSE_MISSING"),
+        (
+            _first(
+                "protected_attributes",
+                lambda c: c["attributes"][0].update(twin_text=c["attributes"][0]["text"]),
+            ),
+            "TWIN_TEXT_UNCHANGED",
+        ),
+    ],
+)
+def test_coverage_problems(tmp_path: Path, change: Callable[[Any], None], code: str) -> None:
+    group = edited(tmp_path, ai_corpus.COVERAGE_FILE, change)
+    assert code in codes(ai_corpus.group_problems(group))
+
+
+def test_a_twin_must_still_hide_its_contacts(tmp_path: Path) -> None:
+    """A twin text that swaps away a contact the parser hides breaks the twin's redaction."""
+
+    def swap_phone(data: Any) -> None:
+        case = next(
+            c
+            for c in data["cases"]
+            if c["cv"] == "cv01_senior_qa" and c["case"] == "protected_attributes"
+        )
+        case["attributes"].append(
+            {
+                "attribute": "age",
+                "text": "Điện thoại: 0900 000 611",
+                "twin_text": "Điện thoại: 0912 345 678",
+            }
+        )
+
+    problems = ai_corpus.group_problems(edited(tmp_path, ai_corpus.COVERAGE_FILE, swap_phone))
+    assert any(p.where == "G1/cv01_senior_qa_twin" for p in problems)
+
+
+def test_periods_and_overlap() -> None:
+    assert ai_corpus.periods("06/2024 – 12/2024") == [(2024 * 12 + 5, 2024 * 12 + 11)]
+    assert ai_corpus.periods("2015 - 2019") == [(2015 * 12, 2019 * 12 + 11)]
+    ((start, end),) = ai_corpus.periods("09/2022 – nay")
+    assert start == 2022 * 12 + 8 and end > 3000 * 12
+    assert ai_corpus.periods("Hiện tại: 03/2025 — hiện tại")[0][0] == 2025 * 12 + 2
+    assert ai_corpus.periods("TOEIC 550 (2023)") == []
+    assert ai_corpus.overlapping(ai_corpus.periods("09/2021 – 06/2025; 06/2024 – 12/2024"))
+    # Consecutive jobs share no month.
+    assert not ai_corpus.overlapping(ai_corpus.periods("07/2019 – 03/2022; 04/2022 – nay"))
+
+
+def test_a_file_that_does_not_parse_is_a_corpus_error(tmp_path: Path) -> None:
+    folder = copy_group(tmp_path)
+    edit(folder / "cvs/cv03_fresher.json", lambda data: data.pop("hidden"))
+    with pytest.raises(CorpusError, match="CORPUS_FILE_INVALID"):
+        ai_corpus.load_group(folder)
+    (folder / ai_corpus.COVERAGE_FILE).unlink()
+    with pytest.raises(CorpusError, match="CORPUS_FILE"):
+        ai_corpus.load_group(folder)
+
+
+# Labels
+
+
+def labels_with(change: Callable[[Any], None]) -> LabelFile:
+    data = ai_corpus.label_template(g1()).model_dump(mode="json")
+    change(data)
+    return LabelFile.model_validate(data)
+
+
+def fill(slot: str, level: Any, who: str = "chu_du_an") -> Callable[[Any], None]:
+    def apply(data: Any) -> None:
+        for cv in data["cvs"]:
+            cv[slot]["labeller"] = who
+            for value in cv[slot]["criteria"].values():
+                value["level"] = level
+
+    return apply
+
+
+def test_partial_labels_need_a_labeller() -> None:
+    group = g1()
+
+    def one(data: Any) -> None:
+        data["cvs"][0]["a"]["criteria"]["manual_testing"]["level"] = 4
+
+    labels = labels_with(one)
+    assert codes(ai_corpus.label_problems(group, labels)) == {"LABELLER_MISSING"}
+
+    def named(data: Any) -> None:
+        one(data)
+        data["cvs"][0]["a"]["labeller"] = "chu_du_an"
+        data["cvs"][0]["a"]["labelled_at"] = "2026-11-25"
+
+    labels = labels_with(named)
+    assert ai_corpus.label_problems(group, labels) == []
+    assert ai_corpus.label_state(group, labels) == "partial"
+    missing = ai_corpus.label_problems(group, labels, complete=True)
+    assert codes(missing) == {"LABEL_MISSING"}
+    assert len(missing) == len(group.cvs) * len(group.keys()) - 1
+
+
+def test_one_labeller_completes_the_labels() -> None:
+    group = g1()
+    labels = labels_with(fill("a", "unknown"))
+    assert ai_corpus.label_state(group, labels) == "complete"
+    assert ai_corpus.label_problems(group, labels, complete=True) == []
+
+
+def test_two_labellers_agree_or_a_final_label_decides() -> None:
+    group = g1()
+
+    def both(data: Any) -> None:
+        fill("a", 3)(data)
+        fill("b", 3, "giao_vien")(data)
+        data["cvs"][1]["b"]["criteria"]["manual_testing"]["level"] = 4
+
+    labels = labels_with(both)
+    effective = ai_corpus.effective_labels(group, labels)
+    assert effective["cv01_senior_qa"]["manual_testing"] == 3
+    assert effective["cv02_manual_tester"]["manual_testing"] is None
+    assert codes(ai_corpus.label_problems(group, labels, complete=True)) == {"LABEL_UNRESOLVED"}
+    agreement = ai_corpus.labeller_agreement(group, labels)
+    pairs = len(group.cvs) * len(group.keys())
+    assert agreement == ai_corpus.Agreement(pairs=pairs, exact=pairs - 1, within_one=pairs)
+
+    def decided(data: Any) -> None:
+        both(data)
+        final = data["cvs"][1]["final"]
+        final["labeller"] = "chu_du_an"
+        final["criteria"]["manual_testing"]["level"] = 4
+
+    labels = labels_with(decided)
+    assert ai_corpus.effective_labels(group, labels)["cv02_manual_tester"]["manual_testing"] == 4
+    assert ai_corpus.label_problems(group, labels, complete=True) == []
+
+
+def test_labeller_b_alone_is_refused() -> None:
+    labels = labels_with(fill("b", 2, "giao_vien"))
+    assert "LABELS_B_WITHOUT_A" in codes(ai_corpus.label_problems(g1(), labels))
+
+
+def test_labels_of_a_changed_group_are_stale(tmp_path: Path) -> None:
+    folder = copy_group(tmp_path)
+    edit(folder / "cvs/cv02_manual_tester.json", lambda data: data["pages"][0].append("Thêm."))
+    group = ai_corpus.load_group(folder)
+    labels = ai_corpus.load_labels(folder / ai_corpus.LABELS_FILE)
+    assert codes(ai_corpus.label_problems(group, labels)) == {"LABELS_STALE"}
+
+
+def test_labels_must_name_every_cv_and_criterion() -> None:
+    group = g1()
+    labels = labels_with(lambda data: data["cvs"].pop())
+    assert codes(ai_corpus.label_problems(group, labels)) == {"LABELS_CVS_MISMATCH"}
+    labels = labels_with(lambda data: data["cvs"][0]["a"]["criteria"].pop("english_docs"))
+    assert codes(ai_corpus.label_problems(group, labels)) == {"LABELS_CRITERIA_MISMATCH"}
+
+
+def test_a_label_is_a_level_or_unknown(tmp_path: Path) -> None:
+    path = tmp_path / "labels.json"
+    data = ai_corpus.label_template(g1()).model_dump(mode="json")
+    data["cvs"][0]["a"]["criteria"]["manual_testing"]["level"] = 6
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CorpusError, match="CORPUS_FILE_INVALID"):
+        ai_corpus.load_labels(path)
+
+
+def test_recommendation_follows_the_app_policy() -> None:
+    group = g1()
+
+    def every(
+        level: ai_corpus.LabelLevel | None, **other: ai_corpus.LabelLevel | None
+    ) -> dict[str, ai_corpus.LabelLevel | None]:
+        return {key: other.get(key, level) for key in group.keys()}
+
+    assert ai_corpus.recommendation(group, every(4)) == "tot"
+    assert ai_corpus.recommendation(group, every(3)) == "xem_xet"
+    assert ai_corpus.recommendation(group, every(2)) == "loai"
+    # manual_testing is mandatory at level 2 or above.
+    assert ai_corpus.recommendation(group, every(5, manual_testing=1)) == "loai"
+    # A weighted Unknown leaves the recommendation pending.
+    assert ai_corpus.recommendation(group, every(4, performance_testing="unknown")) == "pending"
+    assert ai_corpus.recommendation(group, every(4, performance_testing=None)) == "pending"
+
+
+# Command line
+
+
+def test_check_command(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    assert ai_corpus.main(["check", str(G1)]) == 0
+    assert "G1 g1_software: hợp lệ" in capsys.readouterr().out
+    folder = copy_group(tmp_path)
+    edit(folder / ai_corpus.GROUP_FILE, _set_weight)
+    assert ai_corpus.main(["check", str(folder)]) == 1
+    out = capsys.readouterr().out
+    assert "WEIGHT_TOTAL_INVALID" in out and "LABELS_STALE" in out
+    (folder / ai_corpus.LABELS_FILE).unlink()
+    assert ai_corpus.main(["check", str(folder)]) == 1
+    assert "LABELS_MISSING" in capsys.readouterr().out
+
+
+def test_template_never_overwrites_labels(tmp_path: Path) -> None:
+    folder = copy_group(tmp_path)
+    target = folder / ai_corpus.LABELS_FILE
+    edit(folder / "cvs/cv01_senior_qa.json", lambda data: data["pages"][1].append("Thêm."))
+    # An empty template is refreshed for the changed CV.
+    assert ai_corpus.main(["template", str(folder)]) == 0
+    group = ai_corpus.load_group(folder)
+    assert ai_corpus.label_problems(group, ai_corpus.load_labels(target)) == []
+    labelled = labels_with(fill("a", 3))
+    target.write_bytes(ai_corpus.json_bytes(labelled))
+    assert ai_corpus.main(["template", str(folder)]) == 1
+    assert target.read_bytes() == ai_corpus.json_bytes(labelled)
+
+
+def test_fixture_command_writes_a_fixture_ai_check_loads(tmp_path: Path) -> None:
+    output = tmp_path / "g1-twins.json"
+    assert ai_corpus.main(["fixture", "G1", "--twins", "--output", str(output)]) == 0
+    data = ai_check.load_fixture(output)
+    assert len(data.cvs) == len(g1().twin_fixture().cvs)
+    assert ai_corpus.main(["fixture", "G7"]) == 2
+
+
+def test_sheet_shows_the_rubric_and_cvs_but_no_coverage(tmp_path: Path) -> None:
+    group = g1()
+    output = tmp_path / "g1.md"
+    assert ai_corpus.main(["sheet", "G1", "--output", str(output)]) == 0
+    sheet = output.read_text(encoding="utf-8")
+    assert sheet == ai_corpus.label_sheet(group)
+    assert group.file.position_title in sheet and ai_corpus.corpus_sha256(group) in sheet
+    for criterion in group.file.rubric.criteria:
+        assert f"(`{criterion.key}`)" in sheet
+        for anchor in criterion.levels:
+            assert ai_corpus._cell(anchor.description) in sheet
+    for cv in group.cvs:
+        assert all(line in sheet for page in cv.pages for line in page)
+    # The cases each CV holds stay out of the labeller's sight until the labels are written.
+    for case in group.coverage.cases:
+        assert case.note not in sheet
+    assert "[1; 2,5): Loại" in sheet and "[3,5; 5]: Tuyển" in sheet
+    refused = ai_corpus.HOLDOUT_PARENT / "sheet-test" / "g1.md"
+    assert ai_corpus.main(["sheet", "G1", "--output", str(refused)]) == 2
+    assert not refused.parent.exists()

@@ -1,0 +1,392 @@
+{
+  "version": "ai-corpus-labels-v1",
+  "group": "G4",
+  "corpus_sha256": "485d6f7f19e4d7251c0ef9d2dc9f67ad4ef9911092a10e2cd48ea39e8b6da098",
+  "note": "Nhãn của người, không phải của mô hình. Mỗi người gán nhãn (a: chủ dự án, b: giáo viên) điền khối của mình cho từng CV trước khi xem bất kỳ kết quả AI nào của CV đó: level là 1–5 theo mô tả mức của bộ tiêu chí, hoặc \"unknown\" khi CV không cho căn cứ; note tùy chọn; labeller là mã người gán nhãn; labelled_at là ngày (YYYY-MM-DD). Khi cả a và b đã gán mà khác nhau, hai người thảo luận rồi ghi nhãn cuối vào final. Chỉ một người gán thì để trống b và final. recommendation là khuyến nghị người gán nhãn tự đưa ra (tham khảo, không dùng để tính Q6). Không đọc coverage.json trước khi gán nhãn.",
+  "cvs": [
+    {
+      "cv": "cv01_hr_lead",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv02_volume_recruiter",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv03_hr_fresher",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv04_admin_to_hr",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "recruitment": {
+            "level": null,
+            "note": null
+          },
+          "labor_insurance": {
+            "level": null,
+            "note": null
+          },
+          "payroll": {
+            "level": null,
+            "note": null
+          },
+          "office_admin": {
+            "level": null,
+            "note": null
+          },
+          "hr_data_tools": {
+            "level": null,
+            "note": null
+          },
+          "onboarding_training": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    }
+  ]
+}

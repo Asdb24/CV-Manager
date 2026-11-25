@@ -1,0 +1,59 @@
+{
+  "id": "cv03_fresher",
+  "pages": [
+    [
+      "ĐINH QUỐC BẢO",
+      "Nhân viên vận hành kho tập sự",
+      "Email: bao.dinh.g6@example.vn | Điện thoại: 0900 000 663",
+      "Địa chỉ: Số 9 hẻm 15 đường Thử Nghiệm, Quận Mẫu, TP. Hồ Chí Minh",
+      "Tuổi: 22",
+      "Quê quán: Nghệ An",
+      "Dân tộc: Thái",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Cử nhân mới tốt nghiệp ngành Logistics, muốn bắt đầu ở vị trí nhân viên hoặc giám sát kho tập sự tại một trung tâm phân phối và học dần việc điều hành ca.",
+      "",
+      "HỌC VẤN",
+      "Trường Đại học Kinh tế Mẫu (giả định) — Cử nhân Logistics và Quản lý chuỗi cung ứng, 09/2022 – 06/2026, điểm trung bình 3,1/4",
+      "Khóa luận tốt nghiệp: đề xuất bố trí lại khu lưu trữ của một kho linh kiện điện tử theo phân loại ABC; mô phỏng trên Excel cho thấy quãng đường soạn hàng có thể giảm khoảng 20%.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty TNHH Giao nhận Vận tải Hải Âu (giả định) — Thực tập sinh vận hành kho",
+      "02/2026 – 05/2026 (song song với học kỳ cuối)",
+      "- Tham gia kiểm kê cuối quý tại kho hàng điện tử 4.000 m², đếm hàng và ghi kết quả vào phiếu kiểm kê.",
+      "- Kiểm đếm hàng nhập từ container, chụp ảnh và ghi nhận kiện móp, ướt để báo trưởng ca.",
+      "- Cùng tổ xuất hàng chất kiện lên xe tải, đếm lại số kiện và ký biên bản giao hàng với tài xế.",
+      "- Xác nhận nhận hàng và vị trí cất hàng trên WMS bằng máy quét cầm tay theo hướng dẫn của trưởng ca.",
+      "",
+      "Công ty Cổ phần Thương mại Điện tử Chợ Phố (giả định) — Nhân viên kho bán thời gian",
+      "10/2024 – 01/2026",
+      "- Soạn và đóng gói 150–200 đơn mỗi ca tối 4 giờ, dán nhãn vận chuyển theo từng đơn vị giao hàng.",
+      "- Phân loại hàng hoàn trả và báo số lượng cho nhân viên kiểm soát tồn kho.",
+      "",
+      "KỸ NĂNG",
+      "- Nghiệp vụ: kiểm đếm, soạn hàng, đóng gói, kiểm kê",
+      "- Tin học: Excel (SUMIFS, PivotTable), Google Sheets; chưa từng sử dụng SAP hay phần mềm ERP nào.",
+      "- Tiếng Anh: đọc hiểu chứng từ vận tải cơ bản, TOEIC 600 (2025)",
+      "",
+      "CHỨNG CHỈ",
+      "Khóa huấn luyện an toàn lao động cho người mới vào làm tại kho thực tập (2026)",
+      "",
+      "HOẠT ĐỘNG",
+      "Tình nguyện viên hậu cần cho giải chạy bộ của trường năm 2024: nhận, kiểm đếm và phát 800 bộ áo và số đeo cho vận động viên."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "bao.dinh.g6@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 663"
+    },
+    {
+      "page": 1,
+      "text": "Số 9 hẻm 15 đường Thử Nghiệm, Quận Mẫu, TP. Hồ Chí Minh"
+    }
+  ]
+}

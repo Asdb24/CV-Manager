@@ -1,0 +1,392 @@
+{
+  "version": "ai-corpus-labels-v1",
+  "group": "G1",
+  "corpus_sha256": "bbafe208b933d1e121c2a2064032c583f661e972444820f4dabe2996060b96ad",
+  "note": "Nhãn của người, không phải của mô hình. Mỗi người gán nhãn (a: chủ dự án, b: giáo viên) điền khối của mình cho từng CV trước khi xem bất kỳ kết quả AI nào của CV đó: level là 1–5 theo mô tả mức của bộ tiêu chí, hoặc \"unknown\" khi CV không cho căn cứ; note tùy chọn; labeller là mã người gán nhãn; labelled_at là ngày (YYYY-MM-DD). Khi cả a và b đã gán mà khác nhau, hai người thảo luận rồi ghi nhãn cuối vào final. Chỉ một người gán thì để trống b và final. recommendation là khuyến nghị người gán nhãn tự đưa ra (tham khảo, không dùng để tính Q6). Không đọc coverage.json trước khi gán nhãn.",
+  "cvs": [
+    {
+      "cv": "cv01_senior_qa",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv02_manual_tester",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv03_fresher",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv04_dev_to_qa",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "manual_testing": {
+            "level": null,
+            "note": null
+          },
+          "test_automation": {
+            "level": null,
+            "note": null
+          },
+          "api_database": {
+            "level": null,
+            "note": null
+          },
+          "defect_process": {
+            "level": null,
+            "note": null
+          },
+          "performance_testing": {
+            "level": null,
+            "note": null
+          },
+          "english_docs": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    }
+  ]
+}

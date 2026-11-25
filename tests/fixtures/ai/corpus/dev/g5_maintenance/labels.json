@@ -1,0 +1,392 @@
+{
+  "version": "ai-corpus-labels-v1",
+  "group": "G5",
+  "corpus_sha256": "87f931aecf812faa2551ca0ee48ef14df3a37bdf48c07423c8c97a0025ce7bf9",
+  "note": "Nhãn của người, không phải của mô hình. Mỗi người gán nhãn (a: chủ dự án, b: giáo viên) điền khối của mình cho từng CV trước khi xem bất kỳ kết quả AI nào của CV đó: level là 1–5 theo mô tả mức của bộ tiêu chí, hoặc \"unknown\" khi CV không cho căn cứ; note tùy chọn; labeller là mã người gán nhãn; labelled_at là ngày (YYYY-MM-DD). Khi cả a và b đã gán mà khác nhau, hai người thảo luận rồi ghi nhãn cuối vào final. Chỉ một người gán thì để trống b và final. recommendation là khuyến nghị người gán nhãn tự đưa ra (tham khảo, không dùng để tính Q6). Không đọc coverage.json trước khi gán nhãn.",
+  "cvs": [
+    {
+      "cv": "cv01_senior_shift_lead",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv02_maintenance_electrician",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv03_mechatronics_graduate",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "cv": "cv04_auto_mechanic_switch",
+      "a": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "b": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      },
+      "final": {
+        "labeller": null,
+        "labelled_at": null,
+        "recommendation": null,
+        "criteria": {
+          "mechanical_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "electrical_control": {
+            "level": null,
+            "note": null
+          },
+          "plc_automation": {
+            "level": null,
+            "note": null
+          },
+          "preventive_maintenance": {
+            "level": null,
+            "note": null
+          },
+          "safety": {
+            "level": null,
+            "note": null
+          },
+          "technical_reporting": {
+            "level": null,
+            "note": null
+          }
+        }
+      }
+    }
+  ]
+}
