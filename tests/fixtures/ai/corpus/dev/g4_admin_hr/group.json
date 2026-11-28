@@ -1,0 +1,280 @@
+{
+  "version": "ai-corpus-group-v1",
+  "group": "G4",
+  "occupation": "Administration and human resources",
+  "note": "Synthetic only: an invented company, position and candidates. No real person, contact or employer. Development set of the AI qualification (docs/process/AI_QUALIFICATION.md); labels are written by the owner in labels.json.",
+  "position_title": "Chuyên viên Tuyển dụng và Hành chính Nhân sự",
+  "jd_text": [
+    "Công ty Cổ phần Bao bì Nhựa Kim Long (công ty giả định) tuyển Chuyên viên Tuyển dụng và Hành chính Nhân sự làm việc tại nhà máy ở Khu công nghiệp Mẫu, Bắc Ninh (khoảng 650 cán bộ công nhân viên).",
+    "",
+    "Mô tả công việc:",
+    "- Lập kế hoạch và triển khai tuyển dụng công nhân sản xuất, kỹ thuật viên và nhân viên văn phòng theo nhu cầu của các xưởng.",
+    "- Đăng tin, sàng lọc hồ sơ, phỏng vấn sơ bộ, phối hợp với quản lý xưởng phỏng vấn và theo dõi ứng viên đến khi nhận việc.",
+    "- Soạn hợp đồng lao động, quyết định nhân sự; quản lý hồ sơ nhân viên; làm thủ tục báo tăng, giảm bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp.",
+    "- Tổng hợp dữ liệu chấm công, phối hợp tính lương, làm thêm giờ và phụ cấp ca hằng tháng.",
+    "- Phụ trách hành chính nhà máy: văn phòng phẩm, tài sản, công văn, suất ăn ca, xe đưa đón và sự kiện nội bộ.",
+    "- Tổ chức buổi định hướng cho nhân viên mới và theo dõi đánh giá thử việc.",
+    "- Lập báo cáo nhân sự hằng tháng (biến động lao động, tỷ lệ nghỉ việc, chi phí tuyển dụng) cho ban giám đốc.",
+    "",
+    "Yêu cầu:",
+    "- Tốt nghiệp cao đẳng hoặc đại học ngành Quản trị nhân lực, Luật, Quản trị kinh doanh hoặc ngành liên quan.",
+    "- Tối thiểu 2 năm kinh nghiệm tuyển dụng hoặc hành chính nhân sự, ưu tiên đã làm trong doanh nghiệp sản xuất.",
+    "- Nắm vững Bộ luật Lao động, quy định về bảo hiểm xã hội và thuế thu nhập cá nhân.",
+    "- Sử dụng thành thạo Excel (hàm tra cứu, PivotTable); đã dùng phần mềm quản lý nhân sự hoặc phần mềm kê khai bảo hiểm là lợi thế.",
+    "- Giao tiếp tốt với công nhân và quản lý các cấp, chịu được áp lực tuyển dụng số lượng lớn vào mùa cao điểm."
+  ],
+  "rubric": {
+    "title": "Bộ tiêu chí Chuyên viên Tuyển dụng và Hành chính Nhân sự",
+    "criteria": [
+      {
+        "key": "recruitment",
+        "title": "Tuyển dụng",
+        "description": "Lập kế hoạch tuyển dụng theo nhu cầu, đăng tin, sàng lọc hồ sơ, phỏng vấn sơ bộ và theo dõi ứng viên đến khi nhận việc cho khối sản xuất và khối văn phòng.",
+        "weight": "25",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu tuyển dụng trong mục tiêu hoặc phần kỹ năng, chưa mô tả đợt tuyển nào đã tham gia.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Hỗ trợ tuyển dụng như đăng tin, lọc hồ sơ, gọi điện hẹn lịch phỏng vấn trong thực tập hoặc dưới sự hướng dẫn của người khác.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự phụ trách tuyển dụng một số vị trí: đăng tin, sàng lọc, phỏng vấn sơ bộ và theo dõi ứng viên đến khi nhận việc.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Từ 3 năm trở lên tuyển dụng toàn trình cho nhiều nhóm vị trí, có số liệu như số người tuyển được, thời gian tuyển hoặc tỷ lệ còn làm sau thử việc.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Từ 5 năm trở lên, lập kế hoạch tuyển dụng năm, quản lý kênh tuyển và ngân sách tuyển dụng hoặc dẫn dắt một nhóm tuyển dụng.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Vị trí đã tuyển, số lượng, kênh tuyển, khoảng thời gian và vai trò cụ thể trong quy trình tuyển dụng.",
+        "mandatory": {
+          "kind": "minimum_level",
+          "level": 2
+        }
+      },
+      {
+        "key": "labor_insurance",
+        "title": "Hồ sơ lao động và bảo hiểm xã hội",
+        "description": "Soạn hợp đồng lao động, quyết định nhân sự, quản lý hồ sơ nhân viên và làm thủ tục bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp theo quy định hiện hành.",
+        "weight": "20",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu hiểu biết về Bộ luật Lao động hoặc bảo hiểm xã hội trong phần kỹ năng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Nhập liệu, sắp xếp, lưu trữ hồ sơ nhân viên hoặc soạn hợp đồng theo mẫu có sẵn.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự soạn hợp đồng, quyết định nhân sự và làm thủ tục báo tăng, giảm lao động trên phần mềm kê khai bảo hiểm xã hội.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Phụ trách toàn bộ hồ sơ lao động và bảo hiểm cho một đơn vị từ 200 người trở lên, giải quyết các chế độ bảo hiểm xã hội ngắn hạn cho người lao động.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Xây dựng hoặc rà soát nội quy lao động, quy trình hồ sơ nhân sự; làm việc trực tiếp với cơ quan bảo hiểm xã hội hoặc thanh tra lao động trong các đợt kiểm tra.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Loại hồ sơ, thủ tục đã làm, quy mô nhân sự phụ trách, phần mềm kê khai và khoảng thời gian.",
+        "mandatory": null
+      },
+      {
+        "key": "payroll",
+        "title": "Chấm công và tính lương",
+        "description": "Tổng hợp dữ liệu chấm công, tính lương, phụ cấp, làm thêm giờ, khấu trừ bảo hiểm, thuế thu nhập cá nhân và đối chiếu với kế toán.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu chấm công hoặc tính lương trong phần kỹ năng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Tổng hợp bảng chấm công hoặc nhập dữ liệu công để người khác tính lương.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự tính lương hằng tháng, gồm làm thêm giờ, phụ cấp và các khoản khấu trừ bảo hiểm.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Tính lương cho từ 200 người trở lên hoặc cho nhiều đơn vị, kèm tự quyết toán thuế thu nhập cá nhân năm hoặc đối chiếu chi phí lương với kế toán.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Xây dựng hoặc sửa đổi quy chế lương thưởng, thang bảng lương, hoặc đưa phần mềm tính lương vào sử dụng cho cả công ty.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Số người được tính lương, các khoản đã tính, công cụ sử dụng và việc đối chiếu với kế toán.",
+        "mandatory": null
+      },
+      {
+        "key": "office_admin",
+        "title": "Hành chính văn phòng",
+        "description": "Quản lý văn phòng phẩm, tài sản, công văn, lịch họp, đặt vé công tác, tổ chức sự kiện nội bộ và làm việc với nhà cung cấp dịch vụ (suất ăn, xe đưa đón, vệ sinh, bảo vệ).",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu kỹ năng hành chính văn phòng, chưa mô tả công việc hành chính cụ thể.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Làm việc hành chính theo phân công như nhận gửi công văn, đặt phòng họp, mua văn phòng phẩm.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự quản lý một mảng hành chính (tài sản, công văn hoặc đặt vé công tác) cho một văn phòng, có sổ hoặc file theo dõi.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Phụ trách hành chính cho một văn phòng hoặc nhà máy: ngân sách, hợp đồng với nhà cung cấp dịch vụ và sự kiện nội bộ, có số liệu.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Quản lý hành chính cho nhiều địa điểm, hoặc xây dựng quy trình hành chính giúp giảm chi phí có số liệu.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Mảng hành chính phụ trách, quy mô văn phòng hoặc nhà máy, ngân sách hay nhà cung cấp và kết quả cụ thể.",
+        "mandatory": null
+      },
+      {
+        "key": "hr_data_tools",
+        "title": "Công cụ và báo cáo nhân sự",
+        "description": "Dùng Excel và phần mềm quản lý nhân sự, chấm công để lưu dữ liệu, lập báo cáo biến động lao động và các chỉ số như tỷ lệ nghỉ việc, chi phí tuyển dụng.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ liệt kê Excel hoặc tên phần mềm nhân sự trong phần kỹ năng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Nhập liệu, lọc và sắp xếp danh sách nhân viên trên Excel, Google Sheets hoặc phần mềm có sẵn.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Dùng hàm tra cứu, PivotTable để lập báo cáo nhân sự định kỳ, hoặc vận hành một phân hệ của phần mềm quản lý nhân sự.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Xây dựng báo cáo hoặc dashboard nhân sự có chỉ số (tỷ lệ nghỉ việc, chi phí tuyển dụng) gửi ban giám đốc định kỳ.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Chủ trì triển khai hoặc chuyển đổi phần mềm quản lý nhân sự cho cả công ty: chuẩn hóa và chuyển dữ liệu, đào tạo người dùng.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Công cụ, loại báo cáo hoặc dữ liệu đã làm, tần suất và người sử dụng báo cáo.",
+        "mandatory": null
+      },
+      {
+        "key": "onboarding_training",
+        "title": "Hội nhập và đào tạo nhân viên mới",
+        "description": "Tổ chức buổi định hướng cho nhân viên mới, theo dõi thử việc và các lớp đào tạo nội bộ ban đầu.",
+        "weight": "10",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu hội nhập hoặc đào tạo nhân viên mới trong mục tiêu hay phần kỹ năng.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Hỗ trợ chuẩn bị tài liệu, đồng phục, thẻ nhân viên hoặc đón nhân viên mới trong ngày đầu.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự tổ chức buổi định hướng cho nhân viên mới và theo dõi đánh giá thử việc.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Xây dựng chương trình hội nhập hoặc kế hoạch đào tạo ban đầu, có số liệu như số lớp, số người tham gia hay tỷ lệ qua thử việc.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Thiết kế chương trình hội nhập và đào tạo nội bộ cho cả công ty, đo hiệu quả và cải tiến có số liệu.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Chương trình hoặc buổi định hướng đã tổ chức, đối tượng, số người và kết quả theo dõi.",
+        "mandatory": null
+      }
+    ],
+    "policy": {
+      "intervals": [
+        {
+          "lower": "1",
+          "upper": "2.4",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "loai"
+        },
+        {
+          "lower": "2.4",
+          "upper": "3.4",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "xem_xet"
+        },
+        {
+          "lower": "3.4",
+          "upper": "5",
+          "lower_closed": true,
+          "upper_closed": true,
+          "recommendation": "tot"
+        }
+      ],
+      "mandatory_fail": "loai",
+      "mandatory_unknown": "pending",
+      "weighted_unknown": "pending",
+      "missing_policy": "pending",
+      "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval"
+    }
+  },
+  "cvs": [
+    "cv01_hr_lead",
+    "cv02_volume_recruiter",
+    "cv03_hr_fresher",
+    "cv04_admin_to_hr"
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "cv03_mechatronics_graduate",
+  "pages": [
+    [
+      "ĐINH CÔNG TUẤN",
+      "Kỹ thuật viên Cơ điện tử",
+      "Email: tuan.dinh.g5@example.vn | Điện thoại: 0900 000 653",
+      "Địa chỉ: Phòng 4, dãy trọ số 9 đường Giả Định 2, Phường Mẫu, TP. Thuận An, Bình Dương",
+      "Quê quán: Nghệ An",
+      "Dân tộc: Thái",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Kỹ thuật viên cơ điện tử tốt nghiệp năm 2025, đã làm hơn một năm bảo trì máy dập. Muốn chuyển sang nhà máy có nhiều loại máy hơn để học sửa chữa điện và PLC trên máy thật.",
+      "",
+      "HỌC VẤN",
+      "Trường Cao đẳng Nghề Cơ điện Mẫu (giả định) — Cao đẳng Cơ điện tử, 09/2022 – 06/2025, xếp loại khá",
+      "Đồ án tốt nghiệp: mô hình phân loại sản phẩm theo màu dùng PLC Mitsubishi FX3U, cảm biến màu và 3 xi lanh khí nén, lập trình bằng GX Works2; nhóm 3 sinh viên, phụ trách phần lập trình.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty TNHH Gia công Kim loại Đông Á (giả định) — Kỹ thuật viên bảo trì",
+      "08/2025 – nay",
+      "- Bảo trì 8 máy dập cơ 60–160 tấn và 2 máy chấn tôn trong xưởng gia công vỏ tủ điện.",
+      "- Tự thay dây curoa bánh đà, má phanh ly hợp và sửa xi lanh khí nén cấp phôi khi máy dừng trong ca.",
+      "- Bôi trơn, vệ sinh và kiểm tra máy dập theo phiếu bảo trì hằng tuần do tổ trưởng giao.",
+      "- Thay công tắc hành trình và cảm biến an toàn tay của máy dập dưới sự kiểm tra của thợ điện chính.",
+      "- Chưa từng sửa hệ thống thủy lực; các máy chấn tôn thủy lực do nhà cung cấp bảo trì.",
+      "",
+      "Công ty TNHH Cơ khí Chính xác Tân Phong (giả định) — Thực tập sinh bảo trì",
+      "03/2025 – 05/2025 (thực tập cuối khóa)",
+      "- Phụ giúp thay vòng bi trục chính máy tiện CNC và tháo lắp xi lanh khí nén theo hướng dẫn của thợ chính.",
+      "- Đấu lại dây cảm biến tiệm cận cho băng tải phôi dưới sự giám sát của kỹ thuật viên điện.",
+      "- Được huấn luyện an toàn và quy trình LOTO khi nhận thực tập.",
+      "",
+      "Cửa hàng Sửa chữa Xe máy Phát Đạt (giả định) — Thợ phụ bán thời gian",
+      "06/2023 – 12/2024",
+      "- Làm buổi tối và cuối tuần trong khi đi học: thay nhớt, bảo dưỡng phanh, thay bạc đạn bánh xe máy.",
+      "",
+      "KỸ NĂNG",
+      "- Cơ khí: tháo lắp vòng bi, xi lanh khí nén, máy dập cơ",
+      "- Điện: đấu mạch khởi động động cơ, đo kiểm bằng đồng hồ vạn năng",
+      "- PLC: Mitsubishi FX3U, GX Works2 (mức học tập)",
+      "",
+      "HOẠT ĐỘNG",
+      "Đạt giải ba cuộc thi Tay nghề cơ điện tử cấp trường năm 2024."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "tuan.dinh.g5@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 653"
+    },
+    {
+      "page": 1,
+      "text": "Phòng 4, dãy trọ số 9 đường Giả Định 2, Phường Mẫu, TP. Thuận An, Bình Dương"
+    }
+  ]
+}

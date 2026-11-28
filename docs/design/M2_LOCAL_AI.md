@@ -87,6 +87,10 @@ class LocalAISettings(ClosedModel):
 `Dependencies` thêm `model_root` và `runtime_root` (đường dẫn, không viết cứng tên file; tên
 file và mã băm chỉ nằm trong manifest).
 
+`Settings` từ chối cấu hình có `realm` là `server` mà `local_ai.enabled` là `true`
+(`SERVER_LOCAL_AI_FORBIDDEN`): chỉ API cục bộ của chế độ độc lập mới chạy mô hình; máy chủ trung
+tâm không bao giờ chạy, còn AI cục bộ ở chế độ kết nối (M4) chưa được thiết kế.
+
 ### Manifest (`contracts/model-manifest.json`, thay manifest E5)
 
 ```python

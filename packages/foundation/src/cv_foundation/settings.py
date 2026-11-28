@@ -383,6 +383,10 @@ class Settings(ClosedModel):
             raise ValueError("MODE_INVALID")
         if (self.realm == "local") != (self.execution_mode == "standalone"):
             raise ValueError("REALM_MODE_MISMATCH")
+        # Only the local API of the offline standalone realm runs the models (M2); a central
+        # server never does, and connected-mode local AI (M4) is not designed yet.
+        if self.realm == "server" and self.local_ai.enabled:
+            raise ValueError("SERVER_LOCAL_AI_FORBIDDEN")
         origins = [
             self.network.api_origin,
             self.network.desktop_origin,

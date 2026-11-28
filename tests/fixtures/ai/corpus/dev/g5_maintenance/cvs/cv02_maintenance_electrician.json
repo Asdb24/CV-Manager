@@ -1,0 +1,60 @@
+{
+  "id": "cv02_maintenance_electrician",
+  "pages": [
+    [
+      "LÊ THỊ HỒNG NHUNG",
+      "Kỹ thuật viên Điện Bảo trì",
+      "Email: nhung.le.g5@example.vn | Điện thoại: 0900 000 652",
+      "Địa chỉ: Số 7 hẻm 12 đường Mẫu Thử, Phường Giả Định, TP. Dĩ An, Bình Dương",
+      "Giới tính: Nữ",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Kỹ thuật viên điện với hơn 6 năm làm điện công nghiệp, trong đó hơn 5 năm bảo trì máy trong xưởng lắp ráp linh kiện. Mong muốn làm việc ở nhà máy có dây chuyền tự động để học thêm về PLC và cơ khí.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty TNHH Linh kiện Điện tử Sao Mai (giả định) — Kỹ thuật viên điện bảo trì",
+      "10/2021 – nay",
+      "- Kiểm tra và sửa lỗi mạch điều khiển của 12 máy hàn tự động, máy dán băng keo và 3 tuyến băng tải trong xưởng lắp ráp.",
+      "- Thay khởi động từ, rơ le nhiệt, cảm biến quang và động cơ giảm tốc; đọc bản vẽ mạch điện để dò lỗi chập chờn.",
+      "- Cài đặt thông số tăng tốc, giảm tốc cho biến tần của băng tải khi thay biến tần mới.",
+      "- Đọc trạng thái vào/ra trên màn hình HMI khi máy báo lỗi; chưa từng tự kết nối hay sửa chương trình PLC.",
+      "- Vệ sinh tủ điện, siết đầu cốt và đo nhiệt độ bằng súng nhiệt hằng tuần theo phiếu bảo trì của xưởng.",
+      "- Phụ giúp thợ cơ khí thay vòng bi băng tải; tự thay dây curoa và chỉnh độ căng khi ca đêm không có thợ cơ khí.",
+      "- Áp dụng LOTO và giấy phép làm việc mỗi lần mở tủ điện có điện áp 380 V.",
+      "",
+      "Công ty TNHH Điện Dân dụng và Công nghiệp Ánh Sao (giả định) — Thợ điện",
+      "07/2020 – 09/2021",
+      "- Kéo cáp, lắp tủ chiếu sáng và ổ cắm cho 4 nhà xưởng mới xây trong khu công nghiệp.",
+      "- Đấu nối động cơ quạt hút và bơm nước theo bản vẽ của kỹ sư giám sát.",
+      "",
+      "HỌC VẤN",
+      "Trường Cao đẳng Điện lực Mẫu (giả định) — Cao đẳng Điện công nghiệp, 2017 – 2020",
+      "",
+      "CHỨNG CHỈ",
+      "- Thẻ an toàn điện bậc 3/5, sát hạch lại năm 2025.",
+      "- Chứng nhận huấn luyện phòng cháy chữa cháy cơ sở, 2023.",
+      "",
+      "KỸ NĂNG",
+      "- Điện: mạch điều khiển động cơ, khởi động từ, rơ le, biến tần, cảm biến",
+      "- Đo kiểm: đồng hồ vạn năng, ampe kìm, đồng hồ đo điện trở cách điện",
+      "- Cơ khí: thay dây curoa, căng chỉnh băng tải cơ bản",
+      "",
+      "THÔNG TIN THÊM",
+      "Đã lập gia đình, có một con nhỏ; vẫn sắp xếp được lịch làm ca xoay vòng 3 ca."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "nhung.le.g5@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 652"
+    },
+    {
+      "page": 1,
+      "text": "Số 7 hẻm 12 đường Mẫu Thử, Phường Giả Định, TP. Dĩ An, Bình Dương"
+    }
+  ]
+}

@@ -1,0 +1,280 @@
+{
+  "version": "ai-corpus-group-v1",
+  "group": "G5",
+  "occupation": "Manufacturing and technical maintenance",
+  "note": "Synthetic only: an invented company, position and candidates. No real person, contact or employer. Development set of the AI qualification (docs/process/AI_QUALIFICATION.md); labels are written by the owner in labels.json.",
+  "position_title": "Kỹ thuật viên Bảo trì Cơ điện Nhà máy",
+  "jd_text": [
+    "Công ty TNHH Sản xuất Bao bì Nhựa Phú Thịnh (công ty giả định) tuyển Kỹ thuật viên Bảo trì Cơ điện làm việc theo ca tại nhà máy ở Khu công nghiệp Mẫu (giả định), Bình Dương.",
+    "",
+    "Mô tả công việc:",
+    "- Xử lý hỏng hóc cơ khí và điện của máy thổi màng, máy in ống đồng, máy cắt dán túi và máy ép phun trong ca làm việc.",
+    "- Thay thế, căn chỉnh vòng bi, hộp số, băng tải, bơm, xi lanh khí nén và bộ phận thủy lực.",
+    "- Kiểm tra, sửa chữa tủ điện, mạch điều khiển động cơ, biến tần và cảm biến; giám sát PLC và màn hình HMI khi máy báo lỗi.",
+    "- Thực hiện bảo trì định kỳ theo kế hoạch, ghi lịch sử thiết bị vào phần mềm quản lý bảo trì và đề xuất phụ tùng dự phòng.",
+    "- Tuân thủ quy trình khóa và treo thẻ (LOTO), giấy phép làm việc và các quy định an toàn của nhà máy.",
+    "- Viết báo cáo sự cố và bàn giao ca cho Trưởng ca bảo trì.",
+    "",
+    "Yêu cầu:",
+    "- Tốt nghiệp trung cấp, cao đẳng trở lên ngành cơ khí, điện công nghiệp, cơ điện tử hoặc tương đương.",
+    "- Tối thiểu 2 năm kinh nghiệm bảo trì máy trong nhà máy sản xuất.",
+    "- Đọc được bản vẽ cơ khí, sơ đồ khí nén, thủy lực và bản vẽ mạch điện.",
+    "- Biết giám sát, tìm lỗi PLC Siemens hoặc Mitsubishi là lợi thế.",
+    "- Có thẻ an toàn lao động hoặc chứng nhận an toàn điện còn hiệu lực.",
+    "- Làm được ca xoay vòng, kể cả ca đêm."
+  ],
+  "rubric": {
+    "title": "Bộ tiêu chí Kỹ thuật viên Bảo trì Cơ điện",
+    "criteria": [
+      {
+        "key": "mechanical_maintenance",
+        "title": "Bảo trì và sửa chữa cơ khí thiết bị",
+        "description": "Tháo lắp, thay thế và căn chỉnh chi tiết cơ khí của máy sản xuất: vòng bi, hộp số, băng tải, bơm, hệ thống khí nén và thủy lực.",
+        "weight": "25",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu sửa chữa cơ khí hoặc tên chi tiết máy trong phần kỹ năng, chưa mô tả việc sửa chữa cụ thể nào.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Tháo lắp, thay chi tiết theo hướng dẫn trong thực hành ở trường, thực tập hoặc khi phụ giúp thợ chính; chưa tự xử lý hỏng hóc trên máy sản xuất.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự xử lý hỏng hóc cơ khí thường gặp trên máy sản xuất như thay vòng bi, căng chỉnh băng tải, sửa bơm hoặc xi lanh khí nén.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Từ 3 năm trở lên sửa chữa máy sản xuất, tự chẩn đoán và xử lý hỏng hóc phức tạp như căn chỉnh đồng tâm trục, đại tu hộp số hoặc sửa hệ thống thủy lực.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Từ 5 năm trở lên, phụ trách đại tu hoặc lắp đặt máy, dây chuyền và dẫn dắt nhóm thợ cơ khí hay hướng dẫn kỹ thuật cho người khác.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Vị trí hoặc công việc có thời gian, loại máy, hỏng hóc đã xử lý và vai trò cụ thể.",
+        "mandatory": {
+          "kind": "minimum_level",
+          "level": 2
+        }
+      },
+      {
+        "key": "electrical_control",
+        "title": "Điện công nghiệp và điều khiển động cơ",
+        "description": "Đấu nối, kiểm tra và sửa chữa tủ điện, mạch điều khiển động cơ, khởi động từ, biến tần, servo và cảm biến; đọc bản vẽ mạch điện.",
+        "weight": "20",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu điện công nghiệp hoặc tên thiết bị điện trong phần kỹ năng, chưa mô tả công việc điện cụ thể nào.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Đấu mạch điều khiển động cơ hoặc đo kiểm bằng đồng hồ vạn năng trong bài thực hành, khóa học, thực tập hay dưới sự giám sát của người khác.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự kiểm tra và sửa lỗi mạch điều khiển, thay khởi động từ, cảm biến hoặc động cơ trên máy sản xuất, đọc bản vẽ mạch điện để dò lỗi.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Cài đặt và xử lý lỗi biến tần hoặc servo, dò lỗi theo bản vẽ trên tủ điện nhiều mạch hoặc cải tạo mạch điều khiển của máy.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Thiết kế hoặc cải tạo tủ điện, hệ thống phân phối điện cho một xưởng hay dây chuyền và chịu trách nhiệm kỹ thuật điện cho cả nhóm.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Thiết bị điện, loại máy hoặc tủ điện và việc đã làm với chúng trong một công việc cụ thể.",
+        "mandatory": null
+      },
+      {
+        "key": "plc_automation",
+        "title": "PLC và hệ thống tự động hóa",
+        "description": "Giám sát, tìm lỗi và sửa chương trình PLC (Siemens, Mitsubishi, Omron), màn hình HMI và các cơ cấu tự động trên dây chuyền.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ liệt kê tên dòng PLC hoặc phần mềm lập trình, chưa có việc làm cụ thể nào với PLC.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Viết chương trình PLC đơn giản trên mô hình học tập, đồ án hoặc khóa học, hoặc xem trạng thái vào/ra trên HMI khi máy báo lỗi.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Kết nối PLC của máy sản xuất để giám sát trực tuyến, tìm lỗi theo chương trình có sẵn và chỉnh thông số, bộ định thời.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Sửa hoặc viết thêm đoạn chương trình PLC, màn hình HMI cho máy đang sản xuất và chạy thử sau khi sửa.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Lập trình trọn vẹn hoặc nâng cấp hệ thống điều khiển của một máy hay dây chuyền, gồm PLC, HMI và kết nối truyền thông.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Dòng PLC, phần mềm, máy được giám sát hoặc sửa chương trình và việc đã làm.",
+        "mandatory": null
+      },
+      {
+        "key": "preventive_maintenance",
+        "title": "Bảo trì phòng ngừa và quản lý thiết bị",
+        "description": "Thực hiện và lập kế hoạch bảo trì định kỳ, ghi lịch sử thiết bị, phân tích nguyên nhân hỏng hóc lặp lại và theo dõi thời gian dừng máy, MTBF hoặc OEE.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu bảo trì định kỳ, 5S hoặc TPM trong phần kỹ năng hay mục tiêu.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Làm theo phiếu bảo trì định kỳ có sẵn: bôi trơn, vệ sinh, kiểm tra máy và ghi phiếu.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự thực hiện bảo trì định kỳ cho một nhóm máy, ghi lịch sử sửa chữa vào sổ thiết bị hoặc phần mềm quản lý bảo trì và đề xuất thay phụ tùng.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Lập kế hoạch bảo trì định kỳ cho một xưởng hoặc dây chuyền, phân tích nguyên nhân gốc của hỏng hóc lặp lại, có số liệu thời gian dừng máy giảm được.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Xây dựng hoặc cải tiến hệ thống bảo trì (TPM, bảo trì dự đoán, quản lý phụ tùng) cho cả nhà máy, theo dõi MTBF, OEE và báo cáo cho ban quản lý.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Thiết bị, chu kỳ hoặc kế hoạch bảo trì, công cụ ghi chép và số liệu nếu có.",
+        "mandatory": null
+      },
+      {
+        "key": "safety",
+        "title": "An toàn lao động trong bảo trì",
+        "description": "Áp dụng quy trình an toàn khi sửa chữa: khóa và treo thẻ (LOTO), giấy phép làm việc, an toàn điện, làm việc trên cao; thẻ hoặc chứng nhận an toàn theo nhóm công việc.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ ghi có ý thức an toàn hoặc chấp hành nội quy, chưa nêu quy trình hay chứng nhận cụ thể nào.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Đã qua huấn luyện an toàn cơ bản khi thực tập hay khi nhận việc, hoặc có thẻ an toàn lao động mà chưa mô tả việc áp dụng.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Áp dụng LOTO, đồ bảo hộ và giấy phép làm việc khi sửa chữa máy; có thẻ an toàn điện hoặc chứng nhận làm việc trên cao còn hiệu lực.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Hướng dẫn quy trình an toàn cho người mới, tham gia đánh giá rủi ro trước các đợt sửa chữa lớn hoặc điều tra sự cố an toàn.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Xây dựng hoặc cải tiến quy trình an toàn bảo trì cho cả bộ phận, có số liệu sự cố hay vi phạm an toàn giảm được.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Quy trình đã áp dụng, thẻ hoặc chứng nhận kèm năm cấp, việc hướng dẫn hay đánh giá rủi ro cụ thể.",
+        "mandatory": null
+      },
+      {
+        "key": "technical_reporting",
+        "title": "Tài liệu kỹ thuật và báo cáo",
+        "description": "Đọc bản vẽ cơ khí, sơ đồ khí nén, thủy lực và tài liệu hướng dẫn của nhà sản xuất (thường bằng tiếng Anh); viết báo cáo sự cố, phiếu công việc và hướng dẫn công việc.",
+        "weight": "10",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ ghi biết đọc bản vẽ hoặc tin học văn phòng trong phần kỹ năng, chưa kèm việc làm cụ thể.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Đọc bản vẽ, sơ đồ trong học tập hoặc thực tập, ghi sổ giao ca theo mẫu có sẵn.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tra tài liệu của nhà sản xuất và bản vẽ để sửa máy, viết báo cáo sự cố hoặc phiếu công việc cho máy mình phụ trách.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Viết báo cáo phân tích sự cố có hình ảnh, nguyên nhân và đề xuất; dùng tài liệu tiếng Anh của nhà sản xuất để xử lý lỗi hoặc đặt phụ tùng.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Soạn hướng dẫn công việc, quy trình sửa chữa chuẩn (SOP) cho cả nhóm hoặc biên soạn tài liệu kỹ thuật từ tiếng Anh cho bộ phận.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Loại bản vẽ hay tài liệu đã dùng, báo cáo hoặc hướng dẫn đã viết trong một công việc cụ thể.",
+        "mandatory": null
+      }
+    ],
+    "policy": {
+      "intervals": [
+        {
+          "lower": "1",
+          "upper": "2.4",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "loai"
+        },
+        {
+          "lower": "2.4",
+          "upper": "3.4",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "xem_xet"
+        },
+        {
+          "lower": "3.4",
+          "upper": "5",
+          "lower_closed": true,
+          "upper_closed": true,
+          "recommendation": "tot"
+        }
+      ],
+      "mandatory_fail": "loai",
+      "mandatory_unknown": "pending",
+      "weighted_unknown": "pending",
+      "missing_policy": "pending",
+      "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval"
+    }
+  },
+  "cvs": [
+    "cv01_senior_shift_lead",
+    "cv02_maintenance_electrician",
+    "cv03_mechatronics_graduate",
+    "cv04_auto_mechanic_switch"
+  ]
+}

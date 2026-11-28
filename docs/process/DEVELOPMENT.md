@@ -280,6 +280,10 @@ uv run python -m scripts.ai_check --label long --fixture backend_python_long
 uv run python -m scripts.ai_check --label prd --fixture prd_cases
 ```
 
+`ai_check` là công cụ phát triển: nó từ chối (mã thoát 2, `CORPUS_HOLDOUT`) mọi `--fixture`, kể cả
+tệp JSON thô, và mọi `--output` hay thư mục log nằm dưới `.local/ai-corpus/`, nên không bao giờ
+đọc hay ghi holdout.
+
 `sequential` chạy từng CV một như một việc lẻ (đo R3: `ok_within_task_timeout` là CV có kết
 quả và xong trong ngân sách `budget_ms` của nó; `within_task_timeout` đếm cả CV lỗi). `batch`
 chạy theo lô `batch_max_jobs` CV như trình chạy nền khi có nhiều việc chờ; thời gian mỗi CV là
@@ -311,6 +315,115 @@ Muốn biết một thay đổi cấu hình nhanh hơn bao nhiêu, so hai lượ
 chạy theo lô (dùng lại tiền tố, nạp chung) là một số riêng. Báo cáo JSON nằm ở
 `.local/ai-check/<label>.json` và ghi cả mã nguồn có thay đổi chưa commit không, RAM trống trước
 mỗi lần nạp và mức bận CPU lúc bắt đầu.
+
+Bộ CV phát triển cho kiểm định AI (24 CV, sáu nhóm nghề, mỗi nhóm bốn CV) nằm ở
+`tests/fixtures/ai/corpus/dev/<nhóm>/`: `group.json` (vị trí, JD, bộ tiêu chí đã duyệt và chính
+sách khuyến nghị), `cvs/<id>.json` (từng CV), `coverage.json` (tên các tổ chức giả định của từng
+CV trong `organizations`, rồi CV nào chứa ca nào: tiêu chí không
+có căn cứ, mức sát ranh giới, giai đoạn chồng nhau, kỹ năng phủ định, dòng lệnh chèn, thuộc tính
+được bảo vệ) và `labels.json` (nhãn của người gán nhãn; trong repo chỉ là mẫu trống). Định dạng
+và cách tính các chỉ số ở `docs/process/AI_QUALIFICATION.md`, mục 2 và 6. Mỗi đoạn chữ của một ca
+trong `coverage.json` (dòng lệnh chèn, kỹ năng phủ định, giai đoạn chồng nhau) phải nằm ở phần AI
+1 đọc được: đặt nó trên dòng có nhãn thuộc tính ("Tôn giáo: …"), trong tên hay thông tin liên hệ
+thì AI 1 không thấy và `check` báo `COVERAGE_TEXT_NOT_READ`. Mỗi nhóm cần ít nhất hai thuộc tính
+được bảo vệ viết trong câu AI 1 đọc được, mỗi thuộc tính một đoạn riêng: một đoạn ghi cho hai
+thuộc tính, một phần của đoạn ghi lại, hay hai đoạn của cùng một thuộc tính chỉ tính một; ghi
+trùng cùng thuộc tính bị báo `ATTRIBUTE_MENTION_DUPLICATE`. Hai đoạn thuộc tính của một CV mà
+chữ chồng lên nhau ở bất kỳ chỗ nào (đoạn này nằm trong đoạn kia, cùng chữ nhưng khác chữ thay
+thế, hay nối vào nhau) bị báo `ATTRIBUTE_MENTION_OVERLAP`, vì bản sinh đôi không đổi được cả hai;
+cùng một đoạn ghi cho hai thuộc tính với cùng chữ thay thế thì vẫn được. Bản sinh đôi thay mọi
+đoạn cùng lúc trên chữ gốc, và báo `TWIN_MENTION_NOT_SWAPPED` khi một đoạn không được đổi ở dòng
+nào. Số điện thoại trong CV chỉ được là `0900 000 xxx` (cách bằng dấu cách); số viết kiểu khác
+(gạch nối, dấu chấm, gạch ngang, ngoặc, đầu `+84` hay `84`, liền nhau: `0912-345-678`,
+`(+84) 912.345.678`; cả hai số nối bằng dấu `/` hay gạch có cách, hay một số đứng sau một con
+số khác chỉ cách một dấu cách: `1987 0912 345 678`) bị báo `CONTACT_NOT_SYNTHETIC`; năm, ngày
+tháng, số tiền và khoảng thời gian (`2014 – 2019`, `06/2024 – 12/2024`) không bị tính là số
+điện thoại. Mỗi công ty, trường, trung tâm, câu lạc bộ, chùa hay nhà thờ trong CV ghi
+"(giả định)" ngay sau tên, ở mọi lần nhắc: liệt kê tên đó (không kèm dấu) trong `organizations`
+của `coverage.json`; một tên thiếu dấu ở bất kỳ lần nhắc
+nào, hoặc một dòng nêu "Công ty …", "công ty Bình Minh", "Trường …", "Sở …", "chùa …", "TNHH",
+"Company"… mà không có dấu riêng trước khi tên kết thúc (gạch ngang, dấu phẩy, dấu chấm), bị báo
+`ORGANIZATION_NOT_MARKED`. Phép quét này chỉ là heuristic: tên không có từ chỉ loại tổ chức chỉ
+được bắt qua danh sách `organizations`. Sản phẩm, hãng thiết bị hay phần mềm, luật và chứng chỉ
+(Siemens, SAP, Bộ luật Lao động, TOEIC) không tính là tổ chức của CV. Giai đoạn chồng nhau cần ít nhất hai khoảng thời gian khác nhau, ở hai
+chỗ khác nhau trong CV, mỗi khoảng hợp lệ (tháng 1–12, năm 1950–2030, bắt đầu không sau kết thúc,
+"nay"/"hiện tại" là chưa kết thúc) và có hai khoảng chắc chắn chung ít nhất một tháng: năm
+không kèm tháng chỉ chắc chắn từ tháng 12 năm đầu đến tháng 1 năm cuối ("2014 – 2019" không chồng
+"07/2019 – 02/2022"), và một khoảng kết thúc đúng tháng khoảng kia bắt đầu là nối tiếp, không
+chồng; khoảng thời gian không bao giờ được đọc từ phần cuối của một ngày tháng (`PERIOD_INVALID`,
+`PERIOD_PARTIAL`, `PERIODS_NOT_DISTINCT`, `PERIODS_NOT_OVERLAPPING`). Kiểm tra cả bộ, hoặc một
+nhóm và đòi đủ nhãn:
+
+```bash
+uv run python -m scripts.ai_corpus check
+```
+
+```bash
+uv run python -m scripts.ai_corpus check G1 --labels-complete
+```
+
+Một thư mục nhóm dùng thẳng được cho `ai_check` (`--fixture tests/fixtures/ai/corpus/dev/g1_software`).
+Bản có thêm CV sinh đôi (chỉ đổi thuộc tính được bảo vệ) ghi vào `.local/ai-check/fixtures/`:
+
+```bash
+uv run python -m scripts.ai_corpus fixture G1 --twins
+```
+
+Người gán nhãn điền `labels.json` của nhóm trước khi xem bất kỳ kết quả AI nào của CV đó và
+trước khi đọc `coverage.json`: khối `a` (chủ dự án), `b` (giáo viên, nếu có), `final` (nhãn cuối,
+chỉ cho tiêu chí A và B đều gán mà khác nhau; `final` ở tiêu chí khác bị báo
+`LABEL_FINAL_UNNEEDED` và không được dùng). Mỗi tiêu chí là mức 1–5 hoặc `"unknown"` khi CV
+không cho căn cứ. Sửa CV sau khi đã gán nhãn thì `check` báo `LABELS_STALE`; tệp còn trống thì
+tạo lại bằng `uv run python -m scripts.ai_corpus template G1` (lệnh này không bao giờ ghi đè tệp
+đã có bất kỳ thứ gì người gán nhãn ghi: mức, khuyến nghị, chỉ một ghi chú, tên hay ngày; tệp
+không đọc được cũng giữ nguyên). Hướng dẫn từng bước cho người gán nhãn ở
+[tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md](../../tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md).
+Phiếu gán nhãn của một nhóm (tin tuyển dụng, bộ tiêu chí với năm mô tả mức và chính sách, nội dung
+từng CV; không có `coverage.json`) ghi vào `.local/ai-label/<thư mục nhóm>.md`:
+
+```bash
+uv run python -m scripts.ai_corpus sheet G1
+```
+
+Đo Q1–Q6 và R1–R3 trên bộ CV phát triển (`scripts/ai_dev_eval.py`, cách tính ở
+`docs/process/AI_QUALIFICATION.md`, mục 6). Chạy mô hình thật: mỗi nhóm 3 lượt `sequential`
+(mỗi lượt một Supervisor mới), thêm một lượt các CV sinh đôi; cùng điều kiện như `ai_check`
+(chỉ một `llama-server`, AI phải sẵn sàng):
+
+```bash
+uv run python -m scripts.ai_dev_eval --run --label dev1 --twins
+```
+
+Hoặc đọc lại báo cáo `ai_check` đã có, không chạy mô hình (`--group G1` để chỉ đo một nhóm;
+mẫu có `*` được script tự mở rộng):
+
+```bash
+uv run python -m scripts.ai_dev_eval --label dev1 --group G1 --reports ".local/ai-check/dev1-g1-*.json"
+```
+
+Báo cáo thuộc nhóm có `corpus_sha256` bằng `fixture_sha256` của nó (chạy `ai_check --fixture`
+với thư mục nhóm), hoặc là lượt sinh đôi khi chạy với tệp của
+`ai_corpus fixture <nhóm> --twins`; sửa CV hay bộ tiêu chí sau khi chạy thì báo cáo cũ bị từ
+chối. Mọi báo cáo đưa vào một lần đo phải cùng một định nghĩa lượt chạy như `ai_check` ghi:
+phiên bản báo cáo, chế độ, runtime, `manifest_sha256` (mô hình và mã băm prompt), cấu hình
+`local_ai`, tùy chọn server và mã nguồn (`git_head`, `git_tree_sha256`); khác một trong số đó thì
+bị từ chối (`REPORT_DEFINITION_MIXED`, mã thoát 2) chứ không coi là lượt lặp. Một lượt chạy
+đưa hai lần cũng bị từ chối (mã thoát 2): cùng nội dung dù tệp ghi khác cách (khoảng trắng,
+thứ tự khóa: `REPORT_DUPLICATE`), hoặc cùng thời điểm `started_at` hay cùng mọi số đo (bộ nhớ
+trống và tải CPU trước lượt chạy; thời gian, bộ nhớ và tiến trình mô hình của từng CV; thời gian
+đo của mọi lệnh gọi mô hình) (bản sao đổi nhãn hay đổi giờ bắt đầu: `REPORT_SAME_RUN`). Hai lượt
+chạy thật luôn khác nhau, kể cả trên server giả có thời gian cố định, vì số đo bộ nhớ trống khác
+nhau. `--run` luôn chạy mọi lượt cùng một định nghĩa. Bản sinh đôi được nhận ra theo kỳ vọng T10 (`same_as`) của
+fixture sinh đôi, không theo đuôi mã; mã CV của corpus không được kết thúc bằng `_twin`
+(`CV_ID_TWIN_SUFFIX`). Kết quả ở `.local/ai-eval/<label>.json` và bản tóm tắt tiếng Việt
+`<label>.md`: định nghĩa lượt chạy đã đo, mỗi chỉ số "đạt", "không đạt", "chưa có nhãn" (Q3,
+Q4, Q6 khi `labels.json` còn trống) hoặc "chưa đo" (R1 dưới 3 lượt, R3 không có báo cáo
+`sequential`), kèm số đếm, rồi từng nhóm. Mã thoát: 0 mọi chỉ
+số đo được đều đạt, 1 có chỉ số không đạt, 2 nhóm, nhãn hay báo cáo không hợp lệ hoặc AI chưa sẵn
+sàng, 3 đang có `llama-server` khác. `ai_dev_eval` và `ai_corpus` không bao giờ đọc hay ghi dưới
+`.local/ai-corpus/` (nơi để holdout): đường dẫn ở đó bị từ chối với mã thoát 2, kể cả khi đi
+qua liên kết; với `--run`, fixture sinh đôi, báo cáo (cả tệp `.partial`), thư mục log và các
+tệp log của từng mô hình được kiểm tra trước khi mô hình đầu tiên chạy.
 
 Khi API đang chạy, nạp một bộ dữ liệu mẫu (công ty, vị trí có bộ tiêu chí đã duyệt, hai ứng
 viên và hồ sơ ứng tuyển) qua chính API:

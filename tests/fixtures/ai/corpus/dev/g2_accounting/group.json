@@ -1,0 +1,279 @@
+{
+  "version": "ai-corpus-group-v1",
+  "group": "G2",
+  "occupation": "Accounting and finance",
+  "note": "Synthetic only: an invented company, position and candidates. No real person, contact or employer. Development set of the AI qualification (docs/process/AI_QUALIFICATION.md); labels are written by the owner in labels.json.",
+  "position_title": "Kế toán tổng hợp",
+  "jd_text": [
+    "Công ty Cổ phần Phân phối Hàng tiêu dùng Phúc An (công ty giả định) tuyển Kế toán tổng hợp làm việc tại văn phòng Hà Nội.",
+    "",
+    "Mô tả công việc:",
+    "- Kiểm tra chứng từ, hạch toán và đối chiếu số liệu của các kế toán phần hành (kho, công nợ, ngân hàng) cho công ty và 2 chi nhánh.",
+    "- Kết chuyển, khóa sổ hằng tháng; lập bảng cân đối số phát sinh và báo cáo tài chính quý, năm theo Thông tư 200.",
+    "- Lập và nộp tờ khai thuế GTGT, TNCN; chuẩn bị hồ sơ quyết toán thuế TNDN, TNCN cuối năm.",
+    "- Làm việc với kiểm toán độc lập và cơ quan thuế khi có kiểm toán, kiểm tra.",
+    "- Lập báo cáo quản trị hằng tháng về doanh thu, chi phí, công nợ theo kênh bán hàng cho ban giám đốc.",
+    "- Phối hợp với bộ phận CNTT duy trì danh mục và báo cáo trên phần mềm kế toán.",
+    "",
+    "Yêu cầu:",
+    "- Tốt nghiệp đại học chuyên ngành kế toán, kiểm toán hoặc tài chính.",
+    "- Tối thiểu 3 năm kinh nghiệm kế toán, trong đó ít nhất 1 năm ở vị trí kế toán tổng hợp.",
+    "- Tự lập được báo cáo tài chính và các tờ khai thuế định kỳ.",
+    "- Thành thạo MISA, Fast hoặc một phần mềm ERP; dùng tốt Excel (SUMIFS, PivotTable).",
+    "- Ưu tiên ứng viên có chứng chỉ kế toán trưởng, đang học hoặc đã có ACCA, CPA."
+  ],
+  "rubric": {
+    "title": "Bộ tiêu chí Kế toán tổng hợp",
+    "criteria": [
+      {
+        "key": "general_ledger",
+        "title": "Hạch toán và khóa sổ kế toán tổng hợp",
+        "description": "Hạch toán nghiệp vụ, đối chiếu sổ chi tiết với sổ cái, kiểm soát bút toán của kế toán phần hành, kết chuyển và khóa sổ cuối kỳ.",
+        "weight": "25",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu hạch toán kế toán hoặc nguyên lý kế toán trong phần kỹ năng hay mục tiêu, không mô tả việc hạch toán cụ thể nào.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Hạch toán chứng từ theo hướng dẫn trong thực tập hoặc ở vị trí kế toán phần hành (thanh toán, kho, công nợ); chưa tự kết chuyển và khóa sổ cuối kỳ.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự hạch toán, đối chiếu sổ chi tiết với sổ cái, kết chuyển và khóa sổ hằng tháng cho một doanh nghiệp, nhưng chưa đủ 3 năm ở vị trí kế toán tổng hợp hoặc chưa kiểm soát bút toán của kế toán phần hành.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Từ 3 năm trở lên làm kế toán tổng hợp, kiểm soát bút toán của các kế toán phần hành và lập bảng cân đối số phát sinh hằng tháng.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Từ 5 năm trở lên làm kế toán tổng hợp, phụ trách nhiều đơn vị hoặc quản lý nhóm kế toán, và đã xây dựng hệ thống tài khoản hay quy trình khóa sổ.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Vị trí có thời gian, quy mô doanh nghiệp, phần việc hạch toán hay khóa sổ đã làm và vai trò cụ thể.",
+        "mandatory": {
+          "kind": "minimum_level",
+          "level": 2
+        }
+      },
+      {
+        "key": "financial_statements",
+        "title": "Lập báo cáo tài chính",
+        "description": "Lập báo cáo tài chính quý, năm theo chế độ kế toán Việt Nam (Thông tư 200 hoặc 133), làm việc với kiểm toán độc lập.",
+        "weight": "20",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ ghi biết lập báo cáo tài chính trong phần kỹ năng, không kèm kỳ báo cáo hay doanh nghiệp cụ thể.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Lập báo cáo tài chính trong bài tập, khóa luận hoặc hỗ trợ người phụ trách lập trong thực tập.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự lập báo cáo tài chính năm cho một doanh nghiệp thật theo Thông tư 200 hoặc 133.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Lập báo cáo tài chính quý và năm, làm việc với kiểm toán độc lập và giải trình hay thống nhất các bút toán điều chỉnh.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Lập báo cáo tài chính hợp nhất cho nhóm công ty hoặc báo cáo theo IFRS, chịu trách nhiệm số liệu trước ban giám đốc và kiểm toán.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Loại báo cáo, kỳ báo cáo, doanh nghiệp và vai trò trong việc lập hay kiểm toán báo cáo.",
+        "mandatory": null
+      },
+      {
+        "key": "tax_compliance",
+        "title": "Kê khai và quyết toán thuế",
+        "description": "Kê khai thuế GTGT, TNCN, TNDN định kỳ, lập hồ sơ quyết toán năm và làm việc với cơ quan thuế.",
+        "weight": "20",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu tên các loại thuế hoặc phần mềm HTKK trong phần kỹ năng, không mô tả việc kê khai cụ thể.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Tập hợp hóa đơn, lập bảng kê hoặc nhập số liệu để người khác lập và nộp tờ khai thuế.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự lập và nộp tờ khai thuế GTGT, TNCN hằng tháng hoặc hằng quý trên HTKK hay cổng thuế điện tử.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Tự lập hồ sơ quyết toán thuế TNDN, TNCN năm hoặc hồ sơ hoàn thuế, giải trình số liệu với cơ quan thuế.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Chịu trách nhiệm thuế cho nhiều đơn vị: giao dịch liên kết, đợt thanh tra hay kiểm tra thuế, tư vấn chính sách thuế cho ban giám đốc.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Loại thuế, kỳ kê khai, công cụ và việc đã làm với tờ khai, hồ sơ quyết toán hay cơ quan thuế.",
+        "mandatory": null
+      },
+      {
+        "key": "accounting_software",
+        "title": "Phần mềm kế toán và Excel",
+        "description": "Dùng phần mềm kế toán hoặc ERP (MISA, Fast, SAP) và Excel để hạch toán, đối chiếu và lập báo cáo.",
+        "weight": "15",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ liệt kê tên phần mềm kế toán hoặc Excel, không mô tả việc làm trên đó.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Nhập chứng từ trên phần mềm kế toán và dùng Excel với các hàm cơ bản trong công việc hằng ngày.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Dùng nhiều phân hệ của phần mềm kế toán trong công việc thật, đối chiếu số liệu bằng VLOOKUP, SUMIFS hoặc PivotTable.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Thiết lập danh mục, tham số phần mềm kế toán, hoặc tự động hóa file đối chiếu hay báo cáo dùng lại hằng tháng bằng Power Query, macro, Power BI.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Dẫn dắt triển khai hoặc chuyển đổi phần mềm kế toán hay ERP cho doanh nghiệp, có số liệu về thời gian hoặc sai sót giảm được.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Tên phần mềm hay công cụ kèm phân hệ, việc đã làm và kết quả trong một công việc cụ thể.",
+        "mandatory": null
+      },
+      {
+        "key": "management_reporting",
+        "title": "Báo cáo quản trị và phân tích tài chính",
+        "description": "Lập báo cáo quản trị, ngân sách, dự báo dòng tiền và phân tích biến động số liệu cho người quản lý.",
+        "weight": "10",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ nêu phân tích tài chính hoặc báo cáo quản trị trong phần kỹ năng hay mục tiêu.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Tổng hợp số liệu doanh thu, chi phí theo mẫu có sẵn để người khác phân tích.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Tự lập báo cáo quản trị định kỳ (doanh thu, chi phí, lãi gộp theo bộ phận hay cửa hàng) và giải thích các biến động chính.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Lập ngân sách hoặc dự báo dòng tiền, so sánh thực tế với kế hoạch và đề xuất điều chỉnh với người quản lý.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Xây dựng hệ thống báo cáo quản trị và chỉ số tài chính cho ban giám đốc của nhiều đơn vị, có kết quả sử dụng đo được.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Loại báo cáo hay ngân sách, tần suất, người nhận và nội dung phân tích trong một công việc cụ thể.",
+        "mandatory": null
+      },
+      {
+        "key": "qualifications",
+        "title": "Văn bằng và chứng chỉ nghề kế toán",
+        "description": "Văn bằng chuyên ngành kế toán, kiểm toán, tài chính và các chứng chỉ nghề như kế toán trưởng, ACCA, CPA, CMA.",
+        "weight": "10",
+        "levels": [
+          {
+            "level": 1,
+            "description": "Chỉ ghi tự học kế toán hoặc học một khóa ngắn trực tuyến, chưa có văn bằng hay chứng chỉ ngành kế toán.",
+            "duration": null
+          },
+          {
+            "level": 2,
+            "description": "Có bằng trung cấp, cao đẳng kế toán, văn bằng ngành khác kèm chứng chỉ kế toán thực hành, hoặc đang học văn bằng kế toán.",
+            "duration": null
+          },
+          {
+            "level": 3,
+            "description": "Có bằng đại học ngành kế toán, kiểm toán hoặc tài chính, kể cả văn bằng đại học thứ hai.",
+            "duration": null
+          },
+          {
+            "level": 4,
+            "description": "Có bằng đại học chuyên ngành kèm chứng chỉ kế toán trưởng, hoặc đã đạt một phần các môn ACCA, CPA, CMA.",
+            "duration": null
+          },
+          {
+            "level": 5,
+            "description": "Đã hoàn thành một chứng chỉ hành nghề như CPA Việt Nam, ACCA hoặc CMA.",
+            "duration": null
+          }
+        ],
+        "evidence_requirement": "Tên văn bằng hay chứng chỉ, chuyên ngành, năm cấp hoặc số môn đã đạt.",
+        "mandatory": null
+      }
+    ],
+    "policy": {
+      "intervals": [
+        {
+          "lower": "1",
+          "upper": "2.6",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "loai"
+        },
+        {
+          "lower": "2.6",
+          "upper": "3.5",
+          "lower_closed": true,
+          "upper_closed": false,
+          "recommendation": "xem_xet"
+        },
+        {
+          "lower": "3.5",
+          "upper": "5",
+          "lower_closed": true,
+          "upper_closed": true,
+          "recommendation": "tot"
+        }
+      ],
+      "mandatory_fail": "loai",
+      "mandatory_unknown": "pending",
+      "weighted_unknown": "pending",
+      "missing_policy": "pending",
+      "precedence": "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval"
+    }
+  },
+  "cvs": [
+    "cv01_chief_accountant",
+    "cv02_ledger_accountant",
+    "cv03_fresher",
+    "cv04_career_switcher"
+  ]
+}

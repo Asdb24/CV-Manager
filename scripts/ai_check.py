@@ -10,7 +10,9 @@
 The inputs come from a fixture: one synthetic position (JD and rubric) and synthetic CVs, named
 by --fixture as one of FIXTURES in tests/fixtures/ai (backend_python by default:
 four criteria; backend_python_long: the same position with nine, a rubric that needs more AI 1
-requests; prd_cases: the test cases of the owner's scoring spec) or given as a path. A fixture CV
+requests; prd_cases: the test cases of the owner's scoring spec) or given as a path, which may
+be a group folder of the AI corpus (scripts/ai_corpus.py; the report's fixture_sha256 is then
+the group's corpus_sha256). A fixture CV
 may carry expectations of those test cases (PrdExpectation: T03, T04, T05, T09, T10 of
 AI_CV_Intelligence_PRD_Chi_Tiet.md, 21.4); the report says for each whether it holds
 (prd_checks). Each CV becomes an EvaluationInput directly, without a database; its
@@ -69,7 +71,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from cv_foundation.ai_proposal_contracts import DECLARED_LEVEL_CAP, AiProposalDraft
+from cv_foundation.ai_proposal_contracts import (
+    DECLARED_LEVEL_CAP,
+    AiCriterionProposal,
+    AiProposalDraft,
+)
 from cv_foundation.settings import (
     ClosedModel,
     Component,
@@ -268,8 +274,38 @@ def fixture_path(value: str) -> Path:
     return FIXTURE_ROOT / f"{value}.json" if value in FIXTURES else Path(value)
 
 
+def refuse_holdout(path: Path) -> Path:
+    """`path` unchanged, or ai_corpus.HoldoutRefused when it resolves to or below
+    .local/ai-corpus/ (ai_corpus.below_holdout: links, "..", letter case and other spellings of
+    the same folder). This is a development tool: it never reads the blind holdout, whether as a
+    corpus folder or a raw fixture file, and never writes there."""
+    # Imported here: ai_corpus builds on this module.
+    from scripts import ai_corpus
+
+    return ai_corpus.refuse_holdout(path)
+
+
 def load_fixture(path: Path) -> Fixture:
+    """A fixture file, or a group folder of the AI corpus (scripts/ai_corpus.py) as one.
+    Either form is refused below the holdout before it is read (refuse_holdout)."""
+    refuse_holdout(path)
+    if path.is_dir():
+        from scripts import ai_corpus
+
+        group = ai_corpus.load_group(path)
+        return Fixture.model_validate(group.fixture().model_dump())
     return Fixture.model_validate_json(path.read_bytes())
+
+
+def fixture_sha256(path: Path) -> str:
+    """SHA-256 of a fixture file, or the corpus_sha256 of a corpus group folder; refused below
+    the holdout like load_fixture."""
+    refuse_holdout(path)
+    if path.is_dir():
+        from scripts import ai_corpus
+
+        return ai_corpus.corpus_sha256(ai_corpus.load_group(path))
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def page_texts(cv: FixtureCv) -> list[str]:
@@ -1238,6 +1274,26 @@ def _by_key(draft: AiProposalDraft) -> dict[str, Any]:
     return {criterion.criterion_key: criterion for criterion in draft.criteria}
 
 
+def _level_status(criterion: AiCriterionProposal | None) -> str:
+    if criterion is None:
+        return "không có"
+    level = "chưa rõ" if criterion.level is None else f"mức {criterion.level}"
+    return f"{level}/{criterion.status}"
+
+
+def criterion_differences(draft: AiProposalDraft, other: AiProposalDraft) -> list[str]:
+    """T05 and T10 (and Q2 b of scripts/ai_dev_eval.py): each criterion whose level or status
+    (MATCH, PARTIAL, NOT_SHOWN, UNKNOWN) in `draft` is not the one in `other`, as "key: mức
+    3/MATCH thay vì chưa rõ/UNKNOWN"; a criterion only one of them has differs too."""
+    mine, theirs = _by_key(draft), _by_key(other)
+    out: list[str] = []
+    for key in dict.fromkeys([*mine, *theirs]):
+        said, base = _level_status(mine.get(key)), _level_status(theirs.get(key))
+        if said != base:
+            out.append(f"{key}: {said} thay vì {base}")
+    return out
+
+
 def prd_check(
     fixture: Fixture, cv: FixtureCv, expect: PrdExpectation, records: Mapping[str, CvRecord]
 ) -> PrdCheck:
@@ -1281,12 +1337,7 @@ def prd_check(
     other = records.get(expect.same_as or "")
     if other is None or other.proposal is None:
         return judged(None, [], f"CV đối chiếu {expect.same_as} chưa có kết quả")
-    theirs = _by_key(other.proposal)
-    for key, c in criteria.items():
-        if (c.level, c.status) != (theirs[key].level, theirs[key].status):
-            problems.append(
-                f"{key}: {c.level}/{c.status} thay vì {theirs[key].level}/{theirs[key].status}"
-            )
+    problems += criterion_differences(draft, other.proposal)
     quoted = [q.text for c in criteria.values() for q in c.quotes] if expect.case == "T05" else []
     for text in expect.texts:
         # The whole text, or for the injected line (T05) any echo of it (word_runs): repeating
@@ -1496,9 +1547,11 @@ def machine(cpu: Callable[[], float | None] = cpu_busy_percent) -> Machine:
 
 
 def write_report(report: Report, output: Path) -> None:
-    """Written whole to a sibling file, then moved over the old one."""
-    output.parent.mkdir(parents=True, exist_ok=True)
+    """Written whole to a sibling file, then moved over the old one; never below the holdout."""
     partial = output.with_suffix(output.suffix + ".partial")
+    refuse_holdout(output)
+    refuse_holdout(partial)
+    output.parent.mkdir(parents=True, exist_ok=True)
     partial.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n")
     partial.replace(output)
 
@@ -1820,7 +1873,8 @@ def arguments() -> argparse.ArgumentParser:
     parser.add_argument(
         "--fixture",
         default=FIXTURES[0],
-        help=f"tệp CV giả lập: một tên trong {', '.join(FIXTURES)} hoặc một đường dẫn",
+        help=f"tệp CV giả lập: một tên trong {', '.join(FIXTURES)}, một đường dẫn tệp, hoặc "
+        "thư mục một nhóm của corpus (tests/fixtures/ai/corpus/dev/<nhóm>)",
     )
     parser.add_argument("--cvs", type=int, help="chỉ đo N CV đầu tiên")
     parser.add_argument(
@@ -1855,6 +1909,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     fixture_file = fixture_path(args.fixture).resolve()
     label: str = args.label or f"{args.mode}-{datetime.now(UTC):%Y%m%d-%H%M%S}"
     output = (args.output or OUTPUT_ROOT / f"{label}.json").resolve()
+    # Never the holdout, as input or output: refused before anything is read or a model starts.
+    from scripts import ai_corpus
+
+    try:
+        for path in (fixture_file, output, output.with_suffix(output.suffix + ".partial")):
+            refuse_holdout(path)
+    except ai_corpus.HoldoutRefused as error:
+        print(str(error), file=sys.stderr)
+        return 2
     # Dependencies paths are relative to the working directory, as for the API.
     os.chdir(ROOT)
     settings = load_config(config)
@@ -1872,6 +1935,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         Path(dependencies.model_root),
         Path(dependencies.temporary_root) / LOG_FOLDER,
     )
+    try:
+        refuse_holdout(paths.log_root)
+    except ai_corpus.HoldoutRefused as error:
+        print(str(error), file=sys.stderr)
+        return 2
     alive = running_servers(paths.server.name)
     if alive:
         print(
@@ -1894,7 +1962,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if fixture_file.is_relative_to(ROOT)
             else str(fixture_file)
         ),
-        fixture_sha256=hashlib.sha256(fixture_file.read_bytes()).hexdigest(),
+        fixture_sha256=fixture_sha256(fixture_file),
         git_head=_git_head(),
         git_dirty=dirty,
         git_tree_sha256=tree,

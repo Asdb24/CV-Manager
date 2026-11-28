@@ -1,0 +1,74 @@
+{
+  "id": "cv01_senior_qa",
+  "pages": [
+    [
+      "PHẠM NGỌC DIỆP",
+      "Senior QA Engineer",
+      "Email: diep.pham.g1@example.vn | Điện thoại: 0900 000 611",
+      "Địa chỉ: Số 21 đường Mẫu Thử, Quận Giả Định, TP. Hồ Chí Minh",
+      "Giới tính: Nữ",
+      "Tình trạng hôn nhân: Đã kết hôn, có 2 con",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Kỹ sư kiểm thử với hơn 7 năm kinh nghiệm trong lĩnh vực tài chính và bán lẻ, trong đó gần 5 năm xây dựng kiểm thử tự động. Mong muốn phụ trách chất lượng cho sản phẩm có nhiều người dùng và tiếp tục phát triển nhóm kiểm thử.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty Cổ phần Công nghệ Tài chính Lam Sơn (giả định) — Senior QA Engineer, trưởng nhóm kiểm thử",
+      "04/2022 – nay",
+      "- Phụ trách kiểm thử ứng dụng ví điện tử (web và mobile) với khoảng 800 000 người dùng hoạt động mỗi tháng.",
+      "- Lập test plan và chiến lược kiểm thử cho mỗi bản phát hành hai tuần một lần; dẫn dắt nhóm 4 tester.",
+      "- Xây dựng framework kiểm thử tự động bằng Playwright và TypeScript theo mô hình page object, chạy trên GitLab CI sau mỗi merge request; thời gian kiểm thử hồi quy giảm từ 3 ngày xuống 6 giờ.",
+      "- Viết bộ kiểm thử API tự động bằng REST Assured (Java), kiểm tra schema JSON và luồng xác thực OAuth2.",
+      "- Chuẩn bị dữ liệu kiểm thử và đối chiếu số dư ví bằng truy vấn SQL (PostgreSQL) có JOIN và hàm cửa sổ.",
+      "- Chạy kiểm thử tải bằng JMeter cho API thanh toán trước đợt khuyến mãi cuối năm: ở 500 người dùng đồng thời, thời gian phản hồi p95 tăng từ 400 ms lên 2,1 s; chỉ ra nghẽn ở pool kết nối cơ sở dữ liệu và kiểm tra lại sau khi nhóm phát triển sửa.",
+      "- Báo cáo chất lượng mỗi bản phát hành cho Product Owner; phân loại mức độ nghiêm trọng và ưu tiên lỗi cùng trưởng nhóm phát triển.",
+      "",
+      "Công ty TNHH Giải pháp Phần mềm Hướng Dương (giả định) — QA Engineer",
+      "07/2019 – 03/2022",
+      "- Kiểm thử hệ thống quản lý bán hàng cho một chuỗi bán lẻ (web quản trị và ứng dụng Android).",
+      "- Viết test case theo phân vùng tương đương và giá trị biên, thực hiện kiểm thử chức năng và hồi quy cho 2 phân hệ kho và khuyến mãi.",
+      "- Viết kịch bản Selenium WebDriver (Java, TestNG) cho 120 ca hồi quy chính, chạy hằng đêm trên Jenkins.",
+      "- Kiểm thử API bằng Postman, viết collection kèm script kiểm tra tự động mã trạng thái và dữ liệu trả về.",
+      "- Ghi và theo dõi lỗi trên Jira, tham gia đủ các buổi Scrum của nhóm 10 người.",
+      "- Đọc tài liệu yêu cầu tiếng Anh của khách hàng Singapore, viết báo cáo lỗi bằng tiếng Anh và họp trực tuyến hằng tuần với khách hàng."
+    ],
+    [
+      "DỰ ÁN TIÊU BIỂU",
+      "Ví điện tử Lam Sơn Pay (2022 – nay)",
+      "- Vai trò: trưởng nhóm kiểm thử; nhóm gồm 4 tester và 12 lập trình viên.",
+      "- Công nghệ: Playwright, REST Assured, PostgreSQL, JMeter, GitLab CI.",
+      "- Kết quả: số lỗi lọt ra môi trường production giảm từ 9 xuống 2 lỗi mỗi quý trong năm 2024.",
+      "",
+      "HỌC VẤN",
+      "Trường Đại học Khoa học Tự nhiên Mẫu (giả định) — Cử nhân Công nghệ Thông tin, 2015 – 2019",
+      "",
+      "KỸ NĂNG",
+      "- Kiểm thử: thiết kế test case (phân vùng tương đương, giá trị biên, bảng quyết định), kiểm thử hồi quy, kiểm thử chấp nhận",
+      "- Tự động hóa: Playwright, Selenium WebDriver, REST Assured, TestNG",
+      "- Công cụ: Jira, TestRail, Postman, JMeter, GitLab CI, Jenkins",
+      "- Cơ sở dữ liệu: PostgreSQL, MySQL",
+      "- Ngoại ngữ: tiếng Anh, IELTS 6.5 (2021)",
+      "",
+      "CHỨNG CHỈ",
+      "ISTQB Foundation Level (CTFL), 2020",
+      "",
+      "HOẠT ĐỘNG KHÁC",
+      "- Sinh hoạt ca đoàn nhà thờ giáo xứ Vườn Xanh (giả định) vào tối Chủ nhật.",
+      "- Hướng dẫn kiểm thử cơ bản cho sinh viên thực tập của công ty mỗi mùa hè."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "diep.pham.g1@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 611"
+    },
+    {
+      "page": 1,
+      "text": "Số 21 đường Mẫu Thử, Quận Giả Định, TP. Hồ Chí Minh"
+    }
+  ]
+}

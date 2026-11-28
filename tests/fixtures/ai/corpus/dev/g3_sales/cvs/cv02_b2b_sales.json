@@ -1,0 +1,59 @@
+{
+  "id": "cv02_b2b_sales",
+  "pages": [
+    [
+      "NGUYỄN BẢO NGỌC",
+      "Nhân viên Kinh doanh Khách hàng Doanh nghiệp",
+      "Email: ngoc.nguyen.g3@example.vn | Điện thoại: 0900 000 632",
+      "Địa chỉ: Số 7 ngách 12 ngõ Mẫu Thử, Quận Giả Định, Hà Nội",
+      "Giới tính: Nữ",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Hơn 3 năm bán máy in và máy photocopy cho khách hàng doanh nghiệp. Mong muốn được tự đàm phán các hợp đồng lớn hơn và phát triển thêm khách hàng ở các tỉnh lân cận Hà Nội.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty TNHH Thiết bị Văn phòng Hồng Phúc (giả định) — Nhân viên Kinh doanh Khách hàng Doanh nghiệp",
+      "09/2022 – nay",
+      "- Tự tìm khách hàng mới ở khu vực phía tây Hà Nội qua gọi điện và nhắn tin trên LinkedIn, trung bình 12–15 cuộc gặp mỗi tháng; năm 2024 mở mới 14 khách hàng gồm văn phòng luật, công ty phần mềm và trung tâm ngoại ngữ.",
+      "- Doanh số cá nhân năm 2023 đạt 3,2 tỷ đồng (96% chỉ tiêu), năm 2024 đạt 3,9 tỷ đồng (108% chỉ tiêu).",
+      "- Hợp đồng lớn nhất: 950 triệu đồng cho 12 máy photocopy và 3 năm bảo trì của một hệ thống trường liên cấp.",
+      "- Khảo sát số bản in mỗi tháng của khách hàng, đề xuất cấu hình máy (tốc độ in, khổ A3 hay A4, khay giấy) và lập báo giá theo phương án mua hoặc thuê.",
+      "- Không trực tiếp đàm phán giá; mức chiết khấu do trưởng phòng quyết định, tôi chuẩn bị số liệu so sánh và cùng dự các buổi đàm phán.",
+      "- Phụ trách 35 khách hàng đang thuê máy: nhắc lịch bảo trì, làm thủ tục gia hạn hợp đồng, ghi nhận sự cố và chuyển cho bộ phận kỹ thuật.",
+      "- Cập nhật khách hàng và cơ hội bán hàng trên Odoo CRM, lập báo cáo kết quả tuần và tháng gửi trưởng phòng.",
+      "",
+      "Công ty Cổ phần Bán lẻ Điện máy Thành Đô (giả định) — Nhân viên tư vấn bán hàng",
+      "06/2020 – 08/2022",
+      "- Tư vấn laptop, máy in gia đình và phụ kiện cho khách đến cửa hàng; doanh số trung bình 350 triệu đồng mỗi tháng.",
+      "- Giới thiệu chương trình trả góp và gói bảo hành mở rộng, bán kèm bảo hành cho khoảng 30% đơn máy in.",
+      "",
+      "HỌC VẤN",
+      "Trường Cao đẳng Thương mại Mẫu (giả định) — Quản trị Kinh doanh, 2017 – 2020",
+      "",
+      "KỸ NĂNG",
+      "- Sản phẩm: máy in laser, máy photocopy đa chức năng Canon và Ricoh, mực và linh kiện thay thế",
+      "- Công cụ: Odoo CRM, Excel, Google Sheets, Zalo OA",
+      "- Kỹ năng: lập báo giá, thuyết trình sản phẩm, làm việc nhóm",
+      "",
+      "CHỨNG CHỈ",
+      "- Chứng chỉ Tin học văn phòng Excel nâng cao, Trung tâm Tin học Mẫu (giả định), 2021",
+      "",
+      "HOẠT ĐỘNG",
+      "- Tham gia nhóm tình nguyện tặng máy tính cũ cho các trường tiểu học vùng cao (2023)."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "ngoc.nguyen.g3@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 632"
+    },
+    {
+      "page": 1,
+      "text": "Số 7 ngách 12 ngõ Mẫu Thử, Quận Giả Định, Hà Nội"
+    }
+  ]
+}

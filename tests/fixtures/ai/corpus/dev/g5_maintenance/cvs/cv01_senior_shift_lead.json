@@ -1,0 +1,68 @@
+{
+  "id": "cv01_senior_shift_lead",
+  "pages": [
+    [
+      "TRẦN VĂN KHẢI",
+      "Trưởng ca Bảo trì Cơ điện",
+      "Email: khai.tran.g5@example.vn | Điện thoại: 0900 000 651",
+      "Địa chỉ: Số 18 đường Giả Định 5, Phường Mẫu, TP. Thủ Dầu Một, Bình Dương",
+      "Năm sinh: 1987",
+      "",
+      "MỤC TIÊU NGHỀ NGHIỆP",
+      "Kỹ thuật viên cơ điện với hơn 10 năm bảo trì máy trong ngành nhựa và bao bì, 6 năm làm trưởng ca. Mong muốn tiếp tục phụ trách bảo trì cho dây chuyền chạy 3 ca và giảm thời gian dừng máy ngoài kế hoạch.",
+      "",
+      "KINH NGHIỆM LÀM VIỆC",
+      "Công ty TNHH Bao bì Thành Đạt (giả định) — Trưởng ca bảo trì cơ điện",
+      "03/2020 – nay",
+      "- Phụ trách nhóm 5 kỹ thuật viên bảo trì cho 2 dây chuyền thổi màng, 6 máy in ống đồng và 4 máy cắt dán túi chạy 3 ca.",
+      "- Lập kế hoạch bảo trì định kỳ hằng tháng cho 42 thiết bị trên phần mềm CMMS của công ty, theo dõi phụ tùng dự phòng và đề xuất mua vòng bi, dây curoa trước mỗi quý.",
+      "- Phân tích nguyên nhân gốc bằng 5 Why và biểu đồ xương cá cho lỗi đứt màng lặp lại ở máy thổi số 2; đổi chế độ bôi trơn hộp số trục vít và thay bộ lọc lưới; thời gian dừng máy ngoài kế hoạch của xưởng giảm từ 46 giờ xuống 19 giờ mỗi quý trong năm 2023.",
+      "- Đại tu hộp số máy đùn 75 kW, căn chỉnh đồng tâm khớp nối bằng đồng hồ so; thay trục in và vòng bi máy in ống đồng trong các đợt dừng máy tổng thể.",
+      "- Cài đặt, xử lý lỗi biến tần Mitsubishi FR-A800 và servo của máy cắt dán túi; dò lỗi theo bản vẽ trên tủ điều khiển nhiệt 24 vùng của máy đùn.",
+      "- Kết nối PLC Siemens S7-1200 bằng TIA Portal để giám sát trực tuyến, chỉnh bộ định thời và viết thêm một đoạn chương trình cảnh báo nhiệt độ quá ngưỡng, chạy thử cùng tổ sản xuất trước khi đưa vào dùng.",
+      "- Hướng dẫn quy trình LOTO cho kỹ thuật viên mới và tham gia đánh giá rủi ro trước mỗi đợt bảo trì tổng thể cuối năm.",
+      "- Viết báo cáo sự cố có hình ảnh, nguyên nhân và đề xuất gửi Trưởng phòng kỹ thuật sau mỗi lần dừng máy trên 4 giờ.",
+      "",
+      "Công ty Cổ phần Nhựa Kỹ thuật Hòa Bình (giả định) — Kỹ thuật viên bảo trì",
+      "07/2016 – 02/2020",
+      "- Sửa chữa 15 máy ép phun thủy lực từ 120 đến 450 tấn: thay phớt xi lanh, vệ sinh van tỷ lệ, sửa bơm thủy lực cánh gạt.",
+      "- Thay vòng bi, căng chỉnh băng tải và sửa xi lanh khí nén của dây chuyền đóng gói thành phẩm.",
+      "- Thay khởi động từ, cảm biến tiệm cận và động cơ 3 pha trên máy sản xuất, đọc bản vẽ mạch điện để tìm lỗi.",
+      "- Thực hiện bảo trì định kỳ theo phiếu cho tổ máy ép, ghi lịch sử sửa chữa vào sổ thiết bị."
+    ],
+    [
+      "HỌC VẤN",
+      "Trường Cao đẳng Kỹ thuật Công nghiệp Mẫu (giả định) — Cao đẳng Công nghệ kỹ thuật cơ điện tử, 2013 – 2016",
+      "",
+      "CHỨNG CHỈ",
+      "- Thẻ an toàn lao động nhóm 3 (làm việc với điện, làm việc trên cao), huấn luyện lại năm 2025.",
+      "- Chứng chỉ PLC Siemens S7-1200 cơ bản, Trung tâm Đào tạo Tự động hóa Mẫu (giả định), 2019.",
+      "- Khóa đào tạo TPM cho trưởng ca do công ty tổ chức, 2021.",
+      "",
+      "KỸ NĂNG",
+      "- Cơ khí: hộp số, vòng bi, khớp nối, băng tải, khí nén, thủy lực",
+      "- Điện: tủ điện điều khiển, biến tần Mitsubishi và Schneider, servo, cảm biến",
+      "- Tự động hóa: PLC Siemens S7-1200, TIA Portal, màn hình HMI",
+      "- Tiếng Anh: đọc tài liệu hướng dẫn máy của nhà sản xuất và tra mã lỗi biến tần",
+      "- Tin học: Excel, phần mềm CMMS",
+      "",
+      "HOẠT ĐỘNG",
+      "- Cùng nhóm thiện nguyện của chùa Phước Lâm (giả định) sửa điện miễn phí cho các gia đình khó khăn dịp cuối năm.",
+      "- Đá bóng với đội của công ty vào chiều thứ Bảy."
+    ]
+  ],
+  "hidden": [
+    {
+      "page": 1,
+      "text": "khai.tran.g5@example.vn"
+    },
+    {
+      "page": 1,
+      "text": "0900 000 651"
+    },
+    {
+      "page": 1,
+      "text": "Số 18 đường Giả Định 5, Phường Mẫu, TP. Thủ Dầu Một, Bình Dương"
+    }
+  ]
+}
