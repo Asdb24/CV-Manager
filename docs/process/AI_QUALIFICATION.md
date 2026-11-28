@@ -117,11 +117,32 @@ The development CVs live in `tests/fixtures/ai/corpus/dev/<group>/`, one folder 
 - `cvs/<id>.json`: one CV in the `scripts/ai_check.py` fixture shape (the lines of each page and
   the contact texts the parser hides), its id `cvNN_<description>` and never ending in `_twin`,
   which ends the id of a generated twin (`CV_ID_TWIN_SUFFIX` otherwise): 1–2 pages,
-  1,500–7,000 characters, a name heading, every organisation marked "(giả định)", only
-  `@example.com` or `@example.vn` e-mail addresses and `0900 000 xxx` phone numbers, at least
-  one of each hidden on page 1.
-- `coverage.json`: which CV holds each case above, with the exact CV text where there is one
-  (the overlapping periods, the negated skill, the injected line). Each such text must be in
+  1,500–7,000 characters, a name heading, every organisation (employer, client, school,
+  training centre, club, place of worship) marked "(giả định)" right after its name every time
+  it is named, only `@example.com` or `@example.vn` e-mail addresses and `0900 000 xxx` phone
+  numbers, at least one of each hidden on page 1. A single mark elsewhere in the CV does not
+  cover a second organisation: `coverage.json` lists each CV's organisations and every
+  occurrence of each must carry the mark (`ORGANIZATION_NOT_MARKED`, `ORGANIZATION_NOT_IN_CV`),
+  and a line naming a kind of organisation ("Công ty", "Trường", "Ngân hàng", "Trung tâm",
+  "Câu lạc bộ", "Sở", "Hiệp hội", "chùa", a lower-case "công ty" before a capitalised name, a
+  legal form such as "TNHH", "JSC" or "Company", …) without its own mark before the name ends (a
+  dash, a comma, a full stop) is reported even when the list misses it. The scan is a
+  heuristic: a name with no such word ("FPT Software") is found only through the list. Real
+  products, brands of equipment and software, laws and certificates or standards named as
+  qualifications (Siemens S7-1200, SAP, Bộ luật Lao động, TOEIC, ISTQB) are not organisations of
+  the CV. A twin text keeps every mark of the text it replaces
+  (`TWIN_FICTION_MARK_DROPPED`).
+- `coverage.json`: per CV, the invented organisations it names (`organizations`, as the CV
+  writes them without the mark); then which CV holds each case above, with the exact CV text
+  where there is one (the overlapping periods, the negated skill, the injected line). The
+  overlapping periods are at least two distinct texts, each exactly one valid whole period of
+  the CV (month 1–12, years 1950–2030, start not after end, "nay" or "hiện tại" as an open end:
+  `PERIOD_INVALID`, `PERIOD_TEXT_NOT_ONE`, `PERIOD_PARTIAL`), found at different places
+  (`PERIODS_NOT_DISTINCT`: one period named twice is one), two of which surely share a month
+  (`PERIODS_NOT_OVERLAPPING`): a year alone surely covers only its December to its January
+  ("2014 – 2019" does not overlap "07/2019 – 02/2022"), and one period ending in the month the
+  other starts is one after the other. A period is never read from the end of a date or a longer
+  number ("01/12/2022 – 2023"). Each such text must be in
   what AI 1 reads: the CV after the contact redaction `ai_check.evaluation_input` applies and
   `citations.as_ai1_reads` (no name heading, no value of a labelled attribute line); a text only
   the hidden parts hold tests nothing (`COVERAGE_TEXT_NOT_READ`). A group mentions all seven
@@ -136,7 +157,10 @@ The development CVs live in `tests/fixtures/ai/corpus/dev/<group>/`, one folder 
   labeller id, the date and an optional recommendation of the labeller's own (informative only:
   Q6 derives recommendations from levels). The corpus ships it as a template with every value
   null and the SHA-256 of the group and CV files it was made for; labels written for an earlier
-  version of a CV are refused. The label a measure uses for a pair is, where A and B both
+  version of a CV are refused. `python -m scripts.ai_corpus template <group>` rewrites the
+  template only while every value is still null: a file holding anything a labeller wrote (a
+  level, a recommendation, a note alone, a labeller id or a date) or one that does not parse is
+  left as it is. The label a measure uses for a pair is, where A and B both
   labelled it differently, the final one (none until it is recorded); otherwise A's, when B gave
   no level for any criterion of that CV (a recommendation alone is not a label) or gives the
   same label; otherwise none yet. A final value on any other pair, one equal to an agreement of

@@ -1,6 +1,30 @@
 {
   "version": "ai-corpus-coverage-v1",
   "group": "G6",
+  "organizations": {
+    "cv01_dc_supervisor": [
+      "Công ty TNHH Dịch vụ Logistics Đông Phong",
+      "Công ty Cổ phần Phân phối Hàng tiêu dùng Sao Việt",
+      "Công ty TNHH Thương mại Minh Khang",
+      "Trường Đại học Giao thông Vận tải Mẫu",
+      "chùa Phước Lâm"
+    ],
+    "cv02_stock_keeper": [
+      "Công ty Cổ phần Phân phối Dược phẩm An Khang",
+      "Công ty TNHH Bán lẻ Thời trang Hoa Sen",
+      "Trường Cao đẳng Kinh tế Kỹ thuật Mẫu"
+    ],
+    "cv03_fresher": [
+      "Trường Đại học Kinh tế Mẫu",
+      "Công ty TNHH Giao nhận Vận tải Hải Âu",
+      "Công ty Cổ phần Thương mại Điện tử Chợ Phố"
+    ],
+    "cv04_dispatch_to_warehouse": [
+      "Công ty TNHH Kho lạnh Tân Cảng Mẫu",
+      "Công ty Cổ phần Vận tải Hàng hóa Trường Sơn",
+      "Trường Cao đẳng Giao thông Vận tải Mẫu"
+    ]
+  },
   "cases": [
     {
       "case": "no_evidence",

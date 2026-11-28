@@ -1,6 +1,37 @@
 {
   "version": "ai-corpus-coverage-v1",
   "group": "G2",
+  "organizations": {
+    "cv01_chief_accountant": [
+      "Công ty Cổ phần Tập đoàn Bao bì Thiên Lộc",
+      "Công ty TNHH Kiểm toán Hưng Phát",
+      "Công ty TNHH Thực phẩm Đồng Xanh",
+      "Công ty TNHH Dịch vụ Kế toán Sổ Vàng",
+      "Học viện Tài chính Mẫu",
+      "chùa Diệu Mẫu"
+    ],
+    "cv02_ledger_accountant": [
+      "Công ty Cổ phần Phân phối Thiết bị Điện Trường Thịnh",
+      "Công ty TNHH Vận tải Hải Đăng",
+      "Trường Đại học Thương mại Mẫu",
+      "Trung tâm Đào tạo Sao Khuê"
+    ],
+    "cv03_fresher": [
+      "Trường Đại học Kinh tế Mẫu",
+      "Công ty TNHH Cơ khí Tân Tiến",
+      "Công ty TNHH Dịch vụ Kế toán Minh Bạch",
+      "Chuỗi cà phê Hạt Nâu",
+      "Câu lạc bộ Kế toán – Kiểm toán của trường"
+    ],
+    "cv04_career_switcher": [
+      "Công ty TNHH Nội thất Gỗ Việt Mẫu",
+      "Công ty TNHH Dịch vụ Kế toán Bến Cảng",
+      "Công ty Cổ phần Phân phối Dược phẩm Hưng Long",
+      "Trường Đại học Mở Mẫu",
+      "Trường Đại học Kinh doanh Mẫu",
+      "Trung tâm Đào tạo Kế toán Mẫu"
+    ]
+  },
   "cases": [
     {
       "case": "no_evidence",

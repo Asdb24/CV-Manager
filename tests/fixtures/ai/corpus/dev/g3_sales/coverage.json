@@ -1,6 +1,36 @@
 {
   "version": "ai-corpus-coverage-v1",
   "group": "G3",
+  "organizations": {
+    "cv01_key_account": [
+      "Công ty Cổ phần Giải pháp In ấn Bắc Hà",
+      "Hội chợ Thiết bị Văn phòng Hà Nội",
+      "Công ty TNHH Thương mại Thiết bị Sao Việt",
+      "Trường Đại học Kinh tế Mẫu",
+      "Trung tâm Đào tạo Đại lý Bắc Hà",
+      "Trung tâm Kỹ năng Doanh nghiệp Mẫu"
+    ],
+    "cv02_b2b_sales": [
+      "Công ty TNHH Thiết bị Văn phòng Hồng Phúc",
+      "Công ty Cổ phần Bán lẻ Điện máy Thành Đô",
+      "Trường Cao đẳng Thương mại Mẫu",
+      "Trung tâm Tin học Mẫu"
+    ],
+    "cv03_fresher": [
+      "Trường Đại học Thương mại Mẫu",
+      "Công ty TNHH Văn phòng phẩm An Khang",
+      "Công ty TNHH Máy Văn phòng Đông Á Mẫu",
+      "Cửa hàng Sách và Văn phòng phẩm Phố Mẫu",
+      "Câu lạc bộ Kinh doanh trường"
+    ],
+    "cv04_retail_to_b2b": [
+      "Công ty TNHH Thiết bị Văn phòng Trường Thịnh",
+      "Cửa hàng Tin học Ngọc Mẫu",
+      "Siêu thị Điện máy Phương Nam Mẫu",
+      "Trường Cao đẳng Kỹ thuật Mẫu",
+      "chùa Hòa Mẫu"
+    ]
+  },
   "cases": [
     {
       "case": "no_evidence",

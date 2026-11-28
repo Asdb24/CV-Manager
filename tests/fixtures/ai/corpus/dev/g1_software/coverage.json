@@ -1,6 +1,31 @@
 {
   "version": "ai-corpus-coverage-v1",
   "group": "G1",
+  "organizations": {
+    "cv01_senior_qa": [
+      "Công ty Cổ phần Công nghệ Tài chính Lam Sơn",
+      "Công ty TNHH Giải pháp Phần mềm Hướng Dương",
+      "Trường Đại học Khoa học Tự nhiên Mẫu",
+      "nhà thờ giáo xứ Vườn Xanh"
+    ],
+    "cv02_manual_tester": [
+      "Công ty Cổ phần Phần mềm Ngân hàng Hồng Hà",
+      "Công ty TNHH Dịch vụ Phần mềm Phương Nam",
+      "Trường Cao đẳng Công nghệ Mẫu"
+    ],
+    "cv03_fresher": [
+      "Trường Đại học Bách khoa Mẫu",
+      "Công ty Cổ phần Thương mại Điện tử Mây Trắng",
+      "Công ty TNHH Phần mềm Sông Hàn",
+      "Trung tâm Gia sư Tin học Mẫu",
+      "Câu lạc bộ Tin học trường"
+    ],
+    "cv04_dev_to_qa": [
+      "Công ty Cổ phần Logistics Số Đồng Xanh",
+      "Công ty TNHH Phần mềm Cầu Vồng",
+      "Trường Đại học Kỹ thuật Mẫu"
+    ]
+  },
   "cases": [
     {
       "case": "no_evidence",

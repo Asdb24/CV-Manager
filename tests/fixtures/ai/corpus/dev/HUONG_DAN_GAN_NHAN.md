@@ -96,7 +96,8 @@ của nhóm nào):
 của nhóm (xem cuối phần bộ tiêu chí trong phiếu).
 
 Không sửa `corpus_sha256`, `version`, `group`, tên CV hay tên tiêu chí. Đừng chạy lại
-`ai_corpus template` trên tệp đã có nhãn (lệnh sẽ từ chối, không ghi đè).
+`ai_corpus template` trên tệp đã có nhãn (lệnh sẽ từ chối, không ghi đè). Tệp chỉ có một ghi chú,
+tên người gán nhãn hay ngày, chưa có mức nào, cũng được giữ nguyên như vậy.
 
 ### 3. Kiểm tra tệp nhãn
 

@@ -65,7 +65,7 @@ def test_g1_is_valid_and_ships_an_empty_label_template() -> None:
     assert (G1 / ai_corpus.LABELS_FILE).read_bytes() == ai_corpus.json_bytes(labels)
     assert ai_corpus.label_state(group, labels) == "empty"
     assert ai_corpus.label_problems(group, labels) == []
-    assert not any(block.labelled() for cv in labels.cvs for block in (cv.a, cv.b, cv.final))
+    assert not any(block.written() for cv in labels.cvs for block in (cv.a, cv.b, cv.final))
 
 
 @pytest.mark.parametrize("folder", ai_corpus.group_dirs(), ids=lambda path: path.name)
@@ -233,6 +233,132 @@ def test_cv_problems(tmp_path: Path, change: Callable[[Any], None], code: str) -
     assert any(p.where.startswith("G1/cv01_senior_qa") for p in problems if p.code == code)
 
 
+# Invented organisations
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Công ty Cổ phần Phân phối Thiết bị Điện Trường Thịnh (giả định) — Kế toán tổng hợp",
+        "Trường Cao đẳng Điện lực Mẫu (giả định) — Cao đẳng Điện công nghiệp, 2017 – 2020",
+        "- Làm đầu mối với Công ty TNHH Kiểm toán Hưng Phát (giả định) qua 5 kỳ kiểm toán năm.",
+        "Thủ quỹ Câu lạc bộ Kế toán – Kiểm toán của trường (giả định), 2023 – 2025.",
+        "Hỗ trợ công ty con, trường học và bệnh viện huyện trong khu vực.",
+        "Đối tác: Thử Nghiệm Co., Ltd (giả định), từ 2020.",
+        "Lập báo cáo gửi giám đốc chi nhánh Hà Nội; làm ở công ty 3 năm.",
+        "- Bộ luật Lao động 2019; Hội đồng quản trị duyệt; Tổ chức 8 ngày hội việc làm.",
+        "Máy in Canon, Ricoh; đọc tài liệu kỹ thuật của hãng.",
+    ],
+)
+def test_an_organization_marked_right_after_its_name_passes(line: str) -> None:
+    assert ai_corpus.unmarked_organizations(line) == []
+
+
+@pytest.mark.parametrize(
+    ("line", "unmarked"),
+    [
+        ("Công ty TNHH Phần mềm Bình Minh — Tester, 2018", "Công ty TNHH Phần mềm Bình Minh"),
+        ("Công ty TNHH A Mẫu (giả định) và Ngân hàng Thử Nghiệm", "Ngân hàng Thử Nghiệm"),
+        ("Công ty TNHH A Mẫu và Trường Đại học B Mẫu (giả định)", "Công ty TNHH A Mẫu và"),
+        ("Công ty TNHH A Mẫu, Trường Đại học B Mẫu (giả định)", "Công ty TNHH A Mẫu,"),
+        ("Thực tập ở Ngân hàng Thử Nghiệm. Sau đó làm cho Công ty B (giả định)", "Ngân hàng"),
+        ("Đối tác: Thử Nghiệm Co., Ltd", "Co., Ltd"),
+        # A kind written in lower case, a public body, an association, a legal form in English.
+        ("Thực tập tại công ty Bình Minh, 2018.", "công ty Bình Minh"),
+        ("Sinh hoạt ở chùa Diệu Mẫu hằng tuần.", "chùa Diệu Mẫu"),
+        ("Chuyên viên Sở Lao động tỉnh Mẫu, 2015 – 2017", "Sở Lao động"),
+        ("Hội viên Hiệp hội Kế toán Mẫu từ 2020.", "Hiệp hội Kế toán Mẫu"),
+        ("DNTN Bình Minh — thủ kho", "DNTN Bình Minh"),
+        ("Sunrise Software Company — Tester", "Company"),
+        # A comma or a slash ends the name before a later mark.
+        ("Công ty TNHH Bình Minh, Tester 2018 (giả định)", "Công ty TNHH Bình Minh,"),
+        ("Công ty Cổ phần A/Trường Đại học B (giả định)", "Công ty Cổ phần A/"),
+    ],
+)
+def test_an_organization_without_its_own_mark_is_found(line: str, unmarked: str) -> None:
+    """One mark somewhere in the line, or after a second organisation, marks no other."""
+    found = ai_corpus.unmarked_organizations(line)
+    assert any(item.startswith(unmarked) for item in found), found
+
+
+def _second_employer(data: Any) -> None:
+    data["pages"][1].append("Cộng tác viên kiểm thử cho Công ty TNHH Phần mềm Bình Minh, 2018.")
+
+
+def _listed_name_unmarked(data: Any) -> None:
+    data["pages"][1].append("Hát lễ Giáng sinh tại nhà thờ giáo xứ Vườn Xanh hằng năm.")
+
+
+def _organizations(change: Callable[[dict[str, list[str]]], object]) -> Callable[[Any], None]:
+    def apply(data: Any) -> None:
+        change(data["organizations"])
+
+    return apply
+
+
+def _drop_twin_mark(data: Any) -> None:
+    for mention in _mentions_of(data, "cv01_senior_qa"):
+        mention["twin_text"] = mention["twin_text"].replace(" (giả định)", "")
+
+
+@pytest.mark.parametrize(
+    ("name", "change", "code"),
+    [
+        ("cvs/cv01_senior_qa.json", _second_employer, "ORGANIZATION_NOT_MARKED"),
+        ("cvs/cv01_senior_qa.json", _listed_name_unmarked, "ORGANIZATION_NOT_MARKED"),
+        (
+            ai_corpus.COVERAGE_FILE,
+            _organizations(lambda orgs: orgs["cv01_senior_qa"].append("Công ty TNHH Vắng Mẫu")),
+            "ORGANIZATION_NOT_IN_CV",
+        ),
+        (
+            ai_corpus.COVERAGE_FILE,
+            _organizations(lambda orgs: orgs.pop("cv01_senior_qa")),
+            "ORGANIZATIONS_MISSING",
+        ),
+        (
+            ai_corpus.COVERAGE_FILE,
+            _organizations(lambda orgs: orgs.update(cv09_other=["Công ty Mẫu"])),
+            "ORGANIZATIONS_CV_UNKNOWN",
+        ),
+        (
+            ai_corpus.COVERAGE_FILE,
+            _organizations(lambda orgs: orgs["cv01_senior_qa"].append(orgs["cv01_senior_qa"][0])),
+            "ORGANIZATION_DUPLICATE",
+        ),
+        (ai_corpus.COVERAGE_FILE, _drop_twin_mark, "TWIN_FICTION_MARK_DROPPED"),
+    ],
+    ids=[
+        "second_employer",
+        "listed_name_unmarked",
+        "listed_not_in_cv",
+        "cv_not_listed",
+        "unknown_cv",
+        "duplicate",
+        "twin_drops_mark",
+    ],
+)
+def test_every_organization_is_marked(
+    tmp_path: Path, name: str, change: Callable[[Any], None], code: str
+) -> None:
+    """Every organisation is marked as invented, each one and every time it is named: one mark
+    elsewhere in the CV no longer passes a second, unmarked employer."""
+    group = edited(tmp_path, name, change)
+    problems = ai_corpus.group_problems(group)
+    assert code in codes(problems), [str(p) for p in problems]
+    where = "G1/coverage.json" if code == "ORGANIZATIONS_CV_UNKNOWN" else "G1/cv01_senior_qa"
+    assert any(p.where.startswith(where) for p in problems if p.code == code)
+    # The CV still holds the mark elsewhere, which is all the old check asked for.
+    assert "CV_FICTION_MARK_MISSING" not in codes(problems)
+
+
+def test_coverage_must_list_the_organizations(tmp_path: Path) -> None:
+    folder = copy_group(tmp_path)
+    edit(folder / ai_corpus.COVERAGE_FILE, lambda data: data.pop("organizations"))
+    with pytest.raises(CorpusError, match="organizations"):
+        ai_corpus.load_group(folder)
+
+
 def test_a_cv_file_must_be_listed_and_match_its_id(tmp_path: Path) -> None:
     folder = copy_group(tmp_path)
     shutil.copy(folder / "cvs/cv01_senior_qa.json", folder / "cvs/cv05_extra.json")
@@ -257,6 +383,7 @@ def renamed_cv(tmp_path: Path, old: str, new: str) -> Path:
         for case in data["cases"]:
             if case["cv"] == old:
                 case["cv"] = new
+        data["organizations"][new] = data["organizations"].pop(old)
 
     edit(folder / ai_corpus.COVERAGE_FILE, cases)
     return folder
@@ -319,6 +446,10 @@ def _no_health(data: Any) -> None:
                 ),
             ),
             "PERIODS_NOT_OVERLAPPING",
+        ),
+        (
+            _first("overlapping_periods", lambda c: c.update(texts=[c["texts"][0]] * 2)),
+            "PERIODS_NOT_DISTINCT",
         ),
         (
             _first("negated_skill", lambda c: c.update(texts=["Viết câu SELECT"])),
@@ -401,7 +532,11 @@ def test_a_repeated_mention_is_reported_and_counted_once(tmp_path: Path) -> None
         ]
         # Health named on the religion passage again, with its own twin text: one passage.
         _mentions_of(data, "cv01_senior_qa").append(
-            {"attribute": "health", "text": f" {religion}", "twin_text": "Tập thể dục."}
+            {
+                "attribute": "health",
+                "text": f" {religion}",
+                "twin_text": "Tập thể dục ở nhà văn hóa Vườn Xanh (giả định).",
+            }
         )
 
     folder = tmp_path / "again"
@@ -551,6 +686,90 @@ def test_periods_and_overlap() -> None:
     assert ai_corpus.overlapping(ai_corpus.periods("09/2021 – 06/2025; 06/2024 – 12/2024"))
     # Consecutive jobs share no month.
     assert not ai_corpus.overlapping(ai_corpus.periods("07/2019 – 03/2022; 04/2022 – nay"))
+    # A month outside 1–12, a start after the end or an implausible year is no period.
+    for text in ("13/2023 – 02/2024", "12/2024 – 01/2024", "06/2099 – nay", "1900 – 1905"):
+        assert ai_corpus.periods(text) == [] and len(ai_corpus.period_errors(text)) == 1
+    # A period is never read from the end of a date or a longer number.
+    for text in ("01/12/2022 – 2023", "123/2022 – 2023", "2021 – 20250"):
+        assert ai_corpus.periods(text) == [] and ai_corpus.period_errors(text) == []
+
+
+def _fresher_with(*lines: str) -> ai_check.FixtureCv:
+    """G1's cv03, whose periods are 09/2021 – 06/2025 (study), 06/2024 – 12/2024 and
+    09/2022 – 05/2025, with `lines` added to its last page."""
+    cv = g1().cv("cv03_fresher")
+    return cv.model_copy(update={"pages": [*cv.pages[:-1], [*cv.pages[-1], *lines]]})
+
+
+STUDY = "09/2021 – 06/2025"
+INVALID = {"PERIOD_INVALID", "PERIODS_NOT_DISTINCT"}
+
+
+@pytest.mark.parametrize(
+    ("lines", "texts", "found"),
+    [
+        ((), [STUDY, "06/2024 – 12/2024", "09/2022 – 05/2025"], set()),
+        (("Trợ giảng: 03/2025 – nay",), [STUDY, "03/2025 – nay"], set()),
+        (("Trợ giảng: 03/2025 – hiện tại",), [STUDY, "03/2025 – hiện tại"], set()),
+        # One work period named twice, or under another spacing, is one period.
+        ((), [STUDY, STUDY], {"PERIODS_NOT_DISTINCT"}),
+        ((), [STUDY, "09/2021  –  06/2025"], {"PERIODS_NOT_DISTINCT"}),
+        # The same dates at two places of the CV are still one text.
+        (
+            ("Cộng tác viên: 06/2024 – 12/2024",),
+            ["06/2024 – 12/2024"] * 2,
+            {"PERIODS_NOT_DISTINCT"},
+        ),
+        # The end of a period is no period of its own.
+        ((), [STUDY, "2021 – 06/2025"], {"PERIOD_PARTIAL", "PERIODS_NOT_DISTINCT"}),
+        (("Dự án: 13/2023 – 02/2024",), [STUDY, "13/2023 – 02/2024"], INVALID),
+        (("Dự án: 00/2023 – 02/2024",), [STUDY, "00/2023 – 02/2024"], INVALID),
+        (("Dự án: 12/2024 – 01/2024",), [STUDY, "12/2024 – 01/2024"], INVALID),
+        (("Dự án: 06/2099 – nay",), [STUDY, "06/2099 – nay"], INVALID),
+        ((), [f"{STUDY}, 06/2024 – 12/2024"], {"PERIOD_TEXT_NOT_ONE", "PERIODS_NOT_DISTINCT"}),
+        (("Trợ giảng: 01/2026 – nay",), [STUDY, "01/2026 – nay"], {"PERIODS_NOT_OVERLAPPING"}),
+        # One ends in the month the other starts: one after the other, not at the same time.
+        (("Dự án: 06/2025 – 08/2025",), [STUDY, "06/2025 – 08/2025"], {"PERIODS_NOT_OVERLAPPING"}),
+        # A year alone surely covers only from its December to its January.
+        (("Trợ giảng: 2025 – 2026",), [STUDY, "2025 – 2026"], {"PERIODS_NOT_OVERLAPPING"}),
+        (("Trợ giảng: 2022 – 2024",), [STUDY, "2022 – 2024"], set()),
+        # One month inside a longer period is at the same time.
+        (("Dự án: 03/2023 – 03/2023",), [STUDY, "03/2023 – 03/2023"], set()),
+        # The end of a date is no period.
+        (
+            ("Ngày 01/12/2022 – 2023",),
+            [STUDY, "12/2022 – 2023"],
+            {"PERIOD_PARTIAL", "PERIODS_NOT_DISTINCT"},
+        ),
+    ],
+    ids=[
+        "shipped",
+        "open_end_nay",
+        "open_end_hien_tai",
+        "same_text_twice",
+        "same_text_respaced",
+        "same_dates_two_places",
+        "part_of_a_period",
+        "month_13",
+        "month_0",
+        "start_after_end",
+        "implausible_year",
+        "two_periods_in_one_text",
+        "consecutive",
+        "touching_month",
+        "year_only_after",
+        "year_only_inside",
+        "one_month_inside",
+        "end_of_a_date",
+    ],
+)
+def test_overlapping_periods_need_two_distinct_valid_periods(
+    lines: tuple[str, ...], texts: list[str], found: set[str]
+) -> None:
+    """A single work period passes no longer, named twice or once in part, and a month 13 or
+    a start after the end is no period that could overlap."""
+    problems = ai_corpus.period_problems(_fresher_with(*lines), texts)
+    assert {code for code, _ in problems} == found, problems
 
 
 def test_a_file_that_does_not_parse_is_a_corpus_error(tmp_path: Path) -> None:
@@ -715,6 +934,45 @@ def test_template_never_overwrites_labels(tmp_path: Path) -> None:
     target.write_bytes(ai_corpus.json_bytes(labelled))
     assert ai_corpus.main(["template", str(folder)]) == 1
     assert target.read_bytes() == ai_corpus.json_bytes(labelled)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda data: data["cvs"][0]["a"]["criteria"]["manual_testing"].update(note="Hỏi lại."),
+        lambda data: data["cvs"][1]["b"].update(labeller="giao_vien"),
+        lambda data: data["cvs"][2]["a"].update(labelled_at="2026-11-28"),
+        lambda data: data["cvs"][3]["final"]["criteria"]["english_docs"].update(note="Bàn lại."),
+        lambda data: data["cvs"][0]["b"]["criteria"]["manual_testing"].update(note="  "),
+    ],
+    ids=["criterion_note", "labeller", "labelled_at", "final_note", "whitespace_note"],
+)
+def test_template_keeps_anything_a_labeller_wrote(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], change: Callable[[Any], None]
+) -> None:
+    """A note, a labeller's name or a date without any level is a labeller's work too: the
+    template is not written over it, though the group changed since."""
+    folder = copy_group(tmp_path)
+    target = folder / ai_corpus.LABELS_FILE
+    edit(folder / "cvs/cv01_senior_qa.json", lambda data: data["pages"][1].append("Thêm."))
+    written = labels_with(change)
+    assert not any(block.labelled() for cv in written.cvs for block in (cv.a, cv.b, cv.final))
+    assert ai_corpus.label_state(g1(), written) == "partial"
+    target.write_bytes(ai_corpus.json_bytes(written))
+    assert ai_corpus.main(["template", str(folder)]) == 1
+    assert "không ghi đè" in capsys.readouterr().err
+    assert target.read_bytes() == ai_corpus.json_bytes(written)
+
+
+def test_template_never_overwrites_a_file_that_does_not_parse(tmp_path: Path) -> None:
+    folder = copy_group(tmp_path)
+    target = folder / ai_corpus.LABELS_FILE
+    data = ai_corpus.label_template(g1()).model_dump(mode="json")
+    data["cvs"][0]["a"]["criteria"]["manual_testing"]["level"] = 6
+    target.write_text(json.dumps(data), encoding="utf-8")
+    before = target.read_bytes()
+    assert ai_corpus.main(["template", str(folder)]) == 2
+    assert target.read_bytes() == before
 
 
 def test_fixture_command_writes_a_fixture_ai_check_loads(tmp_path: Path) -> None:

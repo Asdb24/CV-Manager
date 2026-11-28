@@ -1,6 +1,35 @@
 {
   "version": "ai-corpus-coverage-v1",
   "group": "G4",
+  "organizations": {
+    "cv01_hr_lead": [
+      "Công ty TNHH Linh kiện Điện tử Hưng Phát",
+      "Công ty Cổ phần Cung ứng Nhân lực Sao Việt",
+      "Trường Đại học Lao động – Xã hội Mẫu",
+      "Trung tâm Đào tạo Doanh nghiệp Mẫu",
+      "câu lạc bộ nhân sự các khu công nghiệp Bắc Ninh"
+    ],
+    "cv02_volume_recruiter": [
+      "Công ty TNHH Dịch vụ Nhân lực Bình Minh",
+      "Công ty TNHH Bảo hiểm Nhân thọ An Thịnh",
+      "Trường Cao đẳng Kinh tế – Kỹ thuật Mẫu",
+      "chùa Phúc Lâm"
+    ],
+    "cv03_hr_fresher": [
+      "Học viện Hành chính Mẫu",
+      "doanh nghiệp may",
+      "Công ty TNHH May mặc Phương Nam",
+      "Công ty Cổ phần Thực phẩm Đồng Xanh",
+      "Văn phòng Luật sư Minh Chính",
+      "Câu lạc bộ Kỹ năng sinh viên của học viện"
+    ],
+    "cv04_admin_to_hr": [
+      "Công ty TNHH Logistics Cầu Vồng",
+      "Công ty Cổ phần Xây dựng Đại Dương",
+      "Trường Đại học Hàng hải Mẫu",
+      "Trung tâm Đào tạo Doanh nghiệp Hải Phòng"
+    ]
+  },
   "cases": [
     {
       "case": "no_evidence",

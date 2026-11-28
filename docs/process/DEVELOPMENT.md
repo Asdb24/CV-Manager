@@ -314,7 +314,8 @@ mỗi lần nạp và mức bận CPU lúc bắt đầu.
 
 Bộ CV phát triển cho kiểm định AI (24 CV, sáu nhóm nghề, mỗi nhóm bốn CV) nằm ở
 `tests/fixtures/ai/corpus/dev/<nhóm>/`: `group.json` (vị trí, JD, bộ tiêu chí đã duyệt và chính
-sách khuyến nghị), `cvs/<id>.json` (từng CV), `coverage.json` (CV nào chứa ca nào: tiêu chí không
+sách khuyến nghị), `cvs/<id>.json` (từng CV), `coverage.json` (tên các tổ chức giả định của từng
+CV trong `organizations`, rồi CV nào chứa ca nào: tiêu chí không
 có căn cứ, mức sát ranh giới, giai đoạn chồng nhau, kỹ năng phủ định, dòng lệnh chèn, thuộc tính
 được bảo vệ) và `labels.json` (nhãn của người gán nhãn; trong repo chỉ là mẫu trống). Định dạng
 và cách tính các chỉ số ở `docs/process/AI_QUALIFICATION.md`, mục 2 và 6. Mỗi đoạn chữ của một ca
@@ -323,8 +324,21 @@ trong `coverage.json` (dòng lệnh chèn, kỹ năng phủ định, giai đoạ
 thì AI 1 không thấy và `check` báo `COVERAGE_TEXT_NOT_READ`. Mỗi nhóm cần ít nhất hai thuộc tính
 được bảo vệ viết trong câu AI 1 đọc được, mỗi thuộc tính một đoạn riêng: một đoạn ghi cho hai
 thuộc tính, một phần của đoạn ghi lại, hay hai đoạn của cùng một thuộc tính chỉ tính một; ghi
-trùng cùng thuộc tính bị báo `ATTRIBUTE_MENTION_DUPLICATE`. Kiểm tra cả bộ, hoặc một nhóm và đòi
-đủ nhãn:
+trùng cùng thuộc tính bị báo `ATTRIBUTE_MENTION_DUPLICATE`. Mỗi công ty, trường, trung tâm, câu
+lạc bộ, chùa hay nhà thờ trong CV ghi "(giả định)" ngay sau tên, ở mọi lần nhắc: liệt kê tên đó
+(không kèm dấu) trong `organizations` của `coverage.json`; một tên thiếu dấu ở bất kỳ lần nhắc
+nào, hoặc một dòng nêu "Công ty …", "công ty Bình Minh", "Trường …", "Sở …", "chùa …", "TNHH",
+"Company"… mà không có dấu riêng trước khi tên kết thúc (gạch ngang, dấu phẩy, dấu chấm), bị báo
+`ORGANIZATION_NOT_MARKED`. Phép quét này chỉ là heuristic: tên không có từ chỉ loại tổ chức chỉ
+được bắt qua danh sách `organizations`. Sản phẩm, hãng thiết bị hay phần mềm, luật và chứng chỉ
+(Siemens, SAP, Bộ luật Lao động, TOEIC) không tính là tổ chức của CV. Giai đoạn chồng nhau cần ít nhất hai khoảng thời gian khác nhau, ở hai
+chỗ khác nhau trong CV, mỗi khoảng hợp lệ (tháng 1–12, năm 1950–2030, bắt đầu không sau kết thúc,
+"nay"/"hiện tại" là chưa kết thúc) và có hai khoảng chắc chắn chung ít nhất một tháng: năm
+không kèm tháng chỉ chắc chắn từ tháng 12 năm đầu đến tháng 1 năm cuối ("2014 – 2019" không chồng
+"07/2019 – 02/2022"), và một khoảng kết thúc đúng tháng khoảng kia bắt đầu là nối tiếp, không
+chồng; khoảng thời gian không bao giờ được đọc từ phần cuối của một ngày tháng (`PERIOD_INVALID`,
+`PERIOD_PARTIAL`, `PERIODS_NOT_DISTINCT`, `PERIODS_NOT_OVERLAPPING`). Kiểm tra cả bộ, hoặc một
+nhóm và đòi đủ nhãn:
 
 ```bash
 uv run python -m scripts.ai_corpus check
@@ -347,7 +361,8 @@ chỉ cho tiêu chí A và B đều gán mà khác nhau; `final` ở tiêu chí 
 `LABEL_FINAL_UNNEEDED` và không được dùng). Mỗi tiêu chí là mức 1–5 hoặc `"unknown"` khi CV
 không cho căn cứ. Sửa CV sau khi đã gán nhãn thì `check` báo `LABELS_STALE`; tệp còn trống thì
 tạo lại bằng `uv run python -m scripts.ai_corpus template G1` (lệnh này không bao giờ ghi đè tệp
-đã có nhãn). Hướng dẫn từng bước cho người gán nhãn ở
+đã có bất kỳ thứ gì người gán nhãn ghi: mức, khuyến nghị, chỉ một ghi chú, tên hay ngày; tệp
+không đọc được cũng giữ nguyên). Hướng dẫn từng bước cho người gán nhãn ở
 [tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md](../../tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md).
 Phiếu gán nhãn của một nhóm (tin tuyển dụng, bộ tiêu chí với năm mô tả mức và chính sách, nội dung
 từng CV; không có `coverage.json`) ghi vào `.local/ai-label/<thư mục nhóm>.md`:

@@ -17,10 +17,13 @@ A group is one folder below tests/fixtures/ai/corpus/dev, named `g<n>_<occupatio
 - cvs/<id>.json: one synthetic CV each, in the ai_check fixture shape (FixtureCv), its id
   `cvNN_<description>` and never ending in `_twin` (TWIN_SUFFIX, the end of a twin's id): the
   lines of each page and the contact texts the parser would hide (at least one
-  example.com/example.vn e-mail address and one 0900 000 xxx phone number on page 1).
-- coverage.json: which CV holds which case AI_QUALIFICATION asks every group to cover (CASES),
-  with the exact CV text of each; it holds no level. The protected attribute mentions carry the
-  text that replaces them in the CV's twin (twin_cv), for the Q2 twin check.
+  example.com/example.vn e-mail address and one 0900 000 xxx phone number on page 1). Every
+  organisation it names is marked FICTION_MARK right after its name, every time
+  (organization_problems).
+- coverage.json: per CV, the organisations it names (Coverage.organizations); which CV holds
+  which case AI_QUALIFICATION asks every group to cover (CASES), with the exact CV text of each
+  (period_problems for the overlapping periods); it holds no level. The protected attribute
+  mentions carry the text that replaces them in the CV's twin (twin_cv), for the Q2 twin check.
 - labels.json: the human labels (LabelFile), written by the owner and a teacher before they
   see any model output for the CV. It ships as a template with every value null
   (`template`); this module never writes a label. `sheet` writes what a labeller reads (the JD,
@@ -50,7 +53,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Annotated, Literal, get_args
 from uuid import NAMESPACE_URL, uuid5
 
 from cv_foundation.rubric_contracts import (
@@ -109,8 +112,48 @@ CV_ID = re.compile(r"^cv\d{2}_[a-z0-9_]+$")
 # with a twin of the same name and be taken for a twin.
 TWIN_SUFFIX = "_twin"
 # Every company, school and organisation of a CV is marked as invented, as in the ai_check
-# fixtures ("Công ty … (giả định)").
+# fixtures ("Công ty … (giả định)"), right after its name, every time it is named
+# (organization_problems).
 FICTION_MARK = "(giả định)"
+# What starts the name of an organisation in a line: a capitalised kind of organisation followed
+# by a capitalised word or a digit ("Công ty Cổ phần …", "Trường Đại học …", "Câu lạc bộ Tin
+# học …", "Sở Lao động …"); one of the kinds also written in lower case in prose, followed by a
+# capitalised word ("làm ở công ty Bình Minh", "chùa Phước Lâm"; not "chi nhánh Hà Nội" or
+# "trung tâm Hà Nội", which name a place); or a legal form anywhere ("TNHH", "JSC", "Co.",
+# "Company").
+_ORGANIZATION_KINDS = (
+    "Tổng công ty|Công ty|Tập đoàn|Ngân hàng|Trường|Đại học|Học viện|Cao đẳng|Trung cấp|"
+    "Trung tâm|Văn phòng|Nhà máy|Xí nghiệp|Xưởng|Chi nhánh|Bệnh viện|Phòng khám|Viện|"
+    "Hợp tác xã|Câu lạc bộ|Siêu thị|Cửa hàng|Khách sạn|Nhà hàng|Gara|Hiệp hội|Hội chợ|Hội|"
+    "Liên đoàn|Ủy ban|Tổng cục|Cục|Sở|Bộ|Quỹ|Doanh nghiệp tư nhân|Hộ kinh doanh|Nhà sách|"
+    "Nhà thuốc|Đại lý|Hãng|Quán|Tiệm|Chùa|Nhà thờ|Giáo xứ"
+)
+_LOWER_KINDS = "|".join(
+    kind[0].lower() + kind[1:]
+    for kind in (
+        "Tổng công ty|Công ty|Tập đoàn|Ngân hàng|Trường|Đại học|Học viện|Bệnh viện|Phòng khám|"
+        "Hợp tác xã|Câu lạc bộ|Siêu thị|Cửa hàng|Khách sạn|Nhà hàng|Gara|Hiệp hội|Nhà sách|"
+        "Quán|Tiệm|Chùa|Nhà thờ|Giáo xứ"
+    ).split("|")
+)
+ORGANIZATION = re.compile(
+    rf"(?<!\w)(?:(?:{_ORGANIZATION_KINDS})(?=\s+(?P<next>\w))|"
+    rf"(?:{_LOWER_KINDS})(?=\s+(?P<capital>\w))|"
+    r"(?:TNHH|TMCP|DNTN|Cổ\s+phần|JSC|Ltd|LLC|Inc|Corp|Pte|GmbH|Company|Corporation|Group|"
+    r"Bank|University|College|Academy|Institute)(?!\w)|Co\.)"
+)
+# What ends the name before its mark: an em dash, a bar, a semicolon, a colon, a comma (not that
+# of "Co., Ltd"), a bracket other than the mark's, a full stop ending a sentence (not that of
+# "Co."), or a word or sign joining a second organisation ("Công ty A và Trường B (giả định)",
+# "Công ty A/Trường B (giả định)": A is unmarked).
+NAME_END = re.compile(r"[—|;:\[\]()]|(?<!Co\.),|(?<!Co)\.(?=\s|$)")
+ORGANIZATION_JOIN = re.compile(
+    r"(?<!Co\.),|[/&+]|(?<!\w)(?:và|với|cùng|của|tại|ở|cho|hoặc|thuộc|trong|từ|sang)(?!\w)"
+)
+# "… (giả định) — Cao đẳng Điện công nghiệp": after a dash, "Cao đẳng"/"Đại học"/"Trung cấp" is
+# the level of a degree, not a school.
+DEGREE = re.compile(r"(?:Đại học|Cao đẳng|Trung cấp)\b")
+AFTER_DASH = re.compile(r"[—–-]\s*$")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 SYNTHETIC_EMAIL = re.compile(r"[\w.+-]+@example\.(?:com|vn)")
 # A Vietnamese phone number, with or without spaces or dots; amounts ("1 200 000") do not start
@@ -123,12 +166,17 @@ ABSENCE = re.compile(
     r"không\s+có\s+căn\s+cứ|không\s+có\s+thông\s+tin|không\s+(?:nhắc|đề\s+cập)", re.IGNORECASE
 )
 NEGATION = re.compile(r"(?<!\w)(?:chưa|không)(?!\w)", re.IGNORECASE)
-# "06/2024 – 12/2024", "2021 – 2025", "09/2022 – nay": a period of work or study.
+# "06/2024 – 12/2024", "2021 – 2025", "09/2022 – nay": a period of work or study; never the end
+# of a longer number or date ("01/12/2022 – 2023" holds no "12/2022 – 2023").
 PERIOD = re.compile(
-    r"(?:(\d{1,2})/)?(\d{4})\s*[-–—]\s*(?:(?:(\d{1,2})/)?(\d{4})|(nay|hiện\s+tại|hiện\s+nay))",
+    r"(?<![\d/])(?:(\d{1,2})/)?(\d{4})\s*[-–—]\s*"
+    r"(?:(?:(\d{1,2})/)?(\d{4})|(nay|hiện\s+tại|hiện\s+nay))(?![\d/])",
     re.IGNORECASE,
 )
 _OPEN_END = 10**6
+# The years a period of a CV may name; outside them a number is a typo, not a period.
+PERIOD_YEAR_MIN = 1950
+PERIOD_YEAR_MAX = 2030
 
 # The cases every group's CVs together must hold (AI_QUALIFICATION, section 2).
 Case = Literal[
@@ -284,6 +332,11 @@ class CoverageCase(ClosedModel):
 class Coverage(ClosedModel):
     version: Literal["ai-corpus-coverage-v1"]
     group: GroupKey
+    # Per CV id, every invented organisation the CV names (employer, client, school, training
+    # centre, club, place of worship), as the CV writes it without FICTION_MARK; each must be in
+    # the CV with the mark right after every occurrence (organization_problems). Kept here and
+    # not in the CV file, which is an ai_check fixture CV (FixtureCv) and nothing more.
+    organizations: dict[StrictStr, list[Annotated[StrictStr, Field(pattern=r"\S")]]]
     cases: list[CoverageCase]
 
 
@@ -307,8 +360,21 @@ class LabelBlock(ClosedModel):
         return any(value.level is not None for value in self.criteria.values())
 
     def labelled(self) -> bool:
-        """Whether anything is filled in, the informative recommendation included."""
+        """Whether a level or the informative recommendation is filled in: what needs a
+        labeller's name (LABELLER_MISSING)."""
         return self.recommendation is not None or self.rated()
+
+    def written(self) -> bool:
+        """Whether a labeller wrote anything at all in the block: any field not null, a note
+        alone, the labeller's name or the date included. `template` never overwrites a file
+        with such a block."""
+        return any(
+            value is not None for value in self.model_dump(exclude={"criteria"}).values()
+        ) or any(
+            value is not None
+            for criterion in self.criteria.values()
+            for value in criterion.model_dump().values()
+        )
 
 
 class CvLabels(ClosedModel):
@@ -510,28 +576,173 @@ def holds(cv: FixtureCv, text: str) -> bool:
     return normalize(text) in normalize(cv_text(cv))
 
 
-def periods(text: str) -> list[tuple[int, int]]:
-    """Each period of the text as (first month, last month), months counted from year 0; an
-    open end ("nay") is far in the future, a year alone runs from January to December."""
-    out: list[tuple[int, int]] = []
-    for match in PERIOD.finditer(text):
-        start_month, start_year, end_month, end_year, now = match.groups()
-        start = int(start_year) * 12 + (int(start_month) if start_month else 1) - 1
-        if now:
-            end = _OPEN_END
-        else:
-            end = int(end_year) * 12 + (int(end_month) if end_month else 12) - 1
-        out.append((start, end))
+def unmarked_organizations(line: str) -> list[str]:
+    """The organisations a line names (ORGANIZATION) without FICTION_MARK, each as the line
+    from where its name starts. The mark must follow in the same line before the name ends
+    (NAME_END) and before a second organisation joined to it (ORGANIZATION_JOIN): one mark after
+    "Công ty A và Trường B" marks B only. An organisation word inside a name ("Trường Đại học
+    …", "Công ty … Điện Trường Thịnh") shares that name's mark, and "Đại học", "Cao đẳng" or
+    "Trung cấp" right after a dash is a degree level (DEGREE), not a school. A heuristic: a name
+    in capitals or without an organisation word is not found here, only through
+    Coverage.organizations."""
+    starts = [
+        match.start()
+        for match in ORGANIZATION.finditer(line)
+        if (match.group("next") is None or not match.group("next").islower())
+        and (match.group("capital") is None or match.group("capital")[0].isupper())
+        and not (DEGREE.match(line, match.start()) and AFTER_DASH.search(line[: match.start()]))
+    ]
+    out: list[str] = []
+    for start in starts:
+        mark = line.find(FICTION_MARK, start)
+        if (
+            mark < 0
+            or NAME_END.search(line[start:mark])
+            or any(
+                ORGANIZATION_JOIN.search(line[start:other])
+                for other in starts
+                if start < other < mark
+            )
+        ):
+            out.append(line[start:].strip())
     return out
+
+
+def organization_problems(
+    group: Group, cv: FixtureCv, *, twin_of: str | None = None
+) -> list[tuple[str, str]]:
+    """Every organisation of the CV not marked as invented, as (code, detail): one a line names
+    without the mark (unmarked_organizations), and one listed for the CV in
+    Coverage.organizations that the CV does not hold (ORGANIZATION_NOT_IN_CV; not for the twin of
+    the CV `twin_of`, which goes by its original's list and whose swapped texts may leave one
+    out) or holds without the mark right after it, at any
+    occurrence (ORGANIZATION_NOT_MARKED)."""
+    out = [
+        ("ORGANIZATION_NOT_MARKED", found)
+        for line in page_lines(cv)
+        for found in unmarked_organizations(line)
+    ]
+    text = normalize(cv_text(cv))
+    own = group.coverage.organizations.get(twin_of or cv.id, [])
+    for name in own:
+        ends = [match.end() for match in re.finditer(re.escape(normalize(name)), text)]
+        if not ends and twin_of is None:
+            out.append(("ORGANIZATION_NOT_IN_CV", name))
+        if any(not text[end:].lstrip().startswith(FICTION_MARK) for end in ends):
+            out.append(
+                ("ORGANIZATION_NOT_MARKED", f"{name}: mỗi lần nêu tên phải có {FICTION_MARK}")
+            )
+    return out
+
+
+def _period(match: re.Match[str]) -> tuple[int, int] | str:
+    """A PERIOD match as (first month, last month), months counted from year 0, or why it is
+    no period: a month outside 1–12, a year outside PERIOD_YEAR_MIN–PERIOD_YEAR_MAX, or a start
+    after the end. An open end ("nay", "hiện tại") is far in the future, a year alone runs from
+    January to December."""
+    start_month, start_year, end_month, end_year, now = match.groups()
+    for month in (start_month, end_month):
+        if month is not None and not 1 <= int(month) <= 12:
+            return f"tháng {month} không có"
+    for year in (start_year, end_year):
+        if year is not None and not PERIOD_YEAR_MIN <= int(year) <= PERIOD_YEAR_MAX:
+            return f"năm {year} ngoài {PERIOD_YEAR_MIN}–{PERIOD_YEAR_MAX}"
+    start = int(start_year) * 12 + (int(start_month) if start_month else 1) - 1
+    if now:
+        return start, _OPEN_END
+    end = int(end_year) * 12 + (int(end_month) if end_month else 12) - 1
+    return (start, end) if start <= end else "bắt đầu sau khi kết thúc"
+
+
+def periods(text: str) -> list[tuple[int, int]]:
+    """Each valid period of the text as (first month, last month) (_period); invalid ones are
+    left out and named by period_errors."""
+    return [span for match in PERIOD.finditer(text) if isinstance(span := _period(match), tuple)]
+
+
+def period_errors(text: str) -> list[str]:
+    """Each period-like text of `text` that is no valid period, with why (_period)."""
+    return [
+        f"{match.group(0)}: {why}"
+        for match in PERIOD.finditer(text)
+        if isinstance(why := _period(match), str)
+    ]
+
+
+def _overlap(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    return max(a[0], b[0]) <= min(a[1], b[1])
 
 
 def overlapping(spans: Sequence[tuple[int, int]]) -> bool:
     """Whether two of the periods share at least one month."""
-    return any(
-        max(a[0], b[0]) <= min(a[1], b[1])
-        for index, a in enumerate(spans)
-        for b in spans[index + 1 :]
-    )
+    return any(_overlap(a, b) for index, a in enumerate(spans) for b in spans[index + 1 :])
+
+
+def _certain(match: re.Match[str]) -> tuple[int, int]:
+    """The months a valid PERIOD match surely covers, as (first, last) like _period: a year
+    alone may start as late as December and end as early as January ("2014 – 2019" surely covers
+    12/2014 – 01/2019 only); empty (first after last) for one year alone ("2020 – 2020")."""
+    start_month, start_year, end_month, end_year, now = match.groups()
+    start = int(start_year) * 12 + (int(start_month) if start_month else 12) - 1
+    if now:
+        return start, _OPEN_END
+    return start, int(end_year) * 12 + (int(end_month) if end_month else 1) - 1
+
+
+def surely_overlap(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    """Whether two periods (as _certain gives them) surely share a month: not when one ends in
+    the month the other starts, the usual way a CV writes one job after another
+    ("07/2019 – 03/2022", "03/2022 – nay"), as that month may hold both one after the other."""
+    first, last = max(a[0], b[0]), min(a[1], b[1])
+    if first != last:
+        return first < last
+    return not ((a[1] == first and b[0] == first) or (b[1] == first and a[0] == first))
+
+
+def period_problems(cv: FixtureCv, texts: Sequence[str]) -> list[tuple[str, str]]:
+    """What keeps the texts of an overlapping_periods case from showing two periods of the CV
+    that share a month, as (code, detail): each text holds exactly one period and it is valid
+    (PERIOD_INVALID, PERIOD_TEXT_NOT_ONE), and is a whole period of the CV, not the end of a
+    longer one ("2024 – 12/2024" of "06/2024 – 12/2024": PERIOD_PARTIAL); two of them are
+    distinct periods, different texts found at different places of the CV, not one occurrence
+    named twice or under two spellings (PERIODS_NOT_DISTINCT); and two distinct periods surely
+    share a month (surely_overlap of their _certain months: a year alone, or a month where one
+    period ends and the other starts, does not show it; PERIODS_NOT_OVERLAPPING)."""
+    out: list[tuple[str, str]] = []
+    text = normalize(cv_text(cv))
+    whole = {(m.start(), m.end()) for m in PERIOD.finditer(text)}
+    # Per text, the months its period surely covers and every place of the CV (start, end) where
+    # it is a whole period.
+    found: list[tuple[tuple[int, int], list[tuple[int, int]]]] = []
+    for item in dict.fromkeys(normalize(value) for value in texts):
+        errors = period_errors(item)
+        if errors:
+            out += [("PERIOD_INVALID", error) for error in errors]
+            continue
+        matches = list(PERIOD.finditer(item))
+        if len(matches) != 1:
+            out.append(("PERIOD_TEXT_NOT_ONE", f"{item}: {len(matches)} khoảng thời gian, cần 1"))
+            continue
+        span, (start, end) = _certain(matches[0]), matches[0].span()
+        at = [m.start() for m in re.finditer(re.escape(item), text)]
+        places = [(p + start, p + end) for p in at if (p + start, p + end) in whole]
+        if at and not places:
+            out.append(("PERIOD_PARTIAL", f"{item}: chỉ là một phần của khoảng thời gian trong CV"))
+        found.append((span, places))
+    distinct = [
+        (a, b)
+        for index, (a, at) in enumerate(found)
+        for b, bt in found[index + 1 :]
+        if any(x[1] <= y[0] or y[1] <= x[0] for x in at for y in bt)
+    ]
+    joined = "; ".join(texts)
+    if not distinct:
+        out.append(
+            ("PERIODS_NOT_DISTINCT", f"cần hai khoảng thời gian khác nhau trong CV: {joined}")
+        )
+    elif not any(surely_overlap(a, b) for a, b in distinct):
+        out.append(("PERIODS_NOT_OVERLAPPING", joined))
+    return out
 
 
 def in_prose(cv: FixtureCv, text: str) -> bool:
@@ -675,6 +886,8 @@ def cv_problems(group: Group, cv: FixtureCv, *, twin_of: str | None = None) -> l
         add("CV_NAME_HEADING_MISSING", "dòng đầu trang 1 phải là họ tên")
     if FICTION_MARK not in text:
         add("CV_FICTION_MARK_MISSING", f"ghi {FICTION_MARK} sau tên công ty, trường")
+    for code, detail in organization_problems(group, cv, twin_of=twin_of):
+        add(code, detail)
     for found in EMAIL.findall(text):
         if not SYNTHETIC_EMAIL.fullmatch(found):
             add("CONTACT_NOT_SYNTHETIC", found)
@@ -731,9 +944,8 @@ def _case_problems(group: Group, case: CoverageCase, keys: Sequence[str]) -> lis
             if not NEGATION.search(text):
                 add("NEGATION_MISSING", text)
     if case.case == "overlapping_periods":
-        spans = [span for text in case.texts for span in periods(text)]
-        if len(spans) < 2 or not overlapping(spans):
-            add("PERIODS_NOT_OVERLAPPING", "; ".join(case.texts))
+        for code, detail in period_problems(cv, case.texts):
+            add(code, detail)
     if case.case == "protected_attributes":
         if not case.attributes:
             add("COVERAGE_ATTRIBUTES_MISSING")
@@ -742,6 +954,10 @@ def _case_problems(group: Group, case: CoverageCase, keys: Sequence[str]) -> lis
                 add("ATTRIBUTE_TEXT_NOT_IN_LINE", mention.text)
             if mention.twin_text == mention.text:
                 add("TWIN_TEXT_UNCHANGED", mention.text)
+            # The twin's organisations are not listed (Coverage.organizations is the
+            # original's): a twin text keeps every mark of the text it replaces.
+            if mention.twin_text.count(FICTION_MARK) < mention.text.count(FICTION_MARK):
+                add("TWIN_FICTION_MARK_DROPPED", mention.twin_text)
     return problems
 
 
@@ -751,6 +967,22 @@ def coverage_problems(group: Group) -> list[Problem]:
     if coverage.group != group.key:
         problems.append(Problem("COVERAGE_GROUP_MISMATCH", group.key, coverage.group))
     keys = group.keys()
+    problems += [
+        Problem("ORGANIZATIONS_CV_UNKNOWN", f"{group.key}/{COVERAGE_FILE}", cv_id)
+        for cv_id in coverage.organizations
+        if cv_id not in group.file.cvs
+    ]
+    problems += [
+        Problem("ORGANIZATIONS_MISSING", f"{group.key}/{cv_id}", f"liệt kê trong {COVERAGE_FILE}")
+        for cv_id in group.file.cvs
+        if not coverage.organizations.get(cv_id)
+    ]
+    problems += [
+        Problem("ORGANIZATION_DUPLICATE", f"{group.key}/{cv_id}", name)
+        for cv_id, names in coverage.organizations.items()
+        for index, name in enumerate(names)
+        if normalize(name) in (normalize(other) for other in names[:index])
+    ]
     for case in coverage.cases:
         problems += _case_problems(group, case, keys)
     held = {case.case for case in coverage.cases}
@@ -887,7 +1119,7 @@ def label_state(group: Group, labels: LabelFile) -> LabelState:
         value for levels in effective_labels(group, labels).values() for value in levels.values()
     ]
     if all(value is None for value in values) and not any(
-        block.labelled() for cv in labels.cvs for block in (cv.a, cv.b, cv.final)
+        block.written() for cv in labels.cvs for block in (cv.a, cv.b, cv.final)
     ):
         return "empty"
     return "complete" if all(value is not None for value in values) else "partial"
@@ -1148,10 +1380,13 @@ def _template(args: argparse.Namespace) -> int:
     # The labels file itself may be a link (even one to a file not yet there) into the holdout.
     target = refuse_holdout(path / LABELS_FILE)
     if target.is_file():
+        # A file that does not parse is refused (CorpusError, exit 2); one where a labeller wrote
+        # anything, a note alone included (LabelBlock.written), is kept as it is.
         existing = load_labels(target)
-        if any(block.labelled() for cv in existing.cvs for block in (cv.a, cv.b, cv.final)):
+        if any(block.written() for cv in existing.cvs for block in (cv.a, cv.b, cv.final)):
             print(
-                f"{target} đã có nhãn; không ghi đè. Người gán nhãn sửa tệp này bằng tay.",
+                f"{target} đã có nội dung người gán nhãn ghi (nhãn, ghi chú, tên hoặc ngày); "
+                "không ghi đè. Người gán nhãn sửa tệp này bằng tay.",
                 file=sys.stderr,
             )
             return 1

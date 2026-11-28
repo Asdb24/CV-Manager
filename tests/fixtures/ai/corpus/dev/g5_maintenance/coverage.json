@@ -1,6 +1,32 @@
 {
   "version": "ai-corpus-coverage-v1",
   "group": "G5",
+  "organizations": {
+    "cv01_senior_shift_lead": [
+      "Công ty TNHH Bao bì Thành Đạt",
+      "Công ty Cổ phần Nhựa Kỹ thuật Hòa Bình",
+      "Trường Cao đẳng Kỹ thuật Công nghiệp Mẫu",
+      "Trung tâm Đào tạo Tự động hóa Mẫu",
+      "chùa Phước Lâm"
+    ],
+    "cv02_maintenance_electrician": [
+      "Công ty TNHH Linh kiện Điện tử Sao Mai",
+      "Công ty TNHH Điện Dân dụng và Công nghiệp Ánh Sao",
+      "Trường Cao đẳng Điện lực Mẫu"
+    ],
+    "cv03_mechatronics_graduate": [
+      "Trường Cao đẳng Nghề Cơ điện Mẫu",
+      "Công ty TNHH Gia công Kim loại Đông Á",
+      "Công ty TNHH Cơ khí Chính xác Tân Phong",
+      "Cửa hàng Sửa chữa Xe máy Phát Đạt"
+    ],
+    "cv04_auto_mechanic_switch": [
+      "Gara Ô tô Minh Phát",
+      "Công ty TNHH Dịch vụ Ô tô Bình An",
+      "Trường Trung cấp Nghề Giao thông Vận tải Mẫu",
+      "Trung tâm Dạy nghề Quận Mẫu"
+    ]
+  },
   "cases": [
     {
       "case": "no_evidence",
