@@ -280,6 +280,89 @@ def test_reports_are_matched_to_their_group_by_fixture_sha256() -> None:
     assert refused([twin_run(group)]) == "REPORT_MISSING"
 
 
+def timed(loaded_report: LoadedReport, prompt_ms: float) -> LoadedReport:
+    """The report with one AI 1 call per CV, timed by the server as a real run is."""
+    report = loaded_report.report
+    records = [
+        record.model_copy(
+            update={
+                "calls": [
+                    ai_check.call_record(
+                        ModelRole.AI1,
+                        "/v1/chat/completions",
+                        1200 + index,
+                        {"timings": {"prompt_ms": prompt_ms + index, "predicted_ms": 900.25}},
+                        None,
+                        request_sha256=f"{index:064x}",
+                    )
+                ]
+            }
+        )
+        for index, record in enumerate(report.cvs)
+    ]
+    return loaded(report.model_copy(update={"cvs": records}))
+
+
+def test_one_run_given_twice_is_refused_however_its_file_is_written(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A copy of a report written with other whitespace and key order, or relabelled, or given
+    another start time, is still one run: R1 would pass on it without a second run. Separate
+    runs, each with its own start and its own measured times, are repeats."""
+    group = g1()
+    first, second, third = (timed(item, 100.5 + n) for n, item in enumerate(three(group)))
+    folder = tmp_path / "copies"
+    folder.mkdir()
+    compact = folder / "r1.json"
+    compact.write_text(first.report.model_dump_json(), encoding="utf-8")
+    reformatted = folder / "r1-copy.json"
+    dumped = json.loads(first.report.model_dump_json())
+    reformatted.write_text(
+        json.dumps(dict(reversed(dumped.items())), ensure_ascii=False, indent=4, sort_keys=True),
+        encoding="utf-8",
+    )
+    original, copy = ai_dev_eval.read_report(compact), ai_dev_eval.read_report(reformatted)
+    assert original.sha256 != copy.sha256
+
+    def refused(reports: Sequence[LoadedReport]) -> DevEvalError:
+        with pytest.raises(DevEvalError) as caught:
+            runs_of(group, reports)
+        assert caught.value.exit_code == 2
+        return caught.value
+
+    error = refused([original, second, copy])
+    assert error.code == "REPORT_DUPLICATE" and "r1.json" in error.detail
+    # Relabelled: the same start instant, also written with another UTC offset.
+    relabelled = loaded(first.report.model_copy(update={"label": "r9"}))
+    assert refused([first, relabelled]).code == "REPORT_SAME_RUN"
+    elsewhere = first.report.started_at.replace("08:00:00+00:00", "15:00:00+07:00")
+    assert elsewhere != first.report.started_at
+    shifted = loaded(first.report.model_copy(update={"label": "r9", "started_at": elsewhere}))
+    assert refused([first, shifted]).code == "REPORT_SAME_RUN"
+    # Given a new start time too: every call still measured exactly as in the first.
+    restarted = loaded(
+        first.report.model_copy(update={"label": "r9", "started_at": STARTED.format(7)})
+    )
+    error = refused([first, second, restarted])
+    assert error.code == "REPORT_SAME_RUN" and "thời gian đo" in error.detail
+    # A server whose timings are fixed rates (the fake) times every call of two real runs
+    # alike, and a fast one can give every call the same wall time: the free memory each run
+    # read still tells them apart.
+    alike = timed(three(group)[1], 100.5)
+    assert alike.report.cvs[0].calls == first.report.cvs[0].calls
+    other_memory = alike.report.machine.model_copy(update={"available_memory_bytes": 1})
+    rerun = loaded(alike.report.model_copy(update={"machine": other_memory}))
+    assert len(runs_of(group, [first, rerun])[0].repeats) == 2
+    # Three separate runs: three repeats.
+    [item] = runs_of(group, [original, second, third])
+    assert len(item.repeats) == 3
+    # The command: exit 2, nothing written.
+    corpus = corpus_with_g1(tmp_path)
+    assert run_main(tmp_path, corpus, "--reports", str(compact), str(reformatted)) == 2
+    assert capsys.readouterr().err.startswith("REPORT_DUPLICATE:")
+    assert not (tmp_path / "out").exists()
+
+
 def test_reports_of_another_run_definition_are_never_repeats(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

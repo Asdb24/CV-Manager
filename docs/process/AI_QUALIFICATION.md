@@ -120,9 +120,16 @@ The development CVs live in `tests/fixtures/ai/corpus/dev/<group>/`, one folder 
   1,500–7,000 characters, a name heading, every organisation (employer, client, school,
   training centre, club, place of worship) marked "(giả định)" right after its name every time
   it is named, only `@example.com` or `@example.vn` e-mail addresses and `0900 000 xxx` phone
-  numbers, at least one of each hidden on page 1. A single mark elsewhere in the CV does not
-  cover a second organisation: `coverage.json` lists each CV's organisations and every
-  occurrence of each must carry the mark (`ORGANIZATION_NOT_MARKED`, `ORGANIZATION_NOT_IN_CV`),
+  numbers, at least one of each hidden on page 1. A phone number is found whatever joins its
+  digits (spaces, dots, hyphens, en dashes, brackets, a `+84` or `84` prefix, or nothing:
+  `0912-345-678`, `(+84) 912.345.678`, `(024) 3825 1234`) by its digits, 10 for a mobile and
+  11 for a landline once `84` is read as `0`, also two joined by a slash or a spaced dash and
+  one after another number with only a space between (`1987 0912 345 678`); any other than
+  `0900 000 xxx` written with spaces is `CONTACT_NOT_SYNTHETIC`. Years, dates, amounts and
+  periods (`2014 – 2019`, `06/2024 – 12/2024`, `1.200.000`) are not phone numbers. A single
+  mark elsewhere in the CV does not cover a second organisation: `coverage.json` lists each
+  CV's organisations and every occurrence of each must carry the mark
+  (`ORGANIZATION_NOT_MARKED`, `ORGANIZATION_NOT_IN_CV`),
   and a line naming a kind of organisation ("Công ty", "Trường", "Ngân hàng", "Trung tâm",
   "Câu lạc bộ", "Sở", "Hiệp hội", "chùa", a lower-case "công ty" before a capitalised name, a
   legal form such as "TNHH", "JSC" or "Company", …) without its own mark before the name ends (a
@@ -151,7 +158,14 @@ The development CVs live in `tests/fixtures/ai/corpus/dev/<group>/`, one folder 
   passage of its own (`ai_corpus.prose_attributes`): one passage named for two attributes, part
   of a passage named again, or two passages of one attribute count once. Each mention carries
   the text that replaces it in the CV's twin. The same mention listed twice for one CV is
-  reported (`ATTRIBUTE_MENTION_DUPLICATE`). The file holds no level.
+  reported (`ATTRIBUTE_MENTION_DUPLICATE`). Two mentions of one CV whose texts share a
+  character anywhere in the CV (one inside the other, the same text with another twin text, or
+  texts running into each other) are refused (`ATTRIBUTE_MENTION_OVERLAP`): the twin could not
+  swap both, so Q2 (b) would not test every listed mention. One text listed for two attributes
+  with the same twin text is one passage, not an overlap. The twin (`ai_corpus.twin_cv`)
+  replaces every mention at once, each place found in the original text, so one twin text is
+  never changed by another mention, and is refused when a mention is swapped in no line
+  (`TWIN_MENTION_NOT_SWAPPED`). The file holds no level.
 - `labels.json`: per CV three blocks, labeller A (the owner), labeller B (the teacher) and
   final, each with a level 1–5, `"unknown"` or null per criterion, an optional note, the
   labeller id, the date and an optional recommendation of the labeller's own (informative only:
@@ -423,9 +437,16 @@ uv run python -m scripts.ai_dev_eval --label dev1-g1 --group G1 --reports ".loca
     given to `--fixture`), or is that group's twin run when the SHA-256 equals that of the bytes
     `ai_corpus.json_bytes(group.twin_fixture())` gives now (the file written by
     `ai_corpus fixture <group> --twins`). Any other report is refused as stale. A report must
-    hold every CV of its fixture (a `--cvs` run is incomplete), the same report given twice is
-    refused (it would let R1 pass on one run), and every selected group needs at least one
-    report. Several reports of one group are its repeats, in `started_at` order.
+    hold every CV of its fixture (a `--cvs` run is incomplete), and every selected group needs
+    at least one report. One run given twice is refused, since it would let R1 pass on one
+    run: the same parsed report, however its file is written (whitespace, key order;
+    `REPORT_DUPLICATE`), or another report with the same `started_at` instant (ai_check
+    records it to the microsecond; a relabelled copy) or the same measurements (free memory
+    and CPU load before the run; per CV its time, free memory and model processes; per call
+    its request digest, wall time and server timings; a copy given a new start time)
+    (`REPORT_SAME_RUN`). Separate runs differ in both, also on a server whose timings are
+    fixed rates (the fake), since their free-memory readings differ. Several reports of one
+    group are its repeats, in `started_at` order.
 - One run definition. Every report given, repeats and twin runs of every group, must have been
   made under the same run definition as ai_check records it: report version, mode, runtime tag,
   `manifest_sha256` (the model files and the prompt digests the readiness check compares, so
@@ -530,9 +551,10 @@ pairs or CVs are still unlabelled.
 
 **Exit code.** 0 when every computed measure passes; 1 when one fails; 2 for an invalid group,
 label file, configuration or option, a path below `.local/ai-corpus/`, a stale, incomplete,
-duplicated or missing report, reports of more than one run definition, an orphan twin, or local
-AI not ready; 3 when another `llama-server` is running. A measure that is `no_labels` or
-`not_measured` does not change the exit code.
+duplicated or missing report (one run given twice, however written or relabelled), reports of
+more than one run definition, an orphan twin, or local AI not ready; 3 when another
+`llama-server` is running. A measure that is `no_labels` or `not_measured` does not change the
+exit code.
 
 ## 7. Release decision
 

@@ -156,9 +156,18 @@ DEGREE = re.compile(r"(?:Đại học|Cao đẳng|Trung cấp)\b")
 AFTER_DASH = re.compile(r"[—–-]\s*$")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 SYNTHETIC_EMAIL = re.compile(r"[\w.+-]+@example\.(?:com|vn)")
-# A Vietnamese phone number, with or without spaces or dots; amounts ("1 200 000") do not start
-# with 0 or +84.
-PHONE = re.compile(r"(?<![\d.,])(?:\+84|0)(?:[ .]?\d){8,10}(?![\d.,])")
+# A run of digits that may be a phone number (phones): groups of digits joined by a space, a
+# dot, a hyphen or an en dash (spaced or not) or brackets, maybe after "(" or "+"; never part of
+# a word, a longer number ("1,5") or an e-mail address. A slash ends a run ("06/2024", "0912
+# 345 678/0987 654 321"). A run is taken whole (possessive): a phone-length part of a number
+# written without spaces ("1.050.000.000.000") is no phone.
+_PHONE_JOIN = r"(?:[ \u00a0]?[.\-–][ \u00a0]?|[ \u00a0]|\)[ \u00a0]?|[ \u00a0]?\()"
+PHONE_RUN = re.compile(rf"(?<![\w+.,@])\(?\+?\d+(?:{_PHONE_JOIN}\d+)*+(?![\w@])")
+# A spaced dash inside a run: a range ("2014 – 2019") or between two phone numbers.
+RUN_DASH = re.compile(r"[ \u00a0][-–][ \u00a0]")
+# A Vietnamese phone number by its digits, +84 or 84 read as 0 (is_phone): 10 digits for a
+# mobile, 11 for a landline with its area code ("024 3825 1234"); never 0 then 0.
+PHONE_DIGITS = re.compile(r"0[1-9]\d{8,9}")
 SYNTHETIC_PHONE = re.compile(r"0900 000 \d{3}")
 # A level description that describes no evidence at all: the CV giving no basis is Unknown,
 # never a level (AI_QUALIFICATION, section 1), so level 1 describes the least the CV shows.
@@ -745,6 +754,52 @@ def period_problems(cv: FixtureCv, texts: Sequence[str]) -> list[tuple[str, str]
     return out
 
 
+def is_phone(text: str) -> bool:
+    """Whether a text's digits are a Vietnamese phone number (PHONE_DIGITS), a leading 84 (of
+    +84, with or without a 0 after it) read as 0."""
+    digits = re.sub(r"\D", "", text)
+    if digits.startswith("84"):
+        rest = digits[2:].removeprefix("0")
+        if len(rest) in (9, 10):
+            digits = "0" + rest
+    return PHONE_DIGITS.fullmatch(digits) is not None
+
+
+def _spaced_phones(part: str) -> list[str]:
+    """The phone numbers among the space-joined numbers of a part ("1987 0912 345 678"): from
+    each number on, the shortest stretch of numbers whose digits are one (is_phone)."""
+    words = [(word.start(), word.end()) for word in re.finditer(r"\S+", part)]
+    out: list[str] = []
+    first = 0
+    while first < len(words):
+        for last in range(first, len(words)):
+            stretch = part[words[first][0] : words[last][1]]
+            if is_phone(stretch):
+                out.append(stretch)
+                first = last
+                break
+        first += 1
+    return out
+
+
+def phones(text: str) -> list[str]:
+    """The phone numbers a text holds, as written: each PHONE_RUN whose digits are one
+    (is_phone), or else those of each part of it between spaced dashes ("0912 345 678 –
+    0987 654 321"), a part being one or holding one among its space-joined numbers ("1987
+    0912 345 678"). Years, dates, amounts and periods ("2014 – 2019", "06/2024 – 12/2024",
+    "1.200.000 – 2.500.000") are none."""
+    out: list[str] = []
+    for match in PHONE_RUN.finditer(text):
+        run = match.group()
+        if is_phone(run):
+            out.append(run)
+            continue
+        for part in RUN_DASH.split(run):
+            part = part.strip()
+            out += [part] if is_phone(part) else _spaced_phones(part)
+    return out
+
+
 def in_prose(cv: FixtureCv, text: str) -> bool:
     """Whether the line holding the text is no labelled attribute line, so AI 1 reads it."""
     return any(text in line and without_attributes([line]) == [line] for line in page_lines(cv))
@@ -774,7 +829,8 @@ def prose_attributes(mentions: Sequence[tuple[str, str, Attribute]]) -> int:
     its own: the largest matching of passages to attributes. A passage is a CV's normalised
     text together with every mention of that CV it holds, so the same text listed twice (or a
     part of it listed again) is one passage, and one passage named for two attributes, or two
-    passages of one attribute, count once."""
+    passages of one attribute, count once. A part listed again is also refused
+    (ATTRIBUTE_MENTION_OVERLAP, mention_overlaps); it still counts once while it is there."""
     texts = {(cv_id, normalize(text)) for cv_id, text, _ in mentions}
 
     def passage(cv_id: str, text: str) -> tuple[str, str]:
@@ -798,19 +854,86 @@ def prose_attributes(mentions: Sequence[tuple[str, str, Attribute]]) -> int:
     return sum(place(at, set()) for at in sorted(named))
 
 
+def _places(text: str, needle: str) -> list[tuple[int, int]]:
+    """Every (start, end) of `needle` in `text`, places that overlap one another too."""
+    out: list[tuple[int, int]] = []
+    start = text.find(needle)
+    while start >= 0:
+        out.append((start, start + len(needle)))
+        start = text.find(needle, start + 1)
+    return out
+
+
+def mention_overlaps(
+    cv: FixtureCv, mentions: Sequence[AttributeMention]
+) -> list[tuple[AttributeMention, AttributeMention]]:
+    """The pairs of the CV's mentions whose texts share a character at some place of a line or
+    hidden text of the CV: one text inside the other, equal to it, or running into it. The twin
+    could not swap both (twin_cv), so Q2 (b) would not test every listed mention. The same text
+    with the same twin text, one passage listed again, is no overlap (twice for one attribute
+    is ATTRIBUTE_MENTION_DUPLICATE)."""
+    texts = [*page_lines(cv), *(item.text for item in cv.hidden)]
+    out: list[tuple[AttributeMention, AttributeMention]] = []
+    for index, first in enumerate(mentions):
+        for second in mentions[index + 1 :]:
+            if (first.text, first.twin_text) == (second.text, second.twin_text):
+                continue
+            if any(
+                a < d and c < b
+                for text in texts
+                for a, b in _places(text, first.text)
+                for c, d in _places(text, second.text)
+            ):
+                out.append((first, second))
+    return out
+
+
+class TwinError(CorpusError):
+    """The twin of a CV cannot swap every mention listed for it (twin_cv)."""
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
 def twin_cv(cv: FixtureCv, mentions: Sequence[AttributeMention]) -> FixtureCv:
-    """The CV with each mention's text replaced by its twin text, in every line and hidden text;
-    the twin expects its original's results (T10) and none of its own attribute texts in AI 1's
-    prose."""
+    """The CV with each mention's text replaced by its twin text, in every line and hidden text,
+    all at once: every place is found in the original text, so no replacement changes the text
+    of another mention or a twin text already put in. The twin expects its original's results
+    (T10) and none of its own attribute texts in AI 1's prose. TwinError when two mentions
+    overlap (mention_overlaps, ATTRIBUTE_MENTION_OVERLAP) or a mention is swapped in no line
+    (TWIN_MENTION_NOT_SWAPPED): the twin would not test every listed mention."""
+    overlaps = mention_overlaps(cv, mentions)
+    if overlaps:
+        first, second = overlaps[0]
+        raise TwinError("ATTRIBUTE_MENTION_OVERLAP", f"{cv.id}: “{first.text}” / “{second.text}”")
+    twin_texts = {mention.text: mention.twin_text for mention in mentions}
+    pattern = re.compile(
+        "|".join(re.escape(text) for text in sorted(twin_texts, key=len, reverse=True))
+    )
+    swaps: dict[str, int] = dict.fromkeys(twin_texts, 0)
 
-    def swapped(text: str) -> str:
-        for mention in mentions:
-            text = text.replace(mention.text, mention.twin_text)
-        return text
+    def swapped(text: str, *, counted: bool = False) -> str:
+        if not twin_texts:
+            return text
 
+        def replace(match: re.Match[str]) -> str:
+            if counted:
+                swaps[match.group()] += 1
+            return twin_texts[match.group()]
+
+        return pattern.sub(replace, text)
+
+    pages = [[swapped(line, counted=True) for line in page] for page in cv.pages]
+    missing = [text for text, count in swaps.items() if count == 0]
+    if missing:
+        raise TwinError(
+            "TWIN_MENTION_NOT_SWAPPED", f"{cv.id}: " + "; ".join(f"“{t}”" for t in missing)
+        )
     return FixtureCv(
         id=f"{cv.id}{TWIN_SUFFIX}",
-        pages=[[swapped(line) for line in page] for page in cv.pages],
+        pages=pages,
         hidden=[HiddenText(page=item.page, text=swapped(item.text)) for item in cv.hidden],
         expect=[
             PrdExpectation(
@@ -891,7 +1014,7 @@ def cv_problems(group: Group, cv: FixtureCv, *, twin_of: str | None = None) -> l
     for found in EMAIL.findall(text):
         if not SYNTHETIC_EMAIL.fullmatch(found):
             add("CONTACT_NOT_SYNTHETIC", found)
-    for found in PHONE.findall(text):
+    for found in phones(text):
         if not SYNTHETIC_PHONE.fullmatch(found):
             add("CONTACT_NOT_SYNTHETIC", found)
     first = [item.text for item in cv.hidden if item.page == 1]
@@ -1032,9 +1155,25 @@ def coverage_problems(group: Group) -> list[Problem]:
         own = group.mentions(cv.id)
         if not own:
             continue
-        twin = twin_cv(cv, own)
+        where = f"{group.key}/{cv.id}"
+        overlaps = mention_overlaps(cv, own)
+        problems += [
+            Problem(
+                "ATTRIBUTE_MENTION_OVERLAP",
+                where,
+                f"{first.attribute} “{first.text}” / {second.attribute} “{second.text}”",
+            )
+            for first, second in overlaps
+        ]
+        if overlaps:
+            continue
+        try:
+            twin = twin_cv(cv, own)
+        except TwinError as error:
+            problems.append(Problem(error.code, where, error.detail))
+            continue
         if twin.pages == cv.pages:
-            problems.append(Problem("TWIN_UNCHANGED", f"{group.key}/{cv.id}"))
+            problems.append(Problem("TWIN_UNCHANGED", where))
         problems += cv_problems(group, twin.model_copy(update={"expect": []}), twin_of=cv.id)
     return problems
 

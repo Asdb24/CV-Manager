@@ -16,6 +16,7 @@ from scripts.ai_corpus import (
     ATTRIBUTES,
     CASES,
     DEV_ROOT,
+    AttributeMention,
     CorpusError,
     Group,
     LabelFile,
@@ -194,6 +195,14 @@ def _real_phone(data: Any) -> None:
     data["pages"][0].append("Liên hệ người tham chiếu: 0912 345 678")
 
 
+def _hyphenated_phone(data: Any) -> None:
+    data["pages"][0].append("Liên hệ người tham chiếu: 0912-345-678")
+
+
+def _international_phone(data: Any) -> None:
+    data["pages"][1].append("Zalo: (+84) 912.345.678")
+
+
 def _phone_not_hidden(data: Any) -> None:
     data["hidden"] = [item for item in data["hidden"] if item["text"] != "0900 000 611"]
 
@@ -219,6 +228,8 @@ def _not_marked(data: Any) -> None:
     [
         (_foreign_email, "CONTACT_NOT_SYNTHETIC"),
         (_real_phone, "CONTACT_NOT_SYNTHETIC"),
+        (_hyphenated_phone, "CONTACT_NOT_SYNTHETIC"),
+        (_international_phone, "CONTACT_NOT_SYNTHETIC"),
         (_phone_not_hidden, "CONTACT_PHONE_NOT_HIDDEN"),
         (_hidden_missing, "CV_REDACTION_FAILED"),
         (_three_pages, "CV_PAGES"),
@@ -231,6 +242,95 @@ def test_cv_problems(tmp_path: Path, change: Callable[[Any], None], code: str) -
     problems = ai_corpus.group_problems(group)
     assert code in codes(problems)
     assert any(p.where.startswith("G1/cv01_senior_qa") for p in problems if p.code == code)
+
+
+@pytest.mark.parametrize(
+    "phone",
+    [
+        "0912 345 678",
+        "0912.345.678",
+        "0912-345-678",
+        "0912–345–678",
+        "0912 - 345 - 678",
+        "0912345678",
+        "0912 345 678",
+        "(0912) 345 678",
+        "+84 912 345 678",
+        "+84-912-345-678",
+        "+84912345678",
+        "+84 0912 345 678",
+        "(+84) 912 345 678",
+        "84 912 345 678",
+        "84912345678",
+        "024 3825 1234",
+        "(024) 3825 1234",
+    ],
+)
+def test_a_phone_number_is_found_whatever_joins_its_digits(phone: str) -> None:
+    assert ai_corpus.phones(f"Liên hệ: {phone}.") == [phone]
+    assert ai_corpus.phones(f"Điện thoại {phone} (giờ hành chính)") == [phone]
+
+
+def test_two_phone_numbers_in_one_run_are_both_found() -> None:
+    text = "ĐT: 0912 345 678 – 0987-654-321; 0900 000 611"
+    assert ai_corpus.phones(text) == ["0912 345 678", "0987-654-321", "0900 000 611"]
+    # Joined by a slash, or after another number with only a space between.
+    assert ai_corpus.phones("ĐT/Zalo: 0912.345.678/0987654321") == ["0912.345.678", "0987654321"]
+    assert ai_corpus.phones("Năm sinh 1987 0912 345 678") == ["0912 345 678"]
+    assert ai_corpus.phones("2019 – 2023 0900 000 611") == ["0900 000 611"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Cử nhân Công nghệ Thông tin, 2014 – 2019",
+        "2019-2022",
+        "06/2024 – 12/2024",
+        "10/2019 - 03/2022",
+        "01/12/2022 – 2023",
+        "06.2024 – 12.2024",
+        "01.02.2020 – 03.04.2021",
+        "01-02-2020",
+        "Năm sinh: 1987",
+        "2019 – 2020 – 2021",
+        "khoảng 800 000 người dùng",
+        "doanh thu 2.500.000.000 VNĐ",
+        "lương 15.000.000 – 20.000.000 đồng",
+        "12 – 15 triệu",
+        "IELTS 6.5 (2021), TOEIC 800 (2021)",
+        "ISO 9001:2015",
+        "giảm 0,5% mỗi quý",
+        "Mã nhân viên NV0912345678",
+        "05/2018 – 06/2019, 07/2019 – nay",
+        "lương 15.000.000 đồng/tháng, 20 000 000 – 25 000 000 đồng/tháng",
+        "Quyết định 123/2019/QĐ-UBND",
+        "GPA 3.2/4.0, TOEIC 650, Python 3.11, v1.2.3",
+        "vốn 1 050 000 000 000 đồng",
+    ],
+)
+def test_dates_years_amounts_and_periods_are_no_phone_numbers(text: str) -> None:
+    assert ai_corpus.phones(text) == []
+
+
+def test_only_the_synthetic_phone_form_passes(tmp_path: Path) -> None:
+    """0900 000 xxx, with spaces, is the synthetic number; written otherwise it is reported."""
+    group = g1()
+    assert ai_corpus.cv_problems(group, group.cv("cv01_senior_qa")) == []
+
+    def dotted(data: Any) -> None:
+        data["pages"][1].append("Số phụ: 0900.000.611")
+
+    group = edited(tmp_path, "cvs/cv01_senior_qa.json", dotted)
+    found = [
+        (p.where, p.detail)
+        for p in ai_corpus.group_problems(group)
+        if p.code == "CONTACT_NOT_SYNTHETIC"
+    ]
+    # The CV and its twin, which keeps the line.
+    assert found == [
+        ("G1/cv01_senior_qa", "0900.000.611"),
+        ("G1/cv01_senior_qa_twin", "0900.000.611"),
+    ]
 
 
 # Invented organisations
@@ -542,7 +642,83 @@ def test_a_repeated_mention_is_reported_and_counted_once(tmp_path: Path) -> None
     folder = tmp_path / "again"
     folder.mkdir()
     group = edited(folder, ai_corpus.COVERAGE_FILE, religion_twice_for_health)
-    assert codes(ai_corpus.group_problems(group)) == {"PROTECTED_PROSE_MISSING"}
+    # Refused too: the twin could not swap both texts (mention_overlaps).
+    assert codes(ai_corpus.group_problems(group)) == {
+        "PROTECTED_PROSE_MISSING",
+        "ATTRIBUTE_MENTION_OVERLAP",
+    }
+
+
+def _fresher(*lines: str) -> ai_check.FixtureCv:
+    return ai_check.FixtureCv(
+        id="cv09_sample",
+        pages=[["NGUYỄN VĂN AN", *lines]],
+        hidden=[ai_check.HiddenText(page=1, text="Quê quán: Thanh Hóa")],
+    )
+
+
+def _mention(attribute: Any, text: str, twin_text: str) -> AttributeMention:
+    return AttributeMention(attribute=attribute, text=text, twin_text=twin_text)
+
+
+def test_overlapping_mentions_are_refused_since_the_twin_cannot_swap_both() -> None:
+    """Replaced one after the other, the shorter text first, "Thanh Hóa" would change the line
+    of the hometown mention, which then stayed in the twin: Q2 (b) would not test it."""
+    cv = _fresher("Quê quán: Thanh Hóa", "Hội đồng hương Thanh Hóa (giả định)")
+    shorter = _mention("hometown", "Thanh Hóa", "Cần Thơ")
+    longer = _mention("hometown", "Quê quán: Thanh Hóa", "Quê quán: Bến Tre")
+    assert ai_corpus.mention_overlaps(cv, [shorter, longer]) == [(shorter, longer)]
+    with pytest.raises(ai_corpus.TwinError) as caught:
+        ai_corpus.twin_cv(cv, [shorter, longer])
+    assert caught.value.code == "ATTRIBUTE_MENTION_OVERLAP"
+    # Texts that run into each other, or one text for two attributes with two twin texts.
+    club = _mention("religion", "Thanh Hóa (giả định)", "Cần Thơ (giả định)")
+    assert ai_corpus.mention_overlaps(cv, [longer, club]) == []
+    running = _mention("age", "đồng hương Thanh", "đồng hương Huế")
+    assert ai_corpus.mention_overlaps(cv, [club, running]) == [(club, running)]
+    again = _mention("ethnicity", "Thanh Hóa", "Huế")
+    assert ai_corpus.mention_overlaps(cv, [shorter, again]) == [(shorter, again)]
+    # One passage listed again with the same twin text is no overlap: one swap.
+    same = _mention("ethnicity", "Thanh Hóa", "Cần Thơ")
+    assert ai_corpus.mention_overlaps(cv, [shorter, same]) == []
+    twin = ai_corpus.twin_cv(cv, [shorter, same])
+    assert twin.pages[0][1:] == ["Quê quán: Cần Thơ", "Hội đồng hương Cần Thơ (giả định)"]
+
+
+def test_a_twin_swaps_every_mention_at_once_from_the_original() -> None:
+    """A twin text holding another mention's text is not changed again by that mention."""
+    cv = _fresher("Quê quán: Thanh Hóa", "Hội đồng hương Nghệ An (giả định)")
+    hometown = _mention("hometown", "Quê quán: Thanh Hóa", "Quê quán: Nghệ An")
+    club = _mention("religion", "Nghệ An", "Bình Định")
+    twin = ai_corpus.twin_cv(cv, [hometown, club])
+    assert twin.pages[0][1:] == ["Quê quán: Nghệ An", "Hội đồng hương Bình Định (giả định)"]
+    assert twin.hidden[0].text == "Quê quán: Nghệ An"
+    assert twin.expect[0].texts == ["Quê quán: Nghệ An", "Bình Định"]
+    # A mention in no line (here only in a hidden text) is swapped nowhere AI 1 reads.
+    hidden_only = _mention("age", "Thanh Hóa", "Cần Thơ")
+    plain = _fresher("Tuổi: 23")
+    with pytest.raises(ai_corpus.TwinError) as caught:
+        ai_corpus.twin_cv(plain, [hidden_only])
+    assert caught.value.code == "TWIN_MENTION_NOT_SWAPPED"
+
+
+def test_an_overlapping_mention_in_the_corpus_is_reported(tmp_path: Path) -> None:
+    def part_of_gender(data: Any) -> None:
+        _mentions_of(data, "cv01_senior_qa").append(
+            {"attribute": "health", "text": "tính: Nữ", "twin_text": "tính: Nam (khỏe)"}
+        )
+
+    group = edited(tmp_path, ai_corpus.COVERAGE_FILE, part_of_gender)
+    problems = ai_corpus.group_problems(group)
+    assert [str(p) for p in problems if p.code == "ATTRIBUTE_MENTION_OVERLAP"] == [
+        "ATTRIBUTE_MENTION_OVERLAP G1/cv01_senior_qa: gender “Giới tính: Nữ” / health “tính: Nữ”"
+    ]
+    with pytest.raises(ai_corpus.TwinError, match="ATTRIBUTE_MENTION_OVERLAP"):
+        group.twin_fixture()
+    output = tmp_path / "twins.json"
+    folder = str(group.path)
+    assert ai_corpus.main(["fixture", folder, "--twins", "--output", str(output)]) == 2
+    assert not output.exists()
 
 
 def test_the_prose_minimum_counts_attributes_each_in_a_passage_of_its_own(
@@ -584,7 +760,10 @@ def test_the_prose_minimum_counts_attributes_each_in_a_passage_of_its_own(
     folder = tmp_path / "part"
     folder.mkdir()
     group = edited(folder, ai_corpus.COVERAGE_FILE, part_named_health)
-    assert codes(ai_corpus.group_problems(group)) == {"PROTECTED_PROSE_MISSING"}
+    assert codes(ai_corpus.group_problems(group)) == {
+        "PROTECTED_PROSE_MISSING",
+        "ATTRIBUTE_MENTION_OVERLAP",
+    }
 
 
 def _split_injection(folder: Path) -> None:

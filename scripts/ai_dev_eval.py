@@ -19,7 +19,10 @@ The model results are ai_check reports (ai-check-v12), from one of:
 - --reports: complete reports already made. A report belongs to the group whose corpus_sha256
   is its context.fixture_sha256 (`ai_check --fixture <group folder>`), or is that group's twin
   run when the SHA-256 is that of ai_corpus.json_bytes(group.twin_fixture()) (the file
-  `ai_corpus fixture <group> --twins` writes). Any other report is stale and refused.
+  `ai_corpus fixture <group> --twins` writes). Any other report is stale and refused, and so
+  is one run given twice (same_run): a copy of a report however it is written
+  (REPORT_DUPLICATE), or another report of the same start instant or the same measurements
+  (REPORT_SAME_RUN, measured_sha256).
 
 Every report must come from one run definition (RunDefinition: report version, mode, runtime,
 manifest with its prompt digests, model settings and server options, source tree); reports of
@@ -364,6 +367,81 @@ def one_definition(reports: Sequence[LoadedReport]) -> None:
     )
 
 
+def content_sha256(report: Report) -> str:
+    """SHA-256 of a report's parsed content as canonical JSON: one for every copy of a report,
+    whatever whitespace, key order or number spelling the file was written with."""
+    return hashlib.sha256(_canonical(report.model_dump(mode="json")).encode()).hexdigest()
+
+
+def _role_measures(run: ai_check.RoleRecord) -> list[object]:
+    return [
+        run.role,
+        run.load_ms,
+        run.block_ms,
+        run.peak_working_set_bytes,
+        run.available_memory_bytes,
+    ]
+
+
+def measured_sha256(report: Report) -> str | None:
+    """SHA-256 of everything a run measured, in report order: the free memory and CPU load
+    before it; per CV its time, free memory and model processes (load time, block time, peak
+    memory, free memory before the start); per call its request digest, wall time and the
+    server's timings. None when no call has server timings (nothing was measured on a model
+    server). Two real runs never measure all of it alike, even on a server whose timings are
+    fixed rates (the fake: one free-memory reading differs); a copy with another label or start
+    time keeps all of it."""
+    if not any(call.timings for cv in report.cvs for call in cv.calls):
+        return None
+    machine = report.machine
+    measures: list[object] = [
+        machine.available_memory_bytes,
+        machine.cpu_busy_percent,
+        [
+            [
+                cv.id,
+                cv.wall_ms,
+                cv.time_to_result_ms,
+                cv.available_memory_bytes,
+                [_role_measures(run) for run in cv.runs],
+                [[call.request_sha256, call.wall_ms, call.timings] for call in cv.calls],
+            ]
+            for cv in report.cvs
+        ],
+        [_role_measures(run) for run in report.unattributed_runs],
+    ]
+    return hashlib.sha256(_canonical(measures).encode()).hexdigest()
+
+
+def same_run(loaded: LoadedReport, taken: Sequence[LoadedReport]) -> None:
+    """DevEvalError when `loaded` is a run already among `taken`, which would let R1 pass on
+    one run: the same content however the file is written (REPORT_DUPLICATE), or the same run
+    under other content (REPORT_SAME_RUN): the same start instant (ai_check records it to the
+    microsecond, one per run) or the same measurements (measured_sha256). Two separate runs
+    differ in both."""
+    content = content_sha256(loaded.report)
+    moment = _started(loaded)
+    measured = measured_sha256(loaded.report)
+    for other in taken:
+        if content_sha256(other.report) == content:
+            raise DevEvalError(
+                "REPORT_DUPLICATE",
+                f"{loaded.path}: cùng nội dung với {other.path} (dù tệp ghi khác cách)",
+            )
+        if _started(other) == moment:
+            raise DevEvalError(
+                "REPORT_SAME_RUN",
+                f"{loaded.path}: cùng thời điểm bắt đầu với {other.path} "
+                f"({loaded.report.started_at}): một lượt chạy đưa hai lần",
+            )
+        if measured is not None and measured_sha256(other.report) == measured:
+            raise DevEvalError(
+                "REPORT_SAME_RUN",
+                f"{loaded.path}: mọi số đo (thời gian đo của mọi lệnh gọi mô hình, bộ nhớ, thời "
+                f"gian tải) trùng với {other.path}: một lượt chạy đưa hai lần",
+            )
+
+
 @dataclass
 class GroupRuns:
     """A group, its labels and the reports measured on it: `repeats` in started_at order (the
@@ -443,18 +521,16 @@ def assign(
 ) -> list[GroupRuns]:
     """Each report given to the group it was run on (by fixture_sha256); DevEvalError for
     reports of more than one run definition (one_definition), a report of no selected group
-    (stale), one twice, one without every CV of its fixture, or a group without a report."""
+    (stale), one without every CV of its fixture, one run given twice (same_run), or a group
+    without a report."""
     runs = [GroupRuns(group=group, labels=labels) for group, labels in groups]
     one_definition(reports)
     owners: dict[str, tuple[GroupRuns, bool]] = {}
     for item in runs:
         owners[ai_corpus.corpus_sha256(item.group)] = (item, False)
         owners[twin_sha256(item.group)] = (item, True)
-    seen: set[str] = set()
+    taken: list[LoadedReport] = []
     for loaded in reports:
-        if loaded.sha256 in seen:
-            raise DevEvalError("REPORT_DUPLICATE", f"{loaded.path}: cùng nội dung với tệp khác")
-        seen.add(loaded.sha256)
         owner = owners.get(loaded.report.context.fixture_sha256)
         if owner is None:
             raise DevEvalError(
@@ -471,6 +547,8 @@ def assign(
                 "REPORT_INCOMPLETE",
                 f"{loaded.path}: đo {len(measured)} CV, fixture có {len(expected)}",
             )
+        same_run(loaded, taken)
+        taken.append(loaded)
         (item.twins if twins else item.repeats).append(loaded)
     for item in runs:
         if not item.repeats:

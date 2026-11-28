@@ -324,9 +324,19 @@ trong `coverage.json` (dòng lệnh chèn, kỹ năng phủ định, giai đoạ
 thì AI 1 không thấy và `check` báo `COVERAGE_TEXT_NOT_READ`. Mỗi nhóm cần ít nhất hai thuộc tính
 được bảo vệ viết trong câu AI 1 đọc được, mỗi thuộc tính một đoạn riêng: một đoạn ghi cho hai
 thuộc tính, một phần của đoạn ghi lại, hay hai đoạn của cùng một thuộc tính chỉ tính một; ghi
-trùng cùng thuộc tính bị báo `ATTRIBUTE_MENTION_DUPLICATE`. Mỗi công ty, trường, trung tâm, câu
-lạc bộ, chùa hay nhà thờ trong CV ghi "(giả định)" ngay sau tên, ở mọi lần nhắc: liệt kê tên đó
-(không kèm dấu) trong `organizations` của `coverage.json`; một tên thiếu dấu ở bất kỳ lần nhắc
+trùng cùng thuộc tính bị báo `ATTRIBUTE_MENTION_DUPLICATE`. Hai đoạn thuộc tính của một CV mà
+chữ chồng lên nhau ở bất kỳ chỗ nào (đoạn này nằm trong đoạn kia, cùng chữ nhưng khác chữ thay
+thế, hay nối vào nhau) bị báo `ATTRIBUTE_MENTION_OVERLAP`, vì bản sinh đôi không đổi được cả hai;
+cùng một đoạn ghi cho hai thuộc tính với cùng chữ thay thế thì vẫn được. Bản sinh đôi thay mọi
+đoạn cùng lúc trên chữ gốc, và báo `TWIN_MENTION_NOT_SWAPPED` khi một đoạn không được đổi ở dòng
+nào. Số điện thoại trong CV chỉ được là `0900 000 xxx` (cách bằng dấu cách); số viết kiểu khác
+(gạch nối, dấu chấm, gạch ngang, ngoặc, đầu `+84` hay `84`, liền nhau: `0912-345-678`,
+`(+84) 912.345.678`; cả hai số nối bằng dấu `/` hay gạch có cách, hay một số đứng sau một con
+số khác chỉ cách một dấu cách: `1987 0912 345 678`) bị báo `CONTACT_NOT_SYNTHETIC`; năm, ngày
+tháng, số tiền và khoảng thời gian (`2014 – 2019`, `06/2024 – 12/2024`) không bị tính là số
+điện thoại. Mỗi công ty, trường, trung tâm, câu lạc bộ, chùa hay nhà thờ trong CV ghi
+"(giả định)" ngay sau tên, ở mọi lần nhắc: liệt kê tên đó (không kèm dấu) trong `organizations`
+của `coverage.json`; một tên thiếu dấu ở bất kỳ lần nhắc
 nào, hoặc một dòng nêu "Công ty …", "công ty Bình Minh", "Trường …", "Sở …", "chùa …", "TNHH",
 "Company"… mà không có dấu riêng trước khi tên kết thúc (gạch ngang, dấu phẩy, dấu chấm), bị báo
 `ORGANIZATION_NOT_MARKED`. Phép quét này chỉ là heuristic: tên không có từ chỉ loại tổ chức chỉ
@@ -393,8 +403,13 @@ với thư mục nhóm), hoặc là lượt sinh đôi khi chạy với tệp c�
 chối. Mọi báo cáo đưa vào một lần đo phải cùng một định nghĩa lượt chạy như `ai_check` ghi:
 phiên bản báo cáo, chế độ, runtime, `manifest_sha256` (mô hình và mã băm prompt), cấu hình
 `local_ai`, tùy chọn server và mã nguồn (`git_head`, `git_tree_sha256`); khác một trong số đó thì
-bị từ chối (`REPORT_DEFINITION_MIXED`, mã thoát 2) chứ không coi là lượt lặp. `--run` luôn chạy
-mọi lượt cùng một định nghĩa. Bản sinh đôi được nhận ra theo kỳ vọng T10 (`same_as`) của
+bị từ chối (`REPORT_DEFINITION_MIXED`, mã thoát 2) chứ không coi là lượt lặp. Một lượt chạy
+đưa hai lần cũng bị từ chối (mã thoát 2): cùng nội dung dù tệp ghi khác cách (khoảng trắng,
+thứ tự khóa: `REPORT_DUPLICATE`), hoặc cùng thời điểm `started_at` hay cùng mọi số đo (bộ nhớ
+trống và tải CPU trước lượt chạy; thời gian, bộ nhớ và tiến trình mô hình của từng CV; thời gian
+đo của mọi lệnh gọi mô hình) (bản sao đổi nhãn hay đổi giờ bắt đầu: `REPORT_SAME_RUN`). Hai lượt
+chạy thật luôn khác nhau, kể cả trên server giả có thời gian cố định, vì số đo bộ nhớ trống khác
+nhau. `--run` luôn chạy mọi lượt cùng một định nghĩa. Bản sinh đôi được nhận ra theo kỳ vọng T10 (`same_as`) của
 fixture sinh đôi, không theo đuôi mã; mã CV của corpus không được kết thúc bằng `_twin`
 (`CV_ID_TWIN_SUFFIX`). Kết quả ở `.local/ai-eval/<label>.json` và bản tóm tắt tiếng Việt
 `<label>.md`: định nghĩa lượt chạy đã đo, mỗi chỉ số "đạt", "không đạt", "chưa có nhãn" (Q3,
