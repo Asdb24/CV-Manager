@@ -274,7 +274,24 @@ def read_report(path: Path) -> LoadedReport:
         raise DevEvalError("REPORT_INVALID", f"{path}: {where}: {first['msg']}") from error
     if not report.complete:
         raise DevEvalError("REPORT_INCOMPLETE", f"{path}: lượt đo chưa xong (complete=false)")
+    started_at(path, report.started_at)
     return LoadedReport(path=path, sha256=hashlib.sha256(data).hexdigest(), report=report)
+
+
+def started_at(path: Path, value: str) -> datetime:
+    """A report's start time as ai_check writes it: ISO 8601 with a UTC offset. Anything else
+    (not ISO, or no offset, which would not sort with the others) is REPORT_INVALID."""
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise DevEvalError(
+            "REPORT_INVALID", f"{path}: started_at: không phải thời điểm ISO 8601: {value!r}"
+        ) from error
+    if moment.tzinfo is None or moment.utcoffset() is None:
+        raise DevEvalError(
+            "REPORT_INVALID", f"{path}: started_at: thiếu múi giờ (UTC offset): {value!r}"
+        )
+    return moment
 
 
 class RunDefinition(ClosedModel):
@@ -418,7 +435,7 @@ def twin_sha256(group: Group) -> str:
 
 
 def _started(loaded: LoadedReport) -> datetime:
-    return datetime.fromisoformat(loaded.report.started_at)
+    return started_at(loaded.path, loaded.report.started_at)
 
 
 def assign(

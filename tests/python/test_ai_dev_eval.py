@@ -955,6 +955,8 @@ def test_labels_in_the_group_folder_are_read(tmp_path: Path) -> None:
         "holdout_spelling",
         "twins_without_run",
         "missing_file",
+        "time_not_iso",
+        "time_without_offset",
     ],
 )
 def test_invalid_input_exits_2(
@@ -996,6 +998,13 @@ def test_invalid_input_exits_2(
         args += ["--group", str(spelled / "holdout" / "g1_software")]
     elif case == "twins_without_run":
         args.append("--twins")
+    elif case in {"time_not_iso", "time_without_offset"}:
+        # A start time that does not parse, or one without an offset beside the others' UTC
+        # times: a clean REPORT_INVALID, never a traceback from parsing or sorting.
+        report = Path(paths[1])
+        data = json.loads(report.read_text(encoding="utf-8"))
+        data["started_at"] = "hôm qua" if case == "time_not_iso" else "2026-11-20T10:00:00"
+        report.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     else:
         args = ["--reports", str(tmp_path / "missing.json")]
     assert run_main(tmp_path, corpus, *args) == 2
@@ -1003,6 +1012,8 @@ def test_invalid_input_exits_2(
     assert err.strip()
     if case.startswith("holdout"):
         assert err.startswith("CORPUS_HOLDOUT:")
+    if case.startswith("time_"):
+        assert err.startswith("REPORT_INVALID:") and "started_at" in err
     assert not (tmp_path / "out").exists()
 
 
