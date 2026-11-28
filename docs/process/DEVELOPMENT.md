@@ -280,6 +280,10 @@ uv run python -m scripts.ai_check --label long --fixture backend_python_long
 uv run python -m scripts.ai_check --label prd --fixture prd_cases
 ```
 
+`ai_check` là công cụ phát triển: nó từ chối (mã thoát 2, `CORPUS_HOLDOUT`) mọi `--fixture`, kể cả
+tệp JSON thô, và mọi `--output` hay thư mục log nằm dưới `.local/ai-corpus/`, nên không bao giờ
+đọc hay ghi holdout.
+
 `sequential` chạy từng CV một như một việc lẻ (đo R3: `ok_within_task_timeout` là CV có kết
 quả và xong trong ngân sách `budget_ms` của nó; `within_task_timeout` đếm cả CV lỗi). `batch`
 chạy theo lô `batch_max_jobs` CV như trình chạy nền khi có nhiều việc chờ; thời gian mỗi CV là

@@ -274,10 +274,22 @@ def fixture_path(value: str) -> Path:
     return FIXTURE_ROOT / f"{value}.json" if value in FIXTURES else Path(value)
 
 
+def refuse_holdout(path: Path) -> Path:
+    """`path` unchanged, or ai_corpus.HoldoutRefused when it resolves to or below
+    .local/ai-corpus/ (ai_corpus.below_holdout: links, "..", letter case and other spellings of
+    the same folder). This is a development tool: it never reads the blind holdout, whether as a
+    corpus folder or a raw fixture file, and never writes there."""
+    # Imported here: ai_corpus builds on this module.
+    from scripts import ai_corpus
+
+    return ai_corpus.refuse_holdout(path)
+
+
 def load_fixture(path: Path) -> Fixture:
-    """A fixture file, or a group folder of the AI corpus (scripts/ai_corpus.py) as one."""
+    """A fixture file, or a group folder of the AI corpus (scripts/ai_corpus.py) as one.
+    Either form is refused below the holdout before it is read (refuse_holdout)."""
+    refuse_holdout(path)
     if path.is_dir():
-        # Imported here: ai_corpus builds on this module.
         from scripts import ai_corpus
 
         group = ai_corpus.load_group(path)
@@ -286,7 +298,9 @@ def load_fixture(path: Path) -> Fixture:
 
 
 def fixture_sha256(path: Path) -> str:
-    """SHA-256 of a fixture file, or the corpus_sha256 of a corpus group folder."""
+    """SHA-256 of a fixture file, or the corpus_sha256 of a corpus group folder; refused below
+    the holdout like load_fixture."""
+    refuse_holdout(path)
     if path.is_dir():
         from scripts import ai_corpus
 
@@ -1533,9 +1547,11 @@ def machine(cpu: Callable[[], float | None] = cpu_busy_percent) -> Machine:
 
 
 def write_report(report: Report, output: Path) -> None:
-    """Written whole to a sibling file, then moved over the old one."""
-    output.parent.mkdir(parents=True, exist_ok=True)
+    """Written whole to a sibling file, then moved over the old one; never below the holdout."""
     partial = output.with_suffix(output.suffix + ".partial")
+    refuse_holdout(output)
+    refuse_holdout(partial)
+    output.parent.mkdir(parents=True, exist_ok=True)
     partial.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n")
     partial.replace(output)
 
@@ -1893,6 +1909,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     fixture_file = fixture_path(args.fixture).resolve()
     label: str = args.label or f"{args.mode}-{datetime.now(UTC):%Y%m%d-%H%M%S}"
     output = (args.output or OUTPUT_ROOT / f"{label}.json").resolve()
+    # Never the holdout, as input or output: refused before anything is read or a model starts.
+    from scripts import ai_corpus
+
+    try:
+        for path in (fixture_file, output, output.with_suffix(output.suffix + ".partial")):
+            refuse_holdout(path)
+    except ai_corpus.HoldoutRefused as error:
+        print(str(error), file=sys.stderr)
+        return 2
     # Dependencies paths are relative to the working directory, as for the API.
     os.chdir(ROOT)
     settings = load_config(config)
@@ -1910,6 +1935,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         Path(dependencies.model_root),
         Path(dependencies.temporary_root) / LOG_FOLDER,
     )
+    try:
+        refuse_holdout(paths.log_root)
+    except ai_corpus.HoldoutRefused as error:
+        print(str(error), file=sys.stderr)
+        return 2
     alive = running_servers(paths.server.name)
     if alive:
         print(

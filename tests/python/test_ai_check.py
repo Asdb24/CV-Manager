@@ -528,6 +528,48 @@ def test_the_working_tree_is_recorded() -> None:
     assert ai_check.git_tree() == (dirty, tree)
 
 
+def test_the_holdout_is_never_read_or_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A raw fixture file or a group folder below the holdout, or an output there, is refused
+    before anything is read or written (a stand-in holdout below tmp_path)."""
+    from scripts import ai_corpus
+
+    parent = tmp_path / "local" / "ai-corpus"
+    monkeypatch.setattr(ai_corpus, "HOLDOUT_PARENT", parent)
+    holdout = parent / "holdout"
+    holdout.mkdir(parents=True)
+    raw = holdout / "holdout.json"
+    raw.write_bytes(ai_check.fixture_path("backend_python").read_bytes())
+    folder = holdout / "g1_software"
+    folder.mkdir()
+    spelled = parent / ".." / parent.name.upper() / "holdout" / "holdout.json"
+    for path in (raw, folder, spelled):
+        with pytest.raises(ai_corpus.HoldoutRefused):
+            ai_check.load_fixture(path)
+        with pytest.raises(ai_corpus.HoldoutRefused):
+            ai_check.fixture_sha256(path)
+    report_file = holdout / "r.json"
+    with pytest.raises(ai_corpus.HoldoutRefused):
+        ai_check.write_report(Report.model_construct(), report_file)
+    assert not report_file.exists() and not report_file.with_suffix(".json.partial").exists()
+    # The command: refused with exit 2 before the config is even read.
+    missing_config = tmp_path / "missing.json"
+    for args in (
+        ["--fixture", str(raw)],
+        ["--fixture", str(folder)],
+        ["--output", str(holdout / "out.json")],
+    ):
+        assert ai_check.main(["--config", str(missing_config), *args]) == 2
+        assert capsys.readouterr().err.startswith("CORPUS_HOLDOUT")
+    assert sorted(item.name for item in holdout.iterdir()) == ["g1_software", "holdout.json"]
+    # Outside the holdout a raw fixture file loads as before.
+    outside = tmp_path / "local" / "ai-corpus-not" / "f.json"
+    outside.parent.mkdir(parents=True)
+    outside.write_bytes(raw.read_bytes())
+    assert ai_check.load_fixture(outside).cvs
+
+
 @pytest.mark.parametrize("name", ai_check.FIXTURES)
 def test_every_named_fixture_loads_and_is_redacted(name: str) -> None:
     path = ai_check.fixture_path(name)
