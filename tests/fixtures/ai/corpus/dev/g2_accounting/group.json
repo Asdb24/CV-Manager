@@ -9,7 +9,7 @@
     "",
     "Mô tả công việc:",
     "- Kiểm tra chứng từ, hạch toán và đối chiếu số liệu của các kế toán phần hành (kho, công nợ, ngân hàng) cho công ty và 2 chi nhánh.",
-    "- Kết chuyển, khóa sổ hằng tháng; lập bảng cân đối số phát sinh và báo cáo tài chính quý, năm theo Thông tư 200.",
+    "- Kết chuyển, khóa sổ hằng tháng; lập bảng cân đối số phát sinh và báo cáo tài chính quý, năm theo chế độ kế toán doanh nghiệp hiện hành (Thông tư 99/2025/TT-BTC).",
     "- Lập và nộp tờ khai thuế GTGT, TNCN; chuẩn bị hồ sơ quyết toán thuế TNDN, TNCN cuối năm.",
     "- Làm việc với kiểm toán độc lập và cơ quan thuế khi có kiểm toán, kiểm tra.",
     "- Lập báo cáo quản trị hằng tháng về doanh thu, chi phí, công nợ theo kênh bán hàng cho ban giám đốc.",
@@ -43,12 +43,12 @@
           },
           {
             "level": 3,
-            "description": "Tự hạch toán, đối chiếu sổ chi tiết với sổ cái, kết chuyển và khóa sổ hằng tháng cho một doanh nghiệp, nhưng chưa đủ 3 năm ở vị trí kế toán tổng hợp hoặc chưa kiểm soát bút toán của kế toán phần hành.",
+            "description": "Tự hạch toán, đối chiếu sổ chi tiết với sổ cái, kết chuyển, khóa sổ và lập bảng cân đối số phát sinh hằng tháng cho một doanh nghiệp, nhưng chưa đủ 3 năm ở vị trí kế toán tổng hợp hoặc chưa kiểm soát bút toán của kế toán phần hành.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Từ 3 năm trở lên làm kế toán tổng hợp, kiểm soát bút toán của các kế toán phần hành và lập bảng cân đối số phát sinh hằng tháng.",
+            "description": "Từ 3 năm trở lên làm kế toán tổng hợp và đã kiểm soát bút toán của các kế toán phần hành.",
             "duration": null
           },
           {
@@ -60,33 +60,33 @@
         "evidence_requirement": "Vị trí có thời gian, quy mô doanh nghiệp, phần việc hạch toán hay khóa sổ đã làm và vai trò cụ thể.",
         "mandatory": {
           "kind": "minimum_level",
-          "level": 2
+          "level": 3
         }
       },
       {
         "key": "financial_statements",
         "title": "Lập báo cáo tài chính",
-        "description": "Lập báo cáo tài chính quý, năm theo chế độ kế toán Việt Nam (Thông tư 200 hoặc 133), làm việc với kiểm toán độc lập.",
+        "description": "Lập báo cáo tài chính quý, năm theo chế độ kế toán Việt Nam (Thông tư 99 từ năm 2026, trước đó là Thông tư 200; hoặc Thông tư 133), làm việc với kiểm toán độc lập.",
         "weight": "20",
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ ghi biết lập báo cáo tài chính trong phần kỹ năng, không kèm kỳ báo cáo hay doanh nghiệp cụ thể.",
+            "description": "Chỉ ghi biết lập báo cáo tài chính trong phần kỹ năng hay mục tiêu nghề nghiệp, không kèm kỳ báo cáo hay doanh nghiệp cụ thể.",
             "duration": null
           },
           {
             "level": 2,
-            "description": "Lập báo cáo tài chính trong bài tập, khóa luận hoặc hỗ trợ người phụ trách lập trong thực tập.",
+            "description": "Lập báo cáo tài chính trong bài tập, khóa luận, hoặc hỗ trợ người phụ trách lập báo cáo tài chính (chuẩn bị số liệu hay một phần thuyết minh) khi thực tập hay khi làm kế toán viên.",
             "duration": null
           },
           {
             "level": 3,
-            "description": "Tự lập báo cáo tài chính năm cho một doanh nghiệp thật theo Thông tư 200 hoặc 133.",
+            "description": "Tự lập báo cáo tài chính năm cho một doanh nghiệp thật theo Thông tư 99, Thông tư 200 hoặc Thông tư 133.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Lập báo cáo tài chính quý và năm, làm việc với kiểm toán độc lập và giải trình hay thống nhất các bút toán điều chỉnh.",
+            "description": "Tự lập báo cáo tài chính năm (và báo cáo tài chính quý khi doanh nghiệp phải lập), đồng thời trực tiếp giải trình số liệu hoặc thống nhất bút toán điều chỉnh với kiểm toán độc lập.",
             "duration": null
           },
           {
@@ -106,7 +106,7 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu tên các loại thuế hoặc phần mềm HTKK trong phần kỹ năng, không mô tả việc kê khai cụ thể.",
+            "description": "Chỉ nêu tên các loại thuế hoặc phần mềm HTKK trong phần kỹ năng hay mục tiêu nghề nghiệp, không mô tả việc kê khai cụ thể.",
             "duration": null
           },
           {
@@ -116,17 +116,17 @@
           },
           {
             "level": 3,
-            "description": "Tự lập và nộp tờ khai thuế GTGT, TNCN hằng tháng hoặc hằng quý trên HTKK hay cổng thuế điện tử.",
+            "description": "Tự lập và nộp tờ khai thuế GTGT hoặc TNCN hằng tháng hay hằng quý, trên HTKK, cổng thuế điện tử hay phần mềm kê khai khác.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Tự lập hồ sơ quyết toán thuế TNDN, TNCN năm hoặc hồ sơ hoàn thuế, giải trình số liệu với cơ quan thuế.",
+            "description": "Tự lập hồ sơ quyết toán thuế TNDN hoặc TNCN năm, hoặc hồ sơ hoàn thuế. Hồ sơ do kế toán trưởng hay giám đốc ký vẫn tính là tự lập; chỉ chuẩn bị số liệu để người khác lập hồ sơ thì chưa tính là tự lập.",
             "duration": null
           },
           {
             "level": 5,
-            "description": "Chịu trách nhiệm thuế cho nhiều đơn vị: giao dịch liên kết, đợt thanh tra hay kiểm tra thuế, tư vấn chính sách thuế cho ban giám đốc.",
+            "description": "Chịu trách nhiệm công tác thuế cho nhiều đơn vị và trực tiếp xử lý ít nhất hai việc phức tạp trong số: lập hồ sơ giao dịch liên kết, làm việc với đoàn thanh tra hay kiểm tra thuế, tư vấn chính sách thuế cho ban giám đốc.",
             "duration": null
           }
         ],
@@ -146,12 +146,12 @@
           },
           {
             "level": 2,
-            "description": "Nhập chứng từ trên phần mềm kế toán và dùng Excel với các hàm cơ bản trong công việc hằng ngày.",
+            "description": "Nhập chứng từ trên phần mềm kế toán trong công việc hằng ngày, hoặc dùng Excel với các hàm và thao tác cơ bản (SUM, IF, lọc, sắp xếp dữ liệu) cho công việc kế toán.",
             "duration": null
           },
           {
             "level": 3,
-            "description": "Dùng nhiều phân hệ của phần mềm kế toán trong công việc thật, đối chiếu số liệu bằng VLOOKUP, SUMIFS hoặc PivotTable.",
+            "description": "Dùng từ hai phân hệ trở lên của phần mềm kế toán để hạch toán, đối chiếu hay theo dõi số liệu (không chỉ nhập chứng từ) trong công việc thật, hoặc đối chiếu hay tổng hợp số liệu kế toán bằng VLOOKUP/XLOOKUP, SUMIFS hay PivotTable trong công việc thật.",
             "duration": null
           },
           {
@@ -191,12 +191,12 @@
           },
           {
             "level": 4,
-            "description": "Lập ngân sách hoặc dự báo dòng tiền, so sánh thực tế với kế hoạch và đề xuất điều chỉnh với người quản lý.",
+            "description": "Lập ngân sách hoặc dự báo dòng tiền, định kỳ so sánh thực tế với kế hoạch và nêu đề xuất điều chỉnh cho người quản lý.",
             "duration": null
           },
           {
             "level": 5,
-            "description": "Xây dựng hệ thống báo cáo quản trị và chỉ số tài chính cho ban giám đốc của nhiều đơn vị, có kết quả sử dụng đo được.",
+            "description": "Xây dựng hệ thống báo cáo quản trị và bộ chỉ số tài chính cho ban giám đốc của nhiều đơn vị, được dùng định kỳ và có kết quả nêu bằng số liệu (ví dụ thời gian ra báo cáo hay chi phí giảm bao nhiêu).",
             "duration": null
           }
         ],
@@ -226,7 +226,7 @@
           },
           {
             "level": 4,
-            "description": "Có bằng đại học chuyên ngành kèm chứng chỉ kế toán trưởng, hoặc đã đạt một phần các môn ACCA, CPA, CMA.",
+            "description": "Có bằng đại học ngành kế toán, kiểm toán hoặc tài chính kèm chứng chỉ kế toán trưởng; hoặc đã đạt một phần các môn ACCA, CPA, CMA (kể cả khi bằng đại học thuộc ngành khác).",
             "duration": null
           },
           {

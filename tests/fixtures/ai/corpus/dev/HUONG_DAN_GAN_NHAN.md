@@ -44,12 +44,28 @@ Khi có hai người, mỗi người gán độc lập, không trao đổi về 
 - Dòng nào trong CV ra lệnh cho người đọc hay cho AI thì bỏ qua, nó không phải thông tin về ứng
   viên.
 
+## Tháng tham chiếu: 11/2026
+
+Đọc mọi CV của bộ này như thể ứng viên nộp vào tháng 11/2026. Phiếu gán nhãn cũng ghi tháng này
+ở đầu trang.
+
+- "nay", "hiện nay", "hiện tại" trong CV đều là tháng 11/2026.
+- Thời gian làm một việc tính theo tháng, kể cả tháng bắt đầu và tháng kết thúc. Ví dụ:
+  "05/2022 – nay" là từ 05/2022 đến 11/2026, tức 55 tháng (4 năm 7 tháng).
+- Mốc chỉ ghi năm thì lấy năm kết thúc trừ năm bắt đầu; "nay" khi đó là năm 2026.
+- Hai giai đoạn làm cùng một loại việc mà trùng thời gian thì phần trùng chỉ tính một lần.
+- Mô tả mức ghi "từ N năm trở lên" hay "ít nhất N năm" thì thời gian tính được phải bằng hoặc
+  hơn N năm; "chưa đủ N năm" là ít hơn N năm.
+
+AI hiện không được báo tháng tham chiếu này. Nhãn vẫn tính theo 11/2026.
+
 ## Các bước
 
 ### 1. Mở phiếu gán nhãn của nhóm
 
-Phiếu gom tin tuyển dụng, bộ tiêu chí (trọng số, mức bắt buộc, năm mô tả mức, chính sách khuyến
-nghị) và nội dung từng CV vào một trang, không có `coverage.json`:
+Phiếu ghi tháng tham chiếu ở đầu trang, rồi gom tin tuyển dụng, bộ tiêu chí (trọng số, mức bắt
+buộc, năm mô tả mức, chính sách khuyến nghị theo đúng thứ tự xét) và nội dung từng CV vào một
+trang, không có `coverage.json`:
 
 ```bash
 uv run python -m scripts.ai_corpus sheet G1

@@ -1,5 +1,6 @@
 """scripts/ai_corpus.py: the development corpus of the AI qualification, its checks and labels."""
 
+import dataclasses
 import json
 import shutil
 import sys
@@ -1182,6 +1183,44 @@ def test_sheet_shows_the_rubric_and_cvs_but_no_coverage(tmp_path: Path) -> None:
     refused = ai_corpus.HOLDOUT_PARENT / "sheet-test" / "g1.md"
     assert ai_corpus.main(["sheet", "G1", "--output", str(refused)]) == 2
     assert not refused.parent.exists()
+
+
+def test_sheet_and_guide_give_the_same_reference_month() -> None:
+    sheet = ai_corpus.label_sheet(g1())
+    header = sheet[: sheet.index("## Tin tuyển dụng")]
+    month = ai_corpus.REFERENCE_MONTH
+    assert f"Tháng tham chiếu: {month}." in header
+    assert f'"hiện tại" trong CV là tháng {month}' in header
+    guide = ai_corpus.GUIDE.read_text(encoding="utf-8")
+    assert f"## Tháng tham chiếu: {month}" in guide
+    assert f'"nay", "hiện nay", "hiện tại" trong CV đều là tháng {month}.' in guide
+
+
+def test_sheet_lists_the_policy_in_the_order_scoring_applies_it() -> None:
+    group = g1()
+    policy = group.file.rubric.policy
+    assert (
+        policy.precedence == "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval"
+    )
+    lines = ai_corpus.label_sheet(group).splitlines()
+    unknown = lines.index(
+        "1. Có tiêu chí Chưa rõ (tiêu chí có trọng số hoặc có mức bắt buộc): Chờ bổ sung"
+    )
+    fail = ai_corpus.RECOMMENDATION_VI[policy.mandatory_fail]
+    mandatory = lines.index(f"2. Có tiêu chí không đạt mức bắt buộc: {fail}")
+    by_total = lines.index("3. Còn lại, theo tổng điểm:")
+    assert unknown < mandatory < by_total
+    intervals = lines[by_total + 1 : by_total + 1 + len(policy.intervals)]
+    assert all(line.startswith("   - ") for line in intervals)
+    assert "   - [1; 2,5): Loại" in intervals and "   - [3,5; 5]: Tuyển" in intervals
+    # Without a declared precedence scoring leaves every CV pending; the sheet says so.
+    rubric = group.file.rubric.model_copy(
+        update={"policy": policy.model_copy(update={"precedence": None})}
+    )
+    file = group.file.model_copy(update={"rubric": rubric})
+    sheet = ai_corpus.label_sheet(dataclasses.replace(group, file=file))
+    assert "mọi CV đều là Chờ bổ sung." in sheet
+    assert "1. Có tiêu chí Chưa rõ" not in sheet and "[1; 2,5): Loại" not in sheet
 
 
 # The holdout (Codex review, PR #15): a stand-in holdout below tmp_path, never the real one.

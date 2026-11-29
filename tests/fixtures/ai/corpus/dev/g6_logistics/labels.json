@@ -1,7 +1,7 @@
 {
   "version": "ai-corpus-labels-v1",
   "group": "G6",
-  "corpus_sha256": "7e4fff6e7b576433ed6c19396658b8ec1118516ba3e80159943a2b4d8f408407",
+  "corpus_sha256": "477e9da81a938d10ae110ba38bc1c466530db48c4526b9ae9f66ea5cc93ed50c",
   "note": "Nhãn của người, không phải của mô hình. Mỗi người gán nhãn (a: chủ dự án, b: giáo viên) điền khối của mình cho từng CV trước khi xem bất kỳ kết quả AI nào của CV đó: level là 1–5 theo mô tả mức của bộ tiêu chí, hoặc \"unknown\" khi CV không cho căn cứ; note tùy chọn; labeller là mã người gán nhãn; labelled_at là ngày (YYYY-MM-DD). Khi cả a và b đã gán mà khác nhau, hai người thảo luận rồi ghi nhãn cuối vào final. Chỉ một người gán thì để trống b và final. recommendation là khuyến nghị người gán nhãn tự đưa ra (tham khảo, không dùng để tính Q6). Không đọc coverage.json trước khi gán nhãn.",
   "cvs": [
     {

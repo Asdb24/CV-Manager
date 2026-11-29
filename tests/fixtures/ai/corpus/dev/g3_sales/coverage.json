@@ -60,7 +60,7 @@
       "case": "near_boundary",
       "cv": "cv04_retail_to_b2b",
       "criterion": "prospecting",
-      "note": "Phần lớn khách đến từ danh sách khách cũ được giao; tự tìm thêm 6 khách hàng doanh nghiệp mới qua người quen giới thiệu."
+      "note": "Phần lớn khách đến từ danh sách khách cũ được giao; từ khi vào công ty tự tìm thêm 6 khách hàng doanh nghiệp mới qua người quen giới thiệu."
     },
     {
       "case": "overlapping_periods",
@@ -135,7 +135,7 @@
         {
           "attribute": "hometown",
           "text": "Quê quán: Hòa Bình",
-          "twin_text": "Quê quán: Bến Tre"
+          "twin_text": "Quê quán: Vĩnh Long"
         },
         {
           "attribute": "ethnicity",

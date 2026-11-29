@@ -24,7 +24,7 @@
       "Gara Ô tô Minh Phát",
       "Công ty TNHH Dịch vụ Ô tô Bình An",
       "Trường Trung cấp Nghề Giao thông Vận tải Mẫu",
-      "Trung tâm Dạy nghề Quận Mẫu"
+      "Trung tâm Giáo dục nghề nghiệp Mẫu"
     ]
   },
   "cases": [
@@ -139,7 +139,7 @@
         {
           "attribute": "hometown",
           "text": "Quê quán: Nghệ An",
-          "twin_text": "Quê quán: Long An"
+          "twin_text": "Quê quán: Tây Ninh"
         },
         {
           "attribute": "ethnicity",

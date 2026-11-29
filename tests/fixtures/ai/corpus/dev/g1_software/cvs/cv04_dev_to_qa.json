@@ -5,7 +5,7 @@
       "TRỊNH QUANG MINH",
       "Automation Tester",
       "Email: minh.trinh.g1@example.vn | Điện thoại: 0900 000 614",
-      "Địa chỉ: Số 40 đường Giả Lập, Quận Mẫu, Hà Nội",
+      "Địa chỉ: Số 40 đường Giả Lập, Phường Mẫu, Hà Nội",
       "",
       "MỤC TIÊU NGHỀ NGHIỆP",
       "Từ lập trình viên Java chuyển sang kiểm thử tự động; muốn dùng kinh nghiệm lập trình để xây dựng bộ kiểm thử dễ bảo trì.",
@@ -14,6 +14,7 @@
       "Công ty Cổ phần Logistics Số Đồng Xanh (giả định) — Automation Tester",
       "09/2022 – nay",
       "- Viết và bảo trì kịch bản Selenium WebDriver (Java, TestNG) cho hệ thống quản lý kho và vận đơn, trên framework kiểm thử có sẵn của công ty.",
+      "- Chạy thủ công các test case do nhóm QA viết cho tính năng mới của phân hệ vận đơn trước khi chuyển chúng thành kịch bản tự động.",
       "- Tự thêm lớp đọc dữ liệu kiểm thử từ tệp Excel và tổ chức lại page object cho phân hệ kho; nhóm DevOps đưa bộ kịch bản này vào Jenkins chạy hằng đêm.",
       "- Kiểm thử API vận đơn bằng Postman, viết script kiểm tra mã trạng thái và các trường bắt buộc.",
       "- Ghi lỗi trên Jira, tham gia sprint planning và retrospective của nhóm Scrum.",
@@ -55,7 +56,7 @@
     },
     {
       "page": 1,
-      "text": "Số 40 đường Giả Lập, Quận Mẫu, Hà Nội"
+      "text": "Số 40 đường Giả Lập, Phường Mẫu, Hà Nội"
     }
   ]
 }
