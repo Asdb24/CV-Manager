@@ -1,7 +1,8 @@
 """Bounded offline PDF text-layer extraction. Page text is the offset authority."""
 
 import unicodedata
-from typing import Literal
+from dataclasses import dataclass, replace
+from typing import Any, Literal
 
 from cv_api.pdf_validation import (
     _CONFIGURATION,
@@ -13,15 +14,14 @@ from cv_api.pdf_validation import (
     _TextProbe,
     strict_pdf_reader,
 )
-from pypdf import apply_configuration
-from pypdf._page import PageObject
+from pypdf import PageObject, apply_configuration
 from pypdf._text_extraction._layout_mode._fixed_width_page import (
     recurse_to_target_op,
     set_font_operation,
 )
 from pypdf._text_extraction._layout_mode._text_state_manager import TextStateManager
 from pypdf.errors import LimitReachedError
-from pypdf.generic import ContentStream, DictionaryObject, NullObject
+from pypdf.generic import ArrayObject, ContentStream, DictionaryObject, NameObject, NullObject
 from typing_extensions import TypedDict
 
 MAX_SOURCE_PAGES = 10_000
@@ -46,22 +46,256 @@ def _canonical_text(value: str) -> str:
     ).strip("\n")
 
 
-def _unsupported_visibility(page: PageObject) -> bool:
-    content = page.get_contents()
-    if content is None:
-        return False
-    bounds = page.cropbox
-    operations = ContentStream(content, page.pdf, "bytes").operations
-    if any(
-        operator in {b"W", b"W*", b"gs"}
-        or (operator == b"Tr" and operands != [0])
-        or (operator == b"BDC" and operands and operands[0] == "/OC")
-        for operands, operator in operations
-    ):
-        return True
+Matrix = tuple[float, float, float, float, float, float]
+Rectangle = tuple[float, float, float, float]
 
-    # Use the pinned layout engine's per-show transforms. Plain extraction
-    # combines multiple text operations before calling its visitor.
+_IDENTITY: Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+# An empty clip region; used when the clip shape is not modelled.
+_UNMODELLED_CLIP: Rectangle = (0.0, 0.0, -1.0, -1.0)
+# Word writes its page clip from 0.00000912 and Chromium's extends about 0.12 pt past the page.
+_CLIP_TOLERANCE = 1.0
+_PAINT_OPERATORS = frozenset({b"n", b"f", b"F", b"f*", b"S", b"s", b"B", b"B*", b"b", b"b*"})
+_PATH_OPERATORS = frozenset({b"m", b"l", b"c", b"v", b"y", b"h"})
+_SHOW_OPERATORS = frozenset({b"Tj", b"TJ", b"'", b'"'})
+_NEXT_LINE_SHOW_OPERATORS = frozenset({b"'", b'"'})
+# Blend modes that composite opaque text unchanged over the backdrop.
+_NEUTRAL_BLEND_MODES = frozenset({"/Normal", "/Compatible"})
+_NEUTRAL_TRANSFER = frozenset({"/Identity", "/Default"})
+_NO_SOFT_MASK = frozenset({"/None"})
+_FILL_RENDERING_MODE = 0.0
+
+
+class _UncertainVisibility(Exception):
+    """The page uses a construct whose effect on text visibility is not modelled."""
+
+
+@dataclass(frozen=True)
+class _GraphicsState:
+    ctm: Matrix = _IDENTITY
+    clip: Rectangle | None = None
+    font_size: float = 1.0
+    horizontal_scale: float = 100.0
+    leading: float = 0.0
+    rise: float = 0.0
+    rendering_mode: float = _FILL_RENDERING_MODE
+
+
+def _multiply(first: Matrix, second: Matrix) -> Matrix:
+    a, b, c, d, e, f = first
+    g, h, i, j, k, m = second
+    return (
+        a * g + b * i,
+        a * h + b * j,
+        c * g + d * i,
+        c * h + d * j,
+        e * g + f * i + k,
+        e * h + f * j + m,
+    )
+
+
+def _translate(x: float, y: float) -> Matrix:
+    return (1.0, 0.0, 0.0, 1.0, x, y)
+
+
+def _point(matrix: Matrix, x: float, y: float) -> tuple[float, float]:
+    a, b, c, d, e, f = matrix
+    return x * a + y * c + e, x * b + y * d + f
+
+
+def _numbers(operands: list[Any], count: int) -> list[float]:
+    if len(operands) != count:
+        raise _UncertainVisibility
+    try:
+        return [float(value) for value in operands]
+    except (TypeError, ValueError):
+        raise _UncertainVisibility from None
+
+
+def _matrix(operands: list[Any]) -> Matrix:
+    a, b, c, d, e, f = _numbers(operands, 6)
+    return (a, b, c, d, e, f)
+
+
+def _clip_rectangle(path: list[Rectangle], ctm: Matrix) -> Rectangle:
+    # Only one rectangle under an axis-aligned transform has an exact region here.
+    if len(path) != 1 or ctm[1] != 0 or ctm[2] != 0:
+        return _UNMODELLED_CLIP
+    x, y, width, height = path[0]
+    (x0, y0), (x1, y1) = _point(ctm, x, y), _point(ctm, x + width, y + height)
+    return min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+
+
+def _intersect(current: Rectangle | None, new: Rectangle) -> Rectangle:
+    if current is None:
+        return new
+    return (
+        max(current[0], new[0]),
+        max(current[1], new[1]),
+        min(current[2], new[2]),
+        min(current[3], new[3]),
+    )
+
+
+def _covers(clip: Rectangle, crop: Rectangle) -> bool:
+    """Whether a clip leaves the whole crop box paintable, up to rounding by producers.
+
+    Text after a show operation's origin is followed only against the crop box,
+    so a clip smaller than the page could hide advanced or adjusted glyphs.
+    """
+    left, bottom, right, top = clip
+    return (
+        left < right
+        and bottom < top
+        and left <= crop[0] + _CLIP_TOLERANCE
+        and bottom <= crop[1] + _CLIP_TOLERANCE
+        and right >= crop[2] - _CLIP_TOLERANCE
+        and top >= crop[3] - _CLIP_TOLERANCE
+    )
+
+
+def _named(value: Any, names: frozenset[str]) -> bool:
+    value = _resolve(value)
+    return isinstance(value, NameObject) and value in names
+
+
+def _hides_text(value: Any) -> bool:
+    """Whether an ExtGState can make opaque fill text invisible or altered."""
+    state = _resolve(value)
+    # A /Font entry sets a font size that the text state below does not see.
+    if not isinstance(state, DictionaryObject) or "/Font" in state:
+        return True
+    alpha = _resolve(state.get("/ca"))
+    if alpha is not None and (not isinstance(alpha, int | float) or float(alpha) < 1):
+        return True
+    soft_mask = _resolve(state.get("/SMask"))
+    if soft_mask is not None and not _named(soft_mask, _NO_SOFT_MASK):
+        return True
+    blend = _resolve(state.get("/BM"))
+    if blend is not None:
+        modes = list(blend) if isinstance(blend, ArrayObject) else [blend]
+        if not modes or not all(_named(mode, _NEUTRAL_BLEND_MODES) for mode in modes):
+            return True
+    for key in ("/TR", "/TR2"):
+        transfer = _resolve(state.get(key))
+        if transfer is not None and not _named(transfer, _NEUTRAL_TRANSFER):
+            return True
+    return False
+
+
+def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) -> bool:
+    """Interpret the graphics and text state that decides where text is painted.
+
+    Word and Chromium wrap content in page-sized rectangular clips, flip or
+    scale the coordinate system and reference neutral ExtGState resources, so
+    those constructs are modelled instead of rejected. A page is uncertain when
+    a text origin lies outside the crop box, when text is painted under a clip
+    that is not one axis-aligned rectangle covering the crop box, with a zero or
+    negative font size or horizontal scale, with a non-fill rendering mode, or
+    after an ExtGState that changes fill opacity, masking, blending or transfer.
+    Only show-operation origins are checked here; `_runs_outside_crop` follows
+    glyph advance, TJ adjustments and spacing against the crop box.
+    """
+    bounds = page.cropbox
+    crop: Rectangle = (
+        float(bounds.left),
+        float(bounds.bottom),
+        float(bounds.right),
+        float(bounds.top),
+    )
+    resources = _resolve(page.get("/Resources"))
+    states = (
+        _resolve(resources.get("/ExtGState")) if isinstance(resources, DictionaryObject) else None
+    )
+    state = _GraphicsState()
+    stack: list[_GraphicsState] = []
+    path: list[Rectangle] = []
+    complex_path = pending_clip = False
+    text_matrix = line_matrix = _IDENTITY
+    try:
+        for operands, operator in operations:
+            if operator == b"q":
+                stack.append(state)
+            elif operator == b"Q":
+                if not stack:
+                    return True
+                state = stack.pop()
+            elif operator == b"cm":
+                state = replace(state, ctm=_multiply(_matrix(operands), state.ctm))
+            elif operator == b"gs":
+                if (
+                    len(operands) != 1
+                    or not isinstance(states, DictionaryObject)
+                    or operands[0] not in states
+                    or _hides_text(states[operands[0]])
+                ):
+                    return True
+            elif operator == b"re":
+                x, y, width, height = _numbers(operands, 4)
+                path.append((x, y, width, height))
+            elif operator in _PATH_OPERATORS:
+                complex_path = True
+            elif operator in {b"W", b"W*"}:
+                pending_clip = True
+            elif operator in _PAINT_OPERATORS:
+                if pending_clip:
+                    region = _UNMODELLED_CLIP if complex_path else _clip_rectangle(path, state.ctm)
+                    state = replace(state, clip=_intersect(state.clip, region))
+                path, complex_path, pending_clip = [], False, False
+            elif operator == b"Tf":
+                if len(operands) != 2:
+                    return True
+                (size,) = _numbers(operands[1:], 1)
+                state = replace(state, font_size=size)
+            elif operator == b"Tz":
+                (scale,) = _numbers(operands, 1)
+                state = replace(state, horizontal_scale=scale)
+            elif operator == b"Tr":
+                (mode,) = _numbers(operands, 1)
+                state = replace(state, rendering_mode=mode)
+            elif operator == b"BT":
+                text_matrix = line_matrix = _IDENTITY
+            elif operator == b"Tm":
+                text_matrix = line_matrix = _matrix(operands)
+            elif operator in {b"Td", b"TD"}:
+                x, y = _numbers(operands, 2)
+                if operator == b"TD":
+                    state = replace(state, leading=-y)
+                text_matrix = line_matrix = _multiply(_translate(x, y), line_matrix)
+            elif operator == b"TL":
+                (leading,) = _numbers(operands, 1)
+                state = replace(state, leading=leading)
+            elif operator == b"Ts":
+                (rise,) = _numbers(operands, 1)
+                state = replace(state, rise=rise)
+            elif operator == b"T*":
+                text_matrix = line_matrix = _multiply(_translate(0, -state.leading), line_matrix)
+            if operator not in _SHOW_OPERATORS:
+                continue
+            if operator in _NEXT_LINE_SHOW_OPERATORS:
+                text_matrix = line_matrix = _multiply(_translate(0, -state.leading), line_matrix)
+            if (
+                state.font_size <= 0
+                or state.horizontal_scale <= 0
+                or state.rendering_mode != _FILL_RENDERING_MODE
+            ):
+                return True
+            if state.clip is not None and not _covers(state.clip, crop):
+                return True
+            x, y = _point(_multiply(text_matrix, state.ctm), 0, state.rise)
+            if not (crop[0] <= x <= crop[2] and crop[1] <= y <= crop[3]):
+                return True
+    except _UncertainVisibility:
+        return True
+    return False
+
+
+def _runs_outside_crop(operations: list[tuple[list[Any], bytes]], page: PageObject) -> bool:
+    """Use the pinned layout engine's per-show transforms, which include glyph
+    advance, TJ adjustments, character and word spacing and text rise, so text
+    pushed off the page inside one text object is not extracted as visible.
+    Plain extraction combines multiple text operations before calling its visitor.
+    """
+    bounds = page.cropbox
     fonts = page._layout_mode_fonts()
     state = TextStateManager()
     remaining = iter(operations)
@@ -87,11 +321,27 @@ def _unsupported_visibility(page: PageObject) -> bool:
                 for run in runs
             ):
                 return True
+        elif operator == b"cm":
+            # Chromium sets its page transform outside any q/Q pair.
+            state.add_cm(*operands)
         elif operator == b"Tf":
             set_font_operation(state, fonts, operands)
         else:
             state.set_state_param(operator, operands)
     return False
+
+
+def _unsupported_visibility(page: PageObject) -> bool:
+    content = page.get_contents()
+    if content is None:
+        return False
+    operations = ContentStream(content, page.pdf, "bytes").operations
+    if any(
+        operator == b"BDC" and operands and operands[0] == "/OC"
+        for operands, operator in operations
+    ):
+        return True
+    return _hidden_text(operations, page) or _runs_outside_crop(operations, page)
 
 
 def extract_pdf_text(data: bytes, *, max_pages: int, max_text_characters: int) -> list[Page]:

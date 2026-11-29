@@ -25,10 +25,10 @@
       "cv_worker.pdf_extract": "b7f12fc83d08f4c385860ccff15da56ebda474c592ecf7be9a949e3521274489",
       "cv_worker.pdf_normalization": "3bdef654fafcb3dfe3fda51b7637a2fd45cc19aa5c6311753354ca5e29c06805",
       "cv_worker.pdf_ontology": "b43c6ded0070b9b5631664773405dd2490ee169be5f945a085e108fbf335314c",
-      "cv_worker.pdf_text": "7a2cdae3ddf105d976c3cb64e7317957f682e303e55bfc92d591d0b1a5a204a3"
+      "cv_worker.pdf_text": "b40278c455cc3d677819623ac86b991fc1887b31f4df5fc0d25d253b52b09db9"
     },
     "unicode": "15.1.0"
   },
-  "test_profile_definition_sha256": "0339991f8261eb18f5b3e4563daff79750337264c6ed36c05ce32a936d67b85e",
+  "test_profile_definition_sha256": "7c0c50543eadb5002527018ec632c3fe7383b7acb46a4ebe15cdea8b28c41288",
   "verification_profile": "test"
 }

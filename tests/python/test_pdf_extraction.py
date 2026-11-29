@@ -2,13 +2,18 @@
 
 from fractions import Fraction
 from hashlib import sha256
+from pathlib import Path
 
 import pytest
 from cv_worker.pdf_extract import ExtractionError, canonical_result, run_pdf_extraction
 from cv_worker.pdf_normalization import Extraction, skill_signals, text_digest
-from cv_worker.pdf_text import extract_pdf_text
+from cv_worker.pdf_text import _hides_text, extract_pdf_text
 from pdf_extraction_samples import EXPECTED, SAMPLES, text_pdf
+from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject
 from test_pdf_validation import synthetic_pdf
+
+# Synthetic CVs exported by Microsoft Word and printed by Chromium, metadata without authors.
+PRODUCER_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "pdf"
 
 
 def parse(data: bytes, pages: int = 10, characters: int = 25_000) -> Extraction:
@@ -170,6 +175,35 @@ def test_image_form_and_rotated_page_omissions_are_distinct() -> None:
         b"BT /F1 12 Tf -200 230 Td (SQL) Tj ET",
         b"BT /F1 0 Tf 25 230 Td (SQL) Tj ET",
         b"BT /F1 12 Tf 10 170 Td (Visible) Tj -510 0 Td (SQL) Tj ET",
+        # Text origin outside a rectangular clip is painted nowhere.
+        b"q 0 0 20 20 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # Nested clips intersect; the second one excludes the text origin.
+        b"q 0 0 300 300 re W n q 0 0 300 100 re W* n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q Q",
+        # A non-rectangular clip region is not modelled, so text under it is uncertain.
+        b"q 0 0 m 300 0 l 150 300 l h W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # Glyph advance, TJ adjustments, character spacing and horizontal scale carry
+        # later text past a clip smaller than the page although the first origin is inside.
+        b"q 0 0 60 300 re W n BT /F1 12 Tf 10 230 Td (AAAAAAAAAA) Tj (SQL) Tj ET Q",
+        b"q 0 0 60 300 re W n BT /F1 12 Tf 10 230 Td [(A) -10000 (SQL)] TJ ET Q",
+        b"q 0 0 60 300 re W n BT /F1 12 Tf 10 230 Td 100 Tc (A) Tj (SQL) Tj ET Q",
+        b"q 0 0 60 300 re W n BT /F1 12 Tf 10 230 Td 1000 Tz (A) Tj (SQL) Tj ET Q",
+        # A clip without area paints nothing, even for an origin on its edge.
+        b"q 10 10 0 0 re W n BT /F1 12 Tf 10 10 Td (SQL) Tj ET Q",
+        b"q 25 0 0 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A clip short of the page by more than the producer tolerance.
+        b"q 0 0 300 298 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # An outer transform moves the text origin off the page.
+        b"q 1 0 0 1 400 0 cm BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A graphics state the page does not define cannot be shown to be neutral.
+        b"q /GS1 gs BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"BT /F1 12 Tf 0 Tz 25 230 Td (SQL) Tj ET",
+        b"BT /F1 12 Tf 12 TL 25 10 Td T* (SQL) Tj ET",
+        # TJ adjustments and text rise move a run off the page inside one text object.
+        b"BT /F1 12 Tf 10 170 Td [(Visible) -60000 (SQL)] TJ ET",
+        b"BT /F1 12 Tf 10 170 Td [(Visible) 60000 (SQL)] TJ ET",
+        b"BT /F1 12 Tf 1000 Ts 25 230 Td (SQL) Tj ET",
+        # Leading is graphics state: Q restores the outer value.
+        b"100 TL q 0 TL Q BT /F1 12 Tf 25 10 Td T* (SQL) Tj ET",
     ],
 )
 def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
@@ -178,6 +212,93 @@ def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
     extraction = parse(source)
     assert [page["reason"] for page in extraction.pages] == [None, "TEXT_VISIBILITY_UNCERTAIN"]
     assert [item.alias for item in skill_signals(extraction)] == ["python"]
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        # Chromium: page-sized clip, then a flipped and scaled coordinate system.
+        b"q 0 0 300 300 re W* n q 1 0 0 -1 0 300 cm BT /F1 12 Tf 1 0 0 -1 25 70 Tm (SQL) Tj ET Q Q",
+        # Word: every text run sits inside its own page-sized rectangular clip.
+        b"q 0.00001 0 300 300 re W* n BT /F1 12 Tf 1 0 0 1 25 230 Tm [(S) -3 (QL)] TJ ET Q",
+        b"q 2 0 0 2 0 0 cm 0 0 150 150 re W n BT /F1 6 Tf 12 115 Td (SQL) Tj ET Q",
+        # Chromium's page clip extends a fraction of a point past the page.
+        b"q 0 -0.12 300 300.24 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+    ],
+)
+def test_producer_clips_and_transforms_keep_visible_text(run: bytes) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    extraction = parse(synthetic_pdf(visible, run))
+    assert [page["reason"] for page in extraction.pages] == [None, None]
+    assert extraction.state == "complete"
+    assert "SQL" in extraction.pages[1]["text"]
+
+
+@pytest.mark.parametrize(
+    ("entries", "hidden"),
+    [
+        ({}, False),
+        ({"/ca": FloatObject(1), "/BM": NameObject("/Normal")}, False),
+        ({"/CA": FloatObject(0)}, False),
+        ({"/SMask": NameObject("/None"), "/TR": NameObject("/Identity")}, False),
+        ({"/BM": ArrayObject([NameObject("/Compatible")])}, False),
+        ({"/ca": FloatObject(0)}, True),
+        ({"/ca": FloatObject(0.5)}, True),
+        ({"/ca": NameObject("/Invalid")}, True),
+        ({"/SMask": DictionaryObject()}, True),
+        ({"/BM": NameObject("/Multiply")}, True),
+        ({"/BM": ArrayObject()}, True),
+        ({"/TR2": DictionaryObject()}, True),
+        ({"/Font": ArrayObject()}, True),
+    ],
+)
+def test_graphics_state_that_can_hide_fill_text(entries: dict[str, object], hidden: bool) -> None:
+    state = DictionaryObject({NameObject(key): value for key, value in entries.items()})
+    assert _hides_text(state) is hidden
+    assert _hides_text(NameObject("/NotADictionary")) is True
+
+
+PRODUCER_TEXT = {
+    "word": (
+        "Nguyễn Văn An\n"
+        "Email: synthetic@example.invalid\n"
+        "Kinh nghiệm làm việc\n"
+        "Công ty mẫu, 01/2020 - 12/2023\n"
+        "Python, SQL, 3 năm kinh nghiệm\n"
+        "Kỹ năng\n"
+        "Python, SQL\n"
+        "Học vấn\n"
+        "Đại học mẫu, 2015 - 2019"
+    ),
+    "chromium": (
+        "Nguyễn Văn An\n"
+        "Email: an.nguyen@example.com · Điện thoại: 0900 000 101\n"
+        "Kinh nghiệm làm việc\n"
+        "Công ty Mẫu (giả định) — Kỹ sư phần mềm, 01/2020 - 12/2023\n"
+        "      Phát triển dịch vụ bằng Python và PostgreSQL\n"
+        "      3 năm kinh nghiệm với SQL\n"
+        "Kỹ năng\n"
+        "Python, SQL, Docker, Kubernetes, React, Java\n"
+        "Học vấn\n"
+        "Đại học Mẫu (giả định), 2015 - 2019"
+    ),
+}
+
+
+@pytest.mark.parametrize("producer", sorted(PRODUCER_TEXT))
+def test_word_and_chromium_exported_cvs_are_extracted(producer: str) -> None:
+    data = (PRODUCER_FIXTURES / f"{producer}-cv.pdf").read_bytes()
+    extraction = parse(data)
+    assert extraction == parse(data)
+    assert extraction.state == "complete"
+    assert [(page["state"], page["reason"]) for page in extraction.pages] == [("extracted", None)]
+    assert extraction.pages[0]["text"] == PRODUCER_TEXT[producer]
+    kinds = {assertion.kind for assertion in extraction.assertions}
+    assert {"contact", "work_period", "skill", "education"} <= kinds
+    assert {(signal.alias, signal.polarity) for signal in skill_signals(extraction)} >= {
+        ("python", "asserted"),
+        ("sql", "asserted"),
+    }
 
 
 def test_contextual_polarities_and_personal_fields_with_page_boundary() -> None:
