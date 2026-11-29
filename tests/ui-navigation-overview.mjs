@@ -201,7 +201,12 @@ try {
     .filter({ hasText: "Chuyên viên vận hành — dữ liệu tổng hợp" })
     .click();
   await page
-    .getByText("Điểm theo vị trí chưa khả dụng.", { exact: false })
+    .getByText(
+      "Hồ sơ ứng tuyển vào vị trí được chấm theo bộ tiêu chí đã duyệt.",
+      {
+        exact: false,
+      },
+    )
     .first()
     .waitFor();
   const positionLayout = await page.evaluate(() => ({

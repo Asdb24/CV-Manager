@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import {
   Dialog,
@@ -14,34 +20,51 @@ import type {
 } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?worker&url";
 import { getPdf, type PdfRecord, type PdfTarget } from "./client";
+import { quoteMarks, type QuoteMark } from "./quote-marks";
 
 // Canvas and embedded image bounds for the interactive renderer.
 const MAX_PIXELS = 8_388_608;
 const MAX_EDGE = 4096;
 
-export function PdfViewer({
-  session,
-  target,
-  record,
-  close,
-  onPreview,
-  aside,
-}: {
-  session: MemorySessionState;
-  target: PdfTarget;
-  record: PdfRecord;
-  close: () => void;
-  onPreview: (available: boolean) => void;
-  /** Shown beside the pages; `goTo` opens a cited page. */
-  aside?: (goTo: (page: number) => void) => ReactNode;
-}) {
+/** Page width: the box width ("fit") or that width times a zoom factor. */
+export type PdfZoom = "fit" | 1.25 | 1.5;
+
+/** A cited quote to mark on the page; `seq` changes on every new jump to it. */
+export type PdfQuote = { text: string; seq: number };
+
+type PdfCanvas = {
+  document: PDFDocumentProxy | undefined;
+  error: string;
+  painted: number;
+  /** Boxes of the cited quote on the painted page; null when it was not found. */
+  marks: QuoteMark[] | null;
+  /** CSS width of the painted page when zoomed past the box; null when it fits. */
+  zoomedWidth: number | null;
+  canvas: RefObject<HTMLCanvasElement | null>;
+  container: RefObject<HTMLDivElement | null>;
+};
+
+/** Loads one stored PDF and paints `page` into the returned canvas. Key the caller by record. */
+function usePdfCanvas(
+  session: MemorySessionState,
+  target: PdfTarget,
+  record: PdfRecord,
+  page: number,
+  onPreview: (available: boolean) => void,
+  zoom: PdfZoom = "fit",
+  quote: PdfQuote | null = null,
+): PdfCanvas {
   const [document, setDocument] = useState<PDFDocumentProxy>();
-  const [page, setPage] = useState(1);
   const [error, setError] = useState("");
   const [painted, setPainted] = useState(0);
+  const [paints, setPaints] = useState(0);
+  const [marks, setMarks] = useState<QuoteMark[] | null>(null);
+  const [zoomedWidth, setZoomedWidth] = useState<number | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const container = useRef<HTMLDivElement>(null);
+  const placed = useRef("");
   const [width, setWidth] = useState(0);
+  const quoteText = quote?.text ?? "";
   const { candidate_id, revision } = target;
   useEffect(() => {
     const controller = new AbortController();
@@ -116,13 +139,14 @@ export function PdfViewer({
         const pdfPage = await document.getPage(page);
         if (!active()) return;
         const natural = pdfPage.getViewport({ scale: 1 });
-        const zoom = Math.min(
-          (width * Math.min(devicePixelRatio, 2)) / natural.width,
+        const cssWidth = zoom === "fit" ? width : Math.round(width * zoom);
+        const scale = Math.min(
+          (cssWidth * Math.min(devicePixelRatio, 2)) / natural.width,
           MAX_EDGE / natural.width,
           MAX_EDGE / natural.height,
           Math.sqrt(MAX_PIXELS / (natural.width * natural.height)),
         );
-        const viewport = pdfPage.getViewport({ scale: zoom });
+        const viewport = pdfPage.getViewport({ scale });
         output.width = Math.max(1, Math.floor(viewport.width));
         output.height = Math.max(1, Math.floor(viewport.height));
         rendering = pdfPage.render({
@@ -131,8 +155,31 @@ export function PdfViewer({
           annotationMode: 0,
         });
         await rendering.promise;
+        let found: QuoteMark[] | null = null;
+        if (quoteText) {
+          try {
+            const content = await pdfPage.getTextContent();
+            const pieces = content.items.flatMap((item) =>
+              "str" in item
+                ? [
+                    {
+                      str: item.str,
+                      transform: item.transform as number[],
+                      width: item.width,
+                    },
+                  ]
+                : [],
+            );
+            found = quoteMarks(pieces, natural, quoteText);
+          } catch {
+            // A page without a readable text layer is still shown; only the marks are missing.
+          }
+        }
         if (active()) {
+          setMarks(found);
+          setZoomedWidth(zoom === "fit" ? null : cssWidth);
           setPainted(page);
+          setPaints((count) => count + 1);
           setError("");
           onPreview(true);
         }
@@ -147,7 +194,282 @@ export function PdfViewer({
       paint.abort();
       rendering?.cancel();
     };
-  }, [document, page, width, onPreview]);
+  }, [document, page, width, zoom, quoteText, onPreview]);
+  // A new page starts at its top; a cited quote is scrolled into view once per jump.
+  const seq = quote?.seq ?? 0;
+  useEffect(() => {
+    const box = container.current;
+    if (!box || painted !== page || paints === 0) return;
+    const key = `${String(page)}:${String(seq)}`;
+    if (placed.current === key) return;
+    placed.current = key;
+    const first = marks?.[0];
+    const frame = box.querySelector<HTMLElement>(".pdf-page-frame");
+    if (first && frame) {
+      const y = frame.offsetTop + first.top * frame.clientHeight;
+      const x = frame.offsetLeft + first.left * frame.clientWidth;
+      box.scrollTo({
+        top: Math.max(0, y - box.clientHeight / 3),
+        left: Math.max(0, x - 24),
+      });
+    } else box.scrollTo({ top: 0, left: 0 });
+  }, [page, painted, paints, marks, seq]);
+  return {
+    document,
+    error,
+    painted,
+    marks,
+    zoomedWidth,
+    canvas,
+    container,
+  };
+}
+
+function PdfPages({
+  view,
+  page,
+  cited = false,
+}: {
+  view: PdfCanvas;
+  page: number;
+  /** A quote on this page was just cited: the page box is outlined. */
+  cited?: boolean;
+}) {
+  const hidden = !!view.error || view.painted !== page;
+  return (
+    <div
+      className="pdf-viewer-pages"
+      ref={view.container}
+      data-cited={cited ? "true" : undefined}
+    >
+      {view.error ? (
+        <p role="alert">{view.error}</p>
+      ) : (
+        view.painted !== page && <p role="status">Đang hiển thị trang…</p>
+      )}
+      <div
+        className="pdf-page-frame"
+        hidden={hidden}
+        data-zoomed={view.zoomedWidth ? "true" : undefined}
+      >
+        <canvas
+          ref={view.canvas}
+          aria-label={`Trang ${String(page)} của tài liệu PDF`}
+          hidden={hidden}
+          style={
+            view.zoomedWidth
+              ? { width: `${String(view.zoomedWidth)}px` }
+              : undefined
+          }
+        />
+        {cited &&
+          view.marks?.map((mark, index) => (
+            <span
+              key={index}
+              className="pdf-quote-mark"
+              aria-hidden="true"
+              style={{
+                left: `${String(mark.left * 100)}%`,
+                top: `${String(mark.top * 100)}%`,
+                width: `${String(mark.width * 100)}%`,
+                height: `${String(mark.height * 100)}%`,
+              }}
+            />
+          ))}
+      </div>
+    </div>
+  );
+}
+
+const ZOOMS: readonly { value: PdfZoom; label: string }[] = [
+  { value: "fit", label: "Vừa khung" },
+  { value: 1.25, label: "125%" },
+  { value: 1.5, label: "150%" },
+];
+
+function PdfZoomControl({
+  zoom,
+  setZoom,
+  disabled,
+}: {
+  zoom: PdfZoom;
+  setZoom: (zoom: PdfZoom) => void;
+  disabled: boolean;
+}) {
+  return (
+    <div className="pdf-zoom" role="group" aria-label="Cỡ trang CV">
+      {ZOOMS.map((option) => (
+        <Button
+          key={option.value}
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-pressed={zoom === option.value}
+          disabled={disabled}
+          onClick={() => {
+            setZoom(option.value);
+          }}
+        >
+          {option.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function PdfPageNav({
+  ready,
+  page,
+  pageCount,
+  setPage,
+}: {
+  ready: boolean;
+  page: number;
+  pageCount: number;
+  setPage: (page: number) => void;
+}) {
+  return (
+    <div className="pdf-viewer-nav">
+      <Button
+        variant="outline"
+        disabled={!ready || page <= 1}
+        onClick={() => {
+          setPage(page - 1);
+        }}
+      >
+        Trang trước
+      </Button>
+      <span aria-live="polite">
+        Trang {page} / {pageCount}
+      </span>
+      <Button
+        variant="outline"
+        disabled={!ready || page >= pageCount}
+        onClick={() => {
+          setPage(page + 1);
+        }}
+      >
+        Trang sau
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * The PDF shown beside other work. The host owns the page, so a cited quote elsewhere on
+ * the screen can turn it. Key it by `record.id`.
+ */
+export function PdfPane({
+  session,
+  target,
+  record,
+  page,
+  setPage,
+  onPreview,
+  note,
+  quote = null,
+  clearQuote,
+  actions,
+}: {
+  session: MemorySessionState;
+  target: PdfTarget;
+  record: PdfRecord;
+  page: number;
+  setPage: (page: number) => void;
+  onPreview: (available: boolean) => void;
+  /** Why this upload is the one shown, under its name. */
+  note?: ReactNode;
+  /** The quote cited on this page, shown above it and marked on it. */
+  quote?: PdfQuote | null;
+  clearQuote?: () => void;
+  /** Extra commands beside the citation, such as a way back to the work. */
+  actions?: ReactNode;
+}) {
+  const [zoom, setZoom] = useState<PdfZoom>("fit");
+  const view = usePdfCanvas(
+    session,
+    target,
+    record,
+    page,
+    onPreview,
+    zoom,
+    quote,
+  );
+  const ready = view.painted === page && !view.error;
+  return (
+    <div className="pdf-pane">
+      <header className="pdf-pane-heading">
+        <h2 className="pdf-file-name">{record.file_name}</h2>
+        <p>
+          Phiên bản {record.version_number} · {record.page_count} trang
+        </p>
+        {note}
+      </header>
+      {(quote || actions) && (
+        <div className="pdf-quote-strip">
+          {quote && (
+            <p role="status">
+              <span className="pdf-quote-label">Trích dẫn · trang {page}</span>
+              <q>{quote.text}</q>
+              {ready && !view.marks && (
+                <span className="pdf-quote-missing">
+                  Không định vị được đoạn này trên trang; đối chiếu theo nội
+                  dung trích dẫn.
+                </span>
+              )}
+            </p>
+          )}
+          <div className="pdf-quote-actions">
+            {actions}
+            {quote && clearQuote && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearQuote}
+              >
+                Bỏ chọn
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+      <PdfPages view={view} page={page} cited={!!quote} />
+      <div className="pdf-pane-tools">
+        <PdfPageNav
+          ready={!!view.document}
+          page={page}
+          pageCount={record.page_count}
+          setPage={setPage}
+        />
+        <PdfZoomControl
+          zoom={zoom}
+          setZoom={setZoom}
+          disabled={!view.document}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function PdfViewer({
+  session,
+  target,
+  record,
+  close,
+  onPreview,
+  aside,
+}: {
+  session: MemorySessionState;
+  target: PdfTarget;
+  record: PdfRecord;
+  close: () => void;
+  onPreview: (available: boolean) => void;
+  /** Shown beside the pages; `goTo` opens a cited page. */
+  aside?: (goTo: (page: number, quote?: string) => void) => ReactNode;
+}) {
+  const [page, setPage] = useState(1);
+  const view = usePdfCanvas(session, target, record, page, onPreview);
   return (
     <Dialog
       open
@@ -172,45 +494,17 @@ export function PdfViewer({
           Phiên bản {record.version_number} · {record.page_count} trang
         </DialogDescription>
         <div className="pdf-viewer-body">
-          <div className="pdf-viewer-pages" ref={container}>
-            {error ? (
-              <p role="alert">{error}</p>
-            ) : (
-              painted !== page && <p role="status">Đang hiển thị trang…</p>
-            )}
-            <canvas
-              ref={canvas}
-              aria-label={`Trang ${String(page)} của tài liệu PDF`}
-              hidden={!!error || painted !== page}
-            />
-          </div>
+          <PdfPages view={view} page={page} />
           {aside?.((cited) => {
             if (cited >= 1 && cited <= record.page_count) setPage(cited);
           })}
         </div>
-        <div className="pdf-viewer-nav">
-          <Button
-            variant="outline"
-            disabled={!document || page <= 1}
-            onClick={() => {
-              setPage(page - 1);
-            }}
-          >
-            Trang trước
-          </Button>
-          <span aria-live="polite">
-            Trang {page} / {record.page_count}
-          </span>
-          <Button
-            variant="outline"
-            disabled={!document || page >= record.page_count}
-            onClick={() => {
-              setPage(page + 1);
-            }}
-          >
-            Trang sau
-          </Button>
-        </div>
+        <PdfPageNav
+          ready={!!view.document}
+          page={page}
+          pageCount={record.page_count}
+          setPage={setPage}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -51,6 +51,7 @@ export function StaffFrame({
   connection,
   notice,
   logout,
+  compactNavigation = false,
   children,
 }: {
   route: StaffRoute;
@@ -61,6 +62,8 @@ export function StaffFrame({
   /** Build-channel label such as a development notice; null in a release build. */
   notice: string | null;
   logout: () => void;
+  /** Icons only in the side navigation, for a screen that needs the width. */
+  compactNavigation?: boolean;
   children: ReactNode;
 }) {
   const initials =
@@ -78,7 +81,7 @@ export function StaffFrame({
       </a>
       <div className="demo-strip">
         {notice && <span>{notice}</span>}
-        <span>AI chưa được xác minh</span>
+        <span>AI chưa qua kiểm định độc lập</span>
       </div>
       <header className="global-header">
         {/* ai-design-check-ignore-next-line use-shared-components -- the brand mark is a home link, not a Button variant */}
@@ -116,7 +119,13 @@ export function StaffFrame({
       {route === "login" ? (
         children
       ) : (
-        <div className="workspace-layout">
+        <div
+          className={
+            compactNavigation
+              ? "workspace-layout nav-compact"
+              : "workspace-layout"
+          }
+        >
           <aside className="workspace-nav">
             <span className="nav-section-label">Hồ sơ tuyển dụng</span>
             <AnimatedNavigation route={route}>
@@ -129,12 +138,13 @@ export function StaffFrame({
                       ? "page"
                       : undefined
                   }
+                  title={compactNavigation ? label : undefined}
                   onClick={() => {
                     navigate(id);
                   }}
                 >
                   <Icon size={20} />
-                  {label}
+                  <span className="nav-label">{label}</span>
                 </button>
               ))}
             </AnimatedNavigation>
@@ -146,16 +156,21 @@ export function StaffFrame({
               <Button
                 variant="ghost"
                 aria-current={route === "settings" ? "page" : undefined}
+                title={compactNavigation ? "Cài đặt" : undefined}
                 onClick={() => {
                   navigate("settings");
                 }}
               >
                 <SettingsIcon size={20} />
-                Cài đặt
+                <span className="nav-label">Cài đặt</span>
               </Button>
-              <Button variant="ghost" onClick={logout}>
+              <Button
+                variant="ghost"
+                title={compactNavigation ? "Đăng xuất" : undefined}
+                onClick={logout}
+              >
                 <LogoutIcon size={20} />
-                Đăng xuất
+                <span className="nav-label">Đăng xuất</span>
               </Button>
             </div>
           </aside>

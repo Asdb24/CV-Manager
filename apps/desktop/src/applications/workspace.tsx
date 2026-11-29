@@ -550,17 +550,29 @@ export function ApplicationsWorkspace({
                   </td>
                   <td>{item.stage_label}</td>
                   <td>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-label={"Xem ứng tuyển " + item.position_title}
-                      aria-pressed={item.id === selected}
-                      onClick={() => {
-                        select(item.id);
-                      }}
-                    >
-                      {item.id === selected ? "Đang xem" : "Xem chi tiết"}
-                    </Button>
+                    <div className="application-row-actions">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-label={"Xem ứng tuyển " + item.position_title}
+                        aria-pressed={item.id === selected}
+                        onClick={() => {
+                          select(item.id);
+                        }}
+                      >
+                        {item.id === selected ? "Đang xem" : "Xem chi tiết"}
+                      </Button>
+                      <Button variant="link" asChild>
+                        <a
+                          href={`#review/${encodeURIComponent(item.id)}`}
+                          aria-label={
+                            "Mở màn hình đánh giá " + item.position_title
+                          }
+                        >
+                          Mở màn hình đánh giá
+                        </a>
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}

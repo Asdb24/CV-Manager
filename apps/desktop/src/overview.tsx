@@ -134,8 +134,9 @@ export function OverviewDesk({
       <div className="overview-desk-availability">
         <IconInfoCircle size={18} stroke={1.75} aria-hidden="true" />
         <p>
-          AI chấm điểm, phân công hồ sơ và báo cáo chưa khả dụng trong phiên bản
-          hiện tại. Điểm chưa xác định không được tính là 0.
+          Nhân viên chấm hồ sơ theo bộ tiêu chí đã duyệt; đề xuất AI chỉ để tham
+          khảo và không được tính là điểm. Mức “Chưa rõ” không được tính là 0.
+          Đối chiếu, phân công hồ sơ và báo cáo chưa có trong phiên bản này.
         </p>
       </div>
     </div>

@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-// Runs M2 AI proposal E2E tests against the seeded development stack with AI
+// Runs the M2 AI proposal and review screen E2E tests against the seeded development stack with AI
 // endpoints mocked via page.route. The desktop dev server is started here when
 // it is not already running.
 const root = path.resolve(import.meta.dirname, "../..");
@@ -13,7 +13,7 @@ const timeout = config.network.request_timeout_ms;
 
 export default defineConfig({
   testDir: ".",
-  testMatch: "m2-*.spec.ts",
+  testMatch: ["m2-*.spec.ts", "review.spec.ts"],
   outputDir: path.join(root, ".local/ui-m2"),
   fullyParallel: false,
   workers: 1,

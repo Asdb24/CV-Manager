@@ -2224,3 +2224,38 @@
     outline: 1px solid CanvasText;
   }
 }
+
+/* Compact navigation: icons only, so a side-by-side screen (the CV beside the assessment)
+   gets the width. Labels stay in the accessibility tree and show as the button title.
+   Below 1000px the navigation is a top row and the full labels return. */
+@media (min-width: 1001px) {
+  .new-workspace .workspace-layout.nav-compact {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .new-workspace .nav-compact .workspace-nav {
+    padding: 20px 8px;
+  }
+  .new-workspace .nav-compact .workspace-nav nav button,
+  .new-workspace .nav-compact .nav-meta [data-slot="button"] {
+    justify-content: center;
+    padding: 12px;
+  }
+  .new-workspace .nav-compact .nav-meta {
+    padding-top: 24px;
+  }
+  .new-workspace .nav-compact :is(.nav-label, .nav-section-label, .nav-meta p) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .new-workspace .nav-compact .workspace-main {
+    padding-inline: 24px;
+  }
+  .new-workspace .nav-compact .context-line {
+    padding-block: 8px;
+  }
+}

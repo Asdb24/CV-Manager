@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   AssessmentRepository,
   AssessmentRequestError,
@@ -11,7 +11,9 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
 import { Textarea } from "@cv/ui/reference/components/ui/textarea";
+import { CvPageTarget } from "../documents/page-target";
 import { formatTimestamp, recommendationLabel } from "../format";
+import { deeper, LevelHeading, type HeadingLevel } from "../heading-level";
 import { AiProposalBlock } from "./ai-proposal";
 
 type Draft = Record<
@@ -94,6 +96,40 @@ function draftFrom(context: AssessmentContext): Draft {
   );
 }
 
+/**
+ * The draft after the context was read again (for example once facts were reviewed beside
+ * the panel): unsaved levels stay, citations that are no longer usable are dropped, and a
+ * level left without a basis returns to Unknown, as in `draftFrom`.
+ */
+function keepDraft(context: AssessmentContext, previous: Draft): Draft {
+  const fresh = draftFrom(context);
+  const usable = new Set(context.facts.map((f) => f.review_id));
+  const citing = usable.size > 0 || context.reviewable_facts > 0;
+  return Object.fromEntries(
+    context.criteria.map((criterion) => {
+      const before = previous[criterion.key];
+      if (!before)
+        return [
+          criterion.key,
+          fresh[criterion.key] ?? { level: null, evidence: false, facts: [] },
+        ];
+      const facts = before.facts.filter((id) => usable.has(id));
+      const based = citing ? facts.length > 0 : before.evidence;
+      return [
+        criterion.key,
+        {
+          evidence: before.evidence,
+          facts,
+          level:
+            based && before.level !== null
+              ? Math.min(before.level, levelCap(context, facts))
+              : null,
+        },
+      ];
+    }),
+  );
+}
+
 /** The outcome is unknown: the same key may be resent and the server replays it. */
 function outcomeUnknown(status: number): boolean {
   return status === 0 || status === 408 || status === 429 || status >= 500;
@@ -103,6 +139,168 @@ function totalText(record: AssessmentRecord): string {
   return record.total === null
     ? "Chưa đủ dữ kiện để tính tổng"
     : record.total.replace(".", ",") + " / 5";
+}
+
+const MANDATORY_STATE: Record<string, string> = {
+  pass: "Đạt yêu cầu bắt buộc",
+  fail: "Chưa đạt yêu cầu bắt buộc",
+  unknown: "Yêu cầu bắt buộc: chưa rõ",
+};
+
+const points = new Intl.NumberFormat("vi-VN", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const percent = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+
+/**
+ * The saved staff result: the server's total and recommendation, then the latest revision
+ * criterion by criterion. Display only: the contributions follow the server rule
+ * (weight × level ÷ total positive weight, docs/intelligence/RUBRIC_DEFINITIONS.md) and
+ * are never summed into a total here. AI proposals never appear in this card.
+ */
+function ScoreCard({
+  context,
+  latest,
+  level,
+}: {
+  context: AssessmentContext;
+  latest: AssessmentRecord | null;
+  level: HeadingLevel;
+}) {
+  const titleId = `score-${context.application_id}`;
+  return (
+    <section className="score-breakdown" aria-labelledby={titleId}>
+      <LevelHeading level={level} id={titleId} className="score-card-title">
+        {latest
+          ? `Kết quả đã chấm · phiên bản ${String(latest.revision)}`
+          : "Kết quả đã chấm"}
+      </LevelHeading>
+      <dl className="assessment-summary">
+        <div className="assessment-summary-total">
+          <dt>Tổng điểm</dt>
+          <dd className={latest?.total ? "score-total-value" : undefined}>
+            {latest ? totalText(latest) : "Chưa chấm"}
+          </dd>
+        </div>
+        <div>
+          <dt>Khuyến nghị</dt>
+          <dd>{latest ? recommendationLabel(latest.recommendation) : "—"}</dd>
+        </div>
+        <div>
+          <dt>Bộ tiêu chí</dt>
+          <dd>Phiên bản {context.rubric_version}</dd>
+        </div>
+      </dl>
+      {latest ? (
+        <ScoreBreakdown
+          context={context}
+          record={latest}
+          level={deeper(level)}
+        />
+      ) : (
+        <p className="score-breakdown-text">
+          Chưa có bản đánh giá nào được lưu. Chỉ bản do nhân viên lưu mới được
+          tính điểm.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ScoreBreakdown({
+  context,
+  record,
+  level,
+}: {
+  context: AssessmentContext;
+  record: AssessmentRecord;
+  level: HeadingLevel;
+}) {
+  const weights = context.criteria.map((c) => Math.max(0, Number(c.weight)));
+  const weightTotal = weights.reduce((sum, w) => sum + w, 0);
+  const largestShare = Math.max(...weights, 0) / (weightTotal || 1);
+  const weightedUnknown = context.criteria.some((criterion, index) => {
+    const level = record.ratings.find(
+      (r) => r.criterion_key === criterion.key,
+    )?.level;
+    return (weights[index] ?? 0) > 0 && (level === null || level === undefined);
+  });
+  return (
+    <div className="score-breakdown-body">
+      <div>
+        <LevelHeading level={level} className="score-breakdown-title">
+          Điểm theo tiêu chí
+        </LevelHeading>
+        <p className="score-breakdown-legend">
+          Độ dài thanh theo trọng số; phần tô theo mức đã chấm.
+        </p>
+      </div>
+      <ul className="score-breakdown-list">
+        {context.criteria.map((criterion, index) => {
+          const weight = weights[index] ?? 0;
+          const share = weightTotal > 0 ? weight / weightTotal : 0;
+          const level =
+            record.ratings.find((r) => r.criterion_key === criterion.key)
+              ?.level ?? null;
+          const maximum = share * 5;
+          const contribution = level === null ? null : share * level;
+          const mandatory = record.mandatory[criterion.key];
+          const mandatoryLabel = mandatory
+            ? MANDATORY_STATE[mandatory]
+            : undefined;
+          // The track is the criterion's largest possible contribution, scaled to the
+          // heaviest criterion; the fill is the part this level earns.
+          const track = largestShare > 0 ? (share / largestShare) * 100 : 0;
+          return (
+            <li
+              key={criterion.key}
+              className={level === null ? "score-unknown" : undefined}
+            >
+              <div className="score-breakdown-head">
+                <strong>{criterion.title}</strong>
+                <span>
+                  {level === null ? "Chưa rõ" : `Mức ${String(level)}/5`}
+                </span>
+              </div>
+              <div className="score-track" aria-hidden="true">
+                <div
+                  className="score-track-weight"
+                  style={{ width: `${String(track)}%` }}
+                >
+                  <div
+                    className={
+                      level === null ? "score-fill-unknown" : "score-fill"
+                    }
+                    style={{
+                      width:
+                        level === null
+                          ? "100%"
+                          : `${String((level / 5) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+              <p className="score-breakdown-text">
+                Trọng số {percent.format(share * 100)}% ·{" "}
+                {weight === 0
+                  ? "Không tính vào tổng (trọng số 0)"
+                  : contribution === null
+                    ? "Chưa rõ, không tính là 0 và không có điểm đóng góp"
+                    : `Đóng góp ${points.format(contribution)} / ${points.format(maximum)} điểm`}
+                {mandatoryLabel ? ` · ${mandatoryLabel}` : ""}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="application-help">
+        {weightedUnknown
+          ? "Còn tiêu chí có trọng số ở mức Chưa rõ nên hệ thống chưa tính tổng điểm. Mức Chưa rõ không được tính là 0."
+          : "Hệ thống tính tổng điểm bằng tổng (trọng số × mức) chia cho tổng trọng số, làm tròn hai chữ số. Phần đóng góp chỉ để giải thích tổng điểm."}
+      </p>
+    </div>
+  );
 }
 
 function mandatoryText(criterion: AssessmentContext["criteria"][number]) {
@@ -117,10 +315,19 @@ export function AssessmentPanel({
   session,
   applicationId,
   canWrite,
+  headingLevel = 4,
+  refreshKey = 0,
+  onOpenFacts,
 }: {
   session: MemorySessionState;
   applicationId: string;
   canWrite: boolean;
+  /** Rank of the panel heading on the host screen; the blocks inside go one deeper. */
+  headingLevel?: HeadingLevel;
+  /** Changed by the host after facts were reviewed beside the panel: read them again. */
+  refreshKey?: number;
+  /** Shows the host's fact review when the CV still has unreviewed facts. */
+  onOpenFacts?: (() => void) | undefined;
 }) {
   const repository = useRef(new AssessmentRepository(session));
   const [context, setContext] = useState<AssessmentContext | null>(null);
@@ -144,6 +351,8 @@ export function AssessmentPanel({
   );
   // Reused after a lost response so a retry cannot create a second revision.
   const pendingKey = useRef<string | null>(null);
+  // Set when the CV is shown beside this panel: fact pages turn that view.
+  const showCvPage = useContext(CvPageTarget);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -172,10 +381,32 @@ export function AssessmentPanel({
     };
   }, [load]);
 
+  // Facts reviewed beside the panel: read the context again but keep the unsaved draft.
+  const refreshedFor = useRef(refreshKey);
+  useEffect(() => {
+    if (refreshedFor.current === refreshKey) return;
+    refreshedFor.current = refreshKey;
+    const controller = new AbortController();
+    void repository.current
+      .context(applicationId, controller.signal)
+      .then((value) => {
+        setContext(value);
+        setDraft((previous) => keepDraft(value, previous));
+      })
+      .catch(() => {
+        // The panel keeps what it shows; saving or opening it again reads the facts anew.
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [refreshKey, applicationId]);
+
   if (!context)
     return (
       <section className="assessment-panel" aria-label="Đánh giá hồ sơ">
-        <h4>Đánh giá</h4>
+        <LevelHeading level={headingLevel} className="assessment-heading">
+          Đánh giá
+        </LevelHeading>
         <p role="status">{message ?? "Đang đọc đánh giá…"}</p>
       </section>
     );
@@ -394,8 +625,19 @@ export function AssessmentPanel({
 
   return (
     <section className="assessment-panel" aria-label="Đánh giá hồ sơ">
-      <h4>Đánh giá</h4>
+      <LevelHeading level={headingLevel} className="assessment-heading">
+        Đánh giá
+      </LevelHeading>
+      {/* The saved staff result comes first; the AI proposal below it is advice only. */}
+      {!context.unavailable_reason && (
+        <ScoreCard
+          context={context}
+          latest={latest}
+          level={deeper(headingLevel)}
+        />
+      )}
       <AiProposalBlock
+        headingLevel={deeper(headingLevel)}
         session={session}
         repository={repository.current}
         applicationId={applicationId}
@@ -417,40 +659,41 @@ export function AssessmentPanel({
         <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>
       ) : (
         <>
-          <dl className="assessment-summary">
-            <div>
-              <dt>Tổng điểm</dt>
-              <dd>{latest ? totalText(latest) : "Chưa chấm"}</dd>
-            </div>
-            <div>
-              <dt>Khuyến nghị</dt>
-              <dd>
-                {latest ? recommendationLabel(latest.recommendation) : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt>Bộ tiêu chí</dt>
-              <dd>Phiên bản {context.rubric_version}</dd>
-            </div>
-          </dl>
           {context.archived && (
             <p role="status">
               Hồ sơ ứng tuyển đã lưu trữ. Bạn vẫn xem được lịch sử đánh giá
               nhưng không thể chấm thêm.
             </p>
           )}
-          {reviewFirst && (
-            <p role="status" className="assessment-review-first">
-              CV có {context.reviewable_facts} dữ kiện chưa được duyệt. Mở{" "}
-              <strong>Tài liệu CV → Xem PDF</strong> để xác nhận dữ kiện trước,
-              rồi chọn chúng làm căn cứ khi chấm.
-            </p>
-          )}
+          {reviewFirst &&
+            (onOpenFacts ? (
+              <div role="status" className="assessment-review-first">
+                <p>
+                  CV có {context.reviewable_facts} dữ kiện chưa được duyệt. Xác
+                  nhận dữ kiện ở mục <strong>Dữ kiện trong CV</strong> bên dưới,
+                  rồi chọn chúng làm căn cứ khi chấm.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onOpenFacts}
+                >
+                  Đến mục Dữ kiện trong CV
+                </Button>
+              </div>
+            ) : (
+              <p role="status" className="assessment-review-first">
+                CV có {context.reviewable_facts} dữ kiện chưa được duyệt. Mở{" "}
+                <strong>Tài liệu CV → Xem PDF</strong> để xác nhận dữ kiện
+                trước, rồi chọn chúng làm căn cứ khi chấm.
+              </p>
+            ))}
           <p className="application-help">
             Khuyến nghị chỉ để tham khảo. Nhân viên quyết định giai đoạn tuyển
             dụng.
           </p>
-          <table className="assessment-table">
+          <table className="assessment-table assessment-score-table">
             <thead>
               <tr>
                 <th scope="col">Tiêu chí</th>
@@ -499,8 +742,10 @@ export function AssessmentPanel({
                         <small>{mandatoryText(criterion)}</small>
                       )}
                     </th>
-                    <td>{criterion.weight.replace(".", ",")}%</td>
-                    <td>
+                    <td className="assessment-weight" data-label="Trọng số">
+                      {criterion.weight.replace(".", ",")}%
+                    </td>
+                    <td className="assessment-basis" data-label="Căn cứ">
                       {reviewFirst ? (
                         <span className="assessment-anchor">
                           Chưa có dữ kiện đã duyệt.
@@ -548,6 +793,24 @@ export function AssessmentPanel({
                                   />
                                   {factText(fact)}
                                 </label>
+                                {showCvPage && fact.page !== null && (
+                                  <Button
+                                    type="button"
+                                    variant="link"
+                                    size="sm"
+                                    aria-label={`Xem trang ${String(fact.page)} trong CV`}
+                                    onClick={() => {
+                                      if (fact.page !== null)
+                                        showCvPage({
+                                          documentId: fact.document_id,
+                                          page: fact.page,
+                                          quote: fact.quote ?? undefined,
+                                        });
+                                    }}
+                                  >
+                                    Trang {fact.page}
+                                  </Button>
+                                )}
                               </li>
                             ))}
                           </ul>
@@ -576,7 +839,7 @@ export function AssessmentPanel({
                         </label>
                       )}
                     </td>
-                    <td>
+                    <td className="assessment-level" data-label="Mức">
                       {/* ai-design-check-ignore-next-line use-shared-components -- a native select keeps the disabled levels above the evidence cap and the tooltip listing all five level anchors */}
                       <select
                         id={id}
@@ -711,7 +974,12 @@ export function AssessmentPanel({
           {message && <p role="status">{message}</p>}
           {context.history.length > 0 && (
             <>
-              <h4>Lịch sử đánh giá</h4>
+              <LevelHeading
+                level={deeper(headingLevel)}
+                className="assessment-heading"
+              >
+                Lịch sử đánh giá
+              </LevelHeading>
               <ol className="assessment-history">
                 {context.history.map((item) => (
                   <li key={item.id}>

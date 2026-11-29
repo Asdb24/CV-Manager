@@ -1,67 +1,30 @@
-import { useState } from "react";
 import { Button } from "@cv/ui/reference/components/ui/button";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@cv/ui/reference/components/ui/tabs";
 
-/** Empty capability states carry no fixture identities, ratings or CV content. */
-export function UnavailableReview() {
-  const [tab, setTab] = useState("evaluation");
+/** The review route without an application: how to choose one. */
+export function ReviewStart({
+  openCandidates,
+}: {
+  openCandidates: () => void;
+}) {
   return (
-    <div className="analysis-grid">
-      <section className="document-column" aria-label="Tài liệu hồ sơ">
-        <div className="document-paper">
-          <h2>Tài liệu CV</h2>
-          <p>
-            Để xem hoặc tải CV, mở mục Ứng viên rồi chọn hồ sơ. Màn hình đọc
-            bằng chứng kèm đánh giá chưa khả dụng trong phiên bản hiện tại.
-          </p>
-        </div>
-      </section>
-      <section className="evaluation-column" aria-label="Đánh giá hồ sơ">
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList variant="line" aria-label="Nội dung đánh giá hồ sơ">
-            <TabsTrigger value="evaluation">Đánh giá</TabsTrigger>
-            <TabsTrigger value="questions">Câu hỏi</TabsTrigger>
-            <TabsTrigger value="history">Lịch sử</TabsTrigger>
-          </TabsList>
-          <TabsContent value="evaluation">
-            <div className="evaluation-score">
-              <span>Điểm tổng</span>
-              <strong className="unavailable-score">Chưa xác định</strong>
-              <p>
-                Chức năng chấm điểm chưa khả dụng trong phiên bản hiện tại.
-                Thiếu dữ liệu không tính là 0.
-              </p>
-            </div>
-            <Button disabled aria-describedby="review-unavailable-reason">
-              Sửa đánh giá
-            </Button>
-          </TabsContent>
-          <TabsContent value="questions">
-            <h2>Câu hỏi cho hồ sơ</h2>
-            <p>Chức năng tạo câu hỏi chưa khả dụng trong phiên bản hiện tại.</p>
-          </TabsContent>
-          <TabsContent value="history">
-            <h2>Lịch sử đánh giá</h2>
-            <p>
-              Chưa có bản đánh giá để ghi lịch sử. Để xem nguồn và các lần sửa
-              hồ sơ, mở mục Ứng viên rồi chọn hồ sơ cần xem.
-            </p>
-          </TabsContent>
-        </Tabs>
-        <p className="detail-muted" id="review-unavailable-reason">
-          Chưa có bản đánh giá và bằng chứng được xác nhận để sửa hoặc tạo phiên
-          bản mới. Phần mềm không tự loại ứng viên hoặc công bố kết quả.
-        </p>
-        <Button disabled aria-describedby="review-unavailable-reason">
-          Tạo phiên bản mới
-        </Button>
-      </section>
-    </div>
+    <section
+      className="paper-panel capability-summary"
+      aria-label="Chọn hồ sơ để đánh giá"
+    >
+      <h2>Chọn hồ sơ ứng tuyển để đánh giá</h2>
+      <p>
+        Màn hình đánh giá đặt CV bên cạnh bảng chấm theo tiêu chí và đề xuất AI.
+        Mở mục Ứng viên, chọn ứng viên, rồi bấm “Mở màn hình đánh giá” ở hồ sơ
+        ứng tuyển cần chấm.
+      </p>
+      <Button variant="outline" onClick={openCandidates}>
+        Mở danh sách ứng viên
+      </Button>
+      <p className="comparison-footnote">
+        Chỉ bản đánh giá do nhân viên lưu mới được tính điểm. Mức “Chưa rõ”
+        không được tính là 0 và kết quả đánh giá không tự chuyển giai đoạn.
+      </p>
+    </section>
   );
 }
 
@@ -77,16 +40,16 @@ export function UnavailableComparison({
     >
       <h2>Đối chiếu hồ sơ</h2>
       <p>
-        Chức năng đối chiếu chưa khả dụng trong phiên bản hiện tại. Mở danh sách
-        ứng viên để xem những hồ sơ bạn được phép truy cập.
+        Đối chiếu nhiều hồ sơ cùng vị trí chưa có trong phiên bản này. Bạn có
+        thể mở từng hồ sơ ứng tuyển để xem điểm theo tiêu chí, khuyến nghị và
+        lịch sử đánh giá.
       </p>
       <Button variant="outline" onClick={openCandidates}>
         Mở danh sách ứng viên
       </Button>
       <p className="comparison-footnote">
-        Đối chiếu cần các bản đánh giá đã xác nhận cho cùng vị trí. Thiếu dữ
-        liệu không tính là 0. Phần mềm không tự xếp hạng, tuyển hoặc loại ứng
-        viên.
+        Đối chiếu sẽ chỉ dùng các bản đánh giá đã lưu cho cùng vị trí. Thiếu dữ
+        liệu không tính là 0. Phần mềm không tự tuyển hoặc loại ứng viên.
       </p>
     </section>
   );
@@ -99,8 +62,9 @@ export function UnavailableReports() {
         <div>
           <h2>Báo cáo tuyển dụng</h2>
           <p id="report-unavailable-reason">
-            Chức năng tổng hợp và xuất báo cáo chưa khả dụng trong phiên bản
-            hiện tại.
+            Tổng hợp và xuất báo cáo chưa có trong phiên bản này. Lịch sử đánh
+            giá và lịch sử giai đoạn của từng hồ sơ xem được trong hồ sơ ứng
+            viên.
           </p>
         </div>
         <Button disabled aria-describedby="report-unavailable-reason">
