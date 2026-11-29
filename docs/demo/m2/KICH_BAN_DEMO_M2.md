@@ -11,7 +11,7 @@ Trong buổi demo, người trình bày cần truyền đạt rõ nguyên tắc 
 Bốn điểm nhấn bắt buộc phải chỉ rõ trên màn hình:
 
 1. **Chạy hoàn toàn trên máy (không gửi dữ liệu ra mạng):** Hai mô hình chạy trên máy tính cá nhân, lần lượt từng mô hình để giữ mức dùng RAM trong giới hạn, bảo vệ dữ liệu CV.
-2. **Trích dẫn nguyên văn mở đúng trang PDF:** Mọi nhận định đều gắn kèm đoạn trích nguyên văn từ CV; bấm vào nút số trang sẽ mở đúng trang của đúng phiên bản CV mà AI đã đọc.
+2. **Trích dẫn nguyên văn mở đúng trang PDF:** Nhận định của từng tiêu chí gắn kèm đoạn trích nguyên văn từ CV (tóm tắt, điều cần xác minh và câu hỏi phỏng vấn không có trích dẫn riêng); bấm vào nút số trang sẽ mở đúng trang của đúng phiên bản CV mà AI đã đọc.
 3. **Trung thực với mức "Chưa rõ":** Khi không có đoạn trích hợp lệ hoặc AI chưa đủ chắc chắn, ô mức để "Chưa rõ", không quy về mức 1 hay 0 điểm, và tổng điểm không được tính khi còn tiêu chí Chưa rõ có trọng số.
 4. **Con người quyết định, bắt buộc ghi lý do khi khác đề xuất:** Khi đã gắn đề xuất AI, mọi tiêu chí có mức khác với AI đều phải nhập "Lý do khác đề xuất AI" trước khi lưu, kể cả tiêu chí AI để "Chưa rõ".
 

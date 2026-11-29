@@ -393,7 +393,9 @@ These are checked by automated tests before the holdout run and again on the ins
   a run: the task fails with a stable error code and the desktop shows
   **"Chạy đề xuất AI không thành công"** with a Vietnamese message for that code and the
   "Chạy lại" button.
-- Either way no AI level or total is stored, and staff can still create a manual assessment.
+- Either way nothing from the refused or failed run is stored: no AI level or total of that run.
+  An earlier successful proposal of the same application stays visible, labelled
+  "Đề xuất từ lần chạy trước", and staff can still create a manual assessment.
 - The model process is stopped after each task, including on cancel and crash. No model process
   remains after the app closes.
 - No network call is made by the AI path. No other model or provider is used as a fallback.

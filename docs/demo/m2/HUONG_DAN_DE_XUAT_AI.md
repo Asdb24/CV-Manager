@@ -54,7 +54,7 @@ Khi mô hình AI chưa sẵn sàng, khối hiện "AI chưa khả dụng" kèm l
 
 **Lưu ý khi chờ:**
 
-- **Máy chỉ chạy AI cho một lượt mỗi lúc, chung cho mọi hồ sơ.** Nếu hồ sơ khác đã bấm chạy trước, lượt của bạn xếp hàng phía sau nhưng màn hình vẫn hiện "AI đang đánh giá…", nên có thể phải chờ lâu hơn vài phút. Mỗi lượt có một thời hạn tăng theo số tiêu chí (cấu hình hiện tại: khoảng 6 phút với 4 tiêu chí, khoảng 11 phút với 9 tiêu chí); quá hạn thì lượt chạy báo lỗi.
+- **Máy chỉ chạy một mô hình AI mỗi lúc, chung cho mọi hồ sơ.** Các hồ sơ đang chờ có thể được gom thành một lô (cấu hình hiện tại: tối đa 5 hồ sơ) và chạy cùng nhau. Nếu hồ sơ khác đã bấm chạy trước, hồ sơ của bạn có thể chờ lô đang chạy xong hoặc chạy chung lô với các hồ sơ khác; màn hình vẫn hiện "AI đang đánh giá…", nên có thể phải chờ lâu hơn vài phút. Mỗi lượt có một thời hạn tăng theo số tiêu chí (cấu hình hiện tại: khoảng 6 phút với 4 tiêu chí, khoảng 11 phút với 9 tiêu chí); quá hạn thì lượt chạy báo lỗi.
 - **Bảng chấm vẫn dùng được trong lúc chờ.** Bạn có thể chọn dữ kiện căn cứ và chọn mức bằng tay; khi AI xong, kết quả tự hiện mà không xóa những gì bạn đang nhập và không cần tải lại trang. Riêng khi bạn bấm "Dùng đề xuất" hoặc "Dùng tất cả đề xuất" sau đó, mức AI sẽ thay mức bạn đã chọn tay (xem mục 4).
 - **Có thể rời hồ sơ.** Lượt chạy vẫn tiếp tục khi bạn đóng hồ sơ hoặc chuyển sang hồ sơ khác; mở lại hồ sơ là thấy ngay kết quả hoặc lỗi. Nếu tắt hoặc khởi động lại ứng dụng khi AI đang chạy, lượt chạy dừng và hiện "Lượt chạy AI bị ngắt trước khi xong."; khi cần, bấm "Chạy lại".
 
