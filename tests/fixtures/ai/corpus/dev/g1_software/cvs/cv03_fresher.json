@@ -5,7 +5,7 @@
       "HOÀNG GIA HUY",
       "Junior Tester",
       "Email: huy.hoang.g1@example.vn | Điện thoại: 0900 000 613",
-      "Địa chỉ: Số 3 ngõ 7 đường Thử Nghiệm, Quận Mẫu, Đà Nẵng",
+      "Địa chỉ: Số 3 kiệt 7 đường Thử Nghiệm, Phường Mẫu, TP. Đà Nẵng",
       "Tuổi: 23",
       "Quê quán: Thanh Hóa",
       "Dân tộc: Tày",
@@ -27,7 +27,7 @@
       "- Ghi lỗi trên Jira và tham gia daily standup của nhóm.",
       "",
       "Công ty TNHH Phần mềm Sông Hàn (giả định) — Thực tập sinh QA",
-      "06/2024 – 12/2024 (song song với năm học thứ tư)",
+      "06/2024 – 12/2024 (hè năm ba và học kỳ đầu năm thứ tư)",
       "- Thực hiện kiểm thử theo test case có sẵn cho ứng dụng web đặt lịch khám, ghi lỗi trên Jira theo mẫu của nhóm.",
       "- Viết thêm 30 test case cho chức năng đổi lịch dưới sự hướng dẫn của người kèm cặp.",
       "- Gửi request bằng Postman để kiểm tra API đăng nhập và đặt lịch.",
@@ -40,7 +40,7 @@
       "- Kiểm thử: viết test case, kiểm thử chức năng, kiểm thử hồi quy",
       "- Công cụ: Cypress (JavaScript), Postman, Jira, Git",
       "- Cơ sở dữ liệu: SQL căn bản (MySQL)",
-      "- Chưa từng làm kiểm thử hiệu năng; mới đọc tài liệu giới thiệu JMeter.",
+      "- Chưa từng làm kiểm thử hiệu năng; muốn học thêm mảng này.",
       "- Tiếng Anh: đọc hiểu tài liệu kỹ thuật, TOEIC 650 (2025)",
       "",
       "HOẠT ĐỘNG",
@@ -58,7 +58,7 @@
     },
     {
       "page": 1,
-      "text": "Số 3 ngõ 7 đường Thử Nghiệm, Quận Mẫu, Đà Nẵng"
+      "text": "Số 3 kiệt 7 đường Thử Nghiệm, Phường Mẫu, TP. Đà Nẵng"
     }
   ]
 }

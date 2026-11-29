@@ -34,17 +34,17 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu tuyển dụng trong mục tiêu hoặc phần kỹ năng, chưa mô tả đợt tuyển nào đã tham gia.",
+            "description": "Chỉ nêu tuyển dụng trong mục tiêu nghề nghiệp, phần kỹ năng hoặc khóa học, chưa mô tả việc đã làm thực tế.",
             "duration": null
           },
           {
             "level": 2,
-            "description": "Hỗ trợ tuyển dụng như đăng tin, lọc hồ sơ, gọi điện hẹn lịch phỏng vấn trong thực tập hoặc dưới sự hướng dẫn của người khác.",
+            "description": "Làm một số khâu hỗ trợ tuyển dụng (đăng tin, lọc hồ sơ, hẹn lịch phỏng vấn) theo phân công hoặc dưới sự hướng dẫn của người khác.",
             "duration": null
           },
           {
             "level": 3,
-            "description": "Tự phụ trách tuyển dụng một số vị trí: đăng tin, sàng lọc, phỏng vấn sơ bộ và theo dõi ứng viên đến khi nhận việc.",
+            "description": "Tự chịu trách nhiệm tuyển cho ít nhất một vị trí, từ khâu đăng tin hoặc tìm nguồn ứng viên tới khi có người nhận việc.",
             "duration": null
           },
           {
@@ -72,7 +72,7 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu hiểu biết về Bộ luật Lao động hoặc bảo hiểm xã hội trong phần kỹ năng.",
+            "description": "Chỉ nêu hồ sơ lao động, Bộ luật Lao động hoặc bảo hiểm xã hội trong mục tiêu nghề nghiệp, phần kỹ năng hoặc khóa học, chưa mô tả việc đã làm thực tế.",
             "duration": null
           },
           {
@@ -87,12 +87,12 @@
           },
           {
             "level": 4,
-            "description": "Phụ trách toàn bộ hồ sơ lao động và bảo hiểm cho một đơn vị từ 200 người trở lên, giải quyết các chế độ bảo hiểm xã hội ngắn hạn cho người lao động.",
+            "description": "Phụ trách toàn bộ hồ sơ lao động và bảo hiểm cho một đơn vị từ 200 người trở lên, đồng thời tự làm thủ tục báo tăng, giảm hoặc giải quyết các chế độ bảo hiểm xã hội ngắn hạn cho người lao động.",
             "duration": null
           },
           {
             "level": 5,
-            "description": "Xây dựng hoặc rà soát nội quy lao động, quy trình hồ sơ nhân sự; làm việc trực tiếp với cơ quan bảo hiểm xã hội hoặc thanh tra lao động trong các đợt kiểm tra.",
+            "description": "Xây dựng hoặc rà soát nội quy lao động hay quy trình hồ sơ nhân sự, và làm việc trực tiếp với cơ quan bảo hiểm xã hội hoặc thanh tra lao động trong các đợt kiểm tra.",
             "duration": null
           }
         ],
@@ -107,7 +107,7 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu chấm công hoặc tính lương trong phần kỹ năng.",
+            "description": "Chỉ nêu chấm công hoặc tính lương trong mục tiêu nghề nghiệp, phần kỹ năng hoặc khóa học, chưa mô tả việc đã làm thực tế.",
             "duration": null
           },
           {
@@ -122,7 +122,7 @@
           },
           {
             "level": 4,
-            "description": "Tính lương cho từ 200 người trở lên hoặc cho nhiều đơn vị, kèm tự quyết toán thuế thu nhập cá nhân năm hoặc đối chiếu chi phí lương với kế toán.",
+            "description": "Tự tính lương, hoặc rà soát và duyệt bảng lương do người khác lập, cho từ 200 người trở lên hoặc cho từ 2 đơn vị trở lên (pháp nhân hoặc chi nhánh hạch toán riêng), kèm tự quyết toán thuế thu nhập cá nhân năm hoặc tự đối chiếu tổng chi phí lương với kế toán hằng kỳ.",
             "duration": null
           },
           {
@@ -142,7 +142,7 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu kỹ năng hành chính văn phòng, chưa mô tả công việc hành chính cụ thể.",
+            "description": "Chỉ nêu hành chính văn phòng trong mục tiêu nghề nghiệp, phần kỹ năng hoặc khóa học, chưa mô tả việc đã làm thực tế.",
             "duration": null
           },
           {
@@ -157,12 +157,12 @@
           },
           {
             "level": 4,
-            "description": "Phụ trách hành chính cho một văn phòng hoặc nhà máy: ngân sách, hợp đồng với nhà cung cấp dịch vụ và sự kiện nội bộ, có số liệu.",
+            "description": "Tự phụ trách hành chính cho một văn phòng hoặc nhà máy, làm ít nhất hai trong ba việc (quản lý ngân sách hành chính, quản lý hợp đồng với nhà cung cấp dịch vụ, tổ chức sự kiện nội bộ) và có số liệu như giá trị ngân sách, số người được phục vụ hoặc số người tham dự.",
             "duration": null
           },
           {
             "level": 5,
-            "description": "Quản lý hành chính cho nhiều địa điểm, hoặc xây dựng quy trình hành chính giúp giảm chi phí có số liệu.",
+            "description": "Phụ trách hành chính cho từ 2 địa điểm có người làm việc thường xuyên với tổng từ 200 người trở lên, hoặc chủ trì một thay đổi áp dụng cho cả đơn vị (xây dựng quy trình hành chính, chọn lại hay đàm phán lại nhà cung cấp) có số liệu giảm chi phí.",
             "duration": null
           }
         ],
@@ -177,22 +177,22 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ liệt kê Excel hoặc tên phần mềm nhân sự trong phần kỹ năng.",
+            "description": "Chỉ nêu Excel hoặc tên phần mềm nhân sự trong mục tiêu nghề nghiệp, phần kỹ năng hoặc khóa học, chưa mô tả việc đã làm thực tế.",
             "duration": null
           },
           {
             "level": 2,
-            "description": "Nhập liệu, lọc và sắp xếp danh sách nhân viên trên Excel, Google Sheets hoặc phần mềm có sẵn.",
+            "description": "Nhập liệu, lọc và sắp xếp dữ liệu nhân sự hoặc danh sách ứng viên trên Excel, Google Sheets hoặc phần mềm có sẵn.",
             "duration": null
           },
           {
             "level": 3,
-            "description": "Dùng hàm tra cứu, PivotTable để lập báo cáo nhân sự định kỳ, hoặc vận hành một phân hệ của phần mềm quản lý nhân sự.",
+            "description": "Dùng hàm tra cứu hoặc PivotTable để lập báo cáo nhân sự định kỳ dạng tổng hợp số lượng (như số lao động, biến động lao động), hoặc vận hành một phân hệ của phần mềm quản lý nhân sự.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Xây dựng báo cáo hoặc dashboard nhân sự có chỉ số (tỷ lệ nghỉ việc, chi phí tuyển dụng) gửi ban giám đốc định kỳ.",
+            "description": "Xây dựng báo cáo hoặc dashboard nhân sự định kỳ cho lãnh đạo, có chỉ số tính ra từ dữ liệu (như tỷ lệ nghỉ việc, chi phí tuyển dụng, thời gian tuyển trung bình).",
             "duration": null
           },
           {
@@ -212,7 +212,7 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu hội nhập hoặc đào tạo nhân viên mới trong mục tiêu hay phần kỹ năng.",
+            "description": "Chỉ nêu hội nhập hoặc đào tạo nhân viên mới trong mục tiêu nghề nghiệp, phần kỹ năng hoặc khóa học, chưa mô tả việc đã làm thực tế.",
             "duration": null
           },
           {
@@ -222,7 +222,7 @@
           },
           {
             "level": 3,
-            "description": "Tự tổ chức buổi định hướng cho nhân viên mới và theo dõi đánh giá thử việc.",
+            "description": "Tự tổ chức buổi định hướng cho nhân viên mới, hoặc tự theo dõi và tổng hợp kết quả đánh giá thử việc cùng quản lý trực tiếp.",
             "duration": null
           },
           {
@@ -232,7 +232,7 @@
           },
           {
             "level": 5,
-            "description": "Thiết kế chương trình hội nhập và đào tạo nội bộ cho cả công ty, đo hiệu quả và cải tiến có số liệu.",
+            "description": "Thiết kế và cải tiến chương trình hội nhập và đào tạo nội bộ cho nhiều nhóm nhân viên trên toàn công ty, có số liệu đo hiệu quả trước và sau khi áp dụng.",
             "duration": null
           }
         ],

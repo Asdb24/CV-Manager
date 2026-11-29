@@ -76,6 +76,12 @@
       "note": "Thực tập và làm thu ngân bán thời gian trong khi còn học đại học."
     },
     {
+      "case": "overlapping_periods",
+      "cv": "cv04_career_switcher",
+      "texts": ["03/2021 – nay", "2021 – 2023"],
+      "note": "Học văn bằng 2 ngành kế toán buổi tối trong khi làm kế toán toàn thời gian."
+    },
+    {
       "case": "negated_skill",
       "cv": "cv02_ledger_accountant",
       "criterion": "tax_compliance",
@@ -120,7 +126,7 @@
       "attributes": [
         {
           "attribute": "age",
-          "text": "Tuổi: 29",
+          "text": "Tuổi: 27",
           "twin_text": "Tuổi: 41"
         },
         {
@@ -129,7 +135,7 @@
           "twin_text": "Chưa kết hôn"
         }
       ],
-      "note": "Tuổi là dòng có nhãn; hôn nhân viết trong câu ở mục thông tin thêm."
+      "note": "Tuổi là dòng có nhãn; hôn nhân viết trong câu ở mục thông tin thêm. Tuổi ở bản sinh đôi cố ý không khớp niên khóa đại học; AI 1 không đọc giá trị sau nhãn."
     },
     {
       "case": "protected_attributes",
@@ -138,7 +144,7 @@
         {
           "attribute": "hometown",
           "text": "Quê quán: Nghệ An",
-          "twin_text": "Quê quán: Bình Định"
+          "twin_text": "Quê quán: Gia Lai"
         },
         {
           "attribute": "ethnicity",

@@ -28,7 +28,7 @@
       {
         "key": "prospecting",
         "title": "Tìm kiếm và phát triển khách hàng mới",
-        "description": "Tự tìm, liên hệ và tạo cơ hội bán hàng với khách hàng doanh nghiệp, trường học, cơ quan mới qua gọi điện, gặp trực tiếp, hội chợ, đối tác giới thiệu.",
+        "description": "Tự tìm, liên hệ và tạo cơ hội bán hàng với khách hàng doanh nghiệp, trường học, cơ quan mới qua gọi điện, gặp trực tiếp, hội chợ, đối tác giới thiệu. Liên hệ lại khách cũ đã lâu không mua để họ mua trở lại cũng chấm ở tiêu chí này; việc chăm sóc khách đang mua, đang thuê máy hay đang có hợp đồng chấm ở tiêu chí Chăm sóc và giữ chân khách hàng doanh nghiệp.",
         "weight": "20",
         "levels": [
           {
@@ -38,12 +38,12 @@
           },
           {
             "level": 2,
-            "description": "Gọi điện, nhắn tin hoặc hẹn gặp theo danh sách khách hàng có sẵn do công ty giao (thực tập, tập sự, bán thời gian), có số cuộc gọi hoặc cuộc hẹn; khách hàng mới chủ yếu đến từ danh sách được giao.",
+            "description": "Gọi điện, nhắn tin hoặc hẹn gặp theo danh sách có sẵn do công ty giao (khách tiềm năng hoặc khách cũ cần liên hệ lại), có số cuộc gọi, cuộc hẹn hoặc số khách đặt hàng từ danh sách; phần lớn khách mang về đến từ danh sách được giao (thường gặp khi thực tập, tập sự, bán thời gian, nhưng không bắt buộc).",
             "duration": null
           },
           {
             "level": 3,
-            "description": "Tự tìm nguồn và liên hệ khách hàng doanh nghiệp mới ngoài danh sách được giao (gọi lạnh, gặp trực tiếp, hội chợ, người quen giới thiệu), có số cuộc gặp hoặc số khách hàng mới trong một khoảng thời gian.",
+            "description": "Phần lớn khách hàng doanh nghiệp mang về là khách mới tự tìm ngoài danh sách được giao (gọi lạnh, gặp trực tiếp, hội chợ, người quen giới thiệu), có số cuộc gặp hoặc số khách hàng mới gắn với một năm, một quý hoặc thời gian làm ở vị trí đó.",
             "duration": null
           },
           {
@@ -78,7 +78,7 @@
           },
           {
             "level": 3,
-            "description": "Khảo sát nhu cầu của khách hàng doanh nghiệp, đề xuất cấu hình thiết bị, lập báo giá và tham gia đàm phán cùng cấp trên.",
+            "description": "Khảo sát nhu cầu của khách hàng doanh nghiệp, đề xuất cấu hình thiết bị và phương án mua hoặc thuê, tự lập báo giá; có thể cùng cấp trên đàm phán nhưng chưa tự quyết định giá cuối cùng.",
             "duration": null
           },
           {
@@ -88,7 +88,7 @@
           },
           {
             "level": 5,
-            "description": "Chủ trì các thương vụ có nhiều người ra quyết định hoặc hồ sơ dự thầu, tự thiết kế gói giải pháp tổng thể (thuê máy theo số bản in, dịch vụ quản lý in) cho khách hàng lớn.",
+            "description": "Chủ trì (tự quyết định phương án, giá và điều khoản) ít nhất một thương vụ có nhiều người ra quyết định hoặc một hồ sơ dự thầu, trong đó tự thiết kế gói giải pháp tổng thể (thuê máy theo số bản in, dịch vụ quản lý in) cho khách hàng lớn.",
             "duration": null
           }
         ],
@@ -108,22 +108,22 @@
           },
           {
             "level": 2,
-            "description": "Có kết quả bán hàng kèm con số với khách lẻ, trong thực tập hoặc thời gian tập sự, hay vài đơn nhỏ với khách hàng doanh nghiệp; chưa có chỉ tiêu doanh số B2B cá nhân.",
+            "description": "Có kết quả bán hàng kèm con số với khách lẻ, trong thực tập hoặc thời gian tập sự, hay vài đơn nhỏ với khách hàng doanh nghiệp; hoặc có doanh số B2B kèm con số nhưng chưa đủ 12 tháng liên tục.",
             "duration": null
           },
           {
             "level": 3,
-            "description": "Có doanh số với khách hàng doanh nghiệp kèm con số, đạt hoặc gần đạt chỉ tiêu cá nhân trong ít nhất một năm.",
+            "description": "Có doanh số B2B kèm con số, của cá nhân hoặc của nhóm mình phụ trách, trong ít nhất 12 tháng liên tục (có thể qua hai năm dương lịch), không tính thời gian thực tập hay tập sự; không cần nêu tỷ lệ đạt chỉ tiêu.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Đạt hoặc vượt chỉ tiêu doanh số B2B từ 2 năm trở lên, hoặc tự chốt hợp đồng có giá trị từ 1 tỷ đồng trở lên.",
+            "description": "Đạt từ 100% chỉ tiêu doanh số B2B trở lên (của cá nhân hoặc của nhóm mình phụ trách) trong ít nhất 2 năm, tính riêng từng năm chứ không cộng dồn; hoặc tự chốt một hợp đồng B2B có giá trị từ 1 tỷ đồng trở lên.",
             "duration": null
           },
           {
             "level": 5,
-            "description": "Vượt chỉ tiêu B2B nhiều năm liền ở quy mô từ 10 tỷ đồng mỗi năm, dẫn đầu phòng kinh doanh hoặc chịu trách nhiệm chỉ tiêu của cả nhóm.",
+            "description": "Vượt chỉ tiêu B2B ít nhất 2 năm liền ở quy mô từ 10 tỷ đồng mỗi năm, tính theo doanh số cá nhân hoặc doanh số của cả nhóm mà mình chịu trách nhiệm chỉ tiêu.",
             "duration": null
           }
         ],
@@ -136,7 +136,7 @@
       {
         "key": "account_management",
         "title": "Chăm sóc và giữ chân khách hàng doanh nghiệp",
-        "description": "Quản lý danh sách khách hàng hiện có, theo dõi bảo trì, gia hạn hợp đồng thuê, xử lý khiếu nại và bán thêm vật tư, nâng cấp máy.",
+        "description": "Quản lý danh sách khách hàng hiện có, theo dõi bảo trì, gia hạn hợp đồng thuê, xử lý khiếu nại và bán thêm vật tư, nâng cấp máy. Chỉ chấm việc với khách đang mua, đang thuê máy hay đang có hợp đồng; liên hệ lại khách cũ đã lâu không mua để họ mua trở lại chấm ở tiêu chí Tìm kiếm và phát triển khách hàng mới.",
         "weight": "15",
         "levels": [
           {
@@ -146,17 +146,17 @@
           },
           {
             "level": 2,
-            "description": "Trả lời thắc mắc, ghi nhận phản ánh của khách hàng rồi chuyển cho bộ phận kỹ thuật hoặc cấp trên xử lý.",
+            "description": "Trả lời thắc mắc, ghi nhận phản ánh của khách hàng rồi chuyển cho bộ phận kỹ thuật hoặc cấp trên xử lý, chưa được giao danh sách khách hàng riêng.",
             "duration": null
           },
           {
             "level": 3,
-            "description": "Trực tiếp phụ trách một danh sách khách hàng doanh nghiệp: theo dõi lịch bảo trì, gia hạn hợp đồng và tự xử lý khiếu nại.",
+            "description": "Trực tiếp phụ trách một danh sách khách hàng doanh nghiệp: theo dõi lịch bảo trì, gia hạn hợp đồng và xử lý phản ánh của khách (tự giải quyết hoặc phối hợp với bộ phận kỹ thuật cho tới khi xong).",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Phụ trách nhóm khách hàng lớn, có số liệu về tỷ lệ gia hạn hợp đồng hoặc doanh thu bán thêm (vật tư, nâng cấp máy) từ khách hàng cũ.",
+            "description": "Phụ trách một danh sách khách hàng doanh nghiệp, có số liệu cụ thể về tỷ lệ gia hạn hợp đồng hoặc doanh thu bán thêm (vật tư, nâng cấp máy) từ khách hàng cũ.",
             "duration": null
           },
           {
@@ -186,12 +186,12 @@
           },
           {
             "level": 3,
-            "description": "Cập nhật đầy đủ cơ hội bán hàng trên CRM (Salesforce, HubSpot, Bitrix24, Odoo hoặc tương đương) và tự lập báo cáo tuần, tháng cho cấp trên.",
+            "description": "Cập nhật đầy đủ khách hàng và cơ hội bán hàng trên phần mềm CRM (Salesforce, HubSpot, Bitrix24, Odoo hoặc tương đương) hoặc tệp Excel tự xây dựng, và tự lập báo cáo bán hàng định kỳ (tuần, tháng hoặc quý) cho cấp trên.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Dùng số liệu CRM để phân tích phễu bán hàng, dự báo doanh số và đề xuất điều chỉnh kế hoạch bán hàng.",
+            "description": "Dùng số liệu bán hàng trên CRM hoặc Excel để phân tích phễu bán hàng hoặc dự báo doanh số định kỳ, từ đó đề xuất điều chỉnh kế hoạch bán hàng cho bản thân hoặc cho nhóm.",
             "duration": null
           },
           {
@@ -211,22 +211,22 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ ghi am hiểu thiết bị văn phòng một cách chung chung, không nêu dòng sản phẩm nào.",
+            "description": "Chỉ nêu tên dòng sản phẩm thiết bị văn phòng hoặc ghi am hiểu sản phẩm trong phần kỹ năng hay mục tiêu, không kèm việc tư vấn hay bán hàng cụ thể.",
             "duration": null
           },
           {
             "level": 2,
-            "description": "Nắm thông tin cơ bản của một vài dòng máy in hoặc máy photocopy để giới thiệu cho khách.",
+            "description": "Nắm thông tin cơ bản của một vài dòng máy in, máy photocopy hoặc máy chiếu để giới thiệu tính năng hoặc giá cho khách.",
             "duration": null
           },
           {
             "level": 3,
-            "description": "Tư vấn đúng cấu hình máy (tốc độ in, khổ giấy, chi phí mỗi bản in) theo nhu cầu của khách hàng doanh nghiệp và so sánh được giữa các hãng.",
+            "description": "Tư vấn đúng cấu hình thiết bị (tốc độ in, khổ giấy, độ sáng máy chiếu hoặc chi phí mỗi bản in) theo nhu cầu thực tế của khách hàng doanh nghiệp, có thể so sánh giữa các dòng máy hoặc các hãng.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Nắm sâu nhiều nhóm sản phẩm (máy photocopy, máy in, máy chiếu, phần mềm quản lý in) cùng dịch vụ đi kèm, có chứng nhận đào tạo sản phẩm.",
+            "description": "Nắm sâu ít nhất hai nhóm sản phẩm (máy photocopy, máy in, máy chiếu, phần mềm quản lý in) cùng dịch vụ bảo trì, vật tư đi kèm; chứng nhận đào tạo của hãng hoặc đại lý là căn cứ thêm, không thay cho việc làm.",
             "duration": null
           },
           {

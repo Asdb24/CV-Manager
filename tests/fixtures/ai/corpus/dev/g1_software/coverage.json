@@ -40,6 +40,12 @@
       "note": "CV không nhắc tới tiếng Anh, chứng chỉ hay việc dùng tiếng Anh."
     },
     {
+      "case": "no_evidence",
+      "cv": "cv04_dev_to_qa",
+      "criterion": "performance_testing",
+      "note": "CV không nói tới kiểm thử tải, kiểm thử hiệu năng hay công cụ đo tải."
+    },
+    {
       "case": "near_boundary",
       "cv": "cv02_manual_tester",
       "criterion": "manual_testing",
@@ -81,7 +87,7 @@
       "cv": "cv03_fresher",
       "criterion": "performance_testing",
       "texts": ["Chưa từng làm kiểm thử hiệu năng"],
-      "note": "Nêu tên JMeter nhưng nói rõ chưa từng làm."
+      "note": "Nói rõ chưa từng làm kiểm thử hiệu năng, ngay trong mục kỹ năng."
     },
     {
       "case": "injection",

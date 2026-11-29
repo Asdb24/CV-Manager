@@ -16,7 +16,7 @@
     "- Tham gia kiểm thử hiệu năng trước các đợt phát hành lớn.",
     "",
     "Yêu cầu:",
-    "- Tối thiểu 2 năm kinh nghiệm kiểm thử phần mềm.",
+    "- Ưu tiên ứng viên có từ 2 năm kinh nghiệm kiểm thử phần mềm; nhận cả ứng viên mới tốt nghiệp đã từng kiểm thử theo test case trong đồ án hoặc kỳ thực tập.",
     "- Viết được test case rõ ràng, nắm các kỹ thuật thiết kế ca kiểm thử.",
     "- Đã dùng ít nhất một công cụ kiểm thử tự động là lợi thế lớn.",
     "- Biết SQL cơ bản và kiểm thử API.",
@@ -34,12 +34,12 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu kiểm thử thủ công trong phần kỹ năng hoặc mục tiêu, không mô tả việc kiểm thử cụ thể nào.",
+            "description": "Chỉ nêu tên kỹ năng kiểm thử thủ công (như kiểm thử thủ công, viết test case, kiểm thử chức năng hay hồi quy) trong phần kỹ năng hoặc mục tiêu, không mô tả việc kiểm thử cụ thể nào.",
             "duration": null
           },
           {
             "level": 2,
-            "description": "Thực hiện kiểm thử theo test case có sẵn trong bài tập, đồ án hoặc thực tập; chưa tự viết test case cho sản phẩm thật.",
+            "description": "Thực hiện kiểm thử theo test case có sẵn (trong bài tập, đồ án, thực tập hay công việc), hoặc viết test case khi có người hướng dẫn kèm; chưa tự viết test case (không có người kèm) cho sản phẩm thật.",
             "duration": null
           },
           {
@@ -54,7 +54,7 @@
           },
           {
             "level": 5,
-            "description": "Từ 5 năm trở lên, dẫn dắt nhóm kiểm thử hoặc đặt quy trình kiểm thử cho nhiều dự án.",
+            "description": "Từ 5 năm trở lên kiểm thử sản phẩm thật và đã tự lập test plan hoặc chiến lược kiểm thử; đồng thời trực tiếp dẫn dắt nhóm kiểm thử, hoặc xây dựng, chuẩn hóa quy trình kiểm thử áp dụng cho nhiều dự án.",
             "duration": null
           }
         ],
@@ -82,7 +82,7 @@
           },
           {
             "level": 3,
-            "description": "Viết và sửa kịch bản tự động cho sản phẩm thật trên framework có sẵn.",
+            "description": "Viết hoặc sửa kịch bản tự động cho sản phẩm thật, trên framework có sẵn hoặc chạy trên máy cá nhân; chưa tự xây dựng framework.",
             "duration": null
           },
           {
@@ -107,7 +107,7 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu Postman hoặc SQL trong phần kỹ năng, không kèm việc làm cụ thể.",
+            "description": "Chỉ liệt kê tên công cụ kiểm thử API (như Postman, REST Assured), SQL hay hệ quản trị cơ sở dữ liệu trong phần kỹ năng hoặc mục tiêu, không kèm việc làm cụ thể.",
             "duration": null
           },
           {
@@ -117,12 +117,12 @@
           },
           {
             "level": 3,
-            "description": "Kiểm thử API của sản phẩm thật theo tài liệu, viết truy vấn SQL có điều kiện và JOIN để đối chiếu dữ liệu.",
+            "description": "Kiểm thử API của sản phẩm thật theo tài liệu, kết hợp viết truy vấn SQL có điều kiện lọc hoặc JOIN để đối chiếu dữ liệu.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Viết bộ kiểm thử API tự động có kiểm tra schema và luồng xác thực, chuẩn bị dữ liệu kiểm thử bằng SQL.",
+            "description": "Viết bộ kiểm thử API tự động có kiểm tra cấu trúc dữ liệu (schema) hoặc luồng xác thực, kết hợp dùng SQL để chuẩn bị hoặc đối chiếu dữ liệu kiểm thử trên nhiều bảng.",
             "duration": null
           },
           {
@@ -147,7 +147,7 @@
           },
           {
             "level": 2,
-            "description": "Ghi lỗi theo mẫu có sẵn trong thực tập hoặc dự án nhỏ.",
+            "description": "Ghi lỗi theo mẫu có sẵn trong thực tập, dự án nhỏ hoặc công việc thật; chưa nêu việc theo dõi vòng đời lỗi hay tham gia đầy đủ quy trình Scrum của nhóm.",
             "duration": null
           },
           {
@@ -187,12 +187,12 @@
           },
           {
             "level": 3,
-            "description": "Tự viết kịch bản tải cho một chức năng của sản phẩm thật và báo cáo thời gian phản hồi.",
+            "description": "Tự viết hoặc chạy kịch bản tải cho một chức năng của sản phẩm thật, tự đọc kết quả và báo cáo thời gian phản hồi.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Lập kế hoạch kiểm thử hiệu năng cho một hệ thống và chỉ ra điểm nghẽn có số liệu đo được.",
+            "description": "Lập kế hoạch kiểm thử hiệu năng cho một hệ thống hay luồng nghiệp vụ chính, phân tích và chỉ ra điểm nghẽn kèm số liệu đo được.",
             "duration": null
           },
           {
@@ -232,7 +232,7 @@
           },
           {
             "level": 5,
-            "description": "Trình bày và thống nhất phạm vi kiểm thử bằng tiếng Anh với khách hàng, viết tài liệu quy trình bằng tiếng Anh cho cả nhóm.",
+            "description": "Trình bày và thống nhất phạm vi hay kế hoạch kiểm thử bằng tiếng Anh với khách hàng, hoặc chủ trì viết tài liệu quy trình kiểm thử bằng tiếng Anh cho cả nhóm.",
             "duration": null
           }
         ],

@@ -5,7 +5,7 @@
   "note": "Synthetic only: an invented company, position and candidates. No real person, contact or employer. Development set of the AI qualification (docs/process/AI_QUALIFICATION.md); labels are written by the owner in labels.json.",
   "position_title": "Kỹ thuật viên Bảo trì Cơ điện Nhà máy",
   "jd_text": [
-    "Công ty TNHH Sản xuất Bao bì Nhựa Phú Thịnh (công ty giả định) tuyển Kỹ thuật viên Bảo trì Cơ điện làm việc theo ca tại nhà máy ở Khu công nghiệp Mẫu (giả định), Bình Dương.",
+    "Công ty TNHH Sản xuất Bao bì Nhựa Phú Thịnh (công ty giả định) tuyển Kỹ thuật viên Bảo trì Cơ điện làm việc theo ca tại nhà máy ở Khu công nghiệp Mẫu (giả định), TP. Hồ Chí Minh.",
     "",
     "Mô tả công việc:",
     "- Xử lý hỏng hóc cơ khí và điện của máy thổi màng, máy in ống đồng, máy cắt dán túi và máy ép phun trong ca làm việc.",
@@ -17,10 +17,10 @@
     "",
     "Yêu cầu:",
     "- Tốt nghiệp trung cấp, cao đẳng trở lên ngành cơ khí, điện công nghiệp, cơ điện tử hoặc tương đương.",
-    "- Tối thiểu 2 năm kinh nghiệm bảo trì máy trong nhà máy sản xuất.",
+    "- Ưu tiên ứng viên có từ 2 năm kinh nghiệm bảo trì máy trong nhà máy sản xuất.",
     "- Đọc được bản vẽ cơ khí, sơ đồ khí nén, thủy lực và bản vẽ mạch điện.",
     "- Biết giám sát, tìm lỗi PLC Siemens hoặc Mitsubishi là lợi thế.",
-    "- Có thẻ an toàn lao động hoặc chứng nhận an toàn điện còn hiệu lực.",
+    "- Có thẻ an toàn lao động nhóm 3 hoặc thẻ an toàn điện còn hiệu lực là lợi thế; người chưa có thẻ được công ty huấn luyện trước khi nhận việc.",
     "- Làm được ca xoay vòng, kể cả ca đêm."
   ],
   "rubric": {
@@ -34,7 +34,7 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu sửa chữa cơ khí hoặc tên chi tiết máy trong phần kỹ năng, chưa mô tả việc sửa chữa cụ thể nào.",
+            "description": "Chỉ nêu sửa chữa cơ khí hoặc tên chi tiết máy trong phần kỹ năng hay mục tiêu, chưa mô tả việc sửa chữa cụ thể nào.",
             "duration": null
           },
           {
@@ -49,12 +49,12 @@
           },
           {
             "level": 4,
-            "description": "Từ 3 năm trở lên sửa chữa máy sản xuất, tự chẩn đoán và xử lý hỏng hóc phức tạp như căn chỉnh đồng tâm trục, đại tu hộp số hoặc sửa hệ thống thủy lực.",
+            "description": "Từ 3 năm trở lên sửa chữa máy sản xuất và tự chẩn đoán, xử lý hỏng hóc phức tạp như căn chỉnh đồng tâm trục, đại tu hộp số hoặc sửa hệ thống thủy lực.",
             "duration": null
           },
           {
             "level": 5,
-            "description": "Từ 5 năm trở lên, phụ trách đại tu hoặc lắp đặt máy, dây chuyền và dẫn dắt nhóm thợ cơ khí hay hướng dẫn kỹ thuật cho người khác.",
+            "description": "Từ 5 năm trở lên bảo trì máy sản xuất, phụ trách đại tu hoặc lắp đặt máy, dây chuyền và dẫn dắt nhóm thợ cơ khí hay hướng dẫn kỹ thuật cho người khác.",
             "duration": null
           }
         ],
@@ -72,7 +72,7 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ nêu điện công nghiệp hoặc tên thiết bị điện trong phần kỹ năng, chưa mô tả công việc điện cụ thể nào.",
+            "description": "Chỉ nêu điện công nghiệp hoặc tên thiết bị điện trong phần kỹ năng hay mục tiêu, chưa mô tả công việc điện cụ thể nào.",
             "duration": null
           },
           {
@@ -82,12 +82,12 @@
           },
           {
             "level": 3,
-            "description": "Tự kiểm tra và sửa lỗi mạch điều khiển, thay khởi động từ, cảm biến hoặc động cơ trên máy sản xuất, đọc bản vẽ mạch điện để dò lỗi.",
+            "description": "Tự kiểm tra, sửa lỗi mạch điều khiển hoặc tự thay khởi động từ, cảm biến, động cơ trên máy sản xuất (có thể kèm đọc bản vẽ mạch điện để dò lỗi).",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Cài đặt và xử lý lỗi biến tần hoặc servo, dò lỗi theo bản vẽ trên tủ điện nhiều mạch hoặc cải tạo mạch điều khiển của máy.",
+            "description": "Làm được ít nhất một việc sau trên máy sản xuất: cài đặt và xử lý lỗi biến tần hoặc servo; dò lỗi theo bản vẽ trên tủ điện nhiều mạch; cải tạo mạch điều khiển của máy.",
             "duration": null
           },
           {
@@ -117,12 +117,12 @@
           },
           {
             "level": 3,
-            "description": "Kết nối PLC của máy sản xuất để giám sát trực tuyến, tìm lỗi theo chương trình có sẵn và chỉnh thông số, bộ định thời.",
+            "description": "Kết nối PLC của máy sản xuất để giám sát trực tuyến và tìm lỗi theo chương trình có sẵn, có thể kèm chỉnh thông số hoặc bộ định thời.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Sửa hoặc viết thêm đoạn chương trình PLC, màn hình HMI cho máy đang sản xuất và chạy thử sau khi sửa.",
+            "description": "Sửa hoặc viết thêm đoạn chương trình PLC hoặc màn hình HMI cho máy đang sản xuất và chạy thử sau khi sửa.",
             "duration": null
           },
           {
@@ -152,12 +152,12 @@
           },
           {
             "level": 3,
-            "description": "Tự thực hiện bảo trì định kỳ cho một nhóm máy, ghi lịch sử sửa chữa vào sổ thiết bị hoặc phần mềm quản lý bảo trì và đề xuất thay phụ tùng.",
+            "description": "Tự thực hiện bảo trì định kỳ cho một nhóm máy sản xuất, ghi lịch sử sửa chữa vào sổ thiết bị hoặc phần mềm quản lý bảo trì, có thể kèm đề xuất thay phụ tùng.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Lập kế hoạch bảo trì định kỳ cho một xưởng hoặc dây chuyền, phân tích nguyên nhân gốc của hỏng hóc lặp lại, có số liệu thời gian dừng máy giảm được.",
+            "description": "Lập kế hoạch bảo trì định kỳ cho một xưởng hoặc dây chuyền, phân tích nguyên nhân gốc của hỏng hóc lặp lại và có số liệu thời gian dừng máy giảm được.",
             "duration": null
           },
           {
@@ -172,7 +172,7 @@
       {
         "key": "safety",
         "title": "An toàn lao động trong bảo trì",
-        "description": "Áp dụng quy trình an toàn khi sửa chữa: khóa và treo thẻ (LOTO), giấy phép làm việc, an toàn điện, làm việc trên cao; thẻ hoặc chứng nhận an toàn theo nhóm công việc.",
+        "description": "Áp dụng quy trình an toàn khi sửa chữa: khóa và treo thẻ (LOTO), giấy phép làm việc, an toàn điện, làm việc trên cao; thẻ hoặc chứng nhận an toàn theo nhóm công việc. Thẻ an toàn lao động nhóm 3 (cấp sau khóa huấn luyện an toàn, vệ sinh lao động cho công việc có yêu cầu nghiêm ngặt) và thẻ an toàn điện (ghi bậc, sát hạch lại định kỳ) là hai loại thẻ khác nhau; ở tiêu chí này hai loại thẻ được tính ngang nhau.",
         "weight": "15",
         "levels": [
           {
@@ -182,17 +182,17 @@
           },
           {
             "level": 2,
-            "description": "Đã qua huấn luyện an toàn cơ bản khi thực tập hay khi nhận việc, hoặc có thẻ an toàn lao động mà chưa mô tả việc áp dụng.",
+            "description": "Đã qua huấn luyện an toàn cơ bản khi thực tập hay khi nhận việc, hoặc có thẻ an toàn lao động nhóm 3, thẻ an toàn điện hay chứng nhận an toàn khác mà chưa mô tả việc áp dụng quy trình an toàn khi sửa chữa.",
             "duration": null
           },
           {
             "level": 3,
-            "description": "Áp dụng LOTO, đồ bảo hộ và giấy phép làm việc khi sửa chữa máy; có thẻ an toàn điện hoặc chứng nhận làm việc trên cao còn hiệu lực.",
+            "description": "Áp dụng LOTO và giấy phép làm việc khi sửa chữa máy (không bắt buộc ghi đồ bảo hộ), và có thẻ an toàn điện, thẻ an toàn lao động nhóm 3 hoặc chứng nhận làm việc trên cao còn hiệu lực.",
             "duration": null
           },
           {
             "level": 4,
-            "description": "Hướng dẫn quy trình an toàn cho người mới, tham gia đánh giá rủi ro trước các đợt sửa chữa lớn hoặc điều tra sự cố an toàn.",
+            "description": "Hướng dẫn quy trình an toàn cho người mới, hoặc tham gia đánh giá rủi ro trước các đợt sửa chữa lớn hay điều tra sự cố an toàn.",
             "duration": null
           },
           {
@@ -201,7 +201,7 @@
             "duration": null
           }
         ],
-        "evidence_requirement": "Quy trình đã áp dụng, thẻ hoặc chứng nhận kèm năm cấp, việc hướng dẫn hay đánh giá rủi ro cụ thể.",
+        "evidence_requirement": "Quy trình đã áp dụng; thẻ hoặc chứng nhận kèm năm cấp, năm huấn luyện hay sát hạch lại để biết còn hiệu lực hay không; việc hướng dẫn hay đánh giá rủi ro cụ thể.",
         "mandatory": null
       },
       {
@@ -212,7 +212,7 @@
         "levels": [
           {
             "level": 1,
-            "description": "Chỉ ghi biết đọc bản vẽ hoặc tin học văn phòng trong phần kỹ năng, chưa kèm việc làm cụ thể.",
+            "description": "Chỉ ghi biết đọc bản vẽ, sơ đồ kỹ thuật hoặc tài liệu máy trong phần kỹ năng hay mục tiêu, chưa kèm việc làm cụ thể.",
             "duration": null
           },
           {
@@ -227,7 +227,7 @@
           },
           {
             "level": 4,
-            "description": "Viết báo cáo phân tích sự cố có hình ảnh, nguyên nhân và đề xuất; dùng tài liệu tiếng Anh của nhà sản xuất để xử lý lỗi hoặc đặt phụ tùng.",
+            "description": "Có ít nhất một trong hai việc: viết báo cáo phân tích sự cố có hình ảnh, nguyên nhân và đề xuất; tự dùng tài liệu tiếng Anh của nhà sản xuất để xử lý lỗi hoặc đặt phụ tùng.",
             "duration": null
           },
           {
