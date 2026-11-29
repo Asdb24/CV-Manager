@@ -192,9 +192,20 @@ to get its original's levels and statuses.
   using only the rubric level descriptions. A teacher may label too.
 - Labels are written before any model output for that CV is seen, and before the group's
   `coverage.json` is read. `python -m scripts.ai_corpus sheet <group>` writes what a labeller
-  reads (the JD, the rubric with its level descriptions and policy, every CV's text, nothing of
-  `coverage.json`) to `.local/ai-label/`; the Vietnamese step-by-step guide is
+  reads (the reference month, the JD, the rubric with its level descriptions, the policy in the
+  order the backend applies it, every CV's text, nothing of `coverage.json`) to
+  `.local/ai-label/`; the Vietnamese step-by-step guide is
   [tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md](../../tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md).
+- Labellers read every development CV as submitted in the reference month 11/2026
+  (`REFERENCE_MONTH` in `scripts/ai_corpus.py`, printed at the top of every sheet): "nay",
+  "hiện nay" and "hiện tại" mean 11/2026, and a period counts both its first and its last month
+  (the guide, section "Tháng tham chiếu", has the full rule). The AI prompts are not given this
+  month, so the model may count an open period ("– nay") near a year threshold differently from
+  the labels. This is a known limitation, left for later.
+- The sheet lists the recommendation policy in the order `cv_foundation.scoring` applies it
+  (`policy.precedence`): a weighted or mandatory criterion still Unknown gives "Chờ bổ sung",
+  then a mandatory failure gives the policy's `mandatory_fail`, and only then the interval of
+  the total decides.
 - With two labellers, disagreements are discussed and one final label is recorded, for those
   pairs only. Agreement between the labellers before discussion is reported.
 - Holdout CVs and labels live in `.local/ai-corpus/holdout/`, outside Git. Coding agents and
@@ -375,10 +386,14 @@ and R2 (memory).
 
 These are checked by automated tests before the holdout run and again on the installed build:
 
-- Missing or corrupted model file, wrong SHA-256, runtime crash, timeout, memory limit, or
-  `ai.enabled = false`: the task fails with a stable error code, the desktop shows
-  **"AI chưa khả dụng"** with a Vietnamese reason, no AI level or total is stored, and staff can
-  still create a manual assessment.
+- `ai.enabled = false`, or a missing or corrupted model file or wrong SHA-256 found before a
+  run: no task starts, the desktop shows **"AI chưa khả dụng"** with a Vietnamese reason, and
+  "Chạy đề xuất AI" is disabled.
+- Missing or corrupted model file, wrong SHA-256, runtime crash, timeout or memory limit during
+  a run: the task fails with a stable error code and the desktop shows
+  **"Chạy đề xuất AI không thành công"** with a Vietnamese message for that code and the
+  "Chạy lại" button.
+- Either way no AI level or total is stored, and staff can still create a manual assessment.
 - The model process is stopped after each task, including on cancel and crash. No model process
   remains after the app closes.
 - No network call is made by the AI path. No other model or provider is used as a fallback.

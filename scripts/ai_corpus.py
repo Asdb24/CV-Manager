@@ -26,8 +26,9 @@ A group is one folder below tests/fixtures/ai/corpus/dev, named `g<n>_<occupatio
   mentions carry the text that replaces them in the CV's twin (twin_cv), for the Q2 twin check.
 - labels.json: the human labels (LabelFile), written by the owner and a teacher before they
   see any model output for the CV. It ships as a template with every value null
-  (`template`); this module never writes a label. `sheet` writes what a labeller reads (the JD,
-  the rubric with its level descriptions and policy, each CV's text) as one Vietnamese
+  (`template`); this module never writes a label. `sheet` writes what a labeller reads (the
+  reference month, the JD, the rubric with its level descriptions and its policy in the order
+  scoring applies it, each CV's text) as one Vietnamese
   Markdown page outside Git, without coverage.json (the labellers' guide is
   tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md).
 
@@ -69,7 +70,7 @@ from cv_foundation.rubric_contracts import (
     RubricDefinition,
     quality,
 )
-from cv_foundation.scoring import Outcome, score
+from cv_foundation.scoring import PRECEDENCE, Outcome, score
 from cv_foundation.settings import ClosedModel
 from cv_worker.local_ai.ai1 import CriterionBrief
 from cv_worker.local_ai.citations import (
@@ -92,6 +93,10 @@ SHEET_OUTPUT = ROOT / ".local/ai-label"
 # Never written here: the holdout lives below it (AI_QUALIFICATION, section 2).
 HOLDOUT_PARENT = ROOT / ".local/ai-corpus"
 GUIDE = DEV_ROOT / "HUONG_DAN_GAN_NHAN.md"
+# The month labellers read "nay", "hiện nay" and "hiện tại" in a CV as (the guide, section
+# "Tháng tham chiếu"), printed at the top of every sheet. The AI prompts are not given it: a
+# known limitation (docs/process/AI_QUALIFICATION.md, Labelling).
+REFERENCE_MONTH = "11/2026"
 GROUP_FILE = "group.json"
 COVERAGE_FILE = "coverage.json"
 LABELS_FILE = "labels.json"
@@ -1387,10 +1392,12 @@ def _cell(text: str) -> str:
 
 
 def label_sheet(group: Group) -> str:
-    """What a labeller reads before labelling one group, as Vietnamese Markdown: the position
-    and JD, every criterion with its weight, mandatory rule, evidence requirement and five level
-    descriptions, the recommendation policy, then each CV's text page by page and the keys to
-    fill in labels.json. Nothing of coverage.json (the cases each CV holds) and no label."""
+    """What a labeller reads before labelling one group, as Vietnamese Markdown: the reference
+    month, the position and JD, every criterion with its weight, mandatory rule, evidence
+    requirement and five level descriptions, the recommendation policy in the order
+    cv_foundation.scoring applies it (PRECEDENCE: Unknown, then a mandatory failure, then the
+    interval of the total), then each CV's text page by page and the keys to fill in labels.json.
+    Nothing of coverage.json (the cases each CV holds) and no label."""
     file = group.file
     rubric = file.rubric
     keys = ", ".join(f"`{key}`" for key in group.keys())
@@ -1403,6 +1410,10 @@ def label_sheet(group: Group) -> str:
         f"Ghi nhãn vào `{_shown(group.path / LABELS_FILE)}`, theo hướng dẫn "
         f"`{_shown(GUIDE)}`. Chỉ dựa vào mô tả mức dưới đây; ghi nhãn trước khi xem bất kỳ kết "
         "quả AI nào của CV, và không mở `coverage.json` trước khi gán xong.",
+        "",
+        f'Tháng tham chiếu: {REFERENCE_MONTH}. Đọc "nay", "hiện nay", "hiện tại" trong CV là '
+        f"tháng {REFERENCE_MONTH}; thời gian tính theo tháng, kể cả tháng bắt đầu và tháng kết "
+        'thúc (mục "Tháng tham chiếu" của hướng dẫn).',
         "",
         "## Tin tuyển dụng",
         "",
@@ -1436,19 +1447,32 @@ def label_sheet(group: Group) -> str:
     policy = rubric.policy
     out += [
         "",
-        "### Khuyến nghị theo tổng điểm",
+        "### Khuyến nghị",
         "",
         "Tổng điểm = tổng (trọng số × mức) / 100, trên thang 1–5.",
         "",
-        *(
-            f"- {'[' if interval.lower_closed else '('}{_number(interval.lower)}; "
-            f"{_number(interval.upper)}{']' if interval.upper_closed else ')'}: "
-            f"{RECOMMENDATION_VI[interval.recommendation]}"
-            for interval in policy.intervals
-        ),
-        f"- Không đạt mức bắt buộc: {RECOMMENDATION_VI[policy.mandatory_fail]}",
-        f"- Còn tiêu chí Chưa rõ: {RECOMMENDATION_VI[policy.weighted_unknown]}",
     ]
+    if policy.precedence == PRECEDENCE:
+        # The order of cv_foundation.scoring.score: the first rule that holds decides.
+        out += [
+            "Xét lần lượt từ trên xuống; điều đầu tiên đúng quyết định khuyến nghị:",
+            "",
+            "1. Có tiêu chí Chưa rõ (tiêu chí có trọng số hoặc có mức bắt buộc): "
+            f"{RECOMMENDATION_VI[policy.weighted_unknown]}",
+            f"2. Có tiêu chí không đạt mức bắt buộc: {RECOMMENDATION_VI[policy.mandatory_fail]}",
+            "3. Còn lại, theo tổng điểm:",
+            *(
+                f"   - {'[' if interval.lower_closed else '('}{_number(interval.lower)}; "
+                f"{_number(interval.upper)}{']' if interval.upper_closed else ')'}: "
+                f"{RECOMMENDATION_VI[interval.recommendation]}"
+                for interval in policy.intervals
+            ),
+        ]
+    else:
+        out += [
+            "Bộ tiêu chí chưa khai báo thứ tự xét khuyến nghị, nên mọi CV đều là "
+            f"{RECOMMENDATION_VI['pending']}."
+        ]
     for number, cv in enumerate(group.cvs, start=1):
         out += ["", f"## CV {number}/{len(group.cvs)}: `{cv.id}`", ""]
         for page, lines in enumerate(cv.pages, start=1):

@@ -385,6 +385,13 @@ từng CV; không có `coverage.json`) ghi vào `.local/ai-label/<thư mục nh�
 uv run python -m scripts.ai_corpus sheet G1
 ```
 
+Đầu phiếu ghi tháng tham chiếu 11/2026 (`REFERENCE_MONTH` trong `scripts/ai_corpus.py`): người gán
+nhãn đọc "nay", "hiện nay", "hiện tại" trong CV là tháng 11/2026, thời gian tính cả tháng bắt đầu
+và tháng kết thúc (quy tắc đầy đủ ở mục "Tháng tham chiếu" của hướng dẫn). Prompt của AI chưa nhận
+tháng này; đây là hạn chế đã biết, để xử lý sau. Chính sách khuyến nghị trên phiếu theo đúng thứ tự
+backend xét (`policy.precedence`): còn tiêu chí Chưa rõ thì Chờ bổ sung, rồi đến không đạt mức bắt
+buộc, cuối cùng mới đến khoảng tổng điểm.
+
 Đo Q1–Q6 và R1–R3 trên bộ CV phát triển (`scripts/ai_dev_eval.py`, cách tính ở
 `docs/process/AI_QUALIFICATION.md`, mục 6). Chạy mô hình thật: mỗi nhóm 3 lượt `sequential`
 (mỗi lượt một Supervisor mới), thêm một lượt các CV sinh đôi; cùng điều kiện như `ai_check`
