@@ -21,7 +21,14 @@ from pypdf._text_extraction._layout_mode._fixed_width_page import (
 )
 from pypdf._text_extraction._layout_mode._text_state_manager import TextStateManager
 from pypdf.errors import LimitReachedError
-from pypdf.generic import ArrayObject, ContentStream, DictionaryObject, NameObject, NullObject
+from pypdf.generic import (
+    ArrayObject,
+    BooleanObject,
+    ContentStream,
+    DictionaryObject,
+    NameObject,
+    NullObject,
+)
 from typing_extensions import TypedDict
 
 MAX_SOURCE_PAGES = 10_000
@@ -53,9 +60,13 @@ _IDENTITY: Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 # An empty clip region; used when the clip shape is not modelled.
 _UNMODELLED_CLIP: Rectangle = (0.0, 0.0, -1.0, -1.0)
 # Word writes its page clip from 0.00000912 and Chromium's extends about 0.12 pt past the page.
-_CLIP_TOLERANCE = 1.0
+# The tolerance is at most one point and at most one user-space unit: a page's /UserUnit
+# makes one unit that many points, and producers round coordinates in user-space units.
+_CLIP_TOLERANCE_POINTS = 1.0
 _PAINT_OPERATORS = frozenset({b"n", b"f", b"F", b"f*", b"S", b"s", b"B", b"B*", b"b", b"b*"})
 _PATH_OPERATORS = frozenset({b"m", b"l", b"c", b"v", b"y", b"h"})
+# The only operators PDF syntax allows between a path's first operator and its painting.
+_PATH_OBJECT_OPERATORS = _PATH_OPERATORS | {b"re", b"W", b"W*"} | _PAINT_OPERATORS
 _SHOW_OPERATORS = frozenset({b"Tj", b"TJ", b"'", b'"'})
 _NEXT_LINE_SHOW_OPERATORS = frozenset({b"'", b'"'})
 # Blend modes that composite opaque text unchanged over the backdrop.
@@ -116,13 +127,38 @@ def _matrix(operands: list[Any]) -> Matrix:
     return (a, b, c, d, e, f)
 
 
-def _clip_rectangle(path: list[Rectangle], ctm: Matrix) -> Rectangle:
-    # Only one rectangle under an axis-aligned transform has an exact region here.
-    if len(path) != 1 or ctm[1] != 0 or ctm[2] != 0:
-        return _UNMODELLED_CLIP
-    x, y, width, height = path[0]
+def _device_rectangle(operands: list[Any], ctm: Matrix) -> Rectangle | None:
+    """Place an `re` path in default user space with the CTM current when it is built.
+
+    Path coordinates are fixed at construction. Only an axis-aligned transform
+    keeps a rectangle.
+    """
+    x, y, width, height = _numbers(operands, 4)
+    if ctm[1] != 0 or ctm[2] != 0:
+        return None
     (x0, y0), (x1, y1) = _point(ctm, x, y), _point(ctm, x + width, y + height)
     return min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+
+
+def _visible_area(page: PageObject) -> Rectangle:
+    """The crop box clipped to the media box, which is all a viewer shows of the page."""
+    crop, media = page.cropbox, page.mediabox
+    return (
+        max(float(crop.left), float(media.left)),
+        max(float(crop.bottom), float(media.bottom)),
+        min(float(crop.right), float(media.right)),
+        min(float(crop.top), float(media.top)),
+    )
+
+
+def _user_unit(page: PageObject) -> float:
+    value = _resolve(page.get("/UserUnit", 1))
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise _UncertainVisibility
+    unit = float(value)
+    if not 0 < unit < float("inf"):
+        raise _UncertainVisibility
+    return unit
 
 
 def _intersect(current: Rectangle | None, new: Rectangle) -> Rectangle:
@@ -136,20 +172,21 @@ def _intersect(current: Rectangle | None, new: Rectangle) -> Rectangle:
     )
 
 
-def _covers(clip: Rectangle, crop: Rectangle) -> bool:
+def _covers(clip: Rectangle, crop: Rectangle, tolerance: float) -> bool:
     """Whether a clip leaves the whole crop box paintable, up to rounding by producers.
 
     Text after a show operation's origin is followed only against the crop box,
     so a clip smaller than the page could hide advanced or adjusted glyphs.
+    `tolerance` is in user-space units.
     """
     left, bottom, right, top = clip
     return (
         left < right
         and bottom < top
-        and left <= crop[0] + _CLIP_TOLERANCE
-        and bottom <= crop[1] + _CLIP_TOLERANCE
-        and right >= crop[2] - _CLIP_TOLERANCE
-        and top >= crop[3] - _CLIP_TOLERANCE
+        and left <= crop[0] + tolerance
+        and bottom <= crop[1] + tolerance
+        and right >= crop[2] - tolerance
+        and top >= crop[3] - tolerance
     )
 
 
@@ -179,6 +216,13 @@ def _hides_text(value: Any) -> bool:
         transfer = _resolve(state.get(key))
         if transfer is not None and not _named(transfer, _NEUTRAL_TRANSFER):
             return True
+    # Under overprint, text in colorants it does not paint leaves the backdrop unchanged.
+    for key in ("/op", "/OP"):
+        overprint = _resolve(state.get(key))
+        if overprint is not None and not (
+            isinstance(overprint, BooleanObject) and overprint.value is False
+        ):
+            return True
     return False
 
 
@@ -190,29 +234,32 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
     those constructs are modelled instead of rejected. A page is uncertain when
     a text origin lies outside the crop box, when text is painted under a clip
     that is not one axis-aligned rectangle covering the crop box, with a zero or
-    negative font size or horizontal scale, with a non-fill rendering mode, or
-    after an ExtGState that changes fill opacity, masking, blending or transfer.
+    negative font size or horizontal scale, with a non-fill rendering mode, after
+    an ExtGState that changes fill opacity, masking, blending or transfer or that
+    enables overprint, or when any other operator runs while a path is open.
     Only show-operation origins are checked here; `_runs_outside_crop` follows
     glyph advance, TJ adjustments and spacing against the crop box.
     """
-    bounds = page.cropbox
-    crop: Rectangle = (
-        float(bounds.left),
-        float(bounds.bottom),
-        float(bounds.right),
-        float(bounds.top),
-    )
+    crop = _visible_area(page)
     resources = _resolve(page.get("/Resources"))
     states = (
         _resolve(resources.get("/ExtGState")) if isinstance(resources, DictionaryObject) else None
     )
     state = _GraphicsState()
     stack: list[_GraphicsState] = []
+    # Rectangles of the current path in default user space, fixed when built.
     path: list[Rectangle] = []
     complex_path = pending_clip = False
     text_matrix = line_matrix = _IDENTITY
     try:
+        # Below one point per unit, a point would span much of a small page.
+        tolerance = _CLIP_TOLERANCE_POINTS / max(1.0, _user_unit(page))
         for operands, operator in operations:
+            # Renderers differ on operators inside a path object, which PDF syntax does not
+            # allow: a `cm` can apply when the path is built or when it is painted, and text
+            # can be shown before or after the pending clip.
+            if (path or complex_path or pending_clip) and operator not in _PATH_OBJECT_OPERATORS:
+                return True
             if operator == b"q":
                 stack.append(state)
             elif operator == b"Q":
@@ -230,15 +277,19 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
                 ):
                     return True
             elif operator == b"re":
-                x, y, width, height = _numbers(operands, 4)
-                path.append((x, y, width, height))
+                rectangle = _device_rectangle(operands, state.ctm)
+                if rectangle is None:
+                    complex_path = True
+                else:
+                    path.append(rectangle)
             elif operator in _PATH_OPERATORS:
                 complex_path = True
             elif operator in {b"W", b"W*"}:
                 pending_clip = True
             elif operator in _PAINT_OPERATORS:
                 if pending_clip:
-                    region = _UNMODELLED_CLIP if complex_path else _clip_rectangle(path, state.ctm)
+                    # Only a path of exactly one rectangle has an exact region here.
+                    region = path[0] if len(path) == 1 and not complex_path else _UNMODELLED_CLIP
                     state = replace(state, clip=_intersect(state.clip, region))
                 path, complex_path, pending_clip = [], False, False
             elif operator == b"Tf":
@@ -274,12 +325,13 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
             if operator in _NEXT_LINE_SHOW_OPERATORS:
                 text_matrix = line_matrix = _multiply(_translate(0, -state.leading), line_matrix)
             if (
-                state.font_size <= 0
+                not (crop[0] < crop[2] and crop[1] < crop[3])
+                or state.font_size <= 0
                 or state.horizontal_scale <= 0
                 or state.rendering_mode != _FILL_RENDERING_MODE
             ):
                 return True
-            if state.clip is not None and not _covers(state.clip, crop):
+            if state.clip is not None and not _covers(state.clip, crop, tolerance):
                 return True
             x, y = _point(_multiply(text_matrix, state.ctm), 0, state.rise)
             if not (crop[0] <= x <= crop[2] and crop[1] <= y <= crop[3]):
@@ -295,7 +347,7 @@ def _runs_outside_crop(operations: list[tuple[list[Any], bytes]], page: PageObje
     pushed off the page inside one text object is not extracted as visible.
     Plain extraction combines multiple text operations before calling its visitor.
     """
-    bounds = page.cropbox
+    left, bottom, right, top = _visible_area(page)
     fonts = page._layout_mode_fonts()
     state = TextStateManager()
     remaining = iter(operations)
@@ -313,10 +365,7 @@ def _runs_outside_crop(operations: list[tuple[list[Any], bytes]], page: PageObje
                 and (
                     run.font_height <= 0
                     or run.Tz <= 0
-                    or not (
-                        bounds.left <= run.tx < bounds.right
-                        and bounds.bottom <= run.ty < bounds.top
-                    )
+                    or not (left <= run.tx < right and bottom <= run.ty < top)
                 )
                 for run in runs
             ):

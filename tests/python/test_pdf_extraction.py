@@ -2,6 +2,7 @@
 
 from fractions import Fraction
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -9,11 +10,36 @@ from cv_worker.pdf_extract import ExtractionError, canonical_result, run_pdf_ext
 from cv_worker.pdf_normalization import Extraction, skill_signals, text_digest
 from cv_worker.pdf_text import _hides_text, extract_pdf_text
 from pdf_extraction_samples import EXPECTED, SAMPLES, text_pdf
-from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import (
+    ArrayObject,
+    BooleanObject,
+    DictionaryObject,
+    FloatObject,
+    NameObject,
+    NumberObject,
+    PdfObject,
+)
 from test_pdf_validation import synthetic_pdf
 
 # Synthetic CVs exported by Microsoft Word and printed by Chromium, metadata without authors.
 PRODUCER_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "pdf"
+
+
+def with_last_page(data: bytes, **entries: PdfObject) -> bytes:
+    """Set page dictionary entries, or ExtGState resources under the `ExtGState` key."""
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(data)))
+    page = writer.pages[-1]
+    for key, value in entries.items():
+        if key == "ExtGState":
+            resources = page["/Resources"].get_object()
+            assert isinstance(resources, DictionaryObject)
+            resources[NameObject("/ExtGState")] = value
+        else:
+            page[NameObject(f"/{key}")] = value
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
 
 
 def parse(data: bytes, pages: int = 10, characters: int = 25_000) -> Extraction:
@@ -181,6 +207,27 @@ def test_image_form_and_rotated_page_omissions_are_distinct() -> None:
         b"q 0 0 300 300 re W n q 0 0 300 100 re W* n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q Q",
         # A non-rectangular clip region is not modelled, so text under it is uncertain.
         b"q 0 0 m 300 0 l 150 300 l h W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # PDF syntax allows no `cm`, `q`, `Q` or other operator inside a path object, and
+        # renderers differ on whether such a `cm` applies when the path is built or painted.
+        # Built under the first CTM the clip is 20 by 300 and text at x = 100 is outside it.
+        b"q 0 0 20 300 re 20 0 0 20 0 0 cm W n 0.05 0 0 0.05 0 0 cm "
+        b"BT /F1 12 Tf 100 230 Td (SQL) Tj ET Q",
+        # Built under the first CTM this clip covers the page; painted under the second it is
+        # 150 by 150.
+        b"q 0 0 300 300 re 0.5 0 0 0.5 0 0 cm W n 2 0 0 2 0 0 cm "
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 0 0 300 300 re 1 0 0 1 0 0 cm W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 0.01 0 0 0.01 0 0 cm 0 0 3000 3000 re Q W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET",
+        b"q 0 0 300 300 re q Q W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 0 0 300 300 re 0 g W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # Text shown while a path or clip is still open, which renderers treat differently.
+        b"q 0 0 10 10 re W BT /F1 12 Tf 25 230 Td (SQL) Tj ET n Q",
+        b"q BT 0 0 10 10 re W /F1 12 Tf 25 230 Td (SQL) Tj n ET Q",
+        b"q 0 0 300 300 re W BT ET n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A rectangle built under a rotation is not modelled as an axis-aligned region,
+        # even when it covers the page and the rotation is undone before the text.
+        b"q 0 1 -1 0 300 0 cm 0 0 300 300 re W n 0 -1 1 0 0 300 cm "
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
         # Glyph advance, TJ adjustments, character spacing and horizontal scale carry
         # later text past a clip smaller than the page although the first origin is inside.
         b"q 0 0 60 300 re W n BT /F1 12 Tf 10 230 Td (AAAAAAAAAA) Tj (SQL) Tj ET Q",
@@ -224,6 +271,9 @@ def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
         b"q 2 0 0 2 0 0 cm 0 0 150 150 re W n BT /F1 6 Tf 12 115 Td (SQL) Tj ET Q",
         # Chromium's page clip extends a fraction of a point past the page.
         b"q 0 -0.12 300 300.24 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A clip built under a scale that is undone after `W n` keeps the page-sized region.
+        b"q 0.1 0 0 0.1 0 0 cm 0 0 3000 3000 re W n 10 0 0 10 0 0 cm "
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
     ],
 )
 def test_producer_clips_and_transforms_keep_visible_text(run: bytes) -> None:
@@ -250,12 +300,84 @@ def test_producer_clips_and_transforms_keep_visible_text(run: bytes) -> None:
         ({"/BM": ArrayObject()}, True),
         ({"/TR2": DictionaryObject()}, True),
         ({"/Font": ArrayObject()}, True),
+        ({"/op": BooleanObject(False), "/OP": BooleanObject(False)}, False),
+        ({"/op": BooleanObject(True)}, True),
+        ({"/OP": BooleanObject(True)}, True),
+        ({"/op": BooleanObject(False), "/OP": BooleanObject(True)}, True),
+        ({"/op": NameObject("/false")}, True),
     ],
 )
 def test_graphics_state_that_can_hide_fill_text(entries: dict[str, object], hidden: bool) -> None:
     state = DictionaryObject({NameObject(key): value for key, value in entries.items()})
     assert _hides_text(state) is hidden
     assert _hides_text(NameObject("/NotADictionary")) is True
+
+
+@pytest.mark.parametrize(
+    ("overprint", "reason"), [(False, None), (True, "TEXT_VISIBILITY_UNCERTAIN")]
+)
+def test_overprint_withholds_text_that_may_leave_the_backdrop_unchanged(
+    overprint: bool, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = b"q /GS1 gs BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q"
+    state = DictionaryObject(
+        {NameObject("/op"): BooleanObject(overprint), NameObject("/OP"): BooleanObject(overprint)}
+    )
+    source = with_last_page(
+        synthetic_pdf(visible, run), ExtGState=DictionaryObject({NameObject("/GS1"): state})
+    )
+    assert [page["reason"] for page in parse(source).pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("crop_box", "x", "reason"),
+    [
+        ((0, 0, 300, 300), 25, None),
+        ((0, 0, 600, 600), 25, None),
+        # A viewer shows only the crop box inside the media box, so x = 400 is off the page.
+        ((0, 0, 600, 600), 400, "TEXT_VISIBILITY_UNCERTAIN"),
+        ((0, 0, 100, 300), 150, "TEXT_VISIBILITY_UNCERTAIN"),
+    ],
+)
+def test_text_outside_the_media_box_is_withheld_although_inside_the_crop_box(
+    crop_box: tuple[int, int, int, int], x: int, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = f"BT /F1 12 Tf {x} 230 Td (SQL) Tj ET".encode()
+    source = with_last_page(
+        synthetic_pdf(visible, run),
+        CropBox=ArrayObject([NumberObject(value) for value in crop_box]),
+    )
+    assert [page["reason"] for page in parse(source).pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("user_unit", "height", "reason"),
+    [
+        # 0.5 units short of a 10-point unit leaves a 5-point strip outside the clip.
+        (NumberObject(10), "299.5", "TEXT_VISIBILITY_UNCERTAIN"),
+        (NumberObject(10), "299.95", None),
+        (NumberObject(2), "299.6", None),
+        (NumberObject(2), "299.4", "TEXT_VISIBILITY_UNCERTAIN"),
+        # Below one point per unit the tolerance stays one unit, so 1.5 units are too
+        # many although they are 0.75 points, and a 300 by 1 clip never covers the page.
+        (FloatObject(0.5), "299.5", None),
+        (FloatObject(0.5), "298.5", "TEXT_VISIBILITY_UNCERTAIN"),
+        (FloatObject(0.001), "1", "TEXT_VISIBILITY_UNCERTAIN"),
+        (NumberObject(1), "300", None),
+        (NumberObject(0), "300", "TEXT_VISIBILITY_UNCERTAIN"),
+        (NumberObject(-1), "300", "TEXT_VISIBILITY_UNCERTAIN"),
+        (NameObject("/Ten"), "300", "TEXT_VISIBILITY_UNCERTAIN"),
+    ],
+)
+def test_clip_tolerance_is_measured_in_points_under_user_unit(
+    user_unit: PdfObject, height: str, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = f"q 0 0 300 {height} re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q".encode()
+    source = with_last_page(synthetic_pdf(visible, run), UserUnit=user_unit)
+    assert [page["reason"] for page in parse(source).pages] == [None, reason]
 
 
 PRODUCER_TEXT = {
