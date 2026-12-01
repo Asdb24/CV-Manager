@@ -52,7 +52,10 @@ def text_pdf(pages: list[tuple[str, ...]], *, alternate: bool = False) -> bytes:
     )
     cmap_reference = writer._add_object(cmap)
     for lines in pages:
-        page = writer.add_blank_page(width=720, height=800)
+        # Viewers clip text at the page edge, so a page is wide enough for its longest
+        # line: Courier at 11 points advances 6.6 points per character.
+        longest = max((len(line) for line in lines), default=0)
+        page = writer.add_blank_page(width=max(720, 150 + 7 * longest), height=800)
         if not lines:
             continue
         page[NameObject("/Resources")] = DictionaryObject(

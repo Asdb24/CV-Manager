@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from cv_worker.pdf_extract import ExtractionError, canonical_result, run_pdf_extraction
 from cv_worker.pdf_normalization import Extraction, skill_signals, text_digest
-from cv_worker.pdf_text import _hides_text, extract_pdf_text
+from cv_worker.pdf_text import _hides_text, _writes_vertically, extract_pdf_text
 from pdf_extraction_samples import EXPECTED, SAMPLES, text_pdf
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import (
@@ -27,14 +27,14 @@ PRODUCER_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "pdf"
 
 
 def with_last_page(data: bytes, **entries: PdfObject) -> bytes:
-    """Set page dictionary entries, or ExtGState resources under the `ExtGState` key."""
+    """Set page dictionary entries, or resources under the `ExtGState` and `Shading` keys."""
     writer = PdfWriter(clone_from=PdfReader(BytesIO(data)))
     page = writer.pages[-1]
     for key, value in entries.items():
-        if key == "ExtGState":
+        if key in {"ExtGState", "Shading"}:
             resources = page["/Resources"].get_object()
             assert isinstance(resources, DictionaryObject)
-            resources[NameObject("/ExtGState")] = value
+            resources[NameObject(f"/{key}")] = value
         else:
             page[NameObject(f"/{key}")] = value
     output = BytesIO()
@@ -251,6 +251,33 @@ def test_image_form_and_rotated_page_omissions_are_distinct() -> None:
         b"BT /F1 12 Tf 1000 Ts 25 230 Td (SQL) Tj ET",
         # Leading is graphics state: Q restores the outer value.
         b"100 TL q 0 TL Q BT /F1 12 Tf 25 10 Td T* (SQL) Tj ET",
+        # A run whose origin is inside the page but whose glyphs run past its edge, by
+        # advance, TJ adjustment, word spacing or font height, is clipped by viewers.
+        b"BT /F1 12 Tf 270 230 Td (SQLSQLSQL) Tj ET",
+        b"q 0 0 300 300 re W n BT /F1 12 Tf 270 230 Td (SQLSQLSQL) Tj ET Q",
+        b"BT /F1 12 Tf 250 230 Td [(SQL) -2000 (X)] TJ ET",
+        b"BT /F1 12 Tf 200 230 Td 100 Tw (SQL SQL) Tj ET",
+        b"BT /F1 12 Tf 25 295 Td (SQL) Tj ET",
+        b"BT /F1 12 Tf 25 2 Td (SQLgy) Tj ET",
+        b"BT /F1 12 Tf 25 280 Td 15 Ts (SQL) Tj ET",
+        # Opaque paint after text covers it, under a page-sized clip or none: a white
+        # rectangle, a closed curve, a wide stroke and an inline image over the letters.
+        b"q 0 0 300 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 225 60 20 re f Q",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 225 60 20 re f",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 225 m 80 225 l 80 245 l 20 245 l h f",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 G 12 w 20 234 m 80 234 l S",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 225 60 20 re B",
+        # Covering only the upper half of the letters is enough to change them.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 234 60 20 re f",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 60 0 0 20 20 225 cm "
+        b"BI /W 1 /H 1 /CS /G /BPC 8 ID \xff EI Q",
+        # `W` clips only after the painting operator, so a wide stroke of the clip path
+        # itself still reaches the letters.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 1 G 60 w 0 255 300 1 re W S Q",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 1 G 1 g 60 w 0 255 300 1 re W B Q",
+        # A clip path with no segment can clip everything or nothing, depending on the viewer.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q W n 1 g 0 0 300 300 re f Q",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 0 0 m W n 1 g 0 0 300 300 re f Q",
     ],
 )
 def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
@@ -274,6 +301,16 @@ def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
         # A clip built under a scale that is undone after `W n` keeps the page-sized region.
         b"q 0.1 0 0 0.1 0 0 cm 0 0 3000 3000 re W n 10 0 0 10 0 0 cm "
         b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # Paint that leaves the letter bodies alone: a background before the text, a rule
+        # or a stroked underline below the baseline, a bullet beside the line as Chromium
+        # draws it, and a rule above the cap height.
+        b"1 g 20 225 60 20 re f 0 g BT /F1 12 Tf 25 230 Td (SQL) Tj ET",
+        b"q 0 0 300 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET 0 g 25 227 60 0.75 re f Q",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 0.5 w 25 228 m 60 228 l S",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 15 232 m 15 236 l 19 236 l 19 232 l h f",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 0 g 20 239 60 0.5 re f",
+        # A clip that keeps later paint away from the letters.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 200 10 20 20 re W n 0 0 300 300 re f Q",
     ],
 )
 def test_producer_clips_and_transforms_keep_visible_text(run: bytes) -> None:
@@ -305,6 +342,13 @@ def test_producer_clips_and_transforms_keep_visible_text(run: bytes) -> None:
         ({"/OP": BooleanObject(True)}, True),
         ({"/op": BooleanObject(False), "/OP": BooleanObject(True)}, True),
         ({"/op": NameObject("/false")}, True),
+        # /Default selects the device's own transfer function, which need not be the identity.
+        ({"/TR": NameObject("/Default")}, True),
+        ({"/TR2": NameObject("/Default")}, True),
+        ({"/TR2": NameObject("/Identity")}, False),
+        ({"/HT": NameObject("/Default"), "/BG2": NameObject("/Default")}, False),
+        ({"/HT": DictionaryObject()}, True),
+        ({"/UCR": DictionaryObject()}, True),
     ],
 )
 def test_graphics_state_that_can_hide_fill_text(entries: dict[str, object], hidden: bool) -> None:
@@ -328,6 +372,150 @@ def test_overprint_withholds_text_that_may_leave_the_backdrop_unchanged(
         synthetic_pdf(visible, run), ExtGState=DictionaryObject({NameObject("/GS1"): state})
     )
     assert [page["reason"] for page in parse(source).pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("operation", "reason"),
+    [
+        (b"/Sh sh", "TEXT_VISIBILITY_UNCERTAIN"),
+        (b"q 200 10 20 20 re W n /Sh sh Q", None),
+    ],
+)
+def test_shading_after_text_is_bounded_by_its_clip(operation: bytes, reason: str | None) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET " + operation
+    shading = DictionaryObject(
+        {
+            NameObject("/ShadingType"): NumberObject(2),
+            NameObject("/ColorSpace"): NameObject("/DeviceGray"),
+            NameObject("/Coords"): ArrayObject([NumberObject(0)] * 4),
+        }
+    )
+    source = with_last_page(
+        synthetic_pdf(visible, run), Shading=DictionaryObject({NameObject("/Sh"): shading})
+    )
+    assert [page["reason"] for page in parse(source).pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("placement", "reason"),
+    [(b"60 0 0 20 20 225", "TEXT_VISIBILITY_UNCERTAIN"), (b"60 0 0 20 20 25", None)],
+)
+def test_image_painted_after_text_withholds_only_when_it_covers_letters(
+    placement: bytes, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q " + placement + b" cm /Im Do Q"
+    extraction = parse(synthetic_pdf(visible, run, feature="image"))
+    assert [page["reason"] for page in extraction.pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("encoding", "vertical"),
+    [
+        (NameObject("/Identity-H"), False),
+        (NameObject("/WinAnsiEncoding"), False),
+        (None, False),
+        (NameObject("/Identity-V"), True),
+        (NameObject("/UniJIS-UCS2-V"), True),
+        (DictionaryObject({NameObject("/WMode"): NumberObject(1)}), True),
+        (DictionaryObject({NameObject("/WMode"): NumberObject(0)}), False),
+        (DictionaryObject({NameObject("/UseCMap"): NameObject("/Identity-V")}), True),
+    ],
+)
+def test_fonts_that_may_write_vertically_are_not_measured(
+    encoding: PdfObject | None, vertical: bool
+) -> None:
+    font = DictionaryObject({NameObject("/Subtype"): NameObject("/Type0")})
+    if encoding is not None:
+        font[NameObject("/Encoding")] = encoding
+    fonts = DictionaryObject({NameObject("/F1"): font})
+    assert _writes_vertically(fonts, NameObject("/F1")) is vertical
+    assert _writes_vertically(fonts, NameObject("/Missing")) is True
+
+
+def _font(subtype: str, **entries: PdfObject) -> DictionaryObject:
+    font = DictionaryObject({NameObject("/Type"): NameObject("/Font")})
+    font[NameObject("/Subtype")] = NameObject(subtype)
+    font.update({NameObject(f"/{key}"): value for key, value in entries.items()})
+    return font
+
+
+_CID_FONT = DictionaryObject(
+    {
+        NameObject("/Subtype"): NameObject("/CIDFontType2"),
+        NameObject("/BaseFont"): NameObject("/Synthetic"),
+        NameObject("/CIDSystemInfo"): DictionaryObject(
+            {
+                NameObject("/Registry"): NameObject("/Adobe"),
+                NameObject("/Ordering"): NameObject("/Identity"),
+                NameObject("/Supplement"): NumberObject(0),
+            }
+        ),
+    }
+)
+_TEN_CIDS = b"<0041004200430044004500460047004800490050>"
+
+
+@pytest.mark.parametrize(
+    ("font", "run", "reason"),
+    [
+        # Without /Widths a simple font advances by its embedded program, which pypdf
+        # does not read; only a standard font that is not embedded has known metrics.
+        (
+            _font("/TrueType", BaseFont=NameObject("/Synthetic")),
+            b"BT /F2 12 Tf 25 230 Td (SQL) Tj ET",
+            "TEXT_VISIBILITY_UNCERTAIN",
+        ),
+        (
+            _font(
+                "/Type1",
+                BaseFont=NameObject("/Helvetica"),
+                FontDescriptor=DictionaryObject({NameObject("/FontFile2"): NumberObject(0)}),
+            ),
+            b"BT /F2 12 Tf 25 230 Td (SQL) Tj ET",
+            "TEXT_VISIBILITY_UNCERTAIN",
+        ),
+        # A CID font without /DW advances each code missing from /W by a full em: ten
+        # glyphs from x=200 reach x=320 on a 300 pt page, past the edge.
+        (
+            _font(
+                "/Type0",
+                BaseFont=NameObject("/Synthetic"),
+                Encoding=NameObject("/Identity-H"),
+                DescendantFonts=ArrayObject([_CID_FONT]),
+            ),
+            b"BT /F2 12 Tf 200 230 Td " + _TEN_CIDS + b" Tj ET",
+            "TEXT_VISIBILITY_UNCERTAIN",
+        ),
+        (
+            _font(
+                "/Type0",
+                BaseFont=NameObject("/Synthetic"),
+                Encoding=NameObject("/Identity-H"),
+                DescendantFonts=ArrayObject(
+                    [DictionaryObject({**_CID_FONT, NameObject("/DW"): NumberObject(500)})]
+                ),
+            ),
+            b"BT /F2 12 Tf 200 230 Td " + _TEN_CIDS + b" Tj ET",
+            None,
+        ),
+    ],
+)
+def test_glyph_advances_follow_the_widths_renderers_use(
+    font: DictionaryObject, run: bytes, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    source = synthetic_pdf(visible, visible + b"\n" + run)
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(source)))
+    resources = writer.pages[-1]["/Resources"].get_object()
+    assert isinstance(resources, DictionaryObject)
+    fonts = resources["/Font"].get_object()
+    assert isinstance(fonts, DictionaryObject)
+    fonts[NameObject("/F2")] = writer._add_object(font)
+    output = BytesIO()
+    writer.write(output)
+    assert [page["reason"] for page in parse(output.getvalue()).pages] == [None, reason]
 
 
 @pytest.mark.parametrize(
