@@ -321,7 +321,8 @@ export function LivePositionDetails({
               <p className="detail-overline">Thông tin vị trí</p>
               <h2 id={`${id}-title`}>{current.title}</h2>
               <p>
-                Phiên bản {current.revision}. Điểm theo vị trí chưa khả dụng.
+                Phiên bản {current.revision}. Hồ sơ ứng tuyển vào vị trí được
+                chấm theo bộ tiêu chí đã duyệt.
               </p>
               <dl className="position-facts">
                 <div>
@@ -374,16 +375,6 @@ export function LivePositionDetails({
                           <dd>{jd.source}</dd>
                         </div>
                         <div>
-                          <dt>Người ghi nhận</dt>
-                          <dd>
-                            Chưa có tên hiển thị
-                            <details className="record-technical-details">
-                              <summary>Thông tin người ghi nhận</summary>
-                              <p>Mã người ghi nhận: {jd.author_id}</p>
-                            </details>
-                          </dd>
-                        </div>
-                        <div>
                           <dt>Ngày tham chiếu</dt>
                           <dd>{formatDate(jd.reference_date)}</dd>
                         </div>
@@ -409,9 +400,9 @@ export function LivePositionDetails({
                     <>
                       <p className="detail-muted">
                         Phiên bản {matchingRubric.version} ·{" "}
-                        {statusLabel(matchingRubric.status)}. Chức năng chấm
-                        điểm chưa khả dụng; bộ tiêu chí này chưa có điểm ứng
-                        viên.
+                        {statusLabel(matchingRubric.status)}. Hồ sơ ứng tuyển
+                        ghim bộ tiêu chí đã duyệt khi được tạo; nhân viên chấm
+                        từng tiêu chí trong màn hình đánh giá hồ sơ.
                       </p>
                       <div className="position-criteria-list">
                         {matchingRubric.definition.criteria.map((criterion) => (
@@ -449,8 +440,9 @@ export function LivePositionDetails({
                 <section className="staff-job-section">
                   <h3>Hồ sơ gắn với vị trí</h3>
                   <p className="detail-muted">
-                    Chức năng xem hồ sơ theo vị trí chưa khả dụng. Chưa có danh
-                    sách hoặc số hồ sơ được xác nhận cho vị trí này.
+                    Danh sách hồ sơ theo vị trí chưa có ở màn hình này. Để xem
+                    và chấm hồ sơ, mở mục Ứng viên, chọn ứng viên rồi chọn hồ sơ
+                    ứng tuyển vào vị trí.
                   </p>
                 </section>
               </TabsContent>
@@ -458,8 +450,8 @@ export function LivePositionDetails({
             <footer className="position-detail-footer">
               <IconShieldCheck size={18} aria-hidden="true" />
               <p>
-                Bộ tiêu chí chưa phải kết quả đánh giá. Hồ sơ và điểm theo vị
-                trí chưa khả dụng.
+                Bộ tiêu chí chưa phải kết quả đánh giá. Chỉ bản đánh giá do nhân
+                viên lưu mới được tính điểm; đề xuất AI không được tính.
               </p>
             </footer>
           </article>

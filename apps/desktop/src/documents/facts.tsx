@@ -14,6 +14,7 @@ import {
   type PdfTarget,
 } from "./client";
 import { formatTimestamp } from "../format";
+import { LevelHeading, type HeadingLevel } from "../heading-level";
 
 const KIND: Record<string, string> = {
   skill: "Kỹ năng",
@@ -53,12 +54,18 @@ export function PdfFacts({
   documentId,
   canWrite,
   goTo,
+  onChanged,
+  headingLevel = 3,
 }: {
   session: MemorySessionState;
   target: PdfTarget;
   documentId: string;
   canWrite: boolean;
-  goTo: (page: number) => void;
+  /** Opens the cited page; `quote` is the fact's text in the CV. */
+  goTo: (page: number, quote?: string) => void;
+  /** Called after facts were extracted or reviewed, so an assessment beside can read them. */
+  onChanged?: () => void;
+  headingLevel?: HeadingLevel;
 }) {
   const [list, setList] = useState<FactList | null>(null);
   const [missing, setMissing] = useState(false);
@@ -115,6 +122,7 @@ export function PdfFacts({
     try {
       await runPdfExtraction(session, target, documentId);
       await load();
+      onChanged?.();
     } catch (error) {
       setMessage(
         error instanceof PdfRequestError
@@ -151,12 +159,14 @@ export function PdfFacts({
       setValue("");
       setNote("");
       await load();
+      onChanged?.();
     } catch (error) {
       const code = error instanceof PdfRequestError ? error.code : null;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
       if (code !== null && !RETRYABLE.has(code)) pending.current = null;
       if (code === "FACT_REVISION_CONFLICT") {
         await load();
+        onChanged?.();
         setMessage(
           "Dữ kiện vừa được người khác duyệt. Danh sách đã tải lại; kiểm tra rồi duyệt lại nếu cần.",
         );
@@ -174,7 +184,9 @@ export function PdfFacts({
   if (missing)
     return (
       <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
-        <h3>Dữ kiện trong CV</h3>
+        <LevelHeading level={headingLevel} className="pdf-facts-title">
+          Dữ kiện trong CV
+        </LevelHeading>
         <p>Tài liệu chưa được trích xuất dữ kiện.</p>
         {canWrite && (
           <Button
@@ -192,7 +204,9 @@ export function PdfFacts({
   if (!list)
     return (
       <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
-        <h3>Dữ kiện trong CV</h3>
+        <LevelHeading level={headingLevel} className="pdf-facts-title">
+          Dữ kiện trong CV
+        </LevelHeading>
         <p role="status">{message || "Đang đọc dữ kiện…"}</p>
       </aside>
     );
@@ -200,7 +214,9 @@ export function PdfFacts({
   const reviewed = list.facts.filter((f) => f.history.length > 0).length;
   return (
     <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
-      <h3>Dữ kiện trong CV</h3>
+      <LevelHeading level={headingLevel} className="pdf-facts-title">
+        Dữ kiện trong CV
+      </LevelHeading>
       <p className="pdf-facts-progress">
         Đã duyệt {reviewed}/{list.facts.length} dữ kiện. Thông tin liên hệ và
         thông tin riêng tư không hiện ở đây và không được dùng để chấm.
@@ -224,7 +240,7 @@ export function PdfFacts({
                   variant="link"
                   size="sm"
                   onClick={() => {
-                    goTo(a.locator.page);
+                    goTo(a.locator.page, a.quote);
                   }}
                 >
                   Trang {a.locator.page}

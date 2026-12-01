@@ -1040,8 +1040,7 @@ export function PositionWorkspace({
                 Phiên bản {position.revision}.{" "}
                 {position.readiness.rubric_id
                   ? "Đã có mô tả công việc và bộ tiêu chí được duyệt."
-                  : "Chưa có bộ tiêu chí gắn với mô tả công việc hiện tại."}{" "}
-                Điểm chưa khả dụng.
+                  : "Chưa có bộ tiêu chí gắn với mô tả công việc hiện tại."}
               </p>
               <form
                 className="position-actions"
@@ -1490,10 +1489,7 @@ export function PositionWorkspace({
                       {rubric.definition.title}, bản {rubric.version} (
                       {rubric.status === "approved" ? "đã duyệt" : "nháp"})
                     </h4>
-                    <p>
-                      Tổng trọng số đã lưu: {rubric.quality.weight_total}. Chức
-                      năng chấm điểm chưa khả dụng.
-                    </p>
+                    <p>Tổng trọng số đã lưu: {rubric.quality.weight_total}.</p>
                     <p>
                       JD tham chiếu:{" "}
                       {jds.find((jd) => jd.id === rubric.definition.jd_id)
@@ -1525,7 +1521,7 @@ export function PositionWorkspace({
                         Mã cấu hình chấm điểm dự kiến:{" "}
                         {rubric.definition.declared_engine?.profile_reference ??
                           "chưa khai báo"}
-                        . Chức năng chấm điểm chưa khả dụng.
+                        .
                       </p>
                     </details>
                     <ul>

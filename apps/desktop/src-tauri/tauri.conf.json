@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Agency CV Shell",
+  "productName": "Quản lý hồ sơ tuyển dụng",
   "version": "0.1.0",
   "identifier": "org.coursework.agencycv",
   "build": { "frontendDist": "../dist" },

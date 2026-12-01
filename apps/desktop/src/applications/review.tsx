@@ -1,0 +1,477 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Application } from "@cv/api-client/application";
+import {
+  AssessmentRepository,
+  type AiProposalSource,
+} from "@cv/api-client/assessment";
+import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
+import type { MemorySessionState } from "@cv/api-client/session";
+import { Button } from "@cv/ui/reference/components/ui/button";
+import type { Candidate } from "../candidates/client";
+import {
+  listPdfs,
+  PdfRequestError,
+  type PdfRecord,
+  type PdfTarget,
+} from "../documents/client";
+import { PdfFacts } from "../documents/facts";
+import {
+  CvAiSource,
+  CvPageTarget,
+  type CvPageRequest,
+} from "../documents/page-target";
+import { PdfPane } from "../documents/viewer";
+import { AssessmentPanel } from "./assessment";
+import "./style.css";
+
+/** The uploads staff can open, newest first, or why the list could not be read. */
+type Documents =
+  | { state: "ready"; records: PdfRecord[] }
+  | { state: "failed"; message: string };
+
+type Loaded = {
+  application: Pick<
+    Application,
+    "id" | "position_title" | "company_name" | "stage_label"
+  >;
+  candidate: Pick<Candidate, "id" | "display_name">;
+  target: PdfTarget;
+  documents: Documents;
+  /** Permissions, consent and archive allow writing; a session problem is applied later. */
+  canWriteBase: boolean;
+};
+
+type Failure = { message: string; candidateId: string | null; retry: boolean };
+
+/** The page on view and, after a jump from a citation, the quote cited there. */
+type Shown = { id: string; page: number; quote: string | null; seq: number };
+
+function viewable(record: PdfRecord): boolean {
+  return (
+    !record.removed_at &&
+    !record.invalidated_at &&
+    record.security_state === "not_required"
+  );
+}
+
+function sameSource(
+  a: AiProposalSource | null,
+  b: AiProposalSource | null,
+): boolean {
+  return (
+    a?.document_id === b?.document_id &&
+    a?.state === b?.state &&
+    a?.version_number === b?.version_number
+  );
+}
+
+// Stable callback reference so the viewer's effects do not rerun on parent renders.
+const noopPreview = () => undefined;
+
+const CONNECTION =
+  "Chưa đọc được hồ sơ ứng tuyển. Kiểm tra kết nối rồi bấm Thử lại.";
+
+/**
+ * One application on one screen: the CV the assessment and the AI read on the left, the
+ * staff assessment with the AI proposal on the right. Citations on the right turn the CV.
+ */
+export function ReviewScreen({
+  session,
+  applicationId,
+  blocked,
+}: {
+  session: MemorySessionState;
+  applicationId: string;
+  blocked: boolean;
+}) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [source, setSource] = useState<AiProposalSource | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [paneNotice, setPaneNotice] = useState<string | null>(null);
+  const [factsVersion, setFactsVersion] = useState(0);
+  // Where a citation was clicked while the CV is stacked above the work.
+  const [returnTo, setReturnTo] = useState<HTMLElement | null>(null);
+  const pane = useRef<HTMLElement>(null);
+  const work = useRef<HTMLDivElement>(null);
+  const facts = useRef<HTMLDivElement>(null);
+  const jumps = useRef(0);
+
+  // A passing session problem does not reload the screen: `blocked` only limits writing.
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const client = session.client();
+    void (async () => {
+      let candidateId: string | null = null;
+      try {
+        const access = await readStaffAccess(session, signal);
+        const applicationResult = await client.GET(
+          "/staff/v1/applications/{application_id}",
+          { params: { path: { application_id: applicationId } }, signal },
+        );
+        if (!applicationResult.response.ok || !applicationResult.data) {
+          setFailure({
+            message:
+              "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
+            candidateId: null,
+            retry: false,
+          });
+          return;
+        }
+        const application = applicationResult.data;
+        candidateId = application.candidate_id;
+        const candidateResult = await client.GET(
+          "/staff/v1/candidates/{candidate_id}",
+          {
+            params: { path: { candidate_id: application.candidate_id } },
+            signal,
+          },
+        );
+        if (!candidateResult.response.ok || !candidateResult.data) {
+          setFailure({
+            message: "Không đọc được thông tin ứng viên của hồ sơ này.",
+            candidateId,
+            retry: true,
+          });
+          return;
+        }
+        const candidate = candidateResult.data;
+        // Same rule and wording as the applications of the candidate profile.
+        if (candidate.consent_status !== "active" || candidate.archived_at) {
+          setFailure({
+            message: candidate.archived_at
+              ? "Ứng viên đã được lưu trữ. Khôi phục ứng viên trước khi mở hồ sơ ứng tuyển."
+              : "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Xem trạng thái đồng ý trong hồ sơ ứng viên.",
+            candidateId,
+            retry: false,
+          });
+          return;
+        }
+        const target: PdfTarget = {
+          candidate_id: candidate.id,
+          revision: candidate.revision,
+        };
+        let documents: Documents;
+        try {
+          const records: PdfRecord[] = [];
+          let after: number | undefined;
+          do {
+            const page = await listPdfs(session, target, signal, after);
+            records.push(...page.items.filter(viewable));
+            after = page.next_after ?? undefined;
+          } while (after !== undefined);
+          records.sort((a, b) => b.version_number - a.version_number);
+          documents = { state: "ready", records };
+        } catch (error) {
+          if (signal.aborted) return;
+          // The assessment stays usable; only the CV pane says what went wrong.
+          documents = {
+            state: "failed",
+            message:
+              error instanceof PdfRequestError
+                ? error.message
+                : "Chưa đọc được danh sách CV. Kiểm tra kết nối rồi bấm Thử lại.",
+          };
+        }
+        let latest: AiProposalSource | null = null;
+        try {
+          latest =
+            (
+              await new AssessmentRepository(session).latestAi(
+                applicationId,
+                signal,
+              )
+            ).proposal?.source ?? null;
+        } catch {
+          // Without the AI state the newest CV is shown, as a new AI run would read it.
+        }
+        if (signal.aborted) return;
+        const canWriteBase =
+          staffAccessMatches(session, access) &&
+          access.permissions.includes("candidate.read") &&
+          access.permissions.includes("candidate.write");
+        const records =
+          documents.state === "ready" ? documents.records : ([] as PdfRecord[]);
+        const fromSource =
+          latest && latest.state !== "unavailable"
+            ? records.find((record) => record.id === latest.document_id)
+            : undefined;
+        const first = fromSource ?? records[0];
+        setLoaded({
+          application,
+          candidate,
+          target,
+          documents,
+          canWriteBase,
+        });
+        setSource((previous) =>
+          sameSource(previous, latest) ? previous : latest,
+        );
+        // A retry keeps the page on view when its upload is still there.
+        setShown((previous) =>
+          previous && records.some((record) => record.id === previous.id)
+            ? previous
+            : first
+              ? { id: first.id, page: 1, quote: null, seq: 0 }
+              : null,
+        );
+        setFailure(null);
+      } catch {
+        if (!signal.aborted)
+          setFailure({ message: CONNECTION, candidateId, retry: true });
+      }
+    })();
+    return () => {
+      controller.abort();
+    };
+  }, [session, applicationId, attempt]);
+
+  const records =
+    loaded?.documents.state === "ready" ? loaded.documents.records : undefined;
+  const showPage = useCallback(
+    ({ documentId, page, quote }: CvPageRequest) => {
+      const record = records?.find((item) => item.id === documentId);
+      if (!record) {
+        setPaneNotice(
+          "Không mở được bản CV của trích dẫn này: tệp đã bị gỡ hoặc không còn được phép mở.",
+        );
+        return;
+      }
+      setPaneNotice(null);
+      jumps.current += 1;
+      setShown({
+        id: record.id,
+        page: Math.min(Math.max(1, page), record.page_count),
+        quote: quote?.trim() ? quote.trim() : null,
+        seq: jumps.current,
+      });
+      // Side by side the CV stays in view; stacked, go up to it and offer a way back.
+      const cv = pane.current?.getBoundingClientRect();
+      const side = work.current?.getBoundingClientRect();
+      const stacked = !!cv && !!side && cv.right > side.left;
+      if (stacked) {
+        const origin = document.activeElement;
+        setReturnTo(origin instanceof HTMLElement ? origin : null);
+        pane.current?.scrollIntoView({ block: "start" });
+      } else setReturnTo(null);
+    },
+    [records],
+  );
+  const reportSource = useCallback((next: AiProposalSource) => {
+    setSource((previous) => (sameSource(previous, next) ? previous : next));
+  }, []);
+  const openFacts = useCallback(() => {
+    facts.current?.scrollIntoView({ block: "start" });
+    facts.current?.focus({ preventScroll: true });
+  }, []);
+  const factsChanged = useCallback(() => {
+    setFactsVersion((version) => version + 1);
+  }, []);
+
+  const candidateId = loaded?.candidate.id ?? failure?.candidateId ?? null;
+  const heading = (
+    <header className="work-heading review-heading">
+      <div>
+        <h1 tabIndex={-1}>Đánh giá hồ sơ</h1>
+        {loaded && (
+          <p>
+            <strong>
+              {loaded.candidate.display_name ?? "Ứng viên chưa có tên hiển thị"}
+            </strong>{" "}
+            · {loaded.application.position_title} ·{" "}
+            {loaded.application.company_name} · Giai đoạn:{" "}
+            {loaded.application.stage_label}
+          </p>
+        )}
+      </div>
+      {candidateId && (
+        <Button variant="outline" asChild>
+          <a href={`#candidates/${encodeURIComponent(candidateId)}`}>
+            Về hồ sơ ứng viên
+          </a>
+        </Button>
+      )}
+    </header>
+  );
+
+  function body() {
+    if (failure)
+      return (
+        <section
+          className="paper-panel capability-summary review-failure"
+          role="alert"
+        >
+          <h2>Chưa mở được màn hình đánh giá</h2>
+          <p>{failure.message}</p>
+          <div className="review-failure-actions">
+            {failure.retry && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setFailure(null);
+                  setLoaded(null);
+                  setAttempt((count) => count + 1);
+                }}
+              >
+                Thử lại
+              </Button>
+            )}
+            {!failure.candidateId && (
+              <Button variant="outline" asChild>
+                <a href="#candidates">Mở danh sách ứng viên</a>
+              </Button>
+            )}
+          </div>
+        </section>
+      );
+    if (!loaded)
+      return (
+        <p role="status" className="review-loading">
+          Đang mở hồ sơ ứng tuyển…
+        </p>
+      );
+
+    const { application, target, documents } = loaded;
+    const canWrite = !blocked && loaded.canWriteBase;
+    const newest =
+      documents.state === "ready" ? documents.records[0] : undefined;
+    const record =
+      shown && documents.state === "ready"
+        ? documents.records.find((item) => item.id === shown.id)
+        : undefined;
+    const readByAi =
+      !!record &&
+      !!source &&
+      source.state !== "unavailable" &&
+      record.id === source.document_id;
+    const note = !record ? null : readByAi ? (
+      <p className="pdf-pane-note">
+        Bản CV mà đề xuất AI gần nhất đã đọc
+        {source.state === "replaced" ? "; ứng viên đã có bản CV mới hơn." : "."}
+      </p>
+    ) : record.id === newest?.id ? (
+      <p className="pdf-pane-note">
+        {source
+          ? `Bản CV mới nhất của ứng viên; đề xuất AI gần nhất đọc phiên bản ${String(source.version_number)}.`
+          : "Bản CV mới nhất của ứng viên; AI đọc bản này khi chạy đề xuất."}
+      </p>
+    ) : (
+      <p className="pdf-pane-note">
+        Phiên bản cũ hơn; bản mới nhất là phiên bản{" "}
+        {newest?.version_number ?? record.version_number}.
+      </p>
+    );
+    const back = returnTo && (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          returnTo.scrollIntoView({ block: "center" });
+          returnTo.focus({ preventScroll: true });
+          setReturnTo(null);
+        }}
+      >
+        Quay lại bảng chấm
+      </Button>
+    );
+
+    return (
+      <div className="review-split">
+        <section
+          ref={pane}
+          className="review-document"
+          aria-label="CV của ứng viên"
+        >
+          {paneNotice && (
+            <p role="alert" className="application-feedback">
+              {paneNotice}
+            </p>
+          )}
+          {record && shown ? (
+            <PdfPane
+              key={record.id}
+              session={session}
+              target={target}
+              record={record}
+              page={shown.page}
+              setPage={(page) => {
+                setShown({ id: record.id, page, quote: null, seq: 0 });
+              }}
+              onPreview={noopPreview}
+              note={note}
+              quote={shown.quote ? { text: shown.quote, seq: shown.seq } : null}
+              clearQuote={() => {
+                setShown({ ...shown, quote: null });
+                setReturnTo(null);
+              }}
+              actions={back}
+            />
+          ) : documents.state === "failed" ? (
+            <div className="review-document-empty" role="alert">
+              <h2>Chưa mở được CV</h2>
+              <p>{documents.message}</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setAttempt((count) => count + 1);
+                }}
+              >
+                Thử lại
+              </Button>
+            </div>
+          ) : (
+            <div className="review-document-empty">
+              <h2>Chưa có CV để xem</h2>
+              <p>
+                Ứng viên chưa có tệp CV PDF mở được. Tải CV trong hồ sơ ứng
+                viên, mục Tài liệu CV; bạn vẫn có thể chấm theo bộ tiêu chí.
+              </p>
+            </div>
+          )}
+        </section>
+        <div ref={work} className="application-workspace review-work">
+          <AssessmentPanel
+            session={session}
+            applicationId={application.id}
+            canWrite={canWrite}
+            headingLevel={2}
+            refreshKey={factsVersion}
+            onOpenFacts={record ? openFacts : undefined}
+          />
+          {record && (
+            <div ref={facts} className="review-facts" tabIndex={-1}>
+              <PdfFacts
+                key={record.id}
+                session={session}
+                target={target}
+                documentId={record.id}
+                canWrite={canWrite}
+                headingLevel={2}
+                onChanged={factsChanged}
+                goTo={(page, quote) => {
+                  showPage({ documentId: record.id, page, quote });
+                }}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <CvPageTarget.Provider value={showPage}>
+      <CvAiSource.Provider value={reportSource}>
+        {/* One tree in every state, so the focused page heading is never replaced. */}
+        <div className="review-screen">
+          {heading}
+          {body()}
+        </div>
+      </CvAiSource.Provider>
+    </CvPageTarget.Provider>
+  );
+}

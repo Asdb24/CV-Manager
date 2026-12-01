@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   AssessmentRequestError,
   type AiCriterionProposal,
@@ -16,8 +16,10 @@ import { Badge } from "@cv/ui/reference/components/ui/badge";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import { listPdfs, type PdfRecord, type PdfTarget } from "../documents/client";
 import { PdfFacts } from "../documents/facts";
+import { CvAiSource, CvPageTarget } from "../documents/page-target";
 import { PdfViewer } from "../documents/viewer";
 import { formatTimestamp } from "../format";
+import { deeper, LevelHeading, type HeadingLevel } from "../heading-level";
 
 const POLL_INTERVAL_MS = 3500;
 const PROBABILITY_LEVELS = ["1", "2", "3", "4", "5"] as const;
@@ -106,6 +108,10 @@ function sourceNote(source: AiProposalSource): string | null {
   return null;
 }
 
+function missingSourceText(source: AiProposalSource): string {
+  return `Không mở được phiên bản ${String(source.version_number)} của CV mà AI đã đọc: tệp đã bị gỡ hoặc không còn được phép mở. Hệ thống không mở phiên bản khác vì số trang của trích dẫn có thể không khớp.`;
+}
+
 function unavailableMessage(reason: string | null): string {
   return (
     (reason ? UNAVAILABLE_REASONS[reason] : undefined) ??
@@ -186,6 +192,8 @@ export interface AiProposalBlockProps {
   ) => void;
   onApplyAll: (proposal: AiProposal) => void;
   onClearApplied: () => void;
+  /** Rank of the block heading; its sections go one deeper. */
+  headingLevel?: HeadingLevel;
 }
 
 export function AiProposalBlock({
@@ -201,7 +209,9 @@ export function AiProposalBlock({
   onApplyCriterion,
   onApplyAll,
   onClearApplied,
+  headingLevel = 5,
 }: AiProposalBlockProps) {
+  const sectionLevel = deeper(headingLevel);
   const [unavailableReason, setUnavailableReason] = useState<string | null>(
     readinessReason(context),
   );
@@ -226,6 +236,14 @@ export function AiProposalBlock({
     null,
   );
   const pdfAbort = useRef<AbortController | null>(null);
+  // Set when the screen shows the CV beside this block: quotes turn that view.
+  const showCvPage = useContext(CvPageTarget);
+  // Told which upload the newest proposal read, so that view can name it after a new run.
+  const reportSource = useContext(CvAiSource);
+  const source = proposal?.source;
+  useEffect(() => {
+    if (source) reportSource?.(source);
+  }, [source, reportSource]);
 
   // Sync baseline state whenever assessment context refreshes from the server.
   useEffect(() => {
@@ -412,7 +430,7 @@ export function AiProposalBlock({
   // a newer or another upload is never opened in its place.
   async function openQuotePage(source: AiProposalSource, page: number) {
     setNotice(null);
-    const missing = `Không mở được phiên bản ${String(source.version_number)} của CV mà AI đã đọc: tệp đã bị gỡ hoặc không còn được phép mở. Hệ thống không mở phiên bản khác vì số trang của trích dẫn có thể không khớp.`;
+    const missing = missingSourceText(source);
     if (source.state === "unavailable") {
       setNotice(missing);
       return;
@@ -521,7 +539,9 @@ export function AiProposalBlock({
     <section className="ai-proposal-panel" aria-label="Đề xuất AI">
       <header className="ai-proposal-header">
         <div className="ai-proposal-title-group">
-          <h5>Đề xuất AI</h5>
+          <LevelHeading level={headingLevel} className="ai-proposal-title">
+            Đề xuất AI
+          </LevelHeading>
           <p className="ai-proposal-disclaimer">
             Đề xuất của AI chỉ để tham khảo; nhân viên quyết định mức cuối cùng.
           </p>
@@ -645,12 +665,16 @@ export function AiProposalBlock({
               className="ai-general-card"
               aria-label="Tóm tắt đề xuất AI"
             >
-              <h6>Tóm tắt</h6>
+              <LevelHeading level={sectionLevel} className="ai-section-title">
+                Tóm tắt
+              </LevelHeading>
               <p>{proposal.summary_vi || "Chưa có nội dung tóm tắt."}</p>
             </section>
 
             <section className="ai-general-card" aria-label="Điều cần xác minh">
-              <h6>Điều cần xác minh</h6>
+              <LevelHeading level={sectionLevel} className="ai-section-title">
+                Điều cần xác minh
+              </LevelHeading>
               {proposal.verify_items_vi.length > 0 ? (
                 <ul>
                   {proposal.verify_items_vi.map((item, index) => (
@@ -665,7 +689,9 @@ export function AiProposalBlock({
             </section>
 
             <section className="ai-general-card" aria-label="Câu hỏi phỏng vấn">
-              <h6>Câu hỏi phỏng vấn</h6>
+              <LevelHeading level={sectionLevel} className="ai-section-title">
+                Câu hỏi phỏng vấn
+              </LevelHeading>
               {proposal.interview_questions_vi.length > 0 ? (
                 <ul>
                   {proposal.interview_questions_vi.map((item, index) => (
@@ -712,7 +738,12 @@ export function AiProposalBlock({
                 >
                   <header className="ai-criterion-header">
                     <div className="ai-criterion-heading">
-                      <h6>{title}</h6>
+                      <LevelHeading
+                        level={sectionLevel}
+                        className="ai-section-title"
+                      >
+                        {title}
+                      </LevelHeading>
                       <div className="ai-criterion-badges">
                         <Badge
                           variant={
@@ -808,15 +839,35 @@ export function AiProposalBlock({
                                 size="sm"
                                 className="ai-quote-page-btn"
                                 disabled={openingPdf || sourceUnavailable}
-                                aria-label={`Mở PDF tại trang ${String(quote.page)}`}
+                                aria-label={
+                                  showCvPage
+                                    ? `Xem trang ${String(quote.page)} trong CV`
+                                    : `Mở PDF tại trang ${String(quote.page)}`
+                                }
                                 onClick={() => {
-                                  void openQuotePage(
-                                    proposal.source,
-                                    quote.page,
-                                  );
+                                  if (!showCvPage) {
+                                    void openQuotePage(
+                                      proposal.source,
+                                      quote.page,
+                                    );
+                                  } else if (
+                                    proposal.source.state === "unavailable"
+                                  ) {
+                                    setNotice(
+                                      missingSourceText(proposal.source),
+                                    );
+                                  } else {
+                                    setNotice(null);
+                                    showCvPage({
+                                      documentId: proposal.source.document_id,
+                                      page: quote.page,
+                                      quote: quote.text,
+                                    });
+                                  }
                                 }}
                               >
-                                trang {quote.page}
+                                {showCvPage ? "Xem trang" : "Trang"}{" "}
+                                {quote.page}
                               </Button>
                             </div>
                           </li>

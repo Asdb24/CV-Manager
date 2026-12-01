@@ -99,7 +99,7 @@ for (const width of [1280, 1024]) {
       tabs.getByRole("tab", { name: "Hồ sơ", exact: true }),
     ).toHaveAttribute("aria-selected", "true");
     await expect(detail).toContainText(
-      "Chức năng xem hồ sơ theo vị trí chưa khả dụng.",
+      "Danh sách hồ sơ theo vị trí chưa có ở màn hình này.",
     );
     await page.keyboard.press("Home");
     await expect(

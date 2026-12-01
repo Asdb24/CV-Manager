@@ -24,10 +24,11 @@ import { CandidateArea } from "./candidates";
 import { candidateAdapter } from "./candidate-adapter";
 import { StaffAccounts } from "./accounts";
 import {
-  UnavailableReview,
+  ReviewStart,
   UnavailableComparison,
   UnavailableReports,
 } from "./unavailable-views";
+import { ReviewScreen } from "./applications/review";
 import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
 import { OverviewDesk } from "./overview";
@@ -50,6 +51,7 @@ type Navigation = {
   page: StaffRoute;
   companyId: string | null;
   candidateId: string | null;
+  applicationId: string | null;
 };
 /** The hash is the single source of route truth; state is always parsed from it. */
 function parseRoute(hash: string): Navigation {
@@ -72,6 +74,7 @@ function parseRoute(hash: string): Navigation {
     page: named === "candidates" && candidateId ? "profile" : named,
     companyId: named === "companies" || named === "positions" ? id : null,
     candidateId,
+    applicationId: named === "review" ? id : null,
   };
 }
 function readRoute(): Navigation {
@@ -204,6 +207,8 @@ function Shell() {
       role={role}
       connection={connection}
       notice={developmentBuild ? "Bản phát triển" : null}
+      // The review screen puts the CV beside the assessment and needs the width.
+      compactNavigation={page === "review" && !!navigation.applicationId}
       logout={() => {
         void access.logout();
       }}
@@ -284,15 +289,28 @@ function Shell() {
               )}
             </>
           )}
-          {page === "review" && (
-            <>
-              <Heading
-                route={page}
-                description="Đọc bằng chứng và xem bản đánh giá của hồ sơ được chọn."
+          {page === "review" &&
+            (navigation.applicationId && access.session ? (
+              // Its own compact heading: the split view starts high on the screen.
+              <ReviewScreen
+                key={navigation.applicationId}
+                session={access.session}
+                applicationId={navigation.applicationId}
+                blocked={!!snapshot.message}
               />
-              <UnavailableReview />
-            </>
-          )}
+            ) : (
+              <>
+                <Heading
+                  route={page}
+                  description="Đọc CV bên cạnh bảng chấm theo tiêu chí và đề xuất AI của hồ sơ ứng tuyển."
+                />
+                <ReviewStart
+                  openCandidates={() => {
+                    navigate("candidates");
+                  }}
+                />
+              </>
+            ))}
           {page === "compare" && (
             <>
               <Heading

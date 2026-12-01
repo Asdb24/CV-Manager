@@ -89,7 +89,7 @@
   overflow-y: auto;
   font-size: 0.875rem;
 }
-.pdf-facts h3 {
+.pdf-facts .pdf-facts-title {
   margin: 0;
   font-size: 1rem;
 }
@@ -142,4 +142,114 @@
   background: color-mix(in oklab, var(--primary) 12%, var(--card));
   color: var(--foreground);
   font-weight: 600;
+}
+.pdf-pane {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.pdf-pane-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.pdf-pane-heading p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.pdf-pane-heading .pdf-pane-note {
+  margin-block-start: 4px;
+  font-size: 0.8125rem;
+}
+/* The page box holds the canvas and the boxes of a cited quote, in page fractions. */
+.pdf-page-frame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.pdf-page-frame[data-zoomed="true"],
+.pdf-page-frame[data-zoomed="true"] canvas {
+  max-width: none;
+}
+.pdf-quote-mark {
+  position: absolute;
+  border: 1px solid var(--action-background);
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--action-background) 22%, transparent);
+  pointer-events: none;
+}
+.pdf-viewer-pages[data-cited="true"] {
+  outline: 2px solid var(--action-background);
+  outline-offset: -2px;
+}
+.pdf-quote-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  background: var(--muted);
+  font-size: 0.875rem;
+}
+.pdf-quote-strip p {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+}
+.pdf-quote-strip q {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.pdf-quote-label {
+  color: var(--readable-muted);
+  font-weight: 600;
+}
+.pdf-quote-missing {
+  color: var(--readable-muted);
+  font-size: 0.8125rem;
+}
+.pdf-quote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pdf-pane-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.pdf-pane-tools .pdf-viewer-nav {
+  flex: 1 1 auto;
+  justify-content: start;
+  gap: 8px 12px;
+}
+.pdf-zoom {
+  display: flex;
+  gap: 4px;
+}
+.pdf-zoom [data-slot="button"][aria-pressed="true"] {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 12%, var(--card));
+  color: var(--foreground);
+}
+@media (forced-colors: active) {
+  .pdf-quote-mark {
+    border-color: Highlight;
+    background: transparent;
+  }
+  .pdf-viewer-pages[data-cited="true"] {
+    outline-color: Highlight;
+  }
 }

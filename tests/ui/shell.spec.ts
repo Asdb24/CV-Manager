@@ -48,7 +48,13 @@ for (const colorScheme of ["light", "dark"] as const) {
             expect(csp).toContain("'unsafe-eval'");
           else expect(csp).not.toContain("'unsafe-eval'");
         }
-        await expect(page.getByText("Bản khung giao diện")).toBeVisible();
+        // The build notice says what this build is not yet: the staff app's AI has
+        // not been independently qualified, and the public site takes no applications.
+        await expect(page.locator(".demo-strip")).toContainText(
+          kind === "desktop"
+            ? "AI chưa qua kiểm định độc lập"
+            : "Chưa tiếp nhận hồ sơ",
+        );
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         const button = page.getByRole("button", { name: "Kiểm tra kết nối" });
         await expect(button).toBeVisible();

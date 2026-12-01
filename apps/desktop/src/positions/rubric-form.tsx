@@ -427,7 +427,7 @@ export function RubricForm({
         </Field>
         <Field
           label="Mã cấu hình chấm điểm dự kiến"
-          hint="Chỉ ghi nhận cấu hình. Chức năng chấm điểm chưa khả dụng."
+          hint="Chỉ ghi nhận để tham chiếu. Điểm luôn do hệ thống tính từ mức nhân viên đã chấm."
         >
           <Input
             value={value.declared_engine?.profile_reference ?? ""}
@@ -447,9 +447,10 @@ export function RubricForm({
         </Field>
       </div>
       <p>
-        Mức 1 đến 5; thiếu bằng chứng là chưa xác định. Nếu tiêu chí có trọng số
-        lớn hơn 0 chưa có mức đánh giá thì chưa có điểm tổng. Tổng trọng số phải
-        đúng 100. Chức năng chấm điểm chưa khả dụng.
+        Mức 1 đến 5; thiếu căn cứ thì để mức Chưa rõ, không tính là 0. Nếu tiêu
+        chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa có điểm tổng.
+        Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm từ mức nhân viên đã
+        chấm.
       </p>
       {value.criteria.map((criterion, index) => (
         <section key={index}>
