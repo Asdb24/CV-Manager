@@ -10,7 +10,13 @@
 // scripts/demo_pdf_flatten.py then rewrites each PDF so the CV parser can read it.
 // Everything is synthetic; the output folder is outside Git.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 import { python, root } from "./config.mjs";
@@ -60,11 +66,30 @@ export const SYNTHETIC_EMAIL = [["@example.com", "@example.invalid"]];
 // Folders that hold the labelling set. Nothing here may read or write below them.
 const FORBIDDEN = [".local/ai-corpus", "tests/fixtures/ai/corpus/dev"];
 
+// The real path of `target`: links and junctions followed through its deepest existing
+// ancestor, so a folder that only points into a forbidden one is caught before writing.
+function realTarget(target) {
+  let existing = target;
+  const rest = [];
+  while (!existsSync(existing)) {
+    const parent = path.dirname(existing);
+    if (parent === existing) return target;
+    rest.unshift(path.basename(existing));
+    existing = parent;
+  }
+  return path.join(realpathSync.native(existing), ...rest);
+}
+
+function realFolder(folder) {
+  return existsSync(folder) ? realpathSync.native(folder) : folder;
+}
+
 export function guardPath(target) {
   const resolved = path.resolve(root, target);
+  const real = realTarget(resolved);
   for (const folder of FORBIDDEN) {
-    const blocked = path.resolve(root, folder);
-    const relative = path.relative(blocked, resolved);
+    const blocked = realFolder(path.resolve(root, folder));
+    const relative = path.relative(blocked.toLowerCase(), real.toLowerCase());
     if (
       relative === "" ||
       (!relative.startsWith("..") && !path.isAbsolute(relative))

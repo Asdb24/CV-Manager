@@ -106,15 +106,21 @@ while ((Get-Date) -lt $Deadline) {
   }
   $Body = Get-Readiness
   if ($null -ne $Body) {
-    $Answered = $true
-    if ($Body -match "LOCAL_AI_READY") { $Code = "LOCAL_AI_READY"; break }
-    if ($Body -match '"code"\s*:\s*"(LOCAL_AI_[A-Z_]+|AI_DISABLED)"') { $Code = $Matches[1] }
+    $Ready = $null
+    try { $Ready = $Body | ConvertFrom-Json -ErrorAction Stop } catch { $Ready = $null }
+    # The API as a whole must be ready (database included) before AI readiness counts:
+    # local_ai can report LOCAL_AI_READY while the database is still unavailable.
+    if ($null -ne $Ready -and $Ready.ready -eq $true) {
+      $Answered = $true
+      $Code = $Ready.capabilities.local_ai.code
+      if ($Code -eq "LOCAL_AI_READY") { break }
+    }
   }
   Start-Sleep -Seconds 2
 }
 
 if (-not $Answered) {
-  Write-Host "Hết $ReadyTimeoutSeconds giây mà API vẫn không trả lời ở $Origin."
+  Write-Host "Hết $ReadyTimeoutSeconds giây mà API vẫn chưa sẵn sàng (ready=false hoặc không trả lời) ở $Origin."
   Write-Host "Kiểm tra nhật ký trong .local\demo\logs, rồi chạy lại."
   Stop-Demo $Api (-not $ClusterWasRunning)
   exit 1

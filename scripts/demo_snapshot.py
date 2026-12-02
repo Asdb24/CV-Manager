@@ -229,7 +229,8 @@ def replace_database(port: int, database: str, password: str, command: list[str]
             connection.execute(rename_statement(database, aside))
     try:
         run(command, password)
-    except SystemExit as failure:
+    except (SystemExit, KeyboardInterrupt) as failure:
+        # Ctrl+C during pg_restore rolls back too: never leave the old data renamed aside.
         try:
             with connect_admin(port, password) as connection:
                 connection.execute(drop_statement(database))
@@ -276,6 +277,13 @@ def run(command: list[str], password: str) -> None:
         )
 
 
+def state_names(folder: Path) -> list[str]:
+    """The state files saved with a snapshot: the fixed ones plus every refresh-consent
+    progress file (refresh.<label>.json), which records revisions of this database."""
+    refresh = sorted(path.name for path in folder.glob("refresh.*.json")) if folder.is_dir() else []
+    return [*STATE_FILES, *refresh]
+
+
 def digest(path: Path) -> str:
     hasher = hashlib.sha256()
     with path.open("rb") as stream:
@@ -297,7 +305,7 @@ def save(now: datetime) -> Path:
         shutil.copytree(documents, target / DOCUMENTS)
     saved = []
     (target / "state").mkdir()
-    for name in STATE_FILES:
+    for name in state_names(DEV):
         if (DEV / name).exists():
             shutil.copy2(DEV / name, target / "state" / name)
             saved.append(name)
@@ -329,6 +337,11 @@ def restore(source: Path, now: datetime, origin: str) -> Path:
     if record["database"] != database:
         raise SystemExit(f"DEMO_SNAPSHOT_OTHER_DATABASE: {record['database']}")
     # Whatever can fail without touching the database is checked before anything moves.
+    if record.get("documents") and not (source / DOCUMENTS).is_dir():
+        raise SystemExit(
+            "DEMO_SNAPSHOT_DOCUMENTS_MISSING: snapshot.json records saved documents but the "
+            "documents folder is gone; the database was not touched"
+        )
     pg_restore = tool("pg_restore")
     run(list_command(pg_restore, dump), password)
     with cluster(port):
@@ -341,7 +354,9 @@ def restore(source: Path, now: datetime, origin: str) -> Path:
         shutil.copytree(source / DOCUMENTS, DEV / DOCUMENTS)
     else:
         (DEV / DOCUMENTS).mkdir(parents=True)
-    for name in STATE_FILES:
+    # Refresh-consent progress belongs to the database it was written against: files of the
+    # current database move aside with the rest, and the snapshot's own come back.
+    for name in sorted(set(state_names(DEV)) | set(state_names(source / "state"))):
         if (DEV / name).exists():
             shutil.move(DEV / name, aside / name)
         if (source / "state" / name).exists():

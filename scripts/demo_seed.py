@@ -257,7 +257,10 @@ def load_manifest(folder: Path = PDFS) -> list[dict[str, Any]]:
     for item in items:
         if item.get("checked") != "validator+extractor":
             raise SystemExit(f"DEMO_PDFS_UNCHECKED: {item['file']}; rerun demo_pdfs.mjs")
-        guard(folder / item["file"])
+        # The check is only worth something for the very bytes it checked.
+        data = guard(folder / item["file"]).read_bytes()
+        if sha256(data).hexdigest() != item.get("sha256"):
+            raise SystemExit(f"DEMO_PDFS_CHANGED: {item['file']}; rerun demo_pdfs.mjs")
     return items
 
 
@@ -446,6 +449,20 @@ class Seeder:
     def key(self, *parts: object) -> str:
         return operation_key(self.label, *parts)
 
+    def pinned(
+        self, holder: dict[str, Any], name: str, build: Callable[[], dict[str, Any]]
+    ) -> dict[str, Any]:
+        """The request body of a revision-guarded write, saved before it is sent. A rerun
+        after a write that committed but was not recorded resends the very same body with
+        the same idempotency key, so the API replays it instead of reporting a conflict
+        against the revision the write itself advanced."""
+        slot = "pending_" + name
+        if slot not in holder:
+            holder[slot] = build()
+            self.save(self.state)
+        body: dict[str, Any] = holder[slot]
+        return body
+
     def policies(self, consent_until: datetime) -> dict[str, str]:
         """The end date is fixed and saved before the first request and each pin right
         after its own, so a rerun after a failure resends the same keys and bodies."""
@@ -488,28 +505,31 @@ class Seeder:
             self.save(self.state)
         path = f"{positions}/{self.state['position_id']}"
         if "jd_id" not in self.state:
-            current = self.api.request("GET", path)
-            result = self.api.request(
-                "POST",
-                path + "/jd-versions",
-                {
+
+            def jd_body() -> dict[str, Any]:
+                current = self.api.request("GET", path)
+                return {
                     "expected_revision": current["revision"],
                     "content": jd_content(fixture),
                     "source": f"{MARK} mô tả công việc giả định do nhân viên viết",
                     "status": "approved",
                     "reference_date": None,
                     "previous_jd_id": current["current_jd_id"],
-                },
+                }
+
+            result = self.api.request(
+                "POST",
+                path + "/jd-versions",
+                self.pinned(self.state, "jd", jd_body),
                 key=self.key("jd"),
             )
             self.state.update(jd_id=result["jd"]["id"])
             self.save(self.state)
         if "source_id" not in self.state:
-            current = self.api.request("GET", path)
-            result = self.api.request(
-                "POST",
-                path + "/job-source-versions",
-                {
+
+            def source_body() -> dict[str, Any]:
+                current = self.api.request("GET", path)
+                return {
                     "expected_revision": current["revision"],
                     "previous_id": None,
                     "title": "Yêu cầu năng lực (giả định)",
@@ -517,24 +537,33 @@ class Seeder:
                     "provenance": f"{MARK} nhân viên soạn từ JD giả định",
                     "license": "Chỉ dùng cho buổi demo",
                     "status": "approved",
-                },
+                }
+
+            result = self.api.request(
+                "POST",
+                path + "/job-source-versions",
+                self.pinned(self.state, "source", source_body),
                 key=self.key("source"),
             )
             self.state.update(source_id=result["source"]["id"])
             self.save(self.state)
         if "rubric_id" not in self.state:
             definition = rubric_definition(fixture, self.state["jd_id"], self.state["source_id"])
-            current = self.api.request("GET", path)
-            draft = self.api.request(
-                "POST",
-                path + "/rubric-definitions",
-                {
+
+            def draft_body() -> dict[str, Any]:
+                current = self.api.request("GET", path)
+                return {
                     "expected_revision": current["revision"],
                     "previous_id": None,
                     "status": "draft",
                     "definition": definition,
                     "reviewed_warnings": [],
-                },
+                }
+
+            draft = self.api.request(
+                "POST",
+                path + "/rubric-definitions",
+                self.pinned(self.state, "rubric_draft", draft_body),
                 key=self.key("rubric", "draft"),
             )
             approved = self.api.request(
@@ -825,22 +854,25 @@ def refresh_dev_seed(
                 for pin in current["policy_pins"]
             ):
                 pins = seeder.policies(consent_until)
+            fresh: dict[str, Any] = {
+                "display_name": current["display_name"],
+                "email": current["email"],
+                "phone": current["phone"],
+                "source_kind": current["source_kind"],
+                "source_description": current["source_description"],
+                **pins,
+                "consent_confirmed": True,
+                "synthetic": True,
+                "consent_expires_at": consent,
+                "expected_revision": current["revision"],
+                "correction_reason": "Gia hạn đồng ý cho dữ liệu tổng hợp trước buổi demo",
+            }
+            # Built now, before any write: pinned() keeps it only when none is saved yet.
+            body = seeder.pinned(done, "edit", lambda: dict(fresh))  # noqa: B023
             edited = seeder.api.request(
                 "POST",
                 f"/staff/v1/candidates/{candidate_id}",
-                {
-                    "display_name": current["display_name"],
-                    "email": current["email"],
-                    "phone": current["phone"],
-                    "source_kind": current["source_kind"],
-                    "source_description": current["source_description"],
-                    **pins,
-                    "consent_confirmed": True,
-                    "synthetic": True,
-                    "consent_expires_at": consent,
-                    "expected_revision": current["revision"],
-                    "correction_reason": "Gia hạn đồng ý cho dữ liệu tổng hợp trước buổi demo",
-                },
+                body,
                 key=seeder.key("refresh", candidate_id, "edit"),
             )["candidate"]
             done.update(candidate_revision=edited["revision"], consent_expires_at=consent)

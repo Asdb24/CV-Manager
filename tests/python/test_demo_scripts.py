@@ -423,10 +423,40 @@ def make_seeder(fake: FakeApi, state: dict[str, Any], saved: list[int]) -> demo_
 
 @pytest.fixture
 def pdf_folder(tmp_path: Path) -> Path:
-    write_manifest(tmp_path, items())
-    for item in items():
-        (tmp_path / item["file"]).write_bytes(synthetic_cv(CVS[0]) + item["fixture"].encode())
+    listed = items()
+    for item in listed:
+        data = synthetic_cv(CVS[0]) + item["fixture"].encode()
+        (tmp_path / item["file"]).write_bytes(data)
+        item["sha256"] = hashlib.sha256(data).hexdigest()
+    write_manifest(tmp_path, listed)
     return tmp_path
+
+
+def test_a_pdf_changed_after_its_check_is_refused(pdf_folder: Path) -> None:
+    assert len(demo_seed.load_manifest(pdf_folder)) == 3
+    (pdf_folder / "prd_base.pdf").write_bytes(b"%PDF-1.7 replaced after the check")
+    with pytest.raises(SystemExit, match="DEMO_PDFS_CHANGED: prd_base.pdf"):
+        demo_seed.load_manifest(pdf_folder)
+
+
+def test_a_rerun_resends_the_saved_body_of_a_committed_write() -> None:
+    """The JD write committed but its id was not saved: the rerun must resend the same
+    expected revision with the same key, not the revision the write itself advanced."""
+    state: dict[str, Any] = {"label": "demo1"}
+    saved: list[int] = []
+    seeder = demo_seed.Seeder(
+        demo_seed.Api(
+            "http://api.test", 5, transport=httpx.MockTransport(lambda _: httpx.Response(500))
+        ),
+        state,
+        lambda _: saved.append(1),
+        LIMITS,
+    )
+    revisions = iter([3, 4])
+    first = seeder.pinned(state, "jd", lambda: {"expected_revision": next(revisions)})
+    again = seeder.pinned(state, "jd", lambda: {"expected_revision": next(revisions)})
+    assert first == again == {"expected_revision": 3}
+    assert state["pending_jd"] == {"expected_revision": 3} and saved == [1]
 
 
 def posts(fake: FakeApi) -> list[str]:
@@ -1141,3 +1171,53 @@ def test_an_existing_login_without_a_stored_password_is_reported(tmp_path: Path)
 def test_demo_password_respects_a_narrow_policy() -> None:
     assert len(demo_seed.demo_password(15, 16)) == 16
     assert len(demo_seed.demo_password(30, 64)) == 30
+
+
+# --------------------------------------------------------------------------- restore safety
+
+
+def test_a_snapshot_without_its_recorded_documents_is_refused_before_any_change(
+    tmp_path: Path, snapshot_world: Callable[..., FakeCluster]
+) -> None:
+    fake = snapshot_world()
+    source = snapshot_source(tmp_path)
+    record = json.loads((source / "snapshot.json").read_text())
+    (source / "snapshot.json").write_text(json.dumps({**record, "documents": True}))
+    shutil.rmtree(source / DOCUMENTS_NAME)
+    with pytest.raises(SystemExit, match="DEMO_SNAPSHOT_DOCUMENTS_MISSING"):
+        demo_snapshot.restore(source, NOW, "http://127.0.0.1:9")
+    assert fake.log == [] and DATABASE in fake.databases
+
+
+def test_ctrl_c_during_pg_restore_puts_the_old_database_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, snapshot_world: Callable[..., FakeCluster]
+) -> None:
+    fake = snapshot_world()
+    original = fake.run
+
+    def interrupted(command: list[str], password: str) -> None:
+        original(command, password)
+        if "--create" in command:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(demo_snapshot, "run", interrupted)
+    with pytest.raises(SystemExit, match="DEMO_RESTORE_ROLLED_BACK"):
+        demo_snapshot.restore(snapshot_source(tmp_path), NOW, "http://127.0.0.1:9")
+    assert fake.databases == {"postgres", DATABASE}
+    assert fake.log[-1] == f'ALTER DATABASE "{ASIDE}" RENAME TO "{DATABASE}"'
+
+
+def test_refresh_progress_is_saved_and_restored_with_its_database(
+    tmp_path: Path, snapshot_world: Callable[..., FakeCluster]
+) -> None:
+    snapshot_world()
+    source = snapshot_source(tmp_path)
+    (source / "state" / "refresh.refresh1.json").write_text('{"label": "refresh1"}')
+    dev = tmp_path / "dev"
+    (dev / "refresh.refresh2.json").write_text('{"label": "refresh2"}')
+    assert demo_snapshot.state_names(dev)[-1] == "refresh.refresh2.json"
+    aside = demo_snapshot.restore(source, NOW, "http://127.0.0.1:9")
+    # Progress written against the replaced database leaves with it; the snapshot's returns.
+    assert not (dev / "refresh.refresh2.json").exists()
+    assert (aside / "refresh.refresh2.json").exists()
+    assert (dev / "refresh.refresh1.json").read_text() == '{"label": "refresh1"}'
