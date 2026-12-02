@@ -444,13 +444,13 @@ def test_delimited_privacy_and_ambiguity_remain_safe_over_staff_api(
     assert not any(a["kind"] == "quantity" for a in assertions)
 
 
-def multipage_pdf(*streams: bytes | None) -> bytes:
+def multipage_pdf(*streams: bytes | None, width: int = 300) -> bytes:
     writer = PdfWriter()
     for stream in streams:
         if stream is None:
-            writer.add_blank_page(width=300, height=300)
+            writer.add_blank_page(width=width, height=300)
         else:
-            writer.add_page(PdfReader(BytesIO(pdf(message=stream))).pages[0])
+            writer.add_page(PdfReader(BytesIO(pdf(message=stream, width=width))).pages[0])
     buffer = BytesIO()
     writer.write(buffer)
     return buffer.getvalue()
@@ -499,7 +499,9 @@ def test_wrapped_predicates_and_qualified_durations_remain_safe_over_staff_api(
         b"- 2 years",
         b"1.999 years",
     ]
-    document = upload(client, scenario, pdf(message=b") Tj 0 -18 Td (".join(lines)))
+    # The longest line ends near x=324 in Helvetica at 14 points, past a 300-point page.
+    source = pdf(message=b") Tj 0 -18 Td (".join(lines), width=400)
+    document = upload(client, scenario, source)
     auth = headers(scenario.business.recruiter)
     url = path(scenario, document)
     response = client.post(url + "?revision=1", headers=auth)
@@ -610,7 +612,8 @@ def test_staff_read_keeps_unverified_clauses_and_definite_negation_distinct(
             b"Evidence that I used Python (daily) and applied SQL is weak (so far).",
         ),
     )
-    source = multipage_pdf(*(b") Tj 0 -18 Td (".join(page) for page in pages))
+    # The longest line ends near x=528 in Helvetica at 14 points, past a 300-point page.
+    source = multipage_pdf(*(b") Tj 0 -18 Td (".join(page) for page in pages), width=600)
     document = upload(client, scenario, source)
     auth = headers(scenario.business.recruiter)
     url = path(scenario, document)

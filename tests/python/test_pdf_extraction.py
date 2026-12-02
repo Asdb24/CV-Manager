@@ -2,13 +2,44 @@
 
 from fractions import Fraction
 from hashlib import sha256
+from io import BytesIO
+from pathlib import Path
 
 import pytest
 from cv_worker.pdf_extract import ExtractionError, canonical_result, run_pdf_extraction
 from cv_worker.pdf_normalization import Extraction, skill_signals, text_digest
-from cv_worker.pdf_text import extract_pdf_text
+from cv_worker.pdf_text import _hides_text, _writes_vertically, extract_pdf_text
 from pdf_extraction_samples import EXPECTED, SAMPLES, text_pdf
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import (
+    ArrayObject,
+    BooleanObject,
+    DictionaryObject,
+    FloatObject,
+    NameObject,
+    NumberObject,
+    PdfObject,
+)
 from test_pdf_validation import synthetic_pdf
+
+# Synthetic CVs exported by Microsoft Word and printed by Chromium, metadata without authors.
+PRODUCER_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "pdf"
+
+
+def with_last_page(data: bytes, **entries: PdfObject) -> bytes:
+    """Set page dictionary entries, or resources under the `ExtGState` and `Shading` keys."""
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(data)))
+    page = writer.pages[-1]
+    for key, value in entries.items():
+        if key in {"ExtGState", "Shading"}:
+            resources = page["/Resources"].get_object()
+            assert isinstance(resources, DictionaryObject)
+            resources[NameObject(f"/{key}")] = value
+        else:
+            page[NameObject(f"/{key}")] = value
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
 
 
 def parse(data: bytes, pages: int = 10, characters: int = 25_000) -> Extraction:
@@ -170,6 +201,91 @@ def test_image_form_and_rotated_page_omissions_are_distinct() -> None:
         b"BT /F1 12 Tf -200 230 Td (SQL) Tj ET",
         b"BT /F1 0 Tf 25 230 Td (SQL) Tj ET",
         b"BT /F1 12 Tf 10 170 Td (Visible) Tj -510 0 Td (SQL) Tj ET",
+        # Text origin outside a rectangular clip is painted nowhere.
+        b"q 0 0 20 20 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # Nested clips intersect; the second one excludes the text origin.
+        b"q 0 0 300 300 re W n q 0 0 300 100 re W* n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q Q",
+        # A non-rectangular clip region is not modelled, so text under it is uncertain.
+        b"q 0 0 m 300 0 l 150 300 l h W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # PDF syntax allows no `cm`, `q`, `Q` or other operator inside a path object, and
+        # renderers differ on whether such a `cm` applies when the path is built or painted.
+        # Built under the first CTM the clip is 20 by 300 and text at x = 100 is outside it.
+        b"q 0 0 20 300 re 20 0 0 20 0 0 cm W n 0.05 0 0 0.05 0 0 cm "
+        b"BT /F1 12 Tf 100 230 Td (SQL) Tj ET Q",
+        # Built under the first CTM this clip covers the page; painted under the second it is
+        # 150 by 150.
+        b"q 0 0 300 300 re 0.5 0 0 0.5 0 0 cm W n 2 0 0 2 0 0 cm "
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 0 0 300 300 re 1 0 0 1 0 0 cm W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 0.01 0 0 0.01 0 0 cm 0 0 3000 3000 re Q W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET",
+        b"q 0 0 300 300 re q Q W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 0 0 300 300 re 0 g W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # Text shown while a path or clip is still open, which renderers treat differently.
+        b"q 0 0 10 10 re W BT /F1 12 Tf 25 230 Td (SQL) Tj ET n Q",
+        b"q BT 0 0 10 10 re W /F1 12 Tf 25 230 Td (SQL) Tj n ET Q",
+        b"q 0 0 300 300 re W BT ET n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A rectangle built under a rotation is not modelled as an axis-aligned region,
+        # even when it covers the page and the rotation is undone before the text.
+        b"q 0 1 -1 0 300 0 cm 0 0 300 300 re W n 0 -1 1 0 0 300 cm "
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # Glyph advance, TJ adjustments, character spacing and horizontal scale carry
+        # later text past a clip smaller than the page although the first origin is inside.
+        b"q 0 0 60 300 re W n BT /F1 12 Tf 10 230 Td (AAAAAAAAAA) Tj (SQL) Tj ET Q",
+        b"q 0 0 60 300 re W n BT /F1 12 Tf 10 230 Td [(A) -10000 (SQL)] TJ ET Q",
+        b"q 0 0 60 300 re W n BT /F1 12 Tf 10 230 Td 100 Tc (A) Tj (SQL) Tj ET Q",
+        b"q 0 0 60 300 re W n BT /F1 12 Tf 10 230 Td 1000 Tz (A) Tj (SQL) Tj ET Q",
+        # A clip without area paints nothing, even for an origin on its edge.
+        b"q 10 10 0 0 re W n BT /F1 12 Tf 10 10 Td (SQL) Tj ET Q",
+        b"q 25 0 0 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A clip short of the page by more than the producer tolerance.
+        b"q 0 0 300 298 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # An outer transform moves the text origin off the page.
+        b"q 1 0 0 1 400 0 cm BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A graphics state the page does not define cannot be shown to be neutral.
+        b"q /GS1 gs BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"BT /F1 12 Tf 0 Tz 25 230 Td (SQL) Tj ET",
+        b"BT /F1 12 Tf 12 TL 25 10 Td T* (SQL) Tj ET",
+        # TJ adjustments and text rise move a run off the page inside one text object.
+        b"BT /F1 12 Tf 10 170 Td [(Visible) -60000 (SQL)] TJ ET",
+        b"BT /F1 12 Tf 10 170 Td [(Visible) 60000 (SQL)] TJ ET",
+        b"BT /F1 12 Tf 1000 Ts 25 230 Td (SQL) Tj ET",
+        # Leading is graphics state: Q restores the outer value.
+        b"100 TL q 0 TL Q BT /F1 12 Tf 25 10 Td T* (SQL) Tj ET",
+        # A run whose origin is inside the page but whose glyphs run past its edge, by
+        # advance, TJ adjustment, word spacing or font height, is clipped by viewers.
+        b"BT /F1 12 Tf 270 230 Td (SQLSQLSQL) Tj ET",
+        b"q 0 0 300 300 re W n BT /F1 12 Tf 270 230 Td (SQLSQLSQL) Tj ET Q",
+        b"BT /F1 12 Tf 250 230 Td [(SQL) -2000 (X)] TJ ET",
+        b"BT /F1 12 Tf 200 230 Td 100 Tw (SQL SQL) Tj ET",
+        b"BT /F1 12 Tf 25 295 Td (SQL) Tj ET",
+        b"BT /F1 12 Tf 25 2 Td (SQLgy) Tj ET",
+        b"BT /F1 12 Tf 25 280 Td 15 Ts (SQL) Tj ET",
+        # Opaque paint after text covers it, under a page-sized clip or none: a white
+        # rectangle, a closed curve, a wide stroke and an inline image over the letters.
+        b"q 0 0 300 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 225 60 20 re f Q",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 225 60 20 re f",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 225 m 80 225 l 80 245 l 20 245 l h f",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 G 12 w 20 234 m 80 234 l S",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 225 60 20 re B",
+        # Covering only the upper half of the letters is enough to change them.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g 20 234 60 20 re f",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 60 0 0 20 20 225 cm "
+        b"BI /W 1 /H 1 /CS /G /BPC 8 ID \xff EI Q",
+        # `W` clips only after the painting operator, so a wide stroke of the clip path
+        # itself still reaches the letters.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 1 G 60 w 0 255 300 1 re W S Q",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 1 G 1 g 60 w 0 255 300 1 re W B Q",
+        # A clip path with no segment can clip everything or nothing, depending on the viewer.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q W n 1 g 0 0 300 300 re f Q",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 0 0 m W n 1 g 0 0 300 300 re f Q",
+        # A later text run, here in the background colour, drawn over earlier letters.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g BT /F1 12 Tf 25 230 Td (SQL) Tj ET",
+        b"q 0 0 300 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj 1 g 0 0 Td (SQL) Tj ET Q",
+        # Glyphs collapsed by a singular transform or too small to read.
+        b"q 0 0 300 300 re W n q 0 0 0 1 100 0 cm BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q Q",
+        b"BT /F1 12 Tf 1 1 1 1 25 230 Tm (SQL) Tj ET",
+        b"BT /F1 0.5 Tf 25 230 Td (SQL) Tj ET",
+        b"BT /F1 12 Tf 1 Tz 25 230 Td (SQL) Tj ET",
     ],
 )
 def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
@@ -178,6 +294,333 @@ def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
     extraction = parse(source)
     assert [page["reason"] for page in extraction.pages] == [None, "TEXT_VISIBILITY_UNCERTAIN"]
     assert [item.alias for item in skill_signals(extraction)] == ["python"]
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        # Chromium: page-sized clip, then a flipped and scaled coordinate system.
+        b"q 0 0 300 300 re W* n q 1 0 0 -1 0 300 cm BT /F1 12 Tf 1 0 0 -1 25 70 Tm (SQL) Tj ET Q Q",
+        # Word: every text run sits inside its own page-sized rectangular clip.
+        b"q 0.00001 0 300 300 re W* n BT /F1 12 Tf 1 0 0 1 25 230 Tm [(S) -3 (QL)] TJ ET Q",
+        b"q 2 0 0 2 0 0 cm 0 0 150 150 re W n BT /F1 6 Tf 12 115 Td (SQL) Tj ET Q",
+        # Chromium's page clip extends a fraction of a point past the page.
+        b"q 0 -0.12 300 300.24 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A clip built under a scale that is undone after `W n` keeps the page-sized region.
+        b"q 0.1 0 0 0.1 0 0 cm 0 0 3000 3000 re W n 10 0 0 10 0 0 cm "
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # Paint that leaves the letter bodies alone: a background before the text, a rule
+        # or a stroked underline below the baseline, a bullet beside the line as Chromium
+        # draws it, and a rule above the cap height.
+        b"1 g 20 225 60 20 re f 0 g BT /F1 12 Tf 25 230 Td (SQL) Tj ET",
+        b"q 0 0 300 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET 0 g 25 227 60 0.75 re f Q",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 0.5 w 25 228 m 60 228 l S",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 15 232 m 15 236 l 19 236 l 19 232 l h f",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 0 g 20 239 60 0.5 re f",
+        # A clip that keeps later paint away from the letters.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 200 10 20 20 re W n 0 0 300 300 re f Q",
+        # Runs that touch or kern into each other on one line, and lines stacked closely.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET BT /F1 12 Tf 48.5 230 Td (SQL) Tj ET",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj (SQL) Tj ET",
+        b"BT /F1 12 Tf 12 TL 25 230 Td (SQL) Tj T* (SQL) Tj ET",
+    ],
+)
+def test_producer_clips_and_transforms_keep_visible_text(run: bytes) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    extraction = parse(synthetic_pdf(visible, run))
+    assert [page["reason"] for page in extraction.pages] == [None, None]
+    assert extraction.state == "complete"
+    assert "SQL" in extraction.pages[1]["text"]
+
+
+@pytest.mark.parametrize(
+    ("entries", "hidden"),
+    [
+        ({}, False),
+        ({"/ca": FloatObject(1), "/BM": NameObject("/Normal")}, False),
+        ({"/CA": FloatObject(0)}, False),
+        ({"/SMask": NameObject("/None"), "/TR": NameObject("/Identity")}, False),
+        ({"/BM": ArrayObject([NameObject("/Compatible")])}, False),
+        ({"/ca": FloatObject(0)}, True),
+        ({"/ca": FloatObject(0.5)}, True),
+        ({"/ca": NameObject("/Invalid")}, True),
+        ({"/SMask": DictionaryObject()}, True),
+        ({"/BM": NameObject("/Multiply")}, True),
+        ({"/BM": ArrayObject()}, True),
+        ({"/TR2": DictionaryObject()}, True),
+        ({"/Font": ArrayObject()}, True),
+        ({"/op": BooleanObject(False), "/OP": BooleanObject(False)}, False),
+        ({"/op": BooleanObject(True)}, True),
+        ({"/OP": BooleanObject(True)}, True),
+        ({"/op": BooleanObject(False), "/OP": BooleanObject(True)}, True),
+        ({"/op": NameObject("/false")}, True),
+        # /Default selects the device's own transfer function, which need not be the identity.
+        ({"/TR": NameObject("/Default")}, True),
+        ({"/TR2": NameObject("/Default")}, True),
+        ({"/TR2": NameObject("/Identity")}, False),
+        ({"/HT": NameObject("/Default"), "/BG2": NameObject("/Default")}, False),
+        ({"/HT": DictionaryObject()}, True),
+        ({"/UCR": DictionaryObject()}, True),
+    ],
+)
+def test_graphics_state_that_can_hide_fill_text(entries: dict[str, object], hidden: bool) -> None:
+    state = DictionaryObject({NameObject(key): value for key, value in entries.items()})
+    assert _hides_text(state) is hidden
+    assert _hides_text(NameObject("/NotADictionary")) is True
+
+
+@pytest.mark.parametrize(
+    ("overprint", "reason"), [(False, None), (True, "TEXT_VISIBILITY_UNCERTAIN")]
+)
+def test_overprint_withholds_text_that_may_leave_the_backdrop_unchanged(
+    overprint: bool, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = b"q /GS1 gs BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q"
+    state = DictionaryObject(
+        {NameObject("/op"): BooleanObject(overprint), NameObject("/OP"): BooleanObject(overprint)}
+    )
+    source = with_last_page(
+        synthetic_pdf(visible, run), ExtGState=DictionaryObject({NameObject("/GS1"): state})
+    )
+    assert [page["reason"] for page in parse(source).pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("operation", "reason"),
+    [
+        (b"/Sh sh", "TEXT_VISIBILITY_UNCERTAIN"),
+        (b"q 200 10 20 20 re W n /Sh sh Q", None),
+    ],
+)
+def test_shading_after_text_is_bounded_by_its_clip(operation: bytes, reason: str | None) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET " + operation
+    shading = DictionaryObject(
+        {
+            NameObject("/ShadingType"): NumberObject(2),
+            NameObject("/ColorSpace"): NameObject("/DeviceGray"),
+            NameObject("/Coords"): ArrayObject([NumberObject(0)] * 4),
+        }
+    )
+    source = with_last_page(
+        synthetic_pdf(visible, run), Shading=DictionaryObject({NameObject("/Sh"): shading})
+    )
+    assert [page["reason"] for page in parse(source).pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("placement", "reason"),
+    [(b"60 0 0 20 20 225", "TEXT_VISIBILITY_UNCERTAIN"), (b"60 0 0 20 20 25", None)],
+)
+def test_image_painted_after_text_withholds_only_when_it_covers_letters(
+    placement: bytes, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q " + placement + b" cm /Im Do Q"
+    extraction = parse(synthetic_pdf(visible, run, feature="image"))
+    assert [page["reason"] for page in extraction.pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("encoding", "vertical"),
+    [
+        (NameObject("/Identity-H"), False),
+        (NameObject("/WinAnsiEncoding"), False),
+        (None, False),
+        (NameObject("/Identity-V"), True),
+        (NameObject("/UniJIS-UCS2-V"), True),
+        (DictionaryObject({NameObject("/WMode"): NumberObject(1)}), True),
+        (DictionaryObject({NameObject("/WMode"): NumberObject(0)}), False),
+        (DictionaryObject({NameObject("/UseCMap"): NameObject("/Identity-V")}), True),
+    ],
+)
+def test_fonts_that_may_write_vertically_are_not_measured(
+    encoding: PdfObject | None, vertical: bool
+) -> None:
+    font = DictionaryObject({NameObject("/Subtype"): NameObject("/Type0")})
+    if encoding is not None:
+        font[NameObject("/Encoding")] = encoding
+    fonts = DictionaryObject({NameObject("/F1"): font})
+    assert _writes_vertically(fonts, NameObject("/F1")) is vertical
+    assert _writes_vertically(fonts, NameObject("/Missing")) is True
+
+
+def _font(subtype: str, **entries: PdfObject) -> DictionaryObject:
+    font = DictionaryObject({NameObject("/Type"): NameObject("/Font")})
+    font[NameObject("/Subtype")] = NameObject(subtype)
+    font.update({NameObject(f"/{key}"): value for key, value in entries.items()})
+    return font
+
+
+_CID_FONT = DictionaryObject(
+    {
+        NameObject("/Subtype"): NameObject("/CIDFontType2"),
+        NameObject("/BaseFont"): NameObject("/Synthetic"),
+        NameObject("/CIDSystemInfo"): DictionaryObject(
+            {
+                NameObject("/Registry"): NameObject("/Adobe"),
+                NameObject("/Ordering"): NameObject("/Identity"),
+                NameObject("/Supplement"): NumberObject(0),
+            }
+        ),
+    }
+)
+_TEN_CIDS = b"<0041004200430044004500460047004800490050>"
+
+
+@pytest.mark.parametrize(
+    ("font", "run", "reason"),
+    [
+        # Without /Widths a simple font advances by its embedded program, which pypdf
+        # does not read; only a standard font that is not embedded has known metrics.
+        (
+            _font("/TrueType", BaseFont=NameObject("/Synthetic")),
+            b"BT /F2 12 Tf 25 230 Td (SQL) Tj ET",
+            "TEXT_VISIBILITY_UNCERTAIN",
+        ),
+        (
+            _font(
+                "/Type1",
+                BaseFont=NameObject("/Helvetica"),
+                FontDescriptor=DictionaryObject({NameObject("/FontFile2"): NumberObject(0)}),
+            ),
+            b"BT /F2 12 Tf 25 230 Td (SQL) Tj ET",
+            "TEXT_VISIBILITY_UNCERTAIN",
+        ),
+        # A CID font without /DW advances each code missing from /W by a full em: ten
+        # glyphs from x=200 reach x=320 on a 300 pt page, past the edge.
+        (
+            _font(
+                "/Type0",
+                BaseFont=NameObject("/Synthetic"),
+                Encoding=NameObject("/Identity-H"),
+                DescendantFonts=ArrayObject([_CID_FONT]),
+            ),
+            b"BT /F2 12 Tf 200 230 Td " + _TEN_CIDS + b" Tj ET",
+            "TEXT_VISIBILITY_UNCERTAIN",
+        ),
+        (
+            _font(
+                "/Type0",
+                BaseFont=NameObject("/Synthetic"),
+                Encoding=NameObject("/Identity-H"),
+                DescendantFonts=ArrayObject(
+                    [DictionaryObject({**_CID_FONT, NameObject("/DW"): NumberObject(500)})]
+                ),
+            ),
+            b"BT /F2 12 Tf 200 230 Td " + _TEN_CIDS + b" Tj ET",
+            None,
+        ),
+    ],
+)
+def test_glyph_advances_follow_the_widths_renderers_use(
+    font: DictionaryObject, run: bytes, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    source = synthetic_pdf(visible, visible + b"\n" + run)
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(source)))
+    resources = writer.pages[-1]["/Resources"].get_object()
+    assert isinstance(resources, DictionaryObject)
+    fonts = resources["/Font"].get_object()
+    assert isinstance(fonts, DictionaryObject)
+    fonts[NameObject("/F2")] = writer._add_object(font)
+    output = BytesIO()
+    writer.write(output)
+    assert [page["reason"] for page in parse(output.getvalue()).pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("crop_box", "x", "reason"),
+    [
+        ((0, 0, 300, 300), 25, None),
+        ((0, 0, 600, 600), 25, None),
+        # A viewer shows only the crop box inside the media box, so x = 400 is off the page.
+        ((0, 0, 600, 600), 400, "TEXT_VISIBILITY_UNCERTAIN"),
+        ((0, 0, 100, 300), 150, "TEXT_VISIBILITY_UNCERTAIN"),
+    ],
+)
+def test_text_outside_the_media_box_is_withheld_although_inside_the_crop_box(
+    crop_box: tuple[int, int, int, int], x: int, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = f"BT /F1 12 Tf {x} 230 Td (SQL) Tj ET".encode()
+    source = with_last_page(
+        synthetic_pdf(visible, run),
+        CropBox=ArrayObject([NumberObject(value) for value in crop_box]),
+    )
+    assert [page["reason"] for page in parse(source).pages] == [None, reason]
+
+
+@pytest.mark.parametrize(
+    ("user_unit", "height", "reason"),
+    [
+        # 0.5 units short of a 10-point unit leaves a 5-point strip outside the clip.
+        (NumberObject(10), "299.5", "TEXT_VISIBILITY_UNCERTAIN"),
+        (NumberObject(10), "299.95", None),
+        (NumberObject(2), "299.6", None),
+        (NumberObject(2), "299.4", "TEXT_VISIBILITY_UNCERTAIN"),
+        # Below one point per unit the tolerance stays one unit, so 1.5 units are too
+        # many although they are 0.75 points, and a 300 by 1 clip never covers the page.
+        (FloatObject(0.5), "299.5", None),
+        (FloatObject(0.5), "298.5", "TEXT_VISIBILITY_UNCERTAIN"),
+        (FloatObject(0.001), "1", "TEXT_VISIBILITY_UNCERTAIN"),
+        (NumberObject(1), "300", None),
+        (NumberObject(0), "300", "TEXT_VISIBILITY_UNCERTAIN"),
+        (NumberObject(-1), "300", "TEXT_VISIBILITY_UNCERTAIN"),
+        (NameObject("/Ten"), "300", "TEXT_VISIBILITY_UNCERTAIN"),
+    ],
+)
+def test_clip_tolerance_is_measured_in_points_under_user_unit(
+    user_unit: PdfObject, height: str, reason: str | None
+) -> None:
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    run = f"q 0 0 300 {height} re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q".encode()
+    source = with_last_page(synthetic_pdf(visible, run), UserUnit=user_unit)
+    assert [page["reason"] for page in parse(source).pages] == [None, reason]
+
+
+PRODUCER_TEXT = {
+    "word": (
+        "Nguyễn Văn An\n"
+        "Email: synthetic@example.invalid\n"
+        "Kinh nghiệm làm việc\n"
+        "Công ty mẫu, 01/2020 - 12/2023\n"
+        "Python, SQL, 3 năm kinh nghiệm\n"
+        "Kỹ năng\n"
+        "Python, SQL\n"
+        "Học vấn\n"
+        "Đại học mẫu, 2015 - 2019"
+    ),
+    "chromium": (
+        "Nguyễn Văn An\n"
+        "Email: an.nguyen@example.com · Điện thoại: 0900 000 101\n"
+        "Kinh nghiệm làm việc\n"
+        "Công ty Mẫu (giả định) — Kỹ sư phần mềm, 01/2020 - 12/2023\n"
+        "      Phát triển dịch vụ bằng Python và PostgreSQL\n"
+        "      3 năm kinh nghiệm với SQL\n"
+        "Kỹ năng\n"
+        "Python, SQL, Docker, Kubernetes, React, Java\n"
+        "Học vấn\n"
+        "Đại học Mẫu (giả định), 2015 - 2019"
+    ),
+}
+
+
+@pytest.mark.parametrize("producer", sorted(PRODUCER_TEXT))
+def test_word_and_chromium_exported_cvs_are_extracted(producer: str) -> None:
+    data = (PRODUCER_FIXTURES / f"{producer}-cv.pdf").read_bytes()
+    extraction = parse(data)
+    assert extraction == parse(data)
+    assert extraction.state == "complete"
+    assert [(page["state"], page["reason"]) for page in extraction.pages] == [("extracted", None)]
+    assert extraction.pages[0]["text"] == PRODUCER_TEXT[producer]
+    kinds = {assertion.kind for assertion in extraction.assertions}
+    assert {"contact", "work_period", "skill", "education"} <= kinds
+    assert {(signal.alias, signal.polarity) for signal in skill_signals(extraction)} >= {
+        ("python", "asserted"),
+        ("sql", "asserted"),
+    }
 
 
 def test_contextual_polarities_and_personal_fields_with_page_boundary() -> None:
