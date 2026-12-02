@@ -99,7 +99,8 @@ Bộ cài Windows thuộc mốc sau.
 - Windows 10 hoặc 11, 64 bit; từ 16 GB RAM nếu chạy AI (AI dùng tối đa khoảng 5 GiB).
 - [uv](https://docs.astral.sh/uv/) 0.12 (uv tự cài Python 3.13), Node.js 26.8.2, PostgreSQL 18
   (các lệnh `initdb`, `pg_ctl` nằm trong `PATH`).
-- Rust 1.98.1 chỉ cần khi build cửa sổ desktop gốc (`.exe`).
+- Rust 1.98.1 cần khi build cửa sổ desktop gốc (`.exe`) và khi chạy `node scripts/tasks.mjs lint`
+  (bước lint có `cargo clippy`). Chạy giao diện trong trình duyệt thì không cần Rust.
 
 ### Các bước
 
@@ -169,8 +170,12 @@ uv run python scripts/test_postgres.py start
 uv run python -m pytest tests/auth --database-config .local/phase03/database-test.json -q
 node scripts/tasks.mjs lint
 node scripts/tasks.mjs format:check
+node node_modules/@playwright/test/cli.js install chromium
 npx playwright test -c tests/ui/playwright.m2.config.ts
 ```
+
+Lệnh `install chromium` chỉ cần chạy một lần trên mỗi máy, để Playwright có trình duyệt chạy test
+giao diện.
 
 Thứ tự đầy đủ các bước mà CI chạy nằm trong [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
