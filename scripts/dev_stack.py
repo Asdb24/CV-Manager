@@ -196,7 +196,15 @@ def align_policy(stack: dict[str, Any], passwords: dict[str, str], settings: Set
     so the API does not refuse to start with AUTH_POLICY_MISMATCH (see dev_auth_policy)."""
     if not (STATE / "admin.json").exists():
         return
+    from scripts.demo_snapshot import api_running
     from scripts.dev_auth_policy import align
+
+    # A running API compares the stored policy with the one it loaded on every login; a
+    # change under it would refuse every sign-in until it restarts.
+    if api_running(settings.network.api_origin):
+        raise SystemExit(
+            "API_ALREADY_RUNNING: another API serves the development database; stop it first"
+        )
 
     policy = AuthenticationPolicy.model_validate_json(
         (ROOT / settings.dependencies.authentication_policy_file).read_text(encoding="utf-8")

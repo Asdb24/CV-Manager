@@ -145,7 +145,15 @@ export function PdfFacts({
     }
   }
 
-  async function submit(fact: FactView, decision: FactReviewWrite["decision"]) {
+  /**
+   * `typed` is the note and corrected value of this fact's open draft; a one-click
+   * decision passes none, so text typed in another fact's draft is never sent here.
+   */
+  async function submit(
+    fact: FactView,
+    decision: FactReviewWrite["decision"],
+    typed: { note: string; value: string } = { note: "", value: "" },
+  ) {
     const revision = fact.history[0]?.revision ?? 0;
     if (pending.current?.item !== fact.item)
       pending.current = { item: fact.item, key: crypto.randomUUID() };
@@ -161,10 +169,10 @@ export function PdfFacts({
         {
           expected_revision: revision,
           decision,
-          value: decision === "corrected" ? value.trim() : null,
+          value: decision === "corrected" ? typed.value.trim() : null,
           // The service records why a reviewed fact changed; typing it is optional.
           note:
-            note.trim() ||
+            typed.note.trim() ||
             (fact.history.length > 0 ? DEFAULT_CHANGE_NOTE : null),
         },
       );
@@ -199,7 +207,10 @@ export function PdfFacts({
   async function confirmAll(open: FactView[]) {
     setBusy(true);
     setMessage("");
+    // An open draft is abandoned: its typed text must not reach a later click.
     setDraft(null);
+    setValue("");
+    setNote("");
     let done = 0;
     let failure: string | null = null;
     try {
@@ -372,7 +383,7 @@ export function PdfFacts({
                           (draft.decision === "corrected" && !value.trim())
                         }
                         onClick={() => {
-                          void submit(fact, draft.decision);
+                          void submit(fact, draft.decision, { note, value });
                         }}
                       >
                         Lưu
