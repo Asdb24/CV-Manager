@@ -6,14 +6,31 @@ import {
 } from "@cv/api-client/session";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
 
+/** Whether this page load reloads the same document (F5), not a new or reopened tab. */
+function reloaded(): boolean {
+  try {
+    const entry = performance.getEntriesByType("navigation")[0] as
+      PerformanceNavigationTiming | undefined;
+    return entry?.type === "reload";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Keeps the session for this window only: it survives a reload and ends with
- * the window. Storage can be blocked or full; every failure means "nothing kept".
+ * the window. A browser brings sessionStorage back for a tab reopened after it
+ * was closed, so only a reload may resume; anything else forgets the entry.
+ * Storage can be blocked or full; every failure means "nothing kept".
  */
-function windowSessionStorage(key: string): SessionPersistence {
+export function windowSessionStorage(key: string): SessionPersistence {
   return {
     read() {
       try {
+        if (!reloaded()) {
+          window.sessionStorage.removeItem(key);
+          return null;
+        }
         return window.sessionStorage.getItem(key);
       } catch {
         return null;
@@ -315,6 +332,17 @@ export class DesktopAccess {
       /* Local closure is unconditional; server expiry remains bounded. */
     }
   }
+  /**
+   * The page is going away: stop timers and listeners but keep the stored session
+   * for a reload. Requests are not aborted: the navigation cancels them, and an
+   * abort seen by a pending check would clear the session it is meant to keep.
+   */
+  unload(): void {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#unsub?.();
+    this.#listeners.clear();
+  }
+
   dispose(): void {
     this.#request?.abort();
     if (this.#timer) clearTimeout(this.#timer);

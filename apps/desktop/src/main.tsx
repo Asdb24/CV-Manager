@@ -37,8 +37,9 @@ const configuration = __CLIENT_CONFIGURATION__;
 const developmentBuild = developmentProfile(configuration);
 const access = new DesktopAccess(configuration);
 const ReferenceWorkspace = lazy(() => import("@cv/ui/reference/Workspace"));
+// A reload keeps the session: the next load resumes it once the server confirms it.
 window.addEventListener("beforeunload", () => {
-  access.dispose();
+  access.unload();
 });
 window.addEventListener("focus", () => {
   void access.recheck();
