@@ -278,6 +278,14 @@ def test_image_form_and_rotated_page_omissions_are_distinct() -> None:
         # A clip path with no segment can clip everything or nothing, depending on the viewer.
         b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q W n 1 g 0 0 300 300 re f Q",
         b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 0 0 m W n 1 g 0 0 300 300 re f Q",
+        # A later text run, here in the background colour, drawn over earlier letters.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 1 g BT /F1 12 Tf 25 230 Td (SQL) Tj ET",
+        b"q 0 0 300 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj 1 g 0 0 Td (SQL) Tj ET Q",
+        # Glyphs collapsed by a singular transform or too small to read.
+        b"q 0 0 300 300 re W n q 0 0 0 1 100 0 cm BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q Q",
+        b"BT /F1 12 Tf 1 1 1 1 25 230 Tm (SQL) Tj ET",
+        b"BT /F1 0.5 Tf 25 230 Td (SQL) Tj ET",
+        b"BT /F1 12 Tf 1 Tz 25 230 Td (SQL) Tj ET",
     ],
 )
 def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
@@ -311,6 +319,10 @@ def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
         b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET 0 g 20 239 60 0.5 re f",
         # A clip that keeps later paint away from the letters.
         b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET q 200 10 20 20 re W n 0 0 300 300 re f Q",
+        # Runs that touch or kern into each other on one line, and lines stacked closely.
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET BT /F1 12 Tf 48.5 230 Td (SQL) Tj ET",
+        b"BT /F1 12 Tf 25 230 Td (SQL) Tj (SQL) Tj ET",
+        b"BT /F1 12 Tf 12 TL 25 230 Td (SQL) Tj T* (SQL) Tj ET",
     ],
 )
 def test_producer_clips_and_transforms_keep_visible_text(run: bytes) -> None:

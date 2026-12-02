@@ -3,7 +3,7 @@
 import unicodedata
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
-from math import isfinite
+from math import floor, isfinite, sqrt
 from typing import Any, Literal
 
 from cv_api.pdf_validation import (
@@ -78,6 +78,15 @@ _BODY_BAND = (0.0, 0.7)
 # Overlap with a letter body smaller than this, in default user-space units, comes from
 # rounding of a shared edge and cannot conceal a glyph.
 _COVER_EPSILON = 0.01
+# A glyph whose em square is narrower than this in any direction, in default user-space
+# units, cannot be read: a singular or near-singular transform collapses it to a line.
+_MIN_EM_POINTS = 1.0
+# A later text run conceals earlier text, for instance drawn in the background colour over
+# it, when it covers more than this share of an em of an earlier letter body both across and
+# along the line. Kerning and rounding between adjacent runs overlap far less.
+_TEXT_COVER_EM = 0.25
+# Grid cell, in default user-space units, for finding the text shown near a painted area.
+_BODY_CELL = 36.0
 # Comparisons of painted areas with earlier text; a page needing more is withheld.
 _MAX_COVER_CHECKS = 1_000_000
 _FILL_OPERATORS = frozenset({b"f", b"F", b"f*", b"B", b"B*", b"b", b"b*"})
@@ -268,6 +277,75 @@ def _overlaps(first: Rectangle, second: Rectangle) -> bool:
     )
 
 
+def _em_size(placement: Matrix, size: float, scale: float) -> float:
+    """The smallest extent, in default user space, of a glyph's em square placed by
+    `placement` at font size `size` and horizontal scale `scale`: the smaller singular
+    value of that linear map."""
+    a, b, c, d, _, _ = placement
+    rows = (size * scale * a, size * scale * b, size * c, size * d)
+    if not all(isfinite(value) for value in rows):
+        raise _UncertainVisibility
+    first, second, third, fourth = rows
+    squares = first * first + second * second + third * third + fourth * fourth
+    determinant = abs(first * fourth - second * third)
+    spread = sqrt(max(0.0, squares * squares - 4 * determinant * determinant))
+    largest = sqrt((squares + spread) / 2)
+    return determinant / largest if largest > 0 else 0.0
+
+
+class _ShownText:
+    """Letter bodies of the text shown so far, each with its em size, kept on a grid so
+    later paint and text are compared only with the text near them."""
+
+    def __init__(self) -> None:
+        self.extent: Rectangle | None = None
+        self._checks = 0
+        self._cells: dict[tuple[int, int], list[tuple[Rectangle, float]]] = {}
+
+    @staticmethod
+    def _span(area: Rectangle) -> tuple[range, range]:
+        left, bottom, right, top = (floor(value / _BODY_CELL) for value in area)
+        return range(left, right + 1), range(bottom, top + 1)
+
+    def _near(self, area: Rectangle) -> Iterator[tuple[Rectangle, float]]:
+        if self.extent is None:
+            return
+        area = _intersect(self.extent, area)
+        if area[0] > area[2] or area[1] > area[3]:
+            return
+        columns, rows = self._span(area)
+        for column in columns:
+            for row in rows:
+                self._checks += 1
+                if self._checks > _MAX_COVER_CHECKS:
+                    raise _UncertainVisibility
+                for item in self._cells.get((column, row), ()):
+                    self._checks += 1
+                    yield item
+
+    def covered(self, area: Rectangle) -> bool:
+        """Whether paint over `area` can reach a letter body shown before it."""
+        return any(_overlaps(area, body) for body, _ in self._near(area))
+
+    def concealed(self, body: Rectangle, em: float) -> bool:
+        """Whether a text run's letter bodies cover enough of earlier text to hide it."""
+        for earlier, earlier_em in self._near(body):
+            margin = max(_COVER_EPSILON, _TEXT_COVER_EM * min(em, earlier_em))
+            if (
+                min(body[2], earlier[2]) - max(body[0], earlier[0]) > margin
+                and min(body[3], earlier[3]) - max(body[1], earlier[1]) > margin
+            ):
+                return True
+        return False
+
+    def add(self, body: Rectangle, em: float) -> None:
+        columns, rows = self._span(body)
+        for column in columns:
+            for row in rows:
+                self._cells.setdefault((column, row), []).append((body, em))
+        self.extent = _union(self.extent, body)
+
+
 def _covers(clip: Rectangle, crop: Rectangle, tolerance: float) -> bool:
     """Whether a clip leaves the whole crop box paintable, up to rounding by producers.
 
@@ -425,12 +503,13 @@ def _missing_width(fonts: Any, name: Any) -> float | None:
 
 def _show(
     state: _GraphicsState, text_matrix: Matrix, parts: list[Any]
-) -> tuple[Matrix, Rectangle | None, Rectangle | None]:
+) -> tuple[Matrix, Rectangle | None, Rectangle | None, float]:
     """Place one show operation's glyphs in default user space.
 
     Returns the text matrix after the glyph displacements, a box around the ink
-    of its non-blank glyphs and a box around their letter bodies. Horizontally a
-    glyph spans its advance width.
+    of its non-blank glyphs, a box around their letter bodies and the smallest
+    extent of their em square. Horizontally a glyph spans its advance width.
+    Glyphs too thin to read, as under a singular transform, are uncertain.
     """
     font = state.font
     if font is None or font.sub_type == "Type3":
@@ -456,8 +535,11 @@ def _show(
             x = end + spacing * scale
     advanced = _multiply(_translate(x, 0), text_matrix)
     if left is None or right is None:
-        return advanced, None, None
+        return advanced, None, None, 0.0
     placement = _multiply(text_matrix, state.ctm)
+    em = _em_size(placement, size, scale)
+    if em < _MIN_EM_POINTS:
+        raise _UncertainVisibility
     ink, body = (
         _bounds(
             placement,
@@ -465,7 +547,7 @@ def _show(
         )
         for low, high in (_INK_BAND, _BODY_BAND)
     )
-    return advanced, ink, body
+    return advanced, ink, body, em
 
 
 def _path_area(
@@ -512,7 +594,9 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
     changes fill opacity, masking, blending, transfer, halftone or colour
     conversion or that enables overprint, when any other operator runs while a
     path is open, or when a later fill, stroke, shading or XObject can paint
-    over the letter bodies of text shown before it.
+    over the letter bodies of text shown before it, when a later show operation
+    covers an earlier one's letter bodies, or when glyphs are placed less than
+    one point across in some direction.
     """
     crop = _visible_area(page)
     resources = _resolve(page.get("/Resources"))
@@ -532,10 +616,7 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
     in_path = complex_path = pending_clip = joined = outlined = False
     segments = 0
     text_matrix = line_matrix = _IDENTITY
-    # Letter bodies of the text shown so far, and one box around all of them.
-    bodies: list[Rectangle] = []
-    shown: Rectangle | None = None
-    checks = 0
+    shown = _ShownText()
     try:
         # Below one point per unit, a point would span much of a small page.
         tolerance = _CLIP_TOLERANCE_POINTS / max(1.0, _user_unit(page))
@@ -642,12 +723,8 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
                 text_matrix = line_matrix = _multiply(_translate(x, y), line_matrix)
             elif operator == b"T*":
                 text_matrix = line_matrix = _multiply(_translate(0, -state.leading), line_matrix)
-            if paints and shown is not None:
-                area = _intersect(_intersect(paint_bound, crop), painted or crop)
-                if _overlaps(area, shown):
-                    checks += len(bodies)
-                    if checks > _MAX_COVER_CHECKS or any(_overlaps(area, body) for body in bodies):
-                        return True
+            if paints and shown.covered(_intersect(_intersect(paint_bound, crop), painted or crop)):
+                return True
             if operator not in _SHOW_OPERATORS:
                 continue
             if operator == b'"':
@@ -673,13 +750,12 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
             parts = list(argument) if operator == b"TJ" else [argument]
             if operator != b"TJ" and not isinstance(argument, bytes):
                 return True
-            text_matrix, ink, body = _show(state, text_matrix, parts)
+            text_matrix, ink, body, em = _show(state, text_matrix, parts)
             if ink is None or body is None:
                 continue
-            if not _inside(ink, _intersect(state.clip, crop)):
+            if not _inside(ink, _intersect(state.clip, crop)) or shown.concealed(body, em):
                 return True
-            bodies.append(body)
-            shown = _union(shown, body)
+            shown.add(body, em)
     except _UncertainVisibility:
         return True
     return False
