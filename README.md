@@ -97,10 +97,15 @@ Bộ cài Windows thuộc mốc sau.
 ### Yêu cầu
 
 - Windows 10 hoặc 11, 64 bit; từ 16 GB RAM nếu chạy AI (AI dùng tối đa khoảng 5 GiB).
-- [uv](https://docs.astral.sh/uv/) 0.12 (uv tự cài Python 3.13), Node.js 26.8.2, PostgreSQL 18
-  (các lệnh `initdb`, `pg_ctl` nằm trong `PATH`).
-- Rust 1.98.1 cần khi build cửa sổ desktop gốc (`.exe`) và khi chạy `node scripts/tasks.mjs lint` hay
-  `node scripts/tasks.mjs format:check` (hai bước này có `cargo clippy` và `cargo fmt`). Chạy giao diện trong trình duyệt thì không cần Rust.
+- [uv](https://docs.astral.sh/uv/) 0.12 (uv tự cài Python 3.13), Node.js 26.8.2 với đúng npm
+  12.0.2, PostgreSQL 18 (các lệnh `initdb`, `pg_ctl` nằm trong `PATH`). Dự án bật
+  `engine-strict`, nên `npm ci` dừng nếu npm khác phiên bản; cài đúng bản bằng
+  `npm install --global npm@12.0.2` (CI cũng làm vậy).
+- Rust 1.98.1 cùng Microsoft C++ Build Tools 2022 (workload "Desktop development with C++", có
+  MSVC và Windows SDK) cần khi build cửa sổ desktop gốc (`.exe`) và khi chạy
+  `node scripts/tasks.mjs lint` hay `node scripts/tasks.mjs format:check` (hai bước này có
+  `cargo clippy` và `cargo fmt`). Thiếu Build Tools thì Cargo không liên kết được. Chạy giao diện
+  trong trình duyệt thì không cần hai thứ này.
 
 ### Các bước
 
@@ -167,13 +172,20 @@ uv run ruff check .
 uv run python -m mypy
 uv run python -m pytest tests/python -q
 uv run python scripts/test_postgres.py start
+uv run python scripts/test_postgres.py prepare
+uv run python -m pytest tests/database --database-config .local/phase03/database-test.json -q
 uv run python -m pytest tests/auth --database-config .local/phase03/database-test.json -q
+$env:APP_CONFIG_FILE = (Resolve-Path infra/config/test.json).Path; $env:APP_PROFILE = 'test'
+Push-Location apps/desktop; node ../../node_modules/vite/bin/vite.js build; Pop-Location
 node scripts/tasks.mjs lint
 node scripts/tasks.mjs format:check
 node node_modules/@playwright/test/cli.js install chromium
 npx playwright test -c tests/ui/playwright.m2.config.ts
 ```
 
+`prepare` tạo cơ sở dữ liệu mẫu mà `tests/database` dùng. Lint cần frontend desktop đã build
+(Tauri đọc `apps/desktop/dist`), nên hai dòng trước `lint` đặt cấu hình bằng đường dẫn tuyệt
+đối rồi build Vite; chi tiết ở [docs/process/DEVELOPMENT.md](docs/process/DEVELOPMENT.md).
 Lệnh `install chromium` chỉ cần chạy một lần trên mỗi máy, để Playwright có trình duyệt chạy test
 giao diện.
 
