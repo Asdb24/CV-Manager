@@ -789,10 +789,6 @@ export function CompanyWorkspace({
                               : "Chưa có")}
                         </dd>
                       </div>
-                      <div>
-                        <dt>Phiên bản hiện tại</dt>
-                        <dd>{company.revision}</dd>
-                      </div>
                     </dl>
                     {company.archived_at ? (
                       <StateNotice kind="info" title="Công ty đã lưu trữ">
@@ -841,10 +837,6 @@ export function CompanyWorkspace({
                     <a href={`#positions/${encodeURIComponent(company.id)}`}>
                       Xem vị trí tuyển dụng
                     </a>
-                    <p className="detail-muted">
-                      Chỉ xem vị trí bạn có quyền truy cập. Danh sách công ty
-                      chưa cung cấp số lượng cần tuyển hoặc số hồ sơ.
-                    </p>
                   </section>
                 </div>
               )}

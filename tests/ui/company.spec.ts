@@ -91,6 +91,10 @@ async function close(page: Page) {
         reply.request().method() === "POST",
     );
     await button.click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Đăng xuất", exact: true })
+      .click();
     expect((await closed).status()).toBe(200);
   }
 }

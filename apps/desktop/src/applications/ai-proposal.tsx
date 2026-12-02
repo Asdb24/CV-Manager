@@ -33,7 +33,8 @@ const UNAVAILABLE_REASONS: Record<string, string> = {
     "Cấu hình chỉ thị AI chưa khớp bản kiểm định hiện tại.",
   LOCAL_AI_CHECKING:
     "Hệ thống đang kiểm tra tệp mô hình AI; trang sẽ tự cập nhật khi kiểm tra xong.",
-  LOCAL_AI_RUNNER_STOPPED: "Trình chạy AI cục bộ đang dừng hoạt động.",
+  LOCAL_AI_RUNNER_STOPPED:
+    "Trình chạy AI cục bộ đang dừng hoạt động. Cần khởi động lại dịch vụ: đóng ứng dụng rồi mở lại bằng lệnh khởi động dịch vụ và ứng dụng.",
 };
 
 // Reasons that clear by themselves: the API hashes the pinned models in the background after
@@ -51,17 +52,24 @@ const JOB_ERROR_MESSAGES: Record<string, string> = {
   AI_RUNTIME_MISSING: "Thiếu chương trình chạy mô hình AI.",
   AI_MODEL_MISSING: "Thiếu tệp mô hình AI.",
   AI_MODEL_CORRUPT: "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
-  AI_MEMORY_UNAVAILABLE: "Máy không còn đủ RAM trống để nạp mô hình AI.",
-  AI_MEMORY_LIMIT: "Mô hình AI dùng vượt mức RAM cho phép nên đã bị dừng.",
-  AI_START_TIMEOUT: "Mô hình AI không khởi động kịp thời gian cho phép.",
-  AI_TIMEOUT: "Mô hình AI không trả lời kịp thời gian cho phép.",
-  AI_OUTPUT_INVALID: "Mô hình AI trả về kết quả không hợp lệ.",
-  AI_CRASHED: "Tiến trình mô hình AI dừng bất thường.",
-  AI_INTERRUPTED: "Lượt chạy AI bị ngắt trước khi xong.",
+  AI_MEMORY_UNAVAILABLE:
+    "Máy không còn đủ RAM trống để nạp mô hình AI. Đóng bớt ứng dụng khác rồi bấm “Chạy lại”.",
+  AI_MEMORY_LIMIT:
+    "Mô hình AI dùng vượt mức RAM cho phép nên đã bị dừng. Đóng bớt ứng dụng khác rồi bấm “Chạy lại”.",
+  AI_START_TIMEOUT:
+    "Mô hình AI không khởi động kịp thời gian cho phép. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_TIMEOUT:
+    "Mô hình AI không trả lời kịp thời gian cho phép. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_OUTPUT_INVALID:
+    "Mô hình AI trả về kết quả không hợp lệ. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_CRASHED:
+    "Tiến trình mô hình AI dừng bất thường. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_INTERRUPTED:
+    "Lượt chạy AI bị ngắt trước khi xong. Bấm “Chạy lại” hoặc chấm tay.",
   AI_INPUT_TOO_LONG:
     "CV và mô tả công việc quá dài để mô hình AI đọc hết; hãy chấm tay.",
   AI_CV_TEXT_MISSING:
-    "CV chưa có chữ trích xuất được; chạy trích xuất PDF hoặc chấm tay.",
+    "AI chưa có chữ của CV để đọc: CV chưa được trích xuất, hoặc không trang nào đọc được. Nếu chưa trích xuất, bấm “Trích xuất dữ kiện” ở mục “Dữ kiện trong CV” rồi bấm “Chạy lại”. Nếu đã trích xuất mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
   AI_CV_TEXT_INVALID:
     "Không kiểm chứng được phần chữ đã trích xuất của CV; hãy chấm tay.",
   AI_INPUT_INVALID: "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
@@ -139,6 +147,34 @@ function formatPercent(probability: number): string {
   })}%`;
 }
 
+function formatElapsed(milliseconds: number): string {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes)}:${String(seconds).padStart(2, "0")}`;
+}
+
+// Counts the wait from when the job was created. The line is not live, so screen readers
+// are not told the time every second.
+function AiWaitTime({ since }: { since: string }) {
+  const start = Date.parse(since);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
+  return (
+    <p aria-live="off">
+      Thường mất 3–5 phút
+      {Number.isNaN(start) ? "." : ` · đã chờ ${formatElapsed(now - start)}`}
+    </p>
+  );
+}
+
 // Stable callback reference so PdfViewer effects do not rerun on parent renders.
 const noopPreview = () => undefined;
 
@@ -192,6 +228,11 @@ export interface AiProposalBlockProps {
   ) => void;
   onApplyAll: (proposal: AiProposal) => void;
   onClearApplied: () => void;
+  /**
+   * The CV has facts to review but none is confirmed yet. Every level needs a reviewed fact
+   * as its basis, so a proposal cannot be used until the facts are reviewed and AI runs again.
+   */
+  reviewFirst?: boolean;
   /** Rank of the block heading; its sections go one deeper. */
   headingLevel?: HeadingLevel;
 }
@@ -209,6 +250,7 @@ export function AiProposalBlock({
   onApplyCriterion,
   onApplyAll,
   onClearApplied,
+  reviewFirst = false,
   headingLevel = 5,
 }: AiProposalBlockProps) {
   const sectionLevel = deeper(headingLevel);
@@ -552,7 +594,7 @@ export function AiProposalBlock({
               type="button"
               size="sm"
               variant="outline"
-              disabled={!editable || saving}
+              disabled={!editable || saving || reviewFirst}
               onClick={() => {
                 onApplyAll(proposal);
               }}
@@ -586,6 +628,14 @@ export function AiProposalBlock({
         </div>
       </header>
 
+      {reviewFirst && editable && rubricReady && (
+        <p className="ai-proposal-note" role="note">
+          {proposal !== null
+            ? "Chưa dùng được đề xuất AI vì CV chưa có dữ kiện nào được duyệt, mà mỗi mức cần ít nhất một dữ kiện làm căn cứ. Duyệt dữ kiện ở mục “Dữ kiện trong CV” trước, rồi chạy lại AI để AI gắn căn cứ cho từng mức."
+            : "Nên duyệt dữ kiện ở mục “Dữ kiện trong CV” trước khi chạy AI. Mỗi mức cần ít nhất một dữ kiện đã duyệt làm căn cứ, nên đề xuất chạy khi chưa duyệt sẽ không dùng được."}
+        </p>
+      )}
+
       {appliedProposalId !== null && !proposalApplied && (
         <p className="ai-proposal-note" role="note">
           Đang gắn đề xuất từ lần chạy trước. Chọn “Dùng tất cả đề xuất” để gắn
@@ -597,10 +647,15 @@ export function AiProposalBlock({
         {effectiveState === "running" && (
           <div className="ai-proposal-status ai-proposal-status-running">
             <strong>AI đang đánh giá…</strong>
+            {job?.state === "queued" && <p>Đang chờ đến lượt chạy.</p>}
             <p>
               Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể
               chấm thủ công trong lúc chờ.
             </p>
+            {job !== null &&
+              (job.state === "queued" || job.state === "running") && (
+                <AiWaitTime key={job.id} since={job.created_at} />
+              )}
           </div>
         )}
         {effectiveState !== "running" &&
@@ -724,6 +779,7 @@ export function AiProposalBlock({
                 !editable ||
                 saving ||
                 !rubricReady ||
+                reviewFirst ||
                 (!hasLevel && usableSuggestedCount === 0);
               const criterionApplied =
                 proposalApplied && appliedCriteria.has(item.criterion_key);

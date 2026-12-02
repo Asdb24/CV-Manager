@@ -106,7 +106,7 @@
     "model_manifest": "contracts/model-manifest.json",
     "model_root": ".local/models",
     "runtime_root": ".local/runtime",
-    "authentication_policy_file": "infra/config/authentication-test.json"
+    "authentication_policy_file": "infra/config/authentication-development.json"
   },
   "privacy": {
     "version": "synthetic-only-v1",

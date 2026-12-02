@@ -1,9 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { IconChevronRight } from "@tabler/icons-react";
 import { AnimatedNavigation } from "./AnimatedNavigation";
 import { Button } from "./components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "./components/ui/dialog";
 import { skipToContent } from "./skip-to-content";
 import {
   BrandMark,
@@ -12,7 +20,6 @@ import {
   PositionsIcon,
   CompaniesIcon,
   ReviewIcon,
-  CompareIcon,
   ReportsIcon,
   SettingsIcon,
   LogoutIcon,
@@ -24,11 +31,11 @@ export const staffLinks = [
   ["positions", "Vị trí tuyển dụng", PositionsIcon],
   ["companies", "Công ty", CompaniesIcon],
   ["review", "Đánh giá hồ sơ", ReviewIcon],
-  ["compare", "Đối chiếu", CompareIcon],
   ["reports", "Báo cáo", ReportsIcon],
 ] as const;
+/** "compare" has no navigation item; the route stays so older links still open. */
 export type StaffRoute =
-  (typeof staffLinks)[number][0] | "profile" | "settings" | "login";
+  (typeof staffLinks)[number][0] | "compare" | "profile" | "settings" | "login";
 export const staffLabels: Record<StaffRoute, string> = {
   overview: "Tổng quan",
   candidates: "Ứng viên",
@@ -66,6 +73,11 @@ export function StaffFrame({
   compactNavigation?: boolean;
   children: ReactNode;
 }) {
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  // A session that ends while the question is open must not reopen it later.
+  useEffect(() => {
+    if (route === "login") setConfirmLogout(false);
+  }, [route]);
   const initials =
     account
       ?.trim()
@@ -167,7 +179,9 @@ export function StaffFrame({
               <Button
                 variant="ghost"
                 title={compactNavigation ? "Đăng xuất" : undefined}
-                onClick={logout}
+                onClick={() => {
+                  setConfirmLogout(true);
+                }}
               >
                 <LogoutIcon size={20} />
                 <span className="nav-label">Đăng xuất</span>
@@ -186,6 +200,39 @@ export function StaffFrame({
           </main>
         </div>
       )}
+      <Dialog
+        open={confirmLogout && route !== "login"}
+        onOpenChange={(open) => {
+          if (!open) setConfirmLogout(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Đăng xuất?</DialogTitle>
+            <DialogDescription>
+              Bạn sẽ cần tên đăng nhập và mật khẩu để vào lại.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setConfirmLogout(false);
+              }}
+            >
+              Ở lại
+            </Button>
+            <Button
+              onClick={() => {
+                setConfirmLogout(false);
+                logout();
+              }}
+            >
+              Đăng xuất
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

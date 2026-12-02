@@ -54,9 +54,6 @@ function OverviewFigures({
     };
   }, [session]);
   const summary = figures.kind === "ready" ? figures.summary : null;
-  const insufficient = summary
-    ? summary.assessments.total_unknown + summary.assessments.not_assessed
-    : 0;
   return (
     <section
       className="overview-desk-figures"
@@ -86,8 +83,12 @@ function OverviewFigures({
             <dd>{summary.assessments.scored}</dd>
           </div>
           <div>
-            <dt>Chưa đủ dữ liệu</dt>
-            <dd>{insufficient}</dd>
+            <dt>Chưa chấm</dt>
+            <dd>{summary.assessments.not_assessed}</dd>
+          </div>
+          <div>
+            <dt>Có tiêu chí Chưa rõ</dt>
+            <dd>{summary.assessments.total_unknown}</dd>
           </div>
           <div>
             <dt>Đang phỏng vấn</dt>
@@ -98,6 +99,11 @@ function OverviewFigures({
             <dd>{summary.stages.hired}</dd>
           </div>
         </dl>
+      )}
+      {summary && summary.assessments.not_assessed > 0 && (
+        <p className="overview-desk-figures-note">
+          Để chấm, mở Ứng viên, chọn hồ sơ, rồi bấm “Mở màn hình đánh giá”.
+        </p>
       )}
       <Button
         type="button"
@@ -212,7 +218,7 @@ export function OverviewDesk({
               <dd>{role}</dd>
             </div>
             <div>
-              <dt>Không gian</dt>
+              <dt>Dữ liệu</dt>
               <dd>{connection}</dd>
             </div>
           </dl>

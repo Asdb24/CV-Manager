@@ -43,6 +43,8 @@ function factText(fact: Fact): string {
 }
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
+/** Recorded for a level that differs from the AI proposal when no reason was typed. */
+const DEFAULT_OVERRIDE_REASON = "Nhân viên chọn mức khác đề xuất AI.";
 const UNAVAILABLE: Record<string, string> = {
   RUBRIC_NOT_PINNED:
     "Hồ sơ này chưa gắn bộ tiêu chí. Hồ sơ tạo sau khi vị trí có bộ tiêu chí đã duyệt mới chấm được.",
@@ -408,6 +410,19 @@ export function AssessmentPanel({
           Đánh giá
         </LevelHeading>
         <p role="status">{message ?? "Đang đọc đánh giá…"}</p>
+        {message !== null && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setMessage(null);
+              void load();
+            }}
+          >
+            Thử lại
+          </Button>
+        )}
       </section>
     );
 
@@ -486,7 +501,7 @@ export function AssessmentPanel({
           };
           if (capped < item.level) {
             nextHints[item.criterion_key] =
-              `AI đề xuất mức ${String(item.level)}/5 nhưng căn cứ hiện tại chỉ cho phép tối đa mức ${String(allowed)}. Chọn thêm dữ kiện kinh nghiệm hoặc nhập lý do khác đề xuất AI.`;
+              `AI đề xuất mức ${String(item.level)}/5 nhưng căn cứ hiện tại chỉ cho phép tối đa mức ${String(allowed)}. Chọn thêm dữ kiện kinh nghiệm để dùng mức này.`;
           } else {
             // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
             delete nextHints[item.criterion_key];
@@ -529,31 +544,11 @@ export function AssessmentPanel({
 
   async function save() {
     if (!context) return;
-    if (appliedProposal !== null) {
-      const missingOverrides = context.criteria.filter((criterion) => {
-        const aiItem = appliedProposal.criteria.find(
-          (item) => item.criterion_key === criterion.key,
-        );
-        if (!aiItem) return false;
-        const chosen = draft[criterion.key]?.level ?? null;
-        return (
-          chosen !== aiItem.level &&
-          (overrideReasons[criterion.key] ?? "").trim() === ""
-        );
-      });
-      if (missingOverrides.length > 0) {
-        setOverrideError(
-          "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
-        );
-        const first = missingOverrides[0];
-        if (first) {
-          window.document
-            .getElementById(`assessment-${applicationId}-${first.key}-override`)
-            ?.focus();
-        }
-        return;
-      }
-    }
+    // A level that differs from the AI proposal is still recorded as an override with a
+    // reason, but typing one per criterion is optional: an empty one takes the revision
+    // reason, or else a plain statement that staff chose another level.
+    const overrideNote = (key: string) =>
+      overrideReasons[key]?.trim() || reason.trim() || DEFAULT_OVERRIDE_REASON;
     setOverrideError(null);
     setSaving(true);
     setMessage(null);
@@ -577,9 +572,7 @@ export function AssessmentPanel({
               ? facts.length > 0
               : (value?.evidence ?? false),
             evidence: facts,
-            override_reason: overridden
-              ? (overrideReasons[criterion.key]?.trim() ?? null)
-              : null,
+            override_reason: overridden ? overrideNote(criterion.key) : null,
           };
         }),
         reason: revising ? reason.trim() || null : null,
@@ -654,6 +647,7 @@ export function AssessmentPanel({
           applyProposalItems(proposal, proposal.criteria);
         }}
         onClearApplied={clearAppliedProposal}
+        reviewFirst={reviewFirst}
       />
       {context.unavailable_reason ? (
         <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>
@@ -896,25 +890,19 @@ export function AssessmentPanel({
                       {needsOverrideReason && (
                         <div className="assessment-override">
                           <label htmlFor={`${id}-override`}>
-                            Lý do khác đề xuất AI
+                            Lý do khác đề xuất AI (không bắt buộc)
                           </label>
                           <small className="assessment-anchor">
                             {aiItem.level === null
-                              ? "AI đề xuất: Chưa rõ. Bắt buộc nhập lý do khi chọn mức khác."
-                              : `AI đề xuất: Mức ${String(aiItem.level)}/5. Bắt buộc nhập lý do khi chọn mức khác.`}
+                              ? "AI đề xuất: Chưa rõ. Lịch sử ghi nhận bạn chọn mức khác."
+                              : `AI đề xuất: Mức ${String(aiItem.level)}/5. Lịch sử ghi nhận bạn chọn mức khác.`}
                           </small>
                           <Textarea
                             id={`${id}-override`}
-                            required
-                            aria-required="true"
-                            aria-invalid={
-                              overrideError !== null &&
-                              overrideValue.trim() === ""
-                            }
                             value={overrideValue}
                             maxLength={context.reason_characters}
                             disabled={!editable || saving}
-                            placeholder="Nhập lý do chọn mức khác đề xuất AI"
+                            placeholder="Có thể bỏ trống"
                             onChange={(event) => {
                               setOverrideReasons((prev) => ({
                                 ...prev,
@@ -948,8 +936,8 @@ export function AssessmentPanel({
           )}
           {appliedProposal !== null && (
             <p className="application-help" role="status">
-              Đang lưu kèm đề xuất AI. Mức khác đề xuất AI cần nhập lý do trước
-              khi lưu.
+              Đang lưu kèm đề xuất AI. Tiêu chí có mức khác AI được ghi vào lịch
+              sử là nhân viên đã sửa đề xuất; ghi lý do là tùy chọn.
             </p>
           )}
           {overrideError && (
@@ -971,6 +959,11 @@ export function AssessmentPanel({
           >
             {revising ? "Lưu phiên bản mới" : "Lưu đánh giá"}
           </Button>
+          {revising && editable && reason.trim() === "" && (
+            <p className="application-help">
+              Nhập lý do sửa đánh giá ở ô phía trên để lưu phiên bản mới.
+            </p>
+          )}
           {message && <p role="status">{message}</p>}
           {context.history.length > 0 && (
             <>

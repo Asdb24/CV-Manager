@@ -28,6 +28,8 @@ const DECISION: Record<string, string> = {
   corrected: "Đã sửa",
   rejected: "Đã loại",
 };
+/** Recorded when a reviewed fact gets a new decision and no note was typed. */
+const DEFAULT_CHANGE_NOTE = "Nhân viên đổi quyết định.";
 // Refusals that may be resent with the same key: the outcome is unknown.
 const RETRYABLE = new Set([
   "DATABASE_UNAVAILABLE",
@@ -120,9 +122,18 @@ export function PdfFacts({
     setBusy(true);
     setMessage("");
     try {
-      await runPdfExtraction(session, target, documentId);
+      const status = await runPdfExtraction(session, target, documentId);
       await load();
       onChanged?.();
+      // These runs store no facts, so the list alone would look unchanged.
+      if (status.state === "unreadable")
+        setMessage(
+          "Không đọc được chữ trong CV này nên chưa có dữ kiện. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở mục Ứng tuyển.",
+        );
+      else if (status.state === "failed")
+        setMessage(
+          "Chưa trích xuất được dữ kiện từ CV này. Bấm Trích xuất dữ kiện để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở mục Ứng tuyển.",
+        );
     } catch (error) {
       setMessage(
         error instanceof PdfRequestError
@@ -134,7 +145,15 @@ export function PdfFacts({
     }
   }
 
-  async function submit(fact: FactView, decision: FactReviewWrite["decision"]) {
+  /**
+   * `typed` is the note and corrected value of this fact's open draft; a one-click
+   * decision passes none, so text typed in another fact's draft is never sent here.
+   */
+  async function submit(
+    fact: FactView,
+    decision: FactReviewWrite["decision"],
+    typed: { note: string; value: string } = { note: "", value: "" },
+  ) {
     const revision = fact.history[0]?.revision ?? 0;
     if (pending.current?.item !== fact.item)
       pending.current = { item: fact.item, key: crypto.randomUUID() };
@@ -150,8 +169,11 @@ export function PdfFacts({
         {
           expected_revision: revision,
           decision,
-          value: decision === "corrected" ? value.trim() : null,
-          note: note.trim() || null,
+          value: decision === "corrected" ? typed.value.trim() : null,
+          // The service records why a reviewed fact changed; typing it is optional.
+          note:
+            typed.note.trim() ||
+            (fact.history.length > 0 ? DEFAULT_CHANGE_NOTE : null),
         },
       );
       pending.current = null;
@@ -177,6 +199,49 @@ export function PdfFacts({
             : "Chưa nhận được kết quả. Bấm lại để gửi lại cùng thao tác.",
         );
     } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Confirms every fact not reviewed yet, one after another, in a single click. */
+  async function confirmAll(open: FactView[]) {
+    setBusy(true);
+    setMessage("");
+    // An open draft is abandoned: its typed text must not reach a later click.
+    setDraft(null);
+    setValue("");
+    setNote("");
+    let done = 0;
+    let failure: string | null = null;
+    try {
+      for (const fact of open) {
+        await reviewPdfFact(
+          session,
+          target,
+          documentId,
+          fact.item,
+          crypto.randomUUID(),
+          {
+            expected_revision: 0,
+            decision: "confirmed",
+            value: null,
+            note: null,
+          },
+        );
+        done += 1;
+      }
+    } catch (error) {
+      failure =
+        error instanceof PdfRequestError
+          ? error.message
+          : "Chưa nhận được kết quả.";
+    } finally {
+      await load();
+      onChanged?.();
+      if (failure !== null)
+        setMessage(
+          `Đã xác nhận ${String(done)}/${String(open.length)} dữ kiện rồi dừng lại. ${failure} Bấm lại để xác nhận phần còn lại.`,
+        );
       setBusy(false);
     }
   }
@@ -212,15 +277,37 @@ export function PdfFacts({
     );
 
   const reviewed = list.facts.filter((f) => f.history.length > 0).length;
+  const open = list.facts.filter((f) => f.history.length === 0);
   return (
     <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
       <LevelHeading level={headingLevel} className="pdf-facts-title">
         Dữ kiện trong CV
       </LevelHeading>
       <p className="pdf-facts-progress">
+        {list.facts.length > 0 && open.length === 0 ? "✓ " : ""}
         Đã duyệt {reviewed}/{list.facts.length} dữ kiện. Thông tin liên hệ và
         thông tin riêng tư không hiện ở đây và không được dùng để chấm.
       </p>
+      {canWrite && open.length > 0 && (
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            void confirmAll(open);
+          }}
+        >
+          {busy
+            ? "Đang xác nhận…"
+            : `Xác nhận tất cả ${String(open.length)} dữ kiện chưa duyệt`}
+        </Button>
+      )}
+      {!list.facts.length && (
+        <p>
+          Chưa tìm thấy kỹ năng, kinh nghiệm hay học vấn nào trong phần chữ đọc
+          được của CV. Nếu CV có chữ đọc được, AI vẫn đọc phần chữ đó khi đề
+          xuất; bạn cũng có thể chấm tay ở mục Ứng tuyển.
+        </p>
+      )}
       {message && <p role="alert">{message}</p>}
       <ol className="pdf-facts-list">
         {list.facts.map((fact) => {
@@ -279,7 +366,7 @@ export function PdfFacts({
                     )}
                     {needsNote && (
                       <label>
-                        Lý do đổi quyết định
+                        Ghi chú (không bắt buộc)
                         <Textarea
                           value={note}
                           onChange={(event) => {
@@ -293,11 +380,10 @@ export function PdfFacts({
                         size="sm"
                         disabled={
                           busy ||
-                          (draft.decision === "corrected" && !value.trim()) ||
-                          (needsNote && !note.trim())
+                          (draft.decision === "corrected" && !value.trim())
                         }
                         onClick={() => {
-                          void submit(fact, draft.decision);
+                          void submit(fact, draft.decision, { note, value });
                         }}
                       >
                         Lưu
@@ -319,36 +405,46 @@ export function PdfFacts({
                 ) : (
                   <div className="pdf-fact-actions">
                     {(["confirmed", "corrected", "rejected"] as const).map(
-                      (decision) => (
-                        <Button
-                          key={decision}
-                          size="sm"
-                          variant="outline"
-                          // The current decision stays visibly selected.
-                          aria-pressed={latest?.decision === decision}
-                          className={
-                            latest?.decision === decision
-                              ? "pdf-fact-chosen"
-                              : undefined
-                          }
-                          disabled={busy}
-                          onClick={() => {
-                            // A first confirmation or rejection needs nothing more.
-                            if (decision !== "corrected" && !needsNote)
-                              void submit(fact, decision);
-                            else {
-                              setDraft({ item: fact.item, decision });
-                              setValue(latest?.value ?? a.quote);
+                      (decision) => {
+                        const chosen = latest?.decision === decision;
+                        return (
+                          <Button
+                            key={decision}
+                            size="sm"
+                            variant="outline"
+                            // The current decision stays visibly selected and, except a
+                            // correction whose value can still be edited, is done.
+                            aria-pressed={chosen}
+                            className={chosen ? "pdf-fact-chosen" : undefined}
+                            disabled={
+                              busy || (chosen && decision !== "corrected")
                             }
-                          }}
-                        >
-                          {decision === "confirmed"
-                            ? "Xác nhận"
-                            : decision === "corrected"
-                              ? "Sửa"
-                              : "Loại"}
-                        </Button>
-                      ),
+                            onClick={() => {
+                              // Confirming or rejecting saves at once; only a correction
+                              // needs the corrected value first.
+                              if (decision !== "corrected")
+                                void submit(fact, decision);
+                              else {
+                                setDraft({ item: fact.item, decision });
+                                setValue(latest?.value ?? a.quote);
+                              }
+                            }}
+                          >
+                            {chosen ? "✓ " : ""}
+                            {decision === "confirmed"
+                              ? chosen
+                                ? "Đã xác nhận"
+                                : "Xác nhận"
+                              : decision === "corrected"
+                                ? chosen
+                                  ? "Đã sửa"
+                                  : "Sửa"
+                                : chosen
+                                  ? "Đã loại"
+                                  : "Loại"}
+                          </Button>
+                        );
+                      },
                     )}
                   </div>
                 ))}

@@ -266,6 +266,10 @@ for (const width of [1280, 1024]) {
       await page
         .getByRole("button", { name: "Đăng xuất", exact: true })
         .click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Đăng xuất", exact: true })
+        .click();
       await login(page, name);
       await expect(
         page.getByText(

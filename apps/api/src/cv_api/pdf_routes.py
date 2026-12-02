@@ -91,7 +91,12 @@ _ERRORS = {
     "PDF_ENCRYPTED": (422, "Tệp PDF được mã hóa. Hãy chọn bản không đặt mật khẩu."),
     "PDF_NO_TEXT": (422, "Không tìm thấy chữ đọc được. Hãy chọn PDF có lớp văn bản."),
     "PDF_PAGE_LIMIT": (422, "Tệp PDF vượt giới hạn số trang."),
-    "PDF_UNSUPPORTED": (422, "Tệp PDF có nội dung hoặc cấu trúc chưa được hỗ trợ."),
+    "PDF_UNSUPPORTED": (
+        422,
+        "Tệp PDF có thể chứa liên kết, biểu mẫu hoặc nội dung tương tác nên chưa nhận được. "
+        "Hãy mở CV, chọn In → Microsoft Print to PDF để lưu thành bản PDF mới, "
+        "rồi tải bản đó lên lại.",
+    ),
     "PDF_COMPLEXITY_LIMIT": (422, "Tệp PDF vượt giới hạn xử lý nội dung."),
     "PDF_STORAGE_DISABLED": (503, "Kho PDF chưa được cấu hình."),
     "PDF_EXTRACTION_BUSY": (503, "Đang trích xuất tài liệu khác. Hãy thử lại."),

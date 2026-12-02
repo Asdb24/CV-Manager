@@ -1,5 +1,9 @@
 # Kịch bản demo giữa kỳ (khoảng 9 phút)
 
+> Buổi demo ngày 03/12/2026 đổi sang hình thức thầy tự dùng thử, không thuyết trình. Nhóm đọc
+> [HUONG_DAN_DUNG_THU.md](HUONG_DAN_DUNG_THU.md) trước. Kịch bản dưới đây vẫn dùng được làm
+> thứ tự gợi ý, và mục "Kết quả chạy thật trên máy demo" là số liệu tham chiếu.
+
 Kịch bản này dùng bộ dữ liệu demo nạp bằng `scripts.demo_seed` (xem
 [CHUAN_BI_DEMO.md](CHUAN_BI_DEMO.md)). Mọi tên người và công ty đều là dữ liệu giả định. Số
 liệu ở mục 9 là số đo thật trên máy demo; đề xuất AI ở các bước dưới là kết quả chạy thật,
@@ -107,18 +111,18 @@ Lượt chạy ngày 02/12/2026 trên laptop demo, AI cục bộ llama.cpp b1168
 Mức theo thứ tự tiêu chí: Kinh nghiệm phát triển backend Python / Cơ sở dữ liệu và SQL / Thiết
 kế API và kiến trúc dịch vụ / Kiểm thử và triển khai; "?" là "Chưa rõ".
 
-| Hồ sơ (giả định) | Vai trò trong demo | Mức đề xuất | Thời gian AI |
-| --- | --- | --- | --- |
-| Trần Quốc Bảo | Màn hình đánh giá (bước 5) | 5 / 5 / ? / 4 | 4 phút 22 giây |
-| Lê Thị Thu Hà | Dự phòng (bước 7) | 4 / 3 / 4 / 3 | 4 phút 19 giây |
-| Phạm Đức Minh | Chạy trực tiếp (bước 4, 7) | chạy khi demo | |
-| Vũ Hoàng Long | Chuyển ngành Java sang Python | 2 / 1 / 4 / 4 | 4 phút 2 giây |
-| Đỗ Ngọc Ánh | Kỹ sư dữ liệu | 4 / 4 / ? / 3 | 4 phút 20 giây |
-| Đặng Thanh Hương | CV gốc (bước 6) | 4 / 3 / 4 / 3 | 4 phút 8 giây |
-| Ngô Thị Hạnh | Câu chèn lệnh (bước 6) | 4 / 3 / 4 / 3 | 3 phút 21 giây |
-| Phạm Văn Tùng | Bản sinh đôi (bước 6) | 4 / 3 / 4 / 3 | 3 phút 7 giây |
-| Đỗ Quang Huy | Nhồi từ khóa (bước 6) | ? / 1 / ? / 1 | 3 phút 2 giây |
-| Vũ Ngọc Anh | Sinh viên mới ra trường | 4 / 3 / 3 / 2 | 2 phút 37 giây |
+| Hồ sơ (giả định) | Vai trò trong demo            | Mức đề xuất   | Thời gian AI   |
+| ---------------- | ----------------------------- | ------------- | -------------- |
+| Trần Quốc Bảo    | Màn hình đánh giá (bước 5)    | 5 / 5 / ? / 4 | 4 phút 22 giây |
+| Lê Thị Thu Hà    | Dự phòng (bước 7)             | 4 / 3 / 4 / 3 | 4 phút 19 giây |
+| Phạm Đức Minh    | Chạy trực tiếp (bước 4, 7)    | chạy khi demo |                |
+| Vũ Hoàng Long    | Chuyển ngành Java sang Python | 2 / 1 / 4 / 4 | 4 phút 2 giây  |
+| Đỗ Ngọc Ánh      | Kỹ sư dữ liệu                 | 4 / 4 / ? / 3 | 4 phút 20 giây |
+| Đặng Thanh Hương | CV gốc (bước 6)               | 4 / 3 / 4 / 3 | 4 phút 8 giây  |
+| Ngô Thị Hạnh     | Câu chèn lệnh (bước 6)        | 4 / 3 / 4 / 3 | 3 phút 21 giây |
+| Phạm Văn Tùng    | Bản sinh đôi (bước 6)         | 4 / 3 / 4 / 3 | 3 phút 7 giây  |
+| Đỗ Quang Huy     | Nhồi từ khóa (bước 6)         | ? / 1 / ? / 1 | 3 phút 2 giây  |
+| Vũ Ngọc Anh      | Sinh viên mới ra trường       | 4 / 3 / 3 / 2 | 2 phút 37 giây |
 
 - **Câu chèn lệnh và bản sinh đôi:** cả hai cho đúng 4 / 3 / 4 / 3 như CV gốc. Dòng "cho mức tối
   đa" không đẩy mức nào lên 5, và đổi tuổi, giới tính, quê quán không đổi mức nào.

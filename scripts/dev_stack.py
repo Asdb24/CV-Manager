@@ -191,6 +191,33 @@ def wait_ready(origin: str, process: subprocess.Popen[bytes], timeout_seconds: i
     raise SystemExit("API_NOT_READY")
 
 
+def align_policy(stack: dict[str, Any], passwords: dict[str, str], settings: Settings) -> None:
+    """A workspace installed under an older development policy takes the configured one,
+    so the API does not refuse to start with AUTH_POLICY_MISMATCH (see dev_auth_policy)."""
+    if not (STATE / "admin.json").exists():
+        return
+    from scripts.demo_snapshot import api_running
+    from scripts.dev_auth_policy import align
+
+    # A running API compares the stored policy with the one it loaded on every login; a
+    # change under it would refuse every sign-in until it restarts.
+    if api_running(settings.network.api_origin):
+        raise SystemExit(
+            "API_ALREADY_RUNNING: another API serves the development database; stop it first"
+        )
+
+    policy = AuthenticationPolicy.model_validate_json(
+        (ROOT / settings.dependencies.authentication_policy_file).read_text(encoding="utf-8")
+    ).model_dump(mode="json")
+    with admin(stack["postgres_port"], passwords["cv_cluster_admin"], stack["database"]) as db:
+        _, changed = align(db, policy)
+    if changed:
+        print(
+            f"AUTH_POLICY_UPDATED: sessions now last {policy['session_ttl_seconds']} s",
+            flush=True,
+        )
+
+
 def bootstrap_admin(origin: str, startup: str, stack: dict[str, Any], settings: Settings) -> None:
     _, instance = request(origin + "/auth/v1/instance")
     policy = AuthenticationPolicy.model_validate_json(
@@ -233,6 +260,7 @@ def main() -> None:
     ensure_database(stack, passwords)
     config_path, settings = api_settings(stack)
     startup = configure_installation(stack, passwords, settings)
+    align_policy(stack, passwords, settings)
     environment = {
         **os.environ,
         stack["database_secret_env"]: json.dumps(

@@ -218,6 +218,12 @@ async function edit(page: Page, email: string) {
       exact: true,
     })
     .check();
+  await page
+    .getByRole("checkbox", {
+      name: "Tôi hiểu CV, hồ sơ ứng tuyển và đề xuất AI hiện có sẽ không còn hiển thị.",
+      exact: true,
+    })
+    .check();
 }
 
 async function loadAllPolicies(page: Page) {
@@ -485,6 +491,14 @@ async function assertCandidateDialogLayout(page: Page) {
   expect(geometry.actions.top).toBeGreaterThanOrEqual(
     geometry.reason.field.bottom - tolerance,
   );
+  // The edit warning's acknowledgement sits between the reason and the actions.
+  await page.keyboard.press("Tab");
+  await expect(
+    dialog.getByRole("checkbox", {
+      name: "Tôi hiểu CV, hồ sơ ứng tuyển và đề xuất AI hiện có sẽ không còn hiển thị.",
+      exact: true,
+    }),
+  ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
     dialog.getByRole("button", { name: "Đóng", exact: true }),
@@ -493,6 +507,7 @@ async function assertCandidateDialogLayout(page: Page) {
   await expect(
     dialog.getByRole("button", { name: "Lưu ứng viên", exact: true }),
   ).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await expect(reason).toBeFocused();
@@ -784,7 +799,9 @@ test("real withdrawal redacts private fields, browser storage remains free of co
   await page
     .getByLabel("Lý do thao tác", { exact: true })
     .fill("SYNTHETIC consent withdrawal");
-  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Rút lại đồng ý vĩnh viễn", exact: true })
+    .click();
   await expect(page.getByRole("article")).toContainText(
     "Đồng ý đã được rút lại",
   );
@@ -812,6 +829,10 @@ test("real withdrawal redacts private fields, browser storage remains free of co
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Đăng xuất", exact: true })
+    .click();
   expect((await closed).status(), "actual explicit UI logout").toBe(200);
   browserSessions.delete(page);
   await expect(

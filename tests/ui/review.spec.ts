@@ -517,7 +517,13 @@ test.describe.serial("Review split screen", () => {
         name: "Đăng xuất",
         exact: true,
       });
-      if (await logout.isVisible()) await logout.click();
+      if (await logout.isVisible()) {
+        await logout.click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Đăng xuất", exact: true })
+          .click();
+      }
     } finally {
       await page.context().close();
     }
@@ -852,7 +858,9 @@ test.describe.serial("Review split screen", () => {
       name: "Dữ kiện trích xuất",
     });
     await expect(factsAside).toBeInViewport();
-    await factsAside.getByRole("button", { name: "Xác nhận" }).click();
+    await factsAside
+      .getByRole("button", { name: "Xác nhận", exact: true })
+      .click();
     await expect(panel).not.toContainText("dữ kiện chưa được duyệt");
     await expect(
       panel.getByText("Chọn dữ kiện làm căn cứ").first(),
