@@ -984,7 +984,15 @@ def refresh_main(label: str, now: datetime) -> int:
     return 0
 
 
+def utf8_output() -> None:
+    """Vietnamese names must print on a Windows console whose code page is cp1252."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    utf8_output()
     arguments = parse_arguments(argv)
     now = datetime.now(UTC)
     if arguments.refresh_consent:
