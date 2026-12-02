@@ -14,7 +14,6 @@ $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location -LiteralPath $Root
 
-$Pythonw = Join-Path $Root ".venv\Scripts\pythonw.exe"
 $Python = Join-Path $Root ".venv\Scripts\python.exe"
 $Exe = Join-Path $Root "apps\desktop\src-tauri\target\debug\agency-cv-shell.exe"
 $Stack = Get-Content -LiteralPath (Join-Path $Root "infra\config\development-stack.json") -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -74,7 +73,7 @@ if (-not (Test-Path -LiteralPath $Exe)) {
   Write-Host "  npm run build:desktop -- --config infra/config/development.json --profile development"
   exit 1
 }
-if (-not (Test-Path -LiteralPath $Pythonw)) {
+if (-not (Test-Path -LiteralPath $Python)) {
   Write-Host "Chưa có môi trường Python (.venv). Chạy: uv sync --frozen --all-groups"
   exit 1
 }
@@ -89,7 +88,10 @@ if ($ApiWasRunning) {
   New-Item -ItemType Directory -Force -Path $Logs | Out-Null
   $Stamp = Get-Date -Format "yyyyMMdd-HHmmss"
   Write-Step "Đang khởi động API và cơ sở dữ liệu (nhật ký: .local\demo\logs\dev_stack-$Stamp.log)..."
-  $Api = Start-Process -FilePath $Pythonw -ArgumentList @("-m", "scripts.dev_stack") `
+  # python.exe trong cửa sổ ẩn, không phải pythonw.exe: dưới pythonw, tiến trình API con không
+  # có stdout/stderr nên thoát ngay (mã 1) khi ghi nhật ký. Các tiến trình con dùng chung
+  # console ẩn này nên không hiện cửa sổ nào.
+  $Api = Start-Process -FilePath $Python -ArgumentList @("-m", "scripts.dev_stack") `
     -WorkingDirectory $Root -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $Logs "dev_stack-$Stamp.log") `
     -RedirectStandardError (Join-Path $Logs "dev_stack-$Stamp.err.log")
