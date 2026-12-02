@@ -858,7 +858,9 @@ test.describe.serial("Review split screen", () => {
       name: "Dữ kiện trích xuất",
     });
     await expect(factsAside).toBeInViewport();
-    await factsAside.getByRole("button", { name: "Xác nhận" }).click();
+    await factsAside
+      .getByRole("button", { name: "Xác nhận", exact: true })
+      .click();
     await expect(panel).not.toContainText("dữ kiện chưa được duyệt");
     await expect(
       panel.getByText("Chọn dữ kiện làm căn cứ").first(),

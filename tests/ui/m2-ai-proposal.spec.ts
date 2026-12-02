@@ -936,19 +936,14 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(pythonRow).toContainText("Đã chọn 2 dữ kiện");
     await expect(databaseRow).toContainText("Đã chọn 1 dữ kiện");
 
-    // Change Python level from 4 to 3 -> required override reason input appears.
+    // Change Python level from 4 to 3 -> an optional override reason input appears.
     await pythonSelect.selectOption("3");
-    const overrideInput = pythonRow.getByLabel(/Lý do khác đề xuất AI/u);
+    const overrideInput = pythonRow.getByLabel(
+      "Lý do khác đề xuất AI (không bắt buộc)",
+      { exact: true },
+    );
     await expect(overrideInput).toBeVisible();
-
-    // Attempting to save with empty override reason must be blocked.
-    await panel.getByRole("button", { name: "Lưu đánh giá" }).click();
-    expect(writeCalls).toBe(0);
-    await expect(
-      panel.getByText(
-        "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
-      ),
-    ).toBeVisible();
+    await expect(overrideInput).not.toHaveAttribute("required");
 
     // Fill the override reason and capture screenshot before saving.
     const overrideText =
@@ -1490,7 +1485,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(
       panel.getByRole("status").filter({ hasText: /lý do/u }),
     ).toHaveText([
-      /^Đang lưu kèm đề xuất AI cho cả bản đánh giá, nên mọi tiêu chí có mức khác AI đều cần lý do/u,
+      /^Đang lưu kèm đề xuất AI\. Tiêu chí có mức khác AI được ghi vào lịch sử/u,
     ]);
     await expect(panel.getByText("Chưa lưu được đánh giá.")).toHaveCount(0);
     await expect(unbindButton).toBeVisible();
