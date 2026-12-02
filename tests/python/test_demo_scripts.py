@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -820,6 +821,21 @@ def test_restore_refuses_a_corrupt_dump(tmp_path: Path) -> None:
 DATABASE = "cv_phase03_development"
 ASIDE = DATABASE + "_before_restore"
 DOCUMENTS_NAME = demo_snapshot.DOCUMENTS
+# One storage namespace as the API lays it out: the root binding, the PDFs in objects/.
+NAMESPACE = "standalone-" + "0" * 64
+
+
+def stored(folder: Path, objects: dict[str, bytes]) -> Path:
+    namespace = folder / DOCUMENTS_NAME / NAMESPACE
+    (namespace / "objects").mkdir(parents=True)
+    (namespace / "staging").mkdir()
+    (namespace / ".root-binding").write_bytes(b"binding")
+    (namespace / ".lock").write_bytes(b"")
+    for name, data in objects.items():
+        (namespace / "objects" / name).write_bytes(data)
+    return namespace / "objects"
+
+
 FAKE_SECRET = "not-a-real-" + "password"
 
 
@@ -873,15 +889,14 @@ def snapshot_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[
     """A saved snapshot, a .local/dev with current files and a fake cluster."""
     source = tmp_path / "snapshots" / "20261201-080000"
     (source / "state").mkdir(parents=True)
-    (source / DOCUMENTS_NAME).mkdir()
-    (source / DOCUMENTS_NAME / "saved.pdf").write_bytes(b"saved")
+    stored(source, {"a" * 32: b"saved"})
     (source / "state" / "demo.json").write_text('{"label": "demo1"}')
     (source / "database.dump").write_bytes(b"dump")
     record = {"database": DATABASE, "dump_sha256": hashlib.sha256(b"dump").hexdigest()}
     (source / "snapshot.json").write_text(json.dumps(record))
     dev = tmp_path / "dev"
-    (dev / DOCUMENTS_NAME).mkdir(parents=True)
-    (dev / DOCUMENTS_NAME / "current.pdf").write_bytes(b"current")
+    # The live store still holds the snapshot's PDF and one uploaded after it.
+    stored(dev, {"a" * 32: b"saved", "b" * 32: b"later"})
     (dev / "demo.json").write_text('{"label": "rehearsal"}')
     monkeypatch.setattr(demo_snapshot, "DEV", dev)
     monkeypatch.setattr(demo_snapshot, "api_running", lambda _: False)
@@ -974,9 +989,10 @@ def test_restore_starts_a_stopped_cluster_and_stops_it_again(
     assert fake.databases == {"postgres", DATABASE}
     dev = tmp_path / "dev"
     assert (dev / "demo.json").read_text() == '{"label": "demo1"}'
-    assert (dev / DOCUMENTS_NAME / "saved.pdf").exists()
+    # The live store is never moved: the API binds it to the folder's identity.
+    assert (dev / DOCUMENTS_NAME / NAMESPACE / "objects" / ("b" * 32)).exists()
     assert (aside / "demo.json").read_text() == '{"label": "rehearsal"}'
-    assert (aside / DOCUMENTS_NAME / "current.pdf").exists()
+    assert not (aside / DOCUMENTS_NAME).exists()
 
 
 def test_restore_leaves_a_running_cluster_running(
@@ -1119,7 +1135,10 @@ def test_check_reads_the_fixture_lines_back() -> None:
 # --------------------------------------------------------------------------- demo accounts
 
 
-def accounts_api(existing: list[str]) -> tuple[demo_seed.Api, list[dict[str, Any]]]:
+def accounts_api(
+    existing: list[str], page_size: int = 25
+) -> tuple[demo_seed.Api, list[dict[str, Any]]]:
+    """A staff API whose user list comes in pages ordered by user id, like the real one."""
     created: list[dict[str, Any]] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -1128,7 +1147,14 @@ def accounts_api(existing: list[str]) -> tuple[demo_seed.Api, list[dict[str, Any
             return httpx.Response(200, json={"constraints": limits})
         if request.url.path == "/staff/v1/users" and request.method == "GET":
             logins = existing + [item["login_name"] for item in created]
-            return httpx.Response(200, json=[{"login_name": login} for login in logins])
+            records = [
+                {"user_id": f"00000000-0000-0000-0000-{index:012d}", "login_name": login}
+                for index, login in enumerate(logins, 1)
+            ]
+            after = request.url.params.get("after")
+            if after:
+                records = [item for item in records if item["user_id"] > after]
+            return httpx.Response(200, json=records[:page_size])
         if request.url.path == "/staff/v1/users" and request.method == "POST":
             assert request.headers.get("Idempotency-Key")
             created.append(json.loads(request.content))
@@ -1166,6 +1192,15 @@ def test_an_existing_login_without_a_stored_password_is_reported(tmp_path: Path)
     with pytest.raises(SystemExit, match="DEMO_ACCOUNT_UNKNOWN_PASSWORD"):
         demo_seed.demo_accounts(api, "demo1", tmp_path / "demo-accounts.json")
     assert created == []
+
+
+def test_an_existing_login_on_a_later_page_is_found(tmp_path: Path) -> None:
+    staff = [f"nhanvien{index}" for index in range(5)] + ["demo.quantri"]
+    api, created = accounts_api(staff, page_size=2)
+    with pytest.raises(SystemExit, match="DEMO_ACCOUNT_UNKNOWN_PASSWORD"):
+        demo_seed.demo_accounts(api, "demo1", tmp_path / "demo-accounts.json")
+    assert created == []
+    assert demo_seed.staff_logins(api) == set(staff)
 
 
 def test_demo_password_respects_a_narrow_policy() -> None:
@@ -1221,3 +1256,132 @@ def test_refresh_progress_is_saved_and_restored_with_its_database(
     assert not (dev / "refresh.refresh2.json").exists()
     assert (aside / "refresh.refresh2.json").exists()
     assert (dev / "refresh.refresh1.json").read_text() == '{"label": "refresh1"}'
+
+
+def test_a_failed_file_copy_puts_the_old_database_and_files_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, snapshot_world: Callable[..., FakeCluster]
+) -> None:
+    fake = snapshot_world()
+
+    def full(*_: object, **__: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(shutil, "copy2", full)
+    with pytest.raises(SystemExit, match="DEMO_RESTORE_ROLLED_BACK") as failed:
+        demo_snapshot.restore(snapshot_source(tmp_path), NOW, "http://127.0.0.1:9")
+    assert "disk full" in str(failed.value)
+    assert fake.databases == {"postgres", DATABASE}
+    assert fake.log[-1] == f'ALTER DATABASE "{ASIDE}" RENAME TO "{DATABASE}"'
+    dev = tmp_path / "dev"
+    assert (dev / "demo.json").read_text() == '{"label": "rehearsal"}'
+    assert sorted(path.name for path in dev.iterdir()) == sorted([DOCUMENTS_NAME, "demo.json"])
+
+
+def test_ctrl_c_while_swapping_files_undoes_the_renames(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, snapshot_world: Callable[..., FakeCluster]
+) -> None:
+    fake = snapshot_world()
+    rename = Path.rename
+
+    def interrupted(self: Path, target: Path) -> Path:
+        # The current files are already aside when the staged demo.json moves in.
+        if self.name == "demo.json" and "restore-staging" in self.parent.name:
+            raise KeyboardInterrupt
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", interrupted)
+    with pytest.raises(SystemExit, match="DEMO_RESTORE_ROLLED_BACK"):
+        demo_snapshot.restore(snapshot_source(tmp_path), NOW, "http://127.0.0.1:9")
+    assert fake.databases == {"postgres", DATABASE}
+    dev = tmp_path / "dev"
+    assert (dev / "demo.json").read_text() == '{"label": "rehearsal"}'
+    assert sorted(path.name for path in dev.iterdir()) == sorted([DOCUMENTS_NAME, "demo.json"])
+
+
+def test_demo_logins_travel_with_their_database(
+    tmp_path: Path, snapshot_world: Callable[..., FakeCluster]
+) -> None:
+    snapshot_world()
+    dev = tmp_path / "dev"
+    (dev / "demo-accounts.json").write_text("[]")
+    assert "demo-accounts.json" in demo_snapshot.state_names(dev)
+    # The snapshot predates the logins: they leave with the database they were made in.
+    aside = demo_snapshot.restore(snapshot_source(tmp_path), NOW, "http://127.0.0.1:9")
+    assert not (dev / "demo-accounts.json").exists()
+    assert (aside / "demo-accounts.json").read_text() == "[]"
+
+
+@pytest.fixture
+def save_world(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, snapshot_world: Callable[..., FakeCluster]
+) -> FakeCluster:
+    fake = snapshot_world()
+    monkeypatch.setattr(demo_snapshot, "SNAPSHOTS", tmp_path / "saved")
+
+    def dump(command: list[str], password: str) -> None:
+        fake.log.append(" ".join(command[:2]))
+        Path(next(part for part in command if part.startswith("--file="))[7:]).write_bytes(b"d")
+
+    monkeypatch.setattr(demo_snapshot, "run", dump)
+    return fake
+
+
+def test_save_copies_state_before_the_dump_and_pdfs_after(
+    tmp_path: Path, save_world: FakeCluster
+) -> None:
+    target = demo_snapshot.save(NOW)
+    record = json.loads((target / "snapshot.json").read_text())
+    assert record["documents"] is True and record["state_files"] == ["demo.json"]
+    assert (target / DOCUMENTS_NAME / NAMESPACE / "objects" / ("b" * 32)).exists()
+    assert (target / "state" / "demo.json").read_text() == '{"label": "rehearsal"}'
+
+
+def test_a_seed_writing_during_save_discards_the_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, save_world: FakeCluster
+) -> None:
+    dump = demo_snapshot.run
+
+    def seeding(command: list[str], password: str) -> None:
+        dump(command, password)
+        (tmp_path / "dev" / "demo.json").write_text('{"label": "rehearsal", "step": 2}')
+
+    monkeypatch.setattr(demo_snapshot, "run", seeding)
+    with pytest.raises(SystemExit, match="DEMO_SNAPSHOT_CHANGED_DURING_SAVE"):
+        demo_snapshot.save(NOW)
+    assert not list((tmp_path / "saved").iterdir())
+
+
+def test_linked_documents_are_never_snapshotted(tmp_path: Path, save_world: FakeCluster) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "label.json").write_text("{}")
+    link = tmp_path / "dev" / DOCUMENTS_NAME / "linked"
+    try:
+        if sys.platform == "win32":
+            import _winapi
+
+            # A junction needs no administrator rights, unlike a symlink.
+            _winapi.CreateJunction(str(outside), str(link))
+        else:
+            link.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("this system cannot create a link")
+    with pytest.raises(SystemExit, match="DEMO_DOCUMENTS_LINKED"):
+        demo_snapshot.save(NOW)
+    assert not (tmp_path / "saved").exists() or not list((tmp_path / "saved").iterdir())
+
+
+@pytest.mark.parametrize("change", ["missing", "different"])
+def test_a_store_without_the_snapshot_pdfs_is_refused_before_any_change(
+    tmp_path: Path, snapshot_world: Callable[..., FakeCluster], change: str
+) -> None:
+    fake = snapshot_world()
+    pdf = tmp_path / "dev" / DOCUMENTS_NAME / NAMESPACE / "objects" / ("a" * 32)
+    if change == "missing":
+        pdf.unlink()
+    else:
+        pdf.write_bytes(b"other")
+    with pytest.raises(SystemExit, match="DEMO_SNAPSHOT_DOCUMENTS_DIVERGED"):
+        demo_snapshot.restore(snapshot_source(tmp_path), NOW, "http://127.0.0.1:9")
+    assert fake.log == [] and DATABASE in fake.databases
+    assert (tmp_path / "dev" / "demo.json").read_text() == '{"label": "rehearsal"}'

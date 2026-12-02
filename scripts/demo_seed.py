@@ -915,6 +915,19 @@ def demo_password(minimum: int, maximum: int) -> str:
             return value
 
 
+def staff_logins(api: Api) -> set[str]:
+    """Every staff login: /staff/v1/users returns one page ordered by user id, so follow
+    the `after` cursor until a page comes back empty."""
+    logins: set[str] = set()
+    after: str | None = None
+    while True:
+        page = api.request("GET", "/staff/v1/users", params={"after": after} if after else None)
+        if not page:
+            return logins
+        logins.update(item["login_name"] for item in page)
+        after = str(page[-1]["user_id"])
+
+
 def demo_accounts(api: Api, label: str, path: Path = ACCOUNTS) -> list[dict[str, str]]:
     """Create one staff account per role. Passwords are generated here and kept only in the
     git-ignored .local/dev/demo-accounts.json for the owner; they are never printed. A login
@@ -924,7 +937,7 @@ def demo_accounts(api: Api, label: str, path: Path = ACCOUNTS) -> list[dict[str,
     if path.exists():
         stored = {item["login_name"]: item for item in json.loads(path.read_text("utf-8"))}
     limits = api.request("GET", "/staff/v1/access")["constraints"]
-    existing = {item["login_name"] for item in api.request("GET", "/staff/v1/users")}
+    existing = staff_logins(api)
     for login, role in DEMO_ACCOUNTS:
         if login in stored:
             continue

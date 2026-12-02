@@ -95,52 +95,55 @@ if ($ApiWasRunning) {
     -RedirectStandardError (Join-Path $Logs "dev_stack-$Stamp.err.log")
 }
 
-$Deadline = (Get-Date).AddSeconds($ReadyTimeoutSeconds)
-$Answered = $false
-$Code = $null
-while ((Get-Date) -lt $Deadline) {
-  if ($null -ne $Api -and $Api.HasExited) {
-    Write-Host "API dừng ngay khi khởi động (mã $($Api.ExitCode)). Xem nhật ký trong .local\demo\logs."
-    Stop-Demo $null (-not $ClusterWasRunning)
+# Mọi lối ra từ đây (lỗi, exit, Ctrl+C khi đang chờ) đều đi qua finally: API và cụm
+# PostgreSQL do script này bật sẽ được tắt, trừ khi ứng dụng đóng bình thường và có -KeepRunning.
+$Keep = $false
+try {
+  $Deadline = (Get-Date).AddSeconds($ReadyTimeoutSeconds)
+  $Answered = $false
+  $Code = $null
+  while ((Get-Date) -lt $Deadline) {
+    if ($null -ne $Api -and $Api.HasExited) {
+      Write-Host "API dừng ngay khi khởi động (mã $($Api.ExitCode)). Xem nhật ký trong .local\demo\logs."
+      exit 1
+    }
+    $Body = Get-Readiness
+    if ($null -ne $Body) {
+      $Ready = $null
+      try { $Ready = $Body | ConvertFrom-Json -ErrorAction Stop } catch { $Ready = $null }
+      # The API as a whole must be ready (database included) before AI readiness counts:
+      # local_ai can report LOCAL_AI_READY while the database is still unavailable.
+      if ($null -ne $Ready -and $Ready.ready -eq $true) {
+        $Answered = $true
+        $Code = $Ready.capabilities.local_ai.code
+        if ($Code -eq "LOCAL_AI_READY") { break }
+      }
+    }
+    Start-Sleep -Seconds 2
+  }
+
+  if (-not $Answered) {
+    Write-Host "Hết $ReadyTimeoutSeconds giây mà API vẫn chưa sẵn sàng (ready=false hoặc không trả lời) ở $Origin."
+    Write-Host "Kiểm tra nhật ký trong .local\demo\logs, rồi chạy lại."
     exit 1
   }
-  $Body = Get-Readiness
-  if ($null -ne $Body) {
-    $Ready = $null
-    try { $Ready = $Body | ConvertFrom-Json -ErrorAction Stop } catch { $Ready = $null }
-    # The API as a whole must be ready (database included) before AI readiness counts:
-    # local_ai can report LOCAL_AI_READY while the database is still unavailable.
-    if ($null -ne $Ready -and $Ready.ready -eq $true) {
-      $Answered = $true
-      $Code = $Ready.capabilities.local_ai.code
-      if ($Code -eq "LOCAL_AI_READY") { break }
-    }
+  if ($Code -eq "LOCAL_AI_READY") {
+    Write-Step "AI cục bộ đã sẵn sàng."
+  } else {
+    Write-Host "Sau $ReadyTimeoutSeconds giây AI cục bộ vẫn chưa sẵn sàng (mã: $Code)."
+    Write-Host "Vẫn mở ứng dụng: các đề xuất AI đã chạy trước vẫn xem được và chấm tay vẫn dùng được,"
+    Write-Host "nhưng nút 'Chạy đề xuất AI' sẽ bị khóa. Kiểm tra .local\models và .local\runtime."
   }
-  Start-Sleep -Seconds 2
-}
 
-if (-not $Answered) {
-  Write-Host "Hết $ReadyTimeoutSeconds giây mà API vẫn chưa sẵn sàng (ready=false hoặc không trả lời) ở $Origin."
-  Write-Host "Kiểm tra nhật ký trong .local\demo\logs, rồi chạy lại."
-  Stop-Demo $Api (-not $ClusterWasRunning)
-  exit 1
+  Write-Step "Đang mở ứng dụng desktop..."
+  $App = Start-Process -FilePath $Exe -WorkingDirectory $Root -PassThru
+  $App.WaitForExit()
+  Write-Step "Ứng dụng đã đóng."
+  $Keep = $KeepRunning -or $ApiWasRunning
+  if ($Keep) { Write-Step "Giữ API chạy tiếp theo yêu cầu." }
+} finally {
+  if (-not $Keep) {
+    Stop-Demo $Api (-not $ClusterWasRunning)
+    Write-Step "Đã tắt xong."
+  }
 }
-if ($Code -eq "LOCAL_AI_READY") {
-  Write-Step "AI cục bộ đã sẵn sàng."
-} else {
-  Write-Host "Sau $ReadyTimeoutSeconds giây AI cục bộ vẫn chưa sẵn sàng (mã: $Code)."
-  Write-Host "Vẫn mở ứng dụng: các đề xuất AI đã chạy trước vẫn xem được và chấm tay vẫn dùng được,"
-  Write-Host "nhưng nút 'Chạy đề xuất AI' sẽ bị khóa. Kiểm tra .local\models và .local\runtime."
-}
-
-Write-Step "Đang mở ứng dụng desktop..."
-$App = Start-Process -FilePath $Exe -WorkingDirectory $Root -PassThru
-$App.WaitForExit()
-Write-Step "Ứng dụng đã đóng."
-
-if ($KeepRunning -or $ApiWasRunning) {
-  Write-Step "Giữ API chạy tiếp theo yêu cầu."
-  exit 0
-}
-Stop-Demo $Api (-not $ClusterWasRunning)
-Write-Step "Đã tắt xong."

@@ -124,7 +124,7 @@ Dừng `scripts.dev_stack` (Ctrl+C ở cửa sổ đó), rồi:
 uv run python -m scripts.demo_snapshot save
 ```
 
-Bản sao nằm ở `.local\demo\snapshots\<thời điểm>\`: tệp `database.dump` của cơ sở dữ liệu phát triển, bản chép `.local\dev\documents` (các PDF đã lưu) và các tệp trạng thái trong `.local\dev` phải khớp với cơ sở dữ liệu (`demo.json`, `seed.json`, `installation.json`, `admin.json`, `api.json`). Nếu cụm PostgreSQL đang tắt, lệnh tự bật cụm (giống `scripts.dev_stack`), lưu xong thì tắt lại. Xem danh sách: `uv run python -m scripts.demo_snapshot list`.
+Bản sao nằm ở `.local\demo\snapshots\<thời điểm>\`: tệp `database.dump` của cơ sở dữ liệu phát triển, bản chép `.local\dev\documents` (các PDF đã lưu) và các tệp trạng thái trong `.local\dev` phải khớp với cơ sở dữ liệu (`demo.json`, `seed.json`, `installation.json`, `admin.json`, `api.json`, `demo-accounts.json` và các tệp tiến độ gia hạn đồng ý). Tệp trạng thái được chép trước khi dump, PDF chép sau; nếu có lệnh nạp dữ liệu ghi vào `.local\dev` trong lúc lưu thì bản sao bị hủy và lệnh báo `DEMO_SNAPSHOT_CHANGED_DURING_SAVE` (chạy lại `save` khi lệnh kia xong). Nếu cụm PostgreSQL đang tắt, lệnh tự bật cụm (giống `scripts.dev_stack`), lưu xong thì tắt lại. Xem danh sách: `uv run python -m scripts.demo_snapshot list`.
 
 Bản sao chứa tệp tài khoản quản trị. Không chép thư mục `.local` ra khỏi máy và không đưa lên Git.
 
@@ -155,10 +155,13 @@ uv run python -m scripts.demo_snapshot restore latest --yes
 
 Lệnh này đòi API đã tắt (đóng ứng dụng trước để `demo_launch.ps1` tắt API). `demo_launch.ps1` tắt cả cụm PostgreSQL khi đóng ứng dụng; không sao, lệnh khôi phục tự bật cụm rồi tắt lại khi xong. Thứ tự làm việc:
 
-1. Tìm `pg_restore` và cho nó đọc thử tệp `database.dump`. Thiếu công cụ hoặc tệp hỏng thì dừng ngay, chưa đụng gì vào cơ sở dữ liệu.
-2. Đổi tên cơ sở dữ liệu hiện tại thành `cv_phase03_development_before_restore`, tạo lại cơ sở dữ liệu từ bản sao, xong mới xóa bản đã đổi tên.
-3. Nếu `pg_restore` lỗi giữa chừng, lệnh xóa phần đã khôi phục dở, đổi tên bản cũ về như trước và báo `DEMO_RESTORE_ROLLED_BACK`: dữ liệu không mất.
-4. Chép lại PDF và tệp trạng thái; dữ liệu hiện tại được chuyển sang `.local\dev\before-restore-<thời điểm>\`, có thể xóa thư mục đó sau buổi demo.
+1. Kiểm tra thư mục `.local\dev\documents` hiện tại vẫn còn đủ, đúng từng byte, mọi PDF có trong bản sao (PDF tải lên sau đó được giữ). Thiếu hoặc khác thì dừng với `DEMO_SNAPSHOT_DOCUMENTS_DIVERGED`, chưa đụng gì.
+2. Tìm `pg_restore` và cho nó đọc thử tệp `database.dump`. Thiếu công cụ hoặc tệp hỏng thì dừng ngay, chưa đụng gì vào cơ sở dữ liệu.
+3. Đổi tên cơ sở dữ liệu hiện tại thành `cv_phase03_development_before_restore` rồi tạo lại cơ sở dữ liệu từ bản sao.
+4. Nếu `pg_restore` lỗi giữa chừng, lệnh xóa phần đã khôi phục dở, đổi tên bản cũ về như trước và báo `DEMO_RESTORE_ROLLED_BACK`: dữ liệu không mất.
+5. Đưa các tệp trạng thái của bản sao vào chỗ; tệp hiện tại được chuyển sang `.local\dev\before-restore-<thời điểm>\` (có thể xóa sau buổi demo). Nếu bước này lỗi hoặc bị Ctrl+C, cả tệp lẫn cơ sở dữ liệu đều được trả về như cũ. Chỉ khi xong bước này mới xóa bản cơ sở dữ liệu đã đổi tên.
+
+Thư mục `.local\dev\documents` không bao giờ bị di chuyển hay chép đè: API gắn kho tài liệu với chính thư mục đó (mã định danh tệp NTFS và quyền truy cập riêng) và cơ sở dữ liệu ghi lại dấu ràng buộc ấy, nên một bản chép dù giống hệt cũng bị API từ chối (`DOCUMENT_STORAGE_ROOT_UNAVAILABLE`). Bản chép PDF trong bản sao chỉ dùng để kiểm tra ở bước 1.
 
 Nếu lệnh báo `DEMO_RESTORE_LEFTOVER`, một lần khôi phục trước đã không chạy xong và bản cũ vẫn nằm ở `cv_phase03_development_before_restore`; làm theo hướng dẫn trong thông báo rồi chạy lại. Không có `--yes`, lệnh chỉ in ra những gì sẽ bị thay rồi dừng.
 
