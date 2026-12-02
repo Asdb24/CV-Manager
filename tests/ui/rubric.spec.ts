@@ -98,8 +98,9 @@ for (const width of [1280, 1024]) {
     await expect(
       tabs.getByRole("tab", { name: "Hồ sơ", exact: true }),
     ).toHaveAttribute("aria-selected", "true");
+    // A new position has no applications yet; the tab reads them from the report API.
     await expect(detail).toContainText(
-      "Danh sách hồ sơ theo vị trí chưa có ở màn hình này.",
+      "Chưa có hồ sơ ứng tuyển nào vào vị trí này.",
     );
     await page.keyboard.press("Home");
     await expect(

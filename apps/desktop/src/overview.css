@@ -232,3 +232,37 @@
     transition: none;
   }
 }
+
+.overview-desk .overview-desk-figures {
+  margin-block-start: 32px;
+}
+
+.overview-desk .overview-desk-figures-note {
+  margin: 0 0 8px;
+  color: var(--readable-muted);
+}
+
+.overview-desk .overview-desk-figure-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 12px;
+  margin: 0 0 8px;
+}
+
+.overview-desk .overview-desk-figure-list div {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--card);
+}
+
+.overview-desk .overview-desk-figure-list dt {
+  color: var(--readable-muted);
+}
+
+.overview-desk .overview-desk-figure-list dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

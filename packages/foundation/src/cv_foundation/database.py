@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0052_ai_proposal"
+SCHEMA_REVISION = "0053_reports"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -115,6 +115,8 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1703": "AI_JOB_NOT_FOUND",
         "P1704": "AI_PROPOSAL_INVALID",
         "P1705": "AI_INPUT_INVALID",
+        "P1801": "REPORT_INPUT_INVALID",
+        "P1802": "REPORT_FILTER_NOT_FOUND",
         "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",

@@ -242,6 +242,45 @@
         "title": "AiJob",
         "type": "object"
       },
+      "AiJobCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "minimum": 0.0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "failed": {
+            "minimum": 0.0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "none": {
+            "minimum": 0.0,
+            "title": "None",
+            "type": "integer"
+          },
+          "queued": {
+            "minimum": 0.0,
+            "title": "Queued",
+            "type": "integer"
+          },
+          "running": {
+            "minimum": 0.0,
+            "title": "Running",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "none",
+          "queued",
+          "running",
+          "completed",
+          "failed"
+        ],
+        "title": "AiJobCounts",
+        "type": "object"
+      },
       "AiProposal": {
         "additionalProperties": false,
         "properties": {
@@ -1120,6 +1159,39 @@
           "proposal"
         ],
         "title": "AssessmentContext",
+        "type": "object"
+      },
+      "AssessmentCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_assisted": {
+            "minimum": 0.0,
+            "title": "Ai Assisted",
+            "type": "integer"
+          },
+          "not_assessed": {
+            "minimum": 0.0,
+            "title": "Not Assessed",
+            "type": "integer"
+          },
+          "scored": {
+            "minimum": 0.0,
+            "title": "Scored",
+            "type": "integer"
+          },
+          "total_unknown": {
+            "minimum": 0.0,
+            "title": "Total Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scored",
+          "total_unknown",
+          "not_assessed",
+          "ai_assisted"
+        ],
+        "title": "AssessmentCounts",
         "type": "object"
       },
       "AssessmentRecord": {
@@ -4820,6 +4892,39 @@
         "title": "LoginResult",
         "type": "object"
       },
+      "MandatoryCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "failed": {
+            "minimum": 0.0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "not_required": {
+            "minimum": 0.0,
+            "title": "Not Required",
+            "type": "integer"
+          },
+          "passed": {
+            "minimum": 0.0,
+            "title": "Passed",
+            "type": "integer"
+          },
+          "unknown": {
+            "minimum": 0.0,
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "passed",
+          "failed",
+          "unknown",
+          "not_required"
+        ],
+        "title": "MandatoryCounts",
+        "type": "object"
+      },
       "MinimumLevel": {
         "additionalProperties": false,
         "properties": {
@@ -6290,6 +6395,39 @@
         "title": "Readiness",
         "type": "object"
       },
+      "RecommendationCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "loai": {
+            "minimum": 0.0,
+            "title": "Loai",
+            "type": "integer"
+          },
+          "pending": {
+            "minimum": 0.0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "tot": {
+            "minimum": 0.0,
+            "title": "Tot",
+            "type": "integer"
+          },
+          "xem_xet": {
+            "minimum": 0.0,
+            "title": "Xem Xet",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tot",
+          "xem_xet",
+          "loai",
+          "pending"
+        ],
+        "title": "RecommendationCounts",
+        "type": "object"
+      },
       "RecommendationPolicy": {
         "additionalProperties": false,
         "properties": {
@@ -6344,6 +6482,457 @@
           "missing_policy"
         ],
         "title": "RecommendationPolicy",
+        "type": "object"
+      },
+      "ReportAssessment": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_assisted": {
+            "title": "Ai Assisted",
+            "type": "boolean"
+          },
+          "assessed_at": {
+            "format": "date-time",
+            "title": "Assessed At",
+            "type": "string"
+          },
+          "exact_total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exact Total"
+          },
+          "mandatory": {
+            "enum": [
+              "pass",
+              "fail",
+              "unknown",
+              "not_required"
+            ],
+            "title": "Mandatory",
+            "type": "string"
+          },
+          "recommendation": {
+            "enum": [
+              "tot",
+              "xem_xet",
+              "loai",
+              "pending"
+            ],
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "rubric_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric Version"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "revision",
+          "total",
+          "exact_total",
+          "recommendation",
+          "mandatory",
+          "rubric_version",
+          "assessed_at",
+          "ai_assisted"
+        ],
+        "title": "ReportAssessment",
+        "type": "object"
+      },
+      "ReportConstraints": {
+        "additionalProperties": false,
+        "properties": {
+          "max_page_size": {
+            "title": "Max Page Size",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page_size",
+          "max_page_size"
+        ],
+        "title": "ReportConstraints",
+        "type": "object"
+      },
+      "ReportCursor": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "total",
+          "id"
+        ],
+        "title": "ReportCursor",
+        "type": "object"
+      },
+      "ReportErrorRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ReportErrorRecord",
+        "type": "object"
+      },
+      "ReportFilterRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "company_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "position_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Id"
+          },
+          "position_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Title"
+          }
+        },
+        "required": [
+          "company_id",
+          "company_name",
+          "position_id",
+          "position_title"
+        ],
+        "title": "ReportFilterRecord",
+        "type": "object"
+      },
+      "ReportPage": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/ReportConstraints"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sort": {
+            "enum": [
+              "total_desc",
+              "total_asc"
+            ],
+            "title": "Sort",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "limit",
+          "sort",
+          "as_of",
+          "next_after",
+          "constraints"
+        ],
+        "title": "ReportPage",
+        "type": "object"
+      },
+      "ReportRow": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_job_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "queued",
+                  "running",
+                  "completed",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Job State"
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "application_revision": {
+            "title": "Application Revision",
+            "type": "integer"
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "candidate_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Name"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "position_title": {
+            "title": "Position Title",
+            "type": "string"
+          },
+          "rubric_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric Version"
+          },
+          "score_group": {
+            "enum": [
+              "scored",
+              "insufficient"
+            ],
+            "title": "Score Group",
+            "type": "string"
+          },
+          "stage": {
+            "enum": [
+              "received",
+              "evaluating",
+              "interview",
+              "hired",
+              "not_continuing"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "stage_label": {
+            "title": "Stage Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_id",
+          "application_revision",
+          "candidate_id",
+          "candidate_name",
+          "company_id",
+          "company_name",
+          "position_id",
+          "position_title",
+          "stage",
+          "stage_label",
+          "rubric_version",
+          "score_group",
+          "assessment",
+          "ai_job_state"
+        ],
+        "title": "ReportRow",
+        "type": "object"
+      },
+      "ReportSummary": {
+        "additionalProperties": false,
+        "description": "Counts of one snapshot. Every group states its denominator explicitly.",
+        "properties": {
+          "ai_jobs": {
+            "$ref": "#/components/schemas/AiJobCounts"
+          },
+          "applications": {
+            "minimum": 0.0,
+            "title": "Applications",
+            "type": "integer"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "assessments": {
+            "$ref": "#/components/schemas/AssessmentCounts"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/ReportFilterRecord"
+          },
+          "mandatory": {
+            "$ref": "#/components/schemas/MandatoryCounts"
+          },
+          "recommendations": {
+            "$ref": "#/components/schemas/RecommendationCounts"
+          },
+          "rubric_versions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rubric Versions",
+            "type": "array"
+          },
+          "stages": {
+            "$ref": "#/components/schemas/StageCounts"
+          }
+        },
+        "required": [
+          "as_of",
+          "filter",
+          "applications",
+          "stages",
+          "assessments",
+          "recommendations",
+          "mandatory",
+          "ai_jobs",
+          "rubric_versions"
+        ],
+        "title": "ReportSummary",
         "type": "object"
       },
       "RestoreSummary": {
@@ -7345,6 +7934,45 @@
           "active"
         ],
         "title": "StaffUpdate",
+        "type": "object"
+      },
+      "StageCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "evaluating": {
+            "minimum": 0.0,
+            "title": "Evaluating",
+            "type": "integer"
+          },
+          "hired": {
+            "minimum": 0.0,
+            "title": "Hired",
+            "type": "integer"
+          },
+          "interview": {
+            "minimum": 0.0,
+            "title": "Interview",
+            "type": "integer"
+          },
+          "not_continuing": {
+            "minimum": 0.0,
+            "title": "Not Continuing",
+            "type": "integer"
+          },
+          "received": {
+            "minimum": 0.0,
+            "title": "Received",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "received",
+          "evaluating",
+          "interview",
+          "hired",
+          "not_continuing"
+        ],
+        "title": "StageCounts",
         "type": "object"
       },
       "SubmissionReceipt": {
@@ -15050,6 +15678,453 @@
           }
         ],
         "summary": "Revoke Policy",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/reports/applications": {
+      "get": {
+        "operationId": "listReportApplications",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "company_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Company Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "position_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Position Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "total_desc",
+              "enum": [
+                "total_desc",
+                "total_asc"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_total",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "pattern": "^[0-9]+(\\.[0-9]+)?$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Total"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "gt": 0,
+                  "le": 2147483647,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rows",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/reports/applications.csv": {
+      "get": {
+        "operationId": "exportReportApplicationsCsv",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "company_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Company Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "position_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Position Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "total_desc",
+              "enum": [
+                "total_desc",
+                "total_asc"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/reports/summary": {
+      "get": {
+        "operationId": "getReportSummary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "company_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Company Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "position_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Position Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Summary",
         "tags": [
           "staff"
         ]

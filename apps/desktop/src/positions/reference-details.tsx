@@ -41,6 +41,8 @@ export type LivePositionDetailsProps = {
   includeArchived: boolean;
   onArchived: (value: boolean) => void;
   authoring: ReactNode;
+  /** The host reads the position's applications; null until a position is shown. */
+  applicants: ReactNode;
   canCreate: boolean;
   onCreate: () => void;
   onRefresh: () => void;
@@ -71,6 +73,7 @@ export function LivePositionDetails({
   includeArchived,
   onArchived,
   authoring,
+  applicants,
   canCreate,
   onCreate,
   onRefresh,
@@ -436,16 +439,7 @@ export function LivePositionDetails({
                   )}
                 </section>
               </TabsContent>
-              <TabsContent value="applicants">
-                <section className="staff-job-section">
-                  <h3>Hồ sơ gắn với vị trí</h3>
-                  <p className="detail-muted">
-                    Danh sách hồ sơ theo vị trí chưa có ở màn hình này. Để xem
-                    và chấm hồ sơ, mở mục Ứng viên, chọn ứng viên rồi chọn hồ sơ
-                    ứng tuyển vào vị trí.
-                  </p>
-                </section>
-              </TabsContent>
+              <TabsContent value="applicants">{applicants}</TabsContent>
             </Tabs>
             <footer className="position-detail-footer">
               <IconShieldCheck size={18} aria-hidden="true" />

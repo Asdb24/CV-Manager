@@ -931,6 +931,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/reports/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rows */
+        get: operations["listReportApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/reports/applications.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["exportReportApplicationsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/reports/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["getReportSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/users": {
         parameters: {
             query?: never;
@@ -1056,6 +1107,19 @@ export interface components {
              * @enum {string}
              */
             state: "queued" | "running" | "completed" | "failed";
+        };
+        /** AiJobCounts */
+        AiJobCounts: {
+            /** Completed */
+            completed: number;
+            /** Failed */
+            failed: number;
+            /** None */
+            none: number;
+            /** Queued */
+            queued: number;
+            /** Running */
+            running: number;
         };
         /** AiProposal */
         AiProposal: {
@@ -1364,6 +1428,17 @@ export interface components {
             rubric_version: number | null;
             /** Unavailable Reason */
             unavailable_reason: ("RUBRIC_NOT_PINNED" | "RUBRIC_NOT_APPROVED") | null;
+        };
+        /** AssessmentCounts */
+        AssessmentCounts: {
+            /** Ai Assisted */
+            ai_assisted: number;
+            /** Not Assessed */
+            not_assessed: number;
+            /** Scored */
+            scored: number;
+            /** Total Unknown */
+            total_unknown: number;
         };
         /** AssessmentRecord */
         AssessmentRecord: {
@@ -2581,6 +2656,17 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** MandatoryCounts */
+        MandatoryCounts: {
+            /** Failed */
+            failed: number;
+            /** Not Required */
+            not_required: number;
+            /** Passed */
+            passed: number;
+            /** Unknown */
+            unknown: number;
+        };
         /** MinimumLevel */
         MinimumLevel: {
             /**
@@ -3023,6 +3109,17 @@ export interface components {
             /** Ready */
             ready: boolean;
         };
+        /** RecommendationCounts */
+        RecommendationCounts: {
+            /** Loai */
+            loai: number;
+            /** Pending */
+            pending: number;
+            /** Tot */
+            tot: number;
+            /** Xem Xet */
+            xem_xet: number;
+        };
         /** RecommendationPolicy */
         RecommendationPolicy: {
             /** Intervals */
@@ -3049,6 +3146,159 @@ export interface components {
              * @constant
              */
             weighted_unknown: "pending";
+        };
+        /** ReportAssessment */
+        ReportAssessment: {
+            /** Ai Assisted */
+            ai_assisted: boolean;
+            /**
+             * Assessed At
+             * Format: date-time
+             */
+            assessed_at: string;
+            /** Exact Total */
+            exact_total: string | null;
+            /**
+             * Mandatory
+             * @enum {string}
+             */
+            mandatory: "pass" | "fail" | "unknown" | "not_required";
+            /**
+             * Recommendation
+             * @enum {string}
+             */
+            recommendation: "tot" | "xem_xet" | "loai" | "pending";
+            /** Revision */
+            revision: number;
+            /** Rubric Version */
+            rubric_version: number | null;
+            /** Total */
+            total: string | null;
+        };
+        /** ReportConstraints */
+        ReportConstraints: {
+            /** Max Page Size */
+            max_page_size: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** ReportCursor */
+        ReportCursor: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Total */
+            total: string | null;
+        };
+        /** ReportErrorRecord */
+        ReportErrorRecord: {
+            /** Code */
+            code: string;
+            /** Field */
+            field?: string | null;
+            /** Message */
+            message: string;
+        };
+        /** ReportFilterRecord */
+        ReportFilterRecord: {
+            /** Company Id */
+            company_id: string | null;
+            /** Company Name */
+            company_name: string | null;
+            /** Position Id */
+            position_id: string | null;
+            /** Position Title */
+            position_title: string | null;
+        };
+        /** ReportPage */
+        ReportPage: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            constraints: components["schemas"]["ReportConstraints"];
+            /** Items */
+            items: components["schemas"]["ReportRow"][];
+            /** Limit */
+            limit: number;
+            next_after: components["schemas"]["ReportCursor"] | null;
+            /**
+             * Sort
+             * @enum {string}
+             */
+            sort: "total_desc" | "total_asc";
+        };
+        /** ReportRow */
+        ReportRow: {
+            /** Ai Job State */
+            ai_job_state: ("queued" | "running" | "completed" | "failed") | null;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Application Revision */
+            application_revision: number;
+            assessment: components["schemas"]["ReportAssessment"] | null;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /** Candidate Name */
+            candidate_name: string | null;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+            /** Position Title */
+            position_title: string;
+            /** Rubric Version */
+            rubric_version: number | null;
+            /**
+             * Score Group
+             * @enum {string}
+             */
+            score_group: "scored" | "insufficient";
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "received" | "evaluating" | "interview" | "hired" | "not_continuing";
+            /** Stage Label */
+            stage_label: string;
+        };
+        /**
+         * ReportSummary
+         * @description Counts of one snapshot. Every group states its denominator explicitly.
+         */
+        ReportSummary: {
+            ai_jobs: components["schemas"]["AiJobCounts"];
+            /** Applications */
+            applications: number;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            assessments: components["schemas"]["AssessmentCounts"];
+            filter: components["schemas"]["ReportFilterRecord"];
+            mandatory: components["schemas"]["MandatoryCounts"];
+            recommendations: components["schemas"]["RecommendationCounts"];
+            /** Rubric Versions */
+            rubric_versions: number[];
+            stages: components["schemas"]["StageCounts"];
         };
         /** RestoreSummary */
         RestoreSummary: {
@@ -3447,6 +3697,19 @@ export interface components {
              * @enum {string}
              */
             role: "admin" | "recruiter";
+        };
+        /** StageCounts */
+        StageCounts: {
+            /** Evaluating */
+            evaluating: number;
+            /** Hired */
+            hired: number;
+            /** Interview */
+            interview: number;
+            /** Not Continuing */
+            not_continuing: number;
+            /** Received */
+            received: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -8464,6 +8727,242 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listReportApplications: {
+        parameters: {
+            query?: {
+                after_id?: string | null;
+                after_total?: string | null;
+                company_id?: string | null;
+                limit?: number | null;
+                position_id?: string | null;
+                sort?: "total_desc" | "total_asc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+        };
+    };
+    exportReportApplicationsCsv: {
+        parameters: {
+            query?: {
+                company_id?: string | null;
+                position_id?: string | null;
+                sort?: "total_desc" | "total_asc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+        };
+    };
+    getReportSummary: {
+        parameters: {
+            query?: {
+                company_id?: string | null;
+                position_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
                 };
             };
         };
