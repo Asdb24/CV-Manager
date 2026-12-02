@@ -54,13 +54,6 @@ assert.deepEqual(JSON.parse(store.value), result);
 state.clear();
 assert.equal(store.value, null);
 
-// Leaving the page for a reload keeps the stored session for the next load.
-const leaving = memoryStore();
-const page = new MemorySessionState(context, leaving);
-assert.equal(page.accept(page.ticket(), result), true);
-page.release();
-assert.deepEqual(JSON.parse(leaving.value), result);
-
 // A reload resumes only a session the server still confirms.
 const kept = JSON.stringify(result);
 serve(200);
@@ -104,4 +97,31 @@ for (const entry of [
 
 // Without persistence nothing is restored, as before.
 assert.equal(await new MemorySessionState(context).restore(), false);
+
+// The desktop window keeps a session only across a reload of the same tab: a tab
+// reopened after it was closed (sessionStorage comes back) must sign in again.
+const { windowSessionStorage } =
+  await import("../apps/desktop/src/companies/access.ts");
+const saved = new Map();
+globalThis.window = {
+  sessionStorage: {
+    getItem: (key) => saved.get(key) ?? null,
+    setItem: (key, value) => saved.set(key, value),
+    removeItem: (key) => saved.delete(key),
+  },
+};
+const navigation = (type) => {
+  globalThis.performance.getEntriesByType = () => [{ type }];
+};
+const windowStore = windowSessionStorage("cv.session.test");
+windowStore.write(kept);
+navigation("reload");
+assert.equal(windowStore.read(), kept);
+navigation("back_forward");
+assert.equal(windowStore.read(), null);
+assert.equal(saved.has("cv.session.test"), false);
+windowStore.write(kept);
+navigation("navigate");
+assert.equal(windowStore.read(), null);
+assert.equal(saved.size, 0);
 console.log("session persistence: ok");
