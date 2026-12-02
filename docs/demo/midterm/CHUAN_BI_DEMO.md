@@ -2,6 +2,8 @@
 
 Tài liệu này dành cho người chuẩn bị máy demo. Mọi dữ liệu đều là dữ liệu giả định: công ty, vị trí và ứng viên đều do nhóm tự đặt, e-mail đều có đuôi `@example.invalid` (fixture gốc dùng `@example.com`, script in PDF đổi lại), số điện thoại dạng `0900 000 xxx`. Tài liệu không ghi mật khẩu nào.
 
+Lời dẫn từng bước khi trình bày và kết quả AI chạy thật nằm ở [KICH_BAN_GIUA_KY.md](KICH_BAN_GIUA_KY.md).
+
 Mọi lệnh chạy ở thư mục gốc của repo trên máy demo. Đường dẫn có dấu cách, nên khi gõ tay trong PowerShell hãy đặt đường dẫn trong ngoặc kép.
 
 ## Tóm tắt lịch chuẩn bị

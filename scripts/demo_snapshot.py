@@ -383,6 +383,10 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Snapshot labels are Vietnamese; a cp1252 console cannot encode every letter.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     arguments = parse_arguments(argv)
     # The cluster files and credentials are relative to the repository root.
     os.chdir(ROOT)
