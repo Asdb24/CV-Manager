@@ -28,10 +28,13 @@ def pdf(
     encrypted: bool = False,
     text: bool = True,
     message: bytes = b"SYNTHETIC resume",
+    width: int = 300,
 ) -> bytes:
     writer = PdfWriter()
     for _ in range(pages):
-        page = writer.add_blank_page(width=300, height=300)
+        # Viewers clip text at the page edge, so a caller whose lines run longer than
+        # about 280 points of Helvetica at 14 points passes a wider page.
+        page = writer.add_blank_page(width=width, height=300)
         if text:
             page[NameObject("/Resources")] = DictionaryObject(
                 {
