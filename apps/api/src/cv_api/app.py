@@ -55,6 +55,8 @@ from cv_api.pdf_validation import PdfValidationError
 from cv_api.position_routes import router as position_router
 from cv_api.position_validation import project_validation
 from cv_api.positions import PositionError, Positions
+from cv_api.report_routes import router as report_router
+from cv_api.reports import ReportError, Reports
 from cv_api.rubric_routes import router as rubric_router
 from cv_api.rubrics import RubricError, Rubrics
 
@@ -151,6 +153,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     app.include_router(rubric_router(Rubrics(Positions(authentication, settings.resources))))
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
     app.include_router(application_router(Applications(authentication, settings.resources)))
+    app.include_router(report_router(Reports(authentication, settings.resources)))
 
     def ai_reason() -> str | None:
         return ai_assessments.unavailable_reason()
@@ -163,6 +166,14 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     @app.exception_handler(ApplicationError)
     async def application_error(_: Request, exc: ApplicationError) -> JSONResponse:
         return JSONResponse(status_code=exc.status, content=exc.record.model_dump())
+
+    @app.exception_handler(ReportError)
+    async def report_error(_: Request, exc: ReportError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.exception_handler(AssessmentError)
     async def assessment_error(_: Request, exc: AssessmentError) -> JSONResponse:

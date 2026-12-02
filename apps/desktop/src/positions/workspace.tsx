@@ -26,6 +26,7 @@ import {
 } from "@cv/api-client/company";
 import "./style.css";
 import { LivePositionDetails } from "./reference-details";
+import { PositionApplications } from "../reports/position-applications";
 import { formatDate, formatTimestamp, recommendationLabel } from "../format";
 import { describeRestore } from "../restore-summary";
 import { RestoreDialog } from "../companies/dialog";
@@ -1865,6 +1866,16 @@ export function PositionWorkspace({
           setAfter(null);
         }}
         authoring={authoring}
+        applicants={
+          position && position.id === selected ? (
+            <PositionApplications
+              key={position.id}
+              session={session}
+              positionId={position.id}
+              positionTitle={position.title}
+            />
+          ) : null
+        }
         canCreate={canWrite && !archived}
         onCreate={() => {
           focusCreation.current = choose(null);

@@ -54,23 +54,3 @@ export function UnavailableComparison({
     </section>
   );
 }
-
-export function UnavailableReports() {
-  return (
-    <section className="paper-panel capability-summary">
-      <div className="detail-section-heading">
-        <div>
-          <h2>Báo cáo tuyển dụng</h2>
-          <p id="report-unavailable-reason">
-            Tổng hợp và xuất báo cáo chưa có trong phiên bản này. Lịch sử đánh
-            giá và lịch sử giai đoạn của từng hồ sơ xem được trong hồ sơ ứng
-            viên.
-          </p>
-        </div>
-        <Button disabled aria-describedby="report-unavailable-reason">
-          Tải báo cáo CSV
-        </Button>
-      </div>
-    </section>
-  );
-}

@@ -23,11 +23,8 @@ import { DesktopAccess } from "./companies/access";
 import { CandidateArea } from "./candidates";
 import { candidateAdapter } from "./candidate-adapter";
 import { StaffAccounts } from "./accounts";
-import {
-  ReviewStart,
-  UnavailableComparison,
-  UnavailableReports,
-} from "./unavailable-views";
+import { ReviewStart, UnavailableComparison } from "./unavailable-views";
+import { ReportsPage } from "./reports/page";
 import { ReviewScreen } from "./applications/review";
 import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
@@ -248,6 +245,7 @@ function Shell() {
           )}
           {page === "overview" && (
             <OverviewDesk
+              session={access.session}
               navigate={navigate}
               account={snapshot.identity?.login_name ?? ""}
               role={role}
@@ -328,9 +326,14 @@ function Shell() {
             <>
               <Heading
                 route={page}
-                description="Xuất báo cáo trong phạm vi được cấp quyền."
+                description="Số liệu hồ sơ theo công ty và vị trí, tổng điểm đã chấm và tệp CSV trong phạm vi được cấp quyền."
               />
-              <UnavailableReports />
+              {access.session && (
+                <ReportsPage
+                  session={access.session}
+                  blocked={!!snapshot.message}
+                />
+              )}
             </>
           )}
         </div>
