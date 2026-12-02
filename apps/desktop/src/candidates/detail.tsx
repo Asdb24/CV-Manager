@@ -192,7 +192,7 @@ export function CandidateDetail({
         chính sách còn hiệu lực. Chức năng xóa dữ liệu riêng tư chưa khả dụng.{" "}
         {record.eligibility.can_request_erasure
           ? "Hồ sơ đáp ứng điều kiện yêu cầu xóa theo chính sách hiện tại."
-          : "Chỉ quản trị viên được yêu cầu xóa dữ liệu."}
+          : "Chỉ quản trị viên được yêu cầu xóa dữ liệu, và chỉ khi chính sách xóa của hồ sơ cho phép."}
       </p>
       <section aria-label="Nguồn và chính sách đã ghi nhận">
         <h3>Nguồn và phiên bản chính sách</h3>

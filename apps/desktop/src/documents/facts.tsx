@@ -232,9 +232,9 @@ export function PdfFacts({
       </p>
       {!list.facts.length && (
         <p>
-          Chưa tìm thấy kỹ năng, kinh nghiệm hay học vấn nào trong CV này. AI
-          vẫn đọc toàn bộ nội dung CV khi đề xuất điểm; bạn cũng có thể chấm tay
-          ở mục Ứng tuyển.
+          Chưa tìm thấy kỹ năng, kinh nghiệm hay học vấn nào trong phần chữ đọc
+          được của CV. Nếu CV có chữ đọc được, AI vẫn đọc phần chữ đó khi đề
+          xuất; bạn cũng có thể chấm tay ở mục Ứng tuyển.
         </p>
       )}
       {message && <p role="alert">{message}</p>}

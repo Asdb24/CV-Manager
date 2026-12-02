@@ -34,7 +34,7 @@ const UNAVAILABLE_REASONS: Record<string, string> = {
   LOCAL_AI_CHECKING:
     "Hệ thống đang kiểm tra tệp mô hình AI; trang sẽ tự cập nhật khi kiểm tra xong.",
   LOCAL_AI_RUNNER_STOPPED:
-    "Trình chạy AI cục bộ đang dừng hoạt động. Đóng và mở lại ứng dụng để khởi động lại AI.",
+    "Trình chạy AI cục bộ đang dừng hoạt động. Cần khởi động lại dịch vụ: đóng ứng dụng rồi mở lại bằng lệnh khởi động dịch vụ và ứng dụng.",
 };
 
 // Reasons that clear by themselves: the API hashes the pinned models in the background after
@@ -69,7 +69,7 @@ const JOB_ERROR_MESSAGES: Record<string, string> = {
   AI_INPUT_TOO_LONG:
     "CV và mô tả công việc quá dài để mô hình AI đọc hết; hãy chấm tay.",
   AI_CV_TEXT_MISSING:
-    "CV chưa được trích xuất nên AI chưa có chữ để đọc. Bấm “Trích xuất dữ kiện” ở mục “Dữ kiện trong CV”, duyệt các dữ kiện, rồi bấm “Chạy lại”. Bạn cũng có thể chấm tay.",
+    "AI chưa có chữ của CV để đọc: CV chưa được trích xuất, hoặc không trang nào đọc được. Nếu chưa trích xuất, bấm “Trích xuất dữ kiện” ở mục “Dữ kiện trong CV” rồi bấm “Chạy lại”. Nếu đã trích xuất mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
   AI_CV_TEXT_INVALID:
     "Không kiểm chứng được phần chữ đã trích xuất của CV; hãy chấm tay.",
   AI_INPUT_INVALID: "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
@@ -647,9 +647,7 @@ export function AiProposalBlock({
         {effectiveState === "running" && (
           <div className="ai-proposal-status ai-proposal-status-running">
             <strong>AI đang đánh giá…</strong>
-            {job?.state === "queued" && (
-              <p>Đang chờ đến lượt (một CV khác đang chạy).</p>
-            )}
+            {job?.state === "queued" && <p>Đang chờ đến lượt chạy.</p>}
             <p>
               Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể
               chấm thủ công trong lúc chờ.

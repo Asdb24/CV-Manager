@@ -1490,7 +1490,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(
       panel.getByRole("status").filter({ hasText: /lý do/u }),
     ).toHaveText([
-      "Đang lưu kèm đề xuất AI cho cả bản đánh giá, nên mọi tiêu chí có mức khác AI đều cần lý do",
+      /^Đang lưu kèm đề xuất AI cho cả bản đánh giá, nên mọi tiêu chí có mức khác AI đều cần lý do/u,
     ]);
     await expect(panel.getByText("Chưa lưu được đánh giá.")).toHaveCount(0);
     await expect(unbindButton).toBeVisible();

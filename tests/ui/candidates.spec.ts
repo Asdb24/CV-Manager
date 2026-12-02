@@ -491,6 +491,14 @@ async function assertCandidateDialogLayout(page: Page) {
   expect(geometry.actions.top).toBeGreaterThanOrEqual(
     geometry.reason.field.bottom - tolerance,
   );
+  // The edit warning's acknowledgement sits between the reason and the actions.
+  await page.keyboard.press("Tab");
+  await expect(
+    dialog.getByRole("checkbox", {
+      name: "Tôi hiểu CV, hồ sơ ứng tuyển và đề xuất AI hiện có sẽ không còn hiển thị.",
+      exact: true,
+    }),
+  ).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
     dialog.getByRole("button", { name: "Đóng", exact: true }),
@@ -499,6 +507,7 @@ async function assertCandidateDialogLayout(page: Page) {
   await expect(
     dialog.getByRole("button", { name: "Lưu ứng viên", exact: true }),
   ).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await expect(reason).toBeFocused();

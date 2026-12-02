@@ -48,8 +48,8 @@ function defaultConsentExpiry(): string {
 }
 /**
  * The draft for a record, or for a new candidate when `record` is null. Given
- * `metadata`, a new draft picks each policy kind's only unexpired choice when
- * no further page of policies remains.
+ * `metadata`, a new draft picks each policy kind's only choice that still holds
+ * at the prefilled consent end, when no further page of policies remains.
  */
 export function candidateDraft(
   record: Candidate | null,
@@ -57,9 +57,10 @@ export function candidateDraft(
 ): CandidateDraft {
   const only = (kind: CandidatePolicy["kind"]) => {
     if (!metadata || metadata.next_after !== null) return "";
-    const now = Date.now();
+    // Only a policy that still holds at the prefilled consent end, so the two agree.
+    const consentEnd = Date.now() + 6 * DAY_MS;
     const valid = metadata.policies.filter(
-      (item) => item.kind === kind && Date.parse(item.expires_at) > now,
+      (item) => item.kind === kind && Date.parse(item.expires_at) > consentEnd,
     );
     return valid.length === 1 ? (valid[0]?.id ?? "") : "";
   };
