@@ -81,9 +81,9 @@ function IntervalAuthor({
           }}
         >
           <option value="">Chọn khuyến nghị</option>
-          <option value="loai">Loại</option>
-          <option value="xem_xet">Xem xét</option>
-          <option value="tot">Tốt</option>
+          <option value="loai">{recommendationLabel("loai")}</option>
+          <option value="xem_xet">{recommendationLabel("xem_xet")}</option>
+          <option value="tot">{recommendationLabel("tot")}</option>
         </Select>
       </Field>
       <Button

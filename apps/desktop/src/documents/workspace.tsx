@@ -42,10 +42,13 @@ export function CandidatePdfs({
   session,
   candidate,
   canWrite,
+  onHasPdf,
 }: {
   session: MemorySessionState;
   candidate: Candidate;
   canWrite: boolean;
+  /** Reports whether the listed versions hold at least one PDF. */
+  onHasPdf?: (has: boolean) => void;
 }) {
   const queue = usePdfUploads();
   const items = useSyncExternalStore(queue.subscribe, queue.snapshot);
@@ -148,6 +151,10 @@ export function CandidatePdfs({
       controller.abort();
     };
   }, [load, completed, active]);
+  const hasPdf = records.length > 0;
+  useEffect(() => {
+    onHasPdf?.(hasPdf);
+  }, [hasPdf, onHasPdf]);
   function reload(after?: number) {
     const signal = alive.current?.signal;
     if (!signal || loading) return;
@@ -400,7 +407,11 @@ export function CandidatePdfs({
                               : "Chưa mở xem trước"
                           : "Đang cách ly"}
                   </li>
-                  <li>Chờ phân tích</li>
+                  {viewable && (
+                    <li>
+                      Mở “Xem PDF” để trích xuất và duyệt dữ kiện trong CV
+                    </li>
+                  )}
                 </ul>
               </li>
             );

@@ -408,6 +408,19 @@ export function AssessmentPanel({
           Đánh giá
         </LevelHeading>
         <p role="status">{message ?? "Đang đọc đánh giá…"}</p>
+        {message !== null && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setMessage(null);
+              void load();
+            }}
+          >
+            Thử lại
+          </Button>
+        )}
       </section>
     );
 
@@ -654,6 +667,7 @@ export function AssessmentPanel({
           applyProposalItems(proposal, proposal.criteria);
         }}
         onClearApplied={clearAppliedProposal}
+        reviewFirst={reviewFirst}
       />
       {context.unavailable_reason ? (
         <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>
@@ -948,8 +962,11 @@ export function AssessmentPanel({
           )}
           {appliedProposal !== null && (
             <p className="application-help" role="status">
-              Đang lưu kèm đề xuất AI. Mức khác đề xuất AI cần nhập lý do trước
-              khi lưu.
+              Đang lưu kèm đề xuất AI cho cả bản đánh giá, nên mọi tiêu chí có
+              mức khác AI đều cần lý do, kể cả tiêu chí bạn chưa bấm “Dùng đề
+              xuất”. Bấm “Dùng tất cả đề xuất” để lấy mức AI cho các tiêu chí
+              còn lại, hoặc “Bỏ gắn đề xuất AI” nếu muốn tự chấm mà không cần lý
+              do.
             </p>
           )}
           {overrideError && (
@@ -971,6 +988,11 @@ export function AssessmentPanel({
           >
             {revising ? "Lưu phiên bản mới" : "Lưu đánh giá"}
           </Button>
+          {revising && editable && reason.trim() === "" && (
+            <p className="application-help">
+              Nhập lý do sửa đánh giá ở ô phía trên để lưu phiên bản mới.
+            </p>
+          )}
           {message && <p role="status">{message}</p>}
           {context.history.length > 0 && (
             <>

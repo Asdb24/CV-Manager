@@ -734,27 +734,32 @@ test("real binding refusal is safe and owned API outage recovers without writes"
   ]);
   expect(events).toMatchObject([{ revision: 1, to_stage: "received" }]);
   expect(receipts).toHaveLength(1);
-  const dialog = await createDialog(page, fixture.unbound_position);
-  const refused = page.waitForResponse(
-    (response) =>
-      response.url() === fixture.api_origin + "/staff/v1/applications" &&
-      response.request().method() === "POST",
-  );
-  await dialog.getByRole("button", { name: "Tạo hồ sơ", exact: true }).click();
-  const response = await refused;
-  expect(response.status()).toBe(409);
-  const error =
-    (await response.json()) as components["schemas"]["ApplicationErrorRecord"];
-  expect(error.code).toBe("APPLICATION_BINDING_INVALID");
-  await expect(dialog.getByRole("alert")).toHaveText(error.message);
-  await expect(dialog).not.toContainText(
-    /Traceback|SELECT |psycopg|PRIVATE_SYNTHETIC/,
-  );
+  // A position without an approved rubric cannot be chosen, so nothing is sent.
+  await area(page)
+    .getByRole("button", { name: "Tạo hồ sơ ứng tuyển", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Tạo hồ sơ ứng tuyển",
+    exact: true,
+  });
+  await choose(page, dialog, "Công ty", fixture.unbound_position.company_name);
+  await dialog
+    .getByRole("combobox", { name: "Vị trí tuyển dụng", exact: true })
+    .click();
+  await expect(
+    page.getByRole("option", {
+      name: `${fixture.unbound_position.title} (chưa có bộ tiêu chí đã duyệt)`,
+      exact: true,
+    }),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(
+    dialog.getByRole("button", { name: "Tạo hồ sơ", exact: true }),
+  ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await applicationFocusReturned(page);
   await expect(success).toHaveCount(0);
-  await expect(area(page).getByRole("alert")).toHaveText(error.message);
   expect(await operator<Readback>("readback")).toEqual(before);
   await operator("pause-api");
   try {
@@ -777,7 +782,7 @@ test("real binding refusal is safe and owned API outage recovers without writes"
   const after = await operator<Readback>("readback");
   expect(after).toEqual(before);
   report("phase12-ui-refusal-outage", {
-    refusal_code: error.code,
+    unready_position_disabled: true,
     application_count: after.applications.filter(
       (record) => record.candidate_id === person.id,
     ).length,
@@ -786,7 +791,6 @@ test("real binding refusal is safe and owned API outage recovers without writes"
     preserved_history_count: events.length,
     preserved_receipt_count: receipts.length,
     stale_success_cleared: true,
-    refusal_visible_after_escape: true,
     side_effects: 0,
   });
 });

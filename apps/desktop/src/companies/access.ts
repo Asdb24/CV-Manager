@@ -212,13 +212,15 @@ export class DesktopAccess {
     if (this.session?.identity()) return false;
     const reply = error as { code?: unknown; message?: unknown } | undefined;
     // The session limit is the one refusal a staff member can resolve alone.
+    // The server speaks of other devices; on one computer the open sessions
+    // are usually earlier runs of this app that never logged out.
     const limited =
       reply?.code === "AUTH_SESSION_LIMIT" && typeof reply.message === "string";
     this.#publish({
       state: "login",
       message: limited
-        ? String(reply.message)
-        : "Không đăng nhập được. Kiểm tra thông tin hoặc liên hệ quản trị viên.",
+        ? "Tài khoản này đang có quá nhiều phiên mở, kể cả những lần mở ứng dụng trước mà chưa đăng xuất. Bấm “Đóng phiên cũ nhất và đăng nhập” bên dưới để tiếp tục."
+        : "Không đăng nhập được. Kiểm tra tên đăng nhập và mật khẩu (phân biệt chữ hoa, chữ thường). Nếu đã nhập sai nhiều lần, chờ một phút rồi thử lại.",
       pending: false,
       sessionLimit: limited,
     });

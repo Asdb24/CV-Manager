@@ -337,7 +337,13 @@ test.describe.serial("Reports", () => {
         name: "Đăng xuất",
         exact: true,
       });
-      if (await logout.isVisible()) await logout.click();
+      if (await logout.isVisible()) {
+        await logout.click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Đăng xuất", exact: true })
+          .click();
+      }
     } finally {
       await page.context().close();
     }
@@ -508,7 +514,8 @@ test.describe.serial("Reports", () => {
     const figures = page.getByRole("region", { name: "Số liệu hồ sơ" });
     await expect(figures).toContainText("Hồ sơ ứng tuyển4");
     await expect(figures).toContainText("Có tổng điểm đã chấm2");
-    await expect(figures).toContainText("Chưa đủ dữ liệu2");
+    await expect(figures).toContainText("Chưa chấm1");
+    await expect(figures).toContainText("Có tiêu chí Chưa rõ1");
     await figures.getByRole("button", { name: "Xem báo cáo" }).click();
     await expect(page).toHaveURL(/#reports$/u);
   });

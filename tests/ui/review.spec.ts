@@ -517,7 +517,13 @@ test.describe.serial("Review split screen", () => {
         name: "Đăng xuất",
         exact: true,
       });
-      if (await logout.isVisible()) await logout.click();
+      if (await logout.isVisible()) {
+        await logout.click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Đăng xuất", exact: true })
+          .click();
+      }
     } finally {
       await page.context().close();
     }

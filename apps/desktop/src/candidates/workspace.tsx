@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Field, Input, StateNotice, Textarea } from "@cv/ui";
+import { Button as DestructiveButton } from "@cv/ui/reference/components/ui/button";
 import {
   readStaffAccess,
   staffAuthorityKey,
@@ -26,6 +27,7 @@ import {
   CandidateForm,
   candidateBody,
   candidateDraft,
+  missingChoices,
   type CandidateDraft,
 } from "./form";
 import { CandidateDetail, actionLabels, consentLabels } from "./detail";
@@ -97,6 +99,17 @@ export function CandidateWorkspace({
   );
   const [pending, setPending] = useState(false);
   const [policiesPending, setPoliciesPending] = useState(false);
+  // "id:revision" of the shown record once its CV list holds a PDF.
+  const [pdfOwner, setPdfOwner] = useState<string | null>(null);
+  const pdfKey = detail ? `${detail.id}:${String(detail.revision)}` : null;
+  const onHasPdf = useCallback(
+    (has: boolean) => {
+      setPdfOwner((previous) =>
+        has ? pdfKey : previous === pdfKey ? null : previous,
+      );
+    },
+    [pdfKey],
+  );
   const reads = useRef(new CandidateReadSlot()).current;
   const metadataReads = useRef(new CandidateReadSlot()).current;
   const historyReads = useRef(new CandidateReadSlot()).current;
@@ -522,7 +535,7 @@ export function CandidateWorkspace({
     const base = kind === "create" ? null : detail;
     if (kind !== "create" && !base) return;
     setEditor({ kind, base });
-    setDraft(candidateDraft(base));
+    setDraft(candidateDraft(base, metadata));
     setReason("");
     setFormFailure(null);
     setConflict(false);
@@ -550,6 +563,29 @@ export function CandidateWorkspace({
     };
     let operation: CandidateCommand;
     if (editor.kind === "create" || editor.kind === "edit") {
+      const missing = missingChoices(draft);
+      if (missing.length) {
+        setFormFailure({
+          code: "CANDIDATE_CONFIRMATION_REQUIRED",
+          message:
+            "Chưa lưu được. Chọn đủ chính sách và ngày hết hạn đồng ý ở các ô báo lỗi rồi lưu lại.",
+          field: null,
+          action: null,
+          errors: missing,
+        });
+        return;
+      }
+      if (editor.kind === "edit" && !draft.scope_change_confirmed) {
+        setFormFailure({
+          code: "CANDIDATE_CONFIRMATION_REQUIRED",
+          message:
+            "Chưa lưu được. Đánh dấu ô xác nhận trong khung cảnh báo, hoặc bấm Đóng để giữ nguyên hồ sơ.",
+          field: null,
+          action: null,
+          errors: [],
+        });
+        return;
+      }
       const body = candidateBody(draft, syntheticAttestation);
       if (!body) {
         setFormFailure({
@@ -750,6 +786,7 @@ export function CandidateWorkspace({
               history={history}
               duplicates={duplicates}
               disabled={busy}
+              editLocked={pdfOwner !== null && pdfOwner === pdfKey}
               onEdit={() => {
                 open("edit");
               }}
@@ -769,6 +806,7 @@ export function CandidateWorkspace({
                 session={session}
                 candidate={detail}
                 canWrite={canWrite}
+                onHasPdf={onHasPdf}
               />
               <ApplicationsWorkspace
                 key={
@@ -971,13 +1009,21 @@ export function CandidateWorkspace({
                 submit();
               }}
             >
-              <p>
-                {editor.kind === "withdraw"
-                  ? "Rút lại đồng ý sẽ hạn chế dữ liệu và ngăn tiếp tục sử dụng hồ sơ cho tuyển dụng. Đưa lại vào danh sách không khôi phục đồng ý đã rút."
-                  : editor.kind === "archive"
+              {editor.kind === "withdraw" ? (
+                <StateNotice kind="conflict" title="Không thể hoàn tác">
+                  Sau khi rút lại đồng ý, liên hệ, CV, hồ sơ ứng tuyển, điểm
+                  chấm và đề xuất AI của ứng viên này bị khóa vĩnh viễn và không
+                  dùng được cho tuyển dụng nữa. Không thể sửa hồ sơ hay gia hạn
+                  đồng ý, và đưa lại vào danh sách cũng không khôi phục đồng ý
+                  đã rút.
+                </StateNotice>
+              ) : (
+                <p>
+                  {editor.kind === "archive"
                     ? "Gỡ khỏi danh sách vẫn giữ lịch sử. Thao tác này không xóa dữ liệu riêng tư."
                     : "Chỉ khôi phục khi đồng ý, chính sách và quyền hiện tại cho phép. Không khôi phục dữ liệu đã bị xóa."}
-              </p>
+                </p>
+              )}
               <Field label="Lý do thao tác" required>
                 <Textarea
                   aria-label="Lý do thao tác"
@@ -1000,13 +1046,24 @@ export function CandidateWorkspace({
                 >
                   Đóng
                 </Button>
-                <Button
-                  appearance="primary"
-                  type="submit"
-                  disabled={pending || !!command || conflict || blocked}
-                >
-                  {pending ? "Đang lưu…" : "Xác nhận"}
-                </Button>
+                {editor.kind === "withdraw" ? (
+                  <DestructiveButton
+                    variant="destructive"
+                    size="lg"
+                    type="submit"
+                    disabled={pending || !!command || conflict || blocked}
+                  >
+                    {pending ? "Đang lưu…" : "Rút lại đồng ý vĩnh viễn"}
+                  </DestructiveButton>
+                ) : (
+                  <Button
+                    appearance="primary"
+                    type="submit"
+                    disabled={pending || !!command || conflict || blocked}
+                  >
+                    {pending ? "Đang lưu…" : "Xác nhận"}
+                  </Button>
+                )}
               </div>
             </form>
           )}

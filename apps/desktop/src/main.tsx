@@ -30,7 +30,7 @@ import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
 import { OverviewDesk } from "./overview";
 import { PdfUploads } from "./documents/uploads";
-import { staffRoleLabel } from "./format";
+import { formatTimestamp, staffRoleLabel } from "./format";
 import { dataRefreshMs, developmentProfile } from "./refresh";
 
 const configuration = __CLIENT_CONFIGURATION__;
@@ -122,6 +122,33 @@ function Heading({
     </header>
   );
 }
+/** Rechecks the session on request and says how long it still lasts. */
+function SessionRecheck({ message }: { message: string }) {
+  const [checked, setChecked] = useState("");
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setChecked("");
+          void access.recheck().then((valid) => {
+            const expires = access.snapshot().identity?.expires_at;
+            if (valid && expires)
+              setChecked(
+                `Phiên vẫn còn hiệu lực đến ${formatTimestamp(expires)}.`,
+              );
+          });
+        }}
+      >
+        Kiểm tra lại phiên
+      </Button>
+      {message ? (
+        <p role="status">{message}</p>
+      ) : (
+        checked && <p role="status">{checked}</p>
+      )}
+    </>
+  );
+}
 function ActiveShell() {
   useSyncExternalStore(access.subscribe, access.snapshot);
   return (
@@ -191,11 +218,12 @@ function Shell() {
     go(candidateHash(id));
   }
   const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";
+  // A message here is an outage: the access layer keeps rechecking on schedule.
   const connection = snapshot.message
-    ? "Cần kiểm tra phiên"
+    ? "Mất kết nối tạm thời, đang thử lại"
     : configuration.execution_mode === "standalone"
-      ? "Không gian cục bộ"
-      : "Không gian máy chủ";
+      ? "Dữ liệu lưu trên máy này"
+      : "Dữ liệu lưu trên máy chủ của đơn vị";
   return (
     <StaffFrame
       route={page}
@@ -203,7 +231,7 @@ function Shell() {
       account={snapshot.identity?.login_name ?? null}
       role={role}
       connection={connection}
-      notice={developmentBuild ? "Bản phát triển" : null}
+      notice={developmentBuild ? "Bản chạy thử · dữ liệu giả định" : null}
       // The review screen puts the CV beside the assessment and needs the width.
       compactNavigation={page === "review" && !!navigation.applicationId}
       logout={() => {
@@ -256,7 +284,7 @@ function Shell() {
             <>
               <Heading
                 route={page}
-                description="Xem không gian và quyền hiện tại của phiên làm việc."
+                description="Xem tài khoản, quyền và nơi lưu dữ liệu của phiên làm việc."
               />
               <section className="settings-form paper-panel">
                 <h2>Phiên làm việc</h2>
@@ -265,18 +293,11 @@ function Shell() {
                   <dd>{snapshot.identity?.login_name}</dd>
                   <dt>Vai trò</dt>
                   <dd>{role}</dd>
-                  <dt>Không gian</dt>
+                  <dt>Dữ liệu</dt>
                   <dd>{connection}</dd>
                 </dl>
                 <p>Tài khoản và vai trò do quản trị viên quản lý.</p>
-                <Button
-                  onClick={() => {
-                    void access.recheck();
-                  }}
-                >
-                  Kiểm tra lại phiên
-                </Button>
-                {snapshot.message && <p role="status">{snapshot.message}</p>}
+                <SessionRecheck message={snapshot.message} />
               </section>
               {access.session && (
                 <StaffAccounts
@@ -303,6 +324,7 @@ function Shell() {
                   description="Đọc CV bên cạnh bảng chấm theo tiêu chí và đề xuất AI của hồ sơ ứng tuyển."
                 />
                 <ReviewStart
+                  session={access.session}
                   openCandidates={() => {
                     navigate("candidates");
                   }}

@@ -299,7 +299,10 @@ export function ReportsPage({
       setTimeout(() => {
         URL.revokeObjectURL(url);
       }, 0);
-      setDownload({ kind: "done", text: `Đã tạo tệp ${fileName}.` });
+      setDownload({
+        kind: "done",
+        text: `Đã tạo tệp ${fileName} trong thư mục Tải xuống của máy. Mở tệp bằng Excel để xem.`,
+      });
     } catch (error) {
       setDownload({
         kind: "failed",

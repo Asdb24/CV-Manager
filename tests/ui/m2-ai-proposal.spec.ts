@@ -524,6 +524,10 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       });
       if (await logout.isVisible()) {
         await logout.click();
+        await sharedPage
+          .getByRole("dialog")
+          .getByRole("button", { name: "Đăng xuất", exact: true })
+          .click();
       }
     } finally {
       await sharedPage.context().close();
@@ -1486,7 +1490,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(
       panel.getByRole("status").filter({ hasText: /lý do/u }),
     ).toHaveText([
-      "Đang lưu kèm đề xuất AI. Mức khác đề xuất AI cần nhập lý do trước khi lưu.",
+      "Đang lưu kèm đề xuất AI cho cả bản đánh giá, nên mọi tiêu chí có mức khác AI đều cần lý do",
     ]);
     await expect(panel.getByText("Chưa lưu được đánh giá.")).toHaveCount(0);
     await expect(unbindButton).toBeVisible();

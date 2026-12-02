@@ -25,6 +25,13 @@ import {
 } from "@cv/ui/reference/components/ui/select";
 import { CandidateReadSlot } from "../candidates/lifecycle";
 
+function readyForApplications(item: PositionPage["items"][number]) {
+  return (
+    !!item.readiness.rubric_id &&
+    item.readiness.authored_requirements === "approved"
+  );
+}
+
 export function CreateApplicationDialog({
   session,
   repository,
@@ -151,7 +158,11 @@ export function CreateApplicationDialog({
   }, [repository, session]);
 
   const chosen = positions?.items.find((item) => item.id === position);
-  const canSubmit = !!chosen && !chosen.archived_at;
+  const chosenReady = !!chosen && readyForApplications(chosen);
+  const canSubmit = !!chosen && !chosen.archived_at && chosenReady;
+  const someNotReady = !!positions?.items.some(
+    (item) => !readyForApplications(item),
+  );
   return (
     <Dialog
       open
@@ -258,11 +269,16 @@ export function CreateApplicationDialog({
                 />
               </SelectTrigger>
               <SelectContent position="popper" className="application-options">
-                {positions?.items.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.title}
-                  </SelectItem>
-                ))}
+                {positions?.items.map((item) => {
+                  const ready = readyForApplications(item);
+                  return (
+                    <SelectItem key={item.id} value={item.id} disabled={!ready}>
+                      {ready
+                        ? item.title
+                        : `${item.title} (chưa có bộ tiêu chí đã duyệt)`}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
             {positions?.next_after && (
@@ -281,10 +297,21 @@ export function CreateApplicationDialog({
               <p role="status">Công ty chưa có vị trí đang hoạt động.</p>
             )}
           </div>
-          {chosen && (
+          {chosen &&
+            (chosenReady ? (
+              <p className="application-help">
+                Hồ sơ mới bắt đầu ở giai đoạn Đã nhận.
+              </p>
+            ) : (
+              <p role="status" className="application-help">
+                Vị trí này chưa có bộ tiêu chí đã duyệt; chọn vị trí khác hoặc
+                duyệt bộ tiêu chí ở màn hình Vị trí tuyển dụng.
+              </p>
+            ))}
+          {!chosen && someNotReady && (
             <p className="application-help">
-              Hồ sơ mới bắt đầu ở giai đoạn Đã nhận. Nếu vị trí chưa có đủ bản
-              định nghĩa đã duyệt, dịch vụ sẽ từ chối tạo hồ sơ.
+              Vị trí ghi “chưa có bộ tiêu chí đã duyệt” chưa nhận hồ sơ mới.
+              Duyệt bộ tiêu chí ở màn hình Vị trí tuyển dụng rồi quay lại đây.
             </p>
           )}
           {(error || readError) && (

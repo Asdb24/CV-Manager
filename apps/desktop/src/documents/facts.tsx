@@ -120,9 +120,18 @@ export function PdfFacts({
     setBusy(true);
     setMessage("");
     try {
-      await runPdfExtraction(session, target, documentId);
+      const status = await runPdfExtraction(session, target, documentId);
       await load();
       onChanged?.();
+      // These runs store no facts, so the list alone would look unchanged.
+      if (status.state === "unreadable")
+        setMessage(
+          "Không đọc được chữ trong CV này nên chưa có dữ kiện. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở mục Ứng tuyển.",
+        );
+      else if (status.state === "failed")
+        setMessage(
+          "Chưa trích xuất được dữ kiện từ CV này. Bấm Trích xuất dữ kiện để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở mục Ứng tuyển.",
+        );
     } catch (error) {
       setMessage(
         error instanceof PdfRequestError
@@ -221,6 +230,13 @@ export function PdfFacts({
         Đã duyệt {reviewed}/{list.facts.length} dữ kiện. Thông tin liên hệ và
         thông tin riêng tư không hiện ở đây và không được dùng để chấm.
       </p>
+      {!list.facts.length && (
+        <p>
+          Chưa tìm thấy kỹ năng, kinh nghiệm hay học vấn nào trong CV này. AI
+          vẫn đọc toàn bộ nội dung CV khi đề xuất điểm; bạn cũng có thể chấm tay
+          ở mục Ứng tuyển.
+        </p>
+      )}
       {message && <p role="alert">{message}</p>}
       <ol className="pdf-facts-list">
         {list.facts.map((fact) => {

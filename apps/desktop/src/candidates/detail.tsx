@@ -36,6 +36,7 @@ export function CandidateDetail({
   onSelect,
   onHistoryMore,
   disabled,
+  editLocked = false,
   children,
 }: {
   record: Candidate;
@@ -46,6 +47,8 @@ export function CandidateDetail({
   onSelect: (id: string) => void;
   onHistoryMore: () => void;
   disabled: boolean;
+  /** The record already has a CV: an edit would move it to a new data scope and hide the CV. */
+  editLocked?: boolean;
   children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -147,7 +150,7 @@ export function CandidateDetail({
       )}
       <div className="candidate-actions">
         <Button
-          disabled={disabled || !record.eligibility.can_edit}
+          disabled={disabled || editLocked || !record.eligibility.can_edit}
           onClick={onEdit}
         >
           Sửa hồ sơ
@@ -177,12 +180,19 @@ export function CandidateDetail({
           Rút lại đồng ý
         </Button>
       </div>
+      {editLocked && record.eligibility.can_edit && (
+        <p className="cv-muted">
+          Hồ sơ đã có CV nên không sửa được trong ứng dụng. Lưu hiệu chỉnh sẽ
+          chuyển hồ sơ sang bản dữ liệu mới, khi đó CV, hồ sơ ứng tuyển và đề
+          xuất AI hiện có sẽ không còn hiển thị.
+        </p>
+      )}
       <p className="cv-muted">
         Gỡ khỏi danh sách vẫn giữ lịch sử. Đưa lại vào danh sách cần đồng ý và
         chính sách còn hiệu lực. Chức năng xóa dữ liệu riêng tư chưa khả dụng.{" "}
         {record.eligibility.can_request_erasure
           ? "Hồ sơ đáp ứng điều kiện yêu cầu xóa theo chính sách hiện tại."
-          : "Hồ sơ chưa đáp ứng điều kiện yêu cầu xóa theo chính sách hiện tại."}
+          : "Chỉ quản trị viên được yêu cầu xóa dữ liệu."}
       </p>
       <section aria-label="Nguồn và chính sách đã ghi nhận">
         <h3>Nguồn và phiên bản chính sách</h3>

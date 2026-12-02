@@ -604,6 +604,10 @@ test.afterEach(async ({ page }) => {
       reply.url().endsWith("/auth/v1/logout"),
     );
     await logout.click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Đăng xuất", exact: true })
+      .click();
     expect((await closed).status()).toBe(200);
   }
 });
@@ -1214,6 +1218,10 @@ test("a late committed CREATE after logout cannot revive the previous session co
       r.url().endsWith("/auth/v1/logout"),
     );
     await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Đăng xuất", exact: true })
+      .click();
     expect((await closed).status()).toBe(200);
   } finally {
     held.release();
@@ -1455,6 +1463,10 @@ test("a late actual read after logout cannot revive protected position content",
     reply.url().endsWith("/auth/v1/logout"),
   );
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Đăng xuất", exact: true })
+    .click();
   expect((await loggedOut).status()).toBe(200);
   release();
   await completion;
@@ -1540,6 +1552,10 @@ test("temporary authority outage retains a scoped draft and logout discards it",
     reply.url().endsWith("/auth/v1/logout"),
   );
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Đăng xuất", exact: true })
+    .click();
   expect((await closed).status()).toBe(200);
   const reopened = await openPositionWorkspace(page);
   await expect(

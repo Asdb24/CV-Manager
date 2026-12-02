@@ -258,6 +258,7 @@ export function PositionWorkspace({
   );
   const [archiveAsked, setArchiveAsked] = useState(false);
   const [restoreAsked, setRestoreAsked] = useState(false);
+  const [jdAsked, setJdAsked] = useState<"draft" | "approved" | null>(null);
   const [restoreConflict, setRestoreConflict] = useState(false);
   const alive = useRef(true);
   const operation = useRef<Pending | null>(null);
@@ -721,6 +722,7 @@ export function PositionWorkspace({
     setConflict(false);
     setArchiveAsked(false);
     setRestoreAsked(false);
+    setJdAsked(null);
     setRestoreConflict(false);
     return true;
   }
@@ -823,6 +825,34 @@ export function PositionWorkspace({
     }
   }
 
+  function saveJd(status: "draft" | "approved") {
+    if (!position) return;
+    const payload = {
+      expected_revision: position.revision,
+      previous_jd_id: position.current_jd_id,
+      content: jdContent,
+      source: jdSource,
+      reference_date: referenceDate || null,
+      status,
+    };
+    void send((key) =>
+      read(
+        session
+          .client()
+          .POST(
+            "/staff/v1/companies/{company_id}/positions/{position_id}/jd-versions",
+            {
+              params: {
+                path: detailParams,
+                header: { "Idempotency-Key": key },
+              },
+              body: payload,
+            },
+          ),
+      ),
+    );
+  }
+
   const disabled =
     !canWrite ||
     busy ||
@@ -880,7 +910,9 @@ export function PositionWorkspace({
           ? "Tạo vị trí mới"
           : "Vị trí và tiêu chí đánh giá"}
       </h2>
-      {message && <StateNotice kind="error" title={message} />}
+      {message && appearance === "authoring" && (
+        <StateNotice kind="error" title={message} />
+      )}
       {successMessage && appearance === "authoring" && (
         <StateNotice kind="success" title={successMessage} />
       )}
@@ -925,7 +957,7 @@ export function PositionWorkspace({
           </Button>
         </StateNotice>
       )}
-      {loading && (
+      {loading && appearance === "authoring" && (
         <StateNotice kind="loading" title="Đang tải thông tin vị trí…" />
       )}
       {dirty && <p>Có nội dung chưa lưu.</p>}
@@ -994,7 +1026,7 @@ export function PositionWorkspace({
                       </td>
                       <td>
                         {item.readiness.rubric_id
-                          ? "Đã có; chưa thể chấm điểm"
+                          ? "Đã duyệt bộ tiêu chí"
                           : "Chưa có bộ tiêu chí hiện hành"}
                       </td>
                     </tr>
@@ -1327,30 +1359,11 @@ export function PositionWorkspace({
                     <Button
                       key={status}
                       onClick={() => {
-                        const payload = {
-                          expected_revision: position.revision,
-                          previous_jd_id: position.current_jd_id,
-                          content: jdContent,
-                          source: jdSource,
-                          reference_date: referenceDate || null,
-                          status,
-                        };
-                        void send((key) =>
-                          read(
-                            session
-                              .client()
-                              .POST(
-                                "/staff/v1/companies/{company_id}/positions/{position_id}/jd-versions",
-                                {
-                                  params: {
-                                    path: detailParams,
-                                    header: { "Idempotency-Key": key },
-                                  },
-                                  body: payload,
-                                },
-                              ),
-                          ),
-                        );
+                        if (position.readiness.rubric_id) {
+                          setJdAsked(status);
+                          return;
+                        }
+                        saveJd(status);
                       }}
                     >
                       {status === "draft" ? "Lưu nháp JD" : "Duyệt JD mới"}
@@ -1358,6 +1371,38 @@ export function PositionWorkspace({
                   ))}
                 </div>
               </fieldset>
+              {jdAsked && (
+                <RestoreDialog
+                  title={jdAsked === "draft" ? "Lưu nháp JD" : "Duyệt JD mới"}
+                  description="Bộ tiêu chí đang dùng được duyệt theo JD hiện tại. Sau khi lưu JD mới, vị trí sẽ không còn bộ tiêu chí hiện hành và không nhận hồ sơ ứng tuyển mới cho tới khi bạn duyệt một bộ tiêu chí theo JD mới."
+                  onClose={() => {
+                    setJdAsked(null);
+                  }}
+                >
+                  <DialogFooter>
+                    <RestoreButton
+                      variant="outline"
+                      onClick={() => {
+                        setJdAsked(null);
+                      }}
+                    >
+                      Giữ JD hiện tại
+                    </RestoreButton>
+                    <RestoreButton
+                      disabled={disabled}
+                      onClick={() => {
+                        const status = jdAsked;
+                        setJdAsked(null);
+                        saveJd(status);
+                      }}
+                    >
+                      {jdAsked === "draft"
+                        ? "Vẫn lưu nháp JD"
+                        : "Vẫn duyệt JD mới"}
+                    </RestoreButton>
+                  </DialogFooter>
+                </RestoreDialog>
+              )}
               <details>
                 <summary>Nguồn năng lực và kiến thức của vị trí</summary>
                 {sources.map((source) => (
