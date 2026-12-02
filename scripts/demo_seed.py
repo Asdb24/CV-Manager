@@ -38,6 +38,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import secrets
+import string
 import sys
 import time
 from collections.abc import Callable, Iterable
@@ -864,6 +866,56 @@ def refresh_dev_seed(
     return {**seed, "applications": applications}
 
 
+# --------------------------------------------------------------------------- demo accounts
+
+ACCOUNTS = STATE / "demo-accounts.json"
+# One login per staff role (auth_contracts.StaffRole), beside the bootstrap administrator.
+DEMO_ACCOUNTS = (("demo.quantri", "admin"), ("demo.tuyendung", "recruiter"))
+
+
+def demo_password(minimum: int, maximum: int) -> str:
+    """A random password inside the policy range, 20 characters when the policy allows."""
+    length = max(minimum, min(maximum, 20))
+    alphabet = string.ascii_letters + string.digits
+    while True:
+        value = "".join(secrets.choice(alphabet) for _ in range(length))
+        if any(c.isdigit() for c in value) and any(c.isalpha() for c in value):
+            return value
+
+
+def demo_accounts(api: Api, label: str, path: Path = ACCOUNTS) -> list[dict[str, str]]:
+    """Create one staff account per role. Passwords are generated here and kept only in the
+    git-ignored .local/dev/demo-accounts.json for the owner; they are never printed. A login
+    already in the file is kept; one that exists in the workspace but not in the file is
+    reported, because its password cannot be recovered."""
+    stored: dict[str, dict[str, str]] = {}
+    if path.exists():
+        stored = {item["login_name"]: item for item in json.loads(path.read_text("utf-8"))}
+    limits = api.request("GET", "/staff/v1/access")["constraints"]
+    existing = {item["login_name"] for item in api.request("GET", "/staff/v1/users")}
+    for login, role in DEMO_ACCOUNTS:
+        if login in stored:
+            continue
+        if login in existing:
+            raise SystemExit(
+                f"DEMO_ACCOUNT_UNKNOWN_PASSWORD: {login} exists but is not in {path.name}; "
+                "reset its password in the app or deactivate it, then use a new login"
+            )
+        password = demo_password(
+            int(limits["password_min_characters"]), int(limits["password_max_characters"])
+        )
+        api.request(
+            "POST",
+            "/staff/v1/users",
+            {"login_name": login, "role": role, "password": password},
+            key=operation_key(label, "account", login),
+        )
+        stored[login] = {"login_name": login, "role": role, "password": password}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(list(stored.values()), indent=2) + "\n", encoding="utf-8")
+    return [{"login_name": k, "role": v["role"]} for k, v in stored.items()]
+
+
 # --------------------------------------------------------------------------- command line
 
 
@@ -875,6 +927,9 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--status", action="store_true", help="print demo.json, offline")
     mode.add_argument("--refresh-consent", action="store_true", help="renew dev_seed consent")
+    mode.add_argument(
+        "--accounts", action="store_true", help="one demo login per staff role (local file)"
+    )
     parser.add_argument("--renew-candidates", action="store_true", help="new label, new people")
     parser.add_argument("--run-ai", action="store_true", help="queue AI one CV at a time")
     parser.add_argument("--ai-timeout", type=float, default=1200, help="seconds per CV")
@@ -934,6 +989,15 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(UTC)
     if arguments.refresh_consent:
         return refresh_main(arguments.label, now)
+    if arguments.accounts:
+        api, _ = connect()
+        try:
+            created = demo_accounts(api, arguments.label)
+        finally:
+            api.logout()
+        logins = ", ".join(f"{item['login_name']} ({item['role']})" for item in created)
+        print(f"DEMO_ACCOUNTS_READY: {logins}; passwords in {ACCOUNTS.as_posix()}")
+        return 0
     existing = read_state()
     if arguments.status:
         if existing is None or existing["label"] != arguments.label:

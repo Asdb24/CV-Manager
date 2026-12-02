@@ -101,6 +101,19 @@ uv run python -m scripts.demo_seed --label demo1 --status
 
 Dòng đầu cho biết sự đồng ý hết hạn lúc nào và còn bao nhiêu ngày.
 
+## Bước 4b. Tài khoản thử cho từng vai trò
+
+```powershell
+uv run python -m scripts.demo_seed --label demo1 --accounts
+```
+
+Lệnh tạo hai tài khoản nhân viên, mỗi vai trò một tài khoản, ngoài tài khoản quản trị tạo lúc cài đặt:
+
+- `demo.quantri`: vai trò quản trị (`admin`).
+- `demo.tuyendung`: vai trò tuyển dụng (`recruiter`).
+
+Mật khẩu được sinh ngẫu nhiên theo chính sách mật khẩu của hệ thống. Chúng chỉ được ghi vào `.local\dev\demo-accounts.json`; file này không nằm trong Git và lệnh không in mật khẩu ra màn hình. Mở file đó để chép tài khoản vào báo cáo hoặc đưa cho giảng viên đăng nhập thử trên máy demo. Chạy lại lệnh không tạo trùng và giữ nguyên mật khẩu đã có.
+
 ## Bước 5. Lưu bản sao
 
 Dừng `scripts.dev_stack` (Ctrl+C ở cửa sổ đó), rồi:

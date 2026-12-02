@@ -1084,3 +1084,60 @@ def test_check_reads_the_fixture_lines_back() -> None:
     assert demo_pdf_flatten.check(data, [CVS[0]]) == 1
     with pytest.raises(demo_pdf_flatten.FlattenError, match="TEXT_MISMATCH"):
         demo_pdf_flatten.check(data, [CVS[1]])
+
+
+# --------------------------------------------------------------------------- demo accounts
+
+
+def accounts_api(existing: list[str]) -> tuple[demo_seed.Api, list[dict[str, Any]]]:
+    created: list[dict[str, Any]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/staff/v1/access":
+            limits = {"password_min_characters": 15, "password_max_characters": 128}
+            return httpx.Response(200, json={"constraints": limits})
+        if request.url.path == "/staff/v1/users" and request.method == "GET":
+            logins = existing + [item["login_name"] for item in created]
+            return httpx.Response(200, json=[{"login_name": login} for login in logins])
+        if request.url.path == "/staff/v1/users" and request.method == "POST":
+            assert request.headers.get("Idempotency-Key")
+            created.append(json.loads(request.content))
+            return httpx.Response(200, json={"login_name": created[-1]["login_name"]})
+        return httpx.Response(404, json={"code": "NOT_FOUND"})
+
+    api = demo_seed.Api("http://api.test", 5, transport=httpx.MockTransport(handle))
+    return api, created
+
+
+def test_one_demo_account_per_role_with_a_policy_password(tmp_path: Path) -> None:
+    api, created = accounts_api([])
+    path = tmp_path / "demo-accounts.json"
+    result = demo_seed.demo_accounts(api, "demo1", path)
+    assert [(item["login_name"], item["role"]) for item in result] == [
+        ("demo.quantri", "admin"),
+        ("demo.tuyendung", "recruiter"),
+    ]
+    assert {item["role"] for item in created} == {"admin", "recruiter"}
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    for item in stored:
+        assert 15 <= len(item["password"]) <= 128
+        assert item["password"].isalnum()
+    # The returned summary never carries a password.
+    assert all("password" not in item for item in result)
+    # Running again creates nothing and keeps the stored passwords.
+    again, created_again = accounts_api(["demo.quantri", "demo.tuyendung"])
+    demo_seed.demo_accounts(again, "demo1", path)
+    assert created_again == []
+    assert json.loads(path.read_text(encoding="utf-8")) == stored
+
+
+def test_an_existing_login_without_a_stored_password_is_reported(tmp_path: Path) -> None:
+    api, created = accounts_api(["demo.quantri"])
+    with pytest.raises(SystemExit, match="DEMO_ACCOUNT_UNKNOWN_PASSWORD"):
+        demo_seed.demo_accounts(api, "demo1", tmp_path / "demo-accounts.json")
+    assert created == []
+
+
+def test_demo_password_respects_a_narrow_policy() -> None:
+    assert len(demo_seed.demo_password(15, 16)) == 16
+    assert len(demo_seed.demo_password(30, 64)) == 30
