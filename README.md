@@ -99,8 +99,8 @@ Bộ cài Windows thuộc mốc sau.
 - Windows 10 hoặc 11, 64 bit; từ 16 GB RAM nếu chạy AI (AI dùng tối đa khoảng 5 GiB).
 - [uv](https://docs.astral.sh/uv/) 0.12 (uv tự cài Python 3.13), Node.js 26.8.2, PostgreSQL 18
   (các lệnh `initdb`, `pg_ctl` nằm trong `PATH`).
-- Rust 1.98.1 cần khi build cửa sổ desktop gốc (`.exe`) và khi chạy `node scripts/tasks.mjs lint`
-  (bước lint có `cargo clippy`). Chạy giao diện trong trình duyệt thì không cần Rust.
+- Rust 1.98.1 cần khi build cửa sổ desktop gốc (`.exe`) và khi chạy `node scripts/tasks.mjs lint` hay
+  `node scripts/tasks.mjs format:check` (hai bước này có `cargo clippy` và `cargo fmt`). Chạy giao diện trong trình duyệt thì không cần Rust.
 
 ### Các bước
 
