@@ -54,6 +54,13 @@ assert.deepEqual(JSON.parse(store.value), result);
 state.clear();
 assert.equal(store.value, null);
 
+// Leaving the page for a reload keeps the stored session for the next load.
+const leaving = memoryStore();
+const page = new MemorySessionState(context, leaving);
+assert.equal(page.accept(page.ticket(), result), true);
+page.release();
+assert.deepEqual(JSON.parse(leaving.value), result);
+
 // A reload resumes only a session the server still confirms.
 const kept = JSON.stringify(result);
 serve(200);

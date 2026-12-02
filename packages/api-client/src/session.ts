@@ -120,6 +120,16 @@ export class MemorySessionState {
     return true;
   }
 
+  /**
+   * The page is going away (a reload): stop its requests but keep the stored
+   * session, so the next load can resume it once the server confirms it with
+   * restore(). Signing out, a refusal or expiry still clear() it.
+   */
+  release(): void {
+    this.#abort.abort();
+    this.#abort = new AbortController();
+  }
+
   clear(): void {
     this.#value = undefined;
     this.#persistence?.remove();

@@ -315,6 +315,15 @@ export class DesktopAccess {
       /* Local closure is unconditional; server expiry remains bounded. */
     }
   }
+  /** The window is reloading: stop work but keep the session for the next load. */
+  unload(): void {
+    this.#request?.abort();
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#unsub?.();
+    this.session?.release();
+    this.#listeners.clear();
+  }
+
   dispose(): void {
     this.#request?.abort();
     if (this.#timer) clearTimeout(this.#timer);
