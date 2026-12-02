@@ -140,17 +140,14 @@ Một số trường hợp cần biết:
 - Nếu CV đã có dữ kiện nhưng bạn chưa duyệt dữ kiện nào, bảng đánh giá sẽ nhắc mở "Tài liệu CV → Xem PDF" để xác nhận dữ kiện trước khi chọn mức.
 - AI chỉ gợi ý những dữ kiện đã được duyệt vào lúc bấm chạy. Dữ kiện duyệt sau đó không có trong gợi ý; muốn có, hãy chạy lại AI.
 - Nếu CV có chữ nhưng hệ thống không tách được dữ kiện nào, "Dùng đề xuất" sẽ tự đánh dấu "Có trong CV (tự xác nhận)" và điền mức AI; hãy mở CV kiểm tra trước khi lưu.
-- Mức được điền không vượt quá mức mà các dữ kiện đã chọn cho phép. Theo cấu hình hiện tại: 1 dữ kiện cho tối đa mức 3, 2 dữ kiện tối đa mức 4, 3 dữ kiện mới tới mức 5; nếu không có dữ kiện kinh nghiệm nào ("Số lượng", "Thời gian làm việc", "Mô tả công việc") thì tối đa mức 2. Khi mức bị hạ, ngay dưới ô chọn mức hiện ghi chú (ví dụ: "AI đề xuất mức 4/5 nhưng căn cứ hiện tại chỉ cho phép tối đa mức 2. Chọn thêm dữ kiện kinh nghiệm hoặc nhập lý do khác đề xuất AI."). Mức đã hạ khác mức AI, nên ô lý do cũng hiện ra.
+- Mức được điền không vượt quá mức mà các dữ kiện đã chọn cho phép. Theo cấu hình hiện tại: 1 dữ kiện cho tối đa mức 3, 2 dữ kiện tối đa mức 4, 3 dữ kiện mới tới mức 5; nếu không có dữ kiện kinh nghiệm nào ("Số lượng", "Thời gian làm việc", "Mô tả công việc") thì tối đa mức 2. Khi mức bị hạ, ngay dưới ô chọn mức hiện ghi chú (ví dụ: "AI đề xuất mức 4/5 nhưng căn cứ hiện tại chỉ cho phép tối đa mức 2. Chọn thêm dữ kiện kinh nghiệm để dùng mức này."). Mức đã hạ khác mức AI, nên ô lý do (không bắt buộc) cũng hiện ra.
 - Nếu AI đề xuất có mức nhưng chưa chọn được dữ kiện làm căn cứ, ô mức để trống và hệ thống nhắc bạn tự chọn dữ kiện (ví dụ: "AI đề xuất mức 4/5. Chọn ít nhất một dữ kiện làm căn cứ để áp dụng mức này.").
 
-### Ghi lý do khi chọn mức khác đề xuất AI
+### Chọn mức khác đề xuất AI
 
-Một khi phiếu chấm đang gắn với một đề xuất AI, phía trên nút lưu sẽ có dòng nhắc: "Đang lưu kèm đề xuất AI. Mức khác đề xuất AI cần nhập lý do trước khi lưu."
+Một khi phiếu chấm đang gắn với một đề xuất AI, phía trên nút lưu có dòng nhắc: "Đang lưu kèm đề xuất AI. Tiêu chí có mức khác AI được ghi vào lịch sử là nhân viên đã sửa đề xuất; ghi lý do là tùy chọn."
 
-**Quy tắc bắt buộc:** Mọi tiêu chí có mức bạn chọn **khác** với mức AI đề xuất đều phải nhập vào ô "Lý do khác đề xuất AI" (ô gợi ý chữ "Nhập lý do chọn mức khác đề xuất AI"). Quy tắc này áp dụng cho **tất cả** tiêu chí trong phiếu, kể cả tiêu chí bạn chưa bấm "Dùng đề xuất" và **tiêu chí mà AI để "Chưa rõ"** nhưng bạn chọn một mức từ 1 đến 5:
-
-- Khi mức khác số điểm AI gợi ý, bên dưới hiện dòng: "AI đề xuất: Mức 4/5. Bắt buộc nhập lý do khi chọn mức khác." (số mức thay đổi theo từng tiêu chí).
-- Khi AI để trống mức và bạn chọn một mức cụ thể, bên dưới hiện dòng: "AI đề xuất: Chưa rõ. Bắt buộc nhập lý do khi chọn mức khác."
+Bạn có thể chọn mức khác AI ở bất kỳ tiêu chí nào, kể cả tiêu chí AI để "Chưa rõ", mà **không phải gõ lý do**. Bên dưới tiêu chí đó hiện ô "Lý do khác đề xuất AI (không bắt buộc)" và dòng "AI đề xuất: Mức 4/5. Lịch sử ghi nhận bạn chọn mức khác." Nếu muốn, gõ lý do vào ô này; để trống thì lịch sử ghi lý do của lần sửa đánh giá (nếu có), hoặc câu "Nhân viên chọn mức khác đề xuất AI."
 
 Sau khi kiểm tra kỹ căn cứ, mức điểm và các lý do, bấm "Lưu đánh giá". Nếu hồ sơ đã có đánh giá lưu trước đó, nút là "Lưu phiên bản mới" và chỉ bấm được sau khi bạn nhập "Lý do sửa đánh giá". Lưu xong, hệ thống báo "Đã lưu đánh giá.", cập nhật "Tổng điểm", "Khuyến nghị", "Lịch sử đánh giá" và tự bỏ gắn đề xuất AI.
 
@@ -230,7 +227,6 @@ Bảng tóm tắt các thông báo lỗi lượt chạy và cách xử lý dành
 
 ### Lưu đánh giá bị từ chối hoặc gặp cảnh báo
 
-- **Thiếu lý do khác đề xuất AI:** Khi bạn bấm "Lưu đánh giá" mà còn tiêu chí có mức khác với đề xuất AI đang gắn nhưng để trống lý do, hệ thống sẽ không lưu và hiện báo lỗi: "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.", đồng thời đưa con trỏ tới ô cần nhập đầu tiên. Hãy điền đủ lý do cho mọi tiêu chí khác đề xuất (kể cả tiêu chí AI để "Chưa rõ") hoặc bấm "Bỏ gắn đề xuất AI" nếu không muốn gắn đề xuất nữa. Hiếm khi, chính bước lưu cũng từ chối vì thiếu lý do; khi đó cùng câu báo lỗi này hiện ra nhưng con trỏ không tự chuyển tới ô cần nhập, nên hãy tự tìm ô "Lý do khác đề xuất AI" còn trống.
 - **Mất kết nối khi lưu:** hệ thống báo "Chưa nhận được kết quả. Bấm lưu lại để gửi lại cùng thao tác." Bấm lưu lại; hệ thống gửi lại đúng thao tác cũ và không tạo hai phiên bản đánh giá.
 - **Đề xuất đã gắn không còn dùng được lúc lưu:** Nếu hồ sơ vừa được chuyển vị trí hoặc đổi bộ tiêu chí sau khi AI chạy, đề xuất đã cũ. Hệ thống tự bỏ gắn và hiện thông báo: "Đề xuất AI đã gắn không còn dùng được cho hồ sơ này nên đã được bỏ gắn. Mức đã chọn vẫn giữ; lưu lại để ghi đánh giá không kèm đề xuất, hoặc chạy lại AI." Bạn chỉ cần bấm lưu lại lần nữa nếu muốn giữ các mức đã chấm.
 - **Có người khác vừa lưu phiên bản mới hơn:** Nếu một nhân viên khác vừa lưu đánh giá cho cùng hồ sơ trước bạn một nhịp, hệ thống báo: "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần." Hãy kiểm tra lại bảng mới nhất rồi nhập thay đổi nếu vẫn cần thiết.
