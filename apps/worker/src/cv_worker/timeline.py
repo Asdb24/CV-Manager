@@ -1,0 +1,420 @@
+"""Neutral CV timeline built from normalized work and education assertions."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Annotated, Final, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from cv_worker.pdf_normalization import Assertion, DatePart
+
+VERSION: Final[Literal["tl-v1"]] = "tl-v1"
+_MAX_EXCERPT_CHARS: Final[int] = 80
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Month(Contract):
+    year: int
+    month: Annotated[int, Field(ge=1, le=12)]
+
+
+class Span(Contract):
+    kind: Literal["work", "education"]
+    start: Month
+    end: Month
+    open_ended: bool
+    approximate: bool
+    quote: str
+    page: int
+
+
+class Note(Contract):
+    code: Literal["GAP", "OVERLAP", "SHORT_SPELLS", "UNORDERED", "UNDATED"]
+    start: Month | None
+    end: Month | None
+    months: int | None
+    text: str
+
+
+class Timeline(Contract):
+    version: Literal["tl-v1"] = VERSION
+    spans: tuple[Span, ...]
+    work_months: int
+    notes: tuple[Note, ...]
+
+
+@dataclass(frozen=True)
+class _ResolvedSpan:
+    span: Span
+    start_idx: int
+    end_idx: int
+    start_has_month: bool
+    end_has_month: bool
+
+
+@dataclass(frozen=True)
+class _Cluster:
+    start_idx: int
+    end_idx: int
+    start_has_month: bool
+    end_has_month: bool
+
+
+def _month_index(value: Month) -> int:
+    return value.year * 12 + (value.month - 1)
+
+
+def _index_to_month(index: int) -> Month:
+    year, month_zero = divmod(index, 12)
+    return Month(year=year, month=month_zero + 1)
+
+
+def _format_month(value: Month) -> str:
+    return f"{value.month:02d}/{value.year:04d}"
+
+
+def _short_quote(quote: str) -> str:
+    collapsed = " ".join(quote.split())
+    if len(collapsed) <= _MAX_EXCERPT_CHARS:
+        return collapsed
+    return collapsed[: _MAX_EXCERPT_CHARS - 1].rstrip() + "…"
+
+
+def _unreadable_note(code: Literal["UNDATED", "UNORDERED"], quote: str) -> Note:
+    return Note(
+        code=code,
+        start=None,
+        end=None,
+        months=None,
+        text=f"Chưa đọc được mốc thời gian của: «{_short_quote(quote)}».",
+    )
+
+
+def _resolve_bound(part: DatePart, *, default_month: int) -> tuple[Month, bool] | None:
+    if part.precision in {"ambiguous", "open"} or part.year is None:
+        return None
+    if part.precision == "year":
+        return Month(year=part.year, month=default_month), False
+    if part.month is None or not (1 <= part.month <= 12):
+        return None
+    return Month(year=part.year, month=part.month), True
+
+
+def _resolve_assertion(assertion: Assertion, today: Month) -> _ResolvedSpan | Note | None:
+    if assertion.period is None:
+        return None
+    if assertion.kind == "work_period":
+        span_kind: Literal["work", "education"] = "work"
+    elif assertion.kind == "education":
+        span_kind = "education"
+    else:
+        return None
+
+    period = assertion.period
+    start_part = period.start
+    end_part = period.end
+
+    start_resolved = (
+        None if start_part.precision == "open" else _resolve_bound(start_part, default_month=1)
+    )
+    end_resolved = (
+        None if end_part.precision == "open" else _resolve_bound(end_part, default_month=12)
+    )
+    if (start_part.precision != "open" and start_resolved is None) or (
+        end_part.precision != "open" and end_resolved is None
+    ):
+        return _unreadable_note("UNDATED", assertion.quote)
+
+    if start_part.precision == "open" or start_resolved is None:
+        code: Literal["UNORDERED", "UNDATED"] = (
+            "UNORDERED" if period.chronology == "reversed" else "UNDATED"
+        )
+        return _unreadable_note(code, assertion.quote)
+
+    start_month, start_has_month = start_resolved
+
+    if end_part.precision == "open" or end_resolved is None:
+        # pdf_normalization emits chronology="unknown" for open ends because it has no `today`.
+        if period.chronology == "reversed":
+            return _unreadable_note("UNORDERED", assertion.quote)
+        end_month = today
+        end_has_month = True
+        open_ended = True
+    else:
+        if period.chronology != "ordered":
+            return _unreadable_note("UNORDERED", assertion.quote)
+        end_month, end_has_month = end_resolved
+        open_ended = False
+
+    start_idx = _month_index(start_month)
+    end_idx = _month_index(end_month)
+    if start_idx > end_idx:
+        return _unreadable_note("UNORDERED", assertion.quote)
+
+    return _ResolvedSpan(
+        span=Span(
+            kind=span_kind,
+            start=start_month,
+            end=end_month,
+            open_ended=open_ended,
+            approximate=not (start_has_month and end_has_month),
+            quote=assertion.quote,
+            page=assertion.locator.page,
+        ),
+        start_idx=start_idx,
+        end_idx=end_idx,
+        start_has_month=start_has_month,
+        end_has_month=end_has_month,
+    )
+
+
+def _span_sort_key(
+    entry: _ResolvedSpan,
+) -> tuple[int, int, str, int, str, bool, bool, bool, bool]:
+    span = entry.span
+    return (
+        entry.start_idx,
+        entry.end_idx,
+        span.kind,
+        span.page,
+        span.quote,
+        span.open_ended,
+        span.approximate,
+        entry.start_has_month,
+        entry.end_has_month,
+    )
+
+
+def _note_sort_key(
+    note: Note,
+) -> tuple[tuple[bool, int], tuple[bool, int], str, int, str]:
+    start_key = (note.start is None, _month_index(note.start) if note.start is not None else 0)
+    end_key = (note.end is None, _month_index(note.end) if note.end is not None else 0)
+    return (
+        start_key,
+        end_key,
+        note.code,
+        -1 if note.months is None else note.months,
+        note.text,
+    )
+
+
+def _union_months(entries: Sequence[_ResolvedSpan]) -> int:
+    if not entries:
+        return 0
+    total = 0
+    cur_start = entries[0].start_idx
+    cur_end = entries[0].end_idx
+    for entry in entries[1:]:
+        if entry.start_idx <= cur_end + 1:
+            if entry.end_idx > cur_end:
+                cur_end = entry.end_idx
+        else:
+            total += cur_end - cur_start + 1
+            cur_start = entry.start_idx
+            cur_end = entry.end_idx
+    total += cur_end - cur_start + 1
+    return total
+
+
+def _gap_notes(
+    entries: Sequence[_ResolvedSpan],
+    *,
+    today_idx: int,
+    gap_months: int,
+) -> list[Note]:
+    if len(entries) < 2:
+        return []
+    clusters: list[_Cluster] = []
+    cur_start = entries[0].start_idx
+    cur_end = entries[0].end_idx
+    cur_start_has_month = entries[0].start_has_month
+    cur_end_has_month = entries[0].end_has_month
+
+    for entry in entries[1:]:
+        if entry.start_idx <= cur_end + 1:
+            if entry.start_idx == cur_start:
+                cur_start_has_month = cur_start_has_month or entry.start_has_month
+            if entry.end_idx > cur_end:
+                cur_end = entry.end_idx
+                cur_end_has_month = entry.end_has_month
+            elif entry.end_idx == cur_end:
+                cur_end_has_month = cur_end_has_month or entry.end_has_month
+        else:
+            clusters.append(_Cluster(cur_start, cur_end, cur_start_has_month, cur_end_has_month))
+            cur_start = entry.start_idx
+            cur_end = entry.end_idx
+            cur_start_has_month = entry.start_has_month
+            cur_end_has_month = entry.end_has_month
+    clusters.append(_Cluster(cur_start, cur_end, cur_start_has_month, cur_end_has_month))
+
+    notes: list[Note] = []
+    for prev, curr in zip(clusters, clusters[1:], strict=False):
+        if not (prev.end_has_month and curr.start_has_month):
+            continue
+        gap_start_idx = prev.end_idx + 1
+        gap_end_idx = min(curr.start_idx - 1, today_idx)
+        if gap_start_idx > gap_end_idx:
+            continue
+        months = gap_end_idx - gap_start_idx + 1
+        if months < gap_months:
+            continue
+        gap_start = _index_to_month(gap_start_idx)
+        gap_end = _index_to_month(gap_end_idx)
+        notes.append(
+            Note(
+                code="GAP",
+                start=gap_start,
+                end=gap_end,
+                months=months,
+                text=(
+                    f"Khoảng {months} tháng "
+                    f"({_format_month(gap_start)}–{_format_month(gap_end)}) "
+                    "CV chưa ghi hoạt động. Có thể hỏi thêm khi phỏng vấn."
+                ),
+            )
+        )
+    return notes
+
+
+def _covers_window_precisely(
+    entry: _ResolvedSpan,
+    ov_start: Month,
+    ov_end: Month,
+) -> bool:
+    # A year-only bound widened to Jan/Dec only proves coverage of strictly interior years.
+    start_clear = entry.start_has_month or entry.span.start.year < ov_start.year
+    end_clear = entry.end_has_month or entry.span.end.year > ov_end.year
+    return start_clear and end_clear
+
+
+def _overlap_notes(
+    work_entries: Sequence[_ResolvedSpan],
+    *,
+    overlap_months: int,
+) -> list[Note]:
+    notes: list[Note] = []
+    seen: set[tuple[int, int]] = set()
+    count = len(work_entries)
+    for i in range(count):
+        left = work_entries[i]
+        for j in range(i + 1, count):
+            right = work_entries[j]
+            if right.start_idx > left.end_idx:
+                break
+            ov_start_idx = max(left.start_idx, right.start_idx)
+            ov_end_idx = min(left.end_idx, right.end_idx)
+            months = ov_end_idx - ov_start_idx + 1
+            if months < overlap_months:
+                continue
+            key = (ov_start_idx, ov_end_idx)
+            if key in seen:
+                continue
+            ov_start = _index_to_month(ov_start_idx)
+            ov_end = _index_to_month(ov_end_idx)
+            if not (
+                _covers_window_precisely(left, ov_start, ov_end)
+                and _covers_window_precisely(right, ov_start, ov_end)
+            ):
+                continue
+            seen.add(key)
+            notes.append(
+                Note(
+                    code="OVERLAP",
+                    start=ov_start,
+                    end=ov_end,
+                    months=months,
+                    text=(
+                        f"Hai vị trí trùng thời gian khoảng {months} tháng "
+                        f"({_format_month(ov_start)}–{_format_month(ov_end)})."
+                    ),
+                )
+            )
+    return notes
+
+
+def _short_spell_notes(
+    work_entries: Sequence[_ResolvedSpan],
+    *,
+    short_spell_months: int,
+    short_spell_run: int,
+) -> list[Note]:
+    notes: list[Note] = []
+    run: list[_ResolvedSpan] = []
+
+    def _flush() -> None:
+        if len(run) >= short_spell_run:
+            end_idx = max(item.end_idx for item in run)
+            notes.append(
+                Note(
+                    code="SHORT_SPELLS",
+                    start=run[0].span.start,
+                    end=_index_to_month(end_idx),
+                    months=None,
+                    text=(
+                        f"{len(run)} vị trí liên tiếp, mỗi vị trí dưới {short_spell_months} tháng."
+                    ),
+                )
+            )
+        run.clear()
+
+    for entry in work_entries:
+        if entry.end_idx - entry.start_idx + 1 < short_spell_months:
+            run.append(entry)
+        else:
+            _flush()
+    _flush()
+    return notes
+
+
+def build(
+    assertions: Sequence[Assertion],
+    *,
+    today: Month,
+    gap_months: int = 6,
+    overlap_months: int = 2,
+    short_spell_months: int = 6,
+    short_spell_run: int = 3,
+) -> Timeline:
+    """Build a deterministic, neutral timeline from normalized CV assertions."""
+    if gap_months < 1:
+        raise ValueError("gap_months must be >= 1")
+    if overlap_months < 1:
+        raise ValueError("overlap_months must be >= 1")
+    if short_spell_months < 1:
+        raise ValueError("short_spell_months must be >= 1")
+    if short_spell_run < 1:
+        raise ValueError("short_spell_run must be >= 1")
+
+    resolved: list[_ResolvedSpan] = []
+    notes: list[Note] = []
+    for assertion in assertions:
+        outcome = _resolve_assertion(assertion, today)
+        if isinstance(outcome, _ResolvedSpan):
+            resolved.append(outcome)
+        elif outcome is not None:
+            notes.append(outcome)
+
+    resolved.sort(key=_span_sort_key)
+    work_entries = [entry for entry in resolved if entry.span.kind == "work"]
+
+    notes.extend(_gap_notes(resolved, today_idx=_month_index(today), gap_months=gap_months))
+    notes.extend(_overlap_notes(work_entries, overlap_months=overlap_months))
+    notes.extend(
+        _short_spell_notes(
+            work_entries,
+            short_spell_months=short_spell_months,
+            short_spell_run=short_spell_run,
+        )
+    )
+    notes.sort(key=_note_sort_key)
+
+    return Timeline(
+        version=VERSION,
+        spans=tuple(entry.span for entry in resolved),
+        work_months=_union_months(work_entries),
+        notes=tuple(notes),
+    )
