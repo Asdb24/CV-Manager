@@ -1,0 +1,354 @@
+// Pure rules of the staff draft. Type imports only, so Node can run this file in tests.
+import type {
+  AiCriterionProposal,
+  AiProposal,
+  AssessmentContext,
+  RatingInput,
+} from "@cv/api-client/assessment";
+
+/**
+ * One criterion of the unsaved assessment. `facts` are cited fact review ids; `evidence`
+ * is the attestation used only when the CV has no reviewed facts to cite (for example a
+ * scanned image).
+ */
+export type DraftEntry = {
+  level: number | null;
+  evidence: boolean;
+  facts: string[];
+};
+export type Draft = Record<string, DraftEntry>;
+export type Fact = AssessmentContext["facts"][number];
+export type Criterion = AssessmentContext["criteria"][number];
+
+export const LEVELS = [1, 2, 3, 4, 5] as const;
+export const EMPTY_ENTRY: DraftEntry = {
+  level: null,
+  evidence: false,
+  facts: [],
+};
+/** Recorded for a level that differs from the AI proposal when no reason was typed. */
+export const DEFAULT_OVERRIDE_REASON = "Nhân viên chọn mức khác đề xuất AI.";
+
+export const FACT_KIND: Record<string, string> = {
+  skill: "Kỹ năng",
+  quantity: "Số lượng",
+  work_period: "Thời gian làm việc",
+  education: "Học vấn",
+  job_text: "Mô tả công việc",
+};
+
+export function kindLabel(kind: string | null): string {
+  return kind ? (FACT_KIND[kind] ?? kind) : "Dữ kiện";
+}
+
+export function factText(fact: Fact): string {
+  const kind = kindLabel(fact.kind) + (fact.alias ? ` ${fact.alias}` : "");
+  const text = fact.value ?? fact.quote ?? "Không còn đoạn trích";
+  return (
+    `${kind}: ${text}` + (fact.page ? ` (trang ${String(fact.page)})` : "")
+  );
+}
+
+/** The CV has facts to cite (reviewed or not): levels rest on them, never on attestation. */
+export function citingFacts(context: AssessmentContext): boolean {
+  return context.facts.length > 0 || context.reviewable_facts > 0;
+}
+
+/** Highest level the cited facts allow; mirrors the server rule in level_cap. */
+export function levelCap(context: AssessmentContext, cited: string[]): number {
+  if (cited.length === 0) return 5;
+  const policy = context.evidence_policy;
+  const levels = policy.levels_by_citations;
+  let cap = levels[Math.min(cited.length, levels.length) - 1] ?? 5;
+  if (!hasExperience(context, cited))
+    cap = Math.min(cap, policy.skill_only_max_level);
+  return cap;
+}
+
+/** At least one cited fact is of a kind that counts as experience. */
+export function hasExperience(
+  context: AssessmentContext,
+  cited: string[],
+): boolean {
+  return cited.some((id) => {
+    const kind = context.facts.find((f) => f.review_id === id)?.kind;
+    return !!kind && context.evidence_policy.experience_kinds.includes(kind);
+  });
+}
+
+/** Why the levels above the cap are closed, or null when every level is open. */
+export function capText(
+  context: AssessmentContext,
+  cited: string[],
+): string | null {
+  const cap = levelCap(context, cited);
+  if (cap >= LEVELS.length) return null;
+  return cited.length > 0 && !hasExperience(context, cited)
+    ? `Tối đa mức ${String(cap)}: căn cứ mới chỉ là kỹ năng hoặc học vấn, chưa có dữ kiện kinh nghiệm.`
+    : `Tối đa mức ${String(cap)} với ${String(cited.length)} dữ kiện. Chọn thêm dữ kiện để mở mức cao hơn.`;
+}
+
+/** The entry rests on a basis: a cited fact, or the attestation when there is none to cite. */
+export function isBased(citing: boolean, entry: DraftEntry): boolean {
+  return citing ? entry.facts.length > 0 : entry.evidence;
+}
+
+/** The draft as the latest saved revision leaves it, with citations that are still usable. */
+export function draftFrom(context: AssessmentContext): Draft {
+  const latest = context.history[0];
+  const usable = new Set(context.facts.map((f) => f.review_id));
+  const citing = citingFacts(context);
+  return Object.fromEntries(
+    context.criteria.map((criterion) => {
+      const rated = latest?.ratings.find(
+        (r) => r.criterion_key === criterion.key,
+      );
+      // Only citations that are still the current, non-rejected review carry over.
+      const facts = (rated?.evidence ?? [])
+        .map((f) => f.review_id)
+        .filter((id) => usable.has(id));
+      const evidence = rated ? rated.evidence_confirmed : false;
+      const based = citing ? facts.length > 0 : evidence;
+      return [
+        criterion.key,
+        // A level without a usable basis returns to Unknown; one above the cap is lowered.
+        {
+          level:
+            based && rated?.level != null
+              ? Math.min(rated.level, levelCap(context, facts))
+              : null,
+          evidence,
+          facts,
+        },
+      ];
+    }),
+  );
+}
+
+/**
+ * The draft after the context was read again (for example once facts were reviewed beside
+ * the panel): unsaved levels stay, citations that are no longer usable are dropped, and a
+ * level left without a basis returns to Unknown, as in `draftFrom`.
+ */
+export function keepDraft(context: AssessmentContext, previous: Draft): Draft {
+  const fresh = draftFrom(context);
+  const usable = new Set(context.facts.map((f) => f.review_id));
+  const citing = citingFacts(context);
+  return Object.fromEntries(
+    context.criteria.map((criterion) => {
+      const before = previous[criterion.key];
+      if (!before) return [criterion.key, fresh[criterion.key] ?? EMPTY_ENTRY];
+      const facts = before.facts.filter((id) => usable.has(id));
+      const based = citing ? facts.length > 0 : before.evidence;
+      return [
+        criterion.key,
+        {
+          evidence: before.evidence,
+          facts,
+          level:
+            based && before.level !== null
+              ? Math.min(before.level, levelCap(context, facts))
+              : null,
+        },
+      ];
+    }),
+  );
+}
+
+/** New citations: without one the rating is Unknown; fewer can lower the allowed level. */
+export function withFacts(
+  context: AssessmentContext,
+  entry: DraftEntry,
+  facts: string[],
+): DraftEntry {
+  return {
+    ...entry,
+    facts,
+    level:
+      facts.length > 0 && entry.level !== null
+        ? Math.min(entry.level, levelCap(context, facts))
+        : null,
+  };
+}
+
+/** The attestation changed: without it the rating is Unknown. */
+export function withEvidence(entry: DraftEntry, evidence: boolean): DraftEntry {
+  return { ...entry, evidence, level: evidence ? entry.level : null };
+}
+
+/**
+ * Applies AI suggestions to the draft. A level needs a basis: suggested facts that are still
+ * usable are cited, the level is lowered to the cap, and a hint says why when it was.
+ */
+export function applyProposal(
+  context: AssessmentContext,
+  draft: Draft,
+  hints: Record<string, string>,
+  items: AiCriterionProposal[],
+): { draft: Draft; hints: Record<string, string> } {
+  const usable = new Set(context.facts.map((fact) => fact.review_id));
+  const citing = citingFacts(context);
+  const nextDraft: Draft = { ...draft };
+  const nextHints = new Map(Object.entries(hints));
+  for (const item of items) {
+    const key = item.criterion_key;
+    const current = nextDraft[key] ?? EMPTY_ENTRY;
+    nextHints.delete(key);
+    if (!citing) {
+      nextDraft[key] =
+        item.level === null
+          ? { ...current, level: null }
+          : { ...current, evidence: true, level: item.level };
+      continue;
+    }
+    const suggested = item.suggested_review_ids.filter((id) => usable.has(id));
+    const facts =
+      suggested.length > 0
+        ? Array.from(new Set([...current.facts, ...suggested]))
+        : current.facts;
+    if (item.level === null) {
+      nextDraft[key] = { ...current, facts, level: null };
+    } else if (facts.length > 0) {
+      const allowed = levelCap(context, facts);
+      const capped = Math.min(item.level, allowed);
+      nextDraft[key] = { ...current, facts, level: capped };
+      if (capped < item.level)
+        nextHints.set(
+          key,
+          `AI đề xuất mức ${String(item.level)}/5 nhưng căn cứ hiện tại chỉ cho phép tối đa mức ${String(allowed)}. Chọn thêm dữ kiện kinh nghiệm để dùng mức này.`,
+        );
+    } else {
+      nextDraft[key] = { ...current, facts, level: null };
+      nextHints.set(
+        key,
+        `AI đề xuất mức ${String(item.level)}/5. Chọn ít nhất một dữ kiện làm căn cứ để áp dụng mức này.`,
+      );
+    }
+  }
+  return { draft: nextDraft, hints: Object.fromEntries(nextHints) };
+}
+
+/** The AI suggestion for a criterion of the applied proposal, when one is applied. */
+export function appliedItem(
+  proposal: AiProposal | null,
+  key: string,
+): AiCriterionProposal | undefined {
+  return proposal?.criteria.find((item) => item.criterion_key === key);
+}
+
+/** A level that differs from the applied AI suggestion is recorded as an override. */
+export function overridden(
+  proposal: AiProposal | null,
+  key: string,
+  level: number | null,
+): boolean {
+  const item = appliedItem(proposal, key);
+  return item !== undefined && level !== item.level;
+}
+
+/**
+ * The reason recorded for an override. Typing one per criterion is optional: an empty one
+ * takes the revision reason, or else a plain statement that staff chose another level.
+ */
+export function overrideNote(
+  typed: string | undefined,
+  revisionReason: string,
+): string {
+  return typed?.trim() || revisionReason.trim() || DEFAULT_OVERRIDE_REASON;
+}
+
+/** The ratings sent on save, one per criterion of the pinned rubric. */
+export function ratingsFor(
+  context: AssessmentContext,
+  draft: Draft,
+  proposal: AiProposal | null,
+  overrideReasons: Record<string, string>,
+  revisionReason: string,
+): RatingInput[] {
+  const citing = citingFacts(context);
+  return context.criteria.map((criterion) => {
+    const value = draft[criterion.key];
+    const facts = citing ? (value?.facts ?? []) : [];
+    const level = value?.level ?? null;
+    return {
+      criterion_key: criterion.key,
+      level,
+      evidence_confirmed: citing
+        ? facts.length > 0
+        : (value?.evidence ?? false),
+      evidence: facts,
+      override_reason: overridden(proposal, criterion.key, level)
+        ? overrideNote(overrideReasons[criterion.key], revisionReason)
+        : null,
+    };
+  });
+}
+
+/** The draft differs from what the latest saved revision gives. */
+export function draftChanged(
+  context: AssessmentContext,
+  draft: Draft,
+): boolean {
+  const saved = draftFrom(context);
+  const citing = citingFacts(context);
+  return context.criteria.some((criterion) => {
+    const a = draft[criterion.key] ?? EMPTY_ENTRY;
+    const b = saved[criterion.key] ?? EMPTY_ENTRY;
+    if (a.level !== b.level) return true;
+    if (!citing) return a.evidence !== b.evidence;
+    return (
+      a.facts.length !== b.facts.length ||
+      a.facts.some((id) => !b.facts.includes(id))
+    );
+  });
+}
+
+/** A decimal weight as an exact fraction over a power of ten; null when it is not one. */
+function decimal(text: string): { value: bigint; scale: bigint } | null {
+  const match = /^(\d+)(?:\.(\d+))?$/u.exec(text.trim());
+  if (!match) return null;
+  const fraction = match[2] ?? "";
+  return {
+    value: BigInt((match[1] ?? "0") + fraction),
+    scale: 10n ** BigInt(fraction.length),
+  };
+}
+
+/**
+ * What the server would compute for this draft, for display before saving only: Σ(weight ×
+ * level) ÷ Σ weight over criteria with a positive weight, rounded half up once to two
+ * decimals. A weighted Unknown gives no total (Unknown is never 0). The saved revision
+ * always shows the server's own total.
+ */
+export function totalPreview(
+  context: AssessmentContext,
+  draft: Draft,
+): string | null {
+  let numerator = 0n;
+  let denominator = 0n;
+  const weights = context.criteria.map((criterion) =>
+    decimal(criterion.weight),
+  );
+  if (weights.some((weight) => weight === null)) return null;
+  const scale = weights.reduce(
+    (max, w) => (w && w.scale > max ? w.scale : max),
+    1n,
+  );
+  for (const [index, criterion] of context.criteria.entries()) {
+    const weight = weights[index];
+    if (!weight || weight.value === 0n) continue;
+    const scaled = (weight.value * scale) / weight.scale;
+    const level = draft[criterion.key]?.level ?? null;
+    if (level === null) return null;
+    numerator += scaled * BigInt(level);
+    denominator += scaled;
+  }
+  if (denominator === 0n) return null;
+  const hundredths = (numerator * 200n + denominator) / (2n * denominator);
+  return `${String(hundredths / 100n)}.${String(hundredths % 100n).padStart(2, "0")}`;
+}
+
+/** "3,40 / 5" for a server total string such as "3.40"; null stays null. */
+export function totalLabel(total: string | null): string | null {
+  return total === null ? null : `${total.replace(".", ",")} / 5`;
+}

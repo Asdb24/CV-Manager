@@ -1,4 +1,10 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import {
+  test,
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+} from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -473,12 +479,61 @@ async function openApplicationAssessment(page: Page) {
     name: "Đánh giá hồ sơ",
     exact: true,
   });
+  await showTab(panel, "AI");
   const aiPanel = panel.getByRole("region", {
     name: "Đề xuất AI",
     exact: true,
   });
   await expect(aiPanel).toBeVisible();
   return { panel, aiPanel };
+}
+
+/** Shows one tab of the review panel: Chấm điểm, AI, Dữ kiện or Lịch sử. */
+async function showTab(panel: Locator, name: string) {
+  const tab = panel.getByRole("tab", { name: new RegExp(`^${name}`, "u") });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+/** One criterion of the scoring tab. */
+function criterionRow(panel: Locator, title: string) {
+  return panel.getByRole("listitem", { name: title, exact: true });
+}
+
+/** The level segment of a criterion that is selected: "Mức N" or "Chưa rõ". */
+function chosenLevel(panel: Locator, title: string, level: number | null) {
+  return panel
+    .getByRole("radiogroup", { name: title, exact: true })
+    .getByRole("radio", {
+      name: level === null ? "Chưa rõ" : `Mức ${String(level)}`,
+      exact: true,
+    });
+}
+
+async function chooseLevel(panel: Locator, title: string, level: number) {
+  await chosenLevel(panel, title, level).click();
+  await expect(chosenLevel(panel, title, level)).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+}
+
+async function expectLevel(
+  panel: Locator,
+  title: string,
+  level: number | null,
+) {
+  await expect(chosenLevel(panel, title, level)).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+}
+
+/** Unfolds the AI's explanation in a criterion row and returns the row. */
+async function explanation(panel: Locator, title: string) {
+  const row = criterionRow(panel, title);
+  await row.getByRole("button", { name: "Giải thích của AI" }).click();
+  return row;
 }
 
 test.describe.serial("M2 AI proposal desktop UI", () => {
@@ -573,8 +628,11 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(
       aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }),
     ).toBeDisabled();
-    // Manual scoring table remains visible and usable.
-    await expect(panel.getByRole("table").first()).toBeVisible();
+    // Manual scoring remains visible and usable.
+    await showTab(panel, "Chấm điểm");
+    await expect(
+      panel.getByRole("list", { name: "Tiêu chí chấm" }),
+    ).toBeVisible();
 
     await panel.screenshot({
       path: path.join(shotsDir, "01-ai-chua-kha-dung.png"),
@@ -675,7 +733,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     // Assert running state with polite live region and manual scoring unlocked.
     await expect(liveRegion).toContainText("AI đang đánh giá…");
     await expect(liveRegion).toContainText(
-      "Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể chấm thủ công trong lúc chờ.",
+      "Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể chấm thủ công ở tab Chấm điểm trong lúc chờ.",
     );
     await expect(
       aiPanel.getByRole("button", { name: "AI đang đánh giá…" }),
@@ -706,105 +764,98 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     // General proposal sections: summary, verify items, interview questions.
     await expect(
-      aiPanel.getByRole("region", { name: "Tóm tắt đề xuất AI" }),
+      aiPanel.getByRole("region", { name: "Tóm tắt", exact: true }),
     ).toContainText("Ứng viên có nền tảng Python và PostgreSQL tốt");
     await expect(
-      aiPanel.getByRole("region", { name: "Điều cần xác minh" }),
+      aiPanel.getByRole("region", { name: /^Điều cần xác minh/u }),
     ).toContainText(
       "Xác minh quy mô hệ thống Python đã triển khai trong 3 năm.",
     );
     await expect(
-      aiPanel.getByRole("region", { name: "Câu hỏi phỏng vấn" }),
+      aiPanel.getByRole("region", { name: /^Câu hỏi phỏng vấn/u }),
     ).toContainText(
       "Bạn đã xử lý bài toán hiệu năng API Python nào đáng chú ý nhất?",
     );
 
-    // Criterion 1: MATCH, level 4/5, SUPPORTED + CONTEXTUAL quotes, empty missing_vi hidden.
-    const pythonCard = aiPanel.getByRole("listitem", {
-      name: "Đề xuất AI cho tiêu chí Kinh nghiệm Python",
+    // Probabilities: one table with a row per criterion, folded by default.
+    const probTable = aiPanel.getByRole("table", {
+      name: "Xác suất các mức theo tiêu chí",
     });
-    await expect(pythonCard.getByText("Khớp", { exact: true })).toBeVisible();
-    await expect(pythonCard.getByText("Mức đề xuất: 4/5")).toBeVisible();
-    await expect(pythonCard.getByText("Có sản phẩm/kết quả")).toBeVisible();
-    await expect(pythonCard.getByText("Có ngữ cảnh")).toBeVisible();
-    await expect(
-      pythonCard.getByText("Giải thích", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      pythonCard.getByText("Thông tin còn thiếu", { exact: true }),
-    ).toHaveCount(0);
-    await expect(pythonCard.getByText("Python", { exact: true })).toBeVisible();
-
-    // Expand probabilities and verify screen-reader labels.
-    await pythonCard
-      .locator("summary", { hasText: "Phân bố xác suất các mức 1–5" })
+    await expect(probTable).toBeHidden();
+    await aiPanel
+      .getByRole("button", { name: "Phân bố xác suất các mức 1–5" })
       .click();
-    const probTable = pythonCard.getByRole("table", {
-      name: "Xác suất các mức cho Kinh nghiệm Python",
-    });
     await expect(probTable).toBeVisible();
-    await expect(probTable.locator('[aria-label="Mức 4: 68%"]')).toBeVisible();
-
-    // Criterion 2: PARTIAL, level 2/5, declared_only reason, DECLARED quote, missing_vi shown.
-    const databaseCard = aiPanel.getByRole("listitem", {
-      name: "Đề xuất AI cho tiêu chí Cơ sở dữ liệu",
-    });
     await expect(
-      databaseCard.getByText("Khớp một phần", { exact: true }),
+      probTable.locator('[aria-label="Kinh nghiệm Python, mức 4: 68%"]'),
     ).toBeVisible();
-    await expect(databaseCard.getByText("Mức đề xuất: 2/5")).toBeVisible();
-    await expect(
-      databaseCard.getByText("(CV chỉ liệt kê, mức bị giới hạn)"),
-    ).toBeVisible();
-    await expect(
-      databaseCard.getByText("Chỉ liệt kê", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      databaseCard.getByText("Thông tin còn thiếu", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      databaseCard.getByText(
-        "Chưa có thông tin về tối ưu truy vấn, index hoặc migration.",
-      ),
-    ).toBeVisible();
-
-    // Criterion 3: NOT_SHOWN, level null -> "Chưa rõ" + no_quotes reason.
-    const teamworkCard = aiPanel.getByRole("listitem", {
-      name: "Đề xuất AI cho tiêu chí Làm việc nhóm",
-    });
-    await expect(
-      teamworkCard.getByText("CV chưa thể hiện", { exact: true }),
-    ).toBeVisible();
-    await expect(teamworkCard.locator(".ai-criterion-level")).toHaveText(
-      "Chưa rõ",
-    );
-    await expect(
-      teamworkCard.getByText("(Không có trích dẫn hợp lệ)"),
-    ).toBeVisible();
-    await expect(
-      teamworkCard.getByText("Thông tin còn thiếu", { exact: true }),
-    ).toBeVisible();
-
-    // Criterion 4: UNKNOWN, level null -> "Chưa rõ" + low_confidence reason.
-    const testingCard = aiPanel.getByRole("listitem", {
-      name: "Đề xuất AI cho tiêu chí Kiểm thử tự động",
-    });
-    await expect(
-      testingCard.locator(".ai-criterion-badges").getByText("Chưa rõ").first(),
-    ).toBeVisible();
-    await expect(testingCard.locator(".ai-criterion-level")).toHaveText(
-      "Chưa rõ",
-    );
-    await expect(testingCard.getByText("(AI chưa đủ chắc chắn)")).toBeVisible();
 
     await aiPanel.screenshot({
       path: path.join(shotsDir, "03-de-xuat-ai.png"),
     });
 
+    // Each criterion's reading sits in its scoring row, folded until asked for.
+    await showTab(panel, "Chấm điểm");
+
+    // Criterion 1: MATCH, level 4/5, SUPPORTED + CONTEXTUAL quotes, empty missing_vi hidden.
+    const pythonRow = criterionRow(panel, "Kinh nghiệm Python");
+    await expect(
+      pythonRow.getByText("AI: Mức 4", { exact: true }),
+    ).toBeVisible();
+    await expect(pythonRow.getByText("Có sản phẩm/kết quả")).toBeHidden();
+    await explanation(panel, "Kinh nghiệm Python");
+    await expect(pythonRow.getByText("Khớp", { exact: true })).toBeVisible();
+    await expect(pythonRow.getByText("Có sản phẩm/kết quả")).toBeVisible();
+    await expect(pythonRow.getByText("Có ngữ cảnh")).toBeVisible();
+    await expect(pythonRow.getByText(/^Thông tin còn thiếu/u)).toHaveCount(0);
+    await expect(pythonRow.getByText("Python", { exact: true })).toBeVisible();
+
+    // Criterion 2: PARTIAL, level 2/5, declared_only reason, DECLARED quote, missing_vi shown.
+    const databaseRow = await explanation(panel, "Cơ sở dữ liệu");
+    await expect(
+      databaseRow.getByText("Khớp một phần", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      databaseRow.getByText("AI: Mức 2", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      databaseRow.getByText("(CV chỉ liệt kê, mức bị giới hạn)"),
+    ).toBeVisible();
+    await expect(
+      databaseRow.getByText("Chỉ liệt kê", { exact: true }),
+    ).toBeVisible();
+    await expect(databaseRow.getByText(/^Thông tin còn thiếu/u)).toBeVisible();
+    await expect(
+      databaseRow.getByText(
+        "Chưa có thông tin về tối ưu truy vấn, index hoặc migration.",
+      ),
+    ).toBeVisible();
+
+    // Criterion 3: NOT_SHOWN, level null -> "Chưa rõ" + no_quotes reason.
+    const teamworkRow = await explanation(panel, "Làm việc nhóm");
+    await expect(
+      teamworkRow.getByText("CV chưa thể hiện", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      teamworkRow.getByText("AI: Chưa rõ", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      teamworkRow.getByText("(Không có trích dẫn hợp lệ)"),
+    ).toBeVisible();
+    await expect(teamworkRow.getByText(/^Thông tin còn thiếu/u)).toBeVisible();
+
+    // Criterion 4: UNKNOWN, level null -> "Chưa rõ" + low_confidence reason.
+    const testingRow = await explanation(panel, "Kiểm thử tự động");
+    await expect(
+      testingRow.getByText("AI: Chưa rõ", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      testingRow.locator(".criterion-explanation-status").getByText("Chưa rõ"),
+    ).toBeVisible();
+    await expect(testingRow.getByText("(AI chưa đủ chắc chắn)")).toBeVisible();
+
     // The SUPPORTED quote is on page 2 of a two-page PDF: the viewer must open page 2.
-    await pythonCard
-      .getByRole("button", { name: "Mở PDF tại trang 2" })
-      .click();
+    await pythonRow.getByRole("button", { name: "Mở PDF tại trang 2" }).click();
     const pdfDialog = sharedPage.getByRole("dialog");
     await expect(pdfDialog).toBeVisible();
     await expect(pdfDialog.getByText(/Trang 2\s*\/\s*2/u)).toBeVisible();
@@ -909,35 +960,48 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       });
     });
 
-    const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
+    const { panel } = await openApplicationAssessment(sharedPage);
+    await showTab(panel, "Chấm điểm");
 
-    // Apply Python and Database proposals via "Dùng đề xuất".
-    await aiPanel
+    // Apply Python and Database proposals via "Dùng đề xuất" in their rows.
+    await panel
       .getByRole("button", { name: "Dùng đề xuất cho Kinh nghiệm Python" })
       .click();
-    await aiPanel
+    await panel
       .getByRole("button", { name: "Dùng đề xuất cho Cơ sở dữ liệu" })
       .click();
 
-    const pythonSelect = panel.getByLabel("Kinh nghiệm Python", {
-      exact: true,
-    });
-    const databaseSelect = panel.getByLabel("Cơ sở dữ liệu", { exact: true });
-    await expect(pythonSelect).toHaveValue("4");
-    await expect(databaseSelect).toHaveValue("2");
+    await expectLevel(panel, "Kinh nghiệm Python", 4);
+    await expectLevel(panel, "Cơ sở dữ liệu", 2);
 
-    // Verify suggested_review_ids were pre-checked in the evidence selectors.
-    const pythonRow = panel.getByRole("row").filter({
-      has: sharedPage.getByText("Kinh nghiệm Python", { exact: true }),
-    });
-    const databaseRow = panel
-      .getByRole("row")
-      .filter({ has: sharedPage.getByText("Cơ sở dữ liệu", { exact: true }) });
-    await expect(pythonRow).toContainText("Đã chọn 2 dữ kiện");
-    await expect(databaseRow).toContainText("Đã chọn 1 dữ kiện");
+    // Verify suggested_review_ids were cited: one chip per fact.
+    const pythonRow = criterionRow(panel, "Kinh nghiệm Python");
+    const databaseRow = criterionRow(panel, "Cơ sở dữ liệu");
+    await expect(
+      pythonRow
+        .getByRole("list", { name: "Căn cứ của Kinh nghiệm Python" })
+        .getByRole("listitem"),
+    ).toHaveCount(2);
+    await expect(
+      databaseRow
+        .getByRole("list", { name: "Căn cứ của Cơ sở dữ liệu" })
+        .getByRole("listitem"),
+    ).toHaveCount(1);
+    // The draft is unsaved: the tab and the score bar say so.
+    await expect(panel.getByRole("tab", { name: /^Chấm điểm/u })).toContainText(
+      "(chưa lưu)",
+    );
+    await expect(
+      panel.getByRole("group", { name: "Tổng điểm và lưu đánh giá" }),
+    ).toContainText("chưa lưu");
+
+    // Switching tabs keeps the draft.
+    await showTab(panel, "Lịch sử");
+    await showTab(panel, "Chấm điểm");
+    await expectLevel(panel, "Kinh nghiệm Python", 4);
 
     // Change Python level from 4 to 3 -> an optional override reason input appears.
-    await pythonSelect.selectOption("3");
+    await chooseLevel(panel, "Kinh nghiệm Python", 3);
     const overrideInput = pythonRow.getByLabel(
       "Lý do khác đề xuất AI (không bắt buộc)",
       { exact: true },
@@ -954,8 +1018,11 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       path: path.join(shotsDir, "04-dung-de-xuat-va-ly-do-khac-ai.png"),
     });
 
-    // Save and verify request body includes ai_proposal_id and override_reason.
-    await panel.getByRole("button", { name: "Lưu đánh giá" }).click();
+    // Save from the sticky score bar; the body includes ai_proposal_id and override_reason.
+    await panel
+      .getByRole("group", { name: "Tổng điểm và lưu đánh giá" })
+      .getByRole("button", { name: "Lưu đánh giá" })
+      .click();
     await expect(panel.getByText("Đã lưu đánh giá.")).toBeVisible();
 
     expect(writeCalls).toBe(1);
@@ -1284,7 +1351,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       });
     });
 
-    const { aiPanel } = await openApplicationAssessment(sharedPage);
+    const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
     await expect(aiPanel.getByText("Tóm tắt", { exact: true })).toBeVisible();
 
     // Check visible displayed text across the entire AI proposal panel.
@@ -1294,15 +1361,16 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     expect(visiblePanelText).not.toContain("ứng viên không có");
     expect(visiblePanelText).not.toContain("không biết");
 
-    // Check both level = null ("Chưa rõ") criteria cards.
+    // Check both level = null ("Chưa rõ") criteria rows.
+    await showTab(panel, "Chấm điểm");
     for (const title of ["Làm việc nhóm", "Kiểm thử tự động"]) {
-      const card = aiPanel.getByRole("listitem", {
-        name: `Đề xuất AI cho tiêu chí ${title}`,
-      });
-      await expect(card.locator(".ai-criterion-level")).toHaveText("Chưa rõ");
+      const card = await explanation(panel, title);
+      await expect(card.locator(".criterion-ai-level")).toHaveText(
+        "AI: Chưa rõ",
+      );
       const headerText = (
         await card
-          .locator(".ai-criterion-header")
+          .locator(".criterion-head")
           .evaluate((el) => (el as HTMLElement).innerText)
       ).toLowerCase();
       expect(headerText).not.toContain("mức 1");
@@ -1458,18 +1526,16 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     });
 
     const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
-    const pythonSelect = panel.getByLabel("Kinh nghiệm Python", {
-      exact: true,
-    });
+    await showTab(panel, "Chấm điểm");
     const saveButton = panel.getByRole("button", { name: "Lưu đánh giá" });
-    const unbindButton = aiPanel.getByRole("button", {
+    const unbindButton = panel.getByRole("button", {
       name: "Bỏ gắn đề xuất AI",
     });
     const overrideMessage =
       "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.";
 
-    await aiPanel.getByRole("button", { name: "Dùng tất cả đề xuất" }).click();
-    await expect(pythonSelect).toHaveValue("4");
+    await panel.getByRole("button", { name: "Dùng tất cả đề xuất" }).click();
+    await expectLevel(panel, "Kinh nghiệm Python", 4);
     await expect(unbindButton).toBeVisible();
 
     // The server asks for an override reason: one message, not two.
@@ -1489,7 +1555,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     ]);
     await expect(panel.getByText("Chưa lưu được đánh giá.")).toHaveCount(0);
     await expect(unbindButton).toBeVisible();
-    await expect(pythonSelect).toHaveValue("4");
+    await expectLevel(panel, "Kinh nghiệm Python", 4);
 
     // The proposal is no longer valid: it is unbound and the levels stay.
     await saveButton.click();
@@ -1499,7 +1565,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       panel.getByText(/Đề xuất AI đã gắn không còn dùng được cho hồ sơ này/u),
     ).toBeVisible();
     await expect(unbindButton).toHaveCount(0);
-    await expect(pythonSelect).toHaveValue("4");
+    await expectLevel(panel, "Kinh nghiệm Python", 4);
 
     // Saving again sends no proposal.
     await saveButton.click();
@@ -1509,9 +1575,14 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     // Attach the first proposal, then a new run brings a newer one: the staff can
     // still see that the older one is attached and unbind it.
-    await aiPanel.getByRole("button", { name: "Dùng tất cả đề xuất" }).click();
+    await panel.getByRole("button", { name: "Dùng tất cả đề xuất" }).click();
+    await showTab(panel, "AI");
     await aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }).click();
-    const staleNote = aiPanel.getByText(/Đang gắn đề xuất từ lần chạy trước/u);
+    await expect(aiPanel.getByText("Tóm tắt", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await showTab(panel, "Chấm điểm");
+    const staleNote = panel.getByText(/Đang gắn đề xuất từ lần chạy trước/u);
     await expect(staleNote).toBeVisible({ timeout: 15_000 });
     await expect(unbindButton).toBeVisible();
     await unbindButton.click();
@@ -1718,13 +1789,12 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       .filter({ hasText: "CV của ứng viên đã có phiên bản mới hơn" });
     await expect(note).toBeVisible();
     await expect(note).toContainText(
-      `Các trích dẫn dưới đây thuộc phiên bản ${version} mà AI đã đọc`,
+      `Các trích dẫn thuộc phiên bản ${version} mà AI đã đọc`,
     );
 
     // The quote opens the older CV the AI read, at the quoted page, never the newer one.
-    const pythonCard = aiPanel.getByRole("listitem", {
-      name: "Đề xuất AI cho tiêu chí Kinh nghiệm Python",
-    });
+    await showTab(panel, "Chấm điểm");
+    const pythonCard = await explanation(panel, "Kinh nghiệm Python");
     await pythonCard
       .getByRole("button", { name: "Mở PDF tại trang 2" })
       .click();
@@ -1752,12 +1822,12 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       .filter({ hasText: "không còn được phép mở" });
     await expect(gone).toBeVisible();
     await expect(gone).toContainText(`Phiên bản ${version} của CV`);
+    await showTab(reopened.panel, "Chấm điểm");
     await expect(
-      reopened.aiPanel
-        .getByRole("listitem", {
-          name: "Đề xuất AI cho tiêu chí Kinh nghiệm Python",
-        })
-        .getByRole("button", { name: "Mở PDF tại trang 2" }),
+      (await explanation(reopened.panel, "Kinh nghiệm Python")).getByRole(
+        "button",
+        { name: "Mở PDF tại trang 2" },
+      ),
     ).toBeDisabled();
     expect(opened).toEqual([]);
     await expect(panel).toBeVisible();
@@ -1825,7 +1895,10 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(liveRegion).toHaveText(
       "Đã kiểm tra xong mô hình AI. Bạn có thể chạy đề xuất AI.",
     );
-    await expect(panel.getByRole("table").first()).toBeVisible();
+    await showTab(panel, "Chấm điểm");
+    await expect(
+      panel.getByRole("list", { name: "Tiêu chí chấm" }),
+    ).toBeVisible();
 
     // A lasting answer stops the readiness checks.
     const readsWhenReady = contextReads;

@@ -46,23 +46,23 @@ Khi mô hình AI chưa sẵn sàng, khối hiện "AI chưa khả dụng" kèm l
 
 ### Cách thực hiện và thời gian chờ
 
-1. Mở hồ sơ ứng tuyển của ứng viên và cuộn tới khung "Đánh giá".
-2. Ở góc trên bên phải của khối "Đề xuất AI", bấm nút "Chạy đề xuất AI".
-3. Nút sẽ đổi thành "AI đang đánh giá…" và khung trạng thái sẽ hiện thông báo: "Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể chấm thủ công trong lúc chờ."
+1. Mở hồ sơ ứng tuyển của ứng viên. Khung "Đánh giá" có bốn tab: "Chấm điểm", "AI", "Dữ kiện" và "Lịch sử"; chọn tab "AI".
+2. Ở đầu khối "Đề xuất AI", bấm nút "Chạy đề xuất AI".
+3. Nút sẽ đổi thành "AI đang đánh giá…" và khung trạng thái sẽ hiện thông báo: "Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể chấm thủ công ở tab Chấm điểm trong lúc chờ."
 
 ![AI đang đánh giá](02-ai-dang-danh-gia.png)
 
 **Lưu ý khi chờ:**
 
 - **Máy chỉ chạy một mô hình AI mỗi lúc, chung cho mọi hồ sơ.** Các hồ sơ đang chờ có thể được gom thành một lô (cấu hình hiện tại: tối đa 5 hồ sơ) và chạy cùng nhau. Nếu hồ sơ khác đã bấm chạy trước, hồ sơ của bạn có thể chờ lô đang chạy xong hoặc chạy chung lô với các hồ sơ khác; màn hình vẫn hiện "AI đang đánh giá…", nên có thể phải chờ lâu hơn vài phút. Mỗi lượt có một thời hạn tăng theo số tiêu chí (cấu hình hiện tại: khoảng 6 phút với 4 tiêu chí, khoảng 11 phút với 9 tiêu chí); quá hạn thì lượt chạy báo lỗi.
-- **Bảng chấm vẫn dùng được trong lúc chờ.** Bạn có thể chọn dữ kiện căn cứ và chọn mức bằng tay; khi AI xong, kết quả tự hiện mà không xóa những gì bạn đang nhập và không cần tải lại trang. Riêng khi bạn bấm "Dùng đề xuất" hoặc "Dùng tất cả đề xuất" sau đó, mức AI sẽ thay mức bạn đã chọn tay (xem mục 4).
+- **Tab "Chấm điểm" vẫn dùng được trong lúc chờ.** Bạn có thể chọn dữ kiện căn cứ và chọn mức bằng tay; chuyển qua lại giữa các tab không làm mất phần đang chấm dở; khi AI xong, kết quả tự hiện mà không xóa những gì bạn đang nhập và không cần tải lại trang. Riêng khi bạn bấm "Dùng đề xuất" hoặc "Dùng tất cả đề xuất" sau đó, mức AI sẽ thay mức bạn đã chọn tay (xem mục 4).
 - **Có thể rời hồ sơ.** Lượt chạy vẫn tiếp tục khi bạn đóng hồ sơ hoặc chuyển sang hồ sơ khác; mở lại hồ sơ là thấy ngay kết quả hoặc lỗi. Nếu tắt hoặc khởi động lại ứng dụng khi AI đang chạy, lượt chạy dừng và hiện "Lượt chạy AI bị ngắt trước khi xong."; khi cần, bấm "Chạy lại".
 
 ---
 
 ## 3. Đọc kết quả đề xuất AI
 
-Khi AI chạy xong, khối "Đề xuất AI" hiển thị đầy đủ phần tổng hợp chung và thẻ phân tích chi tiết cho từng tiêu chí.
+Khi AI chạy xong, tab "AI" hiển thị phần tổng hợp chung và bảng xác suất các mức. Phần phân tích chi tiết của từng tiêu chí nằm ngay trong dòng tiêu chí đó ở tab "Chấm điểm", để bạn đọc lời AI ngay cạnh chỗ chọn mức.
 
 ![Kết quả đề xuất AI (dữ liệu mô phỏng)](03-de-xuat-ai.png)
 
@@ -70,7 +70,7 @@ Khi AI chạy xong, khối "Đề xuất AI" hiển thị đầy đủ phần t�
 
 ### Phần tổng quan hồ sơ
 
-Ngay dưới dòng thời gian là ba ô tổng hợp nhanh cho toàn bộ CV:
+Ngay dưới dòng thời gian là ba mục tổng hợp cho toàn bộ CV. Cả ba mở sẵn; bấm vào tên mục để thu gọn:
 
 - "Tóm tắt": Khái quát ngắn gọn những điểm CV đã thể hiện so với yêu cầu vị trí. Nếu trống sẽ hiện "Chưa có nội dung tóm tắt."
 - "Điều cần xác minh": Các điểm cần hỏi lại hoặc kiểm tra thêm khi trao đổi với ứng viên. Nếu trống sẽ hiện "Chưa có mục cần xác minh thêm."
@@ -78,7 +78,7 @@ Ngay dưới dòng thời gian là ba ô tổng hợp nhanh cho toàn bộ CV:
 
 ### Nhãn trạng thái và mức đề xuất của từng tiêu chí
 
-Mỗi tiêu chí được hiển thị thành một thẻ riêng. Ngay dưới tên tiêu chí là nhãn trạng thái, rồi tới ô mức đề xuất.
+Ở tab "Chấm điểm", mỗi tiêu chí là một dòng. Cạnh tên tiêu chí có nhãn "AI: Mức 4" (hoặc "AI: Chưa rõ") và nút "Dùng đề xuất". Bấm "Giải thích của AI" ở cuối dòng để mở phần chi tiết: nhãn trạng thái đứng đầu, ngay sau là mức đề xuất.
 
 | Nhãn trạng thái    | Ý nghĩa                                                                                                                                                                                                |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -87,18 +87,18 @@ Mỗi tiêu chí được hiển thị thành một thẻ riêng. Ngay dưới t
 | "CV chưa thể hiện" | CV chưa nêu thông tin liên quan tới tiêu chí này. **Lưu ý:** Điều này không có nghĩa là ứng viên không có kỹ năng, mà chỉ là trong CV chưa thấy nhắc đến.                                              |
 | "Chưa rõ"          | Hệ thống chưa kiểm được lời AI: AI nói CV có căn cứ nhưng không đoạn trích nào khớp nguyên văn CV, hoặc AI nói CV chưa thể hiện trong khi vẫn trích được đoạn liên quan. Hãy tự đọc CV ở tiêu chí này. |
 
-Nhãn trạng thái và ô mức bên cạnh là hai thông tin khác nhau. Nhãn cho biết CV thể hiện tiêu chí tới đâu; ô mức cho biết AI có chọn được mức hay không. Ví dụ có thể gặp "Khớp" đi cùng "Chưa rõ" (AI chưa đủ chắc chắn).
+Nhãn trạng thái và mức đề xuất là hai thông tin khác nhau. Nhãn cho biết CV thể hiện tiêu chí tới đâu; mức cho biết AI có chọn được mức hay không. Ví dụ có thể gặp "Khớp" đi cùng "Chưa rõ" (AI chưa đủ chắc chắn).
 
-Ô mức đề xuất:
+Mức đề xuất:
 
-- Nếu AI chọn được mức, ô hiện mức cụ thể, ví dụ "Mức đề xuất: 4/5" hoặc "Mức đề xuất: 2/5".
-- Nếu không có đoạn trích hợp lệ hoặc AI chưa đủ chắc chắn, ô hiện "Chưa rõ". Hệ thống không bao giờ tự hạ về mức 1 hay coi là 0 điểm.
+- Nếu AI chọn được mức, nhãn hiện mức cụ thể, ví dụ "AI: Mức 4" hoặc "AI: Mức 2".
+- Nếu không có đoạn trích hợp lệ hoặc AI chưa đủ chắc chắn, nhãn hiện "AI: Chưa rõ". Hệ thống không bao giờ tự hạ về mức 1 hay coi là 0 điểm.
 - Một số tiêu chí có thêm ghi chú ngắn trong ngoặc:
   - "Không có trích dẫn hợp lệ": không có đoạn trích nào khớp nguyên văn CV (AI không trích đoạn nào, hoặc mọi đoạn AI trích đều bị loại), nên AI không chọn mức.
   - "AI chưa đủ chắc chắn": AI phân vân giữa các mức, nên để "Chưa rõ".
   - "CV chỉ liệt kê, mức bị giới hạn": chỉ hiện khi mọi đoạn trích của tiêu chí đều là "Chỉ liệt kê" và AI chọn mức cao hơn 2; hệ thống giữ mức đề xuất ở 2.
 
-Trong mỗi thẻ tiêu chí còn có các mục:
+Phần "Giải thích của AI" của mỗi tiêu chí còn có các mục:
 
 - "Giải thích": Lý do ngắn gọn giải thích vì sao AI đưa ra nhận định như vậy.
 - "Thông tin còn thiếu": Những khía cạnh mà tiêu chí yêu cầu nhưng CV chưa thể hiện rõ (chỉ hiện khi có thông tin còn thiếu).
@@ -106,56 +106,56 @@ Trong mỗi thẻ tiêu chí còn có các mục:
 
 ### Trích dẫn trong CV, loại căn cứ và mở đúng trang PDF
 
-Mục "Trích dẫn trong CV" liệt kê các đoạn trích nguyên văn lấy từ CV. Mỗi đoạn trích đi kèm một nhãn loại căn cứ và một nút bấm số trang:
+Cuối phần "Giải thích của AI" là các đoạn trích nguyên văn lấy từ CV. Mỗi đoạn trích đi kèm một nhãn loại căn cứ và một nút bấm số trang:
 
 - "Chỉ liệt kê": CV chỉ nhắc tên kỹ năng, công cụ hoặc liệt kê danh sách mà chưa mô tả ngữ cảnh áp dụng.
 - "Có ngữ cảnh": CV mô tả công việc, dự án hoặc thời gian đã làm gắn với kỹ năng đó.
 - "Có sản phẩm/kết quả": CV nêu đường dẫn, kho mã, sản phẩm công khai, chứng chỉ hay tài liệu mở ra xem được; một con số CV tự ghi chưa tính. Đây là cách AI đọc CV, hệ thống không kiểm chứng bên ngoài.
 
-Loại căn cứ do AI gán, nên hãy tự đọc lại đoạn trích. Để kiểm chứng, bấm vào nút số trang bên dưới đoạn trích (ví dụ "trang 1" hoặc "trang 2"). Hệ thống mở trình xem PDF và nhảy tới đúng trang chứa đoạn trích đó để bạn đối chiếu tận mắt.
+Loại căn cứ do AI gán, nên hãy tự đọc lại đoạn trích. Để kiểm chứng, bấm vào nút số trang cạnh đoạn trích (ví dụ "Trang 2", hoặc "Xem trang 2" trên màn hình đánh giá có CV bên trái). Hệ thống mở trình xem PDF và nhảy tới đúng trang chứa đoạn trích đó để bạn đối chiếu tận mắt.
 
 ### Phân bố xác suất các mức 1–5
 
-Ở cuối thẻ tiêu chí có mục thu gọn "Phân bố xác suất các mức 1–5" (không có ở tiêu chí không có đoạn trích hợp lệ). Khi bấm mở rộng, bạn sẽ thấy bảng gồm ba cột "Mức", "Biểu đồ" và "Tỉ lệ" cho từng mức từ 1 đến 5. Bảng này giúp bạn biết AI đang nghiêng về mức nào hay phân vân giữa hai mức liền kề (chẳng hạn mức 3 và mức 4 xấp xỉ nhau nên AI để "Chưa rõ").
+Ở cuối tab "AI" có mục thu gọn "Phân bố xác suất các mức 1–5". Khi bấm mở rộng, bạn sẽ thấy một bảng: mỗi hàng là một tiêu chí, mỗi cột là một mức từ 1 đến 5, mức AI chọn được tô đậm. Tiêu chí không có đoạn trích hợp lệ thì không có tỉ lệ. Bảng này giúp bạn biết AI đang nghiêng về mức nào hay phân vân giữa hai mức liền kề (chẳng hạn mức 3 và mức 4 xấp xỉ nhau nên AI để "Chưa rõ").
 
 ---
 
 ## 4. Dùng đề xuất AI khi chấm điểm
 
-Bạn luôn giữ quyền chủ động khi áp dụng đề xuất của AI vào bảng chấm điểm bên dưới.
+Bạn luôn giữ quyền chủ động khi áp dụng đề xuất của AI vào tab "Chấm điểm".
 
 ![Dùng đề xuất và nhập lý do khi chọn mức khác AI (dữ liệu mô phỏng)](04-dung-de-xuat-va-ly-do-khac-ai.png)
 
 ### Áp dụng từng tiêu chí hoặc toàn bộ
 
-- **Dùng cho từng tiêu chí:** Bấm nút "Dùng đề xuất" trên thẻ tiêu chí bạn muốn áp dụng. Nút này bị mờ khi AI để mức "Chưa rõ" và không có dữ kiện gợi ý nào dùng được, vì không có gì để điền.
-- **Dùng cho cả phiếu:** Bấm nút "Dùng tất cả đề xuất" ở thanh tiêu đề của khối "Đề xuất AI".
+- **Dùng cho từng tiêu chí:** Bấm nút "Dùng đề xuất" trên dòng tiêu chí bạn muốn áp dụng. Nút này bị mờ khi AI để mức "Chưa rõ" và không có dữ kiện gợi ý nào dùng được, vì không có gì để điền.
+- **Dùng cho cả phiếu:** Bấm nút "Dùng tất cả đề xuất" ở dải "Đề xuất AI lúc …" phía trên danh sách tiêu chí.
 
-Khi bạn bấm, hệ thống gắn đề xuất AI đang hiện vào bản đánh giá bạn đang chấm (chưa lưu), chọn thêm các dữ kiện đã duyệt mà AI gợi ý (dữ kiện nằm đúng chỗ đoạn trích trong CV) và điền mức AI vào cột "Mức" trong bảng đánh giá.
+Khi bạn bấm, hệ thống gắn đề xuất AI đang hiện vào bản đánh giá bạn đang chấm (chưa lưu), chọn thêm các dữ kiện đã duyệt mà AI gợi ý (dữ kiện nằm đúng chỗ đoạn trích trong CV) và chọn mức AI trên thanh mức 1–5 của tiêu chí đó.
 
 > **Lưu ý:** "Dùng đề xuất" và "Dùng tất cả đề xuất" sẽ thay các mức bạn đã chọn tay bằng mức AI, kể cả đưa về "Chưa rõ" ở tiêu chí AI để Chưa rõ. Các dữ kiện bạn đã chọn được giữ, dữ kiện AI gợi ý được thêm vào.
 
 Một số trường hợp cần biết:
 
-- Nếu CV đã có dữ kiện nhưng bạn chưa duyệt dữ kiện nào, bảng đánh giá sẽ nhắc mở "Tài liệu CV → Xem PDF" để xác nhận dữ kiện trước khi chọn mức.
+- Nếu CV đã có dữ kiện nhưng bạn chưa duyệt dữ kiện nào, tab "Chấm điểm" sẽ nhắc duyệt dữ kiện trước khi chọn mức (trên màn hình đánh giá có nút "Mở tab Dữ kiện"; trong hồ sơ ứng viên thì vào "Tài liệu CV → Xem PDF").
 - AI chỉ gợi ý những dữ kiện đã được duyệt vào lúc bấm chạy. Dữ kiện duyệt sau đó không có trong gợi ý; muốn có, hãy chạy lại AI.
 - Nếu CV có chữ nhưng hệ thống không tách được dữ kiện nào, "Dùng đề xuất" sẽ tự đánh dấu "Có trong CV (tự xác nhận)" và điền mức AI; hãy mở CV kiểm tra trước khi lưu.
-- Mức được điền không vượt quá mức mà các dữ kiện đã chọn cho phép. Theo cấu hình hiện tại: 1 dữ kiện cho tối đa mức 3, 2 dữ kiện tối đa mức 4, 3 dữ kiện mới tới mức 5; nếu không có dữ kiện kinh nghiệm nào ("Số lượng", "Thời gian làm việc", "Mô tả công việc") thì tối đa mức 2. Khi mức bị hạ, ngay dưới ô chọn mức hiện ghi chú (ví dụ: "AI đề xuất mức 4/5 nhưng căn cứ hiện tại chỉ cho phép tối đa mức 2. Chọn thêm dữ kiện kinh nghiệm để dùng mức này."). Mức đã hạ khác mức AI, nên ô lý do (không bắt buộc) cũng hiện ra.
+- Mức được điền không vượt quá mức mà các dữ kiện đã chọn cho phép. Theo cấu hình hiện tại: 1 dữ kiện cho tối đa mức 3, 2 dữ kiện tối đa mức 4, 3 dữ kiện mới tới mức 5; nếu không có dữ kiện kinh nghiệm nào ("Số lượng", "Thời gian làm việc", "Mô tả công việc") thì tối đa mức 2. Các mức vượt giới hạn bị mờ; rê chuột hoặc chuyển tiêu điểm vào mức đó để xem lý do. Khi mức bị hạ, ngay dưới thanh mức hiện ghi chú (ví dụ: "AI đề xuất mức 4/5 nhưng căn cứ hiện tại chỉ cho phép tối đa mức 2. Chọn thêm dữ kiện kinh nghiệm để dùng mức này."). Mức đã hạ khác mức AI, nên ô lý do (không bắt buộc) cũng hiện ra.
 - Nếu AI đề xuất có mức nhưng chưa chọn được dữ kiện làm căn cứ, ô mức để trống và hệ thống nhắc bạn tự chọn dữ kiện (ví dụ: "AI đề xuất mức 4/5. Chọn ít nhất một dữ kiện làm căn cứ để áp dụng mức này.").
 
 ### Chọn mức khác đề xuất AI
 
-Một khi phiếu chấm đang gắn với một đề xuất AI, phía trên nút lưu có dòng nhắc: "Đang lưu kèm đề xuất AI. Tiêu chí có mức khác AI được ghi vào lịch sử là nhân viên đã sửa đề xuất; ghi lý do là tùy chọn."
+Một khi phiếu chấm đang gắn với một đề xuất AI, thanh tổng điểm ở cuối tab "Chấm điểm" có dòng nhắc: "Đang lưu kèm đề xuất AI. Tiêu chí có mức khác AI được ghi vào lịch sử là nhân viên đã sửa đề xuất; ghi lý do là tùy chọn."
 
 Bạn có thể chọn mức khác AI ở bất kỳ tiêu chí nào, kể cả tiêu chí AI để "Chưa rõ", mà **không phải gõ lý do**. Bên dưới tiêu chí đó hiện ô "Lý do khác đề xuất AI (không bắt buộc)" và dòng "AI đề xuất: Mức 4/5. Lịch sử ghi nhận bạn chọn mức khác." Nếu muốn, gõ lý do vào ô này; để trống thì lịch sử ghi lý do của lần sửa đánh giá (nếu có), hoặc câu "Nhân viên chọn mức khác đề xuất AI."
 
-Sau khi kiểm tra kỹ căn cứ, mức điểm và các lý do, bấm "Lưu đánh giá". Nếu hồ sơ đã có đánh giá lưu trước đó, nút là "Lưu phiên bản mới" và chỉ bấm được sau khi bạn nhập "Lý do sửa đánh giá". Lưu xong, hệ thống báo "Đã lưu đánh giá.", cập nhật "Tổng điểm", "Khuyến nghị", "Lịch sử đánh giá" và tự bỏ gắn đề xuất AI.
+Thanh tổng điểm luôn nằm ở đáy khung, kể cả khi bạn cuộn danh sách tiêu chí. Trong lúc sửa, thanh hiện tổng tạm tính và chữ "chưa lưu"; tab "Chấm điểm" cũng có dấu chấm báo còn thay đổi chưa lưu. Sau khi kiểm tra kỹ căn cứ, mức điểm và các lý do, bấm "Lưu đánh giá" trên thanh này. Nếu hồ sơ đã có đánh giá lưu trước đó, nút là "Lưu phiên bản mới" và chỉ bấm được sau khi bạn nhập "Lý do sửa đánh giá". Lưu xong, hệ thống báo "Đã lưu đánh giá.", cập nhật "Tổng điểm đã lưu", "Khuyến nghị", lịch sử ở tab "Lịch sử" và tự bỏ gắn đề xuất AI.
 
-Nếu còn tiêu chí "Chưa rõ" có trọng số, "Tổng điểm" hiện "Chưa đủ dữ kiện để tính tổng" và "Khuyến nghị" là "Chờ bổ sung". Đây là chủ ý: "Chưa rõ" không bao giờ bị tính là 0 điểm.
+Nếu còn tiêu chí "Chưa rõ" có trọng số, "Tổng điểm đã lưu" hiện "Chưa đủ dữ kiện để tính tổng" và "Khuyến nghị" là "Chờ bổ sung". Đây là chủ ý: "Chưa rõ" không bao giờ bị tính là 0 điểm.
 
 ### Bỏ gắn đề xuất AI
 
-Nút "Bỏ gắn đề xuất AI" ở góc trên khối đề xuất chỉ hiện khi phiếu đang gắn đề xuất. Nếu chỉ muốn tham khảo AI thì không cần bấm "Dùng đề xuất". Nếu đã gắn mà không muốn lưu phiếu kèm đề xuất nữa, bấm "Bỏ gắn đề xuất AI": các mức và dữ kiện đã chọn được giữ, nhưng các lý do khác AI đã nhập sẽ bị xóa.
+Nút "Bỏ gắn đề xuất AI" ở dải đề xuất của tab "Chấm điểm" chỉ hiện khi phiếu đang gắn đề xuất. Nếu chỉ muốn tham khảo AI thì không cần bấm "Dùng đề xuất". Nếu đã gắn mà không muốn lưu phiếu kèm đề xuất nữa, bấm "Bỏ gắn đề xuất AI": các mức và dữ kiện đã chọn được giữ, nhưng các lý do khác AI đã nhập sẽ bị xóa.
 
 Nếu bạn đã gắn một đề xuất cũ rồi mới bấm chạy lại AI và có đề xuất mới hơn, hệ thống sẽ hiện dòng nhắc: "Đang gắn đề xuất từ lần chạy trước. Chọn “Dùng tất cả đề xuất” để gắn đề xuất đang hiện, hoặc chọn “Bỏ gắn đề xuất AI”." Bạn chỉ cần chọn một trong hai nút theo nhu cầu.
 
@@ -174,7 +174,7 @@ Hệ thống luôn gắn mỗi bản đề xuất AI với đúng phiên bản C
 
 ### AI chưa khả dụng
 
-Khi tính năng AI đang tắt hoặc máy chưa đủ điều kiện chạy mô hình, khối đề xuất hiện thông báo "AI chưa khả dụng" kèm lý do cụ thể và dòng "Bạn vẫn có thể chấm thủ công theo bộ tiêu chí." Nút "Chạy đề xuất AI" sẽ bị khóa, nhưng toàn bộ bảng chấm điểm thủ công bên dưới vẫn hoạt động bình thường.
+Khi tính năng AI đang tắt hoặc máy chưa đủ điều kiện chạy mô hình, khối đề xuất hiện thông báo "AI chưa khả dụng" kèm lý do cụ thể và dòng "Bạn vẫn có thể chấm thủ công theo bộ tiêu chí." Nút "Chạy đề xuất AI" sẽ bị khóa, nhưng tab "Chấm điểm" vẫn chấm thủ công được bình thường.
 
 ![AI chưa khả dụng](01-ai-chua-kha-dung.png)
 

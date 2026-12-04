@@ -1703,7 +1703,8 @@
 /* Review tabs: no enclosing pill; Radix selection and keyboard focus stay distinct. */
 .new-workspace .review-tabs [role="tablist"] {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   width: 100%;
   height: auto;
   gap: 4px;

@@ -27,7 +27,7 @@ import {
 } from "./commands";
 import { CreateApplicationDialog } from "./create-dialog";
 import { StageDialog } from "./stage-dialog";
-import { AssessmentPanel } from "./assessment";
+import { AssessmentPanel } from "./review/assessment-panel";
 import "./style.css";
 
 type Editor = { kind: "create" } | { kind: "move"; base: Application };
