@@ -57,6 +57,9 @@
             "title": "Request Timeout Ms",
             "type": "integer"
           },
+          "screening": {
+            "$ref": "#/components/schemas/ScreeningSettings"
+          },
           "web_host": {
             "title": "Web Host",
             "type": "string"
@@ -83,7 +86,8 @@
           "web_port",
           "request_timeout_ms",
           "release_kind",
-          "company_ui"
+          "company_ui",
+          "screening"
         ],
         "title": "ClientConfiguration",
         "type": "object"
@@ -129,6 +133,30 @@
         ],
         "title": "Profile",
         "type": "string"
+      },
+      "ScreeningSettings": {
+        "additionalProperties": false,
+        "description": "Batch screening: how many CVs one drop accepts (also the size cap of one run) and how\noften the board rereads while files and AI jobs are still in progress.",
+        "properties": {
+          "board_poll_ms": {
+            "maximum": 60000.0,
+            "minimum": 1000.0,
+            "title": "Board Poll Ms",
+            "type": "integer"
+          },
+          "max_files_per_batch": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Max Files Per Batch",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_files_per_batch",
+          "board_poll_ms"
+        ],
+        "title": "ScreeningSettings",
+        "type": "object"
       }
     }
   },

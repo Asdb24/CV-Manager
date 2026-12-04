@@ -11,6 +11,8 @@ from cv_api.pdf_validation import MAX_PDF_INPUT_BYTES
 
 PDF_CONTENT_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/[^/]+/content\Z")
 PDF_BODY_PATH = re.compile(r"/staff/v1/candidates/[^/]+/pdfs/uploads/[^/]+/bytes\Z")
+# A dropped CV read in memory to prefill the batch intake; its route bounds the body itself.
+INTAKE_PREVIEW_PATH = "/staff/v1/intake/preview"
 PDF_EXTRACTION_PATH = re.compile(
     r"/staff/v1/candidates/[^/]+/pdfs/[^/]+/extraction(?:/(?:pages|assertions)/[^/]+)?\Z"
 )
@@ -77,7 +79,9 @@ class AuthenticationBoundary:
                 headers={"Cache-Control": "no-store"},
             )(scope, receive, send)
             return
-        pdf_upload = scope["method"] == "PUT" and PDF_BODY_PATH.fullmatch(path) is not None
+        pdf_upload = (scope["method"] == "PUT" and PDF_BODY_PATH.fullmatch(path) is not None) or (
+            scope["method"] == "POST" and path == INTAKE_PREVIEW_PATH
+        )
         pdf_read = (
             scope["method"] == "GET"
             and (
