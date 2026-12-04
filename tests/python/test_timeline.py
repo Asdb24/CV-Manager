@@ -700,6 +700,34 @@ def test_short_spells_run_rules() -> None:
     )
 
 
+def test_a_current_job_is_never_a_short_spell() -> None:
+    # Someone who started their current job three months ago has not left it after three.
+    timeline = build(
+        [
+            _assertion("work_period", _ym(2025, 10), _ym(2026, 1)),
+            _assertion("work_period", _ym(2026, 2), _ym(2026, 6)),
+            _assertion("work_period", _ym(2026, 8), _open()),
+        ],
+        today=TODAY,
+    )
+    assert [note.code for note in timeline.notes] == []
+    assert timeline.spans[-1].open_ended
+
+
+def test_negated_periods_are_left_out() -> None:
+    timeline = build(
+        [
+            _assertion("work_period", _ym(2020, 1), _ym(2021, 12)),
+            _assertion("work_period", _ym(2022, 1), _ym(2023, 12), polarity="negated"),
+            _assertion("work_period", _ym(2024, 1), _ym(2024, 12)),
+        ],
+        today=TODAY,
+    )
+    assert len(timeline.spans) == 2
+    assert timeline.work_months == 36
+    assert [note.code for note in timeline.notes] == ["GAP"]
+
+
 def test_unordered_undated_and_ignored_assertions() -> None:
     assertions = [
         _assertion(

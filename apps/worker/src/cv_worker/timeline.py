@@ -104,7 +104,8 @@ def _resolve_bound(part: DatePart, *, default_month: int) -> tuple[Month, bool] 
 
 
 def _resolve_assertion(assertion: Assertion, today: Month) -> _ResolvedSpan | Note | None:
-    if assertion.period is None:
+    # A negated period ("chưa từng làm ...") is not a time the candidate was active.
+    if assertion.period is None or assertion.polarity != "asserted":
         return None
     if assertion.kind == "work_period":
         span_kind: Literal["work", "education"] = "work"
@@ -362,7 +363,8 @@ def _short_spell_notes(
         run.clear()
 
     for entry in work_entries:
-        if entry.end_idx - entry.start_idx + 1 < short_spell_months:
+        # A current job is not over, so its length so far says nothing about how long it lasts.
+        if not entry.span.open_ended and entry.end_idx - entry.start_idx + 1 < short_spell_months:
             run.append(entry)
         else:
             _flush()
