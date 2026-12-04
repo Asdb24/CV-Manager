@@ -23,12 +23,12 @@
     "source": {
       "cv_api.pdf_validation": "be10adfb3b52750f8056ec1abe92f29de30551ef86c72c949c13651f96024a18",
       "cv_worker.pdf_extract": "b7f12fc83d08f4c385860ccff15da56ebda474c592ecf7be9a949e3521274489",
-      "cv_worker.pdf_normalization": "65397cce1caed062feaf8184bb700c30804d671f2a0cecfe00903cc08941cf5f",
+      "cv_worker.pdf_normalization": "907ca4fcaa96cda780d4eaedb41c2b20ce0edb29121e21f35f06b49fcf3c3570",
       "cv_worker.pdf_ontology": "ad723051f80843f712eeaf48c7447d89cd79feffd51852a34ffc204906ec1e29",
       "cv_worker.pdf_text": "4d918706c8fd5128d66808d8bcca1672b4caa48b178dd82b4f526920e3fa6136"
     },
     "unicode": "15.1.0"
   },
-  "test_profile_definition_sha256": "31140becfdea9ff182c1efcb0d6c3e5fe712efbccadca6562b9f32c262f6d43f",
+  "test_profile_definition_sha256": "8856f0ff7448679f3ab3db7c0ff5a1c6e258e90e7ab95101f17abf4d982c6a7e",
   "verification_profile": "test"
 }

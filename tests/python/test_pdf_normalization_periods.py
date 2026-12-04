@@ -73,6 +73,19 @@ def test_a_positional_word_does_not_qualify_a_period() -> None:
     ]
 
 
+def test_a_qualifier_still_bounds_a_number_behind_punctuation() -> None:
+    # Codex review of PR #28: "About (5 years)" and "Khoảng: 5 năm" are approximate, so the
+    # duration must stay source text and never become an exact 60 months.
+    extraction = _normalized(
+        "KINH NGHIỆM LÀM VIỆC",
+        "About (5 years) of experience",
+        "Khoảng: 5 năm kinh nghiệm",
+        "Trên ~3 năm quản lý kho",
+        'Hơn "2" năm bán hàng',
+    )
+    assert [item.quantity for item in extraction.assertions if item.quantity] == []
+
+
 def test_more_vietnamese_section_headings() -> None:
     extraction = _normalized(
         "KINH NGHIỆM LÀM VIỆC",

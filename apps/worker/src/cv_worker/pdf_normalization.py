@@ -127,9 +127,10 @@ _QUALIFIED_QUANTITY = re.compile(
     r"ít nhất|nhiều nhất|tối thiểu|tối đa|không dưới|không quá|"
     r"xấp xỉ|ước tính|trở lên|trở xuống)\b|"
     # Words that also say where ("trên bàn", "dưới sự hướng dẫn", "under the CFO") qualify
-    # only a number after them, or one on the next line when they end the line.
+    # only a number after them, through punctuation ("About (5 years)", "Khoảng: 5 năm"), or
+    # one on the next line when they end the line.
     r"\b(?:over|under|above|below|about|around|hơn|dưới|trên|khoảng|gần|tầm|chừng)\b"
-    r"(?=\s*(?:[0-9]|$))|"
+    r"(?=[\s(\[{:\"'“”‘’~≈]*(?:[0-9]|$))|"
     r"[<>]=?|[≤≥~≈]|[0-9]\s*\+|"
     r"\b(?:years?|months?|weeks?|days?|năm|tháng|tuần|ngày)\s*\+",
     re.IGNORECASE,
