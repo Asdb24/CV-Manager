@@ -130,15 +130,18 @@ export function confirmedLevel(
   return rating ? rating.level : "none";
 }
 
-/** The facts the confirmed rating cites, by review id. */
+/**
+ * The facts the confirmed rating cites, as the assessment recorded them: a fact corrected or
+ * rejected since still shows the basis the level was saved on.
+ */
 export function confirmedFacts(
   context: AssessmentContext,
   criterionKey: string,
-): string[] {
+): AssessmentRecord["ratings"][number]["evidence"] {
   const rating = confirmedRecord(context)?.ratings.find(
     (item) => item.criterion_key === criterionKey,
   );
-  return rating?.evidence.map((fact) => fact.review_id) ?? [];
+  return rating?.evidence ?? [];
 }
 
 /** The AI's reading of a criterion, when its proposal was made for this rubric. */

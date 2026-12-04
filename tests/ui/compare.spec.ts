@@ -203,11 +203,15 @@ const CONTEXTS: Record<Key, AssessmentContext> = {
     [record("a", [4, 3, null], null, "pending")],
     proposal("a", 4, LONG_QUOTE),
   ),
-  b: context(
-    "b",
-    [record("b", [1, 3, 2], "2.10", "xem_xet")],
-    proposal("b", null, "Python cơ bản"),
-  ),
+  // Bình's cited fact was rejected after the save: the saved basis still shows.
+  b: {
+    ...context(
+      "b",
+      [record("b", [1, 3, 2], "2.10", "xem_xet")],
+      proposal("b", null, "Python cơ bản"),
+    ),
+    facts: [],
+  },
   c: context("c", [], null),
   d: context("d", [record("d", [2, 2, 3], "2.20", "xem_xet")], null),
   e: context("e", [], null, RUBRIC_2),
@@ -474,6 +478,12 @@ test("a quote expands and opens the candidate's CV at its page", async ({
   await python.getByRole("button", { name: /^Xem trang 2 trong CV: / }).click();
   await expect(dialog.getByText("cv-a-synthetic.pdf")).toBeVisible();
   await expect(dialog.getByText(/Trang 2\s*\/\s*2/u)).toBeVisible();
+  await page.keyboard.press("Escape");
+  // A fact rejected since the save still shows the basis of Bình's level.
+  await cell(page, 2, "Kinh nghiệm Python", 1)
+    .getByRole("button", { name: /^Xem trang 2 trong CV: / })
+    .click();
+  await expect(dialog.getByText("cv-b-synthetic.pdf")).toBeVisible();
   // Read only here: no way to change the citation.
   await page.keyboard.press("Escape");
   await expect(python.getByRole("button", { name: /^Bỏ căn cứ/u })).toHaveCount(

@@ -110,7 +110,10 @@ test("confirmed levels: Unknown is null, unrated is 'none', never 0", () => {
   assert.equal(confirmedLevel(rated, "sql"), null);
   assert.equal(confirmedLevel(rated, "docker"), "none");
   assert.equal(confirmedLevel(context("b"), "python"), "none");
-  assert.deepEqual(confirmedFacts(rated, "python"), ["fact-python"]);
+  assert.deepEqual(
+    confirmedFacts(rated, "python").map((fact) => fact.review_id),
+    ["fact-python"],
+  );
   assert.deepEqual(confirmedFacts(rated, "docker"), []);
   // An assessment made against another rubric version does not count here.
   const older = context("c", {

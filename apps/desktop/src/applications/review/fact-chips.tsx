@@ -32,11 +32,14 @@ function matches(fact: Fact, query: string, kind: string): boolean {
 /**
  * The facts a criterion cites, as chips that turn the CV to their page, and a picker that
  * filters the reviewed facts by text and kind. Without `onChange` the chips are read only.
+ * `pool` is where cited ids resolve: the context's usable facts unless given, such as the
+ * evidence a saved rating recorded.
  */
 export function FactChips({
   context,
   title,
   cited,
+  pool = context.facts,
   disabled,
   onChange,
 }: {
@@ -44,6 +47,7 @@ export function FactChips({
   /** The criterion's title, for the names of the controls. */
   title: string;
   cited: string[];
+  pool?: readonly Fact[];
   disabled: boolean;
   onChange?: (facts: string[]) => void;
 }) {
@@ -52,7 +56,7 @@ export function FactChips({
   const showCvPage = useContext(CvPageTarget);
   const searchId = useId();
   const chosen = cited
-    .map((id) => context.facts.find((fact) => fact.review_id === id))
+    .map((id) => pool.find((fact) => fact.review_id === id))
     .filter((fact): fact is Fact => fact !== undefined);
   const kinds = Array.from(
     new Set(context.facts.map((fact) => fact.kind ?? "")),

@@ -563,7 +563,8 @@ function CriterionCell({
           <FactChips
             context={context}
             title={`${criterion.title} của ${name}`}
-            cited={cited}
+            cited={cited.map((fact) => fact.review_id)}
+            pool={cited}
             disabled
           />
         </CvPageTarget.Provider>
