@@ -85,6 +85,12 @@ MESSAGES_VI = {
     "AI_CV_TEXT_INVALID": "Không kiểm chứng được phần chữ đã trích xuất của CV; hãy chấm tay.",
     "AI_INPUT_INVALID": "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
     "AI_RUNNER_FAILED": "Lượt chạy AI gặp lỗi không mong đợi; hãy thử lại hoặc chấm tay.",
+    # The rubric assistant (rubric_draft).
+    "AI_TASK_BUSY": "Bạn đang có một yêu cầu AI chưa xong; chờ yêu cầu đó xong rồi gửi tiếp.",
+    "RUBRIC_DRAFT_INPUT_TOO_LONG": (
+        "Mô tả công việc, các yêu cầu và bản nháp trước quá dài để mô hình AI đọc hết; "
+        "rút gọn yêu cầu hoặc bắt đầu cuộc trao đổi mới."
+    ),
 }
 INPUT_TOO_LONG = "AI_INPUT_TOO_LONG"
 # The error type the pinned server gives a prompt longer than its context.

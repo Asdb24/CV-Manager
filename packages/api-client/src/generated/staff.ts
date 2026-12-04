@@ -862,6 +862,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request */
+        post: operations["requestRubricDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State */
+        get: operations["getRubricDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/companies/{company_id}/restore": {
         parameters: {
             query?: never;
@@ -3319,6 +3353,19 @@ export interface components {
             /** Restored Revision */
             restored_revision: number;
         };
+        /**
+         * RubricAssistError
+         * @description A refused request. `reason` is set for RUBRIC_ASSIST_UNAVAILABLE: why the assistant
+         *     cannot run now (a readiness code).
+         */
+        RubricAssistError: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Reason */
+            reason?: string | null;
+        };
         /** RubricBounds */
         RubricBounds: {
             /** Criteria Limit */
@@ -3364,6 +3411,59 @@ export interface components {
              * @constant
              */
             unknown: "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate";
+        };
+        /** RubricDraftAccepted */
+        RubricDraftAccepted: {
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+        };
+        /**
+         * RubricDraftRequest
+         * @description One turn of the conversation. `previous_draft_id` continues a conversation: the new
+         *     requirement is applied to that draft, which must be this user's, for this position, and
+         *     still in memory.
+         */
+        RubricDraftRequest: {
+            /**
+             * Jd Id
+             * Format: uuid
+             */
+            jd_id: string;
+            /** Previous Draft Id */
+            previous_draft_id?: string | null;
+            /** Requirement */
+            requirement: string;
+            /** Source Ids */
+            source_ids: string[];
+        };
+        /** RubricDraftResult */
+        RubricDraftResult: {
+            definition: components["schemas"]["RubricDefinition"];
+            /** Notes Vi */
+            notes_vi: string;
+            /** Prompt Version */
+            prompt_version: string;
+            quality: components["schemas"]["RubricQuality"];
+            /** Turn */
+            turn: number;
+        };
+        /** RubricDraftState */
+        RubricDraftState: {
+            /** Error Code */
+            error_code: string | null;
+            /** Message */
+            message: string | null;
+            /** Queue Ahead */
+            queue_ahead: number;
+            result: components["schemas"]["RubricDraftResult"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "completed" | "failed" | "expired";
         };
         /** RubricErrorRecord */
         RubricErrorRecord: {
@@ -8403,6 +8503,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RubricErrorRecord"];
+                };
+            };
+        };
+    };
+    requestRubricDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+                position_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RubricDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricDraftAccepted"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+        };
+    };
+    getRubricDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                company_id: string;
+                draft_id: string;
+                position_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricDraftState"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricAssistError"];
                 };
             };
         };

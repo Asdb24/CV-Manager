@@ -19,6 +19,13 @@ The runner has no staff session. Its authority over a job is a random secret dra
 is queued and held only in this process's memory; the job row stores its SHA-256. A restarted
 API has lost every input and secret it held, so at startup each unfinished job of an earlier
 process is failed AI_INTERRUPTED.
+
+The same thread runs model tasks (ModelTask: the rubric assistant's drafts), which share the one
+model slot with the jobs. A task runs between two batches, never inside one: the runner looks at
+the tasks before it claims a batch, so while a task waits no new batch is claimed, and a task
+queued during a batch waits for that batch to end. Each staff user has at most one open task.
+A task lives only in this process's memory: its result is kept for `task_ttl_s`, and a restarted
+API knows none of them (the rubric assistant reports AI_INTERRUPTED for an id it does not know).
 """
 
 from __future__ import annotations
@@ -27,9 +34,10 @@ import hashlib
 import logging
 import secrets
 import threading
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
@@ -59,6 +67,8 @@ from cv_worker.local_ai.supervisor import (
     Launcher,
     LocalAIError,
     LocalAIPaths,
+    ModelClient,
+    ModelRole,
     Preflight,
     Supervisor,
     pinned_preflight,
@@ -96,6 +106,11 @@ SHUTDOWN_JOIN_S = 10.0
 LEASE_RETRY_S = (0.5, 1.0, 2.0)
 # Supervisor logs, one per role, below Dependencies.temporary_root.
 LOG_FOLDER = "local-ai"
+# A staff user who already has a task queued or running asks for another.
+TASK_BUSY = "AI_TASK_BUSY"
+# How long a finished task's result stays readable unless the runner is told otherwise; an
+# expired task is remembered as expired, without its result, for as long again.
+TASK_TTL_S = 1800.0
 
 
 class Evaluator(Protocol):
@@ -106,6 +121,11 @@ class Evaluator(Protocol):
     and refuses later ones."""
 
     def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]: ...
+
+    def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:
+        """Start the model of `role`, give it to `work`, stop it, and return what `work`
+        returned; within `budget_ms` from now, model start included."""
+        ...
 
     def stop(self) -> None: ...
 
@@ -146,6 +166,13 @@ class SupervisedEvaluator:
 
     def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
         return evaluate_leased(self._current(), leases, self._settings, on_done)
+
+    def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:
+        """`work` inside Supervisor.model: one model at a time, its memory watched, always
+        stopped afterwards."""
+        deadline = time.monotonic() + budget_ms / 1000
+        with self._current().model(role, deadline=deadline) as client:
+            return work(client)
 
     def stop(self) -> None:
         with self._lock:
@@ -290,6 +317,47 @@ class _Outcome:
     code: str
 
 
+@dataclass(frozen=True)
+class ModelTask:
+    """Work for one model run outside the job queue. `context` is the caller's own (which
+    position a draft is for); the runner keeps it with the task and never reads it."""
+
+    owner: UUID
+    role: ModelRole
+    budget_ms: int
+    work: Callable[[ModelClient], object]
+    context: object = None
+
+
+TaskPhase = Literal["queued", "running", "completed", "failed", "expired"]
+OPEN_TASK: frozenset[TaskPhase] = frozenset({"queued", "running"})
+
+
+@dataclass(frozen=True)
+class TaskState:
+    """What the owner of a task may read of it. `queue_ahead` counts the tasks queued before
+    it, and the batch or task running now."""
+
+    state: TaskPhase
+    queue_ahead: int
+    result: object
+    code: str | None
+    context: object
+
+
+@dataclass
+class _Task:
+    owner: UUID
+    context: object
+    # Dropped once the task starts: its input lives only as long as its run.
+    task: ModelTask | None
+    state: TaskPhase = "queued"
+    result: object = None
+    code: str | None = None
+    # time.monotonic() when it finished, or expired.
+    finished: float = field(default=0.0)
+
+
 class AiJobRunner:
     """The one background thread that runs AI jobs in this process (design option A).
 
@@ -310,6 +378,7 @@ class AiJobRunner:
         idle_poll_s: float = IDLE_POLL_S,
         join_timeout_s: float = SHUTDOWN_JOIN_S,
         lease_retry_s: Sequence[float] = LEASE_RETRY_S,
+        task_ttl_s: float = TASK_TTL_S,
     ) -> None:
         if batch_max_jobs < 1:
             raise ValueError("LOCAL_AI_BATCH_INVALID")
@@ -321,6 +390,7 @@ class AiJobRunner:
         self._idle_poll_s = idle_poll_s
         self._join_timeout_s = join_timeout_s
         self._lease_retry_s = tuple(lease_retry_s)
+        self._task_ttl_s = task_ttl_s
         # Stored on every job this process queues; the startup interrupt spares these jobs.
         self.runner_id = uuid4()
         # Insertion order is queue order.
@@ -328,7 +398,11 @@ class AiJobRunner:
         # Inputs of the claimed jobs of the batch being evaluated; a job's leaves once its
         # outcome is final or its lease refuses, the rest when the batch returns.
         self._running: dict[UUID, EvaluationInput] = {}
-        # Guards `_held` and `_running`.
+        # Model tasks by id, in the order they were queued.
+        self._tasks: dict[UUID, _Task] = {}
+        # True while a batch or a task runs.
+        self._busy = False
+        # Guards `_held`, `_running`, `_tasks` and `_busy`.
         self._held_lock = threading.Lock()
         # Outcomes not recorded yet, in the order they became final. Touched only by the runner.
         self._pending: list[_Outcome] = []
@@ -395,6 +469,87 @@ class AiJobRunner:
             self._thread.join(self._join_timeout_s)
             if self._thread.is_alive():
                 logger.warning("AI_RUNNER_STOP_TIMEOUT")
+        # No task starts any more; a running one fails AI_INTERRUPTED with its model process.
+        with self._held_lock:
+            for entry in self._tasks.values():
+                if entry.state == "queued":
+                    self._finish(entry, None, INTERRUPTED)
+
+    def submit_task(self, task: ModelTask) -> UUID:
+        """Queue a task and return its id. Refused with TASK_BUSY while its owner has another
+        task queued or running, and with AI_INTERRUPTED once the runner is stopping."""
+        with self._held_lock:
+            self._expire()
+            if self._stopping.is_set():
+                raise LocalAIError(INTERRUPTED)
+            if any(t.owner == task.owner and t.state in OPEN_TASK for t in self._tasks.values()):
+                raise LocalAIError(TASK_BUSY)
+            identity = uuid4()
+            self._tasks[identity] = _Task(task.owner, task.context, task)
+        self._wake.set()
+        return identity
+
+    def task_state(self, identity: UUID, owner: UUID) -> TaskState | None:
+        """The task as its owner may read it; None for a task this process does not know or
+        that is someone else's."""
+        with self._held_lock:
+            self._expire()
+            entry = self._tasks.get(identity)
+            if entry is None or entry.owner != owner:
+                return None
+            ahead = 0
+            if entry.state == "queued":
+                queued = [key for key, t in self._tasks.items() if t.state == "queued"]
+                ahead = queued.index(identity) + (1 if self._busy else 0)
+            return TaskState(entry.state, ahead, entry.result, entry.code, entry.context)
+
+    def _finish(self, entry: _Task, result: object, code: str | None) -> None:
+        entry.task = None
+        entry.state = "completed" if code is None else "failed"
+        entry.result = result
+        entry.code = code
+        entry.finished = time.monotonic()
+
+    def _expire(self) -> None:
+        """Called with `_held_lock` held: a finished result older than the TTL leaves memory,
+        and the task is remembered as expired for as long again."""
+        now = time.monotonic()
+        for identity, entry in list(self._tasks.items()):
+            if entry.state in OPEN_TASK or now - entry.finished <= self._task_ttl_s:
+                continue
+            if entry.state == "expired":
+                del self._tasks[identity]
+            else:
+                entry.state, entry.result, entry.finished = "expired", None, now
+
+    def _run_task(self) -> bool:
+        """Run the oldest queued task, if any; True when one ran."""
+        with self._held_lock:
+            identity = next((k for k, t in self._tasks.items() if t.state == "queued"), None)
+            if identity is None:
+                return False
+            entry = self._tasks[identity]
+            task, entry.task, entry.state = entry.task, None, "running"
+            self._busy = True
+        result: object = None
+        code: str | None = None
+        try:
+            if task is None:
+                raise LocalAIError(RUNNER_FAILED)
+            result = self._evaluator.run(task.role, task.work, task.budget_ms)
+        except LocalAIError as error:
+            code = error.code
+        except Exception:
+            # Never an input in the log: the exception names code locations only.
+            logger.exception("AI_TASK_CRASHED task=%s", identity)
+            code = RUNNER_FAILED
+        finally:
+            del task
+        with self._held_lock:
+            self._busy = False
+            self._finish(entry, result, code)
+        logger.info("AI_TASK_FINISHED task=%s code=%s", identity, code)
+        return True
 
     def _idle(self) -> None:
         self._wake.wait(self._idle_poll_s)
@@ -406,7 +561,11 @@ class AiJobRunner:
             if not self._interrupted:
                 self._interrupt()
             # Finished jobs are recorded before anything else is claimed.
-            if not self._settle():
+            settled = self._settle()
+            # A waiting task runs before the next batch is claimed; it needs no database.
+            if self._run_task():
+                continue
+            if not settled:
                 self._idle()
                 continue
             following = self._next()
@@ -541,6 +700,16 @@ class AiJobRunner:
             if stalled:
                 self._idle()
             return
+        with self._held_lock:
+            self._busy = True
+        try:
+            self._evaluate(claimed)
+        finally:
+            with self._held_lock:
+                self._busy = False
+
+    def _evaluate(self, claimed: Sequence[tuple[UUID, bytes]]) -> None:
+        """Evaluate the claimed jobs as one batch and record each outcome."""
         recorded: set[int] = set()
 
         def done(index: int, outcome: Outcome) -> None:

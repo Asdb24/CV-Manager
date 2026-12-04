@@ -1,5 +1,13 @@
-import { useState } from "react";
-import { Button, Checkbox, Field, Input, Select, Textarea } from "@cv/ui";
+import { useEffect, useRef, useState } from "react";
+import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  Select,
+  StateNotice,
+  Textarea,
+} from "@cv/ui";
 import { recommendationLabel } from "../format";
 import type {
   Bounds,
@@ -385,6 +393,7 @@ export function RubricForm({
   sources,
   bounds,
   disabled,
+  initialDefinition = null,
 }: {
   value: Definition;
   change: (value: Definition) => void;
@@ -392,13 +401,31 @@ export function RubricForm({
   sources: JobSource[];
   bounds: Bounds;
   disabled: boolean;
+  /** A draft the rubric assistant proposed: it replaces the form's content once, when a new
+   * one is given, and the form says it still needs staff review. */
+  initialDefinition?: Definition | null;
 }) {
   const update = (patch: Partial<Definition>) => {
     change({ ...value, ...patch });
   };
+  const prefilled = useRef<Definition | null>(null);
+  useEffect(() => {
+    if (initialDefinition === null || prefilled.current === initialDefinition)
+      return;
+    prefilled.current = initialDefinition;
+    change(structuredClone(initialDefinition));
+  }, [initialDefinition, change]);
   return (
     <fieldset disabled={disabled} className="rubric-author">
       <legend>Bộ tiêu chí đánh giá</legend>
+      {initialDefinition && (
+        <StateNotice kind="info" title="Bản nháp do AI đề xuất — cần duyệt">
+          <p>
+            Đọc và sửa từng tiêu chí, trọng số, nguồn và chính sách khuyến nghị
+            trước khi lưu hay duyệt. AI không lưu và không duyệt bộ tiêu chí.
+          </p>
+        </StateNotice>
+      )}
       <div className="position-fields">
         <Field label="Tên bộ tiêu chí">
           <Input

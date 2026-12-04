@@ -18,6 +18,7 @@ import type {
   SourceWrite,
 } from "@cv/api-client/position";
 import { RubricForm } from "./rubric-form";
+import { RubricAssistant } from "./rubric-assistant";
 import { positionRecord, rubricRecord } from "@cv/api-client/position";
 import {
   staffAuthorityKey,
@@ -256,6 +257,8 @@ export function PositionWorkspace({
   const [rubricEditor, setRubricEditor] = useState(
     initial?.rubricEditor ?? false,
   );
+  // The rubric assistant's draft that prefilled the editor, until staff start another one.
+  const [aiDraft, setAiDraft] = useState<Definition | null>(null);
   const [archiveAsked, setArchiveAsked] = useState(false);
   const [restoreAsked, setRestoreAsked] = useState(false);
   const [jdAsked, setJdAsked] = useState<"draft" | "approved" | null>(null);
@@ -548,6 +551,8 @@ export function PositionWorkspace({
           setSourceDraft(patch.sourceDraft);
         }
         if (saved.rubric) {
+          // Saved by staff: the form now holds their rubric, no longer the AI's draft.
+          setAiDraft(null);
           setDefinitionBase(saved.rubric.id);
           setReport(saved.rubric.quality);
           setReviewed([]);
@@ -708,6 +713,7 @@ export function PositionWorkspace({
     setTitle("");
 
     setRubricEditor(false);
+    setAiDraft(null);
     setDefinition(blankDefinition());
     setDefinitionBase(null);
     setReport(null);
@@ -1667,6 +1673,7 @@ export function PositionWorkspace({
                       disabled={disabled || rubricAfter !== null}
                       onClick={() => {
                         setDefinition(structuredClone(rubric.definition));
+                        setAiDraft(null);
                         setDefinitionBase(rubrics.at(-1)?.id ?? null);
                         setReport(rubric.quality);
                         setReviewed([]);
@@ -1691,6 +1698,7 @@ export function PositionWorkspace({
                 disabled={disabled || rubricAfter !== null}
                 onClick={() => {
                   setDefinition(blankDefinition());
+                  setAiDraft(null);
                   setDefinitionBase(rubrics.at(-1)?.id ?? null);
                   setReport(null);
                   setReviewed([]);
@@ -1699,9 +1707,29 @@ export function PositionWorkspace({
               >
                 Soạn bộ tiêu chí mới
               </Button>
+              {canWrite && !position.archived_at && (
+                <RubricAssistant
+                  key={position.id}
+                  session={session}
+                  companyId={companyId}
+                  positionId={position.id}
+                  jds={jds}
+                  sources={sources}
+                  defaultJdId={position.current_jd_id ?? jds.at(-1)?.id ?? ""}
+                  disabled={disabled || rubricAfter !== null}
+                  onApply={(next, result) => {
+                    setAiDraft(next);
+                    setDefinitionBase(rubrics.at(-1)?.id ?? null);
+                    setReport(result.quality);
+                    setReviewed([]);
+                    setRubricEditor(true);
+                  }}
+                />
+              )}
               {rubricEditor && bounds && (
                 <>
                   <RubricForm
+                    initialDefinition={aiDraft}
                     value={definition}
                     change={(next) => {
                       setDefinition(next);

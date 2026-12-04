@@ -1,0 +1,362 @@
+"""The rubric assistant over HTTP: a draft shares the AI runner's model slot, is kept in memory
+for its owner only, and never writes to the database. No test loads a real model; the stub
+evaluator's stand-in model gives a fixed chat answer."""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Iterator
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from cv_api import rubric_assist
+from cv_worker.local_ai.supervisor import ModelRole
+from phase12_fixture import network_workspace
+from psycopg import sql
+from test_ai_assessments import (
+    WAIT_S,
+    AiCase,
+    ai_case,
+    request_ai,
+    store_extraction,
+    wait_done,
+    wait_for,
+)
+from test_ai_proposal_sql import second_application
+from test_phase12_backend import (
+    Recruitment,
+    approved_position,
+    authority,
+    checked,
+    setup_recruitment,
+)
+
+
+def criterion(title: str, weight: int) -> dict[str, Any]:
+    return {
+        "title": title,
+        "description": f"Kinh nghiệm {title} trong công việc.",
+        "evidence_requirement": f"Dự án dùng {title}; CV chưa thể hiện thì để Chưa rõ.",
+        "levels": [f"Năng lực {title} bậc {n} được mô tả rõ." for n in "abcde"],
+        "weight": weight,
+        "mandatory": title == "Python",
+    }
+
+
+def chat(content: str) -> dict[str, object]:
+    return {"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}
+
+
+GOOD = chat(
+    json.dumps(
+        {
+            "criteria": [criterion("Python", 40), criterion("SQL", 20), criterion("Docker", 20)],
+            "notes_vi": "Chưa rõ yêu cầu tiếng Anh.",
+        },
+        ensure_ascii=False,
+    )
+)
+
+
+@pytest.fixture
+def ai(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Iterator[AiCase]:
+    with ai_case(pytestconfig, monkeypatch, tmp_path, fake=False) as case:
+        case.stub.task_answer = GOOD
+        yield case
+
+
+def drafts(r: Recruitment) -> str:
+    p = r.position
+    return f"/staff/v1/companies/{p['company_id']}/positions/{p['position_id']}/rubric-drafts"
+
+
+def source_id(r: Recruitment) -> str:
+    p = r.position
+    page = checked(
+        r.workspace.client.get(
+            f"/staff/v1/companies/{p['company_id']}/positions/{p['position_id']}"
+            "/job-source-versions",
+            headers=r.admin.headers(),
+        )
+    )
+    return str(page["items"][0]["id"])
+
+
+def ask(
+    r: Recruitment,
+    requirement: str = "Cần backend Python, SQL và Docker; Python là bắt buộc.",
+    *,
+    previous: str | None = None,
+    sources: list[str] | None = None,
+    jd: str | None = None,
+    staff: Any = None,
+) -> Any:
+    return r.workspace.client.post(
+        drafts(r),
+        headers=(staff or r.recruiter).headers(),
+        json={
+            "jd_id": jd or r.position["jd_id"],
+            "requirement": requirement,
+            "source_ids": [source_id(r)] if sources is None else sources,
+            "previous_draft_id": previous,
+        },
+    )
+
+
+def state(r: Recruitment, draft: str, staff: Any = None) -> dict[str, Any]:
+    return checked(
+        r.workspace.client.get(f"{drafts(r)}/{draft}", headers=(staff or r.recruiter).headers())
+    )
+
+
+def finished(r: Recruitment, draft: str, staff: Any = None) -> dict[str, Any]:
+    deadline = time.monotonic() + WAIT_S
+    while True:
+        value = state(r, draft, staff)
+        if value["state"] in ("completed", "failed"):
+            return value
+        assert time.monotonic() < deadline, value
+        time.sleep(0.02)
+
+
+# The authentication binding of each pooled connection (cv.auth_bind): every authenticated
+# request rewrites its row, reads included, so it says nothing about what a route writes.
+AUTH_BINDING = "transaction_context"
+
+
+def snapshot(r: Recruitment) -> dict[str, list[str]]:
+    """Every row of every table of the cv schema but the authentication binding."""
+    with r.workspace.connect() as db:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        tables = [
+            name
+            for (name,) in db.execute(
+                "SELECT tablename FROM pg_tables WHERE schemaname='cv' ORDER BY 1"
+            )
+            if name != AUTH_BINDING
+        ]
+        return {
+            table: [
+                row
+                for (row,) in db.execute(
+                    sql.SQL("SELECT to_jsonb(t)::text FROM cv.{} t ORDER BY 1").format(
+                        sql.Identifier(table)
+                    )
+                )
+            ]
+            for table in tables
+        }
+
+
+def test_a_draft_is_normalised_for_staff_and_writes_nothing(ai: AiCase) -> None:
+    r = ai.r
+    rubric = checked(
+        r.workspace.client.get(
+            f"/staff/v1/companies/{r.position['company_id']}/positions/"
+            f"{r.position['position_id']}/rubric-definitions/{r.position['rubric_definition_id']}",
+            headers=r.admin.headers(),
+        )
+    )["definition"]
+    source = source_id(r)
+    before = snapshot(r)
+    accepted = checked(ask(r), 202)
+    done = finished(r, accepted["draft_id"])
+    assert snapshot(r) == before
+    assert ai.stub.tasks == [ModelRole.AI1] and ai.stub.batches == []
+    assert (done["state"], done["error_code"], done["queue_ahead"]) == ("completed", None, 0)
+    result = done["result"]
+    assert (result["prompt_version"], result["turn"]) == ("rd-v1", 1)
+    assert result["notes_vi"] == "Chưa rõ yêu cầu tiếng Anh."
+    definition = result["definition"]
+    assert [c["key"] for c in definition["criteria"]] == ["python", "sql", "docker"]
+    assert [c["weight"] for c in definition["criteria"]] == ["50", "25", "25"]
+    assert all(c["source_ids"] == [source] for c in definition["criteria"])
+    assert definition["criteria"][0]["mandatory"] == {"kind": "evidence_present"}
+    # The current rubric's title, policy and declared engine; the JD staff chose.
+    assert definition["policy"] == rubric["policy"]
+    assert definition["declared_engine"] == rubric["declared_engine"]
+    assert (definition["title"], definition["jd_id"]) == (rubric["title"], r.position["jd_id"])
+    issues = result["quality"]["issues"]
+    assert not [i for i in issues if i["severity"] == "error"]
+    assert {i["id"] for i in issues} == {
+        f"SEMANTIC_REVIEW:{k}" for k in ["python", "sql", "docker"]
+    }
+    assert result["quality"]["approval_ready"] is False
+    # What AI 1 read: the JD and the requirement, as data in the user turn.
+    [client] = ai.stub.clients
+    [request] = client.requests
+    user = request["messages"][1]["content"]  # type: ignore[index]
+    assert "Cần backend Python, SQL và Docker" in user and "Chưa có bản nháp trước." in user
+    # Staff save it through the existing flow, like a rubric they wrote.
+    p = r.position
+    saved = r.workspace.client.post(
+        f"/staff/v1/companies/{p['company_id']}/positions/{p['position_id']}/rubric-definitions",
+        headers=r.admin.headers(),
+        json={
+            "expected_revision": p["position_revision"],
+            "previous_id": p["rubric_definition_id"],
+            "status": "draft",
+            "definition": definition,
+            "reviewed_warnings": [],
+        },
+    )
+    assert checked(saved, 201)["rubric"]["status"] == "draft"
+
+
+def test_a_draft_waits_for_the_running_batch_and_no_batch_starts_before_it(ai: AiCase) -> None:
+    r = ai.r
+    first = r.create()
+    store_extraction(r, first)
+    ai.stub.gate.clear()
+    checked(request_ai(r, first), 202)
+    wait_for(lambda: len(ai.stub.inputs) == 1)
+    draft = checked(ask(r), 202)["draft_id"]
+    waiting = state(r, draft)
+    assert (waiting["state"], waiting["queue_ahead"]) == ("queued", 1)
+    # A job queued while the draft waits must not be claimed before the draft has run.
+    later = second_application(r, "SYNTHETIC sau bản nháp")
+    store_extraction(r, later)
+    checked(request_ai(r, later), 202)
+    ai.stub.task_gate.clear()
+    ai.stub.gate.set()
+    assert wait_done(r, first)["job"]["state"] == "completed"
+    wait_for(lambda: ai.stub.tasks == [ModelRole.AI1])
+    assert state(r, draft)["state"] == "running"
+    time.sleep(0.3)
+    assert ai.stub.batches == [1]
+    ai.stub.task_gate.set()
+    assert finished(r, draft)["state"] == "completed"
+    assert wait_done(r, later)["job"]["state"] == "completed"
+    assert ai.stub.batches == [1, 1]
+
+
+def test_a_conversation_continues_its_own_draft_up_to_the_turn_limit(ai: AiCase) -> None:
+    r = ai.r
+    limit = ai.settings.rubric_assistant.max_turns
+    draft = checked(ask(r, "Lượt 1."), 202)["draft_id"]
+    assert finished(r, draft)["result"]["turn"] == 1
+    for turn in range(2, limit + 1):
+        draft = checked(ask(r, f"Lượt {turn}.", previous=draft), 202)["draft_id"]
+        assert finished(r, draft)["result"]["turn"] == turn
+    last = ai.stub.clients[-1].requests[0]["messages"][1]["content"]  # type: ignore[index]
+    assert "1. Lượt 1.\n2. Lượt 2." in last and f"{limit}. Lượt {limit}." in last
+    assert "Bản nháp trước:" in last
+    refused = checked(ask(r, "Thêm nữa.", previous=draft), 422)
+    assert refused["code"] == "RUBRIC_DRAFT_TURNS_EXCEEDED"
+    # Another staff user cannot continue it, nor read it.
+    other = checked(ask(r, "Tiếp.", previous=draft, staff=r.admin), 409)
+    assert other["code"] == "RUBRIC_DRAFT_PREVIOUS_UNAVAILABLE"
+    unknown = state(r, draft, r.admin)
+    assert (unknown["state"], unknown["error_code"], unknown["result"]) == (
+        "failed",
+        "AI_INTERRUPTED",
+        None,
+    )
+
+
+def test_a_draft_belongs_to_its_position(ai: AiCase) -> None:
+    r = ai.r
+    here = checked(ask(r, staff=r.admin), 202)["draft_id"]
+    assert finished(r, here, r.admin)["state"] == "completed"
+    there = replace(r, position=approved_position(r.workspace, authority(r.business.admin)))
+    # The same staff user, in another position they may write: neither read nor continued.
+    read = state(there, here, r.admin)
+    assert (read["state"], read["error_code"], read["result"]) == (
+        "failed",
+        "AI_INTERRUPTED",
+        None,
+    )
+    refused = checked(ask(there, previous=here, staff=r.admin), 409)
+    assert refused["code"] == "RUBRIC_DRAFT_PREVIOUS_UNAVAILABLE"
+    assert state(r, here, r.admin)["state"] == "completed"
+
+
+def test_one_open_draft_per_staff_user(ai: AiCase) -> None:
+    r = ai.r
+    ai.stub.task_gate.clear()
+    first = checked(ask(r), 202)["draft_id"]
+    busy = checked(ask(r), 409)
+    assert busy["code"] == "RUBRIC_DRAFT_BUSY" and busy["message"]
+    other = checked(ask(r, staff=r.admin), 202)["draft_id"]
+    assert state(r, other, r.admin)["queue_ahead"] == 1
+    ai.stub.task_gate.set()
+    assert finished(r, first)["state"] == "completed"
+
+
+def test_a_failed_draft_reports_its_code(ai: AiCase) -> None:
+    r = ai.r
+    ai.stub.task_answer = chat('{"criteria":[],"notes_vi":""}')
+    done = finished(r, checked(ask(r), 202)["draft_id"])
+    assert (done["state"], done["error_code"], done["result"]) == (
+        "failed",
+        "AI_OUTPUT_INVALID",
+        None,
+    )
+    assert done["message"] == "Mô hình AI trả về kết quả không hợp lệ."
+
+
+def test_refused_requests_queue_nothing_and_write_nothing(ai: AiCase) -> None:
+    r = ai.r
+    before = snapshot(r)
+    client = r.workspace.client
+    assert client.post(drafts(r), json={}).status_code == 401
+    assert client.get(f"{drafts(r)}/{uuid4()}").status_code == 401
+    assert checked(ask(r, jd=str(uuid4())), 404)["code"] == "JD_NOT_FOUND"
+    assert checked(ask(r, sources=[str(uuid4())]), 422)["code"] == "RUBRIC_DRAFT_SOURCE_INVALID"
+    too_long = "x" * (ai.settings.rubric_assistant.max_requirement_chars + 1)
+    assert checked(ask(r, too_long), 422)["code"] == "RUBRIC_DRAFT_REQUIREMENT_INVALID"
+    assert checked(ask(r, "   "), 422)["code"] == "RUBRIC_DRAFT_REQUIREMENT_INVALID"
+    assert checked(ask(r, previous=str(uuid4())), 409)["code"] == (
+        "RUBRIC_DRAFT_PREVIOUS_UNAVAILABLE"
+    )
+    p = r.position
+    elsewhere = f"/staff/v1/companies/{p['company_id']}/positions/{uuid4()}/rubric-drafts"
+    response = client.post(
+        elsewhere,
+        headers=r.recruiter.headers(),
+        json={"jd_id": p["jd_id"], "requirement": "Python.", "source_ids": []},
+    )
+    assert response.status_code == 404
+    assert ai.stub.tasks == []
+    assert snapshot(r) == before
+
+
+def test_a_draft_from_an_earlier_process_is_reported_interrupted(ai: AiCase) -> None:
+    gone = state(ai.r, str(uuid4()))
+    assert (gone["state"], gone["error_code"]) == ("failed", "AI_INTERRUPTED")
+    assert gone["message"] == "Lượt chạy AI bị ngắt trước khi xong."
+
+
+def test_an_unpinned_assistant_prompt_stops_only_the_assistant(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(rubric_assist, "qualified", lambda *_: False)
+    with ai_case(pytestconfig, monkeypatch, tmp_path, fake=False) as case:
+        refused = checked(ask(case.r), 409)
+        assert (refused["code"], refused["reason"]) == (
+            "RUBRIC_ASSIST_UNAVAILABLE",
+            "RUBRIC_ASSIST_PROMPT_MISMATCH",
+        )
+        # CV assessments still run.
+        application = case.r.create()
+        store_extraction(case.r, application)
+        checked(request_ai(case.r, application), 202)
+        assert wait_done(case.r, application)["job"]["state"] == "completed"
+
+
+def test_without_local_ai_the_assistant_is_unavailable(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    with network_workspace(pytestconfig, monkeypatch, tmp_path) as workspace:
+        r = setup_recruitment(workspace)
+        refused = checked(ask(r), 409)
+        assert (refused["code"], refused["reason"]) == (
+            "RUBRIC_ASSIST_UNAVAILABLE",
+            "RUBRIC_ASSIST_DISABLED",
+        )

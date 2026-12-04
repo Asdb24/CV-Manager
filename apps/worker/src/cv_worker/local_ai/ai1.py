@@ -287,6 +287,10 @@ _GBNF_CHARS = {
 }
 
 
+# Most values a bounded integer range may have: each is one choice of its grammar rule.
+RANGE_CHOICES = 100
+
+
 class _Literal(NamedTuple):
     text: str
 
@@ -411,7 +415,26 @@ class _Gbnf:
         if kind == "integer" and schema.get("minimum") == 1 and len(schema) == 2:
             self.rules["positive-integer"] = "[1-9] [0-9]{0,15}"
             return ["positive-integer"]
+        if kind == "integer" and set(schema) == {"type", "minimum", "maximum"}:
+            return [self._integer_range(schema["minimum"], schema["maximum"])]
+        if kind == "boolean" and len(schema) == 1:
+            return ['( "true" | "false" )']
         raise ValueError("GRAMMAR_SCHEMA_UNSUPPORTED")
+
+    def _integer_range(self, least: object, most: object) -> str:
+        """A small closed range of natural numbers, each written as one choice (the rubric
+        assistant's weights: 1 to 60)."""
+        if not (
+            isinstance(least, int)
+            and isinstance(most, int)
+            and not isinstance(least, bool)
+            and not isinstance(most, bool)
+            and 0 <= least <= most <= least + RANGE_CHOICES
+        ):
+            raise ValueError("GRAMMAR_INTEGER_RANGE")
+        name = f"integer-{least}-{most}"
+        self.rules[name] = " | ".join(f'"{n}"' for n in range(least, most + 1))
+        return name
 
 
 def compact_grammar(schema: Mapping[str, Any]) -> str:
@@ -422,8 +445,8 @@ def compact_grammar(schema: Mapping[str, Any]) -> str:
     tokens, and the model indents (measured: a quarter to a third of the tokens of an answer);
     this grammar allows none. Only the subset ai1_schema uses is supported (closed objects with
     every property required, pinned or bounded arrays, bounded strings of TEXT_PATTERN,
-    SENTENCE_PATTERN or QUOTE_PATTERN, string enums, constants, integers from 1); anything else
-    raises ValueError."""
+    SENTENCE_PATTERN or QUOTE_PATTERN, string enums, constants, integers from 1, small closed
+    integer ranges and booleans); anything else raises ValueError."""
     gbnf = _Gbnf()
     root = _gbnf_sequence(gbnf.value(schema))
     rules = [f"root ::= {root}", *(f"{name} ::= {body}" for name, body in gbnf.rules.items())]
@@ -448,6 +471,10 @@ def largest_answer(schema: Mapping[str, Any], page: int = 1) -> object:
         return "x" * (schema["maxLength"] - 1) + "."
     if kind == "string":
         return "x" * schema["maxLength"]
+    if kind == "boolean":
+        return False
+    if kind == "integer" and "maximum" in schema:
+        return schema["maximum"]
     return page
 
 
