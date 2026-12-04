@@ -88,7 +88,18 @@ def fail(code: str) -> ScreeningError:
 
 # --- Preview helpers (pure) ---------------------------------------------------------------
 
-_HEADINGS = frozenset(alias.casefold() for aliases in SECTIONS.values() for alias in aliases)
+# Section headings and the title lines a CV often opens with are never a name.
+_TITLES = (
+    "curriculum vitae",
+    "resume",
+    "résumé",
+    "sơ yếu lý lịch",
+    "hồ sơ ứng viên",
+    "thông tin cá nhân",
+)
+_HEADINGS = frozenset(
+    [alias.casefold() for aliases in SECTIONS.values() for alias in aliases] + list(_TITLES)
+)
 _NAME_LABEL = re.compile(r"^(?:họ (?:và )?tên|full name|name|tên)\s*[:：]\s*", re.IGNORECASE)
 _NAME_LINES = 8
 _NAME_WORDS = (2, 6)

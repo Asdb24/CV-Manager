@@ -13,7 +13,12 @@ const timeout = config.network.request_timeout_ms;
 
 export default defineConfig({
   testDir: ".",
-  testMatch: ["m2-*.spec.ts", "review.spec.ts", "reports.spec.ts"],
+  testMatch: [
+    "m2-*.spec.ts",
+    "review.spec.ts",
+    "reports.spec.ts",
+    "screening.spec.ts",
+  ],
   outputDir: path.join(root, ".local/ui-m2"),
   fullyParallel: false,
   workers: 1,
