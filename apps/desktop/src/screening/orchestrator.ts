@@ -27,7 +27,14 @@ export type IntakePerson = Readonly<{
   phone: string;
 }>;
 export type CandidateRef = Readonly<{ id: string; revision: number }>;
-export type IntakeFailure = Readonly<{ code: string; message: string }>;
+/** `refused`: the server answered and stored nothing (a 4xx), so the content
+ * may change under a new key. Otherwise the outcome is unknown and only the
+ * same request with the same key may be sent again. */
+export type IntakeFailure = Readonly<{
+  code: string;
+  message: string;
+  refused: boolean;
+}>;
 type KeyName = "candidate" | "application" | "item" | "upload" | "ai";
 
 export type IntakeRow = Readonly<{
@@ -56,9 +63,11 @@ export function rowState(row: IntakeRow): IntakeState {
 /** A server or connection refusal; `code` is the API's error code. */
 export class IntakeError extends Error {
   readonly code: string;
-  constructor(code: string, message: string) {
+  readonly refused: boolean;
+  constructor(code: string, message: string, refused = false) {
     super(message);
     this.code = code;
+    this.refused = refused;
     this.name = "IntakeError";
   }
 }
@@ -122,14 +131,34 @@ export function intakeRow(
   };
 }
 
-/** Change a failed row's person before its candidate exists. A new key: the
- * old one was spent on different content. */
+function samePerson(a: IntakePerson, b: IntakePerson): boolean {
+  return (
+    a.display_name === b.display_name &&
+    a.email === b.email &&
+    a.phone === b.phone
+  );
+}
+
+/** Whether the person may still change: the candidate does not exist and no
+ * request with this content can have been stored. */
+export function personEditable(row: IntakeRow): boolean {
+  return (
+    row.step === "candidate" &&
+    !row.running &&
+    (row.failure === null || row.failure.refused)
+  );
+}
+
+/** Change the person of a row whose candidate step was refused, under a new
+ * key (the old one belongs to the refused content). An unchanged person keeps
+ * its key, and after an unknown outcome the person cannot change at all: a
+ * new key could create the candidate a second time. */
 export function editPerson(
   row: IntakeRow,
   person: IntakePerson,
   newKey: () => string,
 ): IntakeRow {
-  if (row.step !== "candidate" || row.running) return row;
+  if (samePerson(row.person, person) || !personEditable(row)) return row;
   return {
     ...row,
     person,
@@ -143,26 +172,30 @@ const extractionFailures: Partial<Record<ExtractionState, IntakeFailure>> = {
     code: "PDF_EXTRACTION_UNREADABLE",
     message:
       "Không đọc được chữ trong CV này. Mở hồ sơ để chấm tay hoặc tải bản PDF có chữ.",
+    refused: true,
   },
   failed: {
     code: "PDF_EXTRACTION_FAILED",
     message: "Trích xuất CV không thành công. Bấm Thử lại.",
+    refused: true,
   },
 };
 
-const stoppedFailure: IntakeFailure = {
+export const stoppedFailure: IntakeFailure = {
   code: "INTAKE_STOPPED",
   message: "Đã dừng. Bấm Thử lại để tiếp tục từ bước này.",
+  refused: false,
 };
 
 export function intakeFailure(error: unknown): IntakeFailure {
   if (error instanceof IntakeError)
-    return { code: error.code, message: error.message };
+    return { code: error.code, message: error.message, refused: error.refused };
   if (error instanceof DOMException && error.name === "AbortError")
     return stoppedFailure;
   return {
     code: "INTAKE_CONNECTION_LOST",
     message: "Chưa nhận được kết quả. Kiểm tra kết nối rồi bấm Thử lại.",
+    refused: false,
   };
 }
 
@@ -255,7 +288,7 @@ export async function advance(
         state = await ports.extractionState(candidate, documentId);
       }
       const failure = extractionFailures[state];
-      if (failure) throw new IntakeError(failure.code, failure.message);
+      if (failure) throw new IntakeError(failure.code, failure.message, true);
       if (state !== "complete" && state !== "partial")
         throw new IntakeError(
           "PDF_EXTRACTION_TIMEOUT",
@@ -386,6 +419,14 @@ export class IntakeQueue {
     const row = this.#snapshot.rows.find((item) => item.id === id);
     if (row && rowState(row) === "failed")
       this.#replace({ ...row, failure: null });
+    return this.run();
+  }
+
+  /** Put every row stopped by a sign-out or "stop" back in line, and run. */
+  resume(): Promise<void> {
+    for (const row of this.#snapshot.rows)
+      if (rowState(row) === "failed" && row.failure?.code === "INTAKE_STOPPED")
+        this.#replace({ ...row, failure: null });
     return this.run();
   }
 

@@ -43,7 +43,10 @@ function received<T>(result: Result<T>): T {
         ? `${record.message} ${detail}`
         : record.message
       : lost;
-  throw new IntakeError(code, message);
+  // A 4xx answer stored nothing; a timeout, throttle or 5xx leaves it unknown.
+  const status = result.response.status;
+  const refused = status >= 400 && status < 500 && ![408, 429].includes(status);
+  throw new IntakeError(code, message, refused);
 }
 
 async function call<T>(send: () => Promise<Result<T>>): Promise<T> {

@@ -116,3 +116,6 @@
 .screening-confirm td:first-child {
   overflow-wrap: anywhere;
 }
+.screening-resume {
+  justify-self: start;
+}

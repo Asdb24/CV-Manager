@@ -129,7 +129,13 @@ function OpenReview({ row }: { row: BoardRow }) {
   );
 }
 
-function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
+function ConfirmedTable({
+  rows,
+  runVersion,
+}: {
+  rows: BoardRow[];
+  runVersion: number;
+}) {
   return (
     <Table className="screening-table" aria-label="Hồ sơ đã xác nhận">
       <TableCaption>
@@ -160,6 +166,12 @@ function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
                   <small>
                     Chấm lúc {formatTimestamp(confirmed.assessed_at)}
                     {confirmed.ai_assisted ? ", có tham khảo đề xuất AI" : ""}
+                  </small>
+                )}
+                {confirmed && confirmed.rubric_version !== runVersion && (
+                  <small>
+                    Chấm theo bộ tiêu chí phiên bản {confirmed.rubric_version},
+                    lượt dùng phiên bản {runVersion}
                   </small>
                 )}
               </TableCell>
@@ -293,7 +305,7 @@ export function ScreeningBoardPage({
   const [rerunning, setRerunning] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(() => Date.now());
-  const queue = intakeFor(runId);
+  const queue = intakeFor(session, runId);
   const intake = useSyncExternalStore(
     queue?.subscribe ?? noSubscribe,
     queue?.snapshot ?? noSnapshot,
@@ -410,7 +422,10 @@ export function ScreeningBoardPage({
                 chấm và xác nhận.
               </p>
             ) : (
-              <ConfirmedTable rows={confirmed} />
+              <ConfirmedTable
+                rows={confirmed}
+                runVersion={board.run.rubric_version}
+              />
             )}
           </section>
           <section className="screening-section" aria-labelledby="pending">

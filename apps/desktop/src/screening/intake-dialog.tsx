@@ -83,6 +83,10 @@ export function IntakeDialog({
   const [policiesPending, setPoliciesPending] = useState(false);
   // One key for the run, so a retried start never opens a second run.
   const runKey = useRef(crypto.randomUUID());
+  // After a start whose outcome is unknown the title must stay as sent, so the
+  // retry with the same key returns that run instead of a conflict.
+  const [titleLocked, setTitleLocked] = useState(false);
+  const checks = useRef(new Map<string, number>());
   const alive = useRef(new AbortController());
   useEffect(() => {
     const controller = new AbortController();
@@ -131,25 +135,37 @@ export function IntakeDialog({
     }
   }
 
+  /** Only the newest check of a row may set its matches; a failed check
+   * leaves it unchecked, never "no duplicates". */
   async function checkDuplicates(row: DraftRow) {
     const signal = alive.current.signal;
+    const check = (checks.current.get(row.id) ?? 0) + 1;
+    checks.current.set(row.id, check);
+    const newest = () =>
+      !signal.aborted && checks.current.get(row.id) === check;
     setRows((list) =>
       list.map((item) =>
-        item.id === row.id ? { ...item, matches: null, choice: "" } : item,
+        item.id === row.id
+          ? { ...item, matches: null, choice: "", checkFailed: false }
+          : item,
       ),
     );
-    let matches: DraftRow["matches"] = [];
+    let matches: DraftRow["matches"] = null;
     try {
       matches = await findDuplicates(session, row.person, signal);
     } catch (error) {
-      if (signal.aborted) return;
+      if (!newest()) return;
       setMessage(
         failureText(error, "Chưa kiểm tra được ứng viên trùng. Thử lại sau."),
       );
     }
-    if (signal.aborted) return;
+    if (!newest()) return;
     setRows((list) =>
-      list.map((item) => (item.id === row.id ? { ...item, matches } : item)),
+      list.map((item) =>
+        item.id === row.id
+          ? { ...item, matches, checkFailed: matches === null }
+          : item,
+      ),
     );
   }
 
@@ -192,6 +208,7 @@ export function IntakeDialog({
         file,
         person: personOf(preview),
         matches: null,
+        checkFailed: false,
         choice: "",
         note,
       });
@@ -254,6 +271,9 @@ export function IntakeDialog({
       );
       onStarted(run.id);
     } catch (error) {
+      if (error instanceof IntakeError && error.refused)
+        runKey.current = crypto.randomUUID();
+      else setTitleLocked(true);
       setMessage(
         failureText(error, "Chưa mở được lượt sàng lọc. Kiểm tra kết nối."),
       );
@@ -275,10 +295,19 @@ export function IntakeDialog({
       >
         <fieldset disabled={busy}>
           <legend>CV của lô</legend>
-          <Field label="Tên lượt sàng lọc" required>
+          <Field
+            label="Tên lượt sàng lọc"
+            required
+            hint={
+              titleLocked
+                ? "Giữ nguyên tên để bấm Bắt đầu lại không mở thêm một lượt."
+                : null
+            }
+          >
             <Input
               aria-label="Tên lượt sàng lọc"
               value={title}
+              disabled={titleLocked}
               maxLength={120}
               onChange={(_, data) => {
                 setTitle(data.value);

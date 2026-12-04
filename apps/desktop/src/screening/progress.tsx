@@ -13,7 +13,9 @@ import {
 } from "@cv/ui/reference/components/ui/table";
 import {
   intakeSteps,
+  personEditable,
   rowState,
+  stoppedFailure,
   type IntakePerson,
   type IntakeRow,
   type IntakeStep,
@@ -96,6 +98,10 @@ export function IntakeProgress({
   const rows = snapshot.rows;
   const finished = rows.filter((row) => row.step === "done").length;
   const failed = rows.filter((row) => rowState(row) === "failed").length;
+  const stopped = rows.filter(
+    (row) =>
+      rowState(row) === "failed" && row.failure?.code === stoppedFailure.code,
+  ).length;
   if (finished === rows.length) return null;
   const done = intakeSteps.length - 1;
   const value =
@@ -113,6 +119,17 @@ export function IntakeProgress({
             ? `${String(failed)} CV chưa nạp xong. Sửa nếu cần rồi bấm Thử lại.`
             : "Hàng nạp đang dừng."}
       </p>
+      {!snapshot.active && stopped > 0 && (
+        <Button
+          variant="outline"
+          className="screening-resume"
+          onClick={() => {
+            retryIntake(session, runId, null);
+          }}
+        >
+          Tiếp tục {stopped} CV đã dừng
+        </Button>
+      )}
       <Progress
         value={Math.round(value * 100)}
         aria-label="Tiến độ nạp CV của lượt"
@@ -144,26 +161,26 @@ export function IntakeProgress({
                     <span role={state === "failed" ? "alert" : undefined}>
                       {statusText(row)}
                     </span>
-                    {state === "failed" &&
-                      (row.step === "candidate" ? (
-                        <PersonFix
-                          row={row}
-                          onRetry={(person) => {
-                            intakeFor(runId)?.edit(row.id, person);
-                            retryIntake(session, runId, row.id);
-                          }}
-                        />
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            retryIntake(session, runId, row.id);
-                          }}
-                        >
-                          Thử lại
-                        </Button>
-                      ))}
+                    {state === "failed" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          retryIntake(session, runId, row.id);
+                        }}
+                      >
+                        Thử lại
+                      </Button>
+                    )}
+                    {state === "failed" && personEditable(row) && (
+                      <PersonFix
+                        row={row}
+                        onRetry={(person) => {
+                          intakeFor(session, runId)?.edit(row.id, person);
+                          retryIntake(session, runId, row.id);
+                        }}
+                      />
+                    )}
                   </span>
                 </TableCell>
               </TableRow>

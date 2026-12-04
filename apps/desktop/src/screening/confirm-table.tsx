@@ -9,6 +9,8 @@ export type DraftRow = Readonly<{
   person: IntakePerson;
   /** Active candidates with the same email or phone; null while checking. */
   matches: readonly Candidate[] | null;
+  /** The last duplicate check failed: the row stays unchecked. */
+  checkFailed: boolean;
   /** "" until chosen when there are matches, "new", or a matching candidate id. */
   choice: string;
   /** Why the preview could not prefill the row, if it could not. */
@@ -21,7 +23,10 @@ export function rowProblem(row: DraftRow): string | null {
   if (!row.person.display_name.trim()) return "Nhập họ và tên.";
   if (!row.person.email.trim() && !row.person.phone.trim())
     return "Nhập email hoặc số điện thoại.";
-  if (row.matches === null) return "Đang kiểm tra trùng ứng viên…";
+  if (row.matches === null)
+    return row.checkFailed
+      ? "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại."
+      : "Đang kiểm tra trùng ứng viên…";
   if (row.matches.length > 0 && row.choice === "")
     return "Chọn dùng ứng viên có sẵn hay tạo mới.";
   return null;
@@ -103,7 +108,18 @@ export function ConfirmTable({
               </td>
               <td>
                 {row.matches === null ? (
-                  <span className="screening-muted">Đang kiểm tra…</span>
+                  row.checkFailed ? (
+                    <Button
+                      disabled={disabled}
+                      onClick={() => {
+                        onContactEdited(row);
+                      }}
+                    >
+                      Kiểm tra lại
+                    </Button>
+                  ) : (
+                    <span className="screening-muted">Đang kiểm tra…</span>
+                  )
                 ) : row.matches.length === 0 ? (
                   <span className="screening-muted">Không trùng</span>
                 ) : (

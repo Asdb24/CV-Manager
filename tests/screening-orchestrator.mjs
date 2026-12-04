@@ -5,6 +5,7 @@ import {
   IntakeQueue,
   editPerson,
   intakeRow,
+  personEditable,
   intakeTiming,
   rowState,
   runRow,
@@ -201,18 +202,46 @@ test("AI unavailable leaves the row failed at the AI step", async () => {
 test("editing a refused person spends a new candidate key", async () => {
   const ports = fakePorts({
     createCandidate: async () => {
-      throw new IntakeError("CANDIDATE_INVALID", "Email chưa đúng.");
+      throw new IntakeError("CANDIDATE_INVALID", "Email chưa đúng.", true);
     },
   });
   const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
   const failed = await runRow(row, ports, () => {});
+  assert.equal(failed.failure.refused, true);
+  assert.ok(personEditable(failed));
   const edited = editPerson(failed, person("Bình"), ports.newKey);
   assert.notEqual(edited.keys.candidate, failed.keys.candidate);
   assert.equal(edited.failure, null);
   assert.equal(rowState(edited), "waiting");
+  // The same person keeps its key.
+  assert.equal(editPerson(failed, person("An"), ports.newKey), failed);
   // Past the candidate step the person can no longer change.
   const later = { ...failed, step: "upload" };
   assert.equal(editPerson(later, person("Bình"), ports.newKey), later);
+});
+
+test("after a lost reply the candidate is resent with the same key, unchanged", async () => {
+  let lost = true;
+  const ports = fakePorts({
+    createCandidate: async (p, key) => {
+      ports.calls.push(["candidate", p.display_name, key]);
+      if (lost) throw new TypeError("network");
+      return { id: "cand-An", revision: 1 };
+    },
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const failed = await runRow(row, ports, () => {});
+  assert.equal(failed.failure.refused, false);
+  assert.equal(personEditable(failed), false);
+  // An edit cannot spend a new key: the first request may have been stored.
+  assert.equal(editPerson(failed, person("Bình"), ports.newKey), failed);
+  lost = false;
+  const done = await runRow(failed, ports, () => {});
+  assert.equal(rowState(done), "done");
+  const sent = ports.calls.filter((call) => call[0] === "candidate");
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0][2], sent[1][2]);
+  assert.equal(sent[1][1], "An");
 });
 
 test("the queue runs rows one after another and keeps going past a failure", async () => {
@@ -282,4 +311,30 @@ test("retry resumes a failed row and stop halts before the next step", async () 
   assert.equal(c.step, "application");
   assert.equal(c.failure.code, "INTAKE_STOPPED");
   assert.equal(rowState(d), "waiting");
+});
+
+test("resume puts rows stopped by a sign-out back in line", async () => {
+  let signedOut = true;
+  const ports = fakePorts({
+    createCandidate: async (p) => {
+      if (signedOut)
+        throw new DOMException("SCREENING_SESSION_CHANGED", "AbortError");
+      return { id: `cand-${p.display_name}`, revision: 1 };
+    },
+  });
+  const queue = new IntakeQueue(
+    "run-3",
+    ["E", "F"].map((name) =>
+      intakeRow(name, file(`${name}.pdf`), person(name), null, ports.newKey),
+    ),
+    ports,
+  );
+  await queue.run();
+  assert.deepEqual(
+    queue.snapshot().rows.map((row) => row.failure?.code),
+    ["INTAKE_STOPPED", "INTAKE_STOPPED"],
+  );
+  signedOut = false;
+  await queue.resume();
+  assert.deepEqual(queue.snapshot().rows.map(rowState), ["done", "done"]);
 });
