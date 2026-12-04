@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from cv_worker.pdf_ontology import SECTIONS, SKILLS
 from cv_worker.pdf_text import Page
 
-NORMALIZATION_VERSION = "pdf-normalization-v1"
+NORMALIZATION_VERSION = "pdf-normalization-v2"
 MAX_ASSERTIONS = 4096
 MAX_ASSERTION_LINE = 2048
 
@@ -122,11 +122,24 @@ _QUANTITY = re.compile(
 )
 _QUALIFIED_QUANTITY = re.compile(
     r"\b(?:at least|at most|more than|less than|greater than|no more than|no less than|"
-    r"over|under|above|below|about|around|approximately|roughly|nearly|almost|up to|"
+    r"approximately|roughly|nearly|almost|up to|"
     r"minimum|maximum|estimated|approx(?:imately)?|circa|or more|or less|"
-    r"ít nhất|nhiều nhất|tối thiểu|tối đa|không dưới|không quá|hơn|dưới|trên|"
-    r"khoảng|xấp xỉ|gần|tầm|chừng|ước tính|trở lên|trở xuống)\b|[<>]=?|[≤≥~≈]|[0-9]\s*\+|"
+    r"ít nhất|nhiều nhất|tối thiểu|tối đa|không dưới|không quá|"
+    r"xấp xỉ|ước tính|trở lên|trở xuống)\b|"
+    # Words that also say where ("trên bàn", "dưới sự hướng dẫn", "under the CFO") qualify
+    # only a number after them, or one on the next line when they end the line.
+    r"\b(?:over|under|above|below|about|around|hơn|dưới|trên|khoảng|gần|tầm|chừng)\b"
+    r"(?=\s*(?:[0-9]|$))|"
+    r"[<>]=?|[≤≥~≈]|[0-9]\s*\+|"
     r"\b(?:years?|months?|weeks?|days?|năm|tháng|tuần|ngày)\s*\+",
+    re.IGNORECASE,
+)
+# A dated line that starts by saying the candidate stopped working is a career break, not a
+# work period ("03/2022 – 08/2022: nghỉ việc để điều trị"); "tỷ lệ nghỉ việc" later in a duty is
+# not.
+_CAREER_BREAK = re.compile(
+    r"[\s:,.;–—-]*(?:(?:tạm\s+)?nghỉ\b|career\s+break\b|sabbatical\b|"
+    r"(?:on|medical|maternity|parental)\s+leave\b|leave\s+of\s+absence\b)",
     re.IGNORECASE,
 )
 _POSTFIX_QUALIFIER = re.compile(
@@ -141,8 +154,10 @@ _LEADING_LIST_SEPARATOR = re.compile(rf"^\s*(?:[,;|&/]|{_LIST_CONNECTORS}\b)", r
 _AMBIGUOUS_SIGN_PREFIX = re.compile(r"[−–—+-]\s*$")
 _DATE = (
     r"(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{4}-[0-9]{2}|[0-9]{4}|"
-    r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}|[0-9]{1,2}/[0-9]{4}|hiện tại|present|current)"
+    r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}|[0-9]{1,2}/[0-9]{4}|"
+    r"hiện tại|hiện nay|nay|present|current|now)"
 )
+_OPEN_DATES = frozenset({"hiện tại", "hiện nay", "nay", "present", "current", "now"})
 _PERIOD = re.compile(
     rf"(?<![\w/.-])(?P<start>{_DATE})(?:\s*[-–—]\s*|\s+to\s+|\s+đến\s+)"
     rf"(?P<end>{_DATE})(?![\w/-]|\.[0-9])",
@@ -534,7 +549,7 @@ def _quantity(matched: re.Match[str]) -> Quantity:
 
 def _date_part(source: str) -> DatePart:
     lowered = source.casefold()
-    if lowered in {"hiện tại", "present", "current"}:
+    if lowered in _OPEN_DATES:
         return DatePart(source=source, precision="open")
     parts = source.split("/")
     if len(parts) == 3:
@@ -582,6 +597,12 @@ def _period(matched: re.Match[str]) -> Period:
         return Period(start=start, end=end, chronology="unknown")
     elapsed = (final[0] - first[0]).days if first[0] == first[1] and final[0] == final[1] else None
     return Period(start=start, end=end, chronology="ordered", elapsed_days=elapsed)
+
+
+def _career_break(line: str, period: re.Match[str]) -> bool:
+    return bool(
+        _CAREER_BREAK.match(line, period.end()) or _CAREER_BREAK.match(line[: period.start()])
+    )
 
 
 def _span(digest: str, page: int, start: int, quote: str) -> Span:
@@ -929,7 +950,7 @@ def _clause_assertions(
                 "kind": "education"
                 if section == "education"
                 else "work_period"
-                if section == "work"
+                if section == "work" and not _career_break(line, match)
                 else "job_text",
                 "period": _period(match),
             }
