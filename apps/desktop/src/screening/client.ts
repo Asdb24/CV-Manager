@@ -2,7 +2,13 @@ import type { components } from "../../../../packages/api-client/src/generated/s
 import type { MemorySessionState } from "@cv/api-client/session";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { CandidateCreate } from "../candidates/client";
-import { listPdfs, PdfRequestError, uploadPdf } from "../documents/client";
+import {
+  listPdfs,
+  PdfRequestError,
+  uploadPdf,
+  type PdfRecord,
+} from "../documents/client";
+import { allPages, contactKey, exactContacts, pdfChoice } from "./matching";
 import {
   IntakeError,
   type CandidateRef,
@@ -136,34 +142,52 @@ export async function previewPdf(
   );
 }
 
-/** Active candidates whose email or phone equals one of the row's values.
- * The list search is a substring match, so the exact match is checked here. */
+/** Candidate list pages read per contact before the check gives up. */
+const DUPLICATE_PAGES = 20;
+
+/** Active candidates whose email or phone equals one of the row's values. The
+ * list search is a substring match in pages, so every page is read and the
+ * exact match is checked here; a check that cannot finish fails, never "none". */
 export async function findDuplicates(
   session: MemorySessionState,
   person: IntakePerson,
   signal: AbortSignal,
 ): Promise<CandidateRecord[]> {
-  const email = person.email.trim().toLocaleLowerCase("en");
-  const phone = person.phone.replace(/\D/gu, "");
   const found = new Map<string, CandidateRecord>();
-  for (const query of [email, phone]) {
+  for (const query of [
+    contactKey.email(person.email),
+    contactKey.phone(person.phone),
+  ]) {
     if (query.length < 3) continue;
-    const page = await call(() =>
-      session.client().GET("/staff/v1/candidates", {
-        params: { query: { q: query, include_archived: false } },
-        signal,
-      }),
+    const items = await allPages(
+      (after: string | null) =>
+        call(() =>
+          session.client().GET("/staff/v1/candidates", {
+            params: {
+              query: {
+                q: query,
+                include_archived: false,
+                ...(after === null ? {} : { after }),
+              },
+            },
+            signal,
+          }),
+        ),
+      DUPLICATE_PAGES,
     );
-    for (const item of page.items as CandidateRecord[]) {
-      const sameEmail =
-        !!email && item.email?.toLocaleLowerCase("en") === email;
-      const samePhone =
-        !!phone && (item.phone ?? "").replace(/\D/gu, "") === phone;
-      if (sameEmail || samePhone) found.set(item.id, item);
-    }
+    if (items === null)
+      throw new IntakeError(
+        "SCREENING_DUPLICATE_CHECK_TOO_BROAD",
+        "Quá nhiều ứng viên khớp một phần với liên hệ này để kiểm tra trùng. Nhập email hoặc số điện thoại đầy đủ hơn.",
+      );
+    for (const item of exactContacts(items as CandidateRecord[], person))
+      found.set(item.id, item);
   }
   return [...found.values()];
 }
+
+/** Pages of a candidate's stored PDFs read before the upload step gives up. */
+const PDF_PAGES = 20;
 
 async function sha256(file: File): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -269,19 +293,26 @@ export function intakePorts(
     async upload(candidate, file, key) {
       const digest = await sha256(file);
       try {
-        // The same bytes already stored for this candidate are reused.
-        const listed = await listPdfs(session, target(candidate), signal());
-        const same = listed.items.find(
-          (item) => item.content_digest === digest && item.removed_at === null,
+        const stored = await allPages<PdfRecord, number>(
+          (after) =>
+            listPdfs(session, target(candidate), signal(), after ?? undefined),
+          PDF_PAGES,
         );
-        if (same?.document_id) return same.document_id;
+        if (stored === null)
+          throw new IntakeError(
+            "SCREENING_PDF_LIST_TOO_LONG",
+            "Ứng viên có quá nhiều CV đã lưu để kiểm tra. Mở hồ sơ ứng viên để xử lý.",
+            true,
+          );
+        const choice = pdfChoice(stored, digest);
+        if (choice.kind === "reuse") return choice.documentId;
         const record = await uploadPdf(
           session,
           target(candidate),
           file,
           digest,
           key,
-          false,
+          choice.duplicate,
           signal(),
           context.progressIntervalMs,
           () => {},

@@ -10,6 +10,11 @@ import {
   rowState,
   runRow,
 } from "../apps/desktop/src/screening/orchestrator.ts";
+import {
+  allPages,
+  exactContacts,
+  pdfChoice,
+} from "../apps/desktop/src/screening/matching.ts";
 
 // Synthetic fakes of the server ports: order, keys and recovery only.
 function fakePorts(overrides = {}) {
@@ -337,4 +342,73 @@ test("resume puts rows stopped by a sign-out back in line", async () => {
   signedOut = false;
   await queue.resume();
   assert.deepEqual(queue.snapshot().rows.map(rowState), ["done", "done"]);
+});
+
+const stored = (version, digest, extra = {}) => ({
+  document_id: `doc-${String(version)}`,
+  content_digest: digest,
+  version_number: version,
+  removed_at: null,
+  invalidated_at: null,
+  ...extra,
+});
+
+test("a stored PDF is reused only when it is the newest version", () => {
+  // Same bytes as the newest open version: reuse it.
+  assert.deepEqual(pdfChoice([stored(1, "old"), stored(2, "same")], "same"), {
+    kind: "reuse",
+    documentId: "doc-2",
+  });
+  // Same bytes as an older version: upload again so it becomes the newest,
+  // the one the AI job reads, confirming the duplicate content.
+  assert.deepEqual(pdfChoice([stored(1, "same"), stored(2, "other")], "same"), {
+    kind: "upload",
+    duplicate: true,
+  });
+  // A removed newer version does not count; the open newest one is reused.
+  assert.deepEqual(
+    pdfChoice(
+      [stored(1, "same"), stored(2, "other", { removed_at: "2026-12-04" })],
+      "same",
+    ),
+    { kind: "reuse", documentId: "doc-1" },
+  );
+  assert.deepEqual(pdfChoice([], "same"), { kind: "upload", duplicate: false });
+});
+
+test("the duplicate check reads every page and matches contacts exactly", async () => {
+  const pages = {
+    first: {
+      items: [{ id: "c1", email: "an.nguyen@example.test", phone: null }],
+      next_after: "p2",
+    },
+    p2: {
+      items: [
+        { id: "c2", email: "AN@example.test ", phone: null },
+        { id: "c3", email: null, phone: "0901 234 567" },
+      ],
+      next_after: null,
+    },
+  };
+  const seen = [];
+  const items = await allPages(async (after) => {
+    seen.push(after);
+    return after === null ? pages.first : pages[after];
+  }, 20);
+  assert.deepEqual(seen, [null, "p2"]);
+  const matches = exactContacts(items, {
+    email: "an@example.test",
+    phone: "0901234567",
+  });
+  // c1 only contains the email; the exact matches are on page 2.
+  assert.deepEqual(
+    matches.map((item) => item.id),
+    ["c2", "c3"],
+  );
+  // A list longer than the cap is never read as "no duplicate".
+  const endless = await allPages(
+    async (after) => ({ items: [], next_after: (after ?? 0) + 1 }),
+    3,
+  );
+  assert.equal(endless, null);
 });
