@@ -22,6 +22,10 @@ import {
   refusesFile,
   rowProblem,
   withPerson,
+  byExactTotalDesc,
+  confirmedRows,
+  exactValue,
+  pendingRows,
 } from "../apps/desktop/src/screening/matching.ts";
 
 // Synthetic fakes of the server ports: order, keys and recovery only.
@@ -617,4 +621,58 @@ test("a file the server refuses blocks its row; a failed prefill does not", () =
     },
   );
   assert.match(rowProblem(blocked, null), /Bỏ tệp này khỏi lô/u);
+});
+
+test("exact totals compare as fractions, never by the rounded total", () => {
+  assert.deepEqual(exactValue("3.5"), { numerator: 35n, denominator: 10n });
+  assert.deepEqual(exactValue("10/3"), { numerator: 10n, denominator: 3n });
+  assert.equal(exactValue("abc"), null);
+  assert.equal(exactValue("1/0"), null);
+  // Weights 1000/1 with levels (3,1) and (3,2): both show 3.00.
+  assert.equal(byExactTotalDesc("3002/1001", "3001/1001"), -1);
+  assert.equal(byExactTotalDesc("3001/1001", "3002/1001"), 1);
+  assert.equal(byExactTotalDesc("3.5", "7/2"), 0);
+  assert.equal(byExactTotalDesc(null, "1"), 1);
+  assert.equal(byExactTotalDesc("1", null), -1);
+});
+
+const boardRow = (id, added, extra) => ({
+  application_id: id,
+  added_at: `2026-12-04T03:0${String(added)}:00+00:00`,
+  confirmed: null,
+  ai_estimate: null,
+  ...extra,
+});
+const confirmedAt = (exact) => ({
+  confirmed: { total: "3.00", exact_total: exact },
+});
+const estimatedAt = (exact) => ({
+  ai_estimate: { total: "3.00", exact_total: exact },
+});
+
+test("confirmed rows rank by the exact staff total", () => {
+  const rows = [
+    boardRow("first", 1, confirmedAt("3001/1001")),
+    boardRow("none", 2, { confirmed: { total: null, exact_total: null } }),
+    boardRow("second", 3, confirmedAt("3002/1001")),
+    boardRow("pending", 4, {}),
+  ];
+  assert.deepEqual(
+    confirmedRows(rows).map((row) => row.application_id),
+    ["second", "first", "none"],
+  );
+});
+
+test("pending rows rank by the exact AI estimate, then by intake order", () => {
+  const rows = [
+    boardRow("late", 4, {}),
+    boardRow("low", 1, estimatedAt("3001/1001")),
+    boardRow("early", 2, {}),
+    boardRow("high", 3, estimatedAt("3002/1001")),
+    boardRow("done", 5, confirmedAt("5")),
+  ];
+  assert.deepEqual(
+    pendingRows(rows).map((row) => row.application_id),
+    ["high", "low", "early", "late"],
+  );
 });

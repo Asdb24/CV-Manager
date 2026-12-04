@@ -5,6 +5,7 @@
  */
 
 import type { Candidate } from "../candidates/client";
+import type { BoardRow } from "./client";
 import type { IntakePerson } from "./orchestrator";
 
 export type StoredPdf = Readonly<{
@@ -209,4 +210,69 @@ export function rowProblem(
   if ((row.matches?.length ?? 0) > 0 && row.choice === "")
     return "Chọn dùng ứng viên có sẵn hay tạo mới.";
   return null;
+}
+
+// --- Board order ------------------------------------------------------------------
+
+type Exact = Readonly<{ numerator: bigint; denominator: bigint }>;
+
+/** An exact total as the server writes it (scoring.exact_total_text): a finite
+ * decimal such as "3.5" or a fraction such as "10/3". Null when unreadable. */
+export function exactValue(text: string | null | undefined): Exact | null {
+  if (text == null) return null;
+  const fraction = /^(-?\d+)\/(\d+)$/u.exec(text);
+  if (fraction) {
+    const denominator = BigInt(fraction[2] ?? "0");
+    return denominator === 0n
+      ? null
+      : { numerator: BigInt(fraction[1] ?? "0"), denominator };
+  }
+  const decimal = /^(-?)(\d+)(?:\.(\d+))?$/u.exec(text);
+  if (!decimal) return null;
+  const digits = decimal[3] ?? "";
+  const magnitude = BigInt(`${decimal[2] ?? "0"}${digits}`);
+  return {
+    numerator: decimal[1] === "-" ? -magnitude : magnitude,
+    denominator: 10n ** BigInt(digits.length),
+  };
+}
+
+/** Higher exact total first, compared by cross-multiplication, never through a
+ * float or the rounded total: two totals that round alike still order. Rows
+ * without a total go last. */
+export function byExactTotalDesc(
+  left: string | null | undefined,
+  right: string | null | undefined,
+): number {
+  const a = exactValue(left);
+  const b = exactValue(right);
+  if (a === null || b === null) return a === null ? (b === null ? 0 : 1) : -1;
+  const difference = b.numerator * a.denominator - a.numerator * b.denominator;
+  return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+}
+
+/** Staff-confirmed rows by their exact confirmed total, as reports order them;
+ * rows without a total come last, then in the order they came in. */
+export function confirmedRows(rows: readonly BoardRow[]): BoardRow[] {
+  return rows
+    .filter((row) => row.confirmed)
+    .sort(
+      (a, b) =>
+        byExactTotalDesc(a.confirmed?.exact_total, b.confirmed?.exact_total) ||
+        Date.parse(a.added_at) - Date.parse(b.added_at),
+    );
+}
+
+/** Unconfirmed rows by the exact AI estimate; rows without one come last, then
+ * in the order they came in. */
+export function pendingRows(rows: readonly BoardRow[]): BoardRow[] {
+  return rows
+    .filter((row) => !row.confirmed)
+    .sort(
+      (a, b) =>
+        byExactTotalDesc(
+          a.ai_estimate?.exact_total,
+          b.ai_estimate?.exact_total,
+        ) || Date.parse(a.added_at) - Date.parse(b.added_at),
+    );
 }

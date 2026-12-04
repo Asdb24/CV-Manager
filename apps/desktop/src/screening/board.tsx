@@ -19,6 +19,7 @@ import {
   type BoardRow,
   type ScreeningBoard,
 } from "./client";
+import { confirmedRows, pendingRows } from "./matching";
 import { IntakeError } from "./orchestrator";
 import { IntakeProgress } from "./progress";
 import { intakeFor } from "./store";
@@ -91,36 +92,6 @@ function etaText(board: ScreeningBoard, now: number): string | null {
     return `${String(jobs)} hồ sơ đang chờ AI. Chưa có lượt AI nào trước đây để ước tính thời gian.`;
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
   return `${String(jobs)} hồ sơ đang chờ AI, còn khoảng ${String(minutes)} phút (theo thời gian chạy trung vị gần đây).`;
-}
-
-/** Staff-confirmed rows by confirmed total; rows without a total come last. */
-export function confirmedRows(rows: readonly BoardRow[]): BoardRow[] {
-  return rows
-    .filter((row) => row.confirmed)
-    .sort((a, b) => {
-      const left = a.confirmed?.total;
-      const right = b.confirmed?.total;
-      if (left == null || right == null)
-        return left == null ? (right == null ? 0 : 1) : -1;
-      return Number(right) - Number(left);
-    });
-}
-
-/** Unconfirmed rows by AI estimate; rows without one keep the order they came in. */
-export function pendingRows(rows: readonly BoardRow[]): BoardRow[] {
-  return rows
-    .filter((row) => !row.confirmed)
-    .sort((a, b) => {
-      const left = a.ai_estimate?.total;
-      const right = b.ai_estimate?.total;
-      if (left == null || right == null)
-        return left == null
-          ? right == null
-            ? Date.parse(a.added_at) - Date.parse(b.added_at)
-            : 1
-          : -1;
-      return Number(right) - Number(left);
-    });
 }
 
 function OpenReview({ row }: { row: BoardRow }) {
