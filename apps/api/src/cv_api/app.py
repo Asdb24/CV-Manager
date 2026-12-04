@@ -14,6 +14,7 @@ from cv_foundation.contracts import (
     SubmissionReceipt,
 )
 from cv_foundation.database import PersistenceError, configured_database, database_readiness
+from cv_foundation.rubric_assist_contracts import RubricAssistError
 from cv_foundation.settings import ClientConfiguration, Settings
 from cv_worker.local_ai import manifest as local_ai_manifest
 from cv_worker.local_ai.qualification import prompt_digests
@@ -57,6 +58,8 @@ from cv_api.position_validation import project_validation
 from cv_api.positions import PositionError, Positions
 from cv_api.report_routes import router as report_router
 from cv_api.reports import ReportError, Reports
+from cv_api.rubric_assist import RubricAssist, RubricAssistReadiness, RubricAssistRefusal
+from cv_api.rubric_assist_routes import router as rubric_assist_router
 from cv_api.rubric_routes import router as rubric_router
 from cv_api.rubrics import RubricError, Rubrics
 
@@ -94,7 +97,10 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             runtime_tag=ai_manifest.runtime_tag,
             manifest_digest=manifest_digest(settings),
             batch_max_jobs=settings.local_ai.batch_max_jobs,
+            task_ttl_s=settings.rubric_assistant.result_ttl_s,
         )
+
+    assist_readiness = RubricAssistReadiness(settings, ai_manifest)
 
     def staff_authority(token: Annotated[str, Depends(proof)]) -> None:
         authentication.current(token)
@@ -103,6 +109,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # Start the first verification now rather than on the first /ready.
         ai_readiness.current()
+        assist_readiness.start()
         if ai_runner is not None:
             await asyncio.to_thread(ai_runner.start)
         try:
@@ -151,6 +158,16 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     app.include_router(company_metadata_router(companies))
     app.include_router(position_router(Positions(authentication, settings.resources)))
     app.include_router(rubric_router(Rubrics(Positions(authentication, settings.resources))))
+    app.include_router(
+        rubric_assist_router(
+            RubricAssist(
+                Positions(authentication, settings.resources),
+                settings,
+                assist_readiness,
+                ai_runner,
+            )
+        )
+    )
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
     app.include_router(application_router(Applications(authentication, settings.resources)))
     app.include_router(report_router(Reports(authentication, settings.resources)))
@@ -186,6 +203,16 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
         return JSONResponse(
             status_code=exc.status,
             content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(RubricAssistRefusal)
+    async def rubric_assist_error(_: Request, exc: RubricAssistRefusal) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=RubricAssistError(
+                code=exc.code, message=exc.message, reason=exc.reason
+            ).model_dump(),
             headers={"Cache-Control": "no-store"},
         )
 

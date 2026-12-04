@@ -39,7 +39,13 @@ from cv_worker.local_ai.citations import REDACTED, locate
 from cv_worker.local_ai.manifest import LocalAIManifest
 from cv_worker.local_ai.pipeline import Done, Lease
 from cv_worker.local_ai.qualification import prompt_digests
-from cv_worker.local_ai.supervisor import LocalAIError, LocalAIPaths, popen_launcher
+from cv_worker.local_ai.supervisor import (
+    LocalAIError,
+    LocalAIPaths,
+    ModelClient,
+    ModelRole,
+    popen_launcher,
+)
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import (
     Assertion,
@@ -97,6 +103,13 @@ class StubEvaluator:
         self.tell = True
         self.after_done: Callable[[], None] = lambda: None
         self.stopped = False
+        # Model tasks (`run`): the roles they asked for, the gate they wait at, and the chat
+        # answer the stand-in model gives them.
+        self.tasks: list[ModelRole] = []
+        self.task_gate = threading.Event()
+        self.task_gate.set()
+        self.task_answer: dict[str, object] = {}
+        self.clients: list[AnsweringClient] = []
 
     def __call__(
         self, leases: Sequence[Lease], on_done: Done
@@ -125,9 +138,34 @@ class StubEvaluator:
                 self.after_done()
         return outcomes
 
+    def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:
+        self.tasks.append(role)
+        self.task_gate.wait(WAIT_S)
+        if self.stopped:
+            raise LocalAIError("AI_INTERRUPTED")
+        client = AnsweringClient(self.task_answer)
+        self.clients.append(client)
+        return work(client)  # type: ignore[arg-type]
+
     def stop(self) -> None:
         self.stopped = True
         self.gate.set()
+        self.task_gate.set()
+
+
+class AnsweringClient:
+    """A running model that gives every request the same chat answer."""
+
+    def __init__(self, answer: dict[str, object]) -> None:
+        self.answer = answer
+        self.requests: list[dict[str, object]] = []
+
+    def post(self, path: str, body: dict[str, object], timeout_s: float) -> dict[str, object]:
+        self.requests.append(body)
+        return self.answer
+
+    def settle(self) -> None:
+        return None
 
 
 def scored(level: int) -> Callable[[EvaluationInput], AiProposalDraft]:

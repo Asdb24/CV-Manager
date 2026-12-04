@@ -16,6 +16,9 @@ export type Quality = components["schemas"]["RubricQuality"];
 export type RubricWrite = components["schemas"]["RubricWrite"];
 export type SourceWrite = components["schemas"]["SourceWrite"];
 export type Bounds = components["schemas"]["RubricBounds"];
+export type RubricDraftRequest = components["schemas"]["RubricDraftRequest"];
+export type RubricDraftState = components["schemas"]["RubricDraftState"];
+export type RubricDraftResult = components["schemas"]["RubricDraftResult"];
 
 /** The locked transport helper omits null-only members in its mapped type.
  * Require the actual server members before exposing the complete generated DTO;

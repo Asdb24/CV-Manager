@@ -278,6 +278,20 @@ class LocalAISettings(ClosedModel):
         return self
 
 
+class RubricAssistantSettings(ClosedModel):
+    """The rubric assistant: AI 1 drafts a rubric from staff's free-text requirements. It runs
+    only where local AI runs, on the same model slot; staff still edit and approve the rubric."""
+
+    enabled: bool = Field(strict=True)
+    # {prompt_version, digest, model} of the qualified assistant configuration.
+    manifest: str = Field(min_length=1)
+    # Requirement texts one conversation may send, the first one included.
+    max_turns: int = Field(ge=1, le=20, strict=True)
+    max_requirement_chars: int = Field(ge=1, le=4000, strict=True)
+    # How long a finished draft stays readable in the API's memory.
+    result_ttl_s: int = Field(ge=60, le=86400, strict=True)
+
+
 class DocumentStoragePolicy(ClosedModel):
     staging_capacity_bytes: int = Field(gt=0, le=2**63 - 1, strict=True)
     free_reserve_bytes: int = Field(ge=0, le=2**63 - 1, strict=True)
@@ -370,6 +384,7 @@ class Settings(ClosedModel):
     network: Network
     resources: Resources
     local_ai: LocalAISettings
+    rubric_assistant: RubricAssistantSettings
     dependencies: Dependencies
     privacy: PrivacyPolicy
     company_ui: CompanyUIPolicy

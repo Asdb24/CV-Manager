@@ -226,10 +226,11 @@ def verify(
     *,
     cache: HashCache = DEFAULT_CACHE,
     hashes: bool = True,
+    keys: Collection[ModelKey] = ("ai1", "ai2"),
 ) -> Verification:
-    """Check every pinned file. Cheap failures (absent, wrong size, an unpinned backend
-    library) are found before hashing; `hashes=False` stops there."""
-    return _verify(manifest, runtime_root, model_root, cache=cache, hashes=hashes)
+    """Check every pinned runtime file and the models of `keys`. Cheap failures (absent, wrong
+    size, an unpinned backend library) are found before hashing; `hashes=False` stops there."""
+    return _verify(manifest, runtime_root, model_root, cache=cache, hashes=hashes, keys=keys)
 
 
 def verify_launch(
@@ -310,9 +311,11 @@ def check(
     prompts: Mapping[ModelKey, str],
     cache: HashCache = DEFAULT_CACHE,
     hashes: bool = True,
+    keys: Collection[ModelKey] = ("ai1", "ai2"),
 ) -> Verification:
     """`prompts` is qualification.prompt_digests of the running code; a configuration the
-    manifest does not pin is refused before any file is read."""
+    manifest does not pin is refused before any file is read. Only the models of `keys` are
+    checked (the rubric assistant needs AI 1 only)."""
     if manifest is None or not settings.local_ai.enabled:
         return Verification(state=VerificationState.DISABLED)
     if dict(prompts) != manifest.prompts:
@@ -323,6 +326,7 @@ def check(
         Path(settings.dependencies.model_root),
         cache=cache,
         hashes=hashes,
+        keys=keys,
     )
 
 
@@ -340,18 +344,25 @@ class LocalAIReadiness:
         prompts: Mapping[ModelKey, str],
         *,
         cache: HashCache = DEFAULT_CACHE,
+        keys: Collection[ModelKey] = ("ai1", "ai2"),
     ) -> None:
         self._settings = settings
         self._manifest = manifest
         self._prompts = dict(prompts)
         self._cache = cache
+        self._keys = tuple(keys)
         self._lock = threading.Lock()
         self._worker: threading.Thread | None = None
         self._hashed: Verification | None = None
 
     def _check(self, *, hashes: bool) -> Verification:
         return check(
-            self._settings, self._manifest, prompts=self._prompts, cache=self._cache, hashes=hashes
+            self._settings,
+            self._manifest,
+            prompts=self._prompts,
+            cache=self._cache,
+            hashes=hashes,
+            keys=self._keys,
         )
 
     def _hash(self) -> None:

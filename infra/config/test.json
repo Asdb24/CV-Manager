@@ -99,6 +99,13 @@
     "ai2_min_margin": "0.10",
     "quotes_per_criterion": 3
   },
+  "rubric_assistant": {
+    "enabled": true,
+    "manifest": "contracts/rubric-assistant-manifest.json",
+    "max_turns": 6,
+    "max_requirement_chars": 1500,
+    "result_ttl_s": 1800
+  },
   "dependencies": {
     "database_secret_env": null,
     "document_root": null,
