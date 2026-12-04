@@ -97,7 +97,10 @@ def board(r: Recruitment, run: str) -> dict[str, Any]:
 
 
 def row_of(result: dict[str, Any], application: dict[str, Any]) -> dict[str, Any]:
-    (row,) = [x for x in result["items"] if x["application_id"] == app_id(application)]
+    rows: list[dict[str, Any]] = [
+        x for x in result["items"] if x["application_id"] == app_id(application)
+    ]
+    (row,) = rows
     return row
 
 

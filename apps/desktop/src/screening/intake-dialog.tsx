@@ -35,7 +35,8 @@ function personOf(preview: IntakePreview | null) {
 
 function isPdf(file: File): boolean {
   return (
-    file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
+    file.type === "application/pdf" ||
+    file.name.toLocaleLowerCase("en").endsWith(".pdf")
   );
 }
 

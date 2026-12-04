@@ -112,7 +112,9 @@ def source(items: list[dict[str, Any]], rubric_id: Any) -> ScreeningBoardSource:
     )
 
 
-def item(rubric_id: Any, *, levels: dict[str, int | None] | None, total: str | None = None):
+def item(
+    rubric_id: Any, *, levels: dict[str, int | None] | None, total: str | None = None
+) -> dict[str, Any]:
     return {
         "application_id": str(uuid4()),
         "application_revision": 1,
