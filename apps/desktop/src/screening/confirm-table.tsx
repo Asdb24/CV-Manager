@@ -1,52 +1,25 @@
 import { Button, Field, Input, Select } from "@cv/ui";
-import type { Candidate } from "../candidates/client";
+import { batchConflicts, rowProblem, type DraftRow } from "./matching";
 import type { IntakePerson } from "./orchestrator";
-
-/** One dropped CV before anything is stored: what staff confirmed for it. */
-export type DraftRow = Readonly<{
-  id: string;
-  file: File;
-  person: IntakePerson;
-  /** Active candidates with the same email or phone; null while checking. */
-  matches: readonly Candidate[] | null;
-  /** The last duplicate check failed: the row stays unchecked. */
-  checkFailed: boolean;
-  /** "" until chosen when there are matches, "new", or a matching candidate id. */
-  choice: string;
-  /** Why the preview could not prefill the row, if it could not. */
-  note: string | null;
-}>;
-
-/** What still blocks the row; null when it can be filed. */
-export function rowProblem(row: DraftRow): string | null {
-  if (row.choice !== "" && row.choice !== "new") return null;
-  if (!row.person.display_name.trim()) return "Nhập họ và tên.";
-  if (!row.person.email.trim() && !row.person.phone.trim())
-    return "Nhập email hoặc số điện thoại.";
-  if (row.matches === null)
-    return row.checkFailed
-      ? "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại."
-      : "Đang kiểm tra trùng ứng viên…";
-  if (row.matches.length > 0 && row.choice === "")
-    return "Chọn dùng ứng viên có sẵn hay tạo mới.";
-  return null;
-}
 
 /** The confirm table: each row prefilled from its CV and editable. */
 export function ConfirmTable({
   rows,
   disabled,
-  onChange,
-  onContactEdited,
+  onPerson,
+  onChoice,
+  onRecheck,
   onRemove,
 }: {
   rows: readonly DraftRow[];
   disabled: boolean;
-  onChange: (row: DraftRow) => void;
-  /** Email or phone changed: check duplicates again. */
-  onContactEdited: (row: DraftRow) => void;
+  onPerson: (id: string, person: IntakePerson) => void;
+  onChoice: (id: string, choice: string) => void;
+  /** Check duplicates again for the row's current email and phone. */
+  onRecheck: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
+  const conflicts = batchConflicts(rows);
   return (
     <table className="screening-confirm" aria-label="Xác nhận ứng viên của lô">
       <thead>
@@ -61,21 +34,21 @@ export function ConfirmTable({
       </thead>
       <tbody>
         {rows.map((row) => {
-          const problem = rowProblem(row);
+          const problem = rowProblem(row, conflicts.get(row.id) ?? null);
           const change = (key: keyof IntakePerson, value: string) => {
-            onChange({ ...row, person: { ...row.person, [key]: value } });
+            onPerson(row.id, { ...row.person, [key]: value });
           };
           const contact = (key: "email" | "phone", label: string) => (
             <Field label={label}>
               <Input
                 aria-label={`${label} của ${row.file.name}`}
                 value={row.person[key]}
-                disabled={disabled}
+                disabled={disabled || row.blocked !== null}
                 onChange={(_, data) => {
                   change(key, data.value);
                 }}
                 onBlur={() => {
-                  onContactEdited(row);
+                  if (row.check === "stale") onRecheck(row.id);
                 }}
               />
             </Field>
@@ -97,7 +70,7 @@ export function ConfirmTable({
                   <Input
                     aria-label={`Họ và tên của ${row.file.name}`}
                     value={row.person.display_name}
-                    disabled={disabled}
+                    disabled={disabled || row.blocked !== null}
                     onChange={(_, data) => {
                       change("display_name", data.value);
                     }}
@@ -107,19 +80,19 @@ export function ConfirmTable({
                 {contact("phone", "Số điện thoại")}
               </td>
               <td>
-                {row.matches === null ? (
-                  row.checkFailed ? (
-                    <Button
-                      disabled={disabled}
-                      onClick={() => {
-                        onContactEdited(row);
-                      }}
-                    >
-                      Kiểm tra lại
-                    </Button>
-                  ) : (
-                    <span className="screening-muted">Đang kiểm tra…</span>
-                  )
+                {row.blocked !== null ? (
+                  <span className="screening-muted">Không nạp được tệp</span>
+                ) : row.check === "failed" || row.check === "stale" ? (
+                  <Button
+                    disabled={disabled}
+                    onClick={() => {
+                      onRecheck(row.id);
+                    }}
+                  >
+                    Kiểm tra lại
+                  </Button>
+                ) : row.check === "running" || row.matches === null ? (
+                  <span className="screening-muted">Đang kiểm tra…</span>
                 ) : row.matches.length === 0 ? (
                   <span className="screening-muted">Không trùng</span>
                 ) : (
@@ -129,7 +102,7 @@ export function ConfirmTable({
                       value={row.choice}
                       disabled={disabled}
                       onChange={(_, data) => {
-                        onChange({ ...row, choice: data.value });
+                        onChoice(row.id, data.value);
                       }}
                     >
                       <option value="">Chọn cách xử lý</option>

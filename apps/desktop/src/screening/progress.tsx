@@ -14,8 +14,8 @@ import {
 import {
   intakeSteps,
   personEditable,
+  resumable,
   rowState,
-  stoppedFailure,
   type IntakePerson,
   type IntakeRow,
   type IntakeStep,
@@ -98,10 +98,7 @@ export function IntakeProgress({
   const rows = snapshot.rows;
   const finished = rows.filter((row) => row.step === "done").length;
   const failed = rows.filter((row) => rowState(row) === "failed").length;
-  const stopped = rows.filter(
-    (row) =>
-      rowState(row) === "failed" && row.failure?.code === stoppedFailure.code,
-  ).length;
+  const stopped = rows.filter(resumable).length;
   if (finished === rows.length) return null;
   const done = intakeSteps.length - 1;
   const value =

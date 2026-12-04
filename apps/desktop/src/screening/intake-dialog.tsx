@@ -17,7 +17,15 @@ import {
   previewPdf,
   type IntakePreview,
 } from "./client";
-import { ConfirmTable, rowProblem, type DraftRow } from "./confirm-table";
+import { ConfirmTable } from "./confirm-table";
+import {
+  batchConflicts,
+  draftRow,
+  refusesFile,
+  rowProblem,
+  withPerson,
+  type DraftRow,
+} from "./matching";
 import { IntakeError, intakeRow } from "./orchestrator";
 import { startIntake } from "./store";
 
@@ -43,6 +51,14 @@ function isPdf(file: File): boolean {
 function failureText(error: unknown, fallback: string): string {
   return error instanceof IntakeError ? error.message : fallback;
 }
+
+const PREVIEW_BUSY_TRIES = 40;
+const PREVIEW_BUSY_WAIT_MS = 1500;
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /**
  * Drop many CVs into one position: each is read in memory to prefill a row,
@@ -73,6 +89,12 @@ export function IntakeDialog({
     () => `Lô ${formatDate(new Date().toISOString())}`,
   );
   const [rows, setRows] = useState<DraftRow[]>([]);
+  // The rows as last set, read by checks that started before a later render.
+  const current = useRef<DraftRow[]>([]);
+  function updateRows(change: (rows: DraftRow[]) => DraftRow[]) {
+    current.current = change(current.current);
+    setRows(current.current);
+  }
   const [read, setRead] = useState(0);
   const [over, setOver] = useState(false);
   const [message, setMessage] = useState("");
@@ -135,24 +157,27 @@ export function IntakeDialog({
     }
   }
 
-  /** Only the newest check of a row may set its matches; a failed check
-   * leaves it unchecked, never "no duplicates". */
-  async function checkDuplicates(row: DraftRow) {
+  /** Check the row's current email and phone, read by id when the check starts.
+   * Only the newest check of a row may set its matches; a failed check leaves it
+   * unchecked, never "no duplicates". */
+  async function checkDuplicates(id: string) {
+    const row = current.current.find((item) => item.id === id);
+    if (!row || row.blocked !== null) return;
     const signal = alive.current.signal;
-    const check = (checks.current.get(row.id) ?? 0) + 1;
-    checks.current.set(row.id, check);
-    const newest = () =>
-      !signal.aborted && checks.current.get(row.id) === check;
-    setRows((list) =>
+    const check = (checks.current.get(id) ?? 0) + 1;
+    checks.current.set(id, check);
+    const newest = () => !signal.aborted && checks.current.get(id) === check;
+    const person = row.person;
+    updateRows((list) =>
       list.map((item) =>
-        item.id === row.id
-          ? { ...item, matches: null, choice: "", checkFailed: false }
+        item.id === id
+          ? { ...item, matches: null, choice: "", check: "running" }
           : item,
       ),
     );
     let matches: DraftRow["matches"] = null;
     try {
-      matches = await findDuplicates(session, row.person, signal);
+      matches = await findDuplicates(session, person, signal);
     } catch (error) {
       if (!newest()) return;
       setMessage(
@@ -160,25 +185,45 @@ export function IntakeDialog({
       );
     }
     if (!newest()) return;
-    setRows((list) =>
+    updateRows((list) =>
       list.map((item) =>
-        item.id === row.id
-          ? { ...item, matches, checkFailed: matches === null }
+        item.id === id && item.check === "running"
+          ? { ...item, matches, check: matches === null ? "failed" : "done" }
           : item,
       ),
     );
   }
 
+  /** The preview shares the PDF slot with uploads and answers busy at once:
+   * wait and ask again rather than give up on the file. */
+  async function preview(file: File, signal: AbortSignal) {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await previewPdf(session, file, signal);
+      } catch (error) {
+        if (
+          !(error instanceof IntakeError) ||
+          error.code !== "PDF_UPLOAD_BUSY" ||
+          attempt >= PREVIEW_BUSY_TRIES ||
+          signal.aborted
+        )
+          throw error;
+        await wait(PREVIEW_BUSY_WAIT_MS);
+      }
+    }
+  }
+
   async function readFiles(files: File[]) {
     const signal = alive.current.signal;
     setMessage("");
-    const pdfs = files.filter(isPdf);
+    // An empty file can never be stored: drop it like the CV upload list does.
+    const pdfs = files.filter((file) => isPdf(file) && file.size > 0);
     const skipped = files.length - pdfs.length;
-    const room = Math.max(maxFiles - rows.length, 0);
+    const room = Math.max(maxFiles - current.current.length, 0);
     const taken = pdfs.slice(0, room);
     const notes: string[] = [];
     if (skipped > 0)
-      notes.push(`Bỏ qua ${String(skipped)} tệp không phải PDF.`);
+      notes.push(`Bỏ qua ${String(skipped)} tệp rỗng hoặc không phải PDF.`);
     if (pdfs.length > room)
       notes.push(
         `Một lô nhận tối đa ${String(maxFiles)} CV; bỏ qua ${String(pdfs.length - room)} tệp.`,
@@ -191,39 +236,43 @@ export function IntakeDialog({
     setRead(0);
     const added: DraftRow[] = [];
     for (const file of taken) {
-      let preview: IntakePreview | null = null;
+      let read: IntakePreview | null = null;
       let note: string | null = null;
+      let blocked: string | null = null;
       try {
-        preview = await previewPdf(session, file, signal);
+        read = await preview(file, signal);
       } catch (error) {
         if (signal.aborted) return;
-        note = failureText(
-          error,
-          "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.",
-        );
+        // A refusal of the bytes blocks the row; anything else only means the
+        // fields could not be prefilled, and the file can still be stored.
+        if (error instanceof IntakeError && refusesFile(error.code))
+          blocked = error.message;
+        else
+          note = failureText(
+            error,
+            "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.",
+          );
       }
       if (signal.aborted) return;
-      added.push({
-        id: crypto.randomUUID(),
-        file,
-        person: personOf(preview),
-        matches: null,
-        checkFailed: false,
-        choice: "",
-        note,
-      });
+      added.push(
+        draftRow(crypto.randomUUID(), file, personOf(read), note, blocked),
+      );
       setRead((value) => value + 1);
     }
-    setRows((list) => [...list, ...added]);
+    updateRows((list) => [...list, ...added]);
     setMessage(notes.join(" "));
     setPhase("confirm");
-    for (const row of added) await checkDuplicates(row);
+    for (const row of added) await checkDuplicates(row.id);
   }
 
   async function start() {
-    const blocking = rows.find((row) => rowProblem(row) !== null);
+    const latest = current.current;
+    const conflicts = batchConflicts(latest);
+    const problem = (row: DraftRow) =>
+      rowProblem(row, conflicts.get(row.id) ?? null);
+    const blocking = latest.find((row) => problem(row) !== null);
     if (blocking) {
-      setMessage(`${blocking.file.name}: ${rowProblem(blocking) ?? ""}`);
+      setMessage(`${blocking.file.name}: ${problem(blocking) ?? ""}`);
       return;
     }
     const missing = missingChoices(draft);
@@ -254,7 +303,7 @@ export function IntakeDialog({
     setMessage("");
     try {
       const run = await createRun(session, positionId, title, runKey.current);
-      const queued = rows.map((row) => {
+      const queued = latest.map((row) => {
         const existing = row.matches?.find((match) => match.id === row.choice);
         return intakeRow(
           row.id,
@@ -359,14 +408,23 @@ export function IntakeDialog({
           <ConfirmTable
             rows={rows}
             disabled={busy}
-            onChange={(row) => {
-              setRows((list) =>
-                list.map((item) => (item.id === row.id ? row : item)),
+            onPerson={(id, person) => {
+              updateRows((list) =>
+                list.map((item) =>
+                  item.id === id ? withPerson(item, person) : item,
+                ),
               );
             }}
-            onContactEdited={(row) => void checkDuplicates(row)}
+            onChoice={(id, choice) => {
+              updateRows((list) =>
+                list.map((item) =>
+                  item.id === id ? { ...item, choice } : item,
+                ),
+              );
+            }}
+            onRecheck={(id) => void checkDuplicates(id)}
             onRemove={(id) => {
-              setRows((list) => list.filter((item) => item.id !== id));
+              updateRows((list) => list.filter((item) => item.id !== id));
             }}
           />
         )}

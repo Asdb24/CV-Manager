@@ -185,7 +185,9 @@ BEGIN
 END $$;
 
 -- Where the candidate's CV stands: the newest upload staff can open, its extraction
--- under the given parser definition, or an upload still being received.
+-- under the given parser definition, an upload still being received (a live, unexpired
+-- intent that is neither removed nor quarantined), or a stored CV held back by the
+-- security check ('held'). An abandoned or refused reservation is 'none' once it expires.
 CREATE FUNCTION cv.screening_document_v1(t uuid,scope uuid,definition cv.digest) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE f cv.file_intent; version_number integer; attempt cv.staff_pdf_parse_attempt; saved text;
@@ -196,7 +198,15 @@ BEGIN
    JOIN cv.file_intent i ON (i.tenant_id,i.scope_id,i.id)=(p.tenant_id,p.scope_id,p.intent_id)
    JOIN cv.privacy_scope s ON (s.tenant_id,s.id)=(i.tenant_id,i.scope_id)
    WHERE (p.tenant_id,p.scope_id)=(t,scope) AND i.storage_epoch=s.privacy_epoch
-   AND i.state IN ('reserved','written','committed')) THEN 'receiving' ELSE 'none' END,
+   AND i.state='finalized' AND p.version_number IS NOT NULL
+   AND i.storage_removed_at IS NULL) THEN 'held'
+   WHEN EXISTS(SELECT 1 FROM cv.staff_pdf_upload p
+   JOIN cv.file_intent i ON (i.tenant_id,i.scope_id,i.id)=(p.tenant_id,p.scope_id,p.intent_id)
+   JOIN cv.privacy_scope s ON (s.tenant_id,s.id)=(i.tenant_id,i.scope_id)
+   WHERE (p.tenant_id,p.scope_id)=(t,scope) AND i.storage_epoch=s.privacy_epoch
+   AND i.state IN ('reserved','written','committed') AND i.expires_at>clock_timestamp()
+   AND i.storage_removed_at IS NULL AND i.storage_invalidated_at IS NULL)
+   THEN 'receiving' ELSE 'none' END,
    'document_id',NULL,'version_number',NULL,'extraction',NULL,'extraction_error',NULL);
  END IF;
  SELECT p.version_number INTO version_number FROM cv.staff_pdf_upload p
@@ -225,7 +235,8 @@ END $$;
 -- the same visibility as report_rows_v1 (removed application, position or company,
 -- archived candidate, withdrawn or expired consent and erased scopes are absent).
 -- `ai_levels` are the levels of the newest proposal on the run's rubric and only when
--- the application is pinned to that rubric; `assessment` is the newest staff-confirmed
+-- the application is pinned to that rubric, with the state of the CV it read
+-- (cv.ai_proposal_source_v1: current, replaced or unavailable); `assessment` is the newest staff-confirmed
 -- revision. `ai_median_ms` is the median run time of the tenant's last 20 finished AI
 -- jobs, for an ETA. Matches cv_foundation.screening_contracts.ScreeningBoardSource.
 CREATE FUNCTION cv.screening_board_v1(run uuid,definition cv.digest) RETURNS jsonb
@@ -281,6 +292,7 @@ BEGIN
     'started_at',job.started_at,'finished_at',job.finished_at) END,
    'ai_proposal',CASE WHEN proposal.id IS NULL THEN NULL ELSE jsonb_build_object('id',proposal.id,
     'job_id',proposal.job_id,'created_at',proposal.created_at,
+    'source_state',cv.ai_proposal_source_v1(proposal)->>'state',
     'levels',(SELECT coalesce(jsonb_object_agg(c->>'criterion_key',c->'level'),'{}'::jsonb)
      FROM jsonb_array_elements(proposal.criteria) c)) END,
    'assessment',CASE WHEN x.id IS NULL THEN NULL ELSE jsonb_build_object('revision',x.revision,

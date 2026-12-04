@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -20,7 +21,15 @@ from phase12_fixture import network_workspace
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from role_business_fixture import create_candidate
-from test_ai_proposal_sql import claim, complete, create_job, proposal, runtime, staff_call
+from test_ai_proposal_sql import (
+    claim,
+    complete,
+    create_job,
+    proposal,
+    runtime,
+    staff_call,
+    store_upload,
+)
 from test_assessments import write
 from test_phase12_backend import (
     APPLICATIONS,
@@ -226,6 +235,92 @@ def test_board_separates_confirmed_scores_from_ai_estimates(recruitment: Recruit
     assert row["confirmed"]["rubric_version"] == row["rubric_version"]
     assert result["ai_median_ms"] is not None
     assert all("total" not in x and "recommendation" not in x for x in result["items"])
+
+
+def test_a_proposal_from_a_replaced_cv_or_an_older_job_never_estimates(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    application = apply(r, "Trịnh Văn CV Mới (hư cấu)")
+    checked(add(r, run, application))
+    job = create_job(r, application)["job"]
+    claim(r, job["id"])
+    complete(r, job["id"], proposal(4))
+    row = row_of(board(r, run), application)
+    assert row["ai_proposal"]["source_state"] == "current"
+    assert row["ai_proposal"]["from_latest_job"] is True
+    assert row["ai_estimate"]["total"] == "4.00"
+    # A newer CV: the proposal read the old one, so it no longer ranks the row.
+    store_upload(r, application, "c" * 64)
+    row = row_of(board(r, run), application)
+    assert row["ai_proposal"]["source_state"] == "replaced"
+    assert row["ai_estimate"] is None
+    # A job queued for the new CV: the old proposal is not the newest job's either.
+    newer = create_job(r, application)["job"]
+    row = row_of(board(r, run), application)
+    assert row["ai_job"]["id"] == newer["id"] and row["ai_job"]["state"] == "queued"
+    assert row["ai_proposal"]["from_latest_job"] is False
+    assert row["ai_estimate"] is None
+
+
+def reserve(r: Recruitment, application: dict[str, Any]) -> None:
+    """A staff PDF reservation as the upload route leaves it before any bytes arrive."""
+    intent = uuid4()
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.file_intent(tenant_id,scope_id,id,object_key,purpose,state,byte_count,"
+            "content_digest,expires_at,revision,storage_instance_id,storage_candidate_id,"
+            "storage_epoch,storage_candidate_revision,storage_actor_id,storage_operation_key,"
+            "storage_document_id,storage_scan_required) "
+            "SELECT s.tenant_id,s.id,%s,%s,'resume','reserved',1000,%s,now()+interval '15 minutes',"
+            "1,%s,s.candidate_id,s.privacy_epoch,1,%s,%s,%s,false "
+            "FROM cv.application a JOIN cv.privacy_scope s "
+            "ON (s.tenant_id,s.id)=(a.tenant_id,a.scope_id) WHERE a.id=%s",
+            (
+                intent,
+                uuid4(),
+                "b" * 64,
+                r.workspace.instance_id,
+                r.recruiter.user,
+                uuid4(),
+                uuid4(),
+                app_id(application),
+            ),
+        )
+        db.execute(
+            "INSERT INTO cv.staff_pdf_upload(tenant_id,scope_id,intent_id,file_name,"
+            "duplicate_allowed) SELECT i.tenant_id,i.scope_id,i.id,'cv.pdf',false "
+            "FROM cv.file_intent i WHERE i.id=%s",
+            (intent,),
+        )
+
+
+def test_upload_state_ignores_abandoned_intents_and_shows_held_cvs(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    receiving = apply(r, "Mai Văn Đang Tải (hư cấu)")
+    held = apply(r, "Lý Thị Chờ Kiểm Tra (hư cấu)")
+    checked(add(r, run, receiving))
+    checked(add(r, run, held))
+    reserve(r, receiving)
+    store_upload(r, held, storage_invalidated_at=datetime.now(UTC))
+    result = board(r, run)
+    assert row_of(result, receiving)["document"]["upload"] == "receiving"
+    # A quarantined CV was stored: it is held back, not missing.
+    assert row_of(result, held)["document"]["upload"] == "held"
+    # The reservation was abandoned (refused bytes, a crash): once it expires it is none,
+    # even though nothing offline ever cleans it up.
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.file_intent SET expires_at=now()-interval '1 second' "
+            "WHERE state='reserved' AND scope_id=(SELECT scope_id FROM cv.application "
+            "WHERE id=%s)",
+            (app_id(receiving),),
+        )
+    assert row_of(board(r, run), receiving)["document"]["upload"] == "none"
 
 
 def test_board_follows_current_visibility(recruitment: Recruitment) -> None:

@@ -410,6 +410,10 @@
             "title": "Created At",
             "type": "string"
           },
+          "from_latest_job": {
+            "title": "From Latest Job",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -419,12 +423,23 @@
             "format": "uuid",
             "title": "Job Id",
             "type": "string"
+          },
+          "source_state": {
+            "enum": [
+              "current",
+              "replaced",
+              "unavailable"
+            ],
+            "title": "Source State",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "job_id",
-          "created_at"
+          "created_at",
+          "source_state",
+          "from_latest_job"
         ],
         "title": "AiProposalRef",
         "type": "object"
@@ -7673,7 +7688,7 @@
       },
       "ScreeningDocument": {
         "additionalProperties": false,
-        "description": "The newest CV upload staff can open, and its extraction; `receiving` while bytes are\nstill arriving and nothing is viewable yet.",
+        "description": "The newest CV upload staff can open, and its extraction; `receiving` while bytes are\nstill arriving and nothing is viewable yet, `held` while a stored CV waits for or failed\nthe security check.",
         "properties": {
           "document_id": {
             "anyOf": [
@@ -7721,6 +7736,7 @@
             "enum": [
               "none",
               "receiving",
+              "held",
               "ready"
             ],
             "title": "Upload",

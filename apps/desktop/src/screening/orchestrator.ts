@@ -54,6 +54,17 @@ export type IntakeRow = Readonly<{
 
 export type IntakeState = "waiting" | "running" | "failed" | "done";
 
+/** Stopped by a sign-out: the session ended between requests (INTAKE_STOPPED) or
+ * the server ended it during one (AUTH_DENIED). Signing in again resumes it. */
+export function resumable(row: IntakeRow): boolean {
+  return (
+    row.step !== "done" &&
+    !row.running &&
+    (row.failure?.code === "INTAKE_STOPPED" ||
+      row.failure?.code === "AUTH_DENIED")
+  );
+}
+
 export function rowState(row: IntakeRow): IntakeState {
   if (row.step === "done") return "done";
   if (row.running) return "running";
@@ -92,6 +103,8 @@ export interface IntakePorts {
     documentId: string,
   ): Promise<ExtractionState>;
   requestAi(applicationId: string, key: string): Promise<void>;
+  /** The candidate's current revision, after a storage step was refused as stale. */
+  reloadCandidate(candidateId: string): Promise<CandidateRef>;
   sleep(ms: number): Promise<void>;
   newKey(): string;
 }
@@ -99,8 +112,15 @@ export interface IntakePorts {
 export const intakeTiming = {
   busyRetryMs: 3000,
   busyTries: 40,
+  // Uploads never queue for the shared PDF slot: previews and other batches can hold it
+  // for minutes, so an upload keeps trying longer than an extraction.
+  uploadBusyTries: 200,
   extractionPollMs: 2000,
   extractionPolls: 200,
+  // A job already queued for the application read the CV it found then; wait for it to
+  // finish so a new job reads the CV this row uploaded (one local AI job takes minutes).
+  aiBusyRetryMs: 15000,
+  aiBusyTries: 240,
 };
 
 export function intakeRow(
@@ -203,6 +223,8 @@ async function untilFree<T>(
   ports: IntakePorts,
   code: string,
   call: () => Promise<T>,
+  tries: number = intakeTiming.busyTries,
+  waitMs: number = intakeTiming.busyRetryMs,
 ): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {
@@ -211,10 +233,10 @@ async function untilFree<T>(
       if (
         !(error instanceof IntakeError) ||
         error.code !== code ||
-        attempt >= intakeTiming.busyTries
+        attempt >= tries
       )
         throw error;
-      await ports.sleep(intakeTiming.busyRetryMs);
+      await ports.sleep(waitMs);
     }
   }
 }
@@ -226,6 +248,55 @@ function required<T>(value: T | null, step: IntakeStep): T {
       `Thiếu dữ liệu trước bước ${step}. Bấm Thử lại.`,
     );
   return value;
+}
+
+/** A storage step refused because the candidate's revision moved (a correction,
+ * archive or restore since the row read it): read the current revision so the
+ * same step runs again with it. Any other failure, or an unchanged revision,
+ * stays the step's failure. */
+async function onCurrentRevision(
+  row: IntakeRow,
+  ports: IntakePorts,
+  step: (candidate: CandidateRef) => Promise<IntakeRow>,
+): Promise<IntakeRow> {
+  const candidate = required(row.candidate, row.step);
+  try {
+    return await step(candidate);
+  } catch (error) {
+    if (!(error instanceof IntakeError) || error.code !== "STORAGE_CONFLICT")
+      throw error;
+    const current = await ports.reloadCandidate(candidate.id);
+    if (current.revision === candidate.revision) throw error;
+    return { ...row, candidate: current };
+  }
+}
+
+async function extract(
+  row: IntakeRow,
+  candidate: CandidateRef,
+  ports: IntakePorts,
+): Promise<IntakeRow> {
+  const documentId = required(row.documentId, row.step);
+  let state = await untilFree(ports, "PDF_EXTRACTION_BUSY", () =>
+    ports.startExtraction(candidate, documentId),
+  );
+  for (
+    let polls = 0;
+    (state === "pending" || state === "running") &&
+    polls < intakeTiming.extractionPolls;
+    polls += 1
+  ) {
+    await ports.sleep(intakeTiming.extractionPollMs);
+    state = await ports.extractionState(candidate, documentId);
+  }
+  const failure = extractionFailures[state];
+  if (failure) throw new IntakeError(failure.code, failure.message, true);
+  if (state !== "complete" && state !== "partial")
+    throw new IntakeError(
+      "PDF_EXTRACTION_TIMEOUT",
+      "Trích xuất CV chưa xong. Bấm Thử lại sau ít phút.",
+    );
+  return { ...row, step: "ai" };
 }
 
 /** Perform the row's current step; the result is the row at the next step. */
@@ -264,48 +335,37 @@ export async function advance(
     case "item":
       await ports.addItem(required(row.applicationId, row.step), row.keys.item);
       return { ...row, step: "upload" };
-    case "upload": {
-      const documentId = await ports.upload(
-        required(row.candidate, row.step),
-        row.file,
-        row.keys.upload,
-      );
-      return { ...row, documentId, step: "extract" };
-    }
-    case "extract": {
-      const candidate = required(row.candidate, row.step);
-      const documentId = required(row.documentId, row.step);
-      let state = await untilFree(ports, "PDF_EXTRACTION_BUSY", () =>
-        ports.startExtraction(candidate, documentId),
-      );
-      for (
-        let polls = 0;
-        (state === "pending" || state === "running") &&
-        polls < intakeTiming.extractionPolls;
-        polls += 1
-      ) {
-        await ports.sleep(intakeTiming.extractionPollMs);
-        state = await ports.extractionState(candidate, documentId);
-      }
-      const failure = extractionFailures[state];
-      if (failure) throw new IntakeError(failure.code, failure.message, true);
-      if (state !== "complete" && state !== "partial")
-        throw new IntakeError(
-          "PDF_EXTRACTION_TIMEOUT",
-          "Trích xuất CV chưa xong. Bấm Thử lại sau ít phút.",
+    case "upload":
+      return onCurrentRevision(row, ports, async (candidate) => {
+        const documentId = await untilFree(
+          ports,
+          "PDF_UPLOAD_BUSY",
+          () => ports.upload(candidate, row.file, row.keys.upload),
+          intakeTiming.uploadBusyTries,
         );
-      return { ...row, step: "ai" };
-    }
+        return { ...row, documentId, step: "extract" };
+      });
+    case "extract":
+      return onCurrentRevision(row, ports, (candidate) =>
+        extract(row, candidate, ports),
+      );
     case "ai": {
+      const applicationId = required(row.applicationId, row.step);
       try {
-        await ports.requestAi(
-          required(row.applicationId, row.step),
-          row.keys.ai,
+        await untilFree(
+          ports,
+          "AI_BUSY",
+          () => ports.requestAi(applicationId, row.keys.ai),
+          intakeTiming.aiBusyTries,
+          intakeTiming.aiBusyRetryMs,
         );
       } catch (error) {
-        // A job for this application is already queued or running: nothing to add.
-        if (!(error instanceof IntakeError) || error.code !== "AI_BUSY")
-          throw error;
+        if (error instanceof IntakeError && error.code === "AI_BUSY")
+          throw new IntakeError(
+            "AI_BUSY",
+            "AI vẫn đang chạy một lượt cũ cho hồ sơ này. Bấm Thử lại sau để AI đọc CV vừa nạp.",
+          );
+        throw error;
       }
       return { ...row, step: "done" };
     }
@@ -425,8 +485,7 @@ export class IntakeQueue {
   /** Put every row stopped by a sign-out or "stop" back in line, and run. */
   resume(): Promise<void> {
     for (const row of this.#snapshot.rows)
-      if (rowState(row) === "failed" && row.failure?.code === "INTAKE_STOPPED")
-        this.#replace({ ...row, failure: null });
+      if (resumable(row)) this.#replace({ ...row, failure: null });
     return this.run();
   }
 

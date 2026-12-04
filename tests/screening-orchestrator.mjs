@@ -7,6 +7,7 @@ import {
   intakeRow,
   personEditable,
   intakeTiming,
+  resumable,
   rowState,
   runRow,
 } from "../apps/desktop/src/screening/orchestrator.ts";
@@ -14,6 +15,13 @@ import {
   allPages,
   exactContacts,
   pdfChoice,
+} from "../apps/desktop/src/screening/matching.ts";
+import {
+  batchConflicts,
+  draftRow,
+  refusesFile,
+  rowProblem,
+  withPerson,
 } from "../apps/desktop/src/screening/matching.ts";
 
 // Synthetic fakes of the server ports: order, keys and recovery only.
@@ -52,6 +60,10 @@ function fakePorts(overrides = {}) {
     extractionState: async (candidate, documentId) => {
       calls.push(["extraction-state", documentId]);
       return "complete";
+    },
+    reloadCandidate: async (candidateId) => {
+      calls.push(["reload", candidateId]);
+      return { id: candidateId, revision: 1 };
     },
     requestAi: async (applicationId, key) => {
       calls.push(["ai", applicationId, key]);
@@ -182,14 +194,109 @@ test("an unreadable CV stops before AI", async () => {
   assert.ok(!ports.calls.some((call) => call[0] === "ai"));
 });
 
-test("AI already queued for the application counts as requested", async () => {
+test("AI busy on an older job waits, then queues a job for the new CV", async () => {
+  let busy = 3;
   const ports = fakePorts({
-    requestAi: async () => {
-      throw new IntakeError("AI_BUSY", "Đang chạy.");
+    requestAi: async (applicationId, key) => {
+      ports.calls.push(["ai", applicationId, key]);
+      if (busy-- > 0) throw new IntakeError("AI_BUSY", "Đang chạy.", true);
     },
   });
   const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
-  assert.equal(rowState(await runRow(row, ports, () => {})), "done");
+  const done = await runRow(row, ports, () => {});
+  assert.equal(rowState(done), "done");
+  const ai = ports.calls.filter((call) => call[0] === "ai");
+  // The row is done only once a job of its own was queued, under one key.
+  assert.equal(ai.length, 4);
+  assert.equal(new Set(ai.map((call) => call[2])).size, 1);
+  assert.equal(
+    ports.calls.filter(
+      (call) => call[0] === "sleep" && call[1] === intakeTiming.aiBusyRetryMs,
+    ).length,
+    3,
+  );
+});
+
+test("AI busy for too long leaves the row retryable at the AI step", async () => {
+  const tries = intakeTiming.aiBusyTries;
+  intakeTiming.aiBusyTries = 2;
+  try {
+    const ports = fakePorts({
+      requestAi: async () => {
+        throw new IntakeError("AI_BUSY", "Đang chạy.", true);
+      },
+    });
+    const row = intakeRow(
+      "r1",
+      file("an.pdf"),
+      person("An"),
+      null,
+      ports.newKey,
+    );
+    const failed = await runRow(row, ports, () => {});
+    assert.equal(failed.step, "ai");
+    assert.equal(failed.failure.code, "AI_BUSY");
+    assert.equal(failed.failure.refused, false);
+  } finally {
+    intakeTiming.aiBusyTries = tries;
+  }
+});
+
+test("a busy upload slot waits and resends the same upload", async () => {
+  let busy = 2;
+  const ports = fakePorts({
+    upload: async (candidate, f, key) => {
+      ports.calls.push(["upload", candidate.id, f.name, key]);
+      if (busy-- > 0) throw new IntakeError("PDF_UPLOAD_BUSY", "Bận.");
+      return "doc-1";
+    },
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const done = await runRow(row, ports, () => {});
+  assert.equal(rowState(done), "done");
+  const uploads = ports.calls.filter((call) => call[0] === "upload");
+  assert.equal(uploads.length, 3);
+  assert.equal(new Set(uploads.map((call) => call[3])).size, 1);
+});
+
+test("a stale candidate revision is read again and the step runs with it", async () => {
+  let revision = 1;
+  const ports = fakePorts({
+    startExtraction: async (candidate) => {
+      ports.calls.push(["extract", candidate.revision]);
+      if (candidate.revision !== revision)
+        throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
+      return "complete";
+    },
+    reloadCandidate: async (id) => {
+      ports.calls.push(["reload", id]);
+      return { id, revision };
+    },
+  });
+  const row = {
+    ...intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey),
+    step: "extract",
+    candidate: { id: "cand-An", revision: 1 },
+    applicationId: "app-1",
+    documentId: "doc-1",
+  };
+  revision = 2; // staff corrected the candidate while the row waited
+  const done = await runRow(row, ports, () => {});
+  assert.equal(rowState(done), "done");
+  assert.deepEqual(done.candidate, { id: "cand-An", revision: 2 });
+  assert.deepEqual(
+    ports.calls.filter((call) => call[0] === "extract").map((call) => call[1]),
+    [1, 2],
+  );
+  // An unchanged revision is a real conflict: the row fails instead of looping.
+  const stuck = fakePorts({
+    startExtraction: async () => {
+      throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
+    },
+  });
+  const again = await runRow(row, stuck, () => {});
+  assert.equal(again.failure.code, "STORAGE_CONFLICT");
+  assert.equal(stuck.calls.filter((call) => call[0] === "reload").length, 1);
 });
 
 test("AI unavailable leaves the row failed at the AI step", async () => {
@@ -411,4 +518,103 @@ test("the duplicate check reads every page and matches contacts exactly", async 
     3,
   );
   assert.equal(endless, null);
+});
+
+test("a CV kept only as a removed upload is still a duplicate for the server", () => {
+  assert.deepEqual(
+    pdfChoice(
+      [stored(1, "same", { removed_at: "2026-12-04" }), stored(2, "other")],
+      "same",
+    ),
+    { kind: "upload", duplicate: true },
+  );
+  // A quarantined copy is not counted, as on the server.
+  assert.deepEqual(
+    pdfChoice([stored(1, "same", { invalidated_at: "2026-12-04" })], "same"),
+    { kind: "upload", duplicate: false },
+  );
+});
+
+test("a row refused by the server mid-batch resumes with the stopped ones", () => {
+  const base = intakeRow("r1", file("an.pdf"), person("An"), null, () => "k");
+  const fail = (code) => ({
+    ...base,
+    step: "ai",
+    failure: { code, message: "x", refused: true },
+  });
+  assert.equal(resumable(fail("AUTH_DENIED")), true);
+  assert.equal(resumable(fail("INTAKE_STOPPED")), true);
+  assert.equal(resumable(fail("AI_UNAVAILABLE")), false);
+});
+
+const draft = (id, contact, extra = {}) => ({
+  ...draftRow(
+    id,
+    file(`${id}.pdf`),
+    { display_name: id, ...contact },
+    null,
+    null,
+  ),
+  check: "done",
+  matches: [],
+  ...extra,
+});
+
+test("editing an email or phone voids the duplicate check and the choice", () => {
+  const row = draft(
+    "a",
+    { email: "a@example.test", phone: "" },
+    {
+      matches: [{ id: "c1", email: "a@example.test", phone: null }],
+      choice: "c1",
+    },
+  );
+  const renamed = withPerson(row, { ...row.person, display_name: "An" });
+  assert.equal(renamed.check, "done");
+  assert.equal(renamed.choice, "c1");
+  const moved = withPerson(row, { ...row.person, email: "b@example.test" });
+  assert.equal(moved.check, "stale");
+  assert.equal(moved.choice, "");
+  assert.equal(moved.matches, null);
+  // Filing waits for a check of the new email, even when Enter skips the blur.
+  assert.match(rowProblem(moved, null), /Kiểm tra lại/u);
+  // Only letter case or spacing changed: the check still holds.
+  assert.equal(
+    withPerson(row, { ...row.person, email: " A@Example.test" }).check,
+    "done",
+  );
+});
+
+test("rows of one batch with the same email or phone block each other", () => {
+  const rows = [
+    draft("vi", { email: "a@example.test", phone: "" }),
+    draft("en", { email: "A@example.test", phone: "" }),
+    draft("other", { email: "", phone: "0901 234 567" }),
+    draft("again", { email: "c@example.test", phone: "0901234567" }),
+  ];
+  const conflicts = batchConflicts(rows);
+  assert.deepEqual(
+    [...conflicts],
+    [
+      ["en", "vi.pdf"],
+      ["again", "other.pdf"],
+    ],
+  );
+  assert.match(rowProblem(rows[1], conflicts.get("en")), /vi\.pdf/u);
+  assert.equal(rowProblem(rows[0], conflicts.get("vi") ?? null), null);
+});
+
+test("a file the server refuses blocks its row; a failed prefill does not", () => {
+  assert.equal(refusesFile("PDF_UPLOAD_LIMIT"), true);
+  assert.equal(refusesFile("PDF_ENCRYPTED"), true);
+  assert.equal(refusesFile("SCREENING_PREVIEW_UNAVAILABLE"), false);
+  assert.equal(refusesFile("INTAKE_CONNECTION_LOST"), false);
+  const blocked = draft(
+    "big",
+    { email: "x@example.test", phone: "" },
+    {
+      blocked: "Tệp vượt giới hạn.",
+    },
+  );
+  assert.match(rowProblem(blocked, null), /Bỏ tệp này khỏi lô/u);
 });

@@ -36,6 +36,8 @@ export function progressText(row: BoardRow): string {
   const { document, ai_job: job } = row;
   if (document.upload === "none") return "Chưa có CV";
   if (document.upload === "receiving") return "Đang tải CV lên";
+  if (document.upload === "held")
+    return "CV đang chờ hoặc không qua kiểm tra an toàn, chưa đọc được";
   if (document.extraction === null) return "Chờ đọc CV";
   if (document.extraction === "pending" || document.extraction === "running")
     return "Đang đọc CV";
@@ -50,7 +52,12 @@ export function progressText(row: BoardRow): string {
       : "AI chưa đọc được hồ sơ này";
   if (!row.rubric_matches_run)
     return "Hồ sơ theo phiên bản tiêu chí khác, không ước tính";
-  if (row.ai_proposal && !row.ai_estimate)
+  const proposal = row.ai_proposal;
+  if (proposal?.source_state === "replaced")
+    return "Đề xuất AI theo CV cũ, không ước tính";
+  if (proposal?.source_state === "unavailable")
+    return "CV AI đã đọc không còn mở được, không ước tính";
+  if (proposal && !row.ai_estimate)
     return "Có tiêu chí AI chưa rõ, không ước tính";
   return "Có đề xuất AI";
 }

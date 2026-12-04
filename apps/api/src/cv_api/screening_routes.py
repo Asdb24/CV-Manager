@@ -89,11 +89,12 @@ def router(service: Screening, timeout_ms: int, slots: asyncio.Semaphore) -> API
         ):
             raise DocumentError("PDF_MEDIA_TYPE_INVALID")
         await run_in_threadpool(service.authorize_preview, token)
-        # The same slots as uploads and extraction bound the memory held by PDF bytes.
-        try:
-            await asyncio.wait_for(slots.acquire(), timeout_ms / 1000)
-        except TimeoutError:
-            raise DocumentError("PDF_UPLOAD_BUSY") from None
+        # The same slots as uploads and extraction bound the memory held by PDF bytes. Like
+        # the upload route, a busy slot answers at once instead of queueing: a waiting
+        # preview would take the slot ahead of a running batch's uploads, which never wait.
+        if slots.locked():
+            raise DocumentError("PDF_UPLOAD_BUSY")
+        await slots.acquire()
         try:
             data = bytearray()
             try:

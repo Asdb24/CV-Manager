@@ -57,7 +57,9 @@ HALVES = rubric(criterion("a", "50"), criterion("b", "50"))
 
 
 def proposal(levels: dict[str, int | None]) -> ScreeningProposalSource:
-    return ScreeningProposalSource(id=uuid4(), job_id=uuid4(), created_at=AT, levels=levels)
+    return ScreeningProposalSource(
+        id=uuid4(), job_id=uuid4(), created_at=AT, source_state="current", levels=levels
+    )
 
 
 def test_estimate_is_the_exact_weighted_total() -> None:
@@ -113,8 +115,14 @@ def source(items: list[dict[str, Any]], rubric_id: Any) -> ScreeningBoardSource:
 
 
 def item(
-    rubric_id: Any, *, levels: dict[str, int | None] | None, total: str | None = None
+    rubric_id: Any,
+    *,
+    levels: dict[str, int | None] | None,
+    total: str | None = None,
+    source_state: str = "current",
+    newer_job: str | None = None,
 ) -> dict[str, Any]:
+    job_id = str(uuid4())
     return {
         "application_id": str(uuid4()),
         "application_revision": 1,
@@ -131,13 +139,23 @@ def item(
             "extraction": "complete",
             "extraction_error": None,
         },
-        "ai_job": None,
+        "ai_job": None
+        if levels is None and newer_job is None
+        else {
+            "id": str(uuid4()) if newer_job else job_id,
+            "state": newer_job or "completed",
+            "error_code": "AI_INTERRUPTED" if newer_job == "failed" else None,
+            "created_at": AT.isoformat(),
+            "started_at": None,
+            "finished_at": None,
+        },
         "ai_proposal": None
         if levels is None
         else {
             "id": str(uuid4()),
-            "job_id": str(uuid4()),
+            "job_id": job_id,
             "created_at": AT.isoformat(),
+            "source_state": source_state,
             "levels": levels,
         },
         "assessment": None
@@ -234,3 +252,41 @@ def test_screening_settings_bounds() -> None:
     ]:
         with pytest.raises(ValidationError):
             ScreeningSettings.model_validate(bad)
+
+
+@pytest.mark.parametrize(
+    ("source_state", "newer_job"),
+    [
+        ("replaced", None),  # a newer CV was uploaded since the proposal was made
+        ("unavailable", None),  # the CV it read was removed or quarantined
+        ("current", "queued"),  # a newer job is waiting for the current CV
+        ("current", "failed"),  # the newer job failed: the old proposal still must not rank
+    ],
+)
+def test_a_stale_proposal_never_ranks_the_row(source_state: str, newer_job: str | None) -> None:
+    rubric_id = uuid4()
+    result = board(
+        source(
+            [
+                item(
+                    rubric_id,
+                    levels={"a": 5, "b": 5},
+                    source_state=source_state,
+                    newer_job=newer_job,
+                )
+            ],
+            rubric_id,
+        )
+    )
+    (row,) = result.items
+    assert row.ai_estimate is None
+    assert row.ai_proposal is not None
+    assert row.ai_proposal.source_state == source_state
+    assert row.ai_proposal.from_latest_job is (newer_job is None)
+
+
+def test_the_newest_proposal_on_the_current_cv_estimates() -> None:
+    rubric_id = uuid4()
+    (row,) = board(source([item(rubric_id, levels={"a": 4, "b": 2})], rubric_id)).items
+    assert row.ai_proposal is not None and row.ai_proposal.from_latest_job
+    assert row.ai_estimate is not None and row.ai_estimate.total == "3.00"

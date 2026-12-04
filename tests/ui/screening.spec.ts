@@ -129,7 +129,13 @@ function boardRow(
     },
     ai_proposal:
       job === "completed"
-        ? { id: id(n + 400), job_id: id(n + 300), created_at: AT }
+        ? {
+            id: id(n + 400),
+            job_id: id(n + 300),
+            created_at: AT,
+            source_state: "current",
+            from_latest_job: true,
+          }
         : null,
     confirmed:
       options.confirmed === undefined

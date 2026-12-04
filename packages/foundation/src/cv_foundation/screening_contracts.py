@@ -90,13 +90,16 @@ class ScreeningItemResult(ClosedModel):
 
 # --- Board -------------------------------------------------------------------------------
 
-UploadState = Literal["none", "receiving", "ready"]
+UploadState = Literal["none", "receiving", "held", "ready"]
+# The CV a proposal read, against the newest one staff can open (cv.ai_proposal_source_v1).
+ProposalSourceState = Literal["current", "replaced", "unavailable"]
 ExtractionState = Literal["pending", "running", "complete", "partial", "unreadable", "failed"]
 
 
 class ScreeningDocument(ClosedModel):
     """The newest CV upload staff can open, and its extraction; `receiving` while bytes are
-    still arriving and nothing is viewable yet."""
+    still arriving and nothing is viewable yet, `held` while a stored CV waits for or failed
+    the security check."""
 
     upload: UploadState
     document_id: UUID | None
@@ -119,6 +122,7 @@ class ScreeningProposalSource(ClosedModel):
     id: UUID
     job_id: UUID
     created_at: datetime
+    source_state: ProposalSourceState
     levels: dict[Key, LevelNumber | None]
 
 
@@ -192,6 +196,9 @@ class AiProposalRef(ClosedModel):
     id: UUID
     job_id: UUID
     created_at: datetime
+    source_state: ProposalSourceState
+    # False when a newer AI job exists for the application (queued, running or failed).
+    from_latest_job: bool
 
 
 class BoardRow(ClosedModel):
@@ -208,7 +215,8 @@ class BoardRow(ClosedModel):
     ai_job: ScreeningAiJob | None
     ai_proposal: AiProposalRef | None
     confirmed: ConfirmedScore | None
-    # Only while nothing is confirmed: a confirmed row never shows an AI number.
+    # Only while nothing is confirmed, and only from the newest job's proposal on the
+    # current CV: a confirmed row or a stale proposal never shows an AI number.
     ai_estimate: AiEstimate | None
 
 
@@ -284,6 +292,9 @@ def board(source: ScreeningBoardSource) -> ScreeningBoard:
                 ai_assisted=a.ai_assisted,
             )
         proposal = item.ai_proposal
+        latest = proposal is not None and (item.ai_job is None or item.ai_job.id == proposal.job_id)
+        # Only a proposal from the newest job on the current CV may rank the row.
+        fresh = proposal is not None and latest and proposal.source_state == "current"
         rows.append(
             BoardRow(
                 application_id=item.application_id,
@@ -299,11 +310,15 @@ def board(source: ScreeningBoardSource) -> ScreeningBoard:
                 ai_proposal=None
                 if proposal is None
                 else AiProposalRef(
-                    id=proposal.id, job_id=proposal.job_id, created_at=proposal.created_at
+                    id=proposal.id,
+                    job_id=proposal.job_id,
+                    created_at=proposal.created_at,
+                    source_state=proposal.source_state,
+                    from_latest_job=latest,
                 ),
                 confirmed=confirmed,
                 ai_estimate=None
-                if confirmed is not None
+                if confirmed is not None or not fresh
                 else ai_estimate(source.rubric.definition, proposal),
             )
         )

@@ -1295,6 +1295,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** From Latest Job */
+            from_latest_job: boolean;
             /**
              * Id
              * Format: uuid
@@ -1305,6 +1307,11 @@ export interface components {
              * Format: uuid
              */
             job_id: string;
+            /**
+             * Source State
+             * @enum {string}
+             */
+            source_state: "current" | "replaced" | "unavailable";
         };
         /**
          * AiProposalSource
@@ -3805,7 +3812,8 @@ export interface components {
         /**
          * ScreeningDocument
          * @description The newest CV upload staff can open, and its extraction; `receiving` while bytes are
-         *     still arriving and nothing is viewable yet.
+         *     still arriving and nothing is viewable yet, `held` while a stored CV waits for or failed
+         *     the security check.
          */
         ScreeningDocument: {
             /** Document Id */
@@ -3818,7 +3826,7 @@ export interface components {
              * Upload
              * @enum {string}
              */
-            upload: "none" | "receiving" | "ready";
+            upload: "none" | "receiving" | "held" | "ready";
             /** Version Number */
             version_number: number | null;
         };

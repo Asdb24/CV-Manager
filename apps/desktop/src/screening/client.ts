@@ -264,6 +264,15 @@ export function intakePorts(
       );
       return result.application.id;
     },
+    async reloadCandidate(candidateId) {
+      const record = await call(() =>
+        session.client().GET("/staff/v1/candidates/{candidate_id}", {
+          params: { path: { candidate_id: candidateId } },
+          signal: signal(),
+        }),
+      );
+      return { id: record.id, revision: record.revision };
+    },
     async findApplication(candidateId) {
       const page = await call(() =>
         session.client().GET("/staff/v1/applications", {

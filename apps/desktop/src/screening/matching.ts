@@ -1,8 +1,11 @@
 /**
- * Pure decisions of the intake that read lists from the server: which stored
- * CV may be reused, and which candidates are exact duplicates. No imports with
- * runtime effects, so the client tests run them directly.
+ * Pure decisions of the intake: which stored CV may be reused, which candidates
+ * are exact duplicates, and whether a row of the confirm table may be filed.
+ * Type imports only, so the client tests run it directly.
  */
+
+import type { Candidate } from "../candidates/client";
+import type { IntakePerson } from "./orchestrator";
 
 export type StoredPdf = Readonly<{
   document_id: string | null;
@@ -37,9 +40,13 @@ export function pdfChoice(
   );
   if (newest?.content_digest === digest && newest.document_id !== null)
     return { kind: "reuse", documentId: newest.document_id };
+  // The server's duplicate check counts every upload that is not quarantined, removed
+  // ones included (cv.staff_pdf_admit_v1), so the confirmation must count them too.
   return {
     kind: "upload",
-    duplicate: open.some((item) => item.content_digest === digest),
+    duplicate: items.some(
+      (item) => item.invalidated_at === null && item.content_digest === digest,
+    ),
   };
 }
 
@@ -87,4 +94,119 @@ export function exactContacts<T extends Contact>(
     if (sameEmail || samePhone) found.set(item.id, item);
   }
   return [...found.values()];
+}
+
+// --- Confirm table rows ---------------------------------------------------------
+
+/** Where the duplicate check of a row stands. `stale`: the email or phone
+ * changed since the last check, which no longer says anything about them. */
+export type DuplicateCheck = "running" | "failed" | "stale" | "done";
+
+/** One dropped CV before anything is stored: what staff confirmed for it. */
+export type DraftRow = Readonly<{
+  id: string;
+  file: File;
+  person: IntakePerson;
+  /** Active candidates with the same email or phone, from the last finished check. */
+  matches: readonly Candidate[] | null;
+  check: DuplicateCheck;
+  /** "" until chosen when there are matches, "new", or a matching candidate id. */
+  choice: string;
+  /** Why the preview could not prefill the row, if it could not. */
+  note: string | null;
+  /** The server refused the file itself: it can never be stored, so the row
+   * cannot be filed (the candidate would exist without its CV). */
+  blocked: string | null;
+}>;
+
+/** Refusals of the PDF bytes: the upload refuses the same file for the same
+ * reason, so a row with one is never filed. */
+const PDF_REFUSALS = new Set([
+  "PDF_UPLOAD_LIMIT",
+  "PDF_MEDIA_TYPE_INVALID",
+  "PDF_CORRUPT",
+  "PDF_ENCRYPTED",
+  "PDF_UNSUPPORTED",
+  "PDF_PAGE_LIMIT",
+  "PDF_COMPLEXITY_LIMIT",
+  "PDF_SIGNATURE_INVALID",
+  "PDF_NO_TEXT",
+]);
+
+export function refusesFile(code: string): boolean {
+  return PDF_REFUSALS.has(code);
+}
+
+export function draftRow(
+  id: string,
+  file: File,
+  person: IntakePerson,
+  note: string | null,
+  blocked: string | null,
+): DraftRow {
+  return {
+    id,
+    file,
+    person,
+    matches: null,
+    check: "running",
+    choice: "",
+    note,
+    blocked,
+  };
+}
+
+/** A new person for the row. A changed email or phone drops the old check and
+ * choice: the row waits for a check of the values it will be filed with. */
+export function withPerson(row: DraftRow, person: IntakePerson): DraftRow {
+  const same =
+    contactKey.email(row.person.email) === contactKey.email(person.email) &&
+    contactKey.phone(row.person.phone) === contactKey.phone(person.phone);
+  return same
+    ? { ...row, person }
+    : { ...row, person, matches: null, choice: "", check: "stale" };
+}
+
+/** Rows that share an exact email or phone with an earlier row of the batch,
+ * mapped to that row's file name: one person must not be filed twice. */
+export function batchConflicts(rows: readonly DraftRow[]): Map<string, string> {
+  const seen = new Map<string, string>();
+  const conflicts = new Map<string, string>();
+  for (const row of rows) {
+    if (row.blocked !== null) continue;
+    const keys = [
+      `email:${contactKey.email(row.person.email)}`,
+      `phone:${contactKey.phone(row.person.phone)}`,
+    ].filter((key) => !key.endsWith(":"));
+    const earlier = keys.map((key) => seen.get(key)).find((name) => name);
+    if (earlier) conflicts.set(row.id, earlier);
+    for (const key of keys) if (!seen.has(key)) seen.set(key, row.file.name);
+  }
+  return conflicts;
+}
+
+/** What still blocks the row; null when it can be filed. */
+export function rowProblem(
+  row: DraftRow,
+  conflict: string | null,
+): string | null {
+  if (row.blocked !== null) return `${row.blocked} Bỏ tệp này khỏi lô.`;
+  if (conflict !== null)
+    return `Trùng email hoặc số điện thoại với ${conflict} trong lô này. Bỏ một dòng hoặc sửa liên hệ.`;
+  if (!row.person.display_name.trim()) return "Nhập họ và tên.";
+  if (!row.person.email.trim() && !row.person.phone.trim())
+    return "Nhập email hoặc số điện thoại.";
+  switch (row.check) {
+    case "running":
+      return "Đang kiểm tra trùng ứng viên…";
+    case "failed":
+      return "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.";
+    case "stale":
+      return "Liên hệ vừa đổi. Bấm Kiểm tra lại để kiểm tra trùng.";
+    case "done":
+      break;
+  }
+  if ((row.matches?.length ?? 0) > 0 && row.choice === "")
+    return "Chọn dùng ứng viên có sẵn hay tạo mới.";
+  return null;
 }
