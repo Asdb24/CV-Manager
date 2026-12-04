@@ -8,7 +8,7 @@ import {
   uploadPdf,
   type PdfRecord,
 } from "../documents/client";
-import { allPages, contactKey, exactContacts, pdfChoice } from "./matching";
+import { allPages, exactContacts, pdfChoice, searchTerms } from "./matching";
 import {
   IntakeError,
   type CandidateRef,
@@ -162,14 +162,11 @@ const DUPLICATE_PAGES = 20;
 export async function findDuplicates(
   session: MemorySessionState,
   person: IntakePerson,
+  searchLimit: number,
   signal: AbortSignal,
 ): Promise<CandidateRecord[]> {
   const found = new Map<string, CandidateRecord>();
-  for (const query of [
-    contactKey.email(person.email),
-    contactKey.phone(person.phone),
-  ]) {
-    if (query.length < 3) continue;
+  for (const query of searchTerms(person, searchLimit)) {
     const items = await allPages(
       (after: string | null) =>
         call(() =>

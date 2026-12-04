@@ -16,6 +16,7 @@ import {
   DraftRows,
   fileProblem,
   progressText,
+  searchTerms,
 } from "../apps/desktop/src/screening/matching.ts";
 import {
   allPages,
@@ -952,4 +953,24 @@ test("a check reads the row as it is now, and an older check never overwrites", 
   drafts.endCheck("r7", a.token, null);
   assert.equal(shown[0].check, "done");
   assert.deepEqual(shown[0].matches, []);
+});
+
+test("a contact longer than the search limit is searched by its start, matched in full", () => {
+  const email = `${"a".repeat(130)}@example.test`;
+  const [term] = searchTerms({ email, phone: "" }, 120);
+  assert.equal(term.length, 120);
+  assert.ok(email.startsWith(term));
+  // The cut search finds the candidate; only the full email counts as a match.
+  const found = exactContacts(
+    [
+      { id: "same", email, phone: null },
+      { id: "prefix", email: `${term}x@example.test`, phone: null },
+    ],
+    { email, phone: "" },
+  );
+  assert.deepEqual(
+    found.map((item) => item.id),
+    ["same"],
+  );
+  assert.deepEqual(searchTerms({ email: "", phone: "09" }, 120), []);
 });

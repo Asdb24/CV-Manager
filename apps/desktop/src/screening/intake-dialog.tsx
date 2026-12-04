@@ -170,7 +170,12 @@ export function IntakeDialog({
     const signal = alive.current.signal;
     let matches: DraftRow["matches"] = null;
     try {
-      matches = await findDuplicates(session, started.person, signal);
+      matches = await findDuplicates(
+        session,
+        started.person,
+        metadata?.constraints.search_characters ?? 120,
+        signal,
+      );
     } catch (error) {
       if (signal.aborted || !drafts.newest(id, started.token)) return;
       setMessage(
@@ -200,7 +205,22 @@ export function IntakeDialog({
     }
   }
 
+  /** One drop at a time: a second drop while the first still reads would see
+   * the same room and let the batch pass its limit. */
+  const reading = useRef(false);
   async function readFiles(files: File[]) {
+    if (reading.current) return;
+    reading.current = true;
+    setPhase("reading");
+    try {
+      await readDropped(files);
+    } finally {
+      reading.current = false;
+      setPhase((phase) => (phase === "reading" ? "confirm" : phase));
+    }
+  }
+
+  async function readDropped(files: File[]) {
     const signal = alive.current.signal;
     setMessage("");
     // An empty file can never be stored: drop it like the CV upload list does.

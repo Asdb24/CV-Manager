@@ -81,6 +81,18 @@ export const contactKey = {
   phone: (value: string) => value.replace(/\D/gu, ""),
 };
 
+/** The searches a duplicate check sends: each contact cut to the candidate
+ * search limit (longer queries are refused), at least 3 characters. The full
+ * contact is still compared exactly against what comes back. */
+export function searchTerms(
+  person: Readonly<{ email: string; phone: string }>,
+  limit: number,
+): string[] {
+  return [contactKey.email(person.email), contactKey.phone(person.phone)]
+    .map((term) => term.slice(0, Math.max(limit, 0)))
+    .filter((term) => term.length >= 3);
+}
+
 /** Candidates whose email or phone equals the person's, not merely contains it. */
 export function exactContacts<T extends Contact>(
   items: readonly T[],
