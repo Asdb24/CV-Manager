@@ -28,6 +28,7 @@ import {
 import "./style.css";
 import { LivePositionDetails } from "./reference-details";
 import { PositionApplications } from "../reports/position-applications";
+import { ScreeningEntry } from "../screening/entry";
 import { formatDate, formatTimestamp, recommendationLabel } from "../format";
 import { describeRestore } from "../restore-summary";
 import { RestoreDialog } from "../companies/dialog";
@@ -1941,12 +1942,25 @@ export function PositionWorkspace({
         authoring={authoring}
         applicants={
           position && position.id === selected ? (
-            <PositionApplications
-              key={position.id}
-              session={session}
-              positionId={position.id}
-              positionTitle={position.title}
-            />
+            <>
+              <ScreeningEntry
+                key={`screening-${position.id}`}
+                session={session}
+                positionId={position.id}
+                positionTitle={position.title}
+                canIntake={
+                  !archived &&
+                  staffAccessMatches(session, access) &&
+                  access.permissions.includes("candidate.write")
+                }
+              />
+              <PositionApplications
+                key={position.id}
+                session={session}
+                positionId={position.id}
+                positionTitle={position.title}
+              />
+            </>
           ) : null
         }
         canCreate={canWrite && !archived}

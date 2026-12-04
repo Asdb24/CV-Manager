@@ -1,0 +1,332 @@
+import type { components } from "../../../../packages/api-client/src/generated/staff";
+import type { MemorySessionState } from "@cv/api-client/session";
+import { staffAuthorityKey } from "@cv/api-client/company";
+import type { CandidateCreate } from "../candidates/client";
+import { listPdfs, PdfRequestError, uploadPdf } from "../documents/client";
+import {
+  IntakeError,
+  type CandidateRef,
+  type IntakePerson,
+  type IntakePorts,
+} from "./orchestrator";
+
+export type ScreeningRun = components["schemas"]["ScreeningRun"];
+export type ScreeningBoard = components["schemas"]["ScreeningBoard"];
+export type BoardRow = components["schemas"]["BoardRow"];
+export type IntakePreview = components["schemas"]["IntakePreview"];
+type CandidateRecord = components["schemas"]["CandidateRecord"];
+
+type Result<T> = { data?: T; error?: unknown; response: Response };
+
+const lost =
+  "Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại cùng thao tác.";
+
+/** Every refusal becomes an IntakeError with the API's code and message; a
+ * candidate's first field message is added so the row says what to fix. */
+function received<T>(result: Result<T>): T {
+  if (result.response.ok && result.data !== undefined) return result.data;
+  const record = result.error as
+    | {
+        code?: unknown;
+        message?: unknown;
+        errors?: { message?: unknown }[] | null;
+      }
+    | undefined;
+  const code =
+    typeof record?.code === "string" ? record.code : "SCREENING_REQUEST_FAILED";
+  const detail = record?.errors?.find(
+    (item) => typeof item.message === "string",
+  )?.message;
+  const message =
+    typeof record?.message === "string"
+      ? typeof detail === "string" && detail !== record.message
+        ? `${record.message} ${detail}`
+        : record.message
+      : lost;
+  throw new IntakeError(code, message);
+}
+
+async function call<T>(send: () => Promise<Result<T>>): Promise<T> {
+  let result: Result<T>;
+  try {
+    result = await send();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError")
+      throw error;
+    throw new IntakeError("INTAKE_CONNECTION_LOST", lost);
+  }
+  return received(result);
+}
+
+export async function createRun(
+  session: MemorySessionState,
+  positionId: string,
+  title: string,
+  key: string,
+): Promise<ScreeningRun> {
+  const result = await call(() =>
+    session.client().POST("/staff/v1/screening-runs", {
+      body: { position_id: positionId, title },
+      params: { header: { "Idempotency-Key": key } },
+    }),
+  );
+  return result.run;
+}
+
+export async function listRuns(
+  session: MemorySessionState,
+  positionId: string,
+  signal: AbortSignal,
+): Promise<ScreeningRun[]> {
+  const result = await call(() =>
+    session.client().GET("/staff/v1/screening-runs", {
+      params: { query: { position_id: positionId } },
+      signal,
+    }),
+  );
+  return result.items;
+}
+
+export async function getBoard(
+  session: MemorySessionState,
+  runId: string,
+  signal: AbortSignal,
+): Promise<ScreeningBoard> {
+  return call(() =>
+    session.client().GET("/staff/v1/screening-runs/{run_id}/board", {
+      params: { path: { run_id: runId } },
+      signal,
+    }),
+  );
+}
+
+export async function rerunAi(
+  session: MemorySessionState,
+  applicationId: string,
+  key: string,
+): Promise<void> {
+  await call(() =>
+    session
+      .client()
+      .POST("/staff/v1/applications/{application_id}/ai-assessments", {
+        params: {
+          path: { application_id: applicationId },
+          header: { "Idempotency-Key": key },
+        },
+      }),
+  );
+}
+
+/** Read a dropped PDF in memory for the confirm table; nothing is stored. */
+export async function previewPdf(
+  session: MemorySessionState,
+  file: File,
+  signal: AbortSignal,
+): Promise<IntakePreview> {
+  return call(() =>
+    session.client().POST("/staff/v1/intake/preview", {
+      body: "",
+      bodySerializer: () => file,
+      headers: { "Content-Type": "application/pdf" },
+      signal,
+    }),
+  );
+}
+
+/** Active candidates whose email or phone equals one of the row's values.
+ * The list search is a substring match, so the exact match is checked here. */
+export async function findDuplicates(
+  session: MemorySessionState,
+  person: IntakePerson,
+  signal: AbortSignal,
+): Promise<CandidateRecord[]> {
+  const email = person.email.trim().toLocaleLowerCase("en");
+  const phone = person.phone.replace(/\D/gu, "");
+  const found = new Map<string, CandidateRecord>();
+  for (const query of [email, phone]) {
+    if (query.length < 3) continue;
+    const page = await call(() =>
+      session.client().GET("/staff/v1/candidates", {
+        params: { query: { q: query, include_archived: false } },
+        signal,
+      }),
+    );
+    for (const item of page.items as CandidateRecord[]) {
+      const sameEmail =
+        !!email && item.email?.toLocaleLowerCase("en") === email;
+      const samePhone =
+        !!phone && (item.phone ?? "").replace(/\D/gu, "") === phone;
+      if (sameEmail || samePhone) found.set(item.id, item);
+    }
+  }
+  return [...found.values()];
+}
+
+async function sha256(file: File): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+/**
+ * The orchestrator's ports for one run, bound to the current session: after a
+ * sign-out or account change every call stops with an AbortError.
+ */
+export function intakePorts(
+  session: MemorySessionState,
+  context: Readonly<{
+    runId: string;
+    positionId: string;
+    /** Shared fields of the batch: source, policies and consent. */
+    candidate: Omit<CandidateCreate, "display_name" | "email" | "phone">;
+    progressIntervalMs: number;
+  }>,
+): IntakePorts {
+  const ticket = session.ticket();
+  const authority = staffAuthorityKey(session);
+  const signal = () => {
+    if (
+      !authority ||
+      !session.isCurrent(ticket) ||
+      staffAuthorityKey(session) !== authority
+    )
+      throw new DOMException("SCREENING_SESSION_CHANGED", "AbortError");
+    return new AbortController().signal;
+  };
+  const pdfError = (error: unknown) =>
+    error instanceof PdfRequestError
+      ? new IntakeError(error.code, error.message)
+      : error;
+  const target = (candidate: CandidateRef) => ({
+    candidate_id: candidate.id,
+    revision: candidate.revision,
+  });
+  const extraction = (candidate: CandidateRef, documentId: string) => ({
+    path: { candidate_id: candidate.id, document_id: documentId },
+    query: { revision: candidate.revision },
+  });
+  return {
+    newKey: () => crypto.randomUUID(),
+    sleep: (ms) =>
+      new Promise((resolve) => {
+        setTimeout(resolve, ms);
+      }),
+    async createCandidate(person, key) {
+      const result = await call(() =>
+        session.client().POST("/staff/v1/candidates", {
+          body: {
+            ...context.candidate,
+            display_name: person.display_name.trim(),
+            email: person.email.trim() || null,
+            phone: person.phone.trim() || null,
+          },
+          params: { header: { "Idempotency-Key": key } },
+          signal: signal(),
+        }),
+      );
+      return { id: result.candidate.id, revision: result.candidate.revision };
+    },
+    async createApplication(candidateId, key) {
+      const result = await call(() =>
+        session.client().POST("/staff/v1/applications", {
+          body: { candidate_id: candidateId, position_id: context.positionId },
+          params: { header: { "Idempotency-Key": key } },
+          signal: signal(),
+        }),
+      );
+      return result.application.id;
+    },
+    async findApplication(candidateId) {
+      const page = await call(() =>
+        session.client().GET("/staff/v1/applications", {
+          params: {
+            query: {
+              candidate_id: candidateId,
+              position_id: context.positionId,
+            },
+          },
+          signal: signal(),
+        }),
+      );
+      return page.items[0]?.id ?? null;
+    },
+    async addItem(applicationId, key) {
+      await call(() =>
+        session.client().POST("/staff/v1/screening-runs/{run_id}/items", {
+          body: { application_id: applicationId },
+          params: {
+            path: { run_id: context.runId },
+            header: { "Idempotency-Key": key },
+          },
+          signal: signal(),
+        }),
+      );
+    },
+    async upload(candidate, file, key) {
+      const digest = await sha256(file);
+      try {
+        // The same bytes already stored for this candidate are reused.
+        const listed = await listPdfs(session, target(candidate), signal());
+        const same = listed.items.find(
+          (item) => item.content_digest === digest && item.removed_at === null,
+        );
+        if (same?.document_id) return same.document_id;
+        const record = await uploadPdf(
+          session,
+          target(candidate),
+          file,
+          digest,
+          key,
+          false,
+          signal(),
+          context.progressIntervalMs,
+          () => {},
+        );
+        if (!record.document_id)
+          throw new IntakeError(
+            "PDF_UPLOAD_PENDING",
+            "CV chưa sẵn sàng để đọc. Bấm Thử lại sau ít phút.",
+          );
+        return record.document_id;
+      } catch (error) {
+        throw pdfError(error);
+      }
+    },
+    async startExtraction(candidate, documentId) {
+      const status = await call(() =>
+        session
+          .client()
+          .POST(
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
+            { params: extraction(candidate, documentId), signal: signal() },
+          ),
+      );
+      return status.state;
+    },
+    async extractionState(candidate, documentId) {
+      const status = await call(() =>
+        session
+          .client()
+          .GET(
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
+            { params: extraction(candidate, documentId), signal: signal() },
+          ),
+      );
+      return status.state;
+    },
+    async requestAi(applicationId, key) {
+      await call(() =>
+        session
+          .client()
+          .POST("/staff/v1/applications/{application_id}/ai-assessments", {
+            params: {
+              path: { application_id: applicationId },
+              header: { "Idempotency-Key": key },
+            },
+            signal: signal(),
+          }),
+      );
+    },
+  };
+}

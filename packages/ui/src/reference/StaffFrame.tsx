@@ -35,8 +35,13 @@ export const staffLinks = [
   ["compare", "Đối chiếu", CompareIcon],
   ["reports", "Báo cáo", ReportsIcon],
 ] as const;
+/** "screening" is a position's batch board and highlights "positions". */
 export type StaffRoute =
-  (typeof staffLinks)[number][0] | "profile" | "settings" | "login";
+  | (typeof staffLinks)[number][0]
+  | "profile"
+  | "screening"
+  | "settings"
+  | "login";
 export const staffLabels: Record<StaffRoute, string> = {
   overview: "Tổng quan",
   candidates: "Ứng viên",
@@ -46,6 +51,7 @@ export const staffLabels: Record<StaffRoute, string> = {
   compare: "Đối chiếu",
   reports: "Báo cáo",
   profile: "Hồ sơ ứng viên",
+  screening: "Sàng lọc lô",
   settings: "Cài đặt",
   login: "Đăng nhập",
 };
@@ -147,7 +153,9 @@ export function StaffFrame({
                 <button
                   key={id}
                   aria-current={
-                    route === id || (route === "profile" && id === "candidates")
+                    route === id ||
+                    (route === "profile" && id === "candidates") ||
+                    (route === "screening" && id === "positions")
                       ? "page"
                       : undefined
                   }

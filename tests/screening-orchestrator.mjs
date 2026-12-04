@@ -1,0 +1,285 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  IntakeError,
+  IntakeQueue,
+  editPerson,
+  intakeRow,
+  intakeTiming,
+  rowState,
+  runRow,
+} from "../apps/desktop/src/screening/orchestrator.ts";
+
+// Synthetic fakes of the server ports: order, keys and recovery only.
+function fakePorts(overrides = {}) {
+  const calls = [];
+  let counter = 0;
+  const ports = {
+    calls,
+    newKey: () => `key-${String((counter += 1))}`,
+    sleep: async (ms) => {
+      calls.push(["sleep", ms]);
+    },
+    createCandidate: async (person, key) => {
+      calls.push(["candidate", person.display_name, key]);
+      return { id: `cand-${person.display_name}`, revision: 1 };
+    },
+    createApplication: async (candidateId, key) => {
+      calls.push(["application", candidateId, key]);
+      return `app-${candidateId}`;
+    },
+    findApplication: async (candidateId) => {
+      calls.push(["find", candidateId]);
+      return `old-app-${candidateId}`;
+    },
+    addItem: async (applicationId, key) => {
+      calls.push(["item", applicationId, key]);
+    },
+    upload: async (candidate, file, key) => {
+      calls.push(["upload", candidate.id, file.name, key]);
+      return `doc-${candidate.id}`;
+    },
+    startExtraction: async (candidate, documentId) => {
+      calls.push(["extract", documentId]);
+      return "complete";
+    },
+    extractionState: async (candidate, documentId) => {
+      calls.push(["extraction-state", documentId]);
+      return "complete";
+    },
+    requestAi: async (applicationId, key) => {
+      calls.push(["ai", applicationId, key]);
+    },
+    ...overrides,
+  };
+  return ports;
+}
+
+const file = (name) =>
+  new File(["%PDF-1.7"], name, { type: "application/pdf" });
+const person = (name) => ({
+  display_name: name,
+  email: `${name}@example.test`,
+  phone: "",
+});
+
+test("one CV goes through every step in demo-seed order", async () => {
+  const ports = fakePorts();
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const seen = [];
+  const done = await runRow(row, ports, (next) => seen.push(next.step));
+  assert.equal(rowState(done), "done");
+  assert.deepEqual(
+    ports.calls.map((call) => call[0]),
+    ["candidate", "application", "item", "upload", "extract", "ai"],
+  );
+  assert.equal(done.applicationId, "app-cand-An");
+  assert.equal(done.documentId, "doc-cand-An");
+  assert.deepEqual(seen, [
+    "candidate",
+    "application",
+    "item",
+    "upload",
+    "extract",
+    "ai",
+    "done",
+    "done",
+  ]);
+});
+
+test("an existing candidate skips creation", async () => {
+  const ports = fakePorts();
+  const row = intakeRow(
+    "r1",
+    file("an.pdf"),
+    person("An"),
+    { id: "cand-old", revision: 4 },
+    ports.newKey,
+  );
+  const done = await runRow(row, ports, () => {});
+  assert.equal(rowState(done), "done");
+  assert.equal(ports.calls[0][0], "application");
+  assert.equal(ports.calls[0][1], "cand-old");
+});
+
+test("a duplicate application is attached, not refused", async () => {
+  const ports = fakePorts({
+    createApplication: async () => {
+      throw new IntakeError("APPLICATION_DUPLICATE", "Đã có hồ sơ.");
+    },
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const done = await runRow(row, ports, () => {});
+  assert.equal(done.applicationId, "old-app-cand-An");
+  assert.equal(rowState(done), "done");
+});
+
+test("a failed step keeps its key and the retry resumes there", async () => {
+  let failUpload = true;
+  const ports = fakePorts({
+    upload: async (candidate, file, key) => {
+      ports.calls.push(["upload", candidate.id, file.name, key]);
+      if (failUpload) throw new TypeError("network");
+      return "doc-1";
+    },
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const failed = await runRow(row, ports, () => {});
+  assert.equal(rowState(failed), "failed");
+  assert.equal(failed.step, "upload");
+  assert.equal(failed.failure.code, "INTAKE_CONNECTION_LOST");
+  failUpload = false;
+  const done = await runRow(failed, ports, () => {});
+  assert.equal(rowState(done), "done");
+  const uploads = ports.calls.filter((call) => call[0] === "upload");
+  assert.equal(uploads.length, 2);
+  assert.equal(uploads[0][3], uploads[1][3], "the same upload key is resent");
+  assert.equal(
+    ports.calls.filter((call) => call[0] === "candidate").length,
+    1,
+    "the candidate is not created twice",
+  );
+});
+
+test("a busy extraction waits, then polls until it finishes", async () => {
+  let busy = 2;
+  let polls = 2;
+  const ports = fakePorts({
+    startExtraction: async () => {
+      if (busy-- > 0) throw new IntakeError("PDF_EXTRACTION_BUSY", "Bận.");
+      return "pending";
+    },
+    extractionState: async () => (polls-- > 0 ? "running" : "partial"),
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const done = await runRow(row, ports, () => {});
+  assert.equal(rowState(done), "done");
+  const sleeps = ports.calls.filter((call) => call[0] === "sleep");
+  assert.deepEqual(
+    sleeps.map((call) => call[1]),
+    [
+      intakeTiming.busyRetryMs,
+      intakeTiming.busyRetryMs,
+      intakeTiming.extractionPollMs,
+      intakeTiming.extractionPollMs,
+      intakeTiming.extractionPollMs,
+    ],
+  );
+});
+
+test("an unreadable CV stops before AI", async () => {
+  const ports = fakePorts({ startExtraction: async () => "unreadable" });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const failed = await runRow(row, ports, () => {});
+  assert.equal(failed.step, "extract");
+  assert.equal(failed.failure.code, "PDF_EXTRACTION_UNREADABLE");
+  assert.ok(!ports.calls.some((call) => call[0] === "ai"));
+});
+
+test("AI already queued for the application counts as requested", async () => {
+  const ports = fakePorts({
+    requestAi: async () => {
+      throw new IntakeError("AI_BUSY", "Đang chạy.");
+    },
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  assert.equal(rowState(await runRow(row, ports, () => {})), "done");
+});
+
+test("AI unavailable leaves the row failed at the AI step", async () => {
+  const ports = fakePorts({
+    requestAi: async () => {
+      throw new IntakeError("AI_UNAVAILABLE", "AI chưa khả dụng.");
+    },
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const failed = await runRow(row, ports, () => {});
+  assert.equal(failed.step, "ai");
+  assert.equal(failed.failure.code, "AI_UNAVAILABLE");
+});
+
+test("editing a refused person spends a new candidate key", async () => {
+  const ports = fakePorts({
+    createCandidate: async () => {
+      throw new IntakeError("CANDIDATE_INVALID", "Email chưa đúng.");
+    },
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const failed = await runRow(row, ports, () => {});
+  const edited = editPerson(failed, person("Bình"), ports.newKey);
+  assert.notEqual(edited.keys.candidate, failed.keys.candidate);
+  assert.equal(edited.failure, null);
+  assert.equal(rowState(edited), "waiting");
+  // Past the candidate step the person can no longer change.
+  const later = { ...failed, step: "upload" };
+  assert.equal(editPerson(later, person("Bình"), ports.newKey), later);
+});
+
+test("the queue runs rows one after another and keeps going past a failure", async () => {
+  let active = 0;
+  let overlap = false;
+  const ports = fakePorts({
+    upload: async (candidate) => {
+      active += 1;
+      if (active > 1) overlap = true;
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      active -= 1;
+      if (candidate.id === "cand-B")
+        throw new IntakeError("PDF_UPLOAD_LIMIT", "Quá lớn.");
+      return `doc-${candidate.id}`;
+    },
+  });
+  const rows = ["A", "B", "C"].map((name) =>
+    intakeRow(name, file(`${name}.pdf`), person(name), null, ports.newKey),
+  );
+  const queue = new IntakeQueue("run-1", rows, ports);
+  let notified = 0;
+  queue.subscribe(() => (notified += 1));
+  await queue.run();
+  const states = queue.snapshot().rows.map(rowState);
+  assert.deepEqual(states, ["done", "failed", "done"]);
+  assert.equal(overlap, false);
+  assert.equal(queue.unfinished(), 1);
+  assert.ok(notified > 0);
+  assert.equal(queue.snapshot().active, false);
+  const order = ports.calls
+    .filter((call) => call[0] === "candidate")
+    .map((call) => call[1]);
+  assert.deepEqual(order, ["A", "B", "C"]);
+});
+
+test("retry resumes a failed row and stop halts before the next step", async () => {
+  let fail = true;
+  const ports = fakePorts({
+    addItem: async () => {
+      if (fail) throw new IntakeError("SCREENING_RUN_FULL", "Đã đủ.");
+    },
+  });
+  const rows = ["A", "B"].map((name) =>
+    intakeRow(name, file(`${name}.pdf`), person(name), null, ports.newKey),
+  );
+  const queue = new IntakeQueue("run-1", rows, ports);
+  await queue.run();
+  assert.deepEqual(queue.snapshot().rows.map(rowState), ["failed", "failed"]);
+  fail = false;
+  await queue.retry("A");
+  assert.deepEqual(queue.snapshot().rows.map(rowState), ["done", "failed"]);
+
+  const stopping = fakePorts();
+  const second = new IntakeQueue(
+    "run-2",
+    ["C", "D"].map((name) =>
+      intakeRow(name, file(`${name}.pdf`), person(name), null, stopping.newKey),
+    ),
+    stopping,
+  );
+  stopping.createCandidate = async (p) => {
+    second.stop();
+    return { id: `cand-${p.display_name}`, revision: 1 };
+  };
+  await second.run();
+  const [c, d] = second.snapshot().rows;
+  assert.equal(c.step, "application");
+  assert.equal(c.failure.code, "INTAKE_STOPPED");
+  assert.equal(rowState(d), "waiting");
+});

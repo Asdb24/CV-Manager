@@ -32,6 +32,7 @@ import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
 import { OverviewDesk } from "./overview";
 import { PdfUploads } from "./documents/uploads";
+import { ScreeningBoardPage } from "./screening/board";
 import { formatTimestamp, staffRoleLabel } from "./format";
 import { dataRefreshMs, developmentProfile } from "./refresh";
 
@@ -40,7 +41,9 @@ const developmentBuild = developmentProfile(configuration);
 const access = new DesktopAccess(configuration);
 const ReferenceWorkspace = lazy(() => import("@cv/ui/reference/Workspace"));
 // A reload keeps the session: the next load resumes it once the server confirms it.
-window.addEventListener("beforeunload", () => {
+// "pagehide", not "beforeunload": a batch intake may ask to stay, and staying
+// must keep the access listeners.
+window.addEventListener("pagehide", () => {
   access.unload();
 });
 window.addEventListener("focus", () => {
@@ -54,6 +57,7 @@ type Navigation = {
   applicationId: string | null;
   /** `#compare/<positionId>/<a,b,c>`; a bare `#compare` lists applications to pick. */
   compare: CompareTarget;
+  runId: string | null;
 };
 /** The hash is the single source of route truth; state is always parsed from it. */
 function parseRoute(hash: string): Navigation {
@@ -81,6 +85,7 @@ function parseRoute(hash: string): Navigation {
       named === "compare"
         ? parseCompareTarget(encoded, rest)
         : { positionId: null, applicationIds: [] },
+    runId: named === "screening" ? id : null,
   };
 }
 function readRoute(): Navigation {
@@ -339,6 +344,21 @@ function Shell() {
                   }}
                 />
               </>
+            ))}
+          {page === "screening" &&
+            (navigation.runId && access.session ? (
+              <ScreeningBoardPage
+                key={navigation.runId}
+                session={access.session}
+                runId={navigation.runId}
+                blocked={!!snapshot.message}
+                pollMs={configuration.screening.board_poll_ms}
+              />
+            ) : (
+              <Heading
+                route={page}
+                description="Mở một vị trí tuyển dụng rồi chọn Sàng lọc lô để nạp nhiều CV."
+              />
             ))}
           {page === "compare" && (
             <>

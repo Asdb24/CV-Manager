@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   Button,
   Checkbox,
@@ -197,12 +198,6 @@ export function CandidateForm({
   }
   const error = (field: CandidateFailure["field"]) =>
     failure?.errors?.find((item) => item.field === field)?.message ?? null;
-  const selectedSource = metadata.policies.find(
-    (item) => item.id === draft.source_policy_id,
-  );
-  const kinds = metadata.source_kinds.filter((kind) =>
-    selectedSource?.source_kinds.includes(kind),
-  );
   const limits = metadata.constraints;
   return (
     <form
@@ -265,6 +260,114 @@ export function CandidateForm({
           </Field>
         </div>
       </fieldset>
+      <CandidatePolicyFields
+        draft={draft}
+        onChange={onChange}
+        metadata={metadata}
+        syntheticAttestation={syntheticAttestation}
+        busy={busy}
+        failure={failure}
+        onPoliciesMore={onPoliciesMore}
+        policiesPending={policiesPending}
+      >
+        {editing && (
+          <Field
+            label="Lý do hiệu chỉnh"
+            required
+            validationState={error("correction_reason") ? "error" : "none"}
+            validationMessage={error("correction_reason")}
+          >
+            <Textarea
+              aria-label="Lý do hiệu chỉnh"
+              resize="vertical"
+              value={draft.correction_reason}
+              maxLength={limits.reason_characters}
+              onChange={(_, data) => {
+                change("correction_reason", data.value);
+              }}
+            />
+          </Field>
+        )}
+      </CandidatePolicyFields>
+      {editing && (
+        <StateNotice
+          kind="conflict"
+          title="Lưu hiệu chỉnh sẽ ẩn CV và hồ sơ ứng tuyển hiện có"
+        >
+          <p>
+            Hồ sơ được chuyển sang bản dữ liệu mới. CV đã tải lên, hồ sơ ứng
+            tuyển, điểm chấm và đề xuất AI của ứng viên này sẽ không còn hiển
+            thị và không mở lại được trong ứng dụng.
+          </p>
+          <Checkbox
+            checked={draft.scope_change_confirmed}
+            disabled={busy}
+            label="Tôi hiểu CV, hồ sơ ứng tuyển và đề xuất AI hiện có sẽ không còn hiển thị."
+            onChange={(_, data) => {
+              change("scope_change_confirmed", data.checked === true);
+            }}
+          />
+        </StateNotice>
+      )}
+      {failure && (
+        <StateNotice kind="error" title={failure.message}>
+          {failure.errors
+            ?.filter((item) => !item.field)
+            .map((item) => (
+              <p key={`${item.code}:${item.message}`}>{item.message}</p>
+            ))}
+        </StateNotice>
+      )}
+      <div className="cv-dialog-actions">
+        <Button onClick={onClose}>Đóng</Button>
+        <Button appearance="primary" type="submit" disabled={busy}>
+          {busy ? "Đang lưu…" : "Lưu ứng viên"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Source, policies and consent: the candidate form and the batch intake share
+ * them. `children` goes at the end of the consent fieldset. */
+export function CandidatePolicyFields({
+  draft,
+  onChange,
+  metadata,
+  syntheticAttestation,
+  busy,
+  failure,
+  onPoliciesMore,
+  policiesPending,
+  children,
+}: {
+  draft: CandidateDraft;
+  onChange: (draft: CandidateDraft) => void;
+  metadata: CandidateMetadata;
+  syntheticAttestation: boolean;
+  busy: boolean;
+  failure: CandidateFailure | null;
+  onPoliciesMore: () => void;
+  policiesPending: boolean;
+  children?: ReactNode;
+}) {
+  function change<K extends keyof CandidateDraft>(
+    key: K,
+    value: CandidateDraft[K],
+  ) {
+    onChange({ ...draft, [key]: value });
+  }
+  const error = (field: CandidateFailure["field"]) =>
+    failure?.errors?.find((item) => item.field === field)?.message ?? null;
+  const selectedSource = metadata.policies.find(
+    (item) => item.id === draft.source_policy_id,
+  );
+  const kinds = metadata.source_kinds.filter((kind) =>
+    selectedSource?.source_kinds.includes(kind),
+  );
+  const limits = metadata.constraints;
+  return (
+    <>
       <fieldset disabled={busy}>
         <legend>Nguồn và chính sách áp dụng</legend>
         {metadata.next_after && (
@@ -388,60 +491,8 @@ export function CandidateForm({
             }}
           />
         )}
-        {editing && (
-          <Field
-            label="Lý do hiệu chỉnh"
-            required
-            validationState={error("correction_reason") ? "error" : "none"}
-            validationMessage={error("correction_reason")}
-          >
-            <Textarea
-              aria-label="Lý do hiệu chỉnh"
-              resize="vertical"
-              value={draft.correction_reason}
-              maxLength={limits.reason_characters}
-              onChange={(_, data) => {
-                change("correction_reason", data.value);
-              }}
-            />
-          </Field>
-        )}
+        {children}
       </fieldset>
-      {editing && (
-        <StateNotice
-          kind="conflict"
-          title="Lưu hiệu chỉnh sẽ ẩn CV và hồ sơ ứng tuyển hiện có"
-        >
-          <p>
-            Hồ sơ được chuyển sang bản dữ liệu mới. CV đã tải lên, hồ sơ ứng
-            tuyển, điểm chấm và đề xuất AI của ứng viên này sẽ không còn hiển
-            thị và không mở lại được trong ứng dụng.
-          </p>
-          <Checkbox
-            checked={draft.scope_change_confirmed}
-            disabled={busy}
-            label="Tôi hiểu CV, hồ sơ ứng tuyển và đề xuất AI hiện có sẽ không còn hiển thị."
-            onChange={(_, data) => {
-              change("scope_change_confirmed", data.checked === true);
-            }}
-          />
-        </StateNotice>
-      )}
-      {failure && (
-        <StateNotice kind="error" title={failure.message}>
-          {failure.errors
-            ?.filter((item) => !item.field)
-            .map((item) => (
-              <p key={`${item.code}:${item.message}`}>{item.message}</p>
-            ))}
-        </StateNotice>
-      )}
-      <div className="cv-dialog-actions">
-        <Button onClick={onClose}>Đóng</Button>
-        <Button appearance="primary" type="submit" disabled={busy}>
-          {busy ? "Đang lưu…" : "Lưu ứng viên"}
-        </Button>
-      </div>
-    </form>
+    </>
   );
 }
