@@ -22,7 +22,8 @@ class Month(Contract):
 
 
 class Span(Contract):
-    kind: Literal["work", "education"]
+    # "other": a dated line that is neither a job nor schooling (a project, a career break).
+    kind: Literal["work", "education", "other"]
     start: Month
     end: Month
     open_ended: bool
@@ -107,10 +108,13 @@ def _resolve_assertion(assertion: Assertion, today: Month) -> _ResolvedSpan | No
     # A negated period ("chưa từng làm ...") is not a time the candidate was active.
     if assertion.period is None or assertion.polarity != "asserted":
         return None
+    span_kind: Literal["work", "education", "other"]
     if assertion.kind == "work_period":
-        span_kind: Literal["work", "education"] = "work"
+        span_kind = "work"
     elif assertion.kind == "education":
         span_kind = "education"
+    elif assertion.kind == "job_text":
+        span_kind = "other"
     else:
         return None
 
@@ -397,7 +401,8 @@ def build(
         outcome = _resolve_assertion(assertion, today)
         if isinstance(outcome, _ResolvedSpan):
             resolved.append(outcome)
-        elif outcome is not None:
+        elif outcome is not None and assertion.kind != "job_text":
+            # An unreadable date on a project or a break is not worth asking about.
             notes.append(outcome)
 
     resolved.sort(key=_span_sort_key)

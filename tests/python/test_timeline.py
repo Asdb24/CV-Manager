@@ -728,6 +728,36 @@ def test_negated_periods_are_left_out() -> None:
     assert [note.code for note in timeline.notes] == ["GAP"]
 
 
+def test_a_dated_break_or_project_is_shown_and_is_no_gap() -> None:
+    # From pdf-normalization-v2 a dated career break is job_text, not work: the CV says what
+    # the candidate did then, so the time is no gap, nor is it counted as work.
+    timeline = build(
+        [
+            _assertion("work_period", _ym(2019, 1), _ym(2022, 2)),
+            _assertion(
+                "job_text",
+                _ym(2022, 3),
+                _ym(2022, 8),
+                quote="03/2022 – 08/2022: nghỉ việc để điều trị",
+            ),
+            _assertion("work_period", _ym(2022, 9), _open()),
+            _assertion("job_text", _ym(2020, 1), _ym(2020, 6), quote="Dự án X 01/2020 – 06/2020"),
+            _assertion("job_text", _y(2024), _y(2023), chronology="reversed", quote="Dự án ngược"),
+        ],
+        today=TODAY,
+    )
+    assert [(span.kind, span.start, span.end) for span in timeline.spans] == [
+        ("work", Month(year=2019, month=1), Month(year=2022, month=2)),
+        ("other", Month(year=2020, month=1), Month(year=2020, month=6)),
+        ("other", Month(year=2022, month=3), Month(year=2022, month=8)),
+        ("work", Month(year=2022, month=9), TODAY),
+    ]
+    assert timeline.work_months == 38 + 51
+    # Neither a gap nor an overlap with the job around the project, and no note for an
+    # unreadable period of something that is not a job.
+    assert timeline.notes == ()
+
+
 def test_unordered_undated_and_ignored_assertions() -> None:
     assertions = [
         _assertion(
@@ -777,7 +807,7 @@ def test_unordered_undated_and_ignored_assertions() -> None:
         _assertion("quantity", quote="3 năm"),
         _assertion("contact", quote="candidate@example.invalid"),
         _assertion("private", quote="Địa chỉ: Hà Nội"),
-        _assertion("job_text", _ym(2019, 1), _ym(2020, 12), quote="Dự án nội bộ 01/2019–12/2020"),
+        _assertion("job_text", quote="Dự án nội bộ không có mốc"),
         _assertion("work_period", quote="Kinh nghiệm không có mốc"),
         _assertion("education", quote="Đại học không có mốc"),
     ]
@@ -992,7 +1022,7 @@ def test_end_to_end_with_pdf_normalization_open_ended_vietnamese_cv() -> None:
 
     result = build(extraction.assertions, today=TODAY)
     assert result.notes == ()
-    assert len(result.spans) == 3
+    assert len(result.spans) == 4
     assert result.spans[0].kind == "education"
     assert result.spans[0].start == Month(year=2016, month=9)
     assert result.spans[0].end == Month(year=2020, month=6)
@@ -1008,7 +1038,12 @@ def test_end_to_end_with_pdf_normalization_open_ended_vietnamese_cv() -> None:
     assert result.spans[2].end == Month(year=2026, month=11)
     assert result.spans[2].open_ended is True
     assert result.spans[2].approximate is True
-    # 07/2020–12/2020 (6) + 01/2021–11/2026 (71) = 77; project job_text period is ignored.
+
+    # The dated project is shown but is no work of its own.
+    assert result.spans[3].kind == "other"
+    assert result.spans[3].start == Month(year=2022, month=3)
+    assert result.spans[3].end == Month(year=2022, month=9)
+    # 07/2020–12/2020 (6) + 01/2021–11/2026 (71) = 77.
     assert result.work_months == 77
 
 
