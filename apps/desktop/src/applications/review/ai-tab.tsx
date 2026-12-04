@@ -1,0 +1,449 @@
+import { useEffect, useRef, useState } from "react";
+import type {
+  AiProposalSource,
+  AssessmentContext,
+} from "@cv/api-client/assessment";
+import type { MemorySessionState } from "@cv/api-client/session";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@cv/ui/reference/components/ui/accordion";
+import { Badge } from "@cv/ui/reference/components/ui/badge";
+import { Button } from "@cv/ui/reference/components/ui/button";
+import type { PdfTarget } from "../../documents/client";
+import { PdfFacts } from "../../documents/facts";
+import { PdfViewer } from "../../documents/viewer";
+import { formatTimestamp } from "../../format";
+import { LevelHeading, type HeadingLevel } from "../../heading-level";
+import type { AiProposalState } from "./use-ai-proposal";
+
+const PROBABILITY_LEVELS = ["1", "2", "3", "4", "5"] as const;
+
+const UNAVAILABLE_REASONS: Record<string, string> = {
+  AI_DISABLED: "Tính năng đề xuất AI đang tắt trong cấu hình hệ thống.",
+  LOCAL_AI_RUNTIME_MISSING: "Thiếu chương trình chạy mô hình AI trên máy.",
+  LOCAL_AI_MODEL_MISSING: "Chưa cài đặt đầy đủ tệp mô hình AI trên máy.",
+  LOCAL_AI_MODEL_CORRUPT: "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
+  LOCAL_AI_PROMPT_MISMATCH:
+    "Cấu hình chỉ thị AI chưa khớp bản kiểm định hiện tại.",
+  LOCAL_AI_CHECKING:
+    "Hệ thống đang kiểm tra tệp mô hình AI; trang sẽ tự cập nhật khi kiểm tra xong.",
+  LOCAL_AI_RUNNER_STOPPED:
+    "Trình chạy AI cục bộ đang dừng hoạt động. Cần khởi động lại dịch vụ: đóng ứng dụng rồi mở lại bằng lệnh khởi động dịch vụ và ứng dụng.",
+};
+
+// Mirrors MESSAGES_VI from apps/worker/src/cv_worker/local_ai/supervisor.py.
+const JOB_ERROR_MESSAGES: Record<string, string> = {
+  AI_RUNTIME_MISSING: "Thiếu chương trình chạy mô hình AI.",
+  AI_MODEL_MISSING: "Thiếu tệp mô hình AI.",
+  AI_MODEL_CORRUPT: "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
+  AI_MEMORY_UNAVAILABLE:
+    "Máy không còn đủ RAM trống để nạp mô hình AI. Đóng bớt ứng dụng khác rồi bấm “Chạy lại”.",
+  AI_MEMORY_LIMIT:
+    "Mô hình AI dùng vượt mức RAM cho phép nên đã bị dừng. Đóng bớt ứng dụng khác rồi bấm “Chạy lại”.",
+  AI_START_TIMEOUT:
+    "Mô hình AI không khởi động kịp thời gian cho phép. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_TIMEOUT:
+    "Mô hình AI không trả lời kịp thời gian cho phép. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_OUTPUT_INVALID:
+    "Mô hình AI trả về kết quả không hợp lệ. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_CRASHED:
+    "Tiến trình mô hình AI dừng bất thường. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_INTERRUPTED:
+    "Lượt chạy AI bị ngắt trước khi xong. Bấm “Chạy lại” hoặc chấm tay.",
+  AI_INPUT_TOO_LONG:
+    "CV và mô tả công việc quá dài để mô hình AI đọc hết; hãy chấm tay.",
+  AI_CV_TEXT_MISSING:
+    "AI chưa có chữ của CV để đọc: CV chưa được trích xuất, hoặc không trang nào đọc được. Nếu chưa trích xuất, bấm “Trích xuất dữ kiện” ở mục “Dữ kiện trong CV” rồi bấm “Chạy lại”. Nếu đã trích xuất mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
+  AI_CV_TEXT_INVALID:
+    "Không kiểm chứng được phần chữ đã trích xuất của CV; hãy chấm tay.",
+  AI_INPUT_INVALID: "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
+  AI_RUNNER_FAILED:
+    "Lượt chạy AI gặp lỗi không mong đợi; hãy thử lại hoặc chấm tay.",
+};
+
+function unavailableMessage(reason: string | null): string {
+  return (
+    (reason ? UNAVAILABLE_REASONS[reason] : undefined) ??
+    "Mô hình AI cục bộ hiện chưa sẵn sàng."
+  );
+}
+
+function jobErrorMessage(errorCode: string | null | undefined): string {
+  return (
+    (errorCode ? JOB_ERROR_MESSAGES[errorCode] : undefined) ??
+    "Lượt chạy AI không hoàn tất; bạn có thể thử chạy lại hoặc chấm tay."
+  );
+}
+
+// What a reviewer needs to know when the CV the AI read is no longer the newest one.
+function sourceNote(source: AiProposalSource): string | null {
+  const version = String(source.version_number);
+  if (source.state === "replaced") {
+    return `CV của ứng viên đã có phiên bản mới hơn sau khi AI chạy. Các trích dẫn thuộc phiên bản ${version} mà AI đã đọc; bấm số trang sẽ mở đúng phiên bản đó. Hãy chạy lại AI nếu muốn đánh giá theo CV mới.`;
+  }
+  if (source.state === "unavailable") {
+    return `Phiên bản ${version} của CV mà AI đã đọc đã bị gỡ hoặc không còn được phép mở, nên không mở được trang của các trích dẫn. Hãy chạy lại AI hoặc chấm tay theo CV hiện có.`;
+  }
+  return null;
+}
+
+function formatPercent(probability: number): string {
+  const clamped = Math.max(0, Math.min(1, probability));
+  return `${(clamped * 100).toLocaleString("vi-VN", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 1,
+  })}%`;
+}
+
+function formatElapsed(milliseconds: number): string {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes)}:${String(seconds).padStart(2, "0")}`;
+}
+
+// Counts the wait from when the job was created. The line is not live, so screen readers
+// are not told the time every second.
+function AiWaitTime({ since }: { since: string }) {
+  const start = Date.parse(since);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
+  return (
+    <p aria-live="off">
+      Thường mất 3–5 phút
+      {Number.isNaN(start) ? "." : ` · đã chờ ${formatElapsed(now - start)}`}
+    </p>
+  );
+}
+
+/**
+ * The AI run and what it says about the CV as a whole: summary, points to verify,
+ * interview questions and the probability of each level. Advice only: per-criterion
+ * suggestions are used from the scoring tab, where staff decide every level.
+ */
+export function AiTab({
+  ai,
+  context,
+  editable,
+  reviewFirst,
+  headingLevel,
+}: {
+  ai: AiProposalState;
+  context: AssessmentContext;
+  editable: boolean;
+  /**
+   * The CV has facts to review but none is confirmed yet. Every level needs a reviewed fact
+   * as its basis, so a proposal cannot be used until the facts are reviewed and AI runs again.
+   */
+  reviewFirst: boolean;
+  headingLevel: HeadingLevel;
+}) {
+  const { proposal, job, state } = ai;
+  const readinessText =
+    ai.readinessNote === "unavailable"
+      ? "Đã kiểm tra xong mô hình AI nhưng AI vẫn chưa khả dụng."
+      : editable && ai.rubricReady
+        ? "Đã kiểm tra xong mô hình AI. Bạn có thể chạy đề xuất AI."
+        : "Đã kiểm tra xong mô hình AI; AI đã sẵn sàng.";
+  const runLabel =
+    state === "failed"
+      ? "Chạy lại"
+      : state === "running"
+        ? "AI đang đánh giá…"
+        : "Chạy đề xuất AI";
+  const titles = new Map(context.criteria.map((c) => [c.key, c.title]));
+  const sourceNotice = proposal === null ? null : sourceNote(proposal.source);
+  const withProbabilities =
+    proposal?.criteria.filter((item) => item.probabilities !== null) ?? [];
+
+  return (
+    <section className="ai-proposal-panel" aria-label="Đề xuất AI">
+      <header className="ai-proposal-header">
+        <div className="ai-proposal-title-group">
+          <LevelHeading level={headingLevel} className="ai-proposal-title">
+            Đề xuất AI
+          </LevelHeading>
+          <p className="ai-proposal-disclaimer">
+            Đề xuất của AI chỉ để tham khảo; nhân viên quyết định mức cuối cùng.
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant={state === "failed" ? "outline" : "default"}
+          disabled={ai.runDisabled}
+          onClick={() => {
+            void ai.run();
+          }}
+        >
+          {runLabel}
+        </Button>
+      </header>
+
+      {reviewFirst && editable && ai.rubricReady && (
+        <p className="ai-proposal-note" role="note">
+          {proposal !== null
+            ? "Chưa dùng được đề xuất AI vì CV chưa có dữ kiện nào được duyệt, mà mỗi mức cần ít nhất một dữ kiện làm căn cứ. Duyệt dữ kiện ở mục “Dữ kiện trong CV” trước, rồi chạy lại AI để AI gắn căn cứ cho từng mức."
+            : "Nên duyệt dữ kiện ở mục “Dữ kiện trong CV” trước khi chạy AI. Mỗi mức cần ít nhất một dữ kiện đã duyệt làm căn cứ, nên đề xuất chạy khi chưa duyệt sẽ không dùng được."}
+        </p>
+      )}
+
+      <div aria-live="polite" className="ai-proposal-live">
+        {state === "running" && (
+          <div className="ai-proposal-status ai-proposal-status-running">
+            <strong>AI đang đánh giá…</strong>
+            {job?.state === "queued" && <p>Đang chờ đến lượt chạy.</p>}
+            <p>
+              Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể
+              chấm thủ công ở tab Chấm điểm trong lúc chờ.
+            </p>
+            {job !== null &&
+              (job.state === "queued" || job.state === "running") && (
+                <AiWaitTime key={job.id} since={job.created_at} />
+              )}
+          </div>
+        )}
+        {state !== "running" &&
+          !ai.checkingModels &&
+          ai.readinessNote !== null && (
+            <p className="ai-proposal-note">{readinessText}</p>
+          )}
+      </div>
+
+      {state === "unavailable" && (
+        <div className="ai-proposal-status" role="note">
+          <strong>AI chưa khả dụng</strong>
+          <p>
+            {unavailableMessage(ai.unavailableReason)} Bạn vẫn có thể chấm thủ
+            công theo bộ tiêu chí.
+          </p>
+        </div>
+      )}
+
+      {state === "failed" && (
+        <div
+          className="ai-proposal-status ai-proposal-status-error"
+          role="alert"
+        >
+          <strong>Chạy đề xuất AI không thành công</strong>
+          <p>{jobErrorMessage(ai.errorCode)}</p>
+        </div>
+      )}
+
+      {ai.notice && (
+        <p role="alert" className="application-feedback ai-proposal-notice">
+          {ai.notice}
+        </p>
+      )}
+
+      {proposal !== null && (
+        <div className="ai-proposal-body">
+          <div className="ai-proposal-meta-row">
+            <p className="ai-proposal-meta">
+              Tạo lúc{" "}
+              <time dateTime={proposal.created_at}>
+                {formatTimestamp(proposal.created_at)}
+              </time>
+              {proposal.rejected_quotes > 0 &&
+                ` · ${String(proposal.rejected_quotes)} trích dẫn không khớp CV đã bị loại`}
+            </p>
+            {ai.stale && (
+              <Badge variant="outline" className="ai-stale-badge">
+                Đề xuất từ lần chạy trước
+              </Badge>
+            )}
+          </div>
+
+          {sourceNotice !== null && (
+            <p className="ai-proposal-note" role="note">
+              {sourceNotice}
+            </p>
+          )}
+
+          <Accordion
+            type="multiple"
+            defaultValue={["summary", "verify", "questions"]}
+            className="ai-sections"
+          >
+            <AccordionItem value="summary">
+              <AccordionTrigger>Tóm tắt</AccordionTrigger>
+              <AccordionContent>
+                <p>{proposal.summary_vi || "Chưa có nội dung tóm tắt."}</p>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="verify">
+              <AccordionTrigger>
+                Điều cần xác minh ({proposal.verify_items_vi.length})
+              </AccordionTrigger>
+              <AccordionContent>
+                {proposal.verify_items_vi.length > 0 ? (
+                  <ul>
+                    {proposal.verify_items_vi.map((item, index) => (
+                      <li key={`${String(index)}-${item}`}>{item}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="application-help">
+                    Chưa có mục cần xác minh thêm.
+                  </p>
+                )}
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="questions">
+              <AccordionTrigger>
+                Câu hỏi phỏng vấn ({proposal.interview_questions_vi.length})
+              </AccordionTrigger>
+              <AccordionContent>
+                {proposal.interview_questions_vi.length > 0 ? (
+                  <ul>
+                    {proposal.interview_questions_vi.map((item, index) => (
+                      <li key={`${String(index)}-${item}`}>{item}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="application-help">
+                    Chưa có gợi ý câu hỏi phỏng vấn.
+                  </p>
+                )}
+              </AccordionContent>
+            </AccordionItem>
+            {withProbabilities.length > 0 && (
+              <AccordionItem value="probabilities">
+                <AccordionTrigger>
+                  Phân bố xác suất các mức 1–5
+                </AccordionTrigger>
+                <AccordionContent>
+                  <table
+                    className="ai-prob-table"
+                    aria-label="Xác suất các mức theo tiêu chí"
+                  >
+                    <thead>
+                      <tr>
+                        <th scope="col">Tiêu chí</th>
+                        {PROBABILITY_LEVELS.map((lvl) => (
+                          <th key={lvl} scope="col">
+                            Mức {lvl}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {withProbabilities.map((item) => {
+                        const title =
+                          titles.get(item.criterion_key) ?? item.criterion_key;
+                        return (
+                          <tr key={item.criterion_key}>
+                            <th scope="row">{title}</th>
+                            {PROBABILITY_LEVELS.map((lvl) => {
+                              const raw = item.probabilities?.[lvl] ?? 0;
+                              const text = formatPercent(raw);
+                              return (
+                                <td
+                                  key={lvl}
+                                  aria-label={`${title}, mức ${lvl}: ${text}`}
+                                  className={
+                                    item.level !== null &&
+                                    String(item.level) === lvl
+                                      ? "ai-prob-chosen"
+                                      : undefined
+                                  }
+                                >
+                                  {text}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </AccordionContent>
+              </AccordionItem>
+            )}
+          </Accordion>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// Stable callback reference so PdfViewer effects do not rerun on parent renders.
+const noopPreview = () => undefined;
+
+function QuotePdfAside({
+  initialPage,
+  goTo,
+  session,
+  target,
+  documentId,
+  canWrite,
+}: {
+  initialPage: number;
+  goTo: (page: number) => void;
+  session: MemorySessionState;
+  target: PdfTarget;
+  documentId: string;
+  canWrite: boolean;
+}) {
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!jumped.current && initialPage >= 1) {
+      jumped.current = true;
+      goTo(initialPage);
+    }
+  }, [initialPage, goTo]);
+
+  return (
+    <PdfFacts
+      session={session}
+      target={target}
+      documentId={documentId}
+      canWrite={canWrite}
+      goTo={goTo}
+    />
+  );
+}
+
+/** Without the CV beside the panel, a quote opens the upload the AI read in a dialog. */
+export function AiQuoteViewer({
+  ai,
+  session,
+  canWrite,
+}: {
+  ai: AiProposalState;
+  session: MemorySessionState;
+  canWrite: boolean;
+}) {
+  const viewer = ai.quotes.viewer;
+  if (!viewer) return null;
+  return (
+    <PdfViewer
+      key={`${viewer.record.id}:${String(viewer.page)}`}
+      session={session}
+      target={viewer.target}
+      record={viewer.record}
+      close={ai.quotes.close}
+      onPreview={noopPreview}
+      aside={(goTo) => (
+        <QuotePdfAside
+          initialPage={viewer.page}
+          goTo={goTo}
+          session={session}
+          target={viewer.target}
+          documentId={viewer.record.id}
+          canWrite={canWrite}
+        />
+      )}
+    />
+  );
+}

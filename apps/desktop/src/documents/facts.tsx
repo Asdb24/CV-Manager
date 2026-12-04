@@ -16,14 +16,14 @@ import {
 import { formatTimestamp } from "../format";
 import { LevelHeading, type HeadingLevel } from "../heading-level";
 
-const KIND: Record<string, string> = {
+export const KIND: Record<string, string> = {
   skill: "Kỹ năng",
   quantity: "Số lượng",
   work_period: "Thời gian làm việc",
   education: "Học vấn",
   job_text: "Mô tả công việc",
 };
-const DECISION: Record<string, string> = {
+export const DECISION: Record<string, string> = {
   confirmed: "Đã xác nhận",
   corrected: "Đã sửa",
   rejected: "Đã loại",
@@ -38,7 +38,7 @@ const RETRYABLE = new Set([
 ]);
 
 /** "36 tháng" for a duration the parser normalized; nothing otherwise. */
-function months(a: FactView["assertion"]): string {
+export function months(a: FactView["assertion"]): string {
   const q = a.quantity;
   if (!q?.months_numerator || !q.months_denominator) return "";
   const value = Number(q.months_numerator) / Number(q.months_denominator);
@@ -49,25 +49,21 @@ function months(a: FactView["assertion"]): string {
 
 type Draft = { item: number; decision: FactReviewWrite["decision"] };
 
-/** Extracted CV facts with page citations; staff confirm, correct or reject each. */
-export function PdfFacts({
+/**
+ * The extracted facts of one upload and the staff's review of them: confirm, correct or
+ * reject one fact, or confirm every fact not reviewed yet. Shared by every fact list view.
+ */
+export function usePdfFacts({
   session,
   target,
   documentId,
-  canWrite,
-  goTo,
   onChanged,
-  headingLevel = 3,
 }: {
   session: MemorySessionState;
   target: PdfTarget;
   documentId: string;
-  canWrite: boolean;
-  /** Opens the cited page; `quote` is the fact's text in the CV. */
-  goTo: (page: number, quote?: string) => void;
   /** Called after facts were extracted or reviewed, so an assessment beside can read them. */
-  onChanged?: () => void;
-  headingLevel?: HeadingLevel;
+  onChanged?: (() => void) | undefined;
 }) {
   const [list, setList] = useState<FactList | null>(null);
   const [missing, setMissing] = useState(false);
@@ -246,6 +242,70 @@ export function PdfFacts({
     }
   }
 
+  return {
+    list,
+    missing,
+    message,
+    busy,
+    draft,
+    value,
+    setValue,
+    note,
+    setNote,
+    extract,
+    submit,
+    confirmAll,
+    /** Opens the correction form of a fact, filled with its current value. */
+    startCorrection: (fact: FactView) => {
+      setDraft({ item: fact.item, decision: "corrected" });
+      setValue(fact.history[0]?.value ?? fact.assertion.quote);
+    },
+    cancel: () => {
+      setDraft(null);
+      setValue("");
+      setNote("");
+    },
+  };
+}
+
+export type PdfFactsState = ReturnType<typeof usePdfFacts>;
+
+/** Extracted CV facts with page citations; staff confirm, correct or reject each. */
+export function PdfFacts({
+  session,
+  target,
+  documentId,
+  canWrite,
+  goTo,
+  onChanged,
+  headingLevel = 3,
+}: {
+  session: MemorySessionState;
+  target: PdfTarget;
+  documentId: string;
+  canWrite: boolean;
+  /** Opens the cited page; `quote` is the fact's text in the CV. */
+  goTo: (page: number, quote?: string) => void;
+  /** Called after facts were extracted or reviewed, so an assessment beside can read them. */
+  onChanged?: () => void;
+  headingLevel?: HeadingLevel;
+}) {
+  const {
+    list,
+    missing,
+    message,
+    busy,
+    draft,
+    value,
+    setValue,
+    note,
+    setNote,
+    extract,
+    submit,
+    confirmAll,
+    startCorrection,
+    cancel,
+  } = usePdfFacts({ session, target, documentId, onChanged });
   if (missing)
     return (
       <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
@@ -392,11 +452,7 @@ export function PdfFacts({
                         size="sm"
                         variant="outline"
                         disabled={busy}
-                        onClick={() => {
-                          setDraft(null);
-                          setValue("");
-                          setNote("");
-                        }}
+                        onClick={cancel}
                       >
                         Hủy
                       </Button>
@@ -424,10 +480,7 @@ export function PdfFacts({
                               // needs the corrected value first.
                               if (decision !== "corrected")
                                 void submit(fact, decision);
-                              else {
-                                setDraft({ item: fact.item, decision });
-                                setValue(latest?.value ?? a.quote);
-                              }
+                              else startCorrection(fact);
                             }}
                           >
                             {chosen ? "✓ " : ""}

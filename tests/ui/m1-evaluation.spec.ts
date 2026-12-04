@@ -67,54 +67,56 @@ test("review CV facts, score by citing them, revise and compare", async ({
     .first()
     .click();
   const panel = page.getByRole("region", { name: "Đánh giá hồ sơ" });
-  await expect(panel.getByText("Chưa chấm")).toBeVisible();
-  const row = (title: string) =>
+  const bar = panel.getByRole("group", { name: "Tổng điểm và lưu đánh giá" });
+  await expect(bar.getByText("Chưa chấm")).toBeVisible();
+  const level = (title: string, value: number) =>
     panel
-      .getByRole("row")
-      .filter({ has: page.getByText(title, { exact: true }) });
-  const option = (title: string, level: string) =>
-    panel
-      .getByLabel(title, { exact: true })
-      .locator(`option[value="${level}"]`);
+      .getByRole("radiogroup", { name: title, exact: true })
+      .getByRole("radio", { name: `Mức ${String(value)}`, exact: true });
+  async function choose(title: string, value: number) {
+    await level(title, value).click();
+    await expect(level(title, value)).toHaveAttribute("aria-checked", "true");
+  }
   async function check(title: string, fact: RegExp) {
-    await row(title).getByRole("checkbox", { name: fact }).check();
+    const picker = page.getByRole("dialog", {
+      name: `Dữ kiện làm căn cứ cho ${title}`,
+    });
+    if (!(await picker.isVisible())) {
+      await panel
+        .getByRole("button", { name: `Chọn dữ kiện làm căn cứ cho ${title}` })
+        .click();
+    }
+    await picker.getByRole("checkbox", { name: fact }).check();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
   }
-  async function open(title: string) {
-    await row(title)
-      .locator("summary", { hasText: "Chọn dữ kiện làm căn cứ" })
-      .click();
-  }
+  const row = (title: string) =>
+    panel.getByRole("listitem", { name: title, exact: true });
   // A skill line alone caps the level at 2; an experience fact opens more.
-  await open("Kinh nghiệm Python");
   await check("Kinh nghiệm Python", /^Kỹ năng python: Python, SQL, Git/u);
-  await expect(option("Kinh nghiệm Python", "2")).toBeEnabled();
-  await expect(option("Kinh nghiệm Python", "3")).toBeDisabled();
+  await expect(level("Kinh nghiệm Python", 2)).toBeEnabled();
+  await expect(level("Kinh nghiệm Python", 3)).toBeDisabled();
   await expect(row("Kinh nghiệm Python")).toContainText("Tối đa mức 2");
   await check(
     "Kinh nghiệm Python",
     /^Số lượng[^:]*: 3 years Python developer/u,
   );
-  await expect(option("Kinh nghiệm Python", "4")).toBeEnabled();
-  await expect(option("Kinh nghiệm Python", "5")).toBeDisabled();
-  await panel
-    .getByLabel("Kinh nghiệm Python", { exact: true })
-    .selectOption("4");
-  await open("Cơ sở dữ liệu");
+  await expect(level("Kinh nghiệm Python", 4)).toBeEnabled();
+  await expect(level("Kinh nghiệm Python", 5)).toBeDisabled();
+  await choose("Kinh nghiệm Python", 4);
   await check("Cơ sở dữ liệu", /^Số lượng[^:]*: 2 years PostgreSQL/u);
-  await panel.getByLabel("Cơ sở dữ liệu", { exact: true }).selectOption("3");
+  await choose("Cơ sở dữ liệu", 3);
   // The CV says nothing about teamwork, so that level cannot be chosen.
-  await expect(
-    panel.getByLabel("Làm việc nhóm", { exact: true }),
-  ).toBeDisabled();
-  await panel.getByRole("button", { name: "Lưu đánh giá" }).click();
+  await expect(level("Làm việc nhóm", 1)).toBeDisabled();
+  await bar.getByRole("button", { name: "Lưu đánh giá" }).click();
   await expect(panel.getByText("Đã lưu đánh giá.")).toBeVisible();
   await expect(
-    panel
+    bar
       .getByRole("definition")
       .filter({ hasText: "Chưa đủ dữ kiện để tính tổng" }),
   ).toBeVisible();
   await expect(
-    panel.getByRole("definition").filter({ hasText: "Chờ bổ sung" }),
+    bar.getByRole("definition").filter({ hasText: "Chờ bổ sung" }),
   ).toBeVisible();
   await panel.screenshot({ path: path.join(shots, "02-cham-diem.png") });
 
@@ -123,14 +125,13 @@ test("review CV facts, score by citing them, revise and compare", async ({
     "Kinh nghiệm Python",
     /^Kỹ năng python: 3 years Python developer/u,
   );
-  await panel
-    .getByLabel("Kinh nghiệm Python", { exact: true })
-    .selectOption("5");
-  await panel
+  await choose("Kinh nghiệm Python", 5);
+  await bar
     .getByLabel("Lý do sửa đánh giá")
     .fill("Phỏng vấn xác nhận ứng viên dẫn dắt dự án Python.");
-  await panel.getByRole("button", { name: "Lưu phiên bản mới" }).click();
+  await bar.getByRole("button", { name: "Lưu phiên bản mới" }).click();
   await expect(panel.getByText("Đã lưu đánh giá.")).toBeVisible();
+  await panel.getByRole("tab", { name: /^Lịch sử/u }).click();
   const history = panel.getByRole("list").filter({ hasText: "Phiên bản 2" });
   await history.getByRole("checkbox").nth(0).check();
   await history.getByRole("checkbox").nth(1).check();

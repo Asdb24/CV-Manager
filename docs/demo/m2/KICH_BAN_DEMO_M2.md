@@ -37,7 +37,7 @@ Bốn điểm nhấn bắt buộc phải chỉ rõ trên màn hình:
    - **Chọn một tiêu chí trình diễn** cho Bước 3 và 5: có mức số từ 2 trở lên (để Bước 5 hạ được một bậc), có trích dẫn (ưu tiên trích dẫn ở trang 2), và có ít nhất 2 dữ kiện đã duyệt nằm đúng chỗ câu trích, trong đó ít nhất 1 dữ kiện kinh nghiệm ("Số lượng", "Thời gian làm việc" hoặc "Mô tả công việc"). Lý do: mức điền vào bị giới hạn theo dữ kiện (cấu hình hiện tại: 1 dữ kiện tối đa mức 3, 2 dữ kiện mức 4, 3 dữ kiện mức 5; không có dữ kiện kinh nghiệm thì tối đa mức 2).
    - **Diễn tập Bước 5 mà không lưu:** bấm "Dùng tất cả đề xuất", kiểm tra mức điền ở tiêu chí trình diễn đúng bằng mức AI đề xuất. Ghi lại các tiêu chí hiện ô "Lý do khác đề xuất AI" ngay sau khi bấm (mức bị hạ theo dữ kiện, hoặc AI có mức mà chưa chọn được dữ kiện); trong buổi demo phải nhập lý do cho chúng. Muốn bớt những tiêu chí này thì duyệt thêm dữ kiện, chạy lại AI rồi diễn tập lại. Xong thì rời hồ sơ **không bấm lưu**: bản đang chấm chưa lưu sẽ không được ghi lại.
    - Lúc vào buổi demo, Hồ sơ A **chưa có phiếu đánh giá nào** (nút lưu phải là "Lưu đánh giá"). Nếu lỡ lưu khi diễn tập, dùng hồ sơ khác. Nên chuẩn bị thêm một Hồ sơ A2 giống hệt cách trên để dự phòng.
-5. **Hồ sơ B (chưa chạy AI):** CV giả lập khác, cùng vị trí, chưa từng chạy AI. Duyệt sẵn ít nhất 1 dữ kiện trong "Tài liệu CV → Xem PDF", để ở Bước 2 bảng chấm có dòng "Chọn dữ kiện làm căn cứ" (nếu chưa duyệt dữ kiện nào, ô chỉ hiện "Chưa có dữ kiện đã duyệt.").
+5. **Hồ sơ B (chưa chạy AI):** CV giả lập khác, cùng vị trí, chưa từng chạy AI. Duyệt sẵn ít nhất 1 dữ kiện trong "Tài liệu CV → Xem PDF", để ở Bước 2 tab "Chấm điểm" có nút "Chọn dữ kiện làm căn cứ" (nếu chưa duyệt dữ kiện nào, ô chỉ hiện "Chưa có dữ kiện đã duyệt.").
 6. **Diễn tập toàn bộ một lần** với một hồ sơ giống Hồ sơ B (để Hồ sơ B vẫn chưa chạy AI). Ở Bước 5, làm tới ý 5 rồi dừng, **không** bấm lưu lần cuối (ý 6), để Hồ sơ A vẫn chưa có phiếu đánh giá. Đo thời gian AI chạy xong và để ý trình xem PDF của Hồ sơ A khi AI đang chạy cho hồ sơ kia: AI dùng gần hết CPU, nên PDF có thể mở chậm hẳn. Nếu chậm, dời Bước 2 xuống sau Bước 5 (bấm chạy Hồ sơ B ở cuối phần thao tác).
 
 ### 2.2 Trước khi vào phòng 15 phút
@@ -63,7 +63,7 @@ Bốn điểm nhấn bắt buộc phải chỉ rõ trên màn hình:
 
 ### Bước 1: Mở đầu và bối cảnh khung "Đánh giá" (0:45)
 
-- **Thao tác:** Mở ứng dụng, vào **Hồ sơ B** (chưa có đề xuất AI) và cuộn xuống khối "Đề xuất AI" trong khung "Đánh giá".
+- **Thao tác:** Mở ứng dụng, vào **Hồ sơ B** (chưa có đề xuất AI) và chọn tab "AI" trong khung "Đánh giá".
 - **Chỉ trên màn hình:** Dòng miễn trừ "Đề xuất của AI chỉ để tham khảo; nhân viên quyết định mức cuối cùng." và nút "Chạy đề xuất AI".
 - **Câu thoại gợi ý:**
   > Ở mốc M1, hệ thống đã cho phép nhân viên HR duyệt dữ kiện CV và chấm điểm theo bộ tiêu chí thang 1 đến 5. Ở mốc M2 này, chúng tôi bổ sung khối Đề xuất AI chạy hoàn toàn trên máy tính cá nhân, không gửi dữ liệu CV ra mạng. Như dòng nhắc ngay trên giao diện, AI chỉ gợi ý tham khảo, nhân viên tuyển dụng luôn là người quyết định cuối cùng.
@@ -73,9 +73,9 @@ Bốn điểm nhấn bắt buộc phải chỉ rõ trên màn hình:
 Nếu diễn tập cho thấy PDF mở chậm khi AI đang chạy, làm bước này sau Bước 5 (xem mục 2.1, ý 6).
 
 - **Thao tác:** Bấm nút "Chạy đề xuất AI" trên **Hồ sơ B**.
-- **Chỉ trên màn hình:** Nút chuyển sang "AI đang đánh giá…" và hiện thông báo "Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể chấm thủ công trong lúc chờ." Mở một dòng "Chọn dữ kiện làm căn cứ" ở bảng bên dưới để cho thấy giao diện không bị khóa.
+- **Chỉ trên màn hình:** Nút chuyển sang "AI đang đánh giá…" và hiện thông báo "Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể chấm thủ công ở tab Chấm điểm trong lúc chờ." Chuyển sang tab "Chấm điểm" và mở một ô "Chọn dữ kiện làm căn cứ" để cho thấy giao diện không bị khóa.
 - **Câu thoại gợi ý:**
-  > Khi bấm chạy, hệ thống chạy lần lượt hai mô hình ngay trên máy: mô hình thứ nhất đọc CV đã che thông tin liên hệ và một số thông tin cá nhân, trích nguyên văn và viết giải thích tiếng Việt; mô hình thứ hai đề xuất mức từ 1 đến 5. Trong lúc chờ vài phút, nhân viên vẫn chấm thủ công bên dưới bình thường, kết quả AI về không xóa những gì đang nhập.
+  > Khi bấm chạy, hệ thống chạy lần lượt hai mô hình ngay trên máy: mô hình thứ nhất đọc CV đã che thông tin liên hệ và một số thông tin cá nhân, trích nguyên văn và viết giải thích tiếng Việt; mô hình thứ hai đề xuất mức từ 1 đến 5. Trong lúc chờ vài phút, nhân viên vẫn chấm thủ công ở tab Chấm điểm bình thường, kết quả AI về không xóa những gì đang nhập.
 
 ![AI đang đánh giá (ảnh minh họa, dữ liệu mô phỏng)](02-ai-dang-danh-gia.png)
 
@@ -85,20 +85,20 @@ Nếu diễn tập cho thấy PDF mở chậm khi AI đang chạy, làm bước 
 - **Chỉ trên màn hình:**
   1. Ba ô tổng quan: "Tóm tắt", "Điều cần xác minh" và "Câu hỏi phỏng vấn".
   2. Dòng thời gian tạo đề xuất. Nếu có phần "… trích dẫn không khớp CV đã bị loại" bên cạnh, chỉ vào đó: đoạn AI đưa ra mà không khớp nguyên văn CV đã bị loại.
-  3. Tại tiêu chí trình diễn (theo tờ ghi chú): nhãn trạng thái, ô mức (ví dụ "Mức đề xuất: 4/5"), mục "Trích dẫn trong CV" và nhãn loại căn cứ của từng đoạn trích.
+  3. Chuyển sang tab "Chấm điểm". Tại tiêu chí trình diễn (theo tờ ghi chú): nhãn "AI: Mức 4", rồi bấm "Giải thích của AI" để mở nhãn trạng thái, các đoạn trích và nhãn loại căn cứ của từng đoạn.
   4. Bấm nút số trang của một đoạn trích (ưu tiên "trang 2" nếu tờ ghi chú có). Trình xem PDF mở đúng trang đó của đúng bản CV AI đã đọc; sau đó đóng cửa sổ PDF.
 - **Câu thoại gợi ý:**
   > Đây là một hồ sơ AI đã chạy xong từ trước trên chính máy này. Ở trên là phần tóm tắt, điều cần xác minh và câu hỏi phỏng vấn bằng tiếng Việt. Mọi trích dẫn đều phải khớp nguyên văn với CV; câu nào AI đưa ra mà không khớp sẽ bị hệ thống loại. Mỗi trích dẫn ghi loại căn cứ và có nút số trang; khi tôi bấm vào, hệ thống mở đúng trang đó của đúng phiên bản CV mà AI đã đọc để HR đối chiếu tận mắt.
 
 ### Bước 4: Giải thích nhãn trạng thái và cơ chế "Chưa rõ" (1:00)
 
-- **Thao tác:** Cuộn qua các thẻ tiêu chí của **Hồ sơ A** và bấm mở mục "Phân bố xác suất các mức 1–5" ở một tiêu chí có mức số.
+- **Thao tác:** Mở "Giải thích của AI" ở các tiêu chí của **Hồ sơ A**, rồi sang tab "AI" và bấm mở mục "Phân bố xác suất các mức 1–5".
 - **Chỉ trên màn hình** (chỉ những trường hợp tờ ghi chú có, theo thứ tự dưới đây):
   1. Nếu có tiêu chí kèm ghi chú trong ngoặc "CV chỉ liệt kê, mức bị giới hạn": mọi đoạn trích của tiêu chí là "Chỉ liệt kê", AI chọn cao hơn 2 nên mức đề xuất bị giữ ở 2.
   2. Nếu có tiêu chí "CV chưa thể hiện": ô mức để "Chưa rõ", thường kèm ghi chú "Không có trích dẫn hợp lệ".
   3. Nếu có ô mức "Chưa rõ" kèm ghi chú "AI chưa đủ chắc chắn": AI phân vân giữa các mức; mở bảng xác suất của tiêu chí đó để thấy.
   4. Nếu có nhãn trạng thái "Chưa rõ": hệ thống không kiểm được lời AI (AI nói CV có căn cứ mà không câu trích nào khớp CV, hoặc ngược lại), nên HR phải tự đọc CV.
-  5. Bảng "Phân bố xác suất các mức 1–5" (các cột "Mức", "Biểu đồ", "Tỉ lệ").
+  5. Bảng "Phân bố xác suất các mức 1–5" (mỗi hàng một tiêu chí, mỗi cột một mức, mức AI chọn được tô đậm).
 
   Nếu Hồ sơ A không có trường hợp nào ở ý 1–4, mở ảnh 03 và nói rõ đó là dữ liệu mô phỏng, chỉ để cho thấy các ghi chú hiện ra như thế nào.
 
@@ -110,9 +110,9 @@ Nếu diễn tập cho thấy PDF mở chậm khi AI đang chạy, làm bước 
 ### Bước 5: Áp dụng đề xuất, sửa mức và nhập "Lý do khác đề xuất AI" (1:30)
 
 - **Thao tác:**
-  1. Trên **Hồ sơ A**, bấm "Dùng tất cả đề xuất". Cho thấy bảng đánh giá tự chọn dữ kiện căn cứ đã duyệt và điền mức tương ứng. Chỉ dòng "Đang lưu kèm đề xuất AI. Mức khác đề xuất AI cần nhập lý do trước khi lưu." và nút "Bỏ gắn đề xuất AI" vừa hiện ở đầu khối đề xuất (không bấm): nút này bỏ gắn đề xuất, giữ các mức đã chọn nhưng xóa các lý do đã nhập.
+  1. Trên **Hồ sơ A**, bấm "Dùng tất cả đề xuất". Cho thấy tab "Chấm điểm" tự chọn dữ kiện căn cứ đã duyệt và chọn mức tương ứng. Chỉ dòng "Đang lưu kèm đề xuất AI. Mức khác đề xuất AI cần nhập lý do trước khi lưu." và nút "Bỏ gắn đề xuất AI" vừa hiện ở dải đề xuất phía trên danh sách tiêu chí (không bấm): nút này bỏ gắn đề xuất, giữ các mức đã chọn nhưng xóa các lý do đã nhập.
   2. Nếu khi diễn tập có tiêu chí hiện ô "Lý do khác đề xuất AI" ngay sau khi bấm, nhập lý do ngắn cho các tiêu chí đó (ví dụ "Căn cứ đã duyệt chưa đủ cho mức AI đề xuất").
-  3. Tại tiêu chí trình diễn, đổi ô "Mức" xuống thấp hơn mức AI đề xuất một bậc. Chỉ vào ô "Lý do khác đề xuất AI" vừa xuất hiện.
+  3. Tại tiêu chí trình diễn, chọn mức thấp hơn mức AI đề xuất một bậc trên thanh mức 1–5. Chỉ vào ô "Lý do khác đề xuất AI" vừa xuất hiện.
   4. Bấm "Lưu đánh giá" khi chưa nhập lý do: hệ thống chặn lại, hiện "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu." và đưa con trỏ tới ô cần nhập.
   5. Nhập một lý do ngắn (ví dụ ghi chú từ buổi phỏng vấn giả lập). Nói thêm: nếu chọn một mức số ở tiêu chí AI để "Chưa rõ" thì hệ thống cũng đòi lý do.
   6. Bấm "Lưu đánh giá". Chỉ thông báo "Đã lưu đánh giá." cùng "Tổng điểm", "Khuyến nghị" và "Lịch sử đánh giá" được cập nhật. Nếu còn tiêu chí Chưa rõ có trọng số, "Tổng điểm" hiện "Chưa đủ dữ kiện để tính tổng" và "Khuyến nghị" là "Chờ bổ sung". Đây là chủ ý: Chưa rõ không bao giờ bị tính là 0. Lưu xong, hệ thống tự bỏ gắn đề xuất nên nút "Bỏ gắn đề xuất AI" không còn.
@@ -136,7 +136,7 @@ Người trình bày luôn giữ bình tĩnh và xử lý theo đúng 3 tình hu
 1. **AI ở Bước 2 chạy chậm (chưa xong trong lúc chuyển cảnh):**
    - Không ngồi chờ im lặng. Giữ **Hồ sơ B** ở trạng thái "AI đang đánh giá…" để minh họa việc hệ thống chạy nền và cho phép chấm tay song song, rồi chuyển ngay sang **Hồ sơ A** đã chuẩn bị sẵn kết quả để đi tiếp Bước 3 đúng tiến độ.
 2. **AI ở Bước 2 báo lỗi (ví dụ hết giờ hoặc thiếu RAM):**
-   - Tận dụng ngay màn hình lỗi "Chạy đề xuất AI không thành công" để chỉ cho hội đồng thấy 4 cơ chế an toàn: thông báo nguyên nhân rõ ràng bằng tiếng Việt, nút "Chạy lại", giữ nguyên "Đề xuất từ lần chạy trước" nếu có, và bảng chấm tay bên dưới vẫn lưu được bình thường. Sau đó chuyển sang **Hồ sơ A** cho Bước 3–5.
+   - Tận dụng ngay màn hình lỗi "Chạy đề xuất AI không thành công" để chỉ cho hội đồng thấy 4 cơ chế an toàn: thông báo nguyên nhân rõ ràng bằng tiếng Việt, nút "Chạy lại", giữ nguyên "Đề xuất từ lần chạy trước" nếu có, và tab "Chấm điểm" vẫn chấm tay, lưu được bình thường. Sau đó chuyển sang **Hồ sơ A** cho Bước 3–5.
 3. **Ứng dụng bị treo hoặc không thể thao tác trực tiếp trên máy demo:**
    - Mở 6 ảnh chụp giao diện từ kiểm thử tự động (dữ liệu AI mô phỏng) đã lưu sẵn trong `docs/demo/m2/` và trình bày theo thứ tự dưới đây. Nói rõ với hội đồng: giao diện là thật nhưng dữ liệu AI là mô phỏng, các ảnh không thuộc cùng một hồ sơ, và ảnh không nói lên chất lượng AI. Ảnh 06 giống hệt ảnh 02 (màn hình theo dõi lượt người khác đã bấm trông y như khi tự bấm chạy).
      - ![AI chưa khả dụng](01-ai-chua-kha-dung.png)

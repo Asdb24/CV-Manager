@@ -14,14 +14,14 @@ import {
   type PdfRecord,
   type PdfTarget,
 } from "../documents/client";
-import { PdfFacts } from "../documents/facts";
 import {
   CvAiSource,
   CvPageTarget,
   type CvPageRequest,
 } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
-import { AssessmentPanel } from "./assessment";
+import { AssessmentPanel } from "./review/assessment-panel";
+import { FactsTab } from "./review/facts-tab";
 import "./style.css";
 
 /** The uploads staff can open, newest first, or why the list could not be read. */
@@ -72,8 +72,9 @@ const CONNECTION =
   "Chưa đọc được hồ sơ ứng tuyển. Kiểm tra kết nối rồi bấm Thử lại.";
 
 /**
- * One application on one screen: the CV the assessment and the AI read on the left, the
- * staff assessment with the AI proposal on the right. Citations on the right turn the CV.
+ * One application on one screen: the CV the assessment and the AI read stays on the left;
+ * the right column holds the assessment in tabs (scoring, AI, facts, history). Citations on
+ * the right turn the CV.
  */
 export function ReviewScreen({
   session,
@@ -95,7 +96,6 @@ export function ReviewScreen({
   const [returnTo, setReturnTo] = useState<HTMLElement | null>(null);
   const pane = useRef<HTMLElement>(null);
   const work = useRef<HTMLDivElement>(null);
-  const facts = useRef<HTMLDivElement>(null);
   const jumps = useRef(0);
 
   // A passing session problem does not reload the screen: `blocked` only limits writing.
@@ -261,10 +261,6 @@ export function ReviewScreen({
   );
   const reportSource = useCallback((next: AiProposalSource) => {
     setSource((previous) => (sameSource(previous, next) ? previous : next));
-  }, []);
-  const openFacts = useCallback(() => {
-    facts.current?.scrollIntoView({ block: "start" });
-    facts.current?.focus({ preventScroll: true });
   }, []);
   const factsChanged = useCallback(() => {
     setFactsVersion((version) => version + 1);
@@ -440,24 +436,25 @@ export function ReviewScreen({
             canWrite={canWrite}
             headingLevel={2}
             refreshKey={factsVersion}
-            onOpenFacts={record ? openFacts : undefined}
+            facts={
+              record
+                ? (level) => (
+                    <FactsTab
+                      key={record.id}
+                      session={session}
+                      target={target}
+                      documentId={record.id}
+                      canWrite={canWrite}
+                      headingLevel={level}
+                      onChanged={factsChanged}
+                      goTo={(page, quote) => {
+                        showPage({ documentId: record.id, page, quote });
+                      }}
+                    />
+                  )
+                : undefined
+            }
           />
-          {record && (
-            <div ref={facts} className="review-facts" tabIndex={-1}>
-              <PdfFacts
-                key={record.id}
-                session={session}
-                target={target}
-                documentId={record.id}
-                canWrite={canWrite}
-                headingLevel={2}
-                onChanged={factsChanged}
-                goTo={(page, quote) => {
-                  showPage({ documentId: record.id, page, quote });
-                }}
-              />
-            </div>
-          )}
         </div>
       </div>
     );
