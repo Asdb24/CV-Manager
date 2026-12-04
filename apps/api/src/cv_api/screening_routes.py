@@ -5,6 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from cv_foundation.screening_contracts import (
+    IntakeLimits,
     IntakePreview,
     ScreeningBoard,
     ScreeningErrorRecord,
@@ -68,6 +69,11 @@ def router(service: Screening, timeout_ms: int, slots: asyncio.Semaphore) -> API
     )
     def board(run_id: UUID, token: StaffProof) -> ScreeningBoard:
         return service.board(token, run_id)
+
+    @api.get("/intake/limits", response_model=IntakeLimits, operation_id="getIntakeLimits")
+    def limits(token: StaffProof) -> IntakeLimits:
+        service.authorize_preview(token)
+        return IntakeLimits(max_bytes=max_bytes)
 
     @api.post(
         "/intake/preview",

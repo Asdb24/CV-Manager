@@ -126,6 +126,17 @@ export async function rerunAi(
   );
 }
 
+/** The largest PDF an upload accepts. */
+export async function intakeLimits(
+  session: MemorySessionState,
+  signal: AbortSignal,
+): Promise<number> {
+  const limits = await call(() =>
+    session.client().GET("/staff/v1/intake/limits", { signal }),
+  );
+  return limits.max_bytes;
+}
+
 /** Read a dropped PDF in memory for the confirm table; nothing is stored. */
 export async function previewPdf(
   session: MemorySessionState,
@@ -235,6 +246,16 @@ export function intakePorts(
   });
   return {
     newKey: () => crypto.randomUUID(),
+    now: () => Date.now(),
+    async busyJobSource(applicationId) {
+      const board = await getBoard(session, context.runId, signal());
+      const job = board.items.find(
+        (item) => item.application_id === applicationId,
+      )?.ai_job;
+      return job && (job.state === "queued" || job.state === "running")
+        ? job.source_document_id
+        : null;
+    },
     sleep: (ms) =>
       new Promise((resolve) => {
         setTimeout(resolve, ms);

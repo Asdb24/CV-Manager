@@ -930,6 +930,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/intake/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Limits */
+        get: operations["getIntakeLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/intake/preview": {
         parameters: {
             query?: never;
@@ -2721,6 +2738,15 @@ export interface components {
             value: string;
         };
         /**
+         * IntakeLimits
+         * @description The largest PDF an upload accepts: larger files are refused before anything is
+         *     stored, as the CV upload list refuses them.
+         */
+        IntakeLimits: {
+            /** Max Bytes */
+            max_bytes: number;
+        };
+        /**
          * IntakePreview
          * @description Read from the PDF in memory only: nothing is stored or logged.
          */
@@ -3788,6 +3814,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Source Document Id */
+            source_document_id: string | null;
             /** Started At */
             started_at: string | null;
             /**
@@ -9160,6 +9188,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyErrorRecord"];
+                };
+            };
+        };
+    };
+    getIntakeLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeLimits"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
                 };
             };
         };

@@ -289,6 +289,7 @@ BEGIN
    'document',cv.screening_document_v1(t,a.scope_id,definition),
    'ai_job',CASE WHEN job.id IS NULL THEN NULL ELSE jsonb_build_object('id',job.id,
     'state',job.state,'error_code',job.error_code,'created_at',job.created_at,
+    'source_document_id',job.source_document_id,
     'started_at',job.started_at,'finished_at',job.finished_at) END,
    'ai_proposal',CASE WHEN proposal.id IS NULL THEN NULL ELSE jsonb_build_object('id',proposal.id,
     'job_id',proposal.job_id,'created_at',proposal.created_at,

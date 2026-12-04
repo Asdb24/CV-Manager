@@ -14,13 +14,16 @@ import { formatDate } from "../format";
 import {
   createRun,
   findDuplicates,
+  intakeLimits,
   previewPdf,
   type IntakePreview,
 } from "./client";
 import { ConfirmTable } from "./confirm-table";
 import {
   batchConflicts,
+  DraftRows,
   draftRow,
+  fileProblem,
   refusesFile,
   rowProblem,
   withPerson,
@@ -88,13 +91,14 @@ export function IntakeDialog({
   const [title, setTitle] = useState(
     () => `Lô ${formatDate(new Date().toISOString())}`,
   );
-  const [rows, setRows] = useState<DraftRow[]>([]);
+  const [rows, setRows] = useState<readonly DraftRow[]>([]);
   // The rows as last set, read by checks that started before a later render.
-  const current = useRef<DraftRow[]>([]);
-  function updateRows(change: (rows: DraftRow[]) => DraftRow[]) {
-    current.current = change(current.current);
-    setRows(current.current);
-  }
+  const [drafts] = useState(() => new DraftRows(setRows));
+  const updateRows = (
+    change: (rows: readonly DraftRow[]) => readonly DraftRow[],
+  ) => {
+    drafts.update(change);
+  };
   const [read, setRead] = useState(0);
   const [over, setOver] = useState(false);
   const [message, setMessage] = useState("");
@@ -108,7 +112,7 @@ export function IntakeDialog({
   // After a start whose outcome is unknown the title must stay as sent, so the
   // retry with the same key returns that run instead of a conflict.
   const [titleLocked, setTitleLocked] = useState(false);
-  const checks = useRef(new Map<string, number>());
+  const maxBytes = useRef<number | null>(null);
   const alive = useRef(new AbortController());
   useEffect(() => {
     const controller = new AbortController();
@@ -161,37 +165,20 @@ export function IntakeDialog({
    * Only the newest check of a row may set its matches; a failed check leaves it
    * unchecked, never "no duplicates". */
   async function checkDuplicates(id: string) {
-    const row = current.current.find((item) => item.id === id);
-    if (!row || row.blocked !== null) return;
+    const started = drafts.beginCheck(id);
+    if (!started) return;
     const signal = alive.current.signal;
-    const check = (checks.current.get(id) ?? 0) + 1;
-    checks.current.set(id, check);
-    const newest = () => !signal.aborted && checks.current.get(id) === check;
-    const person = row.person;
-    updateRows((list) =>
-      list.map((item) =>
-        item.id === id
-          ? { ...item, matches: null, choice: "", check: "running" }
-          : item,
-      ),
-    );
     let matches: DraftRow["matches"] = null;
     try {
-      matches = await findDuplicates(session, person, signal);
+      matches = await findDuplicates(session, started.person, signal);
     } catch (error) {
-      if (!newest()) return;
+      if (signal.aborted || !drafts.newest(id, started.token)) return;
       setMessage(
         failureText(error, "Chưa kiểm tra được ứng viên trùng. Thử lại sau."),
       );
     }
-    if (!newest()) return;
-    updateRows((list) =>
-      list.map((item) =>
-        item.id === id && item.check === "running"
-          ? { ...item, matches, check: matches === null ? "failed" : "done" }
-          : item,
-      ),
-    );
+    if (signal.aborted) return;
+    drafts.endCheck(id, started.token, matches);
   }
 
   /** The preview shares the PDF slot with uploads and answers busy at once:
@@ -218,8 +205,18 @@ export function IntakeDialog({
     setMessage("");
     // An empty file can never be stored: drop it like the CV upload list does.
     const pdfs = files.filter((file) => isPdf(file) && file.size > 0);
+    try {
+      maxBytes.current ??= await intakeLimits(session, signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      setMessage(
+        failureText(error, "Chưa đọc được giới hạn tệp. Thả lại các tệp."),
+      );
+      return;
+    }
+    const limit = maxBytes.current;
     const skipped = files.length - pdfs.length;
-    const room = Math.max(maxFiles - current.current.length, 0);
+    const room = Math.max(maxFiles - drafts.rows().length, 0);
     const taken = pdfs.slice(0, room);
     const notes: string[] = [];
     if (skipped > 0)
@@ -238,21 +235,23 @@ export function IntakeDialog({
     for (const file of taken) {
       let read: IntakePreview | null = null;
       let note: string | null = null;
-      let blocked: string | null = null;
-      try {
-        read = await preview(file, signal);
-      } catch (error) {
-        if (signal.aborted) return;
-        // A refusal of the bytes blocks the row; anything else only means the
-        // fields could not be prefilled, and the file can still be stored.
-        if (error instanceof IntakeError && refusesFile(error.code))
-          blocked = error.message;
-        else
-          note = failureText(
-            error,
-            "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.",
-          );
-      }
+      // The upload refuses this file however the preview goes: block it first.
+      let blocked = fileProblem(file, limit);
+      if (blocked === null)
+        try {
+          read = await preview(file, signal);
+        } catch (error) {
+          if (signal.aborted) return;
+          // A refusal of the bytes blocks the row; anything else only means the
+          // fields could not be prefilled, and the file can still be stored.
+          if (error instanceof IntakeError && refusesFile(error.code))
+            blocked = error.message;
+          else
+            note = failureText(
+              error,
+              "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.",
+            );
+        }
       if (signal.aborted) return;
       added.push(
         draftRow(crypto.randomUUID(), file, personOf(read), note, blocked),
@@ -266,7 +265,7 @@ export function IntakeDialog({
   }
 
   async function start() {
-    const latest = current.current;
+    const latest = drafts.rows();
     const conflicts = batchConflicts(latest);
     const problem = (row: DraftRow) =>
       rowProblem(row, conflicts.get(row.id) ?? null);

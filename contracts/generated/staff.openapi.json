@@ -4384,6 +4384,21 @@
         "title": "IntakeContact",
         "type": "object"
       },
+      "IntakeLimits": {
+        "additionalProperties": false,
+        "description": "The largest PDF an upload accepts: larger files are refused before anything is\nstored, as the CV upload list refuses them.",
+        "properties": {
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_bytes"
+        ],
+        "title": "IntakeLimits",
+        "type": "object"
+      },
       "IntakePreview": {
         "additionalProperties": false,
         "description": "Read from the PDF in memory only: nothing is stored or logged.",
@@ -7613,6 +7628,18 @@
             "title": "Id",
             "type": "string"
           },
+          "source_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Document Id"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -7641,6 +7668,7 @@
           "state",
           "error_code",
           "created_at",
+          "source_document_id",
           "started_at",
           "finished_at"
         ],
@@ -16058,6 +16086,92 @@
           }
         ],
         "summary": "Owners",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/intake/limits": {
+      "get": {
+        "operationId": "getIntakeLimits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Limits",
         "tags": [
           "staff"
         ]

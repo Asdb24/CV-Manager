@@ -134,6 +134,28 @@ const PDF_REFUSALS = new Set([
   "PDF_NO_TEXT",
 ]);
 
+/** Why the upload would refuse this file before reading it, or null: an empty
+ * file, one over the byte limit, or a name PdfReservation.validate_name refuses
+ * (spaces at either end, a slash or backslash, control or invisible format
+ * characters). */
+export function fileProblem(
+  file: Readonly<{ name: string; size: number }>,
+  maxBytes: number,
+): string | null {
+  if (file.size === 0) return "Tệp rỗng.";
+  if (file.size > maxBytes)
+    return `Tệp lớn hơn giới hạn ${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(maxBytes / 1048576)} MB.`;
+  const name = file.name.normalize("NFC");
+  if (
+    name.length === 0 ||
+    Array.from(name).length > 255 ||
+    name !== name.trim() ||
+    /[/\\\p{C}]/u.test(name)
+  )
+    return "Tên tệp có khoảng trắng ở đầu hoặc cuối, dấu gạch chéo hoặc ký tự ẩn. Đổi tên tệp rồi thả lại.";
+  return null;
+}
+
 export function refusesFile(code: string): boolean {
   return PDF_REFUSALS.has(code);
 }
@@ -275,4 +297,101 @@ export function pendingRows(rows: readonly BoardRow[]): BoardRow[] {
           b.ai_estimate?.exact_total,
         ) || Date.parse(a.added_at) - Date.parse(b.added_at),
     );
+}
+
+// --- Board status ------------------------------------------------------------------
+
+/** What the row is waiting for, in the order the intake fills it in. */
+export function progressText(row: BoardRow): string {
+  const { document, ai_job: job } = row;
+  if (document.upload === "none") return "Chưa có CV";
+  if (document.upload === "receiving") return "Đang tải CV lên";
+  if (document.upload === "held")
+    return "CV đang chờ hoặc không qua kiểm tra an toàn, chưa đọc được";
+  if (document.extraction === null) return "Chờ đọc CV";
+  if (document.extraction === "pending" || document.extraction === "running")
+    return "Đang đọc CV";
+  if (document.extraction === "unreadable" || document.extraction === "failed")
+    return "Không đọc được CV, cần chấm tay";
+  if (!job) return "Chưa yêu cầu AI";
+  if (job.state === "queued") return "Chờ AI đọc";
+  if (job.state === "running") return "AI đang đọc";
+  if (job.state === "failed")
+    return job.error_code === "AI_INTERRUPTED"
+      ? "AI bị gián đoạn khi ứng dụng đóng"
+      : "AI chưa đọc được hồ sơ này";
+  if (!row.rubric_matches_run)
+    return "Hồ sơ theo phiên bản tiêu chí khác, không ước tính";
+  const proposal = row.ai_proposal;
+  if (proposal?.source_state === "replaced")
+    return "Đề xuất AI theo CV cũ, không ước tính";
+  if (proposal?.source_state === "unavailable")
+    return "CV AI đã đọc không còn mở được, không ước tính";
+  if (proposal && !row.ai_estimate)
+    return "Có tiêu chí AI chưa rõ, không ước tính";
+  return "Có đề xuất AI";
+}
+
+// --- Draft rows and their duplicate checks ---------------------------------------
+
+/**
+ * The confirm table's rows, kept outside React so a duplicate check started
+ * before a render reads and writes the latest rows. A check reads the row's
+ * person when it starts; only the newest check of a row may write its result,
+ * and only while the row is still waiting for it (an edit makes it stale).
+ */
+export class DraftRows {
+  #rows: readonly DraftRow[] = [];
+  #checks = new Map<string, number>();
+  readonly #listener: (rows: readonly DraftRow[]) => void;
+
+  constructor(listener: (rows: readonly DraftRow[]) => void) {
+    this.#listener = listener;
+  }
+
+  rows(): readonly DraftRow[] {
+    return this.#rows;
+  }
+
+  update(change: (rows: readonly DraftRow[]) => readonly DraftRow[]): void {
+    this.#rows = change(this.#rows);
+    this.#listener(this.#rows);
+  }
+
+  /** Start a check of the row's current contact; null when there is nothing to check. */
+  beginCheck(id: string): { person: IntakePerson; token: number } | null {
+    const row = this.#rows.find((item) => item.id === id);
+    if (!row || row.blocked !== null) return null;
+    const token = (this.#checks.get(id) ?? 0) + 1;
+    this.#checks.set(id, token);
+    this.update((rows) =>
+      rows.map((item) =>
+        item.id === id
+          ? { ...item, matches: null, choice: "", check: "running" }
+          : item,
+      ),
+    );
+    return { person: row.person, token };
+  }
+
+  /** Whether `token` is still the row's newest check. */
+  newest(id: string, token: number): boolean {
+    return this.#checks.get(id) === token;
+  }
+
+  /** Write a check's result (null: it failed) if it is still the one the row waits for. */
+  endCheck(
+    id: string,
+    token: number,
+    matches: readonly Candidate[] | null,
+  ): void {
+    if (!this.newest(id, token)) return;
+    this.update((rows) =>
+      rows.map((item) =>
+        item.id === id && item.check === "running"
+          ? { ...item, matches, check: matches === null ? "failed" : "done" }
+          : item,
+      ),
+    );
+  }
 }

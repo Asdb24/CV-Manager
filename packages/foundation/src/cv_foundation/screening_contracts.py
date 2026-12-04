@@ -114,6 +114,8 @@ class ScreeningAiJob(ClosedModel):
     # AI_INTERRUPTED when the app closed while the job was queued or running.
     error_code: str | None
     created_at: datetime
+    # The CV the job reads, fixed when it was queued.
+    source_document_id: UUID | None
     started_at: datetime | None
     finished_at: datetime | None
 
@@ -240,6 +242,13 @@ class ScreeningErrorRecord(ClosedModel):
 class IntakeContact(ClosedModel):
     kind: Literal["email", "phone"]
     value: str
+
+
+class IntakeLimits(ClosedModel):
+    """The largest PDF an upload accepts: larger files are refused before anything is
+    stored, as the CV upload list refuses them."""
+
+    max_bytes: int
 
 
 class IntakePreview(ClosedModel):

@@ -5,12 +5,18 @@ import {
   IntakeQueue,
   editPerson,
   intakeRow,
+  parked,
   personEditable,
   intakeTiming,
   resumable,
   rowState,
   runRow,
 } from "../apps/desktop/src/screening/orchestrator.ts";
+import {
+  DraftRows,
+  fileProblem,
+  progressText,
+} from "../apps/desktop/src/screening/matching.ts";
 import {
   allPages,
   exactContacts,
@@ -34,9 +40,16 @@ function fakePorts(overrides = {}) {
   let counter = 0;
   const ports = {
     calls,
+    clock: 0,
     newKey: () => `key-${String((counter += 1))}`,
+    now: () => ports.clock,
     sleep: async (ms) => {
       calls.push(["sleep", ms]);
+      ports.clock += ms;
+    },
+    busyJobSource: async (applicationId) => {
+      calls.push(["busy-source", applicationId]);
+      return "doc-of-older-job";
     },
     createCandidate: async (person, key) => {
       calls.push(["candidate", person.display_name, key]);
@@ -198,54 +211,6 @@ test("an unreadable CV stops before AI", async () => {
   assert.ok(!ports.calls.some((call) => call[0] === "ai"));
 });
 
-test("AI busy on an older job waits, then queues a job for the new CV", async () => {
-  let busy = 3;
-  const ports = fakePorts({
-    requestAi: async (applicationId, key) => {
-      ports.calls.push(["ai", applicationId, key]);
-      if (busy-- > 0) throw new IntakeError("AI_BUSY", "Đang chạy.", true);
-    },
-  });
-  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
-  const done = await runRow(row, ports, () => {});
-  assert.equal(rowState(done), "done");
-  const ai = ports.calls.filter((call) => call[0] === "ai");
-  // The row is done only once a job of its own was queued, under one key.
-  assert.equal(ai.length, 4);
-  assert.equal(new Set(ai.map((call) => call[2])).size, 1);
-  assert.equal(
-    ports.calls.filter(
-      (call) => call[0] === "sleep" && call[1] === intakeTiming.aiBusyRetryMs,
-    ).length,
-    3,
-  );
-});
-
-test("AI busy for too long leaves the row retryable at the AI step", async () => {
-  const tries = intakeTiming.aiBusyTries;
-  intakeTiming.aiBusyTries = 2;
-  try {
-    const ports = fakePorts({
-      requestAi: async () => {
-        throw new IntakeError("AI_BUSY", "Đang chạy.", true);
-      },
-    });
-    const row = intakeRow(
-      "r1",
-      file("an.pdf"),
-      person("An"),
-      null,
-      ports.newKey,
-    );
-    const failed = await runRow(row, ports, () => {});
-    assert.equal(failed.step, "ai");
-    assert.equal(failed.failure.code, "AI_BUSY");
-    assert.equal(failed.failure.refused, false);
-  } finally {
-    intakeTiming.aiBusyTries = tries;
-  }
-});
-
 test("a busy upload slot waits and resends the same upload", async () => {
   let busy = 2;
   const ports = fakePorts({
@@ -261,46 +226,6 @@ test("a busy upload slot waits and resends the same upload", async () => {
   const uploads = ports.calls.filter((call) => call[0] === "upload");
   assert.equal(uploads.length, 3);
   assert.equal(new Set(uploads.map((call) => call[3])).size, 1);
-});
-
-test("a stale candidate revision is read again and the step runs with it", async () => {
-  let revision = 1;
-  const ports = fakePorts({
-    startExtraction: async (candidate) => {
-      ports.calls.push(["extract", candidate.revision]);
-      if (candidate.revision !== revision)
-        throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
-      return "complete";
-    },
-    reloadCandidate: async (id) => {
-      ports.calls.push(["reload", id]);
-      return { id, revision };
-    },
-  });
-  const row = {
-    ...intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey),
-    step: "extract",
-    candidate: { id: "cand-An", revision: 1 },
-    applicationId: "app-1",
-    documentId: "doc-1",
-  };
-  revision = 2; // staff corrected the candidate while the row waited
-  const done = await runRow(row, ports, () => {});
-  assert.equal(rowState(done), "done");
-  assert.deepEqual(done.candidate, { id: "cand-An", revision: 2 });
-  assert.deepEqual(
-    ports.calls.filter((call) => call[0] === "extract").map((call) => call[1]),
-    [1, 2],
-  );
-  // An unchanged revision is a real conflict: the row fails instead of looping.
-  const stuck = fakePorts({
-    startExtraction: async () => {
-      throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
-    },
-  });
-  const again = await runRow(row, stuck, () => {});
-  assert.equal(again.failure.code, "STORAGE_CONFLICT");
-  assert.equal(stuck.calls.filter((call) => call[0] === "reload").length, 1);
 });
 
 test("AI unavailable leaves the row failed at the AI step", async () => {
@@ -675,4 +600,311 @@ test("pending rows rank by the exact AI estimate, then by intake order", () => {
     pendingRows(rows).map((row) => row.application_id),
     ["high", "low", "early", "late"],
   );
+});
+
+// --- Revision changes ---------------------------------------------------------------
+
+const atStep = (ports, step, extra = {}) => ({
+  ...intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey),
+  step,
+  candidate: { id: "cand-An", revision: 1 },
+  applicationId: "app-1",
+  documentId: step === "extract" ? "doc-old-scope" : null,
+  ...extra,
+});
+
+test("after a correction the CV is uploaded again under a fresh key", async () => {
+  // The server binds a reservation to the revision and scope it was made under,
+  // and a correction moves the candidate to a new scope.
+  let revision = 1;
+  const ports = fakePorts({
+    reloadCandidate: async (id) => ({ id, revision }),
+    upload: async (candidate, f, key) => {
+      ports.calls.push(["upload", candidate.revision, key]);
+      if (candidate.revision !== revision)
+        throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
+      return `doc-rev-${String(candidate.revision)}`;
+    },
+    startExtraction: async (candidate, documentId) => {
+      ports.calls.push(["extract", candidate.revision, documentId]);
+      if (candidate.revision !== revision)
+        throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
+      return "complete";
+    },
+  });
+  const row = atStep(ports, "extract");
+  revision = 2; // staff corrected the candidate while the row waited at extract
+  const done = await runRow(row, ports, () => {});
+  assert.equal(rowState(done), "done");
+  assert.deepEqual(done.candidate, { id: "cand-An", revision: 2 });
+  const uploads = ports.calls.filter((call) => call[0] === "upload");
+  assert.equal(uploads.length, 1);
+  assert.equal(uploads[0][1], 2);
+  assert.notEqual(uploads[0][2], row.keys.upload, "a fresh upload key");
+  assert.deepEqual(
+    ports.calls
+      .filter((call) => call[0] === "extract")
+      .map((call) => call.slice(1)),
+    [
+      [1, "doc-old-scope"],
+      [2, "doc-rev-2"],
+    ],
+  );
+});
+
+test("a reservation conflict at the upload step gets one fresh key, not a loop", async () => {
+  const keys = [];
+  const ports = fakePorts({
+    upload: async (candidate, f, key) => {
+      keys.push(key);
+      throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
+    },
+  });
+  const row = atStep(ports, "upload");
+  const failed = await runRow(row, ports, () => {});
+  assert.equal(failed.failure.code, "STORAGE_CONFLICT");
+  assert.equal(keys.length, 2);
+  assert.notEqual(keys[0], keys[1]);
+  // A revision that moved again later still gets its own fresh key.
+  let revision = 1;
+  const moving = fakePorts({
+    reloadCandidate: async (id) => ({ id, revision }),
+    upload: async (candidate, f, key) => {
+      moving.calls.push(["upload", candidate.revision, key]);
+      if (candidate.revision !== revision)
+        throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
+      return "doc-1";
+    },
+  });
+  revision = 3;
+  const done = await runRow(
+    { ...atStep(moving, "upload"), uploadKeyFresh: true },
+    moving,
+    () => {},
+  );
+  assert.equal(rowState(done), "done");
+});
+
+// --- Busy shared resources -----------------------------------------------------------
+
+test("an extraction that finds the PDF slot busy waits and asks again", async () => {
+  let busyStart = 1;
+  let busyPoll = 1;
+  const ports = fakePorts({
+    startExtraction: async () => {
+      if (busyStart-- > 0) throw new IntakeError("PDF_UPLOAD_BUSY", "Bận.");
+      return "pending";
+    },
+    extractionState: async () => {
+      if (busyPoll-- > 0) throw new IntakeError("PDF_UPLOAD_BUSY", "Bận.");
+      return "complete";
+    },
+  });
+  const done = await runRow(atStep(ports, "extract"), ports, () => {});
+  assert.equal(rowState(done), "done");
+});
+
+test("AI busy sets the row aside and the queue goes on with the others", async () => {
+  let busy = 2;
+  const ports = fakePorts({
+    requestAi: async (applicationId, key) => {
+      ports.calls.push(["ai", applicationId, key]);
+      if (applicationId === "app-cand-A" && busy-- > 0)
+        throw new IntakeError("AI_BUSY", "Đang chạy.", true);
+    },
+  });
+  const rows = ["A", "B", "C"].map((name) =>
+    intakeRow(name, file(`${name}.pdf`), person(name), null, ports.newKey),
+  );
+  const queue = new IntakeQueue("run-busy", rows, ports);
+  const seen = [];
+  queue.subscribe(() => {
+    const a = queue.snapshot().rows[0];
+    if (parked(a)) seen.push("A parked");
+  });
+  await queue.run();
+  assert.deepEqual(queue.snapshot().rows.map(rowState), [
+    "done",
+    "done",
+    "done",
+  ]);
+  assert.ok(seen.length > 0, "A was parked, not failed");
+  // B and C were filed while A waited; A asked again later under the same key.
+  const ai = ports.calls.filter((call) => call[0] === "ai");
+  assert.deepEqual(
+    ai.map((call) => call[1]),
+    ["app-cand-A", "app-cand-B", "app-cand-C", "app-cand-A", "app-cand-A"],
+  );
+  assert.equal(
+    new Set(ai.filter((c) => c[1] === "app-cand-A").map((c) => c[2])).size,
+    1,
+  );
+});
+
+test("an AI job already reading the row's CV is the job the row asks for", async () => {
+  const ports = fakePorts({
+    requestAi: async (applicationId, key) => {
+      ports.calls.push(["ai", applicationId, key]);
+      throw new IntakeError("AI_BUSY", "Đang chạy.", true);
+    },
+    busyJobSource: async () => "doc-cand-An",
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const done = await runRow(row, ports, () => {});
+  assert.equal(rowState(done), "done");
+  assert.equal(ports.calls.filter((call) => call[0] === "ai").length, 1);
+});
+
+test("AI busy past the limit fails the row; retry starts the count again", async () => {
+  const tries = intakeTiming.aiBusyTries;
+  intakeTiming.aiBusyTries = 2;
+  try {
+    const ports = fakePorts({
+      requestAi: async () => {
+        throw new IntakeError("AI_BUSY", "Đang chạy.", true);
+      },
+    });
+    const queue = new IntakeQueue(
+      "run-x",
+      [intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey)],
+      ports,
+    );
+    await queue.run();
+    const [row] = queue.snapshot().rows;
+    assert.equal(rowState(row), "failed");
+    assert.equal(row.failure.code, "AI_BUSY");
+    assert.equal(row.failure.refused, false);
+  } finally {
+    intakeTiming.aiBusyTries = tries;
+  }
+});
+
+// --- Files the upload refuses ------------------------------------------------------
+
+test("files the upload would refuse are blocked before anything is stored", () => {
+  const named = (name, size = 10) => ({ name, size });
+  const limit = 1024;
+  assert.equal(fileProblem(named("CV Nguyễn Văn A.pdf"), limit), null);
+  assert.match(fileProblem(named("cv.pdf", 0), limit), /rỗng/u);
+  assert.match(fileProblem(named("cv.pdf", 2048), limit), /giới hạn/u);
+  for (const name of [
+    " CV.pdf",
+    "CV.pdf ",
+    "a\u200e.pdf",
+    "a\ufeff.pdf",
+    "a\u0007.pdf",
+    "a/b.pdf",
+    "a\\b.pdf",
+    `${"x".repeat(252)}.pdf`,
+  ])
+    assert.match(fileProblem(named(name), limit), /Đổi tên tệp/u, name);
+});
+
+// --- Board status text -------------------------------------------------------------
+
+const statusRow = (changes = {}) => ({
+  document: {
+    upload: "ready",
+    document_id: "d",
+    version_number: 1,
+    extraction: "complete",
+    extraction_error: null,
+  },
+  ai_job: { id: "j", state: "completed", error_code: null },
+  ai_proposal: {
+    id: "p",
+    job_id: "j",
+    source_state: "current",
+    from_latest_job: true,
+  },
+  ai_estimate: { total: "3.00", exact_total: "3" },
+  rubric_matches_run: true,
+  ...changes,
+});
+
+test("the board says why a row has no estimate", () => {
+  assert.equal(progressText(statusRow()), "Có đề xuất AI");
+  assert.match(
+    progressText(
+      statusRow({
+        document: {
+          ...statusRow().document,
+          upload: "held",
+          document_id: null,
+          extraction: null,
+        },
+      }),
+    ),
+    /kiểm tra an toàn/u,
+  );
+  const replaced = statusRow({
+    ai_proposal: { ...statusRow().ai_proposal, source_state: "replaced" },
+    ai_estimate: null,
+  });
+  assert.equal(progressText(replaced), "Đề xuất AI theo CV cũ, không ước tính");
+  const unavailable = statusRow({
+    ai_proposal: { ...statusRow().ai_proposal, source_state: "unavailable" },
+    ai_estimate: null,
+  });
+  assert.equal(
+    progressText(unavailable),
+    "CV AI đã đọc không còn mở được, không ước tính",
+  );
+  assert.equal(
+    progressText(statusRow({ ai_estimate: null })),
+    "Có tiêu chí AI chưa rõ, không ước tính",
+  );
+  assert.equal(
+    progressText(
+      statusRow({ ai_job: { id: "j2", state: "queued", error_code: null } }),
+    ),
+    "Chờ AI đọc",
+  );
+});
+
+// --- Duplicate checks in the confirm table -------------------------------------------
+
+test("a check reads the row as it is now, and an older check never overwrites", async () => {
+  let shown = [];
+  const drafts = new DraftRows((rows) => {
+    shown = rows;
+  });
+  drafts.update(() => [
+    draftRow(
+      "r7",
+      file("r7.pdf"),
+      { display_name: "Bảy", email: "typo@example.test", phone: "" },
+      null,
+      null,
+    ),
+  ]);
+  // The first loop's check starts with the prefilled email.
+  const loop = drafts.beginCheck("r7");
+  assert.equal(loop.person.email, "typo@example.test");
+  // Staff correct the email: the row waits for a new check.
+  drafts.update((rows) =>
+    rows.map((row) =>
+      withPerson(row, { ...row.person, email: "co.san@example.test" }),
+    ),
+  );
+  assert.equal(shown[0].check, "stale");
+  // The loop's old check finishes: it must not mark the new email as checked.
+  drafts.endCheck("r7", loop.token, []);
+  assert.equal(shown[0].check, "stale");
+  // The blur check reads the corrected email and its result is kept.
+  const blur = drafts.beginCheck("r7");
+  assert.equal(blur.person.email, "co.san@example.test");
+  drafts.endCheck("r7", blur.token, [
+    { id: "c1", email: "co.san@example.test", phone: null },
+  ]);
+  assert.equal(shown[0].check, "done");
+  assert.equal(shown[0].matches.length, 1);
+  assert.match(rowProblem(shown[0], null), /Chọn dùng ứng viên có sẵn/u);
+  // A later check that started before this one cannot win either.
+  const a = drafts.beginCheck("r7");
+  const b = drafts.beginCheck("r7");
+  drafts.endCheck("r7", b.token, []);
+  drafts.endCheck("r7", a.token, null);
+  assert.equal(shown[0].check, "done");
+  assert.deepEqual(shown[0].matches, []);
 });

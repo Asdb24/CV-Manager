@@ -43,6 +43,7 @@ from test_phase12_migration import migrate, migration_revision
 
 RUNS = "/staff/v1/screening-runs"
 PREVIEW = "/staff/v1/intake/preview"
+LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
 HEAD = "0054_screening_run"
 
@@ -481,6 +482,10 @@ def test_preview_guesses_a_name_and_contacts_and_stores_nothing(recruitment: Rec
         PREVIEW, headers={"Content-Type": "application/pdf"}, content=data
     )
     assert anonymous.status_code == 401
+    # The upload byte limit, so the desktop refuses a larger file before storing anything.
+    limits = checked(r.workspace.client.get(LIMITS, headers=r.recruiter.headers()))
+    assert set(limits) == {"max_bytes"} and limits["max_bytes"] > 0
+    assert r.workspace.client.get(LIMITS).status_code == 401
 
 
 def acl_snapshot(db: psycopg.Connection[Any]) -> list[tuple[Any, ...]]:

@@ -13,6 +13,7 @@ import {
 } from "@cv/ui/reference/components/ui/table";
 import {
   intakeSteps,
+  parked,
   personEditable,
   resumable,
   rowState,
@@ -42,6 +43,8 @@ function statusText(row: IntakeRow): string {
     case "failed":
       return row.failure?.message ?? "Chưa xong";
     case "waiting":
+      if (parked(row))
+        return "Chờ lượt AI cũ của hồ sơ này chạy xong, các CV khác vẫn tiếp tục";
       return row.failure === null && row.step !== "candidate"
         ? `Chờ ${stepLabels[row.step].toLocaleLowerCase("vi")}`
         : "Đang chờ";

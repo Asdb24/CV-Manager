@@ -50,6 +50,14 @@ export type IntakeRow = Readonly<{
   candidate: CandidateRef | null;
   applicationId: string | null;
   documentId: string | null;
+  /** Set aside until this time (ports.now()) because an older AI job of the
+   * application is still queued or running; the queue goes on with other rows. */
+  parkedUntil: number | null;
+  /** How often the AI step found an older job busy. */
+  aiBusyCount: number;
+  /** The upload key was issued after a revision conflict: another conflict
+   * under it is a real one. */
+  uploadKeyFresh: boolean;
 }>;
 
 export type IntakeState = "waiting" | "running" | "failed" | "done";
@@ -63,6 +71,11 @@ export function resumable(row: IntakeRow): boolean {
     (row.failure?.code === "INTAKE_STOPPED" ||
       row.failure?.code === "AUTH_DENIED")
   );
+}
+
+/** Waiting for an older AI job of the same application to finish. */
+export function parked(row: IntakeRow): boolean {
+  return row.parkedUntil !== null && rowState(row) === "waiting";
 }
 
 export function rowState(row: IntakeRow): IntakeState {
@@ -103,9 +116,12 @@ export interface IntakePorts {
     documentId: string,
   ): Promise<ExtractionState>;
   requestAi(applicationId: string, key: string): Promise<void>;
+  /** The CV the application's queued or running AI job reads, if it has one. */
+  busyJobSource(applicationId: string): Promise<string | null>;
   /** The candidate's current revision, after a storage step was refused as stale. */
   reloadCandidate(candidateId: string): Promise<CandidateRef>;
   sleep(ms: number): Promise<void>;
+  now(): number;
   newKey(): string;
 }
 
@@ -117,8 +133,9 @@ export const intakeTiming = {
   uploadBusyTries: 200,
   extractionPollMs: 2000,
   extractionPolls: 200,
-  // A job already queued for the application read the CV it found then; wait for it to
-  // finish so a new job reads the CV this row uploaded (one local AI job takes minutes).
+  // A job already queued for the application read the CV it found then. The row is set
+  // aside and tried again later, so a new job reads the CV this row uploaded, while the
+  // queue goes on with the other rows (one local AI job takes minutes).
   aiBusyRetryMs: 15000,
   aiBusyTries: 240,
 };
@@ -148,6 +165,9 @@ export function intakeRow(
     candidate: existing,
     applicationId: null,
     documentId: null,
+    parkedUntil: null,
+    aiBusyCount: 0,
+    uploadKeyFresh: false,
   };
 }
 
@@ -201,6 +221,13 @@ const extractionFailures: Partial<Record<ExtractionState, IntakeFailure>> = {
   },
 };
 
+const aiStillBusy: IntakeFailure = {
+  code: "AI_BUSY",
+  message:
+    "AI vẫn đang chạy một lượt cũ cho hồ sơ này. Bấm Thử lại sau để AI đọc CV vừa nạp.",
+  refused: false,
+};
+
 export const stoppedFailure: IntakeFailure = {
   code: "INTAKE_STOPPED",
   message: "Đã dừng. Bấm Thử lại để tiếp tục từ bước này.",
@@ -221,7 +248,7 @@ export function intakeFailure(error: unknown): IntakeFailure {
 
 async function untilFree<T>(
   ports: IntakePorts,
-  code: string,
+  codes: readonly string[],
   call: () => Promise<T>,
   tries: number = intakeTiming.busyTries,
   waitMs: number = intakeTiming.busyRetryMs,
@@ -232,7 +259,7 @@ async function untilFree<T>(
     } catch (error) {
       if (
         !(error instanceof IntakeError) ||
-        error.code !== code ||
+        !codes.includes(error.code) ||
         attempt >= tries
       )
         throw error;
@@ -250,10 +277,14 @@ function required<T>(value: T | null, step: IntakeStep): T {
   return value;
 }
 
-/** A storage step refused because the candidate's revision moved (a correction,
- * archive or restore since the row read it): read the current revision so the
- * same step runs again with it. Any other failure, or an unchanged revision,
- * stays the step's failure. */
+/** A storage step refused with STORAGE_CONFLICT. When the candidate's revision
+ * moved (a correction, an archive and restore), the row goes back to the upload
+ * step with the current revision and a fresh upload key: a reservation stays
+ * bound to the revision and privacy scope it was made under, and a correction
+ * moves the candidate to a new scope where the stored document is not found.
+ * An unchanged revision at the upload step gets one fresh key (the old one may
+ * belong to a reservation of another revision); any other conflict stays the
+ * step's failure. */
 async function onCurrentRevision(
   row: IntakeRow,
   ports: IntakePorts,
@@ -266,10 +297,20 @@ async function onCurrentRevision(
     if (!(error instanceof IntakeError) || error.code !== "STORAGE_CONFLICT")
       throw error;
     const current = await ports.reloadCandidate(candidate.id);
-    if (current.revision === candidate.revision) throw error;
-    return { ...row, candidate: current };
+    const moved = current.revision !== candidate.revision;
+    if (!moved && (row.step !== "upload" || row.uploadKeyFresh)) throw error;
+    return {
+      ...row,
+      candidate: current,
+      step: "upload",
+      documentId: null,
+      keys: { ...row.keys, upload: ports.newKey() },
+      uploadKeyFresh: true,
+    };
   }
 }
+
+const slotBusy = ["PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"] as const;
 
 async function extract(
   row: IntakeRow,
@@ -277,7 +318,9 @@ async function extract(
   ports: IntakePorts,
 ): Promise<IntakeRow> {
   const documentId = required(row.documentId, row.step);
-  let state = await untilFree(ports, "PDF_EXTRACTION_BUSY", () =>
+  // The extraction requests wait for the shared PDF slot and answer
+  // PDF_UPLOAD_BUSY when it stays taken; wait and ask again like the upload.
+  let state = await untilFree(ports, slotBusy, () =>
     ports.startExtraction(candidate, documentId),
   );
   for (
@@ -287,7 +330,9 @@ async function extract(
     polls += 1
   ) {
     await ports.sleep(intakeTiming.extractionPollMs);
-    state = await ports.extractionState(candidate, documentId);
+    state = await untilFree(ports, slotBusy, () =>
+      ports.extractionState(candidate, documentId),
+    );
   }
   const failure = extractionFailures[state];
   if (failure) throw new IntakeError(failure.code, failure.message, true);
@@ -339,11 +384,11 @@ export async function advance(
       return onCurrentRevision(row, ports, async (candidate) => {
         const documentId = await untilFree(
           ports,
-          "PDF_UPLOAD_BUSY",
+          ["PDF_UPLOAD_BUSY"],
           () => ports.upload(candidate, row.file, row.keys.upload),
           intakeTiming.uploadBusyTries,
         );
-        return { ...row, documentId, step: "extract" };
+        return { ...row, documentId, step: "extract", uploadKeyFresh: false };
       });
     case "extract":
       return onCurrentRevision(row, ports, (candidate) =>
@@ -352,22 +397,16 @@ export async function advance(
     case "ai": {
       const applicationId = required(row.applicationId, row.step);
       try {
-        await untilFree(
-          ports,
-          "AI_BUSY",
-          () => ports.requestAi(applicationId, row.keys.ai),
-          intakeTiming.aiBusyTries,
-          intakeTiming.aiBusyRetryMs,
-        );
+        await ports.requestAi(applicationId, row.keys.ai);
       } catch (error) {
-        if (error instanceof IntakeError && error.code === "AI_BUSY")
-          throw new IntakeError(
-            "AI_BUSY",
-            "AI vẫn đang chạy một lượt cũ cho hồ sơ này. Bấm Thử lại sau để AI đọc CV vừa nạp.",
-          );
-        throw error;
+        if (!(error instanceof IntakeError) || error.code !== "AI_BUSY")
+          throw error;
+        // The job already queued reads this row's CV (it was reused): that job is
+        // the one the row asks for, and a second would read the same CV again.
+        const source = await ports.busyJobSource(applicationId);
+        if (source === null || source !== row.documentId) throw error;
       }
-      return { ...row, step: "done" };
+      return { ...row, step: "done", parkedUntil: null };
     }
     case "done":
       return row;
@@ -381,7 +420,12 @@ export async function runRow(
   update: (row: IntakeRow) => void,
   stopped: () => boolean = () => false,
 ): Promise<IntakeRow> {
-  let current: IntakeRow = { ...row, running: true, failure: null };
+  let current: IntakeRow = {
+    ...row,
+    running: true,
+    failure: null,
+    parkedUntil: null,
+  };
   update(current);
   while (current.step !== "done") {
     if (stopped()) {
@@ -392,7 +436,24 @@ export async function runRow(
     try {
       current = { ...(await advance(current, ports)), running: true };
     } catch (error) {
-      current = { ...current, running: false, failure: intakeFailure(error) };
+      current =
+        error instanceof IntakeError &&
+        error.code === "AI_BUSY" &&
+        current.aiBusyCount + 1 < intakeTiming.aiBusyTries
+          ? {
+              ...current,
+              running: false,
+              parkedUntil: ports.now() + intakeTiming.aiBusyRetryMs,
+              aiBusyCount: current.aiBusyCount + 1,
+            }
+          : {
+              ...current,
+              running: false,
+              failure:
+                error instanceof IntakeError && error.code === "AI_BUSY"
+                  ? aiStillBusy
+                  : intakeFailure(error),
+            };
       update(current);
       return current;
     }
@@ -449,17 +510,29 @@ export class IntakeQueue {
     return this.#snapshot.rows.filter((row) => row.step !== "done").length;
   }
 
-  /** Process every waiting row in order; failed rows wait for `retry`. */
+  /** Process every waiting row in order; failed rows wait for `retry`. A row
+   * set aside for a busy AI job comes back when its time is due, after the
+   * rows that can go on now. */
   async run(): Promise<void> {
     if (this.#snapshot.active) return;
     this.#stopped = false;
     this.#set({ active: true });
     try {
       for (;;) {
-        const next = this.#snapshot.rows.find(
+        if (this.stopping()) break;
+        const now = this.#ports.now();
+        const waiting = this.#snapshot.rows.filter(
           (row) => rowState(row) === "waiting",
         );
-        if (!next || this.stopping()) break;
+        const next = waiting.find(
+          (row) => row.parkedUntil === null || row.parkedUntil <= now,
+        );
+        if (!next) {
+          const due = waiting.map((row) => row.parkedUntil ?? now);
+          if (due.length === 0) break;
+          await this.#ports.sleep(Math.max(Math.min(...due) - now, 0));
+          continue;
+        }
         await runRow(
           next,
           this.#ports,
@@ -478,7 +551,7 @@ export class IntakeQueue {
   retry(id: string): Promise<void> {
     const row = this.#snapshot.rows.find((item) => item.id === id);
     if (row && rowState(row) === "failed")
-      this.#replace({ ...row, failure: null });
+      this.#replace({ ...row, failure: null, aiBusyCount: 0 });
     return this.run();
   }
 

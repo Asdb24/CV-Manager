@@ -146,6 +146,7 @@ def item(
             "state": newer_job or "completed",
             "error_code": "AI_INTERRUPTED" if newer_job == "failed" else None,
             "created_at": AT.isoformat(),
+            "source_document_id": None,
             "started_at": None,
             "finished_at": None,
         },

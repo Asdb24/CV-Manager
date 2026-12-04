@@ -124,6 +124,7 @@ function boardRow(
       state: job,
       error_code: options.error ?? null,
       created_at: AT,
+      source_document_id: id(n + 200),
       started_at: job === "queued" ? null : AT,
       finished_at: job === "completed" || job === "failed" ? AT : null,
     },
@@ -428,6 +429,8 @@ test.describe.serial("Batch screening", () => {
         return { items: [] };
       if (p === "/staff/v1/screening-runs" && call.method === "POST")
         return { run: RUN, replayed: false };
+      if (p === "/staff/v1/intake/limits")
+        return { max_bytes: 10 * 1024 * 1024 };
       if (p === "/staff/v1/intake/preview") {
         candidates += 1;
         return candidates === 1
@@ -512,7 +515,7 @@ test.describe.serial("Batch screening", () => {
       },
     ]);
     await expect(
-      dialog.getByText("Bỏ qua 1 tệp không phải PDF."),
+      dialog.getByText("Bỏ qua 1 tệp rỗng hoặc không phải PDF."),
     ).toBeVisible();
     await expect(dialog.getByLabel("Họ và tên của ly-moi.pdf")).toHaveValue(
       "Lý Thị Mới (hư cấu)",
@@ -527,6 +530,17 @@ test.describe.serial("Batch screening", () => {
       dialog.getByText(/co-san.pdf: Chọn dùng ứng viên có sẵn hay tạo mới/u),
     ).toBeVisible();
     await choice.selectOption(EXISTING.id);
+
+    // Editing an email and pressing Enter (no blur) never files the row with the
+    // old duplicate check: it waits for a check of the new email.
+    const email = dialog.getByLabel("Email của ly-moi.pdf");
+    await email.fill("ly.moi.khac@example.test");
+    await email.press("Enter");
+    await expect(
+      dialog.getByText(/ly-moi.pdf: Liên hệ vừa đổi/u),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Kiểm tra lại" }).click();
+    await expect(dialog.getByText("Không trùng")).toBeVisible();
 
     await dialog.getByLabel("Loại nguồn").selectOption("staff_entry");
     await dialog
@@ -557,7 +571,7 @@ test.describe.serial("Batch screening", () => {
     expect(created).toHaveLength(1);
     expect(created[0]?.body).toMatchObject({
       display_name: "Lý Thị Mới (hư cấu)",
-      email: "ly.moi@example.test",
+      email: "ly.moi.khac@example.test",
       consent_confirmed: true,
       source_kind: "staff_entry",
     });
