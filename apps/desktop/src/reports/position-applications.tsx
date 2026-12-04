@@ -1,17 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  ReportRepository,
-  ReportRequestError,
-  type ReportRow,
-} from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/reference/components/ui/button";
+import { CompareBar, useCompareSelection } from "../compare/selection";
 import { ReportTable } from "./table";
-
-type State =
-  | { kind: "loading" }
-  | { kind: "ready"; rows: ReportRow[] }
-  | { kind: "failed"; message: string };
+import { useReportRows } from "./use-rows";
 
 /** The "Hồ sơ" tab of a position: its applications, sorted by confirmed total. */
 export function PositionApplications({
@@ -23,33 +14,10 @@ export function PositionApplications({
   positionId: string;
   positionTitle: string;
 }) {
-  const repository = useMemo(() => new ReportRepository(session), [session]);
-  const [state, setState] = useState<State>({ kind: "loading" });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ kind: "loading" });
-    repository
-      .rows({ companyId: null, positionId }, { signal: controller.signal })
-      .then(
-        (rows) => {
-          setState({ kind: "ready", rows });
-        },
-        (error: unknown) => {
-          if (controller.signal.aborted) return;
-          setState({
-            kind: "failed",
-            message:
-              error instanceof ReportRequestError
-                ? error.detail
-                : "Chưa đọc được danh sách hồ sơ. Kiểm tra kết nối rồi thử lại.",
-          });
-        },
-      );
-    return () => {
-      controller.abort();
-    };
-  }, [repository, positionId, attempt]);
+  const { state, retry } = useReportRows(session, positionId);
+  const { chosen, select, clear } = useCompareSelection(
+    state.kind === "ready" ? state.rows : [],
+  );
 
   return (
     <section className="staff-job-section report-position-applications">
@@ -62,12 +30,7 @@ export function PositionApplications({
       {state.kind === "failed" && (
         <div role="alert" className="report-failure">
           <p>{state.message}</p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setAttempt((value) => value + 1);
-            }}
-          >
+          <Button variant="outline" onClick={retry}>
             Thử lại
           </Button>
         </div>
@@ -79,11 +42,17 @@ export function PositionApplications({
             trang của ứng viên.
           </p>
         ) : (
-          <ReportTable
-            rows={state.rows}
-            showPosition={false}
-            label={`Hồ sơ ứng tuyển vào vị trí ${positionTitle}`}
-          />
+          <>
+            {state.rows.length >= 2 && (
+              <CompareBar chosen={chosen} clear={clear} />
+            )}
+            <ReportTable
+              rows={state.rows}
+              showPosition={false}
+              label={`Hồ sơ ứng tuyển vào vị trí ${positionTitle}`}
+              select={state.rows.length >= 2 ? select : undefined}
+            />
+          </>
         ))}
     </section>
   );

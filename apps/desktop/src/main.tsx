@@ -23,7 +23,9 @@ import { DesktopAccess } from "./companies/access";
 import { CandidateArea } from "./candidates";
 import { candidateAdapter } from "./candidate-adapter";
 import { StaffAccounts } from "./accounts";
-import { ReviewStart, UnavailableComparison } from "./unavailable-views";
+import { ReviewStart } from "./unavailable-views";
+import { ComparePage } from "./compare/page";
+import { parseCompareTarget, type CompareTarget } from "./compare/model";
 import { ReportsPage } from "./reports/page";
 import { ReviewScreen } from "./applications/review";
 import "@cv/ui/reference/staff.css";
@@ -50,10 +52,12 @@ type Navigation = {
   companyId: string | null;
   candidateId: string | null;
   applicationId: string | null;
+  /** `#compare/<positionId>/<a,b,c>`; a bare `#compare` lists applications to pick. */
+  compare: CompareTarget;
 };
 /** The hash is the single source of route truth; state is always parsed from it. */
 function parseRoute(hash: string): Navigation {
-  const [name, encoded] = hash.replace(/^#/u, "").split("/");
+  const [name, encoded, rest] = hash.replace(/^#/u, "").split("/");
   const named: StaffRoute =
     name && Object.hasOwn(staffLabels, name)
       ? (name as StaffRoute)
@@ -73,6 +77,10 @@ function parseRoute(hash: string): Navigation {
     companyId: named === "companies" || named === "positions" ? id : null,
     candidateId,
     applicationId: named === "review" ? id : null,
+    compare:
+      named === "compare"
+        ? parseCompareTarget(encoded, rest)
+        : { positionId: null, applicationIds: [] },
   };
 }
 function readRoute(): Navigation {
@@ -336,13 +344,16 @@ function Shell() {
             <>
               <Heading
                 route={page}
-                description="Đối chiếu hồ sơ theo cùng vị trí và bộ tiêu chí."
+                description="Đặt 2–4 hồ sơ cùng vị trí cạnh nhau theo từng tiêu chí của cùng bộ tiêu chí."
               />
-              <UnavailableComparison
-                openCandidates={() => {
-                  navigate("candidates");
-                }}
-              />
+              {access.session && (
+                <ComparePage
+                  key={`${navigation.compare.positionId ?? ""}/${navigation.compare.applicationIds.join(",")}`}
+                  session={access.session}
+                  positionId={navigation.compare.positionId}
+                  applicationIds={navigation.compare.applicationIds}
+                />
+              )}
             </>
           )}
           {page === "reports" && (

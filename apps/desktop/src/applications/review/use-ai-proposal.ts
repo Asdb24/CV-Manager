@@ -8,12 +8,13 @@ import {
   type AssessmentRepository,
 } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
-import {
-  listPdfs,
-  type PdfRecord,
-  type PdfTarget,
-} from "../../documents/client";
+import type { PdfRecord, PdfTarget } from "../../documents/client";
 import { CvAiSource, CvPageTarget } from "../../documents/page-target";
+import {
+  findApplicationPdf,
+  missingSourceText,
+  type QuoteViewer,
+} from "./quote-pdf";
 
 const POLL_INTERVAL_MS = 3500;
 
@@ -31,24 +32,7 @@ function outcomeUnknown(status: number): boolean {
   return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
-function viewable(record: PdfRecord): boolean {
-  return (
-    !record.removed_at &&
-    !record.invalidated_at &&
-    record.security_state === "not_required"
-  );
-}
-
-export function missingSourceText(source: AiProposalSource): string {
-  return `Không mở được phiên bản ${String(source.version_number)} của CV mà AI đã đọc: tệp đã bị gỡ hoặc không còn được phép mở. Hệ thống không mở phiên bản khác vì số trang của trích dẫn có thể không khớp.`;
-}
-
 export type AiRunState = "unavailable" | "running" | "failed" | "idle";
-export type QuoteViewer = {
-  target: PdfTarget;
-  record: PdfRecord;
-  page: number;
-};
 
 /**
  * The newest AI job and proposal of one application: requests a run, polls while it runs or
@@ -303,50 +287,20 @@ export function useAiProposal({
     pdfAbort.current = controller;
     setOpeningPdf(true);
     try {
-      const applicationResult = await session
-        .client()
-        .GET("/staff/v1/applications/{application_id}", {
-          params: { path: { application_id: applicationId } },
-          signal: controller.signal,
-        });
-      if (!applicationResult.response.ok || !applicationResult.data) {
-        setQuoteNotice("Không tìm thấy thông tin hồ sơ để mở tệp PDF.");
+      const found = await findApplicationPdf(
+        session,
+        applicationId,
+        source.document_id,
+        missing,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      if (!found.found) {
+        setQuoteNotice(found.message);
         return;
       }
-      const candidateId = applicationResult.data.candidate_id;
-      const candidateResult = await session
-        .client()
-        .GET("/staff/v1/candidates/{candidate_id}", {
-          params: { path: { candidate_id: candidateId } },
-          signal: controller.signal,
-        });
-      if (!candidateResult.response.ok || !candidateResult.data) {
-        setQuoteNotice("Không đọc được thông tin ứng viên để mở tệp PDF.");
-        return;
-      }
-      const target: PdfTarget = {
-        candidate_id: candidateId,
-        revision: candidateResult.data.revision,
-      };
-      let record: PdfRecord | undefined;
-      let after: number | undefined;
-      do {
-        const pdfPage = await listPdfs(
-          session,
-          target,
-          controller.signal,
-          after,
-        );
-        if (controller.signal.aborted) return;
-        record = pdfPage.items.find((item) => item.id === source.document_id);
-        after = pdfPage.next_after ?? undefined;
-      } while (record === undefined && after !== undefined);
-      if (record === undefined || !viewable(record)) {
-        setQuoteNotice(missing);
-        return;
-      }
-      pdfCache.current = { target, record };
-      setViewer({ target, record, page });
+      pdfCache.current = { target: found.target, record: found.record };
+      setViewer({ target: found.target, record: found.record, page });
     } catch {
       if (!controller.signal.aborted) {
         setQuoteNotice("Chưa mở được tài liệu PDF. Hãy thử lại.");

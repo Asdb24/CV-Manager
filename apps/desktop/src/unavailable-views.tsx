@@ -1,17 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  ReportRepository,
-  ReportRequestError,
-  type ReportRow,
-} from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/reference/components/ui/button";
+import { CompareBar, useCompareSelection } from "./compare/selection";
 import { ReportTable } from "./reports/table";
-
-type Applications =
-  | { kind: "loading" }
-  | { kind: "ready"; rows: ReportRow[] }
-  | { kind: "failed"; message: string };
+import { useReportRows } from "./reports/use-rows";
 
 /** The review route without an application: every application, each one a link to its review. */
 export function ReviewStart({
@@ -21,40 +12,10 @@ export function ReviewStart({
   session: MemorySessionState | undefined;
   openCandidates: () => void;
 }) {
-  const repository = useMemo(
-    () => (session ? new ReportRepository(session) : null),
-    [session],
+  const { state, retry } = useReportRows(session, null);
+  const { chosen, select, clear } = useCompareSelection(
+    state.kind === "ready" ? state.rows : [],
   );
-  const [state, setState] = useState<Applications>({ kind: "loading" });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    if (!repository) return;
-    const controller = new AbortController();
-    setState({ kind: "loading" });
-    repository
-      .rows(
-        { companyId: null, positionId: null },
-        { signal: controller.signal },
-      )
-      .then(
-        (rows) => {
-          setState({ kind: "ready", rows });
-        },
-        (error: unknown) => {
-          if (controller.signal.aborted) return;
-          setState({
-            kind: "failed",
-            message:
-              error instanceof ReportRequestError
-                ? error.detail
-                : "Chưa đọc được danh sách hồ sơ. Kiểm tra kết nối rồi thử lại.",
-          });
-        },
-      );
-    return () => {
-      controller.abort();
-    };
-  }, [repository, attempt]);
   return (
     // The reports panel class: the table needs more width than a text panel.
     <section
@@ -74,12 +35,7 @@ export function ReviewStart({
       {state.kind === "failed" && (
         <div role="alert" className="report-failure">
           <p>{state.message}</p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setAttempt((value) => value + 1);
-            }}
-          >
+          <Button variant="outline" onClick={retry}>
             Thử lại
           </Button>
         </div>
@@ -91,11 +47,17 @@ export function ReviewStart({
             viên.
           </p>
         ) : (
-          <ReportTable
-            rows={state.rows}
-            showPosition
-            label="Hồ sơ ứng tuyển có thể đánh giá"
-          />
+          <>
+            {state.rows.length >= 2 && (
+              <CompareBar chosen={chosen} clear={clear} />
+            )}
+            <ReportTable
+              rows={state.rows}
+              showPosition
+              label="Hồ sơ ứng tuyển có thể đánh giá"
+              select={state.rows.length >= 2 ? select : undefined}
+            />
+          </>
         ))}
       <p>Cũng có thể mở mục Ứng viên, chọn ứng viên rồi mở hồ sơ ứng tuyển.</p>
       <Button variant="outline" onClick={openCandidates}>
@@ -104,33 +66,6 @@ export function ReviewStart({
       <p className="comparison-footnote">
         Chỉ bản đánh giá do nhân viên lưu mới được tính điểm. Mức “Chưa rõ”
         không được tính là 0 và kết quả đánh giá không tự chuyển giai đoạn.
-      </p>
-    </section>
-  );
-}
-
-export function UnavailableComparison({
-  openCandidates,
-}: {
-  openCandidates: () => void;
-}) {
-  return (
-    <section
-      className="paper-panel capability-summary"
-      aria-label="Đối chiếu hồ sơ"
-    >
-      <h2>Đối chiếu hồ sơ</h2>
-      <p>
-        Đối chiếu nhiều hồ sơ cùng vị trí chưa có trong phiên bản này. Bạn có
-        thể mở từng hồ sơ ứng tuyển để xem điểm theo tiêu chí, khuyến nghị và
-        lịch sử đánh giá.
-      </p>
-      <Button variant="outline" onClick={openCandidates}>
-        Mở danh sách ứng viên
-      </Button>
-      <p className="comparison-footnote">
-        Đối chiếu sẽ chỉ dùng các bản đánh giá đã lưu cho cùng vị trí. Thiếu dữ
-        liệu không tính là 0. Phần mềm không tự tuyển hoặc loại ứng viên.
       </p>
     </section>
   );
