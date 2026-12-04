@@ -1,6 +1,7 @@
 import type { ReportRow } from "@cv/api-client/report";
 import { Badge } from "@cv/ui/reference/components/ui/badge";
 import { Button } from "@cv/ui/reference/components/ui/button";
+import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -81,15 +82,48 @@ function aiChip(row: ReportRow) {
   );
 }
 
+/** Rows ticked for a side-by-side comparison; `block` says why a row cannot join them. */
+export type RowSelection = {
+  chosen: (row: ReportRow) => boolean;
+  block: (row: ReportRow) => string | null;
+  toggle: (row: ReportRow, on: boolean) => void;
+};
+
+function SelectCell({ row, select }: { row: ReportRow; select: RowSelection }) {
+  const name = row.candidate_name ?? "ứng viên";
+  const chosen = select.chosen(row);
+  const block = chosen ? null : select.block(row);
+  return (
+    <TableCell className="report-select">
+      <Checkbox
+        checked={chosen}
+        disabled={block !== null}
+        title={block ?? undefined}
+        aria-label={
+          block
+            ? `So sánh hồ sơ của ${name} (không chọn được: ${block})`
+            : `So sánh hồ sơ của ${name}`
+        }
+        onCheckedChange={(checked) => {
+          select.toggle(row, checked === true);
+        }}
+      />
+    </TableCell>
+  );
+}
+
 function Rows({
   rows,
   showPosition,
+  select,
 }: {
   rows: ReportRow[];
   showPosition: boolean;
+  select: RowSelection | undefined;
 }) {
   return rows.map((row) => (
     <TableRow key={row.application_id}>
+      {select && <SelectCell row={row} select={select} />}
       <TableCell>
         <span className="report-candidate">
           {row.candidate_name ?? "Chưa xác định"}
@@ -130,14 +164,16 @@ export function ReportTable({
   rows,
   showPosition,
   label,
+  select,
 }: {
   rows: ReportRow[];
   showPosition: boolean;
   label: string;
+  select?: RowSelection | undefined;
 }) {
   const scored = rows.filter((row) => row.score_group === "scored");
   const insufficient = rows.filter((row) => row.score_group !== "scored");
-  const columns = showPosition ? 8 : 7;
+  const columns = (showPosition ? 8 : 7) + (select ? 1 : 0);
   return (
     <Table className="report-table" aria-label={label}>
       <TableCaption>
@@ -146,6 +182,7 @@ export function ReportTable({
       </TableCaption>
       <TableHeader>
         <TableRow>
+          {select && <TableHead scope="col">So sánh</TableHead>}
           <TableHead scope="col">Ứng viên</TableHead>
           {showPosition && <TableHead scope="col">Vị trí</TableHead>}
           <TableHead scope="col">Giai đoạn</TableHead>
@@ -159,7 +196,7 @@ export function ReportTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        <Rows rows={scored} showPosition={showPosition} />
+        <Rows rows={scored} showPosition={showPosition} select={select} />
       </TableBody>
       {insufficient.length > 0 && (
         <TableBody className="report-insufficient">
@@ -168,7 +205,11 @@ export function ReportTable({
               {INSUFFICIENT_GROUP} ({insufficient.length})
             </TableHead>
           </TableRow>
-          <Rows rows={insufficient} showPosition={showPosition} />
+          <Rows
+            rows={insufficient}
+            showPosition={showPosition}
+            select={select}
+          />
         </TableBody>
       )}
     </Table>

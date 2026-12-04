@@ -20,6 +20,7 @@ import {
   PositionsIcon,
   CompaniesIcon,
   ReviewIcon,
+  CompareIcon,
   ReportsIcon,
   SettingsIcon,
   LogoutIcon,
@@ -31,11 +32,11 @@ export const staffLinks = [
   ["positions", "Vị trí tuyển dụng", PositionsIcon],
   ["companies", "Công ty", CompaniesIcon],
   ["review", "Đánh giá hồ sơ", ReviewIcon],
+  ["compare", "Đối chiếu", CompareIcon],
   ["reports", "Báo cáo", ReportsIcon],
 ] as const;
-/** "compare" has no navigation item; the route stays so older links still open. */
 export type StaffRoute =
-  (typeof staffLinks)[number][0] | "compare" | "profile" | "settings" | "login";
+  (typeof staffLinks)[number][0] | "profile" | "settings" | "login";
 export const staffLabels: Record<StaffRoute, string> = {
   overview: "Tổng quan",
   candidates: "Ứng viên",

@@ -48,7 +48,8 @@ const QUOTE_KIND_LABELS: Record<AiQuoteKind, string> = {
   SUPPORTED: "Có sản phẩm/kết quả",
 };
 
-function mandatoryText(criterion: Criterion) {
+/** The mandatory rule of a criterion in words, or null when it has none. */
+export function mandatoryText(criterion: Criterion) {
   if (!criterion.mandatory) return null;
   return criterion.mandatory.kind === "minimum_level"
     ? "Bắt buộc tối thiểu mức " + String(criterion.mandatory.level)

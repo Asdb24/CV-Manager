@@ -17,6 +17,7 @@ import { PdfFacts } from "../../documents/facts";
 import { PdfViewer } from "../../documents/viewer";
 import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
+import type { QuoteViewer } from "./quote-pdf";
 import type { AiProposalState } from "./use-ai-proposal";
 
 const PROBABILITY_LEVELS = ["1", "2", "3", "4", "5"] as const;
@@ -424,7 +425,28 @@ export function AiQuoteViewer({
   session: MemorySessionState;
   canWrite: boolean;
 }) {
-  const viewer = ai.quotes.viewer;
+  return (
+    <QuotePdfDialog
+      viewer={ai.quotes.viewer}
+      close={ai.quotes.close}
+      session={session}
+      canWrite={canWrite}
+    />
+  );
+}
+
+/** One CV upload in a dialog, turned to the cited page, with its extracted facts beside it. */
+export function QuotePdfDialog({
+  viewer,
+  close,
+  session,
+  canWrite,
+}: {
+  viewer: QuoteViewer | null;
+  close: () => void;
+  session: MemorySessionState;
+  canWrite: boolean;
+}) {
   if (!viewer) return null;
   return (
     <PdfViewer
@@ -432,7 +454,7 @@ export function AiQuoteViewer({
       session={session}
       target={viewer.target}
       record={viewer.record}
-      close={ai.quotes.close}
+      close={close}
       onPreview={noopPreview}
       aside={(goTo) => (
         <QuotePdfAside

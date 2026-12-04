@@ -31,12 +31,15 @@ function matches(fact: Fact, query: string, kind: string): boolean {
 
 /**
  * The facts a criterion cites, as chips that turn the CV to their page, and a picker that
- * filters the reviewed facts by text and kind.
+ * filters the reviewed facts by text and kind. Without `onChange` the chips are read only.
+ * `pool` is where cited ids resolve: the context's usable facts unless given, such as the
+ * evidence a saved rating recorded.
  */
 export function FactChips({
   context,
   title,
   cited,
+  pool = context.facts,
   disabled,
   onChange,
 }: {
@@ -44,15 +47,16 @@ export function FactChips({
   /** The criterion's title, for the names of the controls. */
   title: string;
   cited: string[];
+  pool?: readonly Fact[];
   disabled: boolean;
-  onChange: (facts: string[]) => void;
+  onChange?: (facts: string[]) => void;
 }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState(ALL_KINDS);
   const showCvPage = useContext(CvPageTarget);
   const searchId = useId();
   const chosen = cited
-    .map((id) => context.facts.find((fact) => fact.review_id === id))
+    .map((id) => pool.find((fact) => fact.review_id === id))
     .filter((fact): fact is Fact => fact !== undefined);
   const kinds = Array.from(
     new Set(context.facts.map((fact) => fact.kind ?? "")),
@@ -60,7 +64,7 @@ export function FactChips({
   const shown = context.facts.filter((fact) => matches(fact, query, kind));
 
   function toggle(id: string, on: boolean) {
-    onChange(on ? [...cited, id] : cited.filter((item) => item !== id));
+    onChange?.(on ? [...cited, id] : cited.filter((item) => item !== id));
   }
 
   return (
@@ -90,97 +94,101 @@ export function FactChips({
                 ) : (
                   <span className="fact-chip-text">{text}</span>
                 )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Bỏ căn cứ: ${text}`}
-                  disabled={disabled}
-                  onClick={() => {
-                    toggle(fact.review_id, false);
-                  }}
-                >
-                  <IconX aria-hidden="true" />
-                </Button>
+                {onChange && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Bỏ căn cứ: ${text}`}
+                    disabled={disabled}
+                    onClick={() => {
+                      toggle(fact.review_id, false);
+                    }}
+                  >
+                    <IconX aria-hidden="true" />
+                  </Button>
+                )}
               </li>
             );
           })}
         </ul>
       )}
-      <Popover
-        onOpenChange={(open) => {
-          if (!open) {
-            setQuery("");
-            setKind(ALL_KINDS);
-          }
-        }}
-      >
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={disabled}
-            aria-label={`Chọn dữ kiện làm căn cứ cho ${title}`}
-          >
-            <IconPlus aria-hidden="true" />
-            {chosen.length > 0 ? "Thêm căn cứ" : "Chọn dữ kiện làm căn cứ"}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          className="fact-picker"
-          aria-label={`Dữ kiện làm căn cứ cho ${title}`}
+      {onChange && (
+        <Popover
+          onOpenChange={(open) => {
+            if (!open) {
+              setQuery("");
+              setKind(ALL_KINDS);
+            }
+          }}
         >
-          <div className="fact-picker-filters">
-            <label className="sr-only" htmlFor={searchId}>
-              Tìm dữ kiện
-            </label>
-            <Input
-              id={searchId}
-              type="search"
-              value={query}
-              placeholder="Tìm dữ kiện"
-              onChange={(event) => {
-                setQuery(event.target.value);
-              }}
-            />
-            {kinds.length > 1 && (
-              <Select value={kind} onValueChange={setKind}>
-                <SelectTrigger size="sm" aria-label="Loại dữ kiện">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  <SelectItem value={ALL_KINDS}>Mọi loại</SelectItem>
-                  {kinds.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {kindLabel(value)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={disabled}
+              aria-label={`Chọn dữ kiện làm căn cứ cho ${title}`}
+            >
+              <IconPlus aria-hidden="true" />
+              {chosen.length > 0 ? "Thêm căn cứ" : "Chọn dữ kiện làm căn cứ"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            className="fact-picker"
+            aria-label={`Dữ kiện làm căn cứ cho ${title}`}
+          >
+            <div className="fact-picker-filters">
+              <label className="sr-only" htmlFor={searchId}>
+                Tìm dữ kiện
+              </label>
+              <Input
+                id={searchId}
+                type="search"
+                value={query}
+                placeholder="Tìm dữ kiện"
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                }}
+              />
+              {kinds.length > 1 && (
+                <Select value={kind} onValueChange={setKind}>
+                  <SelectTrigger size="sm" aria-label="Loại dữ kiện">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    <SelectItem value={ALL_KINDS}>Mọi loại</SelectItem>
+                    {kinds.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {kindLabel(value)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            {shown.length > 0 ? (
+              <ul className="fact-picker-list">
+                {shown.map((fact) => (
+                  <li key={fact.review_id}>
+                    <label className="fact-picker-item">
+                      <Checkbox
+                        checked={cited.includes(fact.review_id)}
+                        onCheckedChange={(checked) => {
+                          toggle(fact.review_id, checked === true);
+                        }}
+                      />
+                      <span>{factText(fact)}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="fact-picker-empty">Không có dữ kiện khớp bộ lọc.</p>
             )}
-          </div>
-          {shown.length > 0 ? (
-            <ul className="fact-picker-list">
-              {shown.map((fact) => (
-                <li key={fact.review_id}>
-                  <label className="fact-picker-item">
-                    <Checkbox
-                      checked={cited.includes(fact.review_id)}
-                      onCheckedChange={(checked) => {
-                        toggle(fact.review_id, checked === true);
-                      }}
-                    />
-                    <span>{factText(fact)}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="fact-picker-empty">Không có dữ kiện khớp bộ lọc.</p>
-          )}
-        </PopoverContent>
-      </Popover>
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   );
 }

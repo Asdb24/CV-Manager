@@ -17,7 +17,7 @@ function declaration(file, predicate) {
     .filter(predicate)
     .map((node) => node.getText(source))
     .join("\n")
-    .replace(/^export /u, "");
+    .replace(/^export /gmu, "");
 }
 const labels = declaration(
   "packages/ui/src/reference/StaffFrame.tsx",
@@ -33,11 +33,25 @@ const parser = declaration(
     ts.isFunctionDeclaration(node) &&
     ["parseRoute", "readRoute"].includes(node.name?.text ?? ""),
 );
-assert(labels && parser, "Actual route definitions must remain discoverable");
+// parseRoute reads the comparison deep link with the comparison's own parser.
+const compareParser = declaration(
+  "apps/desktop/src/compare/model.ts",
+  (node) =>
+    (ts.isFunctionDeclaration(node) &&
+      ["decode", "parseCompareTarget"].includes(node.name?.text ?? "")) ||
+    (ts.isVariableStatement(node) &&
+      node.declarationList.declarations.some(
+        (value) => value.name.getText() === "MAX_COMPARED",
+      )),
+);
+assert(
+  labels && parser && compareParser,
+  "Actual route definitions must remain discoverable",
+);
 const context = vm.createContext({ window: { location: { hash: "" } } });
 vm.runInContext(
   ts.transpileModule(
-    `${labels}\n${parser}\nglobalThis.read = readRoute; globalThis.labels = staffLabels;`,
+    `${labels}\n${compareParser}\n${parser}\nglobalThis.read = readRoute; globalThis.labels = staffLabels;`,
     { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
   ).outputText,
   context,
@@ -88,6 +102,25 @@ test("deep-link IDs stay scoped and malformed escaping stays on the list", () =>
   // One source: a selected candidate is always the profile view.
   assert.equal(read("#candidates/synthetic-id").page, "profile");
   assert.equal(read("#candidates").page, "candidates");
+});
+test("comparison links keep the position and two to four applications", () => {
+  // Values come from the vm realm: compare them as plain data.
+  const compare = (hash) => JSON.parse(JSON.stringify(read(hash).compare));
+  // The old bare link still opens the page, with nothing chosen yet.
+  assert.deepEqual(compare("#compare"), {
+    positionId: null,
+    applicationIds: [],
+  });
+  assert.equal(read("#compare").page, "compare");
+  const value = read("#compare/vi%20tri/a,b,a,c,d,e");
+  assert.equal(value.page, "compare");
+  assert.deepEqual(compare("#compare/vi%20tri/a,b,a,c,d,e"), {
+    positionId: "vi tri",
+    applicationIds: ["a", "b", "c", "d"],
+  });
+  assert.equal(value.applicationId, null);
+  // Other pages never carry a comparison.
+  assert.deepEqual(compare("#review/a").applicationIds, []);
 });
 test("skip link focuses the current main without changing the route", () => {
   const code = declaration(
