@@ -292,6 +292,7 @@ const METADATA = {
 const EXISTING = {
   id: id(600),
   revision: 3,
+  privacy_epoch: id(601),
   display_name: "Nguyễn Văn Có Sẵn (hư cấu)",
   email: "co.san@example.test",
   phone: null,
@@ -452,7 +453,10 @@ test.describe.serial("Batch screening", () => {
         };
       }
       if (p === "/staff/v1/candidates" && call.method === "POST")
-        return { candidate: { id: id(610), revision: 1 }, replayed: false };
+        return {
+          candidate: { id: id(610), revision: 1, privacy_epoch: id(611) },
+          replayed: false,
+        };
       if (p === "/staff/v1/applications" && call.method === "POST") {
         const body = call.body as { candidate_id: string };
         if (body.candidate_id === EXISTING.id)

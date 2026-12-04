@@ -273,7 +273,11 @@ export function intakePorts(
           signal: signal(),
         }),
       );
-      return { id: result.candidate.id, revision: result.candidate.revision };
+      return {
+        id: result.candidate.id,
+        revision: result.candidate.revision,
+        epoch: result.candidate.privacy_epoch,
+      };
     },
     async createApplication(candidateId, key) {
       const result = await call(() =>
@@ -292,7 +296,11 @@ export function intakePorts(
           signal: signal(),
         }),
       );
-      return { id: record.id, revision: record.revision };
+      return {
+        id: record.id,
+        revision: record.revision,
+        epoch: record.privacy_epoch,
+      };
     },
     async findApplication(candidateId) {
       const page = await call(() =>

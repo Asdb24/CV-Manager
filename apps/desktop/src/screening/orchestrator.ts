@@ -26,7 +26,13 @@ export type IntakePerson = Readonly<{
   email: string;
   phone: string;
 }>;
-export type CandidateRef = Readonly<{ id: string; revision: number }>;
+/** `epoch`: the candidate's privacy epoch. A correction moves the candidate to a
+ * new privacy scope with a new epoch; archive and restore keep it. */
+export type CandidateRef = Readonly<{
+  id: string;
+  revision: number;
+  epoch: string;
+}>;
 /** `refused`: the server answered and stored nothing (a 4xx), so the content
  * may change under a new key. Otherwise the outcome is unknown and only the
  * same request with the same key may be sent again. */
@@ -221,6 +227,12 @@ const extractionFailures: Partial<Record<ExtractionState, IntakeFailure>> = {
   },
 };
 
+const corrected = new IntakeError(
+  "SCREENING_CANDIDATE_CORRECTED",
+  "Thông tin ứng viên vừa được hiệu chỉnh nên hồ sơ ứng tuyển và CV cũ đã ẩn. Thêm lại CV và hồ sơ ứng tuyển từ trang ứng viên, hoặc nạp CV này trong một lô mới.",
+  true,
+);
+
 const aiStillBusy: IntakeFailure = {
   code: "AI_BUSY",
   message:
@@ -277,11 +289,12 @@ function required<T>(value: T | null, step: IntakeStep): T {
   return value;
 }
 
-/** A storage step refused with STORAGE_CONFLICT. When the candidate's revision
- * moved (a correction, an archive and restore), the row goes back to the upload
- * step with the current revision and a fresh upload key: a reservation stays
- * bound to the revision and privacy scope it was made under, and a correction
- * moves the candidate to a new scope where the stored document is not found.
+/** A storage step refused with STORAGE_CONFLICT. A correction (a new privacy
+ * epoch) fails the row: the candidate moved to a new scope and the row's
+ * application stays hidden in the old one. When only the revision moved (an
+ * archive and restore), the row goes back to the upload step with the current
+ * revision and a fresh upload key, since a reservation stays bound to the
+ * revision it was made under.
  * An unchanged revision at the upload step gets one fresh key (the old one may
  * belong to a reservation of another revision); any other conflict stays the
  * step's failure. */
@@ -297,6 +310,10 @@ async function onCurrentRevision(
     if (!(error instanceof IntakeError) || error.code !== "STORAGE_CONFLICT")
       throw error;
     const current = await ports.reloadCandidate(candidate.id);
+    // A correction hides the candidate's earlier applications and CVs, this
+    // row's application included (the candidate form warns about it): the row
+    // cannot be finished in the new scope, so it says how to go on instead.
+    if (current.epoch !== candidate.epoch) throw corrected;
     const moved = current.revision !== candidate.revision;
     if (!moved && (row.step !== "upload" || row.uploadKeyFresh)) throw error;
     return {

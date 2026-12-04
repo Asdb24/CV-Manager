@@ -308,7 +308,13 @@ export function IntakeDialog({
           row.id,
           row.file,
           row.person,
-          existing ? { id: existing.id, revision: existing.revision } : null,
+          existing
+            ? {
+                id: existing.id,
+                revision: existing.revision,
+                epoch: existing.privacy_epoch,
+              }
+            : null,
           () => crypto.randomUUID(),
         );
       });

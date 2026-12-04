@@ -53,7 +53,7 @@ function fakePorts(overrides = {}) {
     },
     createCandidate: async (person, key) => {
       calls.push(["candidate", person.display_name, key]);
-      return { id: `cand-${person.display_name}`, revision: 1 };
+      return { id: `cand-${person.display_name}`, revision: 1, epoch: "e1" };
     },
     createApplication: async (candidateId, key) => {
       calls.push(["application", candidateId, key]);
@@ -80,7 +80,7 @@ function fakePorts(overrides = {}) {
     },
     reloadCandidate: async (candidateId) => {
       calls.push(["reload", candidateId]);
-      return { id: candidateId, revision: 1 };
+      return { id: candidateId, revision: 1, epoch: "e1" };
     },
     requestAi: async (applicationId, key) => {
       calls.push(["ai", applicationId, key]);
@@ -128,7 +128,7 @@ test("an existing candidate skips creation", async () => {
     "r1",
     file("an.pdf"),
     person("An"),
-    { id: "cand-old", revision: 4 },
+    { id: "cand-old", revision: 4, epoch: "e1" },
     ports.newKey,
   );
   const done = await runRow(row, ports, () => {});
@@ -267,7 +267,7 @@ test("after a lost reply the candidate is resent with the same key, unchanged", 
     createCandidate: async (p, key) => {
       ports.calls.push(["candidate", p.display_name, key]);
       if (lost) throw new TypeError("network");
-      return { id: "cand-An", revision: 1 };
+      return { id: "cand-An", revision: 1, epoch: "e1" };
     },
   });
   const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
@@ -345,7 +345,7 @@ test("retry resumes a failed row and stop halts before the next step", async () 
   );
   stopping.createCandidate = async (p) => {
     second.stop();
-    return { id: `cand-${p.display_name}`, revision: 1 };
+    return { id: `cand-${p.display_name}`, revision: 1, epoch: "e1" };
   };
   await second.run();
   const [c, d] = second.snapshot().rows;
@@ -360,7 +360,7 @@ test("resume puts rows stopped by a sign-out back in line", async () => {
     createCandidate: async (p) => {
       if (signedOut)
         throw new DOMException("SCREENING_SESSION_CHANGED", "AbortError");
-      return { id: `cand-${p.display_name}`, revision: 1 };
+      return { id: `cand-${p.display_name}`, revision: 1, epoch: "e1" };
     },
   });
   const queue = new IntakeQueue(
@@ -607,18 +607,49 @@ test("pending rows rank by the exact AI estimate, then by intake order", () => {
 const atStep = (ports, step, extra = {}) => ({
   ...intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey),
   step,
-  candidate: { id: "cand-An", revision: 1 },
+  candidate: { id: "cand-An", revision: 1, epoch: "e1" },
   applicationId: "app-1",
   documentId: step === "extract" ? "doc-old-scope" : null,
   ...extra,
 });
 
-test("after a correction the CV is uploaded again under a fresh key", async () => {
+test("a correction fails the row: its application stays hidden in the old scope", async () => {
+  // The server as a correction leaves it: a new scope and epoch for the
+  // candidate, while the row's application stays in the old, revoked scope.
+  const server = { revision: 1, epoch: "e1" };
+  const applicationScope = { "app-1": "e1" };
+  const ports = fakePorts({
+    reloadCandidate: async (id) => ({ id, ...server }),
+    upload: async (candidate, f, key) => {
+      ports.calls.push(["upload", candidate.revision, key]);
+      return "doc-new-scope";
+    },
+    startExtraction: async (candidate) => {
+      if (candidate.revision !== server.revision)
+        throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
+      return "complete";
+    },
+    requestAi: async (applicationId) => {
+      if (applicationScope[applicationId] !== server.epoch)
+        throw new IntakeError("ACCESS_DENIED", "Không có quyền.", true);
+    },
+  });
+  const row = atStep(ports, "extract");
+  Object.assign(server, { revision: 2, epoch: "e2" }); // staff corrected the name
+  const failed = await runRow(row, ports, () => {});
+  assert.equal(rowState(failed), "failed");
+  assert.equal(failed.failure.code, "SCREENING_CANDIDATE_CORRECTED");
+  assert.match(failed.failure.message, /hiệu chỉnh/u);
+  // No second CV is stored in the new scope for an application that cannot use it.
+  assert.equal(ports.calls.filter((call) => call[0] === "upload").length, 0);
+});
+
+test("after an archive and restore the CV is uploaded again under a fresh key", async () => {
   // The server binds a reservation to the revision and scope it was made under,
   // and a correction moves the candidate to a new scope.
   let revision = 1;
   const ports = fakePorts({
-    reloadCandidate: async (id) => ({ id, revision }),
+    reloadCandidate: async (id) => ({ id, revision, epoch: "e1" }),
     upload: async (candidate, f, key) => {
       ports.calls.push(["upload", candidate.revision, key]);
       if (candidate.revision !== revision)
@@ -636,7 +667,7 @@ test("after a correction the CV is uploaded again under a fresh key", async () =
   revision = 2; // staff corrected the candidate while the row waited at extract
   const done = await runRow(row, ports, () => {});
   assert.equal(rowState(done), "done");
-  assert.deepEqual(done.candidate, { id: "cand-An", revision: 2 });
+  assert.deepEqual(done.candidate, { id: "cand-An", revision: 2, epoch: "e1" });
   const uploads = ports.calls.filter((call) => call[0] === "upload");
   assert.equal(uploads.length, 1);
   assert.equal(uploads[0][1], 2);
@@ -668,7 +699,7 @@ test("a reservation conflict at the upload step gets one fresh key, not a loop",
   // A revision that moved again later still gets its own fresh key.
   let revision = 1;
   const moving = fakePorts({
-    reloadCandidate: async (id) => ({ id, revision }),
+    reloadCandidate: async (id) => ({ id, revision, epoch: "e1" }),
     upload: async (candidate, f, key) => {
       moving.calls.push(["upload", candidate.revision, key]);
       if (candidate.revision !== revision)
@@ -759,9 +790,10 @@ test("AI busy past the limit fails the row; retry starts the count again", async
   const tries = intakeTiming.aiBusyTries;
   intakeTiming.aiBusyTries = 2;
   try {
+    let busy = Infinity;
     const ports = fakePorts({
       requestAi: async () => {
-        throw new IntakeError("AI_BUSY", "Đang chạy.", true);
+        if (busy-- > 0) throw new IntakeError("AI_BUSY", "Đang chạy.", true);
       },
     });
     const queue = new IntakeQueue(
@@ -770,10 +802,23 @@ test("AI busy past the limit fails the row; retry starts the count again", async
       ports,
     );
     await queue.run();
-    const [row] = queue.snapshot().rows;
+    let [row] = queue.snapshot().rows;
     assert.equal(rowState(row), "failed");
     assert.equal(row.failure.code, "AI_BUSY");
     assert.equal(row.failure.refused, false);
+    assert.equal(row.aiBusyCount, 1);
+    // Thử lại: the older job is still busy once more, then free. The row is set
+    // aside again (its count starts over) instead of failing at once.
+    busy = 1;
+    let parkedAgain = false;
+    queue.subscribe(() => {
+      const [current] = queue.snapshot().rows;
+      if (parked(current) && current.aiBusyCount === 1) parkedAgain = true;
+    });
+    await queue.retry("r1");
+    [row] = queue.snapshot().rows;
+    assert.ok(parkedAgain, "parked again after the retry");
+    assert.equal(rowState(row), "done");
   } finally {
     intakeTiming.aiBusyTries = tries;
   }
