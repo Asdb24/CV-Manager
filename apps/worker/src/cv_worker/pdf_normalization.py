@@ -131,6 +131,8 @@ _QUALIFIED_QUANTITY = re.compile(
     # one on the next line when they end the line.
     r"\b(?:over|under|above|below|about|around|hơn|dưới|trên|khoảng|gần|tầm|chừng)\b"
     r"(?=[\s(\[{:\"'“”‘’~≈]*(?:[0-9]|$))|"
+    # After a number they bound it whatever follows: "5 years and over working with Python".
+    r"\b(?:and|or|hoặc|và)\s+(?:over|under|above|below|more|less|hơn|dưới|trên)\b|"
     r"[<>]=?|[≤≥~≈]|[0-9]\s*\+|"
     r"\b(?:years?|months?|weeks?|days?|năm|tháng|tuần|ngày)\s*\+",
     re.IGNORECASE,

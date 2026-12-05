@@ -82,6 +82,10 @@ def test_a_qualifier_still_bounds_a_number_behind_punctuation() -> None:
         "Khoảng: 5 năm kinh nghiệm",
         "Trên ~3 năm quản lý kho",
         'Hơn "2" năm bán hàng',
+        # A bound after the number, with words after it (second Codex review of PR #28).
+        "5 years and over working with Python",
+        "5 years or above in accounting",
+        "4 năm hoặc hơn ở vị trí kế toán",
     )
     assert [item.quantity for item in extraction.assertions if item.quantity] == []
 
