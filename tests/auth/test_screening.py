@@ -128,6 +128,8 @@ def test_open_list_and_replay_a_run(recruitment: Recruitment) -> None:
     run = created["run"]
     assert created["replayed"] is False
     assert run["position_id"] == r.position["position_id"]
+    # The board's way back opens the position's company.
+    assert run["company_id"] == r.position["company_id"]
     assert run["rubric_definition_id"] == r.position["rubric_definition_id"]
     assert run["title"] == "Lô thử nghiệm (hư cấu)"
     # The same key replays the stored run; another body under it is a conflict.

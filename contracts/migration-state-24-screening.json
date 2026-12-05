@@ -211,7 +211,7 @@
     "apps/api/migrations/versions/0053_reports.sql": "0d10e7b9ab6d6b8816274ee1b5478ffa6d366ff795ecdfccde2ab4aed515bbdb",
     "apps/api/migrations/versions/0053_reports_down.sql": "d96ce764d9f0e8cc821b6c3ca99efbf1433d356bb2fc611d7011ee3ab68cea20",
     "apps/api/migrations/versions/0054_screening_run.py": "991aed3ac3cc64f51dc1159dbdaa65ac41fbcedaa321f975d4ac6eb3ec06cb7a",
-    "apps/api/migrations/versions/0054_screening_run.sql": "19446d09928cfe5c14e8137dbe52b5bc85e87f7294d75c90b3712c1a47992e92",
+    "apps/api/migrations/versions/0054_screening_run.sql": "56e70316dc866a4505dce9af395e4beb78bd58b717571ee852c0f163d6d0fc0f",
     "apps/api/migrations/versions/0054_screening_run_down.sql": "c42598c798b92d9a96beaca4418fe765181a9a1d6434a7354fa7bf631217694e"
   },
   "head": "0054_screening_run",

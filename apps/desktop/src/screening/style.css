@@ -33,8 +33,24 @@
   display: block;
   color: var(--readable-muted);
 }
-.screening-table td:last-child {
+/* Names and statuses keep room to read; the action column takes only what its
+ * buttons need. Narrow windows scroll the table instead of crushing a column. */
+.screening-table {
   width: 100%;
+}
+.screening-table th.screening-name {
+  min-width: 14rem;
+}
+.screening-table th.screening-status {
+  min-width: 14rem;
+}
+.screening-table .screening-action {
+  width: 1%;
+  white-space: nowrap;
+}
+.screening-table .screening-action .screening-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
 }
 .screening-candidate {
   font-weight: 600;

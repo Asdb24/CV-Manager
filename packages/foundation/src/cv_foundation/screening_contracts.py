@@ -54,6 +54,8 @@ class ScreeningRun(ClosedModel):
     id: UUID
     position_id: UUID
     position_title: str
+    # The position's company, for the way back to the position page.
+    company_id: UUID
     rubric_definition_id: UUID
     rubric_version: int
     title: str

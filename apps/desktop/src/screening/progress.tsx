@@ -138,9 +138,13 @@ export function IntakeProgress({
         <TableHeader>
           <TableRow>
             <TableHead scope="col">Tệp CV</TableHead>
-            <TableHead scope="col">Ứng viên</TableHead>
+            <TableHead scope="col" className="screening-name">
+              Ứng viên
+            </TableHead>
             <TableHead scope="col">Bước</TableHead>
-            <TableHead scope="col">Tình trạng</TableHead>
+            <TableHead scope="col" className="screening-status">
+              Tình trạng
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

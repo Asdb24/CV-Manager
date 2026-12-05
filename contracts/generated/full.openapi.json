@@ -8229,6 +8229,11 @@
         "additionalProperties": false,
         "description": "A run holds no personal data: position, approved rubric, a staff title, its author.",
         "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -8271,6 +8276,7 @@
           "id",
           "position_id",
           "position_title",
+          "company_id",
           "rubric_definition_id",
           "rubric_version",
           "title",

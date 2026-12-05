@@ -64,6 +64,7 @@ SET ROLE cv_guard;
 CREATE FUNCTION cv.screening_run_record_v1(r cv.screening_run) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
  SELECT jsonb_build_object('id',r.id,'position_id',r.position_id,'position_title',p.title,
+  'company_id',p.company_id,
   'rubric_definition_id',r.rubric_definition_id,'rubric_version',d.version,'title',r.title,
   'created_by',r.created_by,'created_at',r.created_at)
  FROM cv.position p JOIN cv.rubric_definition d

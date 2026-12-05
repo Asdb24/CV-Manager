@@ -91,11 +91,13 @@ function ConfirmedTable({
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col">Ứng viên</TableHead>
+          <TableHead scope="col" className="screening-name">
+            Ứng viên
+          </TableHead>
           <TableHead scope="col">Tổng điểm đã chấm</TableHead>
           <TableHead scope="col">Khuyến nghị</TableHead>
           <TableHead scope="col">Giai đoạn</TableHead>
-          <TableHead scope="col">
+          <TableHead scope="col" className="screening-action">
             <span className="sr-only">Thao tác</span>
           </TableHead>
         </TableRow>
@@ -143,7 +145,7 @@ function ConfirmedTable({
                 )}
               </TableCell>
               <TableCell>{stageLabels[row.stage]}</TableCell>
-              <TableCell>
+              <TableCell className="screening-action">
                 <OpenReview row={row} />
               </TableCell>
             </TableRow>
@@ -171,10 +173,14 @@ function PendingTable({
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col">Ứng viên</TableHead>
-          <TableHead scope="col">Tình trạng</TableHead>
+          <TableHead scope="col" className="screening-name">
+            Ứng viên
+          </TableHead>
+          <TableHead scope="col" className="screening-status">
+            Tình trạng
+          </TableHead>
           <TableHead scope="col">Ước tính AI</TableHead>
-          <TableHead scope="col">
+          <TableHead scope="col" className="screening-action">
             <span className="sr-only">Thao tác</span>
           </TableHead>
         </TableRow>
@@ -203,7 +209,7 @@ function PendingTable({
                   <span className="screening-muted">Chưa có</span>
                 )}
               </TableCell>
-              <TableCell>
+              <TableCell className="screening-action">
                 <span className="screening-actions">
                   {failed && (
                     <Button
@@ -325,7 +331,16 @@ export function ScreeningBoardPage({
           </p>
         </div>
         <Button variant="outline" asChild>
-          <a href="#positions">Về vị trí tuyển dụng</a>
+          {/* The positions page opens on a company; the position is chosen there. */}
+          <a
+            href={
+              board
+                ? `#positions/${encodeURIComponent(board.run.company_id)}`
+                : "#positions"
+            }
+          >
+            Về vị trí tuyển dụng
+          </a>
         </Button>
       </header>
       {state.kind === "loading" && (

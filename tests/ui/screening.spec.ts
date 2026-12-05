@@ -84,6 +84,7 @@ const RUN = {
   id: RUN_ID,
   position_id: POSITION_ID,
   position_title: "Kế toán tổng hợp",
+  company_id: id(902),
   rubric_definition_id: id(900),
   rubric_version: 2,
   title: "Lô thứ Năm",

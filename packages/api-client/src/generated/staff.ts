@@ -3912,6 +3912,11 @@ export interface components {
          */
         ScreeningRun: {
             /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /**
              * Created At
              * Format: date-time
              */

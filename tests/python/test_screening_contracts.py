@@ -97,6 +97,7 @@ def source(items: list[dict[str, Any]], rubric_id: Any) -> ScreeningBoardSource:
         "id": str(uuid4()),
         "position_id": str(uuid4()),
         "position_title": "Kế toán",
+        "company_id": str(uuid4()),
         "rubric_definition_id": str(rubric_id),
         "rubric_version": 2,
         "title": "Lô thử",
