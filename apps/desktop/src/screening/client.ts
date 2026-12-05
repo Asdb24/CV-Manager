@@ -244,14 +244,12 @@ export function intakePorts(
   return {
     newKey: () => crypto.randomUUID(),
     now: () => Date.now(),
-    async busyJobSource(applicationId) {
+    async aiReads(applicationId, documentId) {
       const board = await getBoard(session, context.runId, signal());
       const job = board.items.find(
         (item) => item.application_id === applicationId,
       )?.ai_job;
-      return job && (job.state === "queued" || job.state === "running")
-        ? job.source_document_id
-        : null;
+      return job?.source_document_id === documentId;
     },
     sleep: (ms) =>
       new Promise((resolve) => {

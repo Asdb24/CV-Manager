@@ -126,8 +126,9 @@ export interface IntakePorts {
     documentId: string,
   ): Promise<ExtractionState>;
   requestAi(applicationId: string, key: string): Promise<void>;
-  /** The CV the application's queued or running AI job reads, if it has one. */
-  busyJobSource(applicationId: string): Promise<string | null>;
+  /** Whether the application's newest AI job reads this CV. A job reads the
+   * newest CV of its scope when it is queued, which may not be the row's. */
+  aiReads(applicationId: string, documentId: string): Promise<boolean>;
   /** The candidate's current revision, after a storage step was refused as stale. */
   reloadCandidate(candidateId: string): Promise<CandidateRef>;
   sleep(ms: number): Promise<void>;
@@ -235,6 +236,12 @@ const extractionFailures: Partial<Record<ExtractionState, IntakeFailure>> = {
 const corrected = new IntakeError(
   "SCREENING_CANDIDATE_CORRECTED",
   "Thông tin ứng viên vừa được hiệu chỉnh nên hồ sơ ứng tuyển và CV cũ đã ẩn. Thêm lại CV và hồ sơ ứng tuyển từ trang ứng viên, hoặc nạp CV này trong một lô mới.",
+  true,
+);
+
+const replaced = new IntakeError(
+  "SCREENING_CV_REPLACED",
+  "Một CV mới hơn của ứng viên này vừa được tải lên ở nơi khác, nên AI đọc CV đó chứ không phải CV của hàng này. Mở trang chấm điểm để xem AI đã đọc CV nào.",
   true,
 );
 
@@ -425,17 +432,25 @@ export async function advance(
       );
     case "ai": {
       const applicationId = required(row.applicationId, row.step);
+      const documentId = required(row.documentId, row.step);
+      let busy: IntakeError | null = null;
       try {
         await ports.requestAi(applicationId, row.keys.ai);
       } catch (error) {
         if (!(error instanceof IntakeError) || error.code !== "AI_BUSY")
           throw error;
-        // The job already queued reads this row's CV (it was reused): that job is
-        // the one the row asks for, and a second would read the same CV again.
-        const source = await ports.busyJobSource(applicationId);
-        if (source === null || source !== row.documentId) throw error;
+        busy = error;
       }
-      return { ...row, step: "done", parkedUntil: null };
+      // The row is done only when the AI reads its CV. An older job busy on
+      // another CV sets the row aside; one already reading this CV (a reused
+      // upload) is the job the row asks for. A job queued now reads the newest
+      // CV of the scope, which another run may have uploaded meanwhile: then
+      // this row's CV is not the one the AI reads, and the row says so. The
+      // same key replays the same job, so a retry gives the same answer.
+      if (await ports.aiReads(applicationId, documentId))
+        return { ...row, step: "done", parkedUntil: null };
+      if (busy) throw busy;
+      throw replaced;
     }
     case "done":
       return row;

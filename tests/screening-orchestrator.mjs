@@ -48,9 +48,11 @@ function fakePorts(overrides = {}) {
       calls.push(["sleep", ms]);
       ports.clock += ms;
     },
-    busyJobSource: async (applicationId) => {
-      calls.push(["busy-source", applicationId]);
-      return "doc-of-older-job";
+    // Whether the application's newest AI job reads the row's CV: by default
+    // the job the row queued does.
+    aiReads: async (applicationId, documentId) => {
+      calls.push(["ai-reads", applicationId, documentId]);
+      return true;
     },
     createCandidate: async (person, key) => {
       calls.push(["candidate", person.display_name, key]);
@@ -107,7 +109,7 @@ test("one CV goes through every step in demo-seed order", async () => {
   assert.equal(rowState(done), "done");
   assert.deepEqual(
     ports.calls.map((call) => call[0]),
-    ["candidate", "application", "item", "upload", "extract", "ai"],
+    ["candidate", "application", "item", "upload", "extract", "ai", "ai-reads"],
   );
   assert.equal(done.applicationId, "app-cand-An");
   assert.equal(done.documentId, "doc-cand-An");
@@ -787,6 +789,9 @@ test("AI busy sets the row aside and the queue goes on with the others", async (
       if (applicationId === "app-cand-A" && busy-- > 0)
         throw new IntakeError("AI_BUSY", "Đang chạy.", true);
     },
+    // While A's older job is busy it reads an older CV.
+    aiReads: async (applicationId) =>
+      !(applicationId === "app-cand-A" && busy >= 0),
   });
   const rows = ["A", "B", "C"].map((name) =>
     intakeRow(name, file(`${name}.pdf`), person(name), null, ports.newKey),
@@ -822,7 +827,7 @@ test("an AI job already reading the row's CV is the job the row asks for", async
       ports.calls.push(["ai", applicationId, key]);
       throw new IntakeError("AI_BUSY", "Đang chạy.", true);
     },
-    busyJobSource: async () => "doc-cand-An",
+    aiReads: async (applicationId, documentId) => documentId === "doc-cand-An",
   });
   const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
   const done = await runRow(row, ports, () => {});
@@ -839,6 +844,8 @@ test("AI busy past the limit fails the row; retry starts the count again", async
       requestAi: async () => {
         if (busy-- > 0) throw new IntakeError("AI_BUSY", "Đang chạy.", true);
       },
+      // The busy older job reads another CV; the row's own job reads its CV.
+      aiReads: async () => busy < 0,
     });
     const queue = new IntakeQueue(
       "run-x",
@@ -1043,4 +1050,31 @@ test("two rows choosing the same existing candidate block each other", () => {
   assert.match(message, /by-email\.pdf/u);
   assert.match(message, /chọn ứng viên khác hay Tạo mới/u);
   assert.doesNotMatch(message, /sửa email/u);
+});
+
+test("a queued AI job that reads another, newer CV never counts as done", async () => {
+  // Another run uploaded a newer CV for the same candidate while this row was
+  // extracting: the job the row queued reads that one, not the row's CV.
+  const ports = fakePorts({
+    aiReads: async (applicationId, documentId) => {
+      ports.calls.push(["ai-reads", applicationId, documentId]);
+      return documentId === "doc-from-another-run";
+    },
+  });
+  const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
+  const failed = await runRow(row, ports, () => {});
+  assert.equal(rowState(failed), "failed");
+  assert.equal(failed.step, "ai");
+  assert.equal(failed.failure.code, "SCREENING_CV_REPLACED");
+  assert.equal(failed.failure.refused, true);
+  assert.deepEqual(ports.calls.at(-1), [
+    "ai-reads",
+    "app-cand-An",
+    "doc-cand-An",
+  ]);
+  // Thử lại replays the same key, gets the same job and the same answer.
+  const again = await runRow(failed, ports, () => {});
+  assert.equal(again.failure.code, "SCREENING_CV_REPLACED");
+  const keys = ports.calls.filter((call) => call[0] === "ai").map((c) => c[2]);
+  assert.equal(new Set(keys).size, 1);
 });
