@@ -202,16 +202,22 @@ export function withPerson(row: DraftRow, person: IntakePerson): DraftRow {
     : { ...row, person, matches: null, choice: "", check: "stale" };
 }
 
-/** Rows that share an exact email or phone with an earlier row of the batch,
- * mapped to that row's file name: one person must not be filed twice. */
+/** Rows that share an exact email or phone, or the same chosen existing
+ * candidate, with an earlier row of the batch, mapped to that row's file name:
+ * one person must not be filed twice. */
 export function batchConflicts(rows: readonly DraftRow[]): Map<string, string> {
   const seen = new Map<string, string>();
   const conflicts = new Map<string, string>();
   for (const row of rows) {
     if (row.blocked !== null) continue;
+    // The same existing candidate chosen in two rows is one person too, even
+    // when the rows found it through different contacts.
+    const existing =
+      row.choice !== "" && row.choice !== "new" ? row.choice : "";
     const keys = [
       `email:${contactKey.email(row.person.email)}`,
       `phone:${contactKey.phone(row.person.phone)}`,
+      `candidate:${existing}`,
     ].filter((key) => !key.endsWith(":"));
     const earlier = keys.map((key) => seen.get(key)).find((name) => name);
     if (earlier) conflicts.set(row.id, earlier);
@@ -227,7 +233,7 @@ export function rowProblem(
 ): string | null {
   if (row.blocked !== null) return `${row.blocked} Bỏ tệp này khỏi lô.`;
   if (conflict !== null)
-    return `Trùng email hoặc số điện thoại với ${conflict} trong lô này. Bỏ một dòng hoặc sửa liên hệ.`;
+    return `Trùng ứng viên với ${conflict} trong lô này (cùng email, số điện thoại hoặc cùng ứng viên có sẵn). Bỏ một dòng hoặc sửa lựa chọn.`;
   if (!row.person.display_name.trim()) return "Nhập họ và tên.";
   if (!row.person.email.trim() && !row.person.phone.trim())
     return "Nhập email hoặc số điện thoại.";

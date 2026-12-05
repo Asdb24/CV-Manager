@@ -1013,3 +1013,26 @@ test("a contact longer than the search limit is searched by its start, matched i
   );
   assert.deepEqual(searchTerms({ email: "", phone: "09" }, 120), []);
 });
+
+test("two rows choosing the same existing candidate block each other", () => {
+  const rows = [
+    draft(
+      "by-email",
+      { email: "x@example.test", phone: "" },
+      { choice: "cand-X" },
+    ),
+    draft(
+      "by-phone",
+      { email: "", phone: "0901 111 222" },
+      { choice: "cand-X" },
+    ),
+    draft("other", { email: "", phone: "0901 333 444" }, { choice: "cand-Y" }),
+    draft("new", { email: "n@example.test", phone: "" }, { choice: "new" }),
+  ];
+  const conflicts = batchConflicts(rows);
+  assert.deepEqual([...conflicts], [["by-phone", "by-email.pdf"]]);
+  assert.match(
+    rowProblem(rows[1], conflicts.get("by-phone")),
+    /by-email\.pdf.*cùng ứng viên có sẵn/u,
+  );
+});
