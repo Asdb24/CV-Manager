@@ -1531,6 +1531,16 @@
           "document": {
             "$ref": "#/components/schemas/ScreeningDocument"
           },
+          "integrity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntegritySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "rubric_matches_run": {
             "title": "Rubric Matches Run",
             "type": "boolean"
@@ -4428,6 +4438,162 @@
           "contacts"
         ],
         "title": "IntakePreview",
+        "type": "object"
+      },
+      "IntegrityReport": {
+        "additionalProperties": false,
+        "description": "The signals of an application's current CV. `unavailable` while the CV has no stored\nextraction under the current parser: then `document_id` is null and there are no items.",
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IntegritySignal"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "const": "ig-v1",
+            "title": "Version",
+            "type": "string"
+          },
+          "version_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Number"
+          }
+        },
+        "required": [
+          "application_id",
+          "state",
+          "document_id",
+          "version_number",
+          "version",
+          "items"
+        ],
+        "title": "IntegrityReport",
+        "type": "object"
+      },
+      "IntegritySignal": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "HIDDEN_TEXT_PAGE",
+              "INSTRUCTION_LINE",
+              "KEYWORD_STUFFING"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "required": [
+          "code",
+          "page",
+          "excerpt",
+          "detail"
+        ],
+        "title": "IntegritySignal",
+        "type": "object"
+      },
+      "IntegritySummary": {
+        "additionalProperties": false,
+        "description": "What the board shows for one application's current CV: a count and the kinds.",
+        "properties": {
+          "codes": {
+            "items": {
+              "enum": [
+                "HIDDEN_TEXT_PAGE",
+                "INSTRUCTION_LINE",
+                "KEYWORD_STUFFING"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Codes",
+            "type": "array"
+          },
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "version": {
+            "const": "ig-v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "document_id",
+          "count",
+          "codes"
+        ],
+        "title": "IntegritySummary",
         "type": "object"
       },
       "JDCreate": {
@@ -10099,6 +10265,104 @@
           }
         ],
         "summary": "History",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/applications/{application_id}/integrity": {
+      "get": {
+        "operationId": "getIntegrityReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrityReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report",
         "tags": [
           "staff"
         ]

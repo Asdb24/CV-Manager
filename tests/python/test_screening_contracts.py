@@ -292,3 +292,10 @@ def test_the_newest_proposal_on_the_current_cv_estimates() -> None:
     (row,) = board(source([item(rubric_id, levels={"a": 4, "b": 2})], rubric_id)).items
     assert row.ai_proposal is not None and row.ai_proposal.from_latest_job
     assert row.ai_estimate is not None and row.ai_estimate.total == "3.00"
+
+
+def test_board_rows_carry_no_integrity_hint_unless_given() -> None:
+    rubric_id = uuid4()
+    (row,) = board(source([item(rubric_id, levels=None)], rubric_id)).items
+    assert row.integrity is None
+    assert row.model_dump(mode="json")["integrity"] is None

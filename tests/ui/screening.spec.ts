@@ -101,6 +101,7 @@ function boardRow(
     job?: "queued" | "running" | "completed" | "failed";
     error?: string;
     unknown?: boolean;
+    integrity?: BoardRow["integrity"];
   },
 ): BoardRow {
   const job = options.job ?? "completed";
@@ -161,6 +162,8 @@ function boardRow(
             total: options.estimate,
             exact_total: options.estimate,
           },
+    // Review hints of the row's current CV; null shows nothing.
+    integrity: options.integrity ?? null,
   };
 }
 
@@ -171,8 +174,24 @@ const BOARD: ScreeningBoard = {
   items: [
     boardRow(1, "Trần Thị Đã Chấm (hư cấu)", { confirmed: "3.10" }),
     boardRow(2, "Lê Văn Chưa Đủ (hư cấu)", { confirmed: null }),
-    boardRow(3, "Phạm Thị Cao (hư cấu)", { confirmed: "4.20" }),
-    boardRow(4, "Đỗ Văn Ước Thấp (hư cấu)", { estimate: "2.50" }),
+    boardRow(3, "Phạm Thị Cao (hư cấu)", {
+      confirmed: "4.20",
+      integrity: {
+        version: "ig-v1",
+        document_id: id(203),
+        count: 2,
+        codes: ["HIDDEN_TEXT_PAGE", "INSTRUCTION_LINE"],
+      },
+    }),
+    boardRow(4, "Đỗ Văn Ước Thấp (hư cấu)", {
+      estimate: "2.50",
+      integrity: {
+        version: "ig-v1",
+        document_id: id(204),
+        count: 1,
+        codes: ["KEYWORD_STUFFING"],
+      },
+    }),
     boardRow(5, "Ngô Thị Ước Cao (hư cấu)", { estimate: "4.75" }),
     boardRow(6, "Vũ Văn Chưa Rõ (hư cấu)", { unknown: true }),
     boardRow(7, "Hồ Thị Gián Đoạn (hư cấu)", {
@@ -401,6 +420,28 @@ test.describe.serial("Batch screening", () => {
     await expect(
       page.getByText(/1 hồ sơ đang chờ AI, còn khoảng 3 phút/u),
     ).toBeVisible();
+
+    // A review hint is a neutral note under the name: it keeps the order above and only
+    // shows where there is something to look at, never "0".
+    const hinted = confirmed.getByRole("row", { name: /Phạm Thị Cao/u });
+    const hint = hinted.locator(".integrity-badge");
+    await expect(hint).toContainText("Cần xem lại CV (2)");
+    await expect(hint).toHaveAttribute(
+      "title",
+      "Cần xem lại CV: Trang có chữ bị che; Dòng giống câu ra lệnh cho phần mềm",
+    );
+    await expect(hint).toHaveAttribute("data-variant", "outline");
+    const low = pending.getByRole("row", { name: /Đỗ Văn Ước Thấp/u });
+    await expect(low.locator(".integrity-badge")).toHaveAttribute(
+      "title",
+      "Cần xem lại CV: Kỹ năng liệt kê hoặc lặp nhiều",
+    );
+    await expect(page.locator(".integrity-badge")).toHaveCount(2);
+    await expect(page.getByText(/Cần xem lại CV \(0\)/u)).toHaveCount(0);
+    for (const word of ["gian lận", "điểm đỏ", "cảnh báo", "lừa đảo"]) {
+      await expect(confirmed).not.toContainText(word);
+      await expect(pending).not.toContainText(word);
+    }
 
     // "Chạy lại AI" only where the job was interrupted.
     await expect(

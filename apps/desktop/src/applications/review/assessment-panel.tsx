@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AssessmentContext } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/reference/components/ui/button";
@@ -22,7 +22,7 @@ import {
   type AssessmentDraft,
 } from "./use-assessment-draft";
 
-type Tab = "score" | "ai" | "facts" | "history";
+type Tab = "score" | "ai" | "facts" | "integrity" | "history";
 
 const UNAVAILABLE: Record<string, string> = {
   RUBRIC_NOT_PINNED:
@@ -180,8 +180,8 @@ function ScoreTab({
 }
 
 /**
- * Manual 1–5 scoring of one application in four tabs: scoring, the AI proposal, the CV's
- * facts (when the host shows the CV) and the saved history. The draft and the AI state live
+ * Manual 1–5 scoring of one application in tabs: scoring, the AI proposal, the CV's facts
+ * and its review hints (when the host shows them) and the saved history. The draft and the AI state live
  * here, above the tabs, so switching tabs never loses unsaved work or stops polling. The
  * server computes every total and recommendation.
  */
@@ -192,6 +192,9 @@ export function AssessmentPanel({
   headingLevel = 4,
   refreshKey = 0,
   facts,
+  integrity,
+  integrityCount = 0,
+  openIntegrity = 0,
 }: {
   session: MemorySessionState;
   applicationId: string;
@@ -202,6 +205,12 @@ export function AssessmentPanel({
   refreshKey?: number;
   /** The CV's fact review, shown as the "Dữ kiện" tab when the host has the CV. */
   facts?: ((level: HeadingLevel) => ReactNode) | undefined;
+  /** The current CV's review hints, shown as the "Kiểm tra CV" tab when the host has them. */
+  integrity?: ((level: HeadingLevel) => ReactNode) | undefined;
+  /** How many hints the tab lists; 0 adds no count to the tab. */
+  integrityCount?: number;
+  /** Raised by the host (its badge) to open the "Kiểm tra CV" tab. */
+  openIntegrity?: number;
 }) {
   const review = useAssessmentDraft(session, applicationId, refreshKey);
   const { context } = review;
@@ -215,7 +224,20 @@ export function AssessmentPanel({
   });
   const [tab, setTab] = useState<Tab>("score");
   const factsPanel = useRef<HTMLDivElement>(null);
+  const integrityPanel = useRef<HTMLDivElement>(null);
   const inner = deeper(headingLevel);
+  const hasIntegrity = !!integrity;
+
+  useEffect(() => {
+    if (openIntegrity === 0 || !hasIntegrity) return;
+    setTab("integrity");
+    const frame = requestAnimationFrame(() => {
+      integrityPanel.current?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [openIntegrity, hasIntegrity]);
 
   if (!context)
     return (
@@ -289,6 +311,12 @@ export function AssessmentPanel({
                   : ""}
               </TabsTrigger>
             )}
+            {integrity && (
+              <TabsTrigger value="integrity">
+                Kiểm tra CV
+                {integrityCount > 0 ? ` (${String(integrityCount)})` : ""}
+              </TabsTrigger>
+            )}
             <TabsTrigger value="history">
               Lịch sử
               {context.history.length > 0
@@ -318,6 +346,11 @@ export function AssessmentPanel({
           {facts && (
             <TabsContent ref={factsPanel} {...panel("facts")}>
               {facts(inner)}
+            </TabsContent>
+          )}
+          {integrity && (
+            <TabsContent ref={integrityPanel} {...panel("integrity")}>
+              {integrity(inner)}
             </TabsContent>
           )}
           <TabsContent {...panel("history")}>

@@ -1,0 +1,106 @@
+// CV integrity signals (ig-v1): neutral review hints, never a score. Type imports only, so
+// Node can run this file in tests.
+import type { components } from "../../../../packages/api-client/src/generated/staff";
+import type { MemorySessionState } from "@cv/api-client/session";
+
+export type IntegrityReport = components["schemas"]["IntegrityReport"];
+export type IntegritySignal = components["schemas"]["IntegritySignal"];
+export type IntegritySummary = components["schemas"]["IntegritySummary"];
+export type IntegrityCode = IntegritySignal["code"];
+
+/** What each kind of hint asks staff to look at, in plain words. */
+export const INTEGRITY_LABELS: Record<IntegrityCode, string> = {
+  HIDDEN_TEXT_PAGE: "Trang có chữ bị che",
+  INSTRUCTION_LINE: "Dòng giống câu ra lệnh cho phần mềm",
+  KEYWORD_STUFFING: "Kỹ năng liệt kê hoặc lặp nhiều",
+};
+
+export const INTEGRITY_BADGE = "Cần xem lại CV";
+export const INTEGRITY_TAB = "Kiểm tra CV";
+export const INTEGRITY_NOTE =
+  "Đây là gợi ý để nhân viên xem lại. Tín hiệu không đổi điểm, thứ tự hay kết quả của hồ sơ.";
+export const INTEGRITY_NONE =
+  "Phần mềm không thấy dấu hiệu nào cần xem lại. Nhân viên vẫn đọc CV như thường.";
+export const INTEGRITY_UNAVAILABLE =
+  "CV hiện tại chưa được đọc xong nên chưa kiểm tra được.";
+export const INTEGRITY_NO_EXCERPT =
+  "Không hiện trích dẫn vì dòng này có thể chứa thông tin cá nhân.";
+export const INTEGRITY_FAILED =
+  "Chưa đọc được phần kiểm tra CV. Kiểm tra kết nối rồi bấm Thử lại.";
+
+export function integrityLabel(code: IntegrityCode): string {
+  return INTEGRITY_LABELS[code];
+}
+
+/** "Cần xem lại CV (2)". */
+export function integrityBadgeText(count: number): string {
+  return `${INTEGRITY_BADGE} (${String(count)})`;
+}
+
+/** The kinds, for a badge's title and accessible name. */
+export function integrityTitle(codes: readonly IntegrityCode[]): string {
+  return `${INTEGRITY_BADGE}: ${codes.map(integrityLabel).join("; ")}`;
+}
+
+/** A badge only when there is something to look at: never "0" and never "CV sạch". */
+export function showIntegrityBadge(
+  summary: Pick<IntegritySummary, "count"> | null | undefined,
+): summary is Pick<IntegritySummary, "count"> {
+  return !!summary && summary.count > 0;
+}
+
+/** The kinds in a report, distinct and in a fixed order. */
+export function reportCodes(report: IntegrityReport): IntegrityCode[] {
+  return Array.from(new Set(report.items.map((item) => item.code))).sort();
+}
+
+/** The tab's note about which CV the hints belong to; null when it is the CV on view. */
+export function documentNote(
+  report: IntegrityReport,
+  shownDocumentId: string | null,
+): string | null {
+  if (
+    report.state !== "ready" ||
+    report.document_id === null ||
+    shownDocumentId === null ||
+    report.document_id === shownDocumentId
+  )
+    return null;
+  return `Kết quả này thuộc CV bản ${String(report.version_number ?? "?")}, khác bản đang xem.`;
+}
+
+export class IntegrityRequestError extends Error {
+  // A plain field, not a parameter property: Node strips types but does not compile them.
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+    this.name = "IntegrityRequestError";
+  }
+}
+
+/** The hints of the application's current CV, with excerpts. */
+export async function getIntegrityReport(
+  session: MemorySessionState,
+  applicationId: string,
+  signal?: AbortSignal,
+): Promise<IntegrityReport> {
+  const result = await session
+    .client()
+    .GET("/staff/v1/applications/{application_id}/integrity", {
+      params: { path: { application_id: applicationId } },
+      signal: signal ?? null,
+    });
+  if (result.data !== undefined && result.response.ok) return result.data;
+  const error: unknown = result.error;
+  if (
+    typeof error === "object" &&
+    error &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    "message" in error &&
+    typeof error.message === "string"
+  )
+    throw new IntegrityRequestError(error.code, error.message);
+  throw new IntegrityRequestError("INTEGRITY_REQUEST_FAILED", INTEGRITY_FAILED);
+}
