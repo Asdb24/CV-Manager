@@ -10,7 +10,7 @@ import {
   missingChoices,
   type CandidateDraft,
 } from "../candidates/form";
-import { formatDate } from "../format";
+import { formatDate, localDateOf } from "../format";
 import {
   createRun,
   findDuplicates,
@@ -89,7 +89,7 @@ export function IntakeDialog({
 }) {
   const [phase, setPhase] = useState<Phase>("pick");
   const [title, setTitle] = useState(
-    () => `Lô ${formatDate(new Date().toISOString())}`,
+    () => `Lô ${formatDate(localDateOf(new Date()))}`,
   );
   const [rows, setRows] = useState<readonly DraftRow[]>([]);
   // The rows as last set, read by checks that started before a later render.
@@ -113,6 +113,7 @@ export function IntakeDialog({
   // retry with the same key returns that run instead of a conflict.
   const [titleLocked, setTitleLocked] = useState(false);
   const maxBytes = useRef<number | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const alive = useRef(new AbortController());
   useEffect(() => {
     const controller = new AbortController();
@@ -419,20 +420,31 @@ export function IntakeDialog({
               Thả các tệp PDF vào đây, tối đa {maxFiles} CV mỗi lô. CV chỉ được
               đọc tạm để điền sẵn; chưa lưu gì cho đến khi bạn bấm Bắt đầu.
             </p>
-            <label>
-              <span className="sr-only">Chọn tệp CV dạng PDF</span>
-              <input
-                type="file"
-                accept="application/pdf,.pdf"
-                multiple
-                disabled={busy}
-                onChange={(event) => {
-                  const files = [...(event.target.files ?? [])];
-                  event.target.value = "";
-                  void readFiles(files);
-                }}
-              />
-            </label>
+            {/* The native picker shows the browser's English text: hide it and
+                open it from a Vietnamese button. The input keeps its label. */}
+            <input
+              ref={picker}
+              className="sr-only"
+              tabIndex={-1}
+              type="file"
+              aria-label="Chọn tệp CV dạng PDF"
+              accept="application/pdf,.pdf"
+              multiple
+              disabled={busy}
+              onChange={(event) => {
+                const files = [...(event.target.files ?? [])];
+                event.target.value = "";
+                void readFiles(files);
+              }}
+            />
+            <Button
+              disabled={busy}
+              onClick={() => {
+                picker.current?.click();
+              }}
+            >
+              Chọn tệp CV dạng PDF
+            </Button>
           </div>
           {phase === "reading" && (
             <p role="status">

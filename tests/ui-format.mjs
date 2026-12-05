@@ -5,6 +5,7 @@ import {
   candidateHistoryReason,
   formatDate,
   formatTimestamp,
+  localDateOf,
   policyOwnerRoleLabel,
   staffRoleLabel,
 } from "../apps/desktop/src/format.ts";
@@ -36,6 +37,16 @@ for (const [zone, date, time, offset] of [
     assert(output.stamp.includes(offset), output.stamp);
   });
 }
+
+test("today's local date reads as a calendar date, late at night too", () => {
+  // 23:30 local on 5 December: the machine's day, not the UTC one.
+  const late = new Date(2026, 11, 5, 23, 30);
+  assert.equal(localDateOf(late), "2026-12-05");
+  assert.equal(formatDate(localDateOf(late)), "05/12/2026");
+  assert.equal(localDateOf(new Date(2026, 0, 1, 0, 5)), "2026-01-01");
+  // A full ISO timestamp is not a calendar date: the old run title read it as unknown.
+  assert.equal(formatDate(late.toISOString()), "Chưa xác định");
+});
 
 test("calendar dates validate leap days without normalizing invalid days", () => {
   assert.equal(formatDate("2000-02-29"), "29/02/2000");
