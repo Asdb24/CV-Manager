@@ -209,18 +209,30 @@ export function IntakeDialog({
    * the same room and let the batch pass its limit. */
   const reading = useRef(false);
   async function readFiles(files: File[]) {
-    if (reading.current) return;
+    if (reading.current) {
+      // Never drop files silently: the drop zone is disabled while reading,
+      // so this only answers a drop that arrives in the same moment.
+      setMessage(
+        "Đang đọc các tệp vừa thả. Thả lại các tệp này sau khi đọc xong.",
+      );
+      return;
+    }
     reading.current = true;
     setPhase("reading");
+    let added: readonly DraftRow[] = [];
     try {
-      await readDropped(files);
+      added = await readDropped(files);
     } finally {
+      // The rows are in the table now, so the next drop counts them: release
+      // before the duplicate checks, which can take a while.
       reading.current = false;
       setPhase((phase) => (phase === "reading" ? "confirm" : phase));
     }
+    for (const row of added) await checkDuplicates(row.id);
   }
 
-  async function readDropped(files: File[]) {
+  /** Read the dropped files into rows; returns the rows it added. */
+  async function readDropped(files: File[]): Promise<readonly DraftRow[]> {
     const signal = alive.current.signal;
     setMessage("");
     // An empty file can never be stored: drop it like the CV upload list does.
@@ -228,11 +240,11 @@ export function IntakeDialog({
     try {
       maxBytes.current ??= await intakeLimits(session, signal);
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted) return [];
       setMessage(
         failureText(error, "Chưa đọc được giới hạn tệp. Thả lại các tệp."),
       );
-      return;
+      return [];
     }
     const limit = maxBytes.current;
     const skipped = files.length - pdfs.length;
@@ -247,7 +259,7 @@ export function IntakeDialog({
       );
     if (taken.length === 0) {
       setMessage(notes.join(" ") || "Chọn ít nhất một tệp PDF.");
-      return;
+      return [];
     }
     setPhase("reading");
     setRead(0);
@@ -261,7 +273,7 @@ export function IntakeDialog({
         try {
           read = await preview(file, signal);
         } catch (error) {
-          if (signal.aborted) return;
+          if (signal.aborted) return [];
           // A refusal of the bytes blocks the row; anything else only means the
           // fields could not be prefilled, and the file can still be stored.
           if (error instanceof IntakeError && refusesFile(error.code))
@@ -272,7 +284,7 @@ export function IntakeDialog({
               "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.",
             );
         }
-      if (signal.aborted) return;
+      if (signal.aborted) return [];
       added.push(
         draftRow(crypto.randomUUID(), file, personOf(read), note, blocked),
       );
@@ -280,8 +292,7 @@ export function IntakeDialog({
     }
     updateRows((list) => [...list, ...added]);
     setMessage(notes.join(" "));
-    setPhase("confirm");
-    for (const row of added) await checkDuplicates(row.id);
+    return added;
   }
 
   async function start() {
@@ -332,7 +343,7 @@ export function IntakeDialog({
             ? {
                 id: existing.id,
                 revision: existing.revision,
-                epoch: existing.privacy_epoch,
+                scope: existing.scope_id,
               }
             : null,
           () => crypto.randomUUID(),

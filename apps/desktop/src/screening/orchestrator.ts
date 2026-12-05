@@ -26,13 +26,15 @@ export type IntakePerson = Readonly<{
   email: string;
   phone: string;
 }>;
-/** `epoch`: the candidate's privacy epoch. A correction moves the candidate to a
- * new privacy scope with a new epoch; archive and restore keep it. */
+/** `scope`: the candidate's current privacy scope. A correction moves the
+ * candidate to a new scope; archive and restore keep it. */
 export type CandidateRef = Readonly<{
   id: string;
   revision: number;
-  epoch: string;
+  scope: string;
 }>;
+/** An application and the privacy scope it lives in (fixed at creation). */
+export type ApplicationRef = Readonly<{ id: string; scope: string }>;
 /** `refused`: the server answered and stored nothing (a 4xx), so the content
  * may change under a new key. Otherwise the outcome is unknown and only the
  * same request with the same key may be sent again. */
@@ -55,6 +57,8 @@ export type IntakeRow = Readonly<{
   keys: Readonly<Record<KeyName, string>>;
   candidate: CandidateRef | null;
   applicationId: string | null;
+  /** The scope the row's application lives in; the row's CV must be stored there. */
+  applicationScope: string | null;
   documentId: string | null;
   /** Set aside until this time (ports.now()) because an older AI job of the
    * application is still queued or running; the queue goes on with other rows. */
@@ -107,9 +111,9 @@ export type ExtractionState =
 
 export interface IntakePorts {
   createCandidate(person: IntakePerson, key: string): Promise<CandidateRef>;
-  createApplication(candidateId: string, key: string): Promise<string>;
+  createApplication(candidateId: string, key: string): Promise<ApplicationRef>;
   /** The candidate's application for the run's position, if one exists. */
-  findApplication(candidateId: string): Promise<string | null>;
+  findApplication(candidateId: string): Promise<ApplicationRef | null>;
   addItem(applicationId: string, key: string): Promise<void>;
   /** Reuses a stored PDF with the same bytes, otherwise reserves and sends. */
   upload(candidate: CandidateRef, file: File, key: string): Promise<string>;
@@ -170,6 +174,7 @@ export function intakeRow(
     },
     candidate: existing,
     applicationId: null,
+    applicationScope: null,
     documentId: null,
     parkedUntil: null,
     aiBusyCount: 0,
@@ -289,12 +294,13 @@ function required<T>(value: T | null, step: IntakeStep): T {
   return value;
 }
 
-/** A storage step refused with STORAGE_CONFLICT. A correction (a new privacy
- * epoch) fails the row: the candidate moved to a new scope and the row's
- * application stays hidden in the old one. When only the revision moved (an
- * archive and restore), the row goes back to the upload step with the current
- * revision and a fresh upload key, since a reservation stays bound to the
- * revision it was made under.
+/** A storage step refused with STORAGE_CONFLICT. When the candidate is no
+ * longer in the scope the row's application lives in (a correction after the
+ * application was made), the row fails: that application is hidden now. When
+ * the application is in the candidate's current scope (an archive and restore,
+ * or a correction before the application was made), the row goes back to the
+ * upload step with the current revision and a fresh upload key, since a
+ * reservation stays bound to the revision it was made under.
  * An unchanged revision at the upload step gets one fresh key (the old one may
  * belong to a reservation of another revision); any other conflict stays the
  * step's failure. */
@@ -310,10 +316,11 @@ async function onCurrentRevision(
     if (!(error instanceof IntakeError) || error.code !== "STORAGE_CONFLICT")
       throw error;
     const current = await ports.reloadCandidate(candidate.id);
-    // A correction hides the candidate's earlier applications and CVs, this
-    // row's application included (the candidate form warns about it): the row
-    // cannot be finished in the new scope, so it says how to go on instead.
-    if (current.epoch !== candidate.epoch) throw corrected;
+    // A correction hides the candidate's earlier applications and CVs (the
+    // candidate form warns about it). If the row's application is one of them,
+    // the row cannot be finished, so it says how to go on instead.
+    if (current.scope !== (row.applicationScope ?? candidate.scope))
+      throw corrected;
     const moved = current.revision !== candidate.revision;
     if (!moved && (row.step !== "upload" || row.uploadKeyFresh)) throw error;
     return {
@@ -376,9 +383,9 @@ export async function advance(
     }
     case "application": {
       const candidate = required(row.candidate, row.step);
-      let applicationId: string | null;
+      let application: ApplicationRef | null;
       try {
-        applicationId = await ports.createApplication(
+        application = await ports.createApplication(
           candidate.id,
           row.keys.application,
         );
@@ -389,10 +396,15 @@ export async function advance(
         )
           throw error;
         // The candidate already applied to this position: screen that application.
-        applicationId = await ports.findApplication(candidate.id);
-        if (applicationId === null) throw error;
+        application = await ports.findApplication(candidate.id);
+        if (application === null) throw error;
       }
-      return { ...row, applicationId, step: "item" };
+      return {
+        ...row,
+        applicationId: application.id,
+        applicationScope: application.scope,
+        step: "item",
+      };
     }
     case "item":
       await ports.addItem(required(row.applicationId, row.step), row.keys.item);

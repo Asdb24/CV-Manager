@@ -54,15 +54,15 @@ function fakePorts(overrides = {}) {
     },
     createCandidate: async (person, key) => {
       calls.push(["candidate", person.display_name, key]);
-      return { id: `cand-${person.display_name}`, revision: 1, epoch: "e1" };
+      return { id: `cand-${person.display_name}`, revision: 1, scope: "s1" };
     },
     createApplication: async (candidateId, key) => {
       calls.push(["application", candidateId, key]);
-      return `app-${candidateId}`;
+      return { id: `app-${candidateId}`, scope: "s1" };
     },
     findApplication: async (candidateId) => {
       calls.push(["find", candidateId]);
-      return `old-app-${candidateId}`;
+      return { id: `old-app-${candidateId}`, scope: "s1" };
     },
     addItem: async (applicationId, key) => {
       calls.push(["item", applicationId, key]);
@@ -81,7 +81,7 @@ function fakePorts(overrides = {}) {
     },
     reloadCandidate: async (candidateId) => {
       calls.push(["reload", candidateId]);
-      return { id: candidateId, revision: 1, epoch: "e1" };
+      return { id: candidateId, revision: 1, scope: "s1" };
     },
     requestAi: async (applicationId, key) => {
       calls.push(["ai", applicationId, key]);
@@ -129,7 +129,7 @@ test("an existing candidate skips creation", async () => {
     "r1",
     file("an.pdf"),
     person("An"),
-    { id: "cand-old", revision: 4, epoch: "e1" },
+    { id: "cand-old", revision: 4, scope: "s1" },
     ports.newKey,
   );
   const done = await runRow(row, ports, () => {});
@@ -268,7 +268,7 @@ test("after a lost reply the candidate is resent with the same key, unchanged", 
     createCandidate: async (p, key) => {
       ports.calls.push(["candidate", p.display_name, key]);
       if (lost) throw new TypeError("network");
-      return { id: "cand-An", revision: 1, epoch: "e1" };
+      return { id: "cand-An", revision: 1, scope: "s1" };
     },
   });
   const row = intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey);
@@ -346,7 +346,7 @@ test("retry resumes a failed row and stop halts before the next step", async () 
   );
   stopping.createCandidate = async (p) => {
     second.stop();
-    return { id: `cand-${p.display_name}`, revision: 1, epoch: "e1" };
+    return { id: `cand-${p.display_name}`, revision: 1, scope: "s1" };
   };
   await second.run();
   const [c, d] = second.snapshot().rows;
@@ -361,7 +361,7 @@ test("resume puts rows stopped by a sign-out back in line", async () => {
     createCandidate: async (p) => {
       if (signedOut)
         throw new DOMException("SCREENING_SESSION_CHANGED", "AbortError");
-      return { id: `cand-${p.display_name}`, revision: 1, epoch: "e1" };
+      return { id: `cand-${p.display_name}`, revision: 1, scope: "s1" };
     },
   });
   const queue = new IntakeQueue(
@@ -608,17 +608,18 @@ test("pending rows rank by the exact AI estimate, then by intake order", () => {
 const atStep = (ports, step, extra = {}) => ({
   ...intakeRow("r1", file("an.pdf"), person("An"), null, ports.newKey),
   step,
-  candidate: { id: "cand-An", revision: 1, epoch: "e1" },
+  candidate: { id: "cand-An", revision: 1, scope: "s1" },
   applicationId: "app-1",
+  applicationScope: "s1",
   documentId: step === "extract" ? "doc-old-scope" : null,
   ...extra,
 });
 
 test("a correction fails the row: its application stays hidden in the old scope", async () => {
-  // The server as a correction leaves it: a new scope and epoch for the
-  // candidate, while the row's application stays in the old, revoked scope.
-  const server = { revision: 1, epoch: "e1" };
-  const applicationScope = { "app-1": "e1" };
+  // The server as a correction leaves it: a new scope for the candidate,
+  // while the row's application stays in the old, revoked scope.
+  const server = { revision: 1, scope: "s1" };
+  const applicationScope = { "app-1": "s1" };
   const ports = fakePorts({
     reloadCandidate: async (id) => ({ id, ...server }),
     upload: async (candidate, f, key) => {
@@ -631,12 +632,12 @@ test("a correction fails the row: its application stays hidden in the old scope"
       return "complete";
     },
     requestAi: async (applicationId) => {
-      if (applicationScope[applicationId] !== server.epoch)
+      if (applicationScope[applicationId] !== server.scope)
         throw new IntakeError("ACCESS_DENIED", "Không có quyền.", true);
     },
   });
   const row = atStep(ports, "extract");
-  Object.assign(server, { revision: 2, epoch: "e2" }); // staff corrected the name
+  Object.assign(server, { revision: 2, scope: "s2" }); // staff corrected the name
   const failed = await runRow(row, ports, () => {});
   assert.equal(rowState(failed), "failed");
   assert.equal(failed.failure.code, "SCREENING_CANDIDATE_CORRECTED");
@@ -645,12 +646,50 @@ test("a correction fails the row: its application stays hidden in the old scope"
   assert.equal(ports.calls.filter((call) => call[0] === "upload").length, 0);
 });
 
+test("a correction before the application step still finishes the row", async () => {
+  // Row of an existing candidate picked at the confirm table (revision 3, s1).
+  // Before the row runs, staff correct the candidate: revision 4, scope s2. The
+  // application is then created in s2, where it is visible; only the upload,
+  // sent under revision 3, meets the conflict.
+  const server = { revision: 4, scope: "s2" };
+  const ports = fakePorts({
+    reloadCandidate: async (id) => ({ id, ...server }),
+    createApplication: async (candidateId, key) => {
+      ports.calls.push(["application", candidateId, key]);
+      return { id: "app-new", scope: server.scope };
+    },
+    upload: async (candidate, f, key) => {
+      ports.calls.push(["upload", candidate.revision, key]);
+      if (candidate.revision !== server.revision)
+        throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
+      return "doc-s2";
+    },
+  });
+  const row = intakeRow(
+    "r5",
+    file("x.pdf"),
+    person("X"),
+    { id: "cand-X", revision: 3, scope: "s1" },
+    ports.newKey,
+  );
+  const done = await runRow(row, ports, () => {});
+  assert.equal(rowState(done), "done");
+  assert.equal(done.applicationScope, "s2");
+  assert.deepEqual(done.candidate, { id: "cand-X", revision: 4, scope: "s2" });
+  const uploads = ports.calls.filter((call) => call[0] === "upload");
+  assert.deepEqual(
+    uploads.map((call) => call[1]),
+    [3, 4],
+  );
+  assert.notEqual(uploads[0][2], uploads[1][2], "a fresh upload key");
+});
+
 test("after an archive and restore the CV is uploaded again under a fresh key", async () => {
   // The server binds a reservation to the revision and scope it was made under,
   // and a correction moves the candidate to a new scope.
   let revision = 1;
   const ports = fakePorts({
-    reloadCandidate: async (id) => ({ id, revision, epoch: "e1" }),
+    reloadCandidate: async (id) => ({ id, revision, scope: "s1" }),
     upload: async (candidate, f, key) => {
       ports.calls.push(["upload", candidate.revision, key]);
       if (candidate.revision !== revision)
@@ -668,7 +707,7 @@ test("after an archive and restore the CV is uploaded again under a fresh key", 
   revision = 2; // staff corrected the candidate while the row waited at extract
   const done = await runRow(row, ports, () => {});
   assert.equal(rowState(done), "done");
-  assert.deepEqual(done.candidate, { id: "cand-An", revision: 2, epoch: "e1" });
+  assert.deepEqual(done.candidate, { id: "cand-An", revision: 2, scope: "s1" });
   const uploads = ports.calls.filter((call) => call[0] === "upload");
   assert.equal(uploads.length, 1);
   assert.equal(uploads[0][1], 2);
@@ -700,7 +739,7 @@ test("a reservation conflict at the upload step gets one fresh key, not a loop",
   // A revision that moved again later still gets its own fresh key.
   let revision = 1;
   const moving = fakePorts({
-    reloadCandidate: async (id) => ({ id, revision, epoch: "e1" }),
+    reloadCandidate: async (id) => ({ id, revision, scope: "s1" }),
     upload: async (candidate, f, key) => {
       moving.calls.push(["upload", candidate.revision, key]);
       if (candidate.revision !== revision)

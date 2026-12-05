@@ -273,7 +273,7 @@ export function intakePorts(
       return {
         id: result.candidate.id,
         revision: result.candidate.revision,
-        epoch: result.candidate.privacy_epoch,
+        scope: result.candidate.scope_id,
       };
     },
     async createApplication(candidateId, key) {
@@ -284,7 +284,10 @@ export function intakePorts(
           signal: signal(),
         }),
       );
-      return result.application.id;
+      return {
+        id: result.application.id,
+        scope: result.application.scope_id,
+      };
     },
     async reloadCandidate(candidateId) {
       const record = await call(() =>
@@ -296,7 +299,7 @@ export function intakePorts(
       return {
         id: record.id,
         revision: record.revision,
-        epoch: record.privacy_epoch,
+        scope: record.scope_id,
       };
     },
     async findApplication(candidateId) {
@@ -311,7 +314,8 @@ export function intakePorts(
           signal: signal(),
         }),
       );
-      return page.items[0]?.id ?? null;
+      const found = page.items[0];
+      return found ? { id: found.id, scope: found.scope_id } : null;
     },
     async addItem(applicationId, key) {
       await call(() =>

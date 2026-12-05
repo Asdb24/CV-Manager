@@ -293,6 +293,7 @@ const EXISTING = {
   id: id(600),
   revision: 3,
   privacy_epoch: id(601),
+  scope_id: id(602),
   display_name: "Nguyễn Văn Có Sẵn (hư cấu)",
   email: "co.san@example.test",
   phone: null,
@@ -454,7 +455,12 @@ test.describe.serial("Batch screening", () => {
       }
       if (p === "/staff/v1/candidates" && call.method === "POST")
         return {
-          candidate: { id: id(610), revision: 1, privacy_epoch: id(611) },
+          candidate: {
+            id: id(610),
+            revision: 1,
+            privacy_epoch: id(611),
+            scope_id: id(612),
+          },
           replayed: false,
         };
       if (p === "/staff/v1/applications" && call.method === "POST") {
@@ -467,10 +473,17 @@ test.describe.serial("Batch screening", () => {
             }),
             { status: 409 },
           );
-        return { application: { id: id(620) }, event: null, replayed: false };
+        return {
+          application: { id: id(620), scope_id: id(612) },
+          event: null,
+          replayed: false,
+        };
       }
       if (p === "/staff/v1/applications" && call.method === "GET")
-        return { items: [{ id: id(630) }], next_after: null };
+        return {
+          items: [{ id: id(630), scope_id: id(602) }],
+          next_after: null,
+        };
       if (p.endsWith("/items"))
         return {
           item: {
