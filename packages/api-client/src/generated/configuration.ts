@@ -44,6 +44,7 @@ export interface components {
             release_kind: ("installed" | "portable") | null;
             /** Request Timeout Ms */
             request_timeout_ms: number;
+            screening: components["schemas"]["ScreeningSettings"];
             /** Web Host */
             web_host: string;
             /** Web Origin */
@@ -68,6 +69,17 @@ export interface components {
          * @enum {string}
          */
         Profile: "development" | "test" | "standalone" | "server" | "connected";
+        /**
+         * ScreeningSettings
+         * @description Batch screening: how many CVs one drop accepts (also the size cap of one run) and how
+         *     often the board rereads while files and AI jobs are still in progress.
+         */
+        ScreeningSettings: {
+            /** Board Poll Ms */
+            board_poll_ms: number;
+            /** Max Files Per Batch */
+            max_files_per_batch: number;
+        };
     };
     responses: never;
     parameters: never;

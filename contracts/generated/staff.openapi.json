@@ -179,6 +179,38 @@
         "title": "AiError",
         "type": "object"
       },
+      "AiEstimate": {
+        "additionalProperties": false,
+        "description": "What the AI proposal's levels would total on the run's rubric. Not a score and not\nconfirmed by staff; it carries no recommendation and is never stored or exported.",
+        "properties": {
+          "exact_total": {
+            "title": "Exact Total",
+            "type": "string"
+          },
+          "kind": {
+            "const": "ai_estimate",
+            "title": "Kind",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "proposal_id",
+          "total",
+          "exact_total"
+        ],
+        "title": "AiEstimate",
+        "type": "object"
+      },
       "AiJob": {
         "additionalProperties": false,
         "properties": {
@@ -368,6 +400,48 @@
           "created_at"
         ],
         "title": "AiProposal",
+        "type": "object"
+      },
+      "AiProposalRef": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "from_latest_job": {
+            "title": "From Latest Job",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "source_state": {
+            "enum": [
+              "current",
+              "replaced",
+              "unavailable"
+            ],
+            "title": "Source State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "created_at",
+          "source_state",
+          "from_latest_job"
+        ],
+        "title": "AiProposalRef",
         "type": "object"
       },
       "AiProposalSource": {
@@ -1379,6 +1453,127 @@
           "ratings"
         ],
         "title": "AssessmentWrite",
+        "type": "object"
+      },
+      "BoardRow": {
+        "additionalProperties": false,
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "ai_estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningAiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiProposalRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "application_revision": {
+            "title": "Application Revision",
+            "type": "integer"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "candidate_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Name"
+          },
+          "confirmed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "document": {
+            "$ref": "#/components/schemas/ScreeningDocument"
+          },
+          "rubric_matches_run": {
+            "title": "Rubric Matches Run",
+            "type": "boolean"
+          },
+          "rubric_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric Version"
+          },
+          "stage": {
+            "enum": [
+              "received",
+              "evaluating",
+              "interview",
+              "hired",
+              "not_continuing"
+            ],
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_id",
+          "application_revision",
+          "candidate_id",
+          "candidate_name",
+          "stage",
+          "added_at",
+          "rubric_version",
+          "rubric_matches_run",
+          "document",
+          "ai_job",
+          "ai_proposal",
+          "confirmed",
+          "ai_estimate"
+        ],
+        "title": "BoardRow",
         "type": "object"
       },
       "BootstrapCreate": {
@@ -3050,6 +3245,78 @@
         "title": "Confirmed",
         "type": "object"
       },
+      "ConfirmedScore": {
+        "additionalProperties": false,
+        "description": "The newest staff-confirmed assessment revision. `total` is null when a weighted\ncriterion is Unknown (\"Chưa rõ\"), never 0.",
+        "properties": {
+          "ai_assisted": {
+            "title": "Ai Assisted",
+            "type": "boolean"
+          },
+          "assessed_at": {
+            "format": "date-time",
+            "title": "Assessed At",
+            "type": "string"
+          },
+          "exact_total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exact Total"
+          },
+          "kind": {
+            "const": "staff_confirmed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "recommendation": {
+            "enum": [
+              "tot",
+              "xem_xet",
+              "loai",
+              "pending"
+            ],
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "kind",
+          "revision",
+          "total",
+          "exact_total",
+          "recommendation",
+          "rubric_version",
+          "assessed_at",
+          "ai_assisted"
+        ],
+        "title": "ConfirmedScore",
+        "type": "object"
+      },
       "Coverage": {
         "additionalProperties": false,
         "properties": {
@@ -4092,6 +4359,75 @@
           "state"
         ],
         "title": "InstanceStatus",
+        "type": "object"
+      },
+      "IntakeContact": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "email",
+              "phone"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "IntakeContact",
+        "type": "object"
+      },
+      "IntakeLimits": {
+        "additionalProperties": false,
+        "description": "The largest PDF an upload accepts: larger files are refused before anything is\nstored, as the CV upload list refuses them.",
+        "properties": {
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_bytes"
+        ],
+        "title": "IntakeLimits",
+        "type": "object"
+      },
+      "IntakePreview": {
+        "additionalProperties": false,
+        "description": "Read from the PDF in memory only: nothing is stored or logged.",
+        "properties": {
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/IntakeContact"
+            },
+            "maxItems": 20,
+            "title": "Contacts",
+            "type": "array"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          }
+        },
+        "required": [
+          "display_name",
+          "contacts"
+        ],
+        "title": "IntakePreview",
         "type": "object"
       },
       "JDCreate": {
@@ -7254,6 +7590,423 @@
           "message"
         ],
         "title": "SafeError",
+        "type": "object"
+      },
+      "ScreeningAiJob": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "source_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Document Id"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "error_code",
+          "created_at",
+          "source_document_id",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "ScreeningAiJob",
+        "type": "object"
+      },
+      "ScreeningBoard": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_median_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Median Ms"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BoardRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ScreeningRun"
+          }
+        },
+        "required": [
+          "run",
+          "items",
+          "ai_median_ms",
+          "as_of"
+        ],
+        "title": "ScreeningBoard",
+        "type": "object"
+      },
+      "ScreeningDocument": {
+        "additionalProperties": false,
+        "description": "The newest CV upload staff can open, and its extraction; `receiving` while bytes are\nstill arriving and nothing is viewable yet, `held` while a stored CV waits for or failed\nthe security check.",
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "extraction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "running",
+                  "complete",
+                  "partial",
+                  "unreadable",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction"
+          },
+          "extraction_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extraction Error"
+          },
+          "upload": {
+            "enum": [
+              "none",
+              "receiving",
+              "held",
+              "ready"
+            ],
+            "title": "Upload",
+            "type": "string"
+          },
+          "version_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Number"
+          }
+        },
+        "required": [
+          "upload",
+          "document_id",
+          "version_number",
+          "extraction",
+          "extraction_error"
+        ],
+        "title": "ScreeningDocument",
+        "type": "object"
+      },
+      "ScreeningErrorRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ScreeningErrorRecord",
+        "type": "object"
+      },
+      "ScreeningItem": {
+        "additionalProperties": false,
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "added_by": {
+            "format": "uuid",
+            "title": "Added By",
+            "type": "string"
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "application_id",
+          "added_by",
+          "added_at"
+        ],
+        "title": "ScreeningItem",
+        "type": "object"
+      },
+      "ScreeningItemAdd": {
+        "additionalProperties": false,
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_id"
+        ],
+        "title": "ScreeningItemAdd",
+        "type": "object"
+      },
+      "ScreeningItemResult": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "title": "Added",
+            "type": "boolean"
+          },
+          "item": {
+            "$ref": "#/components/schemas/ScreeningItem"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "item",
+          "added",
+          "replayed"
+        ],
+        "title": "ScreeningItemResult",
+        "type": "object"
+      },
+      "ScreeningRun": {
+        "additionalProperties": false,
+        "description": "A run holds no personal data: position, approved rubric, a staff title, its author.",
+        "properties": {
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "position_title": {
+            "title": "Position Title",
+            "type": "string"
+          },
+          "rubric_definition_id": {
+            "format": "uuid",
+            "title": "Rubric Definition Id",
+            "type": "string"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "position_id",
+          "position_title",
+          "company_id",
+          "rubric_definition_id",
+          "rubric_version",
+          "title",
+          "created_by",
+          "created_at"
+        ],
+        "title": "ScreeningRun",
+        "type": "object"
+      },
+      "ScreeningRunCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position_id",
+          "title"
+        ],
+        "title": "ScreeningRunCreate",
+        "type": "object"
+      },
+      "ScreeningRunList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningRun"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ScreeningRunList",
+        "type": "object"
+      },
+      "ScreeningRunResult": {
+        "additionalProperties": false,
+        "properties": {
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ScreeningRun"
+          }
+        },
+        "required": [
+          "run",
+          "replayed"
+        ],
+        "title": "ScreeningRunResult",
         "type": "object"
       },
       "SessionRevoke": {
@@ -15344,6 +16097,189 @@
         ]
       }
     },
+    "/staff/v1/intake/limits": {
+      "get": {
+        "operationId": "getIntakeLimits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Limits",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/intake/preview": {
+      "post": {
+        "operationId": "previewIntakePdf",
+        "requestBody": {
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
     "/staff/v1/policies": {
       "get": {
         "operationId": "listPolicies",
@@ -16059,6 +16995,426 @@
           }
         ],
         "summary": "Summary",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/screening-runs": {
+      "get": {
+        "operationId": "listScreeningRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "position_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Position Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningRunList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Runs",
+        "tags": [
+          "staff"
+        ]
+      },
+      "post": {
+        "operationId": "createScreeningRun",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreeningRunCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningRunResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/screening-runs/{run_id}/board": {
+      "get": {
+        "operationId": "getScreeningBoard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Board",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/screening-runs/{run_id}/items": {
+      "post": {
+        "operationId": "addScreeningItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreeningItemAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningItemResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add",
         "tags": [
           "staff"
         ]

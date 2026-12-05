@@ -1,0 +1,13 @@
+GRANT CREATE ON SCHEMA cv TO cv_guard;
+SET ROLE cv_guard;
+DROP FUNCTION cv.screening_board_v1(uuid,cv.digest);
+DROP FUNCTION cv.screening_document_v1(uuid,uuid,cv.digest);
+DROP FUNCTION cv.screening_run_list_v1(uuid,integer);
+DROP FUNCTION cv.screening_item_add_v1(uuid,uuid,uuid,integer);
+DROP FUNCTION cv.screening_run_create_v1(uuid,text,uuid);
+DROP FUNCTION cv.screening_position_v1(uuid,uuid);
+DROP FUNCTION cv.screening_run_record_v1(cv.screening_run);
+RESET ROLE;
+REVOKE CREATE ON SCHEMA cv FROM cv_guard;
+DROP TABLE cv.screening_item;
+DROP TABLE cv.screening_run;

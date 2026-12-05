@@ -54,6 +54,11 @@ export function localDateTimeOf(value: string | null | undefined): string {
   return `${pad(parsed.getFullYear(), 4)}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}:${pad(parsed.getSeconds())}`;
 }
 
+/** Today on this machine's calendar as YYYY-MM-DD, the form formatDate reads. */
+export function localDateOf(at: Date): string {
+  return `${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+}
+
 /**
  * Wire value for a `datetime-local` input: the same local wall time with its
  * explicit offset, e.g. 2027-01-31T17:00:00+07:00. Empty when invalid.

@@ -1,0 +1,630 @@
+import { test, expect, type Page, type Route } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import type { components } from "../../packages/api-client/src/generated/staff";
+
+type BoardRow = components["schemas"]["BoardRow"];
+type ScreeningBoard = components["schemas"]["ScreeningBoard"];
+
+// Batch screening (#screening/<run>) and the "Sàng lọc lô" intake on a position. Signs in
+// to the development stack like reports.spec.ts; every screening, candidate, application,
+// PDF and AI route is mocked with page.route and serves synthetic (fictional) data, so no
+// record is written. Never resets the database or prints secrets.
+const root = path.resolve(import.meta.dirname, "../..");
+const devConfig = JSON.parse(
+  readFileSync(path.join(root, "infra/config/development.json"), "utf8"),
+) as { network: { api_origin: string } };
+const apiOrigin = new URL(devConfig.network.api_origin).origin;
+const shotsDir = path.join(root, "docs/demo/screening");
+mkdirSync(shotsDir, { recursive: true });
+
+function hasDevState(dir: string): boolean {
+  return (
+    existsSync(path.join(dir, "admin.json")) &&
+    existsSync(path.join(dir, "seed.json"))
+  );
+}
+
+async function resolveDevStateDir(): Promise<string> {
+  const envDir = process.env["CV_DEV_STATE_DIR"];
+  if (envDir) {
+    if (!hasDevState(envDir))
+      throw new Error("DEV_STATE_REQUIRED: CV_DEV_STATE_DIR is incomplete");
+    return envDir;
+  }
+  const candidates = [path.join(root, ".local/dev")];
+  try {
+    const output = execFileSync("git", ["worktree", "list", "--porcelain"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    for (const line of output.split(/\r?\n/u))
+      if (line.startsWith("worktree "))
+        candidates.push(
+          path.join(line.slice("worktree ".length).trim(), ".local/dev"),
+        );
+  } catch {
+    // This worktree's folder only.
+  }
+  const response = await fetch(`${apiOrigin}/auth/v1/instance`).catch(
+    () => null,
+  );
+  if (!response?.ok)
+    throw new Error("DEV_STACK_REQUIRED: start scripts.dev_stack first");
+  const { instance_id: live } = (await response.json()) as {
+    instance_id?: unknown;
+  };
+  const matched = candidates.find((dir) => {
+    if (!hasDevState(dir)) return false;
+    try {
+      const installation = JSON.parse(
+        readFileSync(path.join(dir, "installation.json"), "utf8"),
+      ) as { instance_id?: unknown };
+      return installation.instance_id === live;
+    } catch {
+      return false;
+    }
+  });
+  if (!matched)
+    throw new Error("DEV_STATE_MISMATCH: set CV_DEV_STATE_DIR explicitly");
+  return matched;
+}
+
+let admin = { login_name: "", password: "" };
+let seededCompany = "";
+
+const RUN_ID = "5c5c5c5c-0000-4000-8000-000000000001";
+const POSITION_ID = "34343434-5656-4787-8989-010101010001";
+const AT = "2026-12-04T03:00:00+00:00";
+const id = (n: number) =>
+  `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const RUN = {
+  id: RUN_ID,
+  position_id: POSITION_ID,
+  position_title: "Kế toán tổng hợp",
+  company_id: id(902),
+  rubric_definition_id: id(900),
+  rubric_version: 2,
+  title: "Lô thứ Năm",
+  created_by: id(901),
+  created_at: AT,
+};
+
+function boardRow(
+  n: number,
+  name: string,
+  options: {
+    confirmed?: string | null;
+    estimate?: string;
+    job?: "queued" | "running" | "completed" | "failed";
+    error?: string;
+    unknown?: boolean;
+  },
+): BoardRow {
+  const job = options.job ?? "completed";
+  return {
+    application_id: id(n),
+    application_revision: 1,
+    candidate_id: id(n + 100),
+    candidate_name: name,
+    stage: "received",
+    added_at: `2026-12-04T03:0${String(n % 10)}:00+00:00`,
+    rubric_version: 2,
+    rubric_matches_run: true,
+    document: {
+      upload: "ready",
+      document_id: id(n + 200),
+      version_number: 1,
+      extraction: "complete",
+      extraction_error: null,
+    },
+    ai_job: {
+      id: id(n + 300),
+      state: job,
+      error_code: options.error ?? null,
+      created_at: AT,
+      source_document_id: id(n + 200),
+      started_at: job === "queued" ? null : AT,
+      finished_at: job === "completed" || job === "failed" ? AT : null,
+    },
+    ai_proposal:
+      job === "completed"
+        ? {
+            id: id(n + 400),
+            job_id: id(n + 300),
+            created_at: AT,
+            source_state: "current",
+            from_latest_job: true,
+          }
+        : null,
+    confirmed:
+      options.confirmed === undefined
+        ? null
+        : {
+            kind: "staff_confirmed",
+            revision: 1,
+            total: options.confirmed,
+            exact_total: options.confirmed,
+            recommendation: options.confirmed === null ? "pending" : "xem_xet",
+            rubric_version: 2,
+            assessed_at: AT,
+            ai_assisted: true,
+          },
+    ai_estimate:
+      options.estimate === undefined
+        ? null
+        : {
+            kind: "ai_estimate",
+            proposal_id: id(n + 400),
+            total: options.estimate,
+            exact_total: options.estimate,
+          },
+  };
+}
+
+const BOARD: ScreeningBoard = {
+  run: RUN,
+  ai_median_ms: 150_000,
+  as_of: AT,
+  items: [
+    boardRow(1, "Trần Thị Đã Chấm (hư cấu)", { confirmed: "3.10" }),
+    boardRow(2, "Lê Văn Chưa Đủ (hư cấu)", { confirmed: null }),
+    boardRow(3, "Phạm Thị Cao (hư cấu)", { confirmed: "4.20" }),
+    boardRow(4, "Đỗ Văn Ước Thấp (hư cấu)", { estimate: "2.50" }),
+    boardRow(5, "Ngô Thị Ước Cao (hư cấu)", { estimate: "4.75" }),
+    boardRow(6, "Vũ Văn Chưa Rõ (hư cấu)", { unknown: true }),
+    boardRow(7, "Hồ Thị Gián Đoạn (hư cấu)", {
+      job: "failed",
+      error: "AI_INTERRUPTED",
+    }),
+    boardRow(8, "Bùi Văn Chờ (hư cấu)", { job: "queued" }),
+  ],
+};
+
+type Call = { method: string; path: string; body: unknown; key: string | null };
+
+/** One handler for every mocked API path; returns the calls it saw. */
+async function routeApi(
+  page: Page,
+  answer: (call: Call, url: URL) => unknown,
+): Promise<Call[]> {
+  const calls: Call[] = [];
+  await page.route(
+    (url) =>
+      url.origin === apiOrigin &&
+      (url.pathname.startsWith("/staff/v1/screening-runs") ||
+        url.pathname.startsWith("/staff/v1/intake") ||
+        url.pathname.startsWith("/staff/v1/candidates") ||
+        url.pathname.startsWith("/staff/v1/applications")),
+    async (route: Route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      let body: unknown = null;
+      const type = request.headers()["content-type"] ?? "";
+      if (type.includes("json")) body = request.postDataJSON() as unknown;
+      const call = {
+        method: request.method(),
+        path: url.pathname,
+        body,
+        key: request.headers()["idempotency-key"] ?? null,
+      };
+      calls.push(call);
+      const json = answer(call, url);
+      if (json === undefined) return route.continue();
+      if (json instanceof Response)
+        return route.fulfill({
+          status: json.status,
+          json: (await json.json()) as unknown,
+        });
+      return route.fulfill({ json });
+    },
+  );
+  return calls;
+}
+
+async function signIn(page: Page): Promise<void> {
+  await page.goto("/");
+  await page.getByLabel("Tên đăng nhập").fill(admin.login_name);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  const replace = page.getByRole("button", {
+    name: "Đóng phiên cũ nhất và đăng nhập",
+  });
+  const logout = page.getByRole("button", { name: "Đăng xuất", exact: true });
+  await expect(replace.or(logout)).toBeVisible();
+  if (await replace.isVisible()) await replace.click();
+  await expect(logout).toBeVisible();
+}
+
+async function go(page: Page, hash: string): Promise<void> {
+  await page.evaluate(() => {
+    location.hash = "settings";
+  });
+  await page.evaluate((target) => {
+    location.hash = target;
+  }, hash);
+}
+
+function pdf(name: string) {
+  return {
+    name,
+    mimeType: "application/pdf",
+    buffer: Buffer.from(`%PDF-1.7\n% synthetic ${name}\n%%EOF\n`),
+  };
+}
+
+const policy = (kind: string, n: number) => ({
+  id: id(700 + n),
+  kind,
+  version: `v-${kind}`,
+  owner_user_id: id(799),
+  owner_role: "admin",
+  expires_at: "2027-12-31T00:00:00+00:00",
+  synthetic_only: true,
+  description: `Chính sách ${kind} mẫu`,
+  source_kinds: ["staff_entry", "candidate_provided", "referral"],
+  data_classes: [],
+});
+
+const METADATA = {
+  policies: ["source", "consent", "retention", "erasure", "resource"].map(
+    policy,
+  ),
+  next_after: null,
+  limit: 25,
+  source_kinds: ["staff_entry", "candidate_provided", "referral"],
+  actual_erasure: false,
+  constraints: {
+    version: 1,
+    name_characters: 120,
+    email_characters: 254,
+    phone_characters: 32,
+    source_characters: 500,
+    reason_characters: 500,
+    page_size: 25,
+    max_page_size: 100,
+    search_characters: 120,
+    duplicate_limit: 10,
+  },
+};
+
+const EXISTING = {
+  id: id(600),
+  revision: 3,
+  privacy_epoch: id(601),
+  scope_id: id(602),
+  display_name: "Nguyễn Văn Có Sẵn (hư cấu)",
+  email: "co.san@example.test",
+  phone: null,
+};
+
+test.describe.serial("Batch screening", () => {
+  let page: Page;
+
+  test.beforeAll(async ({ browser }) => {
+    const stateDir = await resolveDevStateDir();
+    const read = (name: string) =>
+      JSON.parse(readFileSync(path.join(stateDir, name), "utf8")) as Record<
+        string,
+        unknown
+      >;
+    admin = read("admin.json") as typeof admin;
+    const seed = read("seed.json") as { company_id?: string };
+    seededCompany = seed.company_id ?? "";
+    if (!seededCompany)
+      throw new Error("SEED_REQUIRED: seed.json has no company");
+    const context = await browser.newContext({
+      viewport: { width: 1360, height: 900 },
+      locale: "vi-VN",
+    });
+    page = await context.newPage();
+    await signIn(page);
+  });
+
+  test.afterEach(async () => {
+    await page.unrouteAll({ behavior: "wait" });
+  });
+
+  test.afterAll(async () => {
+    try {
+      const logout = page.getByRole("button", {
+        name: "Đăng xuất",
+        exact: true,
+      });
+      if (await logout.isVisible()) {
+        await logout.click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Đăng xuất", exact: true })
+          .click();
+      }
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  test("1. The board keeps confirmed scores and AI estimates apart", async () => {
+    const calls = await routeApi(page, (call) => {
+      if (call.path.endsWith("/board")) return BOARD;
+      if (call.path.endsWith("/ai-assessments") && call.method === "POST")
+        return {
+          id: id(999),
+          application_id: id(7),
+          state: "queued",
+          error_code: null,
+          created_at: AT,
+          finished_at: null,
+        };
+      return undefined;
+    });
+    await go(page, `screening/${RUN_ID}`);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Lô thứ Năm" }),
+    ).toBeVisible();
+
+    const confirmed = page.getByRole("table", { name: "Hồ sơ đã xác nhận" });
+    await expect(confirmed.locator(".screening-candidate")).toHaveText([
+      "Phạm Thị Cao (hư cấu)",
+      "Trần Thị Đã Chấm (hư cấu)",
+      "Lê Văn Chưa Đủ (hư cấu)",
+    ]);
+    await expect(confirmed.locator(".screening-total")).toHaveText([
+      "4,20",
+      "3,10",
+      "Chưa xác định",
+    ]);
+    // A confirmed row never shows an AI number.
+    await expect(confirmed).not.toContainText("AI ước tính");
+
+    const pending = page.getByRole("table", { name: "Hồ sơ chờ xác nhận" });
+    await expect(pending.locator(".screening-candidate")).toHaveText([
+      "Ngô Thị Ước Cao (hư cấu)",
+      "Đỗ Văn Ước Thấp (hư cấu)",
+      "Vũ Văn Chưa Rõ (hư cấu)",
+      "Hồ Thị Gián Đoạn (hư cấu)",
+      "Bùi Văn Chờ (hư cấu)",
+    ]);
+    // Two sections, never one shared numeric column.
+    await expect(pending.getByRole("columnheader")).not.toContainText([
+      "Tổng điểm đã chấm",
+    ]);
+    const high = pending.getByRole("row", { name: /Ngô Thị Ước Cao/u });
+    await expect(high).toContainText("AI ước tính · chưa xác nhận");
+    await expect(high).toContainText("4,75");
+    const badge = high.locator('[data-variant="estimate"]');
+    await expect(badge).toHaveCSS("border-top-style", "dashed");
+    const unknown = pending.getByRole("row", { name: /Vũ Văn Chưa Rõ/u });
+    await expect(unknown).toContainText("Có tiêu chí AI chưa rõ");
+    await expect(unknown).not.toContainText("0,00");
+    await expect(
+      page.getByText(/1 hồ sơ đang chờ AI, còn khoảng 3 phút/u),
+    ).toBeVisible();
+
+    // "Chạy lại AI" only where the job was interrupted.
+    await expect(
+      pending.getByRole("button", { name: "Chạy lại AI" }),
+    ).toHaveCount(1);
+    const interrupted = pending.getByRole("row", { name: /Hồ Thị Gián Đoạn/u });
+    await expect(interrupted).toContainText("AI bị gián đoạn");
+    await interrupted.getByRole("button", { name: "Chạy lại AI" }).click();
+    await expect(page.getByText(/Đã xếp hàng AI cho hồ sơ/u)).toBeVisible();
+    const rerun = calls.find(
+      (call) => call.method === "POST" && call.path.endsWith("/ai-assessments"),
+    );
+    expect(rerun?.path).toBe(`/staff/v1/applications/${id(7)}/ai-assessments`);
+    expect(rerun?.key).toBeTruthy();
+
+    await page.screenshot({
+      path: path.join(shotsDir, "screening-board.png"),
+      fullPage: true,
+    });
+    await high.getByRole("link", { name: /Mở chấm điểm/u }).click();
+    await expect(page).toHaveURL(new RegExp(`#review/${id(5)}$`));
+  });
+
+  test("2. Dropping CVs files each one in order and opens the board", async () => {
+    let candidates = 0;
+    const calls = await routeApi(page, (call, url) => {
+      const p = call.path;
+      if (p === "/staff/v1/screening-runs" && call.method === "GET")
+        return { items: [] };
+      if (p === "/staff/v1/screening-runs" && call.method === "POST")
+        return { run: RUN, replayed: false };
+      if (p === "/staff/v1/intake/limits")
+        return { max_bytes: 10 * 1024 * 1024 };
+      if (p === "/staff/v1/intake/preview") {
+        candidates += 1;
+        return candidates === 1
+          ? {
+              display_name: "Lý Thị Mới (hư cấu)",
+              contacts: [{ kind: "email", value: "ly.moi@example.test" }],
+            }
+          : {
+              display_name: "Nguyễn Văn Có Sẵn (hư cấu)",
+              contacts: [{ kind: "email", value: "co.san@example.test" }],
+            };
+      }
+      if (p === "/staff/v1/candidates/metadata") return METADATA;
+      if (p === "/staff/v1/candidates" && call.method === "GET") {
+        const q = url.searchParams.get("q") ?? "";
+        return {
+          items: q === "co.san@example.test" ? [EXISTING] : [],
+          next_after: null,
+        };
+      }
+      if (p === "/staff/v1/candidates" && call.method === "POST")
+        return {
+          candidate: {
+            id: id(610),
+            revision: 1,
+            privacy_epoch: id(611),
+            scope_id: id(612),
+          },
+          replayed: false,
+        };
+      if (p === "/staff/v1/applications" && call.method === "POST") {
+        const body = call.body as { candidate_id: string };
+        if (body.candidate_id === EXISTING.id)
+          return new Response(
+            JSON.stringify({
+              code: "APPLICATION_DUPLICATE",
+              message: "Ứng viên đã có hồ sơ cho vị trí trong phạm vi này.",
+            }),
+            { status: 409 },
+          );
+        return {
+          application: { id: id(620), scope_id: id(612) },
+          event: null,
+          replayed: false,
+        };
+      }
+      if (p === "/staff/v1/applications" && call.method === "GET")
+        return {
+          items: [{ id: id(630), scope_id: id(602) }],
+          next_after: null,
+        };
+      if (p.endsWith("/items"))
+        return {
+          item: {
+            run_id: RUN_ID,
+            application_id: id(620),
+            added_by: id(901),
+            added_at: AT,
+          },
+          added: true,
+          replayed: false,
+        };
+      if (p.endsWith("/pdfs") && call.method === "GET")
+        return { items: [], next_after: null };
+      if (p.endsWith("/uploads") && call.method === "POST") return {};
+      if (p.endsWith("/progress")) return { received_bytes: 0 };
+      if (p.endsWith("/bytes")) return { document_id: id(640) };
+      if (p.endsWith("/extraction")) return { state: "complete" };
+      if (p.endsWith("/ai-assessments"))
+        return {
+          id: id(650),
+          application_id: id(620),
+          state: "queued",
+          error_code: null,
+          created_at: AT,
+          finished_at: null,
+        };
+      if (p.endsWith("/board")) return { ...BOARD, items: [] };
+      return undefined;
+    });
+
+    await go(page, `positions/${seededCompany}`);
+    const adapter = page.locator(".live-position-details");
+    await adapter.locator(".staff-position-list button").first().click();
+    const detail = adapter.locator(".staff-position-detail");
+    await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
+    await detail.getByRole("button", { name: "Sàng lọc lô" }).click();
+
+    const dialog = page.getByRole("dialog", { name: /Sàng lọc lô/u });
+    await dialog.getByLabel("Chọn tệp CV dạng PDF").setInputFiles([
+      pdf("ly-moi.pdf"),
+      pdf("co-san.pdf"),
+      {
+        name: "ghi-chu.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from("không phải PDF"),
+      },
+    ]);
+    await expect(
+      dialog.getByText("Bỏ qua 1 tệp rỗng hoặc không phải PDF."),
+    ).toBeVisible();
+    await expect(dialog.getByLabel("Họ và tên của ly-moi.pdf")).toHaveValue(
+      "Lý Thị Mới (hư cấu)",
+    );
+    // The second CV matches an existing candidate: staff must choose.
+    const choice = dialog.getByLabel("Ứng viên trùng với co-san.pdf");
+    await expect(choice).toBeVisible();
+    await dialog
+      .getByRole("button", { name: /Bắt đầu sàng lọc 2 CV/u })
+      .click();
+    await expect(
+      dialog.getByText(/co-san.pdf: Chọn dùng ứng viên có sẵn hay tạo mới/u),
+    ).toBeVisible();
+    await choice.selectOption(EXISTING.id);
+
+    // Editing an email and pressing Enter (no blur) never files the row with the
+    // old duplicate check: it waits for a check of the new email.
+    const email = dialog.getByLabel("Email của ly-moi.pdf");
+    await email.fill("ly.moi.khac@example.test");
+    await email.press("Enter");
+    await expect(
+      dialog.getByText(/ly-moi.pdf: Liên hệ vừa đổi/u),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Kiểm tra lại" }).click();
+    await expect(dialog.getByText("Không trùng")).toBeVisible();
+
+    await dialog.getByLabel("Loại nguồn").selectOption("staff_entry");
+    await dialog
+      .getByLabel("Nội dung ghi nhận nguồn")
+      .fill("Ứng viên gửi CV qua email tuyển dụng (hư cấu).");
+    await dialog.getByText(/Tôi ghi nhận sự đồng ý rõ ràng/u).click();
+    const synthetic = dialog.getByText(/Tôi xác nhận đây là dữ liệu tổng hợp/u);
+    if (await synthetic.isVisible()) await synthetic.click();
+    await dialog
+      .getByRole("button", { name: /Bắt đầu sàng lọc 2 CV/u })
+      .click();
+
+    await expect(page).toHaveURL(new RegExp(`#screening/${RUN_ID}$`));
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Lô thứ Năm" }),
+    ).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          calls.filter((call) => call.path.endsWith("/ai-assessments")).length,
+      )
+      .toBe(2);
+
+    // Nothing is written by the preview; the batch consent goes with each new candidate.
+    const created = calls.filter(
+      (call) => call.method === "POST" && call.path === "/staff/v1/candidates",
+    );
+    expect(created).toHaveLength(1);
+    expect(created[0]?.body).toMatchObject({
+      display_name: "Lý Thị Mới (hư cấu)",
+      email: "ly.moi.khac@example.test",
+      consent_confirmed: true,
+      source_kind: "staff_entry",
+    });
+    // Strictly one CV after the other, in demo-seed order.
+    const steps = calls
+      .filter(
+        (call) =>
+          call.method !== "GET" &&
+          !call.path.endsWith("/progress") &&
+          !call.path.endsWith("/preview"),
+      )
+      .map((call) =>
+        call.path.replace(/[0-9a-f-]{36}/gu, ":id").replace("/staff/v1/", ""),
+      );
+    expect(steps).toEqual([
+      "screening-runs",
+      "candidates",
+      "applications",
+      "screening-runs/:id/items",
+      "candidates/:id/pdfs/uploads",
+      "candidates/:id/pdfs/uploads/:id/bytes",
+      "candidates/:id/pdfs/:id/extraction",
+      "applications/:id/ai-assessments",
+      "applications",
+      "screening-runs/:id/items",
+      "candidates/:id/pdfs/uploads",
+      "candidates/:id/pdfs/uploads/:id/bytes",
+      "candidates/:id/pdfs/:id/extraction",
+      "applications/:id/ai-assessments",
+    ]);
+    const attached = calls.find(
+      (call) =>
+        call.path.endsWith("/items") &&
+        (call.body as { application_id: string }).application_id === id(630),
+    );
+    expect(attached, "the duplicate application is attached").toBeTruthy();
+  });
+});

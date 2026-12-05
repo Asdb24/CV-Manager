@@ -131,5 +131,9 @@
     "policy_version": "synthetic-company-ui-v1",
     "owner_role": "workspace-admin",
     "session_recheck_ms": 1000
+  },
+  "screening": {
+    "max_files_per_batch": 50,
+    "board_poll_ms": 5000
   }
 }

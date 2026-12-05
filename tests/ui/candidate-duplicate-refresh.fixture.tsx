@@ -85,6 +85,7 @@ const access = new DesktopAccess({
     policy_version: "synthetic-component-v1",
     session_recheck_ms: 3_600_000,
   },
+  screening: { max_files_per_batch: 50, board_poll_ms: 5_000 },
 });
 const constraints: CandidateConstraints = {
   version: "candidate-v1",

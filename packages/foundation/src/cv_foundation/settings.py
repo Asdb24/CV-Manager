@@ -375,6 +375,14 @@ class CompanyUIPolicy(ClosedModel):
     session_recheck_ms: int = Field(ge=100, le=120000, strict=True)
 
 
+class ScreeningSettings(ClosedModel):
+    """Batch screening: how many CVs one drop accepts (also the size cap of one run) and how
+    often the board rereads while files and AI jobs are still in progress."""
+
+    max_files_per_batch: int = Field(ge=1, le=200, strict=True)
+    board_poll_ms: int = Field(ge=1000, le=60000, strict=True)
+
+
 class Settings(ClosedModel):
     profile: Profile
     realm: Literal["local", "server"]
@@ -388,6 +396,7 @@ class Settings(ClosedModel):
     dependencies: Dependencies
     privacy: PrivacyPolicy
     company_ui: CompanyUIPolicy
+    screening: ScreeningSettings
 
     @model_validator(mode="after")
     def validate_authority(self) -> Settings:
@@ -540,6 +549,7 @@ class ClientConfiguration(ClosedModel):
     request_timeout_ms: int
     release_kind: Literal["installed", "portable"] | None
     company_ui: CompanyUIPolicy
+    screening: ScreeningSettings
 
 
 def load_settings(path: Path, profile: Profile, component: Component) -> Settings:
@@ -574,6 +584,7 @@ def client_projection(settings: Settings) -> ClientConfiguration:
         request_timeout_ms=settings.network.request_timeout_ms,
         release_kind=release,
         company_ui=settings.company_ui,
+        screening=settings.screening,
     )
 
 

@@ -1,0 +1,430 @@
+/**
+ * Pure decisions of the intake: which stored CV may be reused, which candidates
+ * are exact duplicates, and whether a row of the confirm table may be filed.
+ * Type imports only, so the client tests run it directly.
+ */
+
+import type { Candidate } from "../candidates/client";
+import type { BoardRow } from "./client";
+import type { IntakePerson } from "./orchestrator";
+
+export type StoredPdf = Readonly<{
+  document_id: string | null;
+  content_digest: string;
+  version_number: number;
+  removed_at: string | null;
+  invalidated_at: string | null;
+}>;
+
+export type PdfChoice =
+  | { kind: "reuse"; documentId: string }
+  | { kind: "upload"; duplicate: boolean };
+
+/**
+ * Reuse a stored PDF only when it is the newest one staff can open: that is
+ * the version the AI job reads (`cv.ai_source_upload_v1` without a document).
+ * The same bytes as an older version are uploaded again as the newest, with
+ * the duplicate confirmation the server asks for, so extraction, the AI and the
+ * board all read the CV staff confirmed in the batch.
+ */
+export function pdfChoice(
+  items: readonly StoredPdf[],
+  digest: string,
+): PdfChoice {
+  const open = items.filter(
+    (item) => item.removed_at === null && item.invalidated_at === null,
+  );
+  const newest = open.reduce<StoredPdf | null>(
+    (best, item) =>
+      best === null || item.version_number > best.version_number ? item : best,
+    null,
+  );
+  if (newest?.content_digest === digest && newest.document_id !== null)
+    return { kind: "reuse", documentId: newest.document_id };
+  // The server's duplicate check counts every upload that is not quarantined, removed
+  // ones included (cv.staff_pdf_admit_v1), so the confirmation must count them too.
+  return {
+    kind: "upload",
+    duplicate: items.some(
+      (item) => item.invalidated_at === null && item.content_digest === digest,
+    ),
+  };
+}
+
+/** Read every page of a cursor list, at most `cap` pages; null when the cap
+ * stops it first, so a caller never concludes from a partial list. */
+export async function allPages<T, C>(
+  read: (
+    after: C | null,
+  ) => Promise<{ items: readonly T[]; next_after: C | null }>,
+  cap: number,
+): Promise<T[] | null> {
+  const found: T[] = [];
+  let after: C | null = null;
+  for (let page = 0; page < cap; page += 1) {
+    const result = await read(after);
+    found.push(...result.items);
+    if (result.next_after === null) return found;
+    after = result.next_after;
+  }
+  return null;
+}
+
+export type Contact = Readonly<{
+  id: string;
+  email: string | null;
+  phone: string | null;
+}>;
+
+export const contactKey = {
+  email: (value: string) => value.trim().toLocaleLowerCase("en"),
+  phone: (value: string) => value.replace(/\D/gu, ""),
+};
+
+/** The searches a duplicate check sends: each contact cut to the candidate
+ * search limit (longer queries are refused), at least 3 characters. The full
+ * contact is still compared exactly against what comes back. */
+export function searchTerms(
+  person: Readonly<{ email: string; phone: string }>,
+  limit: number,
+): string[] {
+  return [contactKey.email(person.email), contactKey.phone(person.phone)]
+    .map((term) => term.slice(0, Math.max(limit, 0)))
+    .filter((term) => term.length >= 3);
+}
+
+/** Candidates whose email or phone equals the person's, not merely contains it. */
+export function exactContacts<T extends Contact>(
+  items: readonly T[],
+  person: Readonly<{ email: string; phone: string }>,
+): T[] {
+  const email = contactKey.email(person.email);
+  const phone = contactKey.phone(person.phone);
+  const found = new Map<string, T>();
+  for (const item of items) {
+    const sameEmail = !!email && contactKey.email(item.email ?? "") === email;
+    const samePhone = !!phone && contactKey.phone(item.phone ?? "") === phone;
+    if (sameEmail || samePhone) found.set(item.id, item);
+  }
+  return [...found.values()];
+}
+
+// --- Confirm table rows ---------------------------------------------------------
+
+/** Where the duplicate check of a row stands. `stale`: the email or phone
+ * changed since the last check, which no longer says anything about them. */
+export type DuplicateCheck = "running" | "failed" | "stale" | "done";
+
+/** One dropped CV before anything is stored: what staff confirmed for it. */
+export type DraftRow = Readonly<{
+  id: string;
+  file: File;
+  person: IntakePerson;
+  /** Active candidates with the same email or phone, from the last finished check. */
+  matches: readonly Candidate[] | null;
+  check: DuplicateCheck;
+  /** "" until chosen when there are matches, "new", or a matching candidate id. */
+  choice: string;
+  /** Why the preview could not prefill the row, if it could not. */
+  note: string | null;
+  /** The server refused the file itself: it can never be stored, so the row
+   * cannot be filed (the candidate would exist without its CV). */
+  blocked: string | null;
+}>;
+
+/** Refusals of the PDF bytes: the upload refuses the same file for the same
+ * reason, so a row with one is never filed. */
+const PDF_REFUSALS = new Set([
+  "PDF_UPLOAD_LIMIT",
+  "PDF_MEDIA_TYPE_INVALID",
+  "PDF_CORRUPT",
+  "PDF_ENCRYPTED",
+  "PDF_UNSUPPORTED",
+  "PDF_PAGE_LIMIT",
+  "PDF_COMPLEXITY_LIMIT",
+  "PDF_SIGNATURE_INVALID",
+  "PDF_NO_TEXT",
+]);
+
+/** Why the upload would refuse this file before reading it, or null: an empty
+ * file, one over the byte limit, or a name PdfReservation.validate_name refuses
+ * (spaces at either end, a slash or backslash, control or invisible format
+ * characters). */
+export function fileProblem(
+  file: Readonly<{ name: string; size: number }>,
+  maxBytes: number,
+): string | null {
+  if (file.size === 0) return "Tệp rỗng.";
+  if (file.size > maxBytes)
+    return `Tệp lớn hơn giới hạn ${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(maxBytes / 1048576)} MB.`;
+  const name = file.name.normalize("NFC");
+  if (
+    name.length === 0 ||
+    Array.from(name).length > 255 ||
+    name !== name.trim() ||
+    /[/\\\p{C}]/u.test(name)
+  )
+    return "Tên tệp có khoảng trắng ở đầu hoặc cuối, dấu gạch chéo hoặc ký tự ẩn. Đổi tên tệp rồi thả lại.";
+  return null;
+}
+
+export function refusesFile(code: string): boolean {
+  return PDF_REFUSALS.has(code);
+}
+
+export function draftRow(
+  id: string,
+  file: File,
+  person: IntakePerson,
+  note: string | null,
+  blocked: string | null,
+): DraftRow {
+  return {
+    id,
+    file,
+    person,
+    matches: null,
+    check: "running",
+    choice: "",
+    note,
+    blocked,
+  };
+}
+
+/** A new person for the row. A changed email or phone drops the old check and
+ * choice: the row waits for a check of the values it will be filed with. */
+export function withPerson(row: DraftRow, person: IntakePerson): DraftRow {
+  const same =
+    contactKey.email(row.person.email) === contactKey.email(person.email) &&
+    contactKey.phone(row.person.phone) === contactKey.phone(person.phone);
+  return same
+    ? { ...row, person }
+    : { ...row, person, matches: null, choice: "", check: "stale" };
+}
+
+/** Another row of the batch that is the same person: through an exact email
+ * or phone (`contact`), or the same chosen existing candidate (`candidate`). */
+export type BatchConflict = Readonly<{
+  file: string;
+  kind: "contact" | "candidate";
+}>;
+
+/** Rows that share an exact email or phone, or the same chosen existing
+ * candidate, with an earlier row of the batch, mapped to that row's file name
+ * and how they clash: one person must not be filed twice. */
+export function batchConflicts(
+  rows: readonly DraftRow[],
+): Map<string, BatchConflict> {
+  const seen = new Map<string, string>();
+  const conflicts = new Map<string, BatchConflict>();
+  for (const row of rows) {
+    if (row.blocked !== null) continue;
+    // The same existing candidate chosen in two rows is one person too, even
+    // when the rows found it through different contacts.
+    const existing =
+      row.choice !== "" && row.choice !== "new" ? row.choice : "";
+    const keys = [
+      `email:${contactKey.email(row.person.email)}`,
+      `phone:${contactKey.phone(row.person.phone)}`,
+      `candidate:${existing}`,
+    ].filter((key) => !key.endsWith(":"));
+    const clash = keys.find((key) => seen.has(key));
+    if (clash)
+      conflicts.set(row.id, {
+        file: seen.get(clash) ?? "",
+        kind: clash.startsWith("candidate:") ? "candidate" : "contact",
+      });
+    for (const key of keys) if (!seen.has(key)) seen.set(key, row.file.name);
+  }
+  return conflicts;
+}
+
+/** What still blocks the row; null when it can be filed. */
+export function rowProblem(
+  row: DraftRow,
+  conflict: BatchConflict | null,
+): string | null {
+  if (row.blocked !== null) return `${row.blocked} Bỏ tệp này khỏi lô.`;
+  if (conflict?.kind === "contact")
+    return `Trùng email hoặc số điện thoại với ${conflict.file} trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.`;
+  if (conflict?.kind === "candidate")
+    return `Cùng ứng viên có sẵn với ${conflict.file} trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.`;
+  if (!row.person.display_name.trim()) return "Nhập họ và tên.";
+  if (!row.person.email.trim() && !row.person.phone.trim())
+    return "Nhập email hoặc số điện thoại.";
+  switch (row.check) {
+    case "running":
+      return "Đang kiểm tra trùng ứng viên…";
+    case "failed":
+      return "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.";
+    case "stale":
+      return "Liên hệ vừa đổi. Bấm Kiểm tra lại để kiểm tra trùng.";
+    case "done":
+      break;
+  }
+  if ((row.matches?.length ?? 0) > 0 && row.choice === "")
+    return "Chọn dùng ứng viên có sẵn hay tạo mới.";
+  return null;
+}
+
+// --- Board order ------------------------------------------------------------------
+
+type Exact = Readonly<{ numerator: bigint; denominator: bigint }>;
+
+/** An exact total as the server writes it (scoring.exact_total_text): a finite
+ * decimal such as "3.5" or a fraction such as "10/3". Null when unreadable. */
+export function exactValue(text: string | null | undefined): Exact | null {
+  if (text == null) return null;
+  const fraction = /^(-?\d+)\/(\d+)$/u.exec(text);
+  if (fraction) {
+    const denominator = BigInt(fraction[2] ?? "0");
+    return denominator === 0n
+      ? null
+      : { numerator: BigInt(fraction[1] ?? "0"), denominator };
+  }
+  const decimal = /^(-?)(\d+)(?:\.(\d+))?$/u.exec(text);
+  if (!decimal) return null;
+  const digits = decimal[3] ?? "";
+  const magnitude = BigInt(`${decimal[2] ?? "0"}${digits}`);
+  return {
+    numerator: decimal[1] === "-" ? -magnitude : magnitude,
+    denominator: 10n ** BigInt(digits.length),
+  };
+}
+
+/** Higher exact total first, compared by cross-multiplication, never through a
+ * float or the rounded total: two totals that round alike still order. Rows
+ * without a total go last. */
+export function byExactTotalDesc(
+  left: string | null | undefined,
+  right: string | null | undefined,
+): number {
+  const a = exactValue(left);
+  const b = exactValue(right);
+  if (a === null || b === null) return a === null ? (b === null ? 0 : 1) : -1;
+  const difference = b.numerator * a.denominator - a.numerator * b.denominator;
+  return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+}
+
+/** Staff-confirmed rows by their exact confirmed total, as reports order them;
+ * rows without a total come last, then in the order they came in. */
+export function confirmedRows(rows: readonly BoardRow[]): BoardRow[] {
+  return rows
+    .filter((row) => row.confirmed)
+    .sort(
+      (a, b) =>
+        byExactTotalDesc(a.confirmed?.exact_total, b.confirmed?.exact_total) ||
+        Date.parse(a.added_at) - Date.parse(b.added_at),
+    );
+}
+
+/** Unconfirmed rows by the exact AI estimate; rows without one come last, then
+ * in the order they came in. */
+export function pendingRows(rows: readonly BoardRow[]): BoardRow[] {
+  return rows
+    .filter((row) => !row.confirmed)
+    .sort(
+      (a, b) =>
+        byExactTotalDesc(
+          a.ai_estimate?.exact_total,
+          b.ai_estimate?.exact_total,
+        ) || Date.parse(a.added_at) - Date.parse(b.added_at),
+    );
+}
+
+// --- Board status ------------------------------------------------------------------
+
+/** What the row is waiting for, in the order the intake fills it in. */
+export function progressText(row: BoardRow): string {
+  const { document, ai_job: job } = row;
+  if (document.upload === "none") return "Chưa có CV";
+  if (document.upload === "receiving") return "Đang tải CV lên";
+  if (document.upload === "held")
+    return "CV đang chờ hoặc không qua kiểm tra an toàn, chưa đọc được";
+  if (document.extraction === null) return "Chờ đọc CV";
+  if (document.extraction === "pending" || document.extraction === "running")
+    return "Đang đọc CV";
+  if (document.extraction === "unreadable" || document.extraction === "failed")
+    return "Không đọc được CV, cần chấm tay";
+  if (!job) return "Chưa yêu cầu AI";
+  if (job.state === "queued") return "Chờ AI đọc";
+  if (job.state === "running") return "AI đang đọc";
+  if (job.state === "failed")
+    return job.error_code === "AI_INTERRUPTED"
+      ? "AI bị gián đoạn khi ứng dụng đóng"
+      : "AI chưa đọc được hồ sơ này";
+  if (!row.rubric_matches_run)
+    return "Hồ sơ theo phiên bản tiêu chí khác, không ước tính";
+  const proposal = row.ai_proposal;
+  if (proposal?.source_state === "replaced")
+    return "Đề xuất AI theo CV cũ, không ước tính";
+  if (proposal?.source_state === "unavailable")
+    return "CV AI đã đọc không còn mở được, không ước tính";
+  if (proposal && !row.ai_estimate)
+    return "Có tiêu chí AI chưa rõ, không ước tính";
+  return "Có đề xuất AI";
+}
+
+// --- Draft rows and their duplicate checks ---------------------------------------
+
+/**
+ * The confirm table's rows, kept outside React so a duplicate check started
+ * before a render reads and writes the latest rows. A check reads the row's
+ * person when it starts; only the newest check of a row may write its result,
+ * and only while the row is still waiting for it (an edit makes it stale).
+ */
+export class DraftRows {
+  #rows: readonly DraftRow[] = [];
+  #checks = new Map<string, number>();
+  readonly #listener: (rows: readonly DraftRow[]) => void;
+
+  constructor(listener: (rows: readonly DraftRow[]) => void) {
+    this.#listener = listener;
+  }
+
+  rows(): readonly DraftRow[] {
+    return this.#rows;
+  }
+
+  update(change: (rows: readonly DraftRow[]) => readonly DraftRow[]): void {
+    this.#rows = change(this.#rows);
+    this.#listener(this.#rows);
+  }
+
+  /** Start a check of the row's current contact; null when there is nothing to check. */
+  beginCheck(id: string): { person: IntakePerson; token: number } | null {
+    const row = this.#rows.find((item) => item.id === id);
+    if (!row || row.blocked !== null) return null;
+    const token = (this.#checks.get(id) ?? 0) + 1;
+    this.#checks.set(id, token);
+    this.update((rows) =>
+      rows.map((item) =>
+        item.id === id
+          ? { ...item, matches: null, choice: "", check: "running" }
+          : item,
+      ),
+    );
+    return { person: row.person, token };
+  }
+
+  /** Whether `token` is still the row's newest check. */
+  newest(id: string, token: number): boolean {
+    return this.#checks.get(id) === token;
+  }
+
+  /** Write a check's result (null: it failed) if it is still the one the row waits for. */
+  endCheck(
+    id: string,
+    token: number,
+    matches: readonly Candidate[] | null,
+  ): void {
+    if (!this.newest(id, token)) return;
+    this.update((rows) =>
+      rows.map((item) =>
+        item.id === id && item.check === "running"
+          ? { ...item, matches, check: matches === null ? "failed" : "done" }
+          : item,
+      ),
+    );
+  }
+}

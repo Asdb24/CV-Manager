@@ -62,6 +62,8 @@ from cv_api.rubric_assist import RubricAssist, RubricAssistReadiness, RubricAssi
 from cv_api.rubric_assist_routes import router as rubric_assist_router
 from cv_api.rubric_routes import router as rubric_router
 from cv_api.rubrics import RubricError, Rubrics
+from cv_api.screening import Screening, ScreeningError
+from cv_api.screening_routes import router as screening_router
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -171,6 +173,13 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
     app.include_router(application_router(Applications(authentication, settings.resources)))
     app.include_router(report_router(Reports(authentication, settings.resources)))
+    app.include_router(
+        screening_router(
+            Screening(authentication, settings.resources, settings.screening),
+            settings.network.request_timeout_ms,
+            pdf_requests,
+        )
+    )
 
     def ai_reason() -> str | None:
         return ai_assessments.unavailable_reason()
@@ -186,6 +195,14 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
 
     @app.exception_handler(ReportError)
     async def report_error(_: Request, exc: ReportError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content=exc.record.model_dump(),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(ScreeningError)
+    async def screening_error(_: Request, exc: ScreeningError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status,
             content=exc.record.model_dump(),

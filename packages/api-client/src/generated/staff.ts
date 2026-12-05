@@ -930,6 +930,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/intake/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Limits */
+        get: operations["getIntakeLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/intake/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["previewIntakePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/policies": {
         parameters: {
             query?: never;
@@ -1010,6 +1044,58 @@ export interface paths {
         get: operations["getReportSummary"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/screening-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs */
+        get: operations["listScreeningRuns"];
+        put?: never;
+        /** Create */
+        post: operations["createScreeningRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/screening-runs/{run_id}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Board */
+        get: operations["getScreeningBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/screening-runs/{run_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add */
+        post: operations["addScreeningItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1115,6 +1201,27 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /**
+         * AiEstimate
+         * @description What the AI proposal's levels would total on the run's rubric. Not a score and not
+         *     confirmed by staff; it carries no recommendation and is never stored or exported.
+         */
+        AiEstimate: {
+            /** Exact Total */
+            exact_total: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "ai_estimate";
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /** Total */
+            total: string;
+        };
         /** AiJob */
         AiJob: {
             /**
@@ -1197,6 +1304,31 @@ export interface components {
             summary_vi: string;
             /** Verify Items Vi */
             verify_items_vi: string[];
+        };
+        /** AiProposalRef */
+        AiProposalRef: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** From Latest Job */
+            from_latest_job: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Source State
+             * @enum {string}
+             */
+            source_state: "current" | "replaced" | "unavailable";
         };
         /**
          * AiProposalSource
@@ -1545,6 +1677,42 @@ export interface components {
             ratings: components["schemas"]["RatingInput"][];
             /** Reason */
             reason?: string | null;
+        };
+        /** BoardRow */
+        BoardRow: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            ai_estimate: components["schemas"]["AiEstimate"] | null;
+            ai_job: components["schemas"]["ScreeningAiJob"] | null;
+            ai_proposal: components["schemas"]["AiProposalRef"] | null;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Application Revision */
+            application_revision: number;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /** Candidate Name */
+            candidate_name: string | null;
+            confirmed: components["schemas"]["ConfirmedScore"] | null;
+            document: components["schemas"]["ScreeningDocument"];
+            /** Rubric Matches Run */
+            rubric_matches_run: boolean;
+            /** Rubric Version */
+            rubric_version: number | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "received" | "evaluating" | "interview" | "hired" | "not_continuing";
         };
         /** BootstrapCreate */
         BootstrapCreate: {
@@ -2155,6 +2323,38 @@ export interface components {
              */
             committed: true;
         };
+        /**
+         * ConfirmedScore
+         * @description The newest staff-confirmed assessment revision. `total` is null when a weighted
+         *     criterion is Unknown ("Chưa rõ"), never 0.
+         */
+        ConfirmedScore: {
+            /** Ai Assisted */
+            ai_assisted: boolean;
+            /**
+             * Assessed At
+             * Format: date-time
+             */
+            assessed_at: string;
+            /** Exact Total */
+            exact_total: string | null;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "staff_confirmed";
+            /**
+             * Recommendation
+             * @enum {string}
+             */
+            recommendation: "tot" | "xem_xet" | "loai" | "pending";
+            /** Revision */
+            revision: number;
+            /** Rubric Version */
+            rubric_version: number;
+            /** Total */
+            total: string | null;
+        };
         /** Coverage */
         Coverage: {
             /** Assertion Limit Reached */
@@ -2526,6 +2726,35 @@ export interface components {
              * @constant
              */
             version: "auth-v1";
+        };
+        /** IntakeContact */
+        IntakeContact: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "email" | "phone";
+            /** Value */
+            value: string;
+        };
+        /**
+         * IntakeLimits
+         * @description The largest PDF an upload accepts: larger files are refused before anything is
+         *     stored, as the CV upload list refuses them.
+         */
+        IntakeLimits: {
+            /** Max Bytes */
+            max_bytes: number;
+        };
+        /**
+         * IntakePreview
+         * @description Read from the PDF in memory only: nothing is stored or logged.
+         */
+        IntakePreview: {
+            /** Contacts */
+            contacts: components["schemas"]["IntakeContact"][];
+            /** Display Name */
+            display_name: string | null;
         };
         /** JDCreate */
         JDCreate: {
@@ -3568,6 +3797,177 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+        };
+        /** ScreeningAiJob */
+        ScreeningAiJob: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Source Document Id */
+            source_document_id: string | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "completed" | "failed";
+        };
+        /** ScreeningBoard */
+        ScreeningBoard: {
+            /** Ai Median Ms */
+            ai_median_ms: number | null;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["BoardRow"][];
+            run: components["schemas"]["ScreeningRun"];
+        };
+        /**
+         * ScreeningDocument
+         * @description The newest CV upload staff can open, and its extraction; `receiving` while bytes are
+         *     still arriving and nothing is viewable yet, `held` while a stored CV waits for or failed
+         *     the security check.
+         */
+        ScreeningDocument: {
+            /** Document Id */
+            document_id: string | null;
+            /** Extraction */
+            extraction: ("pending" | "running" | "complete" | "partial" | "unreadable" | "failed") | null;
+            /** Extraction Error */
+            extraction_error: string | null;
+            /**
+             * Upload
+             * @enum {string}
+             */
+            upload: "none" | "receiving" | "held" | "ready";
+            /** Version Number */
+            version_number: number | null;
+        };
+        /** ScreeningErrorRecord */
+        ScreeningErrorRecord: {
+            /** Code */
+            code: string;
+            /** Field */
+            field?: string | null;
+            /** Message */
+            message: string;
+        };
+        /** ScreeningItem */
+        ScreeningItem: {
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /**
+             * Added By
+             * Format: uuid
+             */
+            added_by: string;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
+        /** ScreeningItemAdd */
+        ScreeningItemAdd: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+        };
+        /** ScreeningItemResult */
+        ScreeningItemResult: {
+            /** Added */
+            added: boolean;
+            item: components["schemas"]["ScreeningItem"];
+            /** Replayed */
+            replayed: boolean;
+        };
+        /**
+         * ScreeningRun
+         * @description A run holds no personal data: position, approved rubric, a staff title, its author.
+         */
+        ScreeningRun: {
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+            /** Position Title */
+            position_title: string;
+            /**
+             * Rubric Definition Id
+             * Format: uuid
+             */
+            rubric_definition_id: string;
+            /** Rubric Version */
+            rubric_version: number;
+            /** Title */
+            title: string;
+        };
+        /** ScreeningRunCreate */
+        ScreeningRunCreate: {
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+            /** Title */
+            title: string;
+        };
+        /** ScreeningRunList */
+        ScreeningRunList: {
+            /** Items */
+            items: components["schemas"]["ScreeningRun"][];
+        };
+        /** ScreeningRunResult */
+        ScreeningRunResult: {
+            /** Replayed */
+            replayed: boolean;
+            run: components["schemas"]["ScreeningRun"];
         };
         /** SessionRevoke */
         SessionRevoke: {
@@ -8797,6 +9197,158 @@ export interface operations {
             };
         };
     };
+    getIntakeLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeLimits"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+        };
+    };
+    previewIntakePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakePreview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+        };
+    };
     listPolicies: {
         parameters: {
             query?: {
@@ -9213,6 +9765,320 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+        };
+    };
+    listScreeningRuns: {
+        parameters: {
+            query: {
+                position_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningRunList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+        };
+    };
+    createScreeningRun: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScreeningRunCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningRunResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+        };
+    };
+    getScreeningBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningBoard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+        };
+    };
+    addScreeningItem: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScreeningItemAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningItemResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
                 };
             };
         };

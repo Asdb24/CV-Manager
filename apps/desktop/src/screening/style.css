@@ -1,0 +1,137 @@
+/* Batch screening: the board page, the intake progress and the intake dialog. */
+.screening-page {
+  display: grid;
+  gap: 24px;
+}
+.screening-page .work-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.screening-section {
+  display: grid;
+  gap: 12px;
+}
+.screening-section h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.screening-table caption {
+  margin-block-start: 12px;
+  color: var(--readable-muted);
+  text-align: start;
+}
+.screening-table th,
+.screening-table td {
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.screening-table td small {
+  display: block;
+  color: var(--readable-muted);
+}
+/* Names and statuses keep room to read; the action column takes only what its
+ * buttons need. Narrow windows scroll the table instead of crushing a column. */
+.screening-table {
+  width: 100%;
+}
+.screening-table th.screening-name {
+  min-width: 14rem;
+}
+.screening-table th.screening-status {
+  min-width: 14rem;
+}
+.screening-table .screening-action {
+  width: 1%;
+  white-space: nowrap;
+}
+.screening-table .screening-action .screening-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.screening-candidate {
+  font-weight: 600;
+}
+.screening-total {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.screening-estimate,
+.screening-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.screening-fix {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.screening-muted {
+  margin: 0;
+  color: var(--readable-muted);
+}
+.screening-eta {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.screening-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.screening-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.screening-runs {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Intake dialog */
+.screening-drop {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  padding: 24px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.screening-drop[data-over="true"] {
+  border-color: var(--ring);
+  background: var(--muted);
+}
+.screening-drop:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.screening-confirm {
+  width: 100%;
+  border-collapse: collapse;
+}
+.screening-confirm th,
+.screening-confirm td {
+  padding: 8px;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+.screening-confirm td:first-child {
+  overflow-wrap: anywhere;
+}
+.screening-resume {
+  justify-self: start;
+}
