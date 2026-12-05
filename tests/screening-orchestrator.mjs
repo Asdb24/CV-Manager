@@ -526,11 +526,15 @@ test("rows of one batch with the same email or phone block each other", () => {
   assert.deepEqual(
     [...conflicts],
     [
-      ["en", "vi.pdf"],
-      ["again", "other.pdf"],
+      ["en", { file: "vi.pdf", kind: "contact" }],
+      ["again", { file: "other.pdf", kind: "contact" }],
     ],
   );
-  assert.match(rowProblem(rows[1], conflicts.get("en")), /vi\.pdf/u);
+  // A contact clash is cleared by editing the contact, not by a choice.
+  const message = rowProblem(rows[1], conflicts.get("en"));
+  assert.match(message, /vi\.pdf/u);
+  assert.match(message, /sửa email hoặc số điện thoại/u);
+  assert.doesNotMatch(message, /chọn ứng viên khác/u);
   assert.equal(rowProblem(rows[0], conflicts.get("vi") ?? null), null);
 });
 
@@ -1030,9 +1034,13 @@ test("two rows choosing the same existing candidate block each other", () => {
     draft("new", { email: "n@example.test", phone: "" }, { choice: "new" }),
   ];
   const conflicts = batchConflicts(rows);
-  assert.deepEqual([...conflicts], [["by-phone", "by-email.pdf"]]);
-  assert.match(
-    rowProblem(rows[1], conflicts.get("by-phone")),
-    /by-email\.pdf.*cùng ứng viên có sẵn/u,
+  assert.deepEqual(
+    [...conflicts],
+    [["by-phone", { file: "by-email.pdf", kind: "candidate" }]],
   );
+  // A shared chosen candidate is cleared by another choice, not by the contact.
+  const message = rowProblem(rows[1], conflicts.get("by-phone"));
+  assert.match(message, /by-email\.pdf/u);
+  assert.match(message, /chọn ứng viên khác hay Tạo mới/u);
+  assert.doesNotMatch(message, /sửa email/u);
 });

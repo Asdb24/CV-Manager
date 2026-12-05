@@ -202,12 +202,21 @@ export function withPerson(row: DraftRow, person: IntakePerson): DraftRow {
     : { ...row, person, matches: null, choice: "", check: "stale" };
 }
 
+/** Another row of the batch that is the same person: through an exact email
+ * or phone (`contact`), or the same chosen existing candidate (`candidate`). */
+export type BatchConflict = Readonly<{
+  file: string;
+  kind: "contact" | "candidate";
+}>;
+
 /** Rows that share an exact email or phone, or the same chosen existing
- * candidate, with an earlier row of the batch, mapped to that row's file name:
- * one person must not be filed twice. */
-export function batchConflicts(rows: readonly DraftRow[]): Map<string, string> {
+ * candidate, with an earlier row of the batch, mapped to that row's file name
+ * and how they clash: one person must not be filed twice. */
+export function batchConflicts(
+  rows: readonly DraftRow[],
+): Map<string, BatchConflict> {
   const seen = new Map<string, string>();
-  const conflicts = new Map<string, string>();
+  const conflicts = new Map<string, BatchConflict>();
   for (const row of rows) {
     if (row.blocked !== null) continue;
     // The same existing candidate chosen in two rows is one person too, even
@@ -219,8 +228,12 @@ export function batchConflicts(rows: readonly DraftRow[]): Map<string, string> {
       `phone:${contactKey.phone(row.person.phone)}`,
       `candidate:${existing}`,
     ].filter((key) => !key.endsWith(":"));
-    const earlier = keys.map((key) => seen.get(key)).find((name) => name);
-    if (earlier) conflicts.set(row.id, earlier);
+    const clash = keys.find((key) => seen.has(key));
+    if (clash)
+      conflicts.set(row.id, {
+        file: seen.get(clash) ?? "",
+        kind: clash.startsWith("candidate:") ? "candidate" : "contact",
+      });
     for (const key of keys) if (!seen.has(key)) seen.set(key, row.file.name);
   }
   return conflicts;
@@ -229,11 +242,13 @@ export function batchConflicts(rows: readonly DraftRow[]): Map<string, string> {
 /** What still blocks the row; null when it can be filed. */
 export function rowProblem(
   row: DraftRow,
-  conflict: string | null,
+  conflict: BatchConflict | null,
 ): string | null {
   if (row.blocked !== null) return `${row.blocked} Bỏ tệp này khỏi lô.`;
-  if (conflict !== null)
-    return `Trùng ứng viên với ${conflict} trong lô này (cùng email, số điện thoại hoặc cùng ứng viên có sẵn). Bỏ một dòng hoặc sửa lựa chọn.`;
+  if (conflict?.kind === "contact")
+    return `Trùng email hoặc số điện thoại với ${conflict.file} trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.`;
+  if (conflict?.kind === "candidate")
+    return `Cùng ứng viên có sẵn với ${conflict.file} trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.`;
   if (!row.person.display_name.trim()) return "Nhập họ và tên.";
   if (!row.person.email.trim() && !row.person.phone.trim())
     return "Nhập email hoặc số điện thoại.";
