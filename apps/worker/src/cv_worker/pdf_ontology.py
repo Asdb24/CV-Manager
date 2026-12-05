@@ -1,6 +1,6 @@
 """Versioned aliases and section headings shared by all occupations."""
 
-ONTOLOGY_VERSION = "pdf-ontology-v1"
+ONTOLOGY_VERSION = "pdf-ontology-v2"
 
 SECTIONS = {
     "contact": (
@@ -20,8 +20,10 @@ SECTIONS = {
     "skills": ("kỹ năng", "chuyên môn", "skills", "technical skills", "competencies"),
     "work": ("kinh nghiệm", "kinh nghiệm làm việc", "experience", "work experience", "employment"),
     "education": ("học vấn", "đào tạo", "education", "qualifications"),
-    "projects": ("dự án", "projects", "selected projects"),
-    "certifications": ("chứng chỉ", "certifications"),
+    "projects": ("dự án", "dự án tiêu biểu", "projects", "selected projects"),
+    # Not "khóa học" alone: a heading may carry its content ("Khóa học: Excel, 2020 – 2021"),
+    # and that common label under education would move the rest of the CV out of education.
+    "certifications": ("chứng chỉ", "chứng chỉ và khóa học", "certifications"),
 }
 
 SKILLS = {
