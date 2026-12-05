@@ -274,6 +274,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/applications/{application_id}/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report */
+        get: operations["getIntegrityReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/applications/{application_id}/stage": {
         parameters: {
             query?: never;
@@ -1704,6 +1721,7 @@ export interface components {
             candidate_name: string | null;
             confirmed: components["schemas"]["ConfirmedScore"] | null;
             document: components["schemas"]["ScreeningDocument"];
+            integrity?: components["schemas"]["IntegritySummary"] | null;
             /** Rubric Matches Run */
             rubric_matches_run: boolean;
             /** Rubric Version */
@@ -2755,6 +2773,68 @@ export interface components {
             contacts: components["schemas"]["IntakeContact"][];
             /** Display Name */
             display_name: string | null;
+        };
+        /**
+         * IntegrityReport
+         * @description The signals of an application's current CV. `unavailable` while the CV has no stored
+         *     extraction under the current parser: then `document_id` is null and there are no items.
+         */
+        IntegrityReport: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Document Id */
+            document_id: string | null;
+            /** Items */
+            items: components["schemas"]["IntegritySignal"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "unavailable";
+            /**
+             * Version
+             * @constant
+             */
+            version: "ig-v1";
+            /** Version Number */
+            version_number: number | null;
+        };
+        /** IntegritySignal */
+        IntegritySignal: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "HIDDEN_TEXT_PAGE" | "INSTRUCTION_LINE" | "KEYWORD_STUFFING";
+            /** Detail */
+            detail: string;
+            /** Excerpt */
+            excerpt: string | null;
+            /** Page */
+            page: number | null;
+        };
+        /**
+         * IntegritySummary
+         * @description What the board shows for one application's current CV: a count and the kinds.
+         */
+        IntegritySummary: {
+            /** Codes */
+            codes: ("HIDDEN_TEXT_PAGE" | "INSTRUCTION_LINE" | "KEYWORD_STUFFING")[];
+            /** Count */
+            count: number;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * Version
+             * @constant
+             */
+            version: "ig-v1";
         };
         /** JDCreate */
         JDCreate: {
@@ -5295,6 +5375,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApplicationErrorRecord"];
+                };
+            };
+        };
+    };
+    getIntegrityReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrityReport"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
                 };
             };
         };

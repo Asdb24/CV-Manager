@@ -40,6 +40,7 @@ from cv_worker.pdf_ontology import SECTIONS
 
 from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.integrity import IntegritySignals
 from cv_api.pdf_validation import validate_pdf
 
 
@@ -142,11 +143,17 @@ def preview_contacts(assertions: Iterable[Assertion], cap: int = 20) -> list[Int
 
 class Screening:
     def __init__(
-        self, authentication: Authentication, resources: Resources, settings: ScreeningSettings
+        self,
+        authentication: Authentication,
+        resources: Resources,
+        settings: ScreeningSettings,
+        integrity: IntegritySignals | None = None,
     ) -> None:
         self.authentication = authentication
         self.resources = resources
         self.settings = settings
+        # Review hints of each row's current CV; None shows none.
+        self.integrity = integrity
         self.definition = definition_digest(
             parser_definition(resources.max_pdf_pages, resources.max_text_characters)
         )
@@ -222,8 +229,12 @@ class Screening:
                     tx, "SELECT cv.screening_board_v1(%s,%s::cv.digest)", (run, self.definition)
                 )
             )
+            # Signals only add a hint to a row: the board's order and content stay as read.
+            summaries = (
+                {} if self.integrity is None else self.integrity.board(tx, run, self.definition)
+            )
             # Derived inside the transaction, returned only after the final authority check.
-            result = board(source)
+            result = board(source, summaries)
         return result
 
     def authorize_preview(self, proof: str) -> None:

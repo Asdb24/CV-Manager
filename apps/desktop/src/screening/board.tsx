@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@cv/ui/reference/components/ui/table";
 import { stageLabels } from "../applications/commands";
+import { IntegrityBadge } from "../applications/integrity-badge";
 import { formatTimestamp, recommendationLabel } from "../format";
 import {
   getBoard,
@@ -111,6 +112,7 @@ function ConfirmedTable({
                 <span className="screening-candidate">
                   {row.candidate_name ?? "Chưa xác định"}
                 </span>
+                <IntegrityBadge summary={row.integrity} />
                 {confirmed && (
                   <small>
                     Chấm lúc {formatTimestamp(confirmed.assessed_at)}
@@ -194,6 +196,7 @@ function PendingTable({
                 <span className="screening-candidate">
                   {row.candidate_name ?? "Chưa xác định"}
                 </span>
+                <IntegrityBadge summary={row.integrity} />
                 <small>{stageLabels[row.stage]}</small>
               </TableCell>
               <TableCell>{progressText(row)}</TableCell>

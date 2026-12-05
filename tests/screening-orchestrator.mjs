@@ -573,6 +573,7 @@ const boardRow = (id, added, extra) => ({
   added_at: `2026-12-04T03:0${String(added)}:00+00:00`,
   confirmed: null,
   ai_estimate: null,
+  integrity: null,
   ...extra,
 });
 const confirmedAt = (exact) => ({
@@ -607,6 +608,31 @@ test("pending rows rank by the exact AI estimate, then by intake order", () => {
     pendingRows(rows).map((row) => row.application_id),
     ["high", "low", "early", "late"],
   );
+});
+
+test("a review hint never changes a row's rank", () => {
+  const hint = {
+    integrity: {
+      version: "ig-v1",
+      document_id: "doc",
+      count: 3,
+      codes: ["INSTRUCTION_LINE"],
+    },
+  };
+  const plain = [
+    boardRow("late", 4, {}),
+    boardRow("low", 1, estimatedAt("3001/1001")),
+    boardRow("early", 2, {}),
+    boardRow("high", 3, estimatedAt("3002/1001")),
+    boardRow("first", 1, confirmedAt("3001/1001")),
+    boardRow("second", 3, confirmedAt("3002/1001")),
+  ];
+  const hinted = plain.map((row, index) =>
+    index % 2 === 0 ? { ...row, ...hint } : row,
+  );
+  const ids = (rows) => rows.map((row) => row.application_id);
+  assert.deepEqual(ids(pendingRows(hinted)), ids(pendingRows(plain)));
+  assert.deepEqual(ids(confirmedRows(hinted)), ids(confirmedRows(plain)));
 });
 
 // --- Revision changes ---------------------------------------------------------------

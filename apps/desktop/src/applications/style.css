@@ -1049,3 +1049,64 @@ button.fact-chip-text:focus-visible {
     border-color: CanvasText;
   }
 }
+
+/* CV check: neutral review hints. An outline badge, never the destructive colour, and the
+   hint's line shown as plain quoted text. */
+.integrity-badge {
+  border-color: var(--border);
+  color: var(--foreground);
+}
+button.integrity-badge {
+  cursor: pointer;
+}
+.screening-table td .integrity-badge {
+  display: inline-flex;
+  margin-block: 4px 2px;
+}
+.integrity-tab {
+  display: grid;
+  gap: 12px;
+}
+.integrity-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.integrity-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.integrity-list > li {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--border);
+}
+.integrity-list p,
+.integrity-tab > p,
+.integrity-failed p {
+  margin: 0;
+}
+.integrity-kind strong {
+  font-weight: 600;
+}
+.integrity-excerpt {
+  margin: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--border);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.integrity-muted,
+.integrity-version {
+  color: var(--readable-muted);
+  font-size: 0.875rem;
+}
+.integrity-failed {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}

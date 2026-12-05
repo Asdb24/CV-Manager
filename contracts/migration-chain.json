@@ -10,6 +10,7 @@
     "contracts/migration-state-21-assessment-evidence.json",
     "contracts/migration-state-22-ai-proposal.json",
     "contracts/migration-state-23-reports.json",
-    "contracts/migration-state-24-screening.json"
+    "contracts/migration-state-24-screening.json",
+    "contracts/migration-state-25-integrity.json"
   ]
 }

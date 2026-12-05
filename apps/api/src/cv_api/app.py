@@ -49,6 +49,8 @@ from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
 from cv_api.documents import DocumentError, configured_documents
 from cv_api.errors import classify, message
+from cv_api.integrity import IntegrityError, IntegritySignals
+from cv_api.integrity_routes import router as integrity_router
 from cv_api.pdf_extraction import router as pdf_extraction_router
 from cv_api.pdf_routes import pdf_error
 from cv_api.pdf_routes import router as pdf_router
@@ -173,9 +175,12 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
     app.include_router(application_router(Applications(authentication, settings.resources)))
     app.include_router(report_router(Reports(authentication, settings.resources)))
+    # One derived-signal cache per API process, shared by the board and the review screen.
+    integrity = IntegritySignals(authentication, settings.resources)
+    app.include_router(integrity_router(integrity))
     app.include_router(
         screening_router(
-            Screening(authentication, settings.resources, settings.screening),
+            Screening(authentication, settings.resources, settings.screening, integrity),
             settings.network.request_timeout_ms,
             pdf_requests,
         )
@@ -207,6 +212,12 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             status_code=exc.status,
             content=exc.record.model_dump(),
             headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_error(_: Request, exc: IntegrityError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status, content=exc.record, headers={"Cache-Control": "no-store"}
         )
 
     @app.exception_handler(AssessmentError)
