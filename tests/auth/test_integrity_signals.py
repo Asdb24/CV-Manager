@@ -260,13 +260,18 @@ def test_a_session_is_required_and_a_disabled_account_reads_nothing(
 
 
 def table_counts(r: Recruitment) -> dict[str, int]:
-    """Rows of every cv table that no read touches: auth bookkeeping is left out."""
+    """Rows of every cv table that no read touches: auth bookkeeping is left out.
+
+    `transaction_context` is the authentication binding of each pooled connection
+    (cv.auth_bind): every authenticated call adds or rewrites its row, reads included.
+    """
     with r.workspace.connect() as db:
         names = [
             row[0]
             for row in db.execute(
                 "SELECT relname FROM pg_class WHERE relnamespace='cv'::regnamespace "
-                "AND relkind='r' AND relname NOT LIKE 'auth\\_%%' ORDER BY relname"
+                "AND relkind='r' AND relname NOT LIKE 'auth\\_%%' "
+                "AND relname <> 'transaction_context' ORDER BY relname"
             ).fetchall()
         ]
         counts: dict[str, int] = {}
