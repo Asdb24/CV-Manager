@@ -14,6 +14,7 @@ import {
   INTEGRITY_UNAVAILABLE,
   IntegrityRequestError,
   integrityLabel,
+  keepOnRefresh,
   type IntegrityReport,
 } from "../integrity";
 
@@ -42,7 +43,9 @@ export function useIntegrityReport(
       setState({ kind: "loading" });
     } else {
       setState((previous) =>
-        previous.kind === "ready" ? previous : { kind: "loading" },
+        previous.kind === "ready" && keepOnRefresh(previous.report)
+          ? previous
+          : { kind: "loading" },
       );
     }
     getIntegrityReport(session, applicationId, controller.signal).then(
@@ -58,7 +61,11 @@ export function useIntegrityReport(
               ? error.message
               : INTEGRITY_FAILED,
         };
-        setState((previous) => (previous.kind === "ready" ? previous : failed));
+        setState((previous) =>
+          previous.kind === "ready" && keepOnRefresh(previous.report)
+            ? previous
+            : failed,
+        );
       },
     );
     return () => {

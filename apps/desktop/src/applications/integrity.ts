@@ -28,6 +28,11 @@ export const INTEGRITY_NO_EXCERPT =
 export const INTEGRITY_FAILED =
   "Chưa đọc được phần kiểm tra CV. Kiểm tra kết nối rồi bấm Thử lại.";
 
+/** A refresh may keep only a report that shows something; "no result yet" is read again. */
+export function keepOnRefresh(report: IntegrityReport): boolean {
+  return report.state === "ready";
+}
+
 export function integrityLabel(code: IntegrityCode): string {
   return INTEGRITY_LABELS[code];
 }

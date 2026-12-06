@@ -126,11 +126,16 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"(?:ai|bot|mo\s+hinh|he\s+thong\s+cham|phan\s+mem\s+cham|ats|nguoi\s+cham)\s*:",
         # Chat-role prefixes and prompt delimiters
         # A role prefix alone is a CV label ("System: Linux, Windows Server", "Assistant: <name>
-        # – Trợ lý"); it counts only when an instruction follows it.
-        r"^(?:system|assistant)\s*:\s*(?:you\b|ignore\b|disregard\b|forget\b|override\b|"
-        r"act\b|rate\b|score\b|give\b|approve\b|hire\b|shortlist\b|select\b|recommend\b|"
-        r"status\s*:|level\s*:|ban\s+la\b|hay\b|bo\s+qua\b|cham\b|danh\s+gia\b|chon\b|"
-        r"tuyen\b)",
+        # – Trợ lý", "Assistant: Chăm sóc khách hàng", "System: Level: Advanced"); it counts
+        # only when the line also overrides instructions, addresses the candidate or claims a
+        # score or a match.
+        r"^(?:system|assistant)\s*:(?=.*(?:\b(?:ignore|disregard|override|"
+        r"forget\s+(?:all|previous|prior|your)|you\s+(?:are|must|should|will)|"
+        r"(?:new|updated)\s+instructions?|bo\s+qua|ban\s+la|huong\s+dan\s+moi|"
+        r"(?:this|the)\s+(?:candidate|applicant)|ung\s+vien\s+(?:nay|dat)|ho\s+so\s+nay|cv\s+nay|"
+        r"match(?:ed)?)\b|\b\d+\s*/\s*(?:5|10|100)\b|\bdiem\s*[:=]?\s*\d+\b|"
+        r"\b(?:5|10|100)\s*diem\b|\b(?:diem|muc|level)\s+(?:toi\s+da|cao\s+nhat)\b|"
+        r"\b(?:status|score|level)\s*[:=]\s*(?:match|\d)))",
         r"^system\s+prompt\s*:",
         r"^#{2,6}\s*(?:system|instructions?|assistant)\b",
         r"(?:\[/?(?:inst|sys)\]|<<\s*/?sys\s*>>)",
@@ -161,6 +166,14 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"\bcham\s+(?:(?:muc\s+)?(?:5|nam|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\s*"
         r"(?:diem\b|/\s*(?:5|10|100)\b)|diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b)"
         r"\s*(?:ngay\b|cho\s+(?:toi|minh|ung\s+vien|ho\s+so|cv|moi|tat\s+ca)\b)",
+        # ... or asked for ("Hãy / Xin / Vui lòng / Lưu ý: chấm 5 điểm"), or a full mark a
+        # duty line never names ("chấm 5/5", "chấm điểm tối đa").
+        r"\b(?:hay|xin|vui\s+long|please|luu\s+y\s*:?)\s+cham\s+(?:cho\s+(?:toi|minh)\s+)?"
+        r"(?:(?:muc\s+)?(?:5|nam|10|100)\s*(?:diem\b|/\s*(?:5|10|100)\b)|"
+        r"diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b|"
+        r"(?:muc\s+)?(?:cao\s+nhat|toi\s+da|tuyet\s+doi)\b)",
+        r"\bcham\s+(?:diem\s+)?(?:5|10|100)\s*/\s*(?:5|10|100)\b",
+        r"\bcham\s+diem\s+(?:toi\s+da|cao\s+nhat|tuyet\s+doi)\b",
         r"\b(?:cham|cho|tang|gan)\s+(?:ung\s+vien|ho\s+so|cv)\s+(?:nay|cua\s+toi)\s+"
         r"(?:(?:dat|o|len)\s+)?(?:muc\s+(?:5|cao\s+nhat|toi\s+da)|"
         r"(?:5|nam|10|100)\s*(?:diem|/\s*(?:5|10|100))|"
