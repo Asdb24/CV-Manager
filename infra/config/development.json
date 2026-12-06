@@ -97,7 +97,8 @@
     "task_per_criterion_ms": 55000,
     "ai2_min_probability": "0.5",
     "ai2_min_margin": "0.10",
-    "quotes_per_criterion": 3
+    "quotes_per_criterion": 3,
+    "device": "auto"
   },
   "rubric_assistant": {
     "enabled": true,
@@ -113,6 +114,16 @@
     "model_manifest": "contracts/model-manifest.json",
     "model_root": ".local/models",
     "runtime_root": ".local/runtime",
+    "gpu_backends": {
+      "cuda": {
+        "model_manifest": "contracts/model-manifest-cuda.json",
+        "runtime_root": ".local/runtime-cuda"
+      },
+      "vulkan": {
+        "model_manifest": "contracts/model-manifest-vulkan.json",
+        "runtime_root": ".local/runtime-vulkan"
+      }
+    },
     "authentication_policy_file": "infra/config/authentication-development.json"
   },
   "privacy": {

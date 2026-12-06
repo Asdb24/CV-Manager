@@ -45,6 +45,7 @@ from cv_worker.local_ai.ai1 import (
 )
 from cv_worker.local_ai.ai2 import ai2_request
 from cv_worker.local_ai.citations import REDACTED, Quote
+from cv_worker.local_ai.devices import Backend
 from cv_worker.local_ai.manifest import ModelKey
 from cv_worker.local_ai.supervisor import ModelRole, server_options
 
@@ -203,11 +204,19 @@ def _digest(value: dict[str, object]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def prompt_digests(settings: LocalAISettings) -> dict[ModelKey, str]:
+def device_probe() -> dict[str, object]:
+    """The request d1 answers on a GPU before the GPU may run a batch (supervisor.GpuBackend):
+    the AI 2 probe of the digest. Its answer on the backend, measured once, is the manifest's
+    `probe`."""
+    return ai2_request(PROBE_CRITERION, [PROBE_QUOTE, PROBE_EARLIER])
+
+
+def prompt_digests(settings: LocalAISettings, backend: Backend = "cpu") -> dict[ModelKey, str]:
     """SHA-256 of each model's requests for the probe input and its server options, as the
     manifest records it. The configured output length and quote count shape the AI 1 requests
     and how the criteria are grouped, the thread counts and flash attention the computation of
-    both, so they all count."""
+    both, so they all count, and so does the backend: a GPU build offloads every layer
+    (supervisor.server_options), a definition of its own (docs/design/GPU_DEVICE.md)."""
     return {
         "ai1": _digest(
             {
@@ -217,14 +226,14 @@ def prompt_digests(settings: LocalAISettings) -> dict[ModelKey, str]:
                     for ask in [*PROBE_ASKS, *PROBE_MISSED]
                 ],
                 "recall": recall_probe(settings),
-                "server": server_options(settings, ModelRole.AI1),
+                "server": server_options(settings, ModelRole.AI1, backend),
                 "prefix_reuse": settings.batch_max_jobs > 1,
             }
         ),
         "ai2": _digest(
             {
-                "request": ai2_request(PROBE_CRITERION, [PROBE_QUOTE, PROBE_EARLIER]),
-                "server": server_options(settings, ModelRole.AI2),
+                "request": device_probe(),
+                "server": server_options(settings, ModelRole.AI2, backend),
             }
         ),
     }
