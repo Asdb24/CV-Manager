@@ -1,6 +1,5 @@
 """Neutral CV timeline built from normalized work and education assertions."""
 
-from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated, Final, Literal
@@ -317,36 +316,61 @@ def _inside(inner: _ResolvedSpan, outer: _ResolvedSpan) -> bool:
 
 
 def _chain(heading: _ResolvedSpan, nested: Sequence[tuple[int, _ResolvedSpan]]) -> list[int]:
-    """The lines inside `heading` that follow one another from its start to its end, each
+    """The lines inside `heading` on some chain that runs from its start to its end, each line
     starting in the month the previous one ended (a handover month written on both) or the
-    month after; empty when no such chain reaches the heading's end. Lines beside the chain
-    (a side job, a guest lecture) are not part of it. `nested` is sorted by start."""
-    starts = [entry.start_idx for _, entry in nested]
-    chain: list[int] = []
-    reach = heading.start_idx - 1  # The last month the chain covers so far.
-    while reach < heading.end_idx:
-        low = bisect_left(starts, max(reach, heading.start_idx))
-        high = bisect_right(starts, reach + 1)
-        best: tuple[int, _ResolvedSpan] | None = None
-        for i, entry in nested[low:high]:
-            if entry.end_idx > reach and (best is None or entry.end_idx > best[1].end_idx):
-                best = (i, entry)
-        if best is None:
-            return []
-        chain.append(best[0])
-        reach = best[1].end_idx
-    return chain
+    month after. Empty when no chain reaches the end. A heading that gives only a year may be
+    started or ended by a line in any month of that year. A line beside the chain (a side job,
+    a guest lecture) is on no chain unless it alone links one role to the next."""
+    start_year, end_year = heading.start_idx // 12, heading.end_idx // 12
+    closed_year_end = not heading.end_has_month and not heading.span.open_ended
+
+    def first(entry: _ResolvedSpan) -> bool:
+        return entry.start_idx == heading.start_idx or (
+            not heading.start_has_month and entry.start_idx // 12 == start_year
+        )
+
+    def last(entry: _ResolvedSpan) -> bool:
+        return entry.end_idx == heading.end_idx or (
+            closed_year_end and entry.end_idx // 12 == end_year
+        )
+
+    # From the start: a line is reached when it opens the heading or follows a reached line.
+    # In (start, end) order every line it can follow comes before it.
+    ends: set[int] = set()
+    forward: set[int] = set()
+    for k in sorted(
+        range(len(nested)), key=lambda k: (nested[k][1].start_idx, nested[k][1].end_idx)
+    ):
+        entry = nested[k][1]
+        if first(entry) or entry.start_idx in ends or entry.start_idx - 1 in ends:
+            forward.add(k)
+            ends.add(entry.end_idx)
+    # To the end: a line leads there when it closes the heading or a line after it does.
+    starts: set[int] = set()
+    backward: set[int] = set()
+    for k in sorted(
+        range(len(nested)),
+        key=lambda k: (nested[k][1].end_idx, nested[k][1].start_idx),
+        reverse=True,
+    ):
+        entry = nested[k][1]
+        if last(entry) or entry.end_idx in starts or entry.end_idx + 1 in starts:
+            backward.add(k)
+            starts.add(entry.start_idx)
+    return [nested[k][0] for k in sorted(forward & backward)]
 
 
-def _detail_lines(work_entries: Sequence[_ResolvedSpan]) -> dict[int, int]:
-    """Work lines that only detail another line's job, by position, with that line's position.
+def _detail_lines(work_entries: Sequence[_ResolvedSpan]) -> set[int]:
+    """Positions of work lines that only detail another line's job.
 
     A CV often writes one job as a heading and its roles under it: "Công ty A, 06/2019 – nay"
     then "Nhân viên, 06/2019 – 12/2021" and "Trưởng nhóm, 01/2022 – nay". A line inside a
-    heading is one of its roles when the heading's lines follow one another from its start to
-    its end (see _chain), or when it shares the heading's start or closed end (two current
-    jobs share only today). Of two equal lines the later one is the role."""
-    roles: dict[int, int] = {}
+    heading is one of its roles when it is on a chain of lines from the heading's start to its
+    end (see _chain), or when it shares the heading's start or closed end (two current jobs
+    share only today). A role is drawn but neither paired with another job as a second
+    position nor counted as a separate short job; its heading stands for the whole job. Of
+    two equal lines the later one is the role."""
+    roles: set[int] = set()
     for h, heading in enumerate(work_entries):
         nested = [
             (i, entry)
@@ -357,8 +381,7 @@ def _detail_lines(work_entries: Sequence[_ResolvedSpan]) -> dict[int, int]:
         ]
         if not nested:
             continue
-        for i in _chain(heading, nested):
-            roles.setdefault(i, h)
+        roles.update(_chain(heading, nested))
         for i, entry in nested:
             same_start = entry.start_idx == heading.start_idx
             same_end = (
@@ -367,30 +390,14 @@ def _detail_lines(work_entries: Sequence[_ResolvedSpan]) -> dict[int, int]:
                 and not heading.span.open_ended
             )
             if same_start or same_end:
-                roles.setdefault(i, h)
+                roles.add(i)
     return roles
 
 
 def _jobs(work_entries: Sequence[_ResolvedSpan]) -> list[_ResolvedSpan]:
-    """One line per job, for pairing and counting. A heading stands for its roles; when the
-    heading gives only years and its roles give months, the roles stand for it instead, so a
-    job held beside it is still compared month by month."""
+    """One line per job, for pairing and counting: every work line but the roles."""
     roles = _detail_lines(work_entries)
-    by_heading: dict[int, list[int]] = {}
-    for role, heading in roles.items():
-        by_heading.setdefault(heading, []).append(role)
-    replaced = {
-        h
-        for h, members in by_heading.items()
-        if work_entries[h].span.approximate
-        and all(not work_entries[m].span.approximate for m in members)
-    }
-    kept = {m for h in replaced for m in by_heading[h]}
-    return [
-        entry
-        for i, entry in enumerate(work_entries)
-        if i not in replaced and (i not in roles or i in kept)
-    ]
+    return [entry for i, entry in enumerate(work_entries) if i not in roles]
 
 
 def _overlap_notes(

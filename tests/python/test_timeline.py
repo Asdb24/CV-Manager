@@ -619,14 +619,55 @@ def test_roles_that_both_write_the_handover_month_are_one_job() -> None:
     )
 
 
-def test_a_year_only_heading_lets_its_roles_meet_another_job() -> None:
-    # "Công ty A (2018 – 2022)" gives only years; its role gives months, so the job held
-    # beside it in 2018 is still compared month by month.
-    assert _overlaps(
+def test_a_year_only_heading_is_not_compared_in_its_edge_years() -> None:
+    # "Công ty A (2018 – 2022)" says nothing about which months of 2018: a job held in 2018
+    # is not called an overlap on a guess. Its role is part of the same job.
+    assert not _overlaps(
         _assertion("work_period", _y(2018), _y(2022), quote="Công ty A (2018 – 2022)"),
         _assertion("work_period", _ym(2018, 1), _ym(2020, 6), quote="- Kỹ sư phần mềm"),
         _assertion("work_period", _ym(2018, 3), _ym(2018, 9), quote="Công ty B"),
-    ) == [(Month(year=2018, month=3), Month(year=2018, month=9))]
+    )
+
+
+def test_a_year_only_heading_with_part_of_its_roles_still_meets_a_side_job() -> None:
+    # Only the first role is dated; the heading stays the job, so a side job in 2021 (an
+    # interior year) is an overlap.
+    assert _overlaps(
+        _assertion("work_period", _y(2018), _y(2023), quote="Công ty A, 2018 – 2023"),
+        _assertion("work_period", _ym(2018, 1), _ym(2019, 6), quote="- Nhân viên"),
+        _assertion("work_period", _ym(2021, 3), _ym(2021, 12), quote="Cộng tác viên công ty B"),
+    ) == [(Month(year=2021, month=3), Month(year=2021, month=12))]
+
+
+def test_a_year_only_heading_and_its_mid_year_roles_are_one_job() -> None:
+    assert not _overlaps(
+        _assertion("work_period", _y(2019), _open(), quote="Công ty TNHH Minh Phát, 2019 – nay"),
+        _assertion("work_period", _ym(2019, 6), _ym(2021, 12), quote="- Nhân viên kinh doanh"),
+        _assertion("work_period", _ym(2022, 1), _open(), quote="- Trưởng nhóm kinh doanh"),
+    )
+    # Promotions under a year-only heading are not short jobs either.
+    result = build(
+        [
+            _assertion("work_period", _y(2020), _y(2023), quote="Công ty Sao Mai, 2020 – 2023"),
+            _assertion("work_period", _ym(2020, 1), _ym(2020, 3), quote="- Thực tập sinh"),
+            _assertion("work_period", _ym(2020, 4), _ym(2020, 8), quote="- Thử việc"),
+            _assertion("work_period", _ym(2020, 9), _ym(2021, 1), quote="- Lập trình viên"),
+            _assertion("work_period", _ym(2021, 2), _ym(2023, 12), quote="- Trưởng nhóm"),
+            _assertion("work_period", _ym(2024, 1), _open(), quote="Công ty Delta"),
+        ],
+        today=TODAY,
+    )
+    assert result.notes == ()
+
+
+def test_a_side_job_starting_in_the_handover_month_leaves_the_chain_whole() -> None:
+    assert _overlaps(
+        _assertion("work_period", _ym(2019, 1), _open(), quote="Công ty TNHH ABC"),
+        _assertion("work_period", _ym(2019, 1), _ym(2020, 12), quote="- Nhân viên"),
+        _assertion("work_period", _ym(2021, 1), _ym(2021, 12), quote="- Tổ trưởng"),
+        _assertion("work_period", _ym(2022, 1), _open(), quote="- Trưởng phòng"),
+        _assertion("work_period", _ym(2021, 1), _ym(2022, 6), quote="Cộng tác viên công ty B"),
+    ) == [(Month(year=2021, month=1), Month(year=2022, month=6))]
 
 
 def test_a_date_stuffed_cv_shows_a_bounded_number_of_notes() -> None:
