@@ -38,7 +38,7 @@ from pydantic import ValidationError
 from test_ai_check import draft_of
 from test_local_ai_manifest import PROMPTS, local_ai, manifest_document, raw_config
 from test_local_ai_manifest import roots as roots  # noqa: F401 - a pytest fixture
-from test_local_ai_supervisor import SYSTEMONE, FakeLauncher, option
+from test_local_ai_supervisor import SYSTEMONE, FakeLauncher, chat, option
 
 ROOT = Path(__file__).resolve().parents[2]
 MIB = 1024 * 1024
@@ -365,6 +365,31 @@ def test_auto_moves_back_to_a_stronger_gpu_after_the_retry_time(
     with supervisor.batch(), supervisor.model(ModelRole.AI1):
         pass
     assert len(launcher.calls) == count + 1
+
+
+def test_a_gpu_that_crashed_during_a_request_is_left_out_by_the_next_batch(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    # The pipeline catches a crash to give the next CVs a new process (pipeline._turn), so the
+    # crash never leaves the model block; the supervisor must still hear of it (Codex review of
+    # PR #31).
+    launcher = FakeLauncher(FAKE_LLAMA_CRASH_TEXT="crash-here")
+    cuda = gpu(tmp_path, "cuda", lister([device("CUDA0")]))
+    supervisor = Supervisor(
+        settings(device="auto"), cpu_paths, launcher, gpus=[cuda], provenance=CPU
+    )
+    with supervisor.batch():
+        with supervisor.model(ModelRole.AI1) as client:
+            with pytest.raises(LocalAIError) as caught:
+                client.post("/v1/chat/completions", chat("crash-here"), 30)
+            assert caught.value.code == "AI_CRASHED"
+        # The batch has run on CUDA0, so its next start stays there.
+        with supervisor.model(ModelRole.AI1):
+            pass
+    assert started_on(launcher)[-2:] == [("ai1", "99", "CUDA0"), ("ai1", "99", "CUDA0")]
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "0", None) and supervisor.provenance == CPU
 
 
 def test_an_explicit_device_never_falls_back(tmp_path: Path, cpu_paths: LocalAIPaths) -> None:

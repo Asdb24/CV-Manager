@@ -274,6 +274,9 @@ class _Run:
         self.failure: str | None = None
         self.peak: int | None = None
         self.closed = False
+        # A request found the process gone (AI_CRASHED) although the caller may have caught it
+        # (pipeline._turn does, to start the next CVs again): the supervisor still hears of it.
+        self.crashed = False
         # One reading of the memory probe, set while the sampler watches the process.
         self.sample: Callable[[], None] = _no_sample
         self._lock = threading.Lock()
@@ -349,13 +352,15 @@ class ModelClient:
             raise LocalAIError(self._run.failure or refused or "AI_OUTPUT_INVALID") from None
         except urllib.error.URLError as error:
             timed_out = isinstance(error.reason, TimeoutError)
-            raise LocalAIError(
-                self._run.failure or ("AI_TIMEOUT" if timed_out else "AI_CRASHED")
-            ) from None
+            code = self._run.failure or ("AI_TIMEOUT" if timed_out else "AI_CRASHED")
+            self._run.crashed |= code == "AI_CRASHED"
+            raise LocalAIError(code) from None
         except TimeoutError:
             raise LocalAIError(self._run.failure or "AI_TIMEOUT") from None
         except (OSError, http.client.HTTPException):
-            raise LocalAIError(self._run.failure or "AI_CRASHED") from None
+            code = self._run.failure or "AI_CRASHED"
+            self._run.crashed |= code == "AI_CRASHED"
+            raise LocalAIError(code) from None
         try:
             value = json.loads(raw)
         except (UnicodeDecodeError, ValueError):
@@ -1087,6 +1092,9 @@ class Supervisor:
                     _stop(process, _grace(deadline))
                     with self._state:
                         self._active = None
+                    if run.crashed:
+                        # Left out by the next batch; this one keeps its backend.
+                        self._drop(target)
             except LocalAIError as error:
                 code = error.code
                 raise
