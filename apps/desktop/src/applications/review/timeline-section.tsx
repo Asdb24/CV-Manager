@@ -132,7 +132,14 @@ export function TimelineSection({
       );
     const { report } = state;
     if (report.state === "unavailable")
-      return <p role="status">{TIMELINE_UNAVAILABLE}</p>;
+      return (
+        <div className="timeline-failed">
+          <p role="status">{TIMELINE_UNAVAILABLE}</p>
+          <Button type="button" variant="outline" size="sm" onClick={retry}>
+            Dựng lại
+          </Button>
+        </div>
+      );
     const placed = layout(report);
     const documentId = report.document_id;
     const note = timelineDocumentNote(report, shownDocumentId);

@@ -1143,7 +1143,7 @@ button.integrity-badge {
   display: grid;
   gap: 6px;
   --timeline-label: 84px;
-  --timeline-lane: 22px;
+  --timeline-lane: 28px;
 }
 .timeline-axis {
   position: relative;
@@ -1199,18 +1199,23 @@ button.integrity-badge {
   display: block;
   width: 100%;
   min-width: 4px;
+  /* A bar is as tall as its lane; the 44px touch minimum of other buttons would spill
+     it into the next lane. */
+  min-block-size: 0;
+  min-height: 0;
   height: 100%;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 3px;
-  background: var(--primary);
+  --timeline-bar: var(--primary);
+  background: var(--timeline-bar);
   cursor: pointer;
 }
 .timeline-bar[data-kind="education"] {
-  background: color-mix(in oklab, var(--primary) 45%, var(--background));
+  --timeline-bar: color-mix(in oklab, var(--primary) 45%, var(--background));
 }
 .timeline-bar[data-kind="other"] {
-  background: var(--background);
+  --timeline-bar: var(--background);
   border-color: var(--foreground);
   border-style: dashed;
 }
@@ -1219,6 +1224,12 @@ button.integrity-badge {
 }
 .timeline-bar[data-approximate="true"] {
   opacity: 0.7;
+}
+/* Outranks the workspace's button hover, which would paint the bar in the track colour. */
+.timeline-track .timeline-bar:hover:not(:disabled) {
+  background-color: var(--timeline-bar);
+  color: inherit;
+  filter: brightness(0.88);
 }
 .timeline-bar:focus-visible {
   outline: 2px solid var(--ring);

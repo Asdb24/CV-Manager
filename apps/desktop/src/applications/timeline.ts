@@ -16,7 +16,7 @@ export const TIMELINE_NOTE =
 export const TIMELINE_SOURCE =
   "Dòng thời gian theo đúng chữ trong CV; sửa hay loại dữ kiện ở dưới không làm đổi nó.";
 export const TIMELINE_UNAVAILABLE =
-  "CV hiện tại chưa được đọc xong nên chưa dựng được dòng thời gian.";
+  "Chưa có kết quả đọc CV hiện tại để dựng dòng thời gian: chưa có CV, CV đang được đọc hoặc chưa đọc được.";
 export const TIMELINE_EMPTY =
   "Phần mềm chưa thấy mốc thời gian nào về công việc hay học tập trong CV.";
 export const TIMELINE_NO_NOTES = "Không có điểm nào cần hỏi thêm về thời gian.";
