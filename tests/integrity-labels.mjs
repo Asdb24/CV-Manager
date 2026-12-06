@@ -133,3 +133,14 @@ test("no exported text and no integrity screen judges the candidate", () => {
       assert.ok(!lower.includes(word), `"${word}" found`);
   }
 });
+
+test("a refresh keeps only a report that shows something", () => {
+  // "No result yet" is read again on Kiểm tra lại, so a failure there shows an error.
+  assert.equal(integrity.keepOnRefresh(report([])), true);
+  assert.equal(
+    integrity.keepOnRefresh(
+      report([], { state: "unavailable", document_id: null }),
+    ),
+    false,
+  );
+});
