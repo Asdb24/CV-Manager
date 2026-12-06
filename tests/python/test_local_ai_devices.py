@@ -16,6 +16,7 @@ import pytest
 from cv_api.ai_assessments import AiJobRunner
 from cv_foundation.settings import LocalAISettings, Settings
 from cv_worker.local_ai import qualification
+from cv_worker.local_ai import supervisor as supervisor_module
 from cv_worker.local_ai.backends import gpu_backends
 from cv_worker.local_ai.devices import (
     Device,
@@ -394,10 +395,12 @@ def test_a_gpu_that_crashed_during_a_request_is_left_out_by_the_next_batch(
 
 
 def test_a_fallback_never_tries_a_backend_twice_even_without_a_retry_time(
-    tmp_path: Path, cpu_paths: LocalAIPaths
+    tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # d1 fits the GPU and passes the probe, AI 1 does not fit; with gpu_retry_ms 0 the failure
     # expires at once, yet the fallback must go on to the CPU (Codex review of PR #31).
+    # The 3 GiB model's CPU start checks free RAM; the machine running the tests may be busy.
+    monkeypatch.setattr(supervisor_module, "available_memory_bytes", lambda: 64 * 1024**3)
     large = {
         ModelRole.AI1: cpu_paths.models[ModelRole.AI1].model_copy(update={"bytes": 3 * 1024**3}),
         ModelRole.AI2: cpu_paths.models[ModelRole.AI2],
