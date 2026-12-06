@@ -1128,7 +1128,7 @@ test.describe.serial("Review split screen", () => {
     await expect(badge).toBeVisible();
     await expect(badge).toHaveAttribute(
       "title",
-      "Cần xem lại CV: Trang có chữ bị che; Dòng giống câu ra lệnh cho phần mềm",
+      "Cần xem lại CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
     );
     // The hint never changes the score: the bar still shows the same state.
     await expect(scoreBar(panel)).toBeVisible();
@@ -1145,7 +1145,7 @@ test.describe.serial("Review split screen", () => {
     await expect(check).toContainText(
       "Đây là gợi ý để nhân viên xem lại. Tín hiệu không đổi điểm, thứ tự hay kết quả của hồ sơ.",
     );
-    await expect(check).toContainText("Trang có chữ bị che");
+    await expect(check).toContainText("Trang chưa đọc được do cách trình bày");
     await expect(check).toContainText("Dòng giống câu ra lệnh cho phần mềm");
     // The line is plain text: markup in it is shown, never rendered.
     await expect(check.locator("blockquote")).toHaveText(

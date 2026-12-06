@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { StateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/reference/components/ui/button";
@@ -22,35 +22,49 @@ export type IntegrityState =
   | { kind: "ready"; report: IntegrityReport }
   | { kind: "failed"; message: string };
 
-/** The review hints of the application's current CV, read once per application. */
+/**
+ * The review hints of the application's current CV. Read again when `refreshKey` changes (a
+ * new extraction may have made them ready) and on Thử lại; a shown report stays meanwhile and
+ * when a refresh fails.
+ */
 export function useIntegrityReport(
   session: MemorySessionState,
   applicationId: string,
+  refreshKey = 0,
 ): { state: IntegrityState; retry: () => void } {
   const [state, setState] = useState<IntegrityState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const shownFor = useRef<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    setState({ kind: "loading" });
+    if (shownFor.current !== applicationId) {
+      shownFor.current = applicationId;
+      setState({ kind: "loading" });
+    } else {
+      setState((previous) =>
+        previous.kind === "ready" ? previous : { kind: "loading" },
+      );
+    }
     getIntegrityReport(session, applicationId, controller.signal).then(
       (report) => {
         if (!controller.signal.aborted) setState({ kind: "ready", report });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        setState({
+        const failed: IntegrityState = {
           kind: "failed",
           message:
             error instanceof IntegrityRequestError
               ? error.message
               : INTEGRITY_FAILED,
-        });
+        };
+        setState((previous) => (previous.kind === "ready" ? previous : failed));
       },
     );
     return () => {
       controller.abort();
     };
-  }, [session, applicationId, attempt]);
+  }, [session, applicationId, refreshKey, attempt]);
   const retry = useCallback(() => {
     setAttempt((value) => value + 1);
   }, []);
@@ -95,7 +109,14 @@ export function IntegrityTab({
       );
     const { report } = state;
     if (report.state === "unavailable")
-      return <p role="status">{INTEGRITY_UNAVAILABLE}</p>;
+      return (
+        <div className="integrity-failed">
+          <p role="status">{INTEGRITY_UNAVAILABLE}</p>
+          <Button type="button" variant="outline" size="sm" onClick={retry}>
+            Kiểm tra lại
+          </Button>
+        </div>
+      );
     const note = documentNote(report, shownDocumentId);
     const documentId = report.document_id;
     return (
