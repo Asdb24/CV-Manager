@@ -290,8 +290,10 @@ def ai_estimate(
     )
 
 
-# Extraction states whose stored result the integrity signals are read from.
-_READ = frozenset({"complete", "partial"})
+# Extraction states whose stored result the integrity signals are read from. An unreadable
+# CV (every page withheld, e.g. for text the parser could not trust) is stored too, and is
+# just the case whose pages a staff member should look at.
+_READ = frozenset({"complete", "partial", "unreadable"})
 
 
 def board(
