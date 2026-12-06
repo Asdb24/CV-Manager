@@ -26,6 +26,7 @@ type Candidate = components["schemas"]["CandidateRecord"];
 type FactReview = components["schemas"]["FactReviewRecord"];
 type IntegrityReport = components["schemas"]["IntegrityReport"];
 type IntegritySignal = components["schemas"]["IntegritySignal"];
+type TimelineReport = components["schemas"]["TimelineReport"];
 
 // Review screen (#review/<applicationId>): the CV beside the assessment and the AI proposal.
 // Signs in to the development stack like m2-ai-proposal.spec.ts, then serves one synthetic
@@ -371,6 +372,51 @@ function facts(history: FactReview[] = []): FactList {
   };
 }
 
+/** The timeline of the synthetic application's current CV: two jobs with a gap between. */
+function timelineReport(): TimelineReport {
+  const month = (year: number, value: number) => ({ year, month: value });
+  return {
+    application_id: APPLICATION_ID,
+    state: "ready",
+    document_id: PDF_ID,
+    version_number: 1,
+    version: "tl-v1",
+    as_of: month(2026, 12),
+    spans: [
+      {
+        kind: "work",
+        start: month(2018, 3),
+        end: month(2022, 10),
+        open_ended: false,
+        approximate: false,
+        quote: "03/2018 – 10/2022: Nhân viên kho",
+        page: 2,
+      },
+      {
+        kind: "work",
+        start: month(2023, 6),
+        end: month(2026, 12),
+        open_ended: true,
+        approximate: false,
+        quote: "06/2023 – nay: Trưởng ca",
+        page: 1,
+      },
+    ],
+    work_months: 99,
+    notes: [
+      {
+        code: "GAP",
+        start: month(2022, 11),
+        end: month(2023, 5),
+        months: 7,
+        text: "Khoảng 7 tháng (11/2022–05/2023) CV chưa ghi hoạt động. Có thể hỏi thêm khi phỏng vấn.",
+      },
+    ],
+    omitted: 0,
+    notes_omitted: 0,
+  };
+}
+
 /** The CV check of the synthetic application: its current CV is the listed PDF. */
 function integrityReport(items: IntegritySignal[] = []): IntegrityReport {
   return {
@@ -447,6 +493,9 @@ async function routeReview(
   });
   await page.route(at(`${applicationPath}/integrity`), (route) =>
     fulfill(route, integrityReport(signals)),
+  );
+  await page.route(at(`${applicationPath}/timeline`), (route) =>
+    fulfill(route, timelineReport()),
   );
   await page.route(at(`${applicationPath}/ai-assessments/latest`), (route) => {
     const latest: AiAssessmentLatest = { job, proposal: proposal() };
@@ -1176,5 +1225,29 @@ test.describe.serial("Review split screen", () => {
     ).toContainText(
       "Phần mềm không thấy dấu hiệu nào cần xem lại. Nhân viên vẫn đọc CV như thường.",
     );
+  });
+
+  test("17. The facts tab opens with the CV timeline; a bar turns the CV to its line", async () => {
+    await routeReview(page, null, [4, 2, null]);
+    const { documentPane, panel } = await openReview(page);
+    await openTab(panel, "Dữ kiện");
+    const strip = panel.getByRole("region", { name: "Dòng thời gian" });
+    await expect(strip).toContainText(
+      "Thời gian đi làm theo các mốc trong CV: 8 năm 3 tháng.",
+    );
+    await expect(
+      strip.getByRole("list", { name: "Điểm có thể hỏi thêm" }),
+    ).toContainText("Khoảng 7 tháng (11/2022–05/2023) CV chưa ghi hoạt động.");
+    // Never a judgement of the candidate.
+    await expect(strip).not.toContainText(/nhảy việc|gian lận|cảnh báo/u);
+    await strip
+      .getByRole("button", { name: /^Công việc, 03\/2018 – 10\/2022/u })
+      .click();
+    await expect(
+      documentPane.locator('canvas[aria-label="Trang 2 của tài liệu PDF"]'),
+    ).toBeVisible();
+    await page.screenshot({
+      path: path.join(shotsDir, "16-dong-thoi-gian.png"),
+    });
   });
 });
