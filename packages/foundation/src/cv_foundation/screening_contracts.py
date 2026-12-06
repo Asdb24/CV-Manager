@@ -10,6 +10,7 @@ is never 0).
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -18,6 +19,7 @@ from pydantic import AfterValidator, Field, StrictInt, StrictStr
 
 from cv_foundation.ai_proposal_contracts import AiJobState
 from cv_foundation.application_contracts import ApplicationStage
+from cv_foundation.integrity_contracts import IntegritySummary
 from cv_foundation.report_contracts import Recommendation
 from cv_foundation.rubric_contracts import Key, LevelNumber, RubricDefinition
 from cv_foundation.scoring import ScoringError, score
@@ -222,6 +224,9 @@ class BoardRow(ClosedModel):
     # Only while nothing is confirmed, and only from the newest job's proposal on the
     # current CV: a confirmed row or a stale proposal never shows an AI number.
     ai_estimate: AiEstimate | None
+    # How many review hints the current CV's extraction has, and of which kinds. Null when
+    # there are none, none are derived yet, or the CV is not read. Never ranks the row.
+    integrity: IntegritySummary | None = None
 
 
 class ScreeningBoard(ClosedModel):
@@ -285,10 +290,27 @@ def ai_estimate(
     )
 
 
-def board(source: ScreeningBoardSource) -> ScreeningBoard:
-    """Separate a staff-confirmed score from an AI estimate; never both on one row."""
+# Extraction states whose stored result the integrity signals are read from. An unreadable
+# CV (every page withheld, e.g. for text the parser could not trust) is stored too, and is
+# just the case whose pages a staff member should look at.
+_READ = frozenset({"complete", "partial", "unreadable"})
+
+
+def board(
+    source: ScreeningBoardSource, summaries: Mapping[UUID, IntegritySummary] | None = None
+) -> ScreeningBoard:
+    """Separate a staff-confirmed score from an AI estimate; never both on one row.
+
+    `summaries` (by application) are attached only to a row whose shown CV is the one they were
+    derived from and has been read; they never change the order or anything else of a row."""
     rows: list[BoardRow] = []
     for item in source.items:
+        summary = (summaries or {}).get(item.application_id)
+        if summary is not None and (
+            summary.document_id != item.document.document_id
+            or item.document.extraction not in _READ
+        ):
+            summary = None
         confirmed = None
         if item.assessment is not None:
             a = item.assessment
@@ -331,6 +353,7 @@ def board(source: ScreeningBoardSource) -> ScreeningBoard:
                 ai_estimate=None
                 if confirmed is not None or not fresh
                 else ai_estimate(source.rubric.definition, proposal),
+                integrity=summary,
             )
         )
     return ScreeningBoard(

@@ -20,8 +20,11 @@ import {
   type CvPageRequest,
 } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
+import { reportCodes } from "./integrity";
+import { IntegrityBadge } from "./integrity-badge";
 import { AssessmentPanel } from "./review/assessment-panel";
 import { FactsTab } from "./review/facts-tab";
+import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
 import "./style.css";
 
 /** The uploads staff can open, newest first, or why the list could not be read. */
@@ -73,8 +76,8 @@ const CONNECTION =
 
 /**
  * One application on one screen: the CV the assessment and the AI read stays on the left;
- * the right column holds the assessment in tabs (scoring, AI, facts, history). Citations on
- * the right turn the CV.
+ * the right column holds the assessment in tabs (scoring, AI, facts, CV check, history).
+ * Citations on the right turn the CV. The CV check only suggests what to look at again.
  */
 export function ReviewScreen({
   session,
@@ -92,6 +95,9 @@ export function ReviewScreen({
   const [shown, setShown] = useState<Shown | null>(null);
   const [paneNotice, setPaneNotice] = useState<string | null>(null);
   const [factsVersion, setFactsVersion] = useState(0);
+  // Raised by the header badge to open the "Kiểm tra CV" tab.
+  const [openIntegrity, setOpenIntegrity] = useState(0);
+  const integrity = useIntegrityReport(session, applicationId, factsVersion);
   // Where a citation was clicked while the CV is stacked above the work.
   const [returnTo, setReturnTo] = useState<HTMLElement | null>(null);
   const pane = useRef<HTMLElement>(null);
@@ -267,6 +273,8 @@ export function ReviewScreen({
   }, []);
 
   const candidateId = loaded?.candidate.id ?? failure?.candidateId ?? null;
+  const integrityReport =
+    integrity.state.kind === "ready" ? integrity.state.report : null;
   const heading = (
     <header className="work-heading review-heading">
       <div>
@@ -280,6 +288,17 @@ export function ReviewScreen({
             {loaded.application.company_name} · Giai đoạn:{" "}
             {loaded.application.stage_label}
           </p>
+        )}
+        {loaded && integrityReport && (
+          <IntegrityBadge
+            summary={{
+              count: integrityReport.items.length,
+              codes: reportCodes(integrityReport),
+            }}
+            onOpen={() => {
+              setOpenIntegrity((count) => count + 1);
+            }}
+          />
         )}
       </div>
       {candidateId && (
@@ -454,6 +473,20 @@ export function ReviewScreen({
                   )
                 : undefined
             }
+            integrity={(level) => (
+              <IntegrityTab
+                state={integrity.state}
+                retry={integrity.retry}
+                shownDocumentId={record?.id ?? null}
+                goTo={(documentId, page) => {
+                  // No quote: an excerpt is cut or has hidden parts, so it may not match.
+                  showPage({ documentId, page });
+                }}
+                headingLevel={level}
+              />
+            )}
+            integrityCount={integrityReport?.items.length ?? 0}
+            openIntegrity={openIntegrity}
           />
         </div>
       </div>
