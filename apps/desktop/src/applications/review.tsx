@@ -97,7 +97,7 @@ export function ReviewScreen({
   const [factsVersion, setFactsVersion] = useState(0);
   // Raised by the header badge to open the "Kiểm tra CV" tab.
   const [openIntegrity, setOpenIntegrity] = useState(0);
-  const integrity = useIntegrityReport(session, applicationId);
+  const integrity = useIntegrityReport(session, applicationId, factsVersion);
   // Where a citation was clicked while the CV is stacked above the work.
   const [returnTo, setReturnTo] = useState<HTMLElement | null>(null);
   const pane = useRef<HTMLElement>(null);

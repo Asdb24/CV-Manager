@@ -428,7 +428,7 @@ test.describe.serial("Batch screening", () => {
     await expect(hint).toContainText("Cần xem lại CV (2)");
     await expect(hint).toHaveAttribute(
       "title",
-      "Cần xem lại CV: Trang có chữ bị che; Dòng giống câu ra lệnh cho phần mềm",
+      "Cần xem lại CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
     );
     await expect(hint).toHaveAttribute("data-variant", "outline");
     const low = pending.getByRole("row", { name: /Đỗ Văn Ước Thấp/u });

@@ -10,7 +10,7 @@ export type IntegrityCode = IntegritySignal["code"];
 
 /** What each kind of hint asks staff to look at, in plain words. */
 export const INTEGRITY_LABELS: Record<IntegrityCode, string> = {
-  HIDDEN_TEXT_PAGE: "Trang có chữ bị che",
+  HIDDEN_TEXT_PAGE: "Trang chưa đọc được do cách trình bày",
   INSTRUCTION_LINE: "Dòng giống câu ra lệnh cho phần mềm",
   KEYWORD_STUFFING: "Kỹ năng liệt kê hoặc lặp nhiều",
 };
@@ -22,7 +22,7 @@ export const INTEGRITY_NOTE =
 export const INTEGRITY_NONE =
   "Phần mềm không thấy dấu hiệu nào cần xem lại. Nhân viên vẫn đọc CV như thường.";
 export const INTEGRITY_UNAVAILABLE =
-  "CV hiện tại chưa được đọc xong nên chưa kiểm tra được.";
+  "Chưa có kết quả đọc CV hiện tại để kiểm tra: chưa có CV, CV đang được đọc hoặc chưa đọc được.";
 export const INTEGRITY_NO_EXCERPT =
   "Không hiện trích dẫn vì dòng này có thể chứa thông tin cá nhân.";
 export const INTEGRITY_FAILED =

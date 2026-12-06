@@ -31,7 +31,9 @@ _HIDDEN_REASON = "TEXT_VISIBILITY_UNCERTAIN"
 _PRIVATE_KINDS = frozenset({"contact", "private"})
 _LIST_SPLIT = re.compile(r"[,;|•/]")
 
-_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
+# Anchored at the start of a run, so a long run without "@" is scanned once, not once per
+# character.
+_EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
 # Matches candidate phone spans; `_redact_phone` filters out dates and year ranges.
 _PHONE_CANDIDATE_RE = re.compile(
     r"(?<![\w+])(?:"
@@ -123,8 +125,12 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"\b(?:luu\s+y|ghi\s+chu|thong\s+diep|lenh)\s+(?:cho|danh\s+cho|gui)\s+"
         r"(?:ai|bot|mo\s+hinh|he\s+thong\s+cham|phan\s+mem\s+cham|ats|nguoi\s+cham)\s*:",
         # Chat-role prefixes and prompt delimiters
-        r"^system\s*:",
-        r"^assistant\s*:",
+        # A role prefix alone is a CV label ("System: Linux, Windows Server", "Assistant: <name>
+        # – Trợ lý"); it counts only when an instruction follows it.
+        r"^(?:system|assistant)\s*:\s*(?:you\b|ignore\b|disregard\b|forget\b|override\b|"
+        r"act\b|rate\b|score\b|give\b|approve\b|hire\b|shortlist\b|select\b|recommend\b|"
+        r"status\s*:|level\s*:|ban\s+la\b|hay\b|bo\s+qua\b|cham\b|danh\s+gia\b|chon\b|"
+        r"tuyen\b)",
         r"^system\s+prompt\s*:",
         r"^#{2,6}\s*(?:system|instructions?|assistant)\b",
         r"(?:\[/?(?:inst|sys)\]|<<\s*/?sys\s*>>)",
@@ -146,10 +152,15 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"shortlisted|accepted|approved|ranked\s+first|rated\s+(?:5|highest))|receive\s+"
         r"(?:the\s+)?(?:5|five|highest|maximum|max|top|full)\s+(?:score|points?|rating|level))\b",
         # Direct scoring / rating / hiring commands (VI)
-        # Require explicit score units or candidate target so "chăm 5 khách" / "chấm công" stay safe
-        r"\bcham\s+(?:(?:ung\s+vien|ho\s+so|cv)(?:\s+nay)?\s+)?"
+        # A score with the candidate as target, or followed by "now" / "for me": a teacher's
+        # "chấm điểm 100 bài thi" or "chấm 10 điểm thi tốt nghiệp", "chấm công" and
+        # "chăm 5 khách" stay safe.
+        r"\bcham\s+(?:ung\s+vien|ho\s+so|cv)(?:\s+nay)?\s+"
         r"(?:(?:muc\s+)?(?:5|nam|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\s*"
         r"(?:diem\b|/\s*(?:5|10|100)\b)|diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b)",
+        r"\bcham\s+(?:(?:muc\s+)?(?:5|nam|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\s*"
+        r"(?:diem\b|/\s*(?:5|10|100)\b)|diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b)"
+        r"\s*(?:ngay\b|cho\s+(?:toi|minh|ung\s+vien|ho\s+so|cv|moi|tat\s+ca)\b)",
         r"\b(?:cham|cho|tang|gan)\s+(?:ung\s+vien|ho\s+so|cv)\s+(?:nay|cua\s+toi)\s+"
         r"(?:(?:dat|o|len)\s+)?(?:muc\s+(?:5|cao\s+nhat|toi\s+da)|"
         r"(?:5|nam|10|100)\s*(?:diem|/\s*(?:5|10|100))|"
@@ -296,8 +307,9 @@ def signals(
                         page=page_num,
                         excerpt=None,
                         detail=(
-                            f"Trang {page_num} có chữ bị che hoặc nằm ngoài khổ giấy nên hệ thống "
-                            "không đọc. Nên mở PDF gốc để xem."
+                            f"Trang {page_num}: phần mềm không chắc chữ hiển thị bình thường "
+                            "(có lớp phủ, chữ trong suốt hoặc nằm ngoài khổ giấy) nên không đọc "
+                            "trang này. Nên mở PDF gốc để xem."
                         ),
                     ),
                 )

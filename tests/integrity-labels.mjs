@@ -48,7 +48,10 @@ test("every code has a plain Vietnamese label", () => {
     assert.equal(typeof integrityLabel(code), "string");
     assert.ok(integrityLabel(code).length > 0);
   }
-  assert.equal(INTEGRITY_LABELS.HIDDEN_TEXT_PAGE, "Trang có chữ bị che");
+  assert.equal(
+    INTEGRITY_LABELS.HIDDEN_TEXT_PAGE,
+    "Trang chưa đọc được do cách trình bày",
+  );
   assert.equal(
     INTEGRITY_LABELS.INSTRUCTION_LINE,
     "Dòng giống câu ra lệnh cho phần mềm",
@@ -74,7 +77,7 @@ test("no hint, or no summary, shows no badge: never 0", () => {
 test("the title joins the kinds' labels", () => {
   assert.equal(
     integrityTitle(["HIDDEN_TEXT_PAGE", "INSTRUCTION_LINE"]),
-    "Cần xem lại CV: Trang có chữ bị che; Dòng giống câu ra lệnh cho phần mềm",
+    "Cần xem lại CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
   );
 });
 
