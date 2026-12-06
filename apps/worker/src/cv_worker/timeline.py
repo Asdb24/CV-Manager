@@ -1,5 +1,6 @@
 """Neutral CV timeline built from normalized work and education assertions."""
 
+from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated, Final, Literal
@@ -13,6 +14,9 @@ _MAX_EXCERPT_CHARS: Final[int] = 80
 # Dated lines a timeline lays out. A real CV has a few dozen; past this the CV is stuffed with
 # dates, the latest lines are kept and the rest are counted in `omitted`.
 MAX_SPANS: Final[int] = 200
+# Notes a timeline shows; past this (a date-stuffed CV) the rest are counted in
+# `notes_omitted`, the latest first to go.
+MAX_NOTES: Final[int] = 30
 
 
 class Contract(BaseModel):
@@ -50,6 +54,8 @@ class Timeline(Contract):
     notes: tuple[Note, ...]
     # Dated lines left out past MAX_SPANS (the oldest first).
     omitted: int = 0
+    # Notes left out past MAX_NOTES.
+    notes_omitted: int = 0
 
 
 @dataclass(frozen=True)
@@ -310,41 +316,37 @@ def _inside(inner: _ResolvedSpan, outer: _ResolvedSpan) -> bool:
     return outer.start_idx <= inner.start_idx and inner.end_idx <= outer.end_idx
 
 
-def _covered(outer: _ResolvedSpan, parts: Sequence[_ResolvedSpan]) -> bool:
-    """Whether the parts, sorted by start, leave no month of `outer` uncovered."""
-    reach = outer.start_idx - 1
-    for part in parts:
-        if part.start_idx > reach + 1:
-            return False
-        reach = max(reach, part.end_idx)
-    return reach >= outer.end_idx
+def _chain(heading: _ResolvedSpan, nested: Sequence[tuple[int, _ResolvedSpan]]) -> list[int]:
+    """The lines inside `heading` that follow one another from its start to its end, each
+    starting in the month the previous one ended (a handover month written on both) or the
+    month after; empty when no such chain reaches the heading's end. Lines beside the chain
+    (a side job, a guest lecture) are not part of it. `nested` is sorted by start."""
+    starts = [entry.start_idx for _, entry in nested]
+    chain: list[int] = []
+    reach = heading.start_idx - 1  # The last month the chain covers so far.
+    while reach < heading.end_idx:
+        low = bisect_left(starts, max(reach, heading.start_idx))
+        high = bisect_right(starts, reach + 1)
+        best: tuple[int, _ResolvedSpan] | None = None
+        for i, entry in nested[low:high]:
+            if entry.end_idx > reach and (best is None or entry.end_idx > best[1].end_idx):
+                best = (i, entry)
+        if best is None:
+            return []
+        chain.append(best[0])
+        reach = best[1].end_idx
+    return chain
 
 
-def _alone(entries: Sequence[tuple[int, _ResolvedSpan]]) -> list[tuple[int, _ResolvedSpan]]:
-    """The entries that share no month with another, in one pass over them sorted by start
-    (work entries are already sorted that way)."""
-    alone: list[tuple[int, _ResolvedSpan]] = []
-    reach = -1  # The latest end among the entries before this one.
-    for k, (i, entry) in enumerate(entries):
-        later = entries[k + 1][1].start_idx if k + 1 < len(entries) else None
-        if entry.start_idx > reach and (later is None or later > entry.end_idx):
-            alone.append((i, entry))
-        reach = max(reach, entry.end_idx)
-    return alone
-
-
-def _role_lines(work_entries: Sequence[_ResolvedSpan]) -> set[int]:
-    """Positions of work lines that only detail another line's job.
+def _detail_lines(work_entries: Sequence[_ResolvedSpan]) -> dict[int, int]:
+    """Work lines that only detail another line's job, by position, with that line's position.
 
     A CV often writes one job as a heading and its roles under it: "Công ty A, 06/2019 – nay"
-    then "Nhân viên, 06/2019 – 12/2021" and "Trưởng nhóm, 01/2022 – nay". A line inside
-    another is one of its roles when it shares a bound with it (the start, or a closed end:
-    two current jobs share only today), or when the lines inside the heading cover all of it.
-    Roles follow one another, so only lines that overlap no other line inside the heading
-    count for covering it; a side job inside it (overlapping a role) stays a job. A role is
-    drawn but not paired as a second job, nor counted as a separate short job. Of two equal
-    lines the later one is the role."""
-    roles: set[int] = set()
+    then "Nhân viên, 06/2019 – 12/2021" and "Trưởng nhóm, 01/2022 – nay". A line inside a
+    heading is one of its roles when the heading's lines follow one another from its start to
+    its end (see _chain), or when it shares the heading's start or closed end (two current
+    jobs share only today). Of two equal lines the later one is the role."""
+    roles: dict[int, int] = {}
     for h, heading in enumerate(work_entries):
         nested = [
             (i, entry)
@@ -355,9 +357,8 @@ def _role_lines(work_entries: Sequence[_ResolvedSpan]) -> set[int]:
         ]
         if not nested:
             continue
-        sequential = _alone(nested)
-        if _covered(heading, [entry for _, entry in sequential]):
-            roles.update(i for i, _ in sequential)
+        for i in _chain(heading, nested):
+            roles.setdefault(i, h)
         for i, entry in nested:
             same_start = entry.start_idx == heading.start_idx
             same_end = (
@@ -366,16 +367,40 @@ def _role_lines(work_entries: Sequence[_ResolvedSpan]) -> set[int]:
                 and not heading.span.open_ended
             )
             if same_start or same_end:
-                roles.add(i)
+                roles.setdefault(i, h)
     return roles
+
+
+def _jobs(work_entries: Sequence[_ResolvedSpan]) -> list[_ResolvedSpan]:
+    """One line per job, for pairing and counting. A heading stands for its roles; when the
+    heading gives only years and its roles give months, the roles stand for it instead, so a
+    job held beside it is still compared month by month."""
+    roles = _detail_lines(work_entries)
+    by_heading: dict[int, list[int]] = {}
+    for role, heading in roles.items():
+        by_heading.setdefault(heading, []).append(role)
+    replaced = {
+        h
+        for h, members in by_heading.items()
+        if work_entries[h].span.approximate
+        and all(not work_entries[m].span.approximate for m in members)
+    }
+    kept = {m for h in replaced for m in by_heading[h]}
+    return [
+        entry
+        for i, entry in enumerate(work_entries)
+        if i not in replaced and (i not in roles or i in kept)
+    ]
 
 
 def _overlap_notes(
     work_entries: Sequence[_ResolvedSpan],
     *,
     overlap_months: int,
-) -> list[Note]:
-    notes: list[Note] = []
+) -> tuple[list[Note], int]:
+    """Notes for the first MAX_NOTES overlap windows and how many more there are (counted,
+    not built: a date-stuffed CV has thousands)."""
+    windows: list[tuple[int, int]] = []
     seen: set[tuple[int, int]] = set()
     count = len(work_entries)
     for i in range(count):
@@ -400,19 +425,24 @@ def _overlap_notes(
             ):
                 continue
             seen.add(key)
-            notes.append(
-                Note(
-                    code="OVERLAP",
-                    start=ov_start,
-                    end=ov_end,
-                    months=months,
-                    text=(
-                        f"Hai vị trí trùng thời gian khoảng {months} tháng "
-                        f"({_format_month(ov_start)}–{_format_month(ov_end)})."
-                    ),
-                )
-            )
-    return notes
+            windows.append(key)
+    kept = windows[:MAX_NOTES]
+    return [_overlap_note(*window) for window in kept], len(windows) - len(kept)
+
+
+def _overlap_note(start_idx: int, end_idx: int) -> Note:
+    start, end = _index_to_month(start_idx), _index_to_month(end_idx)
+    months = end_idx - start_idx + 1
+    return Note(
+        code="OVERLAP",
+        start=start,
+        end=end,
+        months=months,
+        text=(
+            f"Hai vị trí trùng thời gian khoảng {months} tháng "
+            f"({_format_month(start)}–{_format_month(end)})."
+        ),
+    )
 
 
 def _short_spell_notes(
@@ -488,12 +518,12 @@ def build(
     omitted = max(0, len(resolved) - MAX_SPANS)
     resolved = resolved[omitted:]
     work_entries = [entry for entry in resolved if entry.span.kind == "work"]
-    roles = _role_lines(work_entries)
-    jobs = [entry for i, entry in enumerate(work_entries) if i not in roles]
+    jobs = _jobs(work_entries)
     today_idx = _month_index(today)
 
     notes.extend(_gap_notes(resolved, today_idx=today_idx, gap_months=gap_months))
-    notes.extend(_overlap_notes(jobs, overlap_months=overlap_months))
+    overlaps, overlaps_dropped = _overlap_notes(jobs, overlap_months=overlap_months)
+    notes.extend(overlaps)
     notes.extend(
         _short_spell_notes(
             jobs,
@@ -502,11 +532,13 @@ def build(
         )
     )
     notes.sort(key=_note_sort_key)
+    notes_omitted = max(0, len(notes) - MAX_NOTES) + overlaps_dropped
 
     return Timeline(
         version=VERSION,
         spans=tuple(entry.span for entry in resolved),
         work_months=_union_months(work_entries, today_idx=today_idx),
-        notes=tuple(notes),
+        notes=tuple(notes[:MAX_NOTES]),
         omitted=omitted,
+        notes_omitted=notes_omitted,
     )

@@ -25,6 +25,17 @@ export function omittedText(count: number): string | null {
     ? `${String(count)} dòng có mốc thời gian cũ hơn không hiện vì CV có quá nhiều dòng như vậy.`
     : null;
 }
+
+export function notesOmittedText(count: number): string | null {
+  return count > 0
+    ? `Còn ${String(count)} điểm khác không hiện vì CV có quá nhiều mốc thời gian.`
+    : null;
+}
+
+/** A refresh may keep only a timeline that shows something; "no result yet" is read again. */
+export function keepOnRefresh(report: TimelineReport): boolean {
+  return report.state === "ready";
+}
 export const TIMELINE_FAILED =
   "Chưa đọc được dòng thời gian. Kiểm tra kết nối rồi bấm Thử lại.";
 

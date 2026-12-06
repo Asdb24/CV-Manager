@@ -18,7 +18,9 @@ import {
   formatMonth,
   getCvTimeline,
   layout,
+  keepOnRefresh,
   NOTE_LABELS,
+  notesOmittedText,
   omittedText,
   SPAN_HINTS,
   SPAN_LABELS,
@@ -64,7 +66,9 @@ export function useCvTimeline(
       setState({ kind: "loading" });
     } else {
       setState((previous) =>
-        previous.kind === "ready" ? previous : { kind: "loading" },
+        previous.kind === "ready" && keepOnRefresh(previous.report)
+          ? previous
+          : { kind: "loading" },
       );
     }
     getCvTimeline(session, applicationId, controller.signal).then(
@@ -80,7 +84,11 @@ export function useCvTimeline(
               ? error.message
               : TIMELINE_FAILED,
         };
-        setState((previous) => (previous.kind === "ready" ? previous : failed));
+        setState((previous) =>
+          previous.kind === "ready" && keepOnRefresh(previous.report)
+            ? previous
+            : failed,
+        );
       },
     );
     return () => {
@@ -145,6 +153,7 @@ export function TimelineSection({
     const note = timelineDocumentNote(report, shownDocumentId);
     const summary = workSummary(report);
     const omitted = omittedText(report.omitted);
+    const notesOmitted = notesOmittedText(report.notes_omitted);
     return (
       <>
         {note && (
@@ -254,6 +263,7 @@ export function TimelineSection({
         ) : (
           placed && <p className="timeline-muted">{TIMELINE_NO_NOTES}</p>
         )}
+        {notesOmitted && <p className="timeline-muted">{notesOmitted}</p>}
         <p className="timeline-muted">{TIMELINE_SOURCE}</p>
       </>
     );

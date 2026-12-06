@@ -257,3 +257,19 @@ test("no wording judges the candidate", () => {
     for (const word of FORBIDDEN)
       assert.ok(!text.toLowerCase().includes(word), word);
 });
+
+test("left-out notes are said too", () => {
+  assert.equal(timeline.notesOmittedText(0), null);
+  assert.match(timeline.notesOmittedText(7), /^Còn 7 điểm khác không hiện/);
+});
+
+test("a refresh keeps only a timeline that shows something", () => {
+  // "No result yet" is read again on refresh, so a failure there shows an error and Thử lại.
+  assert.equal(timeline.keepOnRefresh(report([])), true);
+  assert.equal(
+    timeline.keepOnRefresh(
+      report([], [], { state: "unavailable", document_id: null }),
+    ),
+    false,
+  );
+});

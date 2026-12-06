@@ -8863,6 +8863,11 @@
             "title": "Notes",
             "type": "array"
           },
+          "notes_omitted": {
+            "minimum": 0.0,
+            "title": "Notes Omitted",
+            "type": "integer"
+          },
           "omitted": {
             "minimum": 0.0,
             "title": "Omitted",
@@ -8915,7 +8920,8 @@
           "spans",
           "work_months",
           "notes",
-          "omitted"
+          "omitted",
+          "notes_omitted"
         ],
         "title": "TimelineReport",
         "type": "object"

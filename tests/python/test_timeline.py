@@ -19,7 +19,7 @@ from cv_worker.pdf_normalization import (
     Span as LocatorSpan,
 )
 from cv_worker.pdf_text import Page
-from cv_worker.timeline import MAX_SPANS, VERSION, Month, Note, Span, Timeline, build
+from cv_worker.timeline import MAX_NOTES, MAX_SPANS, VERSION, Month, Note, Span, Timeline, build
 from pydantic import ValidationError
 
 TODAY = Month(year=2026, month=11)
@@ -591,6 +591,62 @@ def test_repeated_lines_count_once_and_a_date_stuffed_cv_is_capped() -> None:
     assert stuffed.omitted == 50
     # The latest lines stay.
     assert stuffed.spans[-1].quote == str(MAX_SPANS + 49)
+
+
+def test_a_guest_lecture_beside_a_promotion_is_the_only_overlap() -> None:
+    # The lecture overlaps the current role; the roles are still one job with the heading.
+    assert _overlaps(
+        _assertion("work_period", _ym(2019, 6), _open(), quote="Công ty TNHH ABC"),
+        _assertion("work_period", _ym(2019, 6), _ym(2021, 12), quote="- Nhân viên kinh doanh"),
+        _assertion("work_period", _ym(2022, 1), _open(), quote="- Trưởng nhóm kinh doanh"),
+        _assertion("work_period", _ym(2023, 3), _ym(2023, 8), quote="Giảng viên thỉnh giảng"),
+    ) == [(Month(year=2023, month=3), Month(year=2023, month=8))]
+    # A closed heading, three roles and a side job beside the first one.
+    assert _overlaps(
+        _assertion("work_period", _ym(2015, 1), _ym(2023, 12), quote="Công ty A"),
+        _assertion("work_period", _ym(2015, 1), _ym(2017, 12), quote="- Nhân viên"),
+        _assertion("work_period", _ym(2018, 1), _ym(2020, 12), quote="- Tổ trưởng"),
+        _assertion("work_period", _ym(2021, 1), _ym(2023, 12), quote="- Trưởng phòng"),
+        _assertion("work_period", _ym(2019, 3), _ym(2019, 10), quote="Cộng tác viên B"),
+    ) == [(Month(year=2019, month=3), Month(year=2019, month=10))]
+
+
+def test_roles_that_both_write_the_handover_month_are_one_job() -> None:
+    assert not _overlaps(
+        _assertion("work_period", _ym(2019, 6), _open(), quote="Công ty TNHH ABC"),
+        _assertion("work_period", _ym(2019, 6), _ym(2021, 12), quote="- Nhân viên kinh doanh"),
+        _assertion("work_period", _ym(2021, 12), _open(), quote="- Trưởng nhóm kinh doanh"),
+    )
+
+
+def test_a_year_only_heading_lets_its_roles_meet_another_job() -> None:
+    # "Công ty A (2018 – 2022)" gives only years; its role gives months, so the job held
+    # beside it in 2018 is still compared month by month.
+    assert _overlaps(
+        _assertion("work_period", _y(2018), _y(2022), quote="Công ty A (2018 – 2022)"),
+        _assertion("work_period", _ym(2018, 1), _ym(2020, 6), quote="- Kỹ sư phần mềm"),
+        _assertion("work_period", _ym(2018, 3), _ym(2018, 9), quote="Công ty B"),
+    ) == [(Month(year=2018, month=3), Month(year=2018, month=9))]
+
+
+def test_a_date_stuffed_cv_shows_a_bounded_number_of_notes() -> None:
+    # 300 jobs, each a month after the previous and 151 months long: no line is inside
+    # another, so nearly every pair overlaps.
+    result = build(
+        [
+            _assertion(
+                "work_period",
+                _ym(2000 + i // 12, i % 12 + 1),
+                _ym(2000 + (i + 150) // 12, (i + 150) % 12 + 1),
+                quote=f"Công ty {i}",
+            )
+            for i in range(300)
+        ],
+        today=Month(year=2030, month=1),
+    )
+    assert len(result.notes) == MAX_NOTES
+    assert result.notes_omitted > 1000
+    assert result.omitted == 100
 
 
 def test_work_overlapping_education_or_year_only_work_emits_no_overlap() -> None:

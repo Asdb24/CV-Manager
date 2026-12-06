@@ -69,3 +69,5 @@ class TimelineReport(ClosedModel):
     notes: list[TimelineNote]
     # Dated lines left out because the CV has more than the timeline lays out (the oldest).
     omitted: Annotated[StrictInt, Field(ge=0)]
+    # Notes left out past the number a timeline shows (a CV stuffed with dates).
+    notes_omitted: Annotated[StrictInt, Field(ge=0)]

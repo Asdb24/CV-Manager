@@ -83,6 +83,7 @@ class CvTimeline:
                     work_months=0,
                     notes=[],
                     omitted=0,
+                    notes_omitted=0,
                 )
             else:
                 result = TimelineReport(
@@ -116,5 +117,6 @@ class CvTimeline:
                         for note in found.notes
                     ],
                     omitted=found.omitted,
+                    notes_omitted=found.notes_omitted,
                 )
         return result
