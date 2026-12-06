@@ -23,6 +23,8 @@ from cv_foundation.contracts import Capability
 from cv_foundation.settings import ClosedModel, Settings
 from pydantic import AfterValidator, Field, ValidationError, model_validator
 
+from cv_worker.local_ai.devices import Backend, ProbeAnswer
+
 ModelKey = Literal["ai1", "ai2"]
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 # ggml loads every backend library it finds by this pattern next to the server (and in the
@@ -79,6 +81,12 @@ class LocalAIManifest(ClosedModel):
     # qualification.prompt_digests of the qualified configuration.
     prompts: dict[ModelKey, Sha256]
     quote_normalization: Literal["NFC+ws-collapse"]
+    # The build the runtime assets are (docs/design/GPU_DEVICE.md). A GPU manifest also holds
+    # d1's measured answer to qualification.device_probe, and whether `local_ai.device` "auto"
+    # may pick it: only once its results on the development CVs were accepted against the CPU.
+    backend: Backend = "cpu"
+    probe: ProbeAnswer | None = None
+    auto_select: bool = False
 
     @model_validator(mode="after")
     def consistent(self) -> LocalAIManifest:
@@ -97,6 +105,10 @@ class LocalAIManifest(ClosedModel):
             files = [a.path for a in self.assets if a.role == AssetRole(key)]
             if files != [source.file]:
                 raise ValueError("LOCAL_AI_MODEL_ASSET_MISMATCH")
+        if (self.backend == "cpu") != (self.probe is None) or (
+            self.backend == "cpu" and self.auto_select
+        ):
+            raise ValueError("LOCAL_AI_BACKEND_PROBE_MISMATCH")
         return self
 
     def model(self, key: ModelKey) -> Asset:

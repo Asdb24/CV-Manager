@@ -41,6 +41,13 @@ unquoted          chat: status PARTIAL with no quote, unless the grammar asks fo
 
 FAKE_LLAMA_LOAD_MS adds a 503 loading phase to /health; FAKE_LLAMA_REPLY_DELAY_MS delays every
 model answer; FAKE_LLAMA_CRASH_TEXT makes the process exit on a model request that contains it.
+
+Per device, for a process started with -dev (supervisor's GPU backends), each a list such as
+`CUDA0,Vulkan1`: FAKE_LLAMA_DEVICE_FAIL exits with status 1 before listening, as a server whose
+device cannot be used does; FAKE_LLAMA_DEVICE_SLOW delays every model answer by
+FAKE_LLAMA_SLOW_MS (default 1500), as an integrated GPU answers; FAKE_LLAMA_DEVICE_SKEW moves 0.05
+of systemone probability from the top label to the one below it; FAKE_LLAMA_DEVICE_JITTER moves
+0.001 of it on every second systemone answer, so two answers in a row are never the same.
 """
 
 from __future__ import annotations
@@ -83,6 +90,10 @@ _log_file: TextIO | None = None
 
 def _env_int(name: str, default: int) -> int:
     return int(os.environ.get(name, str(default)))
+
+
+def _devices(name: str) -> set[str]:
+    return {item for item in os.environ.get(name, "").split(",") if item}
 
 
 def pages_of(text: str) -> list[tuple[int, list[str]]]:
@@ -181,13 +192,18 @@ def closing(body: dict[str, Any]) -> bool:
     return rules is None or '\\"summary_vi\\":' in rules
 
 
-def systemone_answers(body: dict[str, Any], scenario: str) -> dict[str, Any]:
+def systemone_answers(
+    body: dict[str, Any], scenario: str, skewed: bool = False, shift: float = 0.0
+) -> dict[str, Any]:
     answers: dict[str, Any] = {}
     for name, question in dict(body.get("questions", {})).items():
         labels = [str(label) for label in dict(question.get("criteria", {}))] or ["1"]
         best = labels[min(3, len(labels) - 1)]
         second = labels[min(2, len(labels) - 1)]
         top, runner_up = (0.40, 0.35) if scenario == "low_margin" else (0.75, 0.10)
+        if skewed:
+            top, runner_up = top - 0.05, runner_up + 0.05
+        top, runner_up = top - shift, runner_up + shift
         rest = (1 - top - runner_up) / max(len(labels) - 2, 1)
         probabilities = {label: rest for label in labels}
         probabilities[best], probabilities[second] = top, runner_up
@@ -244,6 +260,13 @@ class Server(ThreadingHTTPServer):
         self.reply_delay_s = _env_int("FAKE_LLAMA_REPLY_DELAY_MS", 0) / 1000
         self.hog_bytes = _env_int("FAKE_LLAMA_HOG_BYTES", 512 * 1024 * 1024)
         self.hog_lock = threading.Lock()
+        self.device: str | None = options.device
+        if self.device is not None and self.device in _devices("FAKE_LLAMA_DEVICE_SLOW"):
+            self.reply_delay_s += _env_int("FAKE_LLAMA_SLOW_MS", 1500) / 1000
+        named = set() if self.device is None else {self.device}
+        self.skewed = bool(named & _devices("FAKE_LLAMA_DEVICE_SKEW"))
+        self.jitter = bool(named & _devices("FAKE_LLAMA_DEVICE_JITTER"))
+        self.answered = 0
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -370,11 +393,17 @@ class Handler(BaseHTTPRequestHandler):
             )
         elif url.path == "/v1/systemone":
             self.model_request(body)
+            self.server.answered += 1
             state = str(body.get("state", ""))
             self.reply(
                 200,
                 {
-                    "answers": systemone_answers(body, self.server.scenario),
+                    "answers": systemone_answers(
+                        body,
+                        self.server.scenario,
+                        self.server.skewed,
+                        0.001 if self.server.jitter and self.server.answered % 2 else 0.0,
+                    ),
                     "usage": {"input_tokens": len(state.encode("utf-8")) // 4 + 1},
                 },
             )
@@ -406,6 +435,7 @@ def arguments() -> argparse.ArgumentParser:
     parser.add_argument("--log-colors", choices=["on", "off", "auto"])
     parser.add_argument("--cache-ram", type=int)
     parser.add_argument("--slot-save-path")
+    parser.add_argument("-dev", "--device")
     for flag in [
         "--no-repack",
         "--no-warmup",
@@ -439,6 +469,9 @@ def main(argv: list[str]) -> int:
     if scenario not in SCENARIOS:
         log(f"unknown scenario {scenario}")
         return 2
+    if options.device is not None and options.device in _devices("FAKE_LLAMA_DEVICE_FAIL"):
+        log(f"invalid device: {options.device}")
+        return 1
     server = Server((options.host, options.port), options, scenario)
     log(f"listening on {options.host}:{options.port} ({scenario})")
     server.serve_forever()

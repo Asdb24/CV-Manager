@@ -59,9 +59,11 @@ from cv_foundation.rubric_contracts import LevelNumber, RubricDefinition
 from cv_foundation.scoring import Outcome, score
 from cv_foundation.settings import ClosedModel, LocalAISettings
 from cv_worker.local_ai.citations import normalize
+from cv_worker.local_ai.devices import GPU_ORDER
 from cv_worker.local_ai.manifest import VerificationState, check, load_manifest
 from cv_worker.local_ai.qualification import prompt_digests
 from cv_worker.local_ai.supervisor import (
+    GpuBackend,
     Launcher,
     LocalAIError,
     LocalAIPaths,
@@ -569,6 +571,8 @@ class LiveSetup:
     paths: LocalAIPaths
     # The run's context; fixture and fixture_sha256 are set per run.
     context: RunContext
+    # The GPU backends local_ai.device may run on (ai_check.device_setup).
+    gpus: list[GpuBackend] = field(default_factory=list)
 
 
 def _relative(path: Path) -> str:
@@ -616,6 +620,11 @@ def live_setup(config: Path, *, verify_hashes: bool = False) -> LiveSetup:
     except LocalAIError as error:
         raise DevEvalError("AI_NOT_READY", f"AI local chưa sẵn sàng: {error.code}") from error
     refuse_running(paths)
+    gpus, measured_on = ai_check.device_setup(settings, paths.log_root)
+    if gpus is None:
+        raise DevEvalError(
+            "AI_NOT_READY", f"AI local chưa sẵn sàng: không dùng được {settings.local_ai.device}"
+        )
     dirty, tree = ai_check.git_tree()
     context = RunContext(
         config=_relative(config),
@@ -624,11 +633,15 @@ def live_setup(config: Path, *, verify_hashes: bool = False) -> LiveSetup:
         git_head=ai_check._git_head(),
         git_dirty=dirty,
         git_tree_sha256=tree,
-        runtime_tag=manifest.runtime_tag,
-        manifest_sha256=hashlib.sha256(Path(dependencies.model_manifest).read_bytes()).hexdigest(),
+        runtime_tag=measured_on.runtime_tag if measured_on else manifest.runtime_tag,
+        manifest_sha256=(
+            measured_on.manifest_digest
+            if measured_on
+            else hashlib.sha256(Path(dependencies.model_manifest).read_bytes()).hexdigest()
+        ),
         readiness=verification.code,
     )
-    return LiveSetup(settings=settings.local_ai, paths=paths, context=context)
+    return LiveSetup(settings=settings.local_ai, paths=paths, context=context, gpus=gpus)
 
 
 def _report_file(report_root: Path, name: str, run: str) -> Path:
@@ -650,8 +663,10 @@ def log_files(paths: LocalAIPaths) -> list[Path]:
     refuse_holdout like any other."""
     out = [paths.log_root]
     for role in ModelRole:
-        log = paths.log_root / f"{role.value}.log"
-        out += [log, log.with_suffix(".console.log")]
+        # The CPU build's, then each GPU build's (Supervisor.log_path).
+        for name in [role.value, *(f"{role.value}-{kind}" for kind in GPU_ORDER)]:
+            log = paths.log_root / f"{name}.log"
+            out += [log, log.with_suffix(".console.log")]
     return out
 
 
@@ -730,6 +745,7 @@ def run_live(
                 output=output,
                 launcher=launcher,
                 host=host,
+                gpus=setup.gpus,
             )
             written.append(output)
         if twins:
@@ -756,6 +772,7 @@ def run_live(
                 output=output,
                 launcher=launcher,
                 host=host,
+                gpus=setup.gpus,
             )
             written.append(output)
     return written

@@ -253,6 +253,25 @@ class LocalAISettings(ClosedModel):
     ai2_min_probability: DecimalText
     ai2_min_margin: DecimalText
     quotes_per_criterion: int = Field(ge=1, le=20, strict=True)
+    # Where a batch runs (docs/design/GPU_DEVICE.md): "cpu"; "cuda" or "vulkan" only, never
+    # falling back (to measure one); "auto" the first GPU backend whose manifest allows it and
+    # whose device passes the probe, else the CPU.
+    device: Literal["cpu", "auto", "cuda", "vulkan"] = "cpu"
+    # Free VRAM required beyond the model file size before a model is loaded on a GPU: Windows
+    # spills a model that does not fit into shared memory silently, many times slower.
+    vram_headroom_bytes: int = Field(default=1073741824, ge=0, le=17179869184, strict=True)
+    # The probe that admits a GPU: its last answer within this time and each of its
+    # probabilities within the tolerance of the backend's measured answer. On the RTX 4060
+    # laptop (05/12/2026) d1 answers it in 49 ms on CUDA, about 0.1 s on Vulkan, 857–898 ms on
+    # the integrated Radeon 780M and about 3 s on the CPU. Any GPU faster than the CPU is used,
+    # an integrated one too (owner, 05/12/2026); the bar keeps out a CUDA build that silently
+    # runs on the CPU.
+    probe_max_ms: int = Field(default=2000, gt=0, le=60000, strict=True)
+    probe_tolerance: DecimalText = Decimal("0.01")
+    # How long auto keeps a GPU that failed out, and stays on the CPU once no GPU passed,
+    # before it tries them again: a laptop turns its discrete GPU off without its charger (RTX
+    # 4060 laptop, 06/12/2026) and on again with it.
+    gpu_retry_ms: int = Field(default=600000, ge=0, le=86400000, strict=True)
 
     def task_budget_ms(self, requests: int, criteria: int) -> int:
         """The time budget of a CV whose rubric has `criteria` criteria, sent to AI 1 in
@@ -300,6 +319,11 @@ class DocumentStoragePolicy(ClosedModel):
     scanner_required: bool = Field(strict=True)
 
 
+class GpuBackendDependency(ClosedModel):
+    model_manifest: str = Field(min_length=1)
+    runtime_root: str = Field(min_length=1)
+
+
 class Dependencies(ClosedModel):
     authentication_policy_file: str = Field(min_length=1)
     database_secret_env: str | None = Field(pattern=r"^[A-Z][A-Z0-9_]*$")
@@ -310,6 +334,11 @@ class Dependencies(ClosedModel):
     # Folders holding the manifest's assets; relative paths resolve against the working directory.
     model_root: str = Field(min_length=1)
     runtime_root: str = Field(min_length=1)
+    # GPU builds of the runtime, each with its own manifest (the same models, its runtime
+    # files, its qualification digests and probe answer). Absent: CPU only.
+    gpu_backends: dict[Literal["cuda", "vulkan"], GpuBackendDependency] = Field(
+        default_factory=dict
+    )
 
 
 class PrivacyPolicy(ClosedModel):

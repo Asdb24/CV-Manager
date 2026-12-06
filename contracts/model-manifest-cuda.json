@@ -1,0 +1,213 @@
+{
+  "version": "local-ai-v2",
+  "runtime_tag": "b11681-cuda",
+  "server": "llama-server.exe",
+  "assets": [
+    {
+      "role": "runtime",
+      "path": "llama-server.exe",
+      "bytes": 9216,
+      "sha256": "31df95ac90ecd045779f58ad28370a12a5eae47abd8d2f1579825e9c2c44cec4"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-base.dll",
+      "bytes": 803840,
+      "sha256": "efb98cc5877cc268c2bd537ee6fec2fb5c344862de4eb8c61ea62cf851247356"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-alderlake.dll",
+      "bytes": 1420288,
+      "sha256": "a3887579381ba90ecf65c1664c42a9b61d2106f53eb68e7ec578201017aeaa14"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-cannonlake.dll",
+      "bytes": 1598976,
+      "sha256": "4131f2c00ad49d620c17452dacb9a57fd60a1266095c2cf57b5bd2c7f0d1f573"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-cascadelake.dll",
+      "bytes": 1583616,
+      "sha256": "9de29c3335df6c2cf9c0a0b8ca50d6b89ef52c1c56e54e40c28183a6ec59f69f"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-cooperlake.dll",
+      "bytes": 1593344,
+      "sha256": "873bd290a5d7d34295eafa2394e4ead0513b6cc3fc311a3b8e2f32eb185e4292"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-haswell.dll",
+      "bytes": 1425408,
+      "sha256": "b18da11c1ec0064b06769cec9ff043632679995529d9356a6620cc1147e9aece"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-icelake.dll",
+      "bytes": 1590272,
+      "sha256": "ebbf9a0afef8ba75d87ac27d5426abc0efa526dad1a9d343e07bb613185cf60f"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-ivybridge.dll",
+      "bytes": 1301504,
+      "sha256": "7b072b46b569717de645ead58f8796f6c5e5c49bfe02cbdc25d45e8809dfd35b"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-piledriver.dll",
+      "bytes": 1294336,
+      "sha256": "93771af9e49a4cbb4195dd379d3706326d1c5331e30105cfbd614c80b81ee4f8"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-sandybridge.dll",
+      "bytes": 1291264,
+      "sha256": "bd44cedc984dbad37686e6ae2f53ac98a0e42fbe43309c3cd78f202b9d7dbf03"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-sapphirerapids.dll",
+      "bytes": 1869824,
+      "sha256": "f227b9918b2383ad87611dec88254c22a0e0fa2a28268d55d260d6691f350124"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-skylakex.dll",
+      "bytes": 1592320,
+      "sha256": "57dee7a9f7acad6f3637e8f0d937caf915dcd2d4d8c09dfa88eaf5f5b1d2516d"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-sse42.dll",
+      "bytes": 916992,
+      "sha256": "95eeb5d9eb0298eff26991c524e760f45ce485d2498d7a49256e5ebb4cab3c93"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-x64.dll",
+      "bytes": 909824,
+      "sha256": "a3a964972749a904f3e44a53ea2e5e43cbc3b3e5b6a6edca40e4705f0cffeea3"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cpu-zen4.dll",
+      "bytes": 1600000,
+      "sha256": "b73462f66b394a9c317822e5a621f72d2023f78f6be395f6efe5b67e312f20f1"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-rpc.dll",
+      "bytes": 231424,
+      "sha256": "fd1b1769d909c4df2405e49a343822bfd80299016ebe41b1b14ce03d5b43061e"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml.dll",
+      "bytes": 78848,
+      "sha256": "0fbe6ee85addcab3b264468895b76f5d1e97ef17bb309ce37a7bc93486ed3c71"
+    },
+    {
+      "role": "runtime",
+      "path": "libomp.dll",
+      "bytes": 768000,
+      "sha256": "a12116ba72d1d6820407cf30be23da04ce79d6bb8a71a5ee71759c5a1faa6f1c"
+    },
+    {
+      "role": "runtime",
+      "path": "llama-common.dll",
+      "bytes": 8072192,
+      "sha256": "67da963c3a222fa455f0b54cd060c1b02b79a36ad3695df3c3dc9545cf19ff72"
+    },
+    {
+      "role": "runtime",
+      "path": "llama-server-impl.dll",
+      "bytes": 9259520,
+      "sha256": "dc780d17abbae33189b7d964e36f4d4c6e61a05ded712be2a0ab046d13ce8e3d"
+    },
+    {
+      "role": "runtime",
+      "path": "llama.dll",
+      "bytes": 3557376,
+      "sha256": "e19b12061ab38b669f2a520f2d6f205e6f767646bd30b86f82f37b9f2331c3a3"
+    },
+    {
+      "role": "runtime",
+      "path": "mtmd.dll",
+      "bytes": 1905664,
+      "sha256": "5c617c315e7f6a934dc078e4db1ad49c8f77cc75a7a57276455ea1b3316861da"
+    },
+    {
+      "role": "runtime",
+      "path": "ggml-cuda.dll",
+      "bytes": 149247488,
+      "sha256": "87759f02c3f1bf1f80e9ec83cc30ed7ce6c2f4f99c80997d182b4542308696a7"
+    },
+    {
+      "role": "runtime",
+      "path": "cudart64_13.dll",
+      "bytes": 551024,
+      "sha256": "05bfafcb97bd53b0089568a96e1e5bd6921637bd0853ff7f5342bd31a6a16890"
+    },
+    {
+      "role": "runtime",
+      "path": "cublas64_13.dll",
+      "bytes": 54942320,
+      "sha256": "1119dbca0a808e0c8850bb4221e330daf0b5ddb348d62d37b6ac533854723df9"
+    },
+    {
+      "role": "runtime",
+      "path": "cublasLt64_13.dll",
+      "bytes": 492752496,
+      "sha256": "0f5bc315fef706b5626248ebd74e8a48a9e82fa2f0cad38330f5f70984913107"
+    },
+    {
+      "role": "ai1",
+      "path": "Qwen3.5-4B-Q4_K_M.gguf",
+      "bytes": 2740937888,
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+    },
+    {
+      "role": "ai2",
+      "path": "d1-3B-Q8_0.gguf",
+      "bytes": 2874781280,
+      "sha256": "2f0942d5a5f64cf69c3356d2be439b71644b1f0eb3a580912a5a0179eeaba77d"
+    }
+  ],
+  "models": {
+    "ai1": {
+      "repo": "unsloth/Qwen3.5-4B-GGUF",
+      "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+      "file": "Qwen3.5-4B-Q4_K_M.gguf",
+      "license": "Apache-2.0"
+    },
+    "ai2": {
+      "repo": "LiquidAI/d1-3B-GGUF",
+      "revision": "bb1e436ea78eb96a3f1acb6da865f70c2fbeb563",
+      "file": "d1-3B-Q8_0.gguf",
+      "license": "lfm1.0"
+    }
+  },
+  "prompts": {
+    "ai1": "ad36f563af420fe012e1197f4193f4bf7a9d752a4285f3b8ca34bd2d337e8161",
+    "ai2": "71e37c02acc580d3f6155468e085d2ceaf83e154eec3d6a97c65123331bcbd39"
+  },
+  "quote_normalization": "NFC+ws-collapse",
+  "backend": "cuda",
+  "probe": {
+    "question": "level",
+    "choice": "1",
+    "probabilities": {
+      "1": 0.4565671430974415,
+      "2": 0.3367015887583974,
+      "3": 0.11859849872998592,
+      "4": 0.05728642140604492,
+      "5": 0.03084634800813018
+    }
+  },
+  "auto_select": true
+}
