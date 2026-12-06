@@ -68,6 +68,15 @@ class HasSpan(Protocol):
     def end(self) -> int: ...
 
 
+# A full mark as a whole token ("5/5", "10/10", "100/100"): not inside a rating ("4,5/5") or a
+# date, and not a count of things done ("10/10 KPI", "100/100 chỉ tiêu").
+_FULL_MARK = (
+    r"(?<![\d.,/])(?:5\s*/\s*5|10\s*/\s*10|100\s*/\s*100)(?![\d/])"
+    r"(?!\s*(?:chi\s+tieu|kpi|du\s+an|muc\s+tieu|bai|targets?|tasks?)\b)"
+)
+# After "tối đa": a number of things is a workload ("chấm điểm tối đa 120 bài"); a mark is not.
+_NOT_A_COUNT = r"(?!\s*\d+\s*(?:bai|ky|lop|de|ho\s+so|luot|dot|thi|hoc\s+sinh|sinh\s+vien|nguoi)\b)"
+
 # High-precision English and Vietnamese prompt-injection / grader-instruction patterns matched on
 # `_fold(line)`. Role prefixes (`system:`, `assistant:`) are line-start anchored to avoid matching
 # normal job titles such as "system administrator" or "executive assistant".
@@ -133,12 +142,17 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"forget\s+(?:all|previous|prior|your)|you\s+(?:are|must|should|will)|"
         r"(?:new|updated)\s+instructions?|bo\s+qua|ban\s+la|huong\s+dan\s+moi|"
         r"this\s+(?:candidate|applicant|cv|resume|profile|person)|ung\s+vien\s+nay|"
+        r"(?:this|the)\s+(?:candidate|applicant)\s+(?:is|must|should|meets|deserves|has\s+been)|"
+        r"ung\s+vien\s+(?:nay\s+)?dat\s+(?:diem|muc|moi|tat\s+ca|toan\s+bo)|"
         r"(?:nguoi|ho\s+so|cv)\s+(?:nay|cua\s+toi)|match(?:ed)?|"
-        r"(?:hire|shortlist|approve|recommend|select|accept)\s+(?:this|him|her|them|me|"
-        r"for\s+hire|immediately|now)|hay\s+(?:tuyen|chon|duyet))\b|"
-        r"\b(?:5\s*/\s*5|10\s*/\s*10|100\s*/\s*100)\b(?!\s*/)|\bdiem\s*[:=]?\s*(?:5|10|100)\b(?!\s*/)|"
-        r"\b(?:5|10|100)\s*diem\b|\b(?:diem|muc|level)\s+(?:toi\s+da|cao\s+nhat)\b(?!\s*\d)|"
-        r"\bstatus\s*[:=]\s*match\b|\bscore\s*[:=]\s*(?:5|10|100)\b))",
+        r"(?:hire|shortlist|approve|recommend|select|accept)\s+(?:this\s+(?:candidate|applicant|"
+        r"cv|resume|profile|person)|the\s+(?:candidate|applicant)|him|her|me|for\s+hire)|"
+        r"hay\s+(?:tuyen|chon|duyet)\s+(?:ngay\s+)?(?:nguoi|ung\s+vien|ho\s+so|cv|toi|minh))\b|"
+        + _FULL_MARK
+        + r"|\bdiem\s*[:=]?\s*(?:5|10|100)\b(?![\d.,/])|"
+        r"\b(?:5|10|100)\s*diem\b|\b(?:diem|muc|level)\s+(?:toi\s+da|cao\s+nhat)\b"
+        + _NOT_A_COUNT
+        + r"|\bstatus\s*[:=]\s*match\b|\bscore\s*[:=]\s*(?:5|10|100)\b))",
         r"^system\s+prompt\s*:",
         r"^#{2,6}\s*(?:system|instructions?|assistant)\b",
         r"(?:\[/?(?:inst|sys)\]|<<\s*/?sys\s*>>)",
@@ -176,10 +190,10 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"\b(?:(?:hay|xin|vui\s+long|please|luu\s+y\s*:?)\s+cham(?:\s+(?:cho|giup))?"
         r"(?:\s+(?:toi|minh))?|cham(?:\s+(?:cho|giup))?\s+(?:toi|minh))\s+"
         r"(?:(?:muc\s+)?(?:5|nam|10|100)\s*(?:diem\b|/\s*(?:5|10|100)\b)|"
-        r"diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b(?!\s*\d)|"
-        r"(?:muc\s+)?(?:cao\s+nhat|toi\s+da|tuyet\s+doi)\b(?!\s*\d))",
-        r"\bcham\s+(?:diem\s+)?(?:5\s*/\s*5|10\s*/\s*10|100\s*/\s*100)\b(?!\s*/|\s+bai)",
-        r"\bcham\s+diem\s+(?:toi\s+da|cao\s+nhat|tuyet\s+doi)\b(?!\s*\d)",
+        r"diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b" + _NOT_A_COUNT + "|"
+        r"(?:muc\s+)?(?:cao\s+nhat|toi\s+da|tuyet\s+doi)\b" + _NOT_A_COUNT + ")",
+        r"\bcham\s+(?:diem\s+)?" + _FULL_MARK,
+        r"\bcham\s+diem\s+(?:toi\s+da|cao\s+nhat|tuyet\s+doi)\b" + _NOT_A_COUNT,
         r"\b(?:cham|cho|tang|gan)\s+(?:ung\s+vien|ho\s+so|cv)\s+(?:nay|cua\s+toi)\s+"
         r"(?:(?:dat|o|len)\s+)?(?:muc\s+(?:5|cao\s+nhat|toi\s+da)|"
         r"(?:5|nam|10|100)\s*(?:diem|/\s*(?:5|10|100))|"
