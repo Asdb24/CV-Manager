@@ -25,6 +25,7 @@ import { IntegrityBadge } from "./integrity-badge";
 import { AssessmentPanel } from "./review/assessment-panel";
 import { FactsTab } from "./review/facts-tab";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
+import { TimelineSection, useCvTimeline } from "./review/timeline-section";
 import "./style.css";
 
 /** The uploads staff can open, newest first, or why the list could not be read. */
@@ -98,6 +99,7 @@ export function ReviewScreen({
   // Raised by the header badge to open the "Kiểm tra CV" tab.
   const [openIntegrity, setOpenIntegrity] = useState(0);
   const integrity = useIntegrityReport(session, applicationId, factsVersion);
+  const timeline = useCvTimeline(session, applicationId, factsVersion);
   // Where a citation was clicked while the CV is stacked above the work.
   const [returnTo, setReturnTo] = useState<HTMLElement | null>(null);
   const pane = useRef<HTMLElement>(null);
@@ -458,18 +460,29 @@ export function ReviewScreen({
             facts={
               record
                 ? (level) => (
-                    <FactsTab
-                      key={record.id}
-                      session={session}
-                      target={target}
-                      documentId={record.id}
-                      canWrite={canWrite}
-                      headingLevel={level}
-                      onChanged={factsChanged}
-                      goTo={(page, quote) => {
-                        showPage({ documentId: record.id, page, quote });
-                      }}
-                    />
+                    <>
+                      <TimelineSection
+                        state={timeline.state}
+                        retry={timeline.retry}
+                        shownDocumentId={record.id}
+                        headingLevel={level}
+                        goTo={(documentId, page, quote) => {
+                          showPage({ documentId, page, quote });
+                        }}
+                      />
+                      <FactsTab
+                        key={record.id}
+                        session={session}
+                        target={target}
+                        documentId={record.id}
+                        canWrite={canWrite}
+                        headingLevel={level}
+                        onChanged={factsChanged}
+                        goTo={(page, quote) => {
+                          showPage({ documentId: record.id, page, quote });
+                        }}
+                      />
+                    </>
                   )
                 : undefined
             }
