@@ -160,8 +160,64 @@ test("rows without spans are left out and nothing dated draws no strip", () => {
 test("a long career keeps at most eight year ticks", () => {
   const placed = layout(report([span("work", m(1990, 3), m(2026, 12))]));
   assert.ok(placed.years.length <= 8);
-  // The first tick sits at the strip's start, not before it.
-  assert.equal(placed.years[0].left, 0);
+  // Ticks sit on Januaries inside the strip only.
+  assert.equal(placed.years[0].year, 1991);
+  assert.ok(placed.years[0].left > 0);
+});
+
+test("a strip opening in September has no tick crowding the next January", () => {
+  const placed = layout(
+    report([
+      span("education", m(2019, 9), m(2022, 6)),
+      span("work", m(2022, 7), m(2026, 12), { open_ended: true }),
+    ]),
+  );
+  assert.deepEqual(
+    placed.years.map((tick) => tick.year),
+    [2020, 2021, 2022, 2023, 2024, 2025, 2026],
+  );
+  assert.deepEqual(placed.first, m(2019, 9));
+});
+
+test("spans sharing a month take separate lanes, so none hides another", () => {
+  const placed = layout(
+    report([
+      span("work", m(2024, 6), m(2026, 12), {
+        open_ended: true,
+        quote: "06/2024 – nay",
+      }),
+      span("work", m(2024, 6), m(2024, 12), { quote: "- 06/2024 – 12/2024" }),
+      span("work", m(2018, 1), m(2021, 12), { quote: "A" }),
+      span("work", m(2020, 1), m(2023, 12), { quote: "B" }),
+    ]),
+  );
+  const [work] = placed.rows;
+  assert.equal(work.lanes, 2);
+  assert.deepEqual(
+    work.spans.map((s) => [s.item.quote, s.lane]),
+    [
+      ["A", 0],
+      ["B", 1],
+      ["- 06/2024 – 12/2024", 0],
+      ["06/2024 – nay", 1],
+    ],
+  );
+  // Back-to-back jobs share a lane.
+  const single = layout(
+    report([
+      span("work", m(2018, 1), m(2019, 12)),
+      span("work", m(2020, 1), m(2021, 12)),
+    ]),
+  );
+  assert.equal(single.rows[0].lanes, 1);
+});
+
+test("left-out lines are said, never silently dropped", () => {
+  assert.equal(timeline.omittedText(0), null);
+  assert.match(
+    timeline.omittedText(12),
+    /^12 dòng có mốc thời gian cũ hơn không hiện/,
+  );
 });
 
 test("the version note shows only when another CV is on view", () => {

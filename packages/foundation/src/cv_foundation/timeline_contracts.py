@@ -64,6 +64,8 @@ class TimelineReport(ClosedModel):
     # The month an open end runs to (the server's calendar month, Vietnam time).
     as_of: TimelineMonth
     spans: list[TimelineSpan]
-    # Months covered by at least one work period, never counted twice.
+    # Months up to `as_of` covered by at least one work period, never counted twice.
     work_months: Annotated[StrictInt, Field(ge=0)]
     notes: list[TimelineNote]
+    # Dated lines left out because the CV has more than the timeline lays out (the oldest).
+    omitted: Annotated[StrictInt, Field(ge=0)]

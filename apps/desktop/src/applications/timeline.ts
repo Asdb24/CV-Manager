@@ -20,6 +20,11 @@ export const TIMELINE_UNAVAILABLE =
 export const TIMELINE_EMPTY =
   "Phần mềm chưa thấy mốc thời gian nào về công việc hay học tập trong CV.";
 export const TIMELINE_NO_NOTES = "Không có điểm nào cần hỏi thêm về thời gian.";
+export function omittedText(count: number): string | null {
+  return count > 0
+    ? `${String(count)} dòng có mốc thời gian cũ hơn không hiện vì CV có quá nhiều dòng như vậy.`
+    : null;
+}
 export const TIMELINE_FAILED =
   "Chưa đọc được dòng thời gian. Kiểm tra kết nối rồi bấm Thử lại.";
 
@@ -90,10 +95,12 @@ export function spanLabel(span: TimelineSpan): string {
 }
 
 export type Placed<T> = { item: T; left: number; width: number };
+/** A span on its row; spans sharing a month go on separate lanes so none hides another. */
+export type PlacedSpan = Placed<TimelineSpan> & { lane: number };
 export type Layout = {
   first: TimelineMonth;
   last: TimelineMonth;
-  rows: { kind: SpanKind; spans: Placed<TimelineSpan>[] }[];
+  rows: { kind: SpanKind; lanes: number; spans: PlacedSpan[] }[];
   bands: Placed<TimelineNote>[];
   years: { year: number; left: number }[];
 };
@@ -122,15 +129,29 @@ export function layout(report: TimelineReport): Layout | null {
   );
   const end = Math.max(...report.spans.map((span) => monthIndex(span.end)));
   const total = end - origin + 1;
-  const rows = SPAN_KINDS.map((kind) => ({
-    kind,
-    spans: report.spans
+  const rows = SPAN_KINDS.map((kind) => {
+    // Greedy lanes in start order: a span takes the first lane free before it starts.
+    const ends: number[] = [];
+    const spans = report.spans
       .filter((span) => span.kind === kind)
-      .map((span) => ({
-        item: span,
-        ...place(monthIndex(span.start), monthIndex(span.end), origin, total),
-      })),
-  })).filter((row) => row.spans.length > 0);
+      .sort(
+        (a, b) =>
+          monthIndex(a.start) - monthIndex(b.start) ||
+          monthIndex(a.end) - monthIndex(b.end),
+      )
+      .map((span) => {
+        const start = monthIndex(span.start);
+        let lane = ends.findIndex((laneEnd) => laneEnd < start);
+        if (lane < 0) lane = ends.length;
+        ends[lane] = monthIndex(span.end);
+        return {
+          item: span,
+          lane,
+          ...place(start, monthIndex(span.end), origin, total),
+        };
+      });
+    return { kind, lanes: ends.length, spans };
+  }).filter((row) => row.spans.length > 0);
   const bands = report.notes.flatMap((note) =>
     (note.code === "GAP" || note.code === "OVERLAP") &&
     note.start !== null &&
@@ -148,15 +169,14 @@ export function layout(report: TimelineReport): Layout | null {
         ]
       : [],
   );
-  // A tick at each January inside the strip, thinned to at most eight.
-  const firstYear = Math.floor(origin / 12);
+  // A tick at each January inside the strip, thinned to at most eight. The start month is
+  // printed under the strip, so a strip opening in September has no tick crowding 2020.
+  const firstYear = Math.ceil(origin / 12);
   const lastYear = Math.floor(end / 12);
   const step = Math.max(1, Math.ceil((lastYear - firstYear + 1) / 8));
   const years: { year: number; left: number }[] = [];
-  for (let year = firstYear; year <= lastYear; year += step) {
-    const at = Math.max(year * 12, origin);
-    years.push({ year, left: ((at - origin) / total) * 100 });
-  }
+  for (let year = firstYear; year <= lastYear; year += step)
+    years.push({ year, left: ((year * 12 - origin) / total) * 100 });
   return {
     first: { year: Math.floor(origin / 12), month: (origin % 12) + 1 },
     last: { year: Math.floor(end / 12), month: (end % 12) + 1 },

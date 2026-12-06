@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { StateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/reference/components/ui/button";
@@ -13,6 +19,7 @@ import {
   getCvTimeline,
   layout,
   NOTE_LABELS,
+  omittedText,
   SPAN_HINTS,
   SPAN_LABELS,
   spanLabel,
@@ -49,10 +56,16 @@ export function useCvTimeline(
   const shownFor = useRef<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    // Another application starts blank; a refresh of the same one keeps what is shown.
+    // Another application starts blank. A refresh of the same one keeps a timeline on
+    // screen and, if it fails, keeps showing it (a fact review cannot change it); after a
+    // failure, Thử lại shows that it is reading again.
     if (shownFor.current !== applicationId) {
       shownFor.current = applicationId;
       setState({ kind: "loading" });
+    } else {
+      setState((previous) =>
+        previous.kind === "ready" ? previous : { kind: "loading" },
+      );
     }
     getCvTimeline(session, applicationId, controller.signal).then(
       (report) => {
@@ -60,13 +73,14 @@ export function useCvTimeline(
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        setState({
+        const failed: TimelineState = {
           kind: "failed",
           message:
             error instanceof TimelineRequestError
               ? error.message
               : TIMELINE_FAILED,
-        });
+        };
+        setState((previous) => (previous.kind === "ready" ? previous : failed));
       },
     );
     return () => {
@@ -123,6 +137,7 @@ export function TimelineSection({
     const documentId = report.document_id;
     const note = timelineDocumentNote(report, shownDocumentId);
     const summary = workSummary(report);
+    const omitted = omittedText(report.omitted);
     return (
       <>
         {note && (
@@ -131,6 +146,7 @@ export function TimelineSection({
           </p>
         )}
         {summary && <p className="timeline-summary">{summary}</p>}
+        {omitted && <p className="timeline-muted">{omitted}</p>}
         {placed ? (
           <div className="timeline-strip">
             <div className="timeline-axis" aria-hidden="true">
@@ -153,6 +169,7 @@ export function TimelineSection({
                 </span>
                 <ul
                   className="timeline-track"
+                  style={{ "--timeline-lanes": row.lanes } as CSSProperties}
                   aria-label={`${SPAN_LABELS[row.kind]}: ${SPAN_HINTS[row.kind]}`}
                 >
                   {placed.bands
@@ -172,12 +189,13 @@ export function TimelineSection({
                         }}
                       />
                     ))}
-                  {row.spans.map(({ item, left, width }, index) => (
+                  {row.spans.map(({ item, left, width, lane }, index) => (
                     <li
                       key={`${item.quote}-${String(index)}`}
                       className="timeline-slot"
                       style={{
                         insetInlineStart: `${String(left)}%`,
+                        insetBlockStart: `calc(${String(lane)} * var(--timeline-lane))`,
                         width: `${String(width)}%`,
                       }}
                     >

@@ -9239,6 +9239,11 @@
             "title": "Notes",
             "type": "array"
           },
+          "omitted": {
+            "minimum": 0.0,
+            "title": "Omitted",
+            "type": "integer"
+          },
           "spans": {
             "items": {
               "$ref": "#/components/schemas/TimelineSpan"
@@ -9285,7 +9290,8 @@
           "as_of",
           "spans",
           "work_months",
-          "notes"
+          "notes",
+          "omitted"
         ],
         "title": "TimelineReport",
         "type": "object"

@@ -19,7 +19,7 @@ from cv_worker.pdf_normalization import (
     Span as LocatorSpan,
 )
 from cv_worker.pdf_text import Page
-from cv_worker.timeline import VERSION, Month, Note, Span, Timeline, build
+from cv_worker.timeline import MAX_SPANS, VERSION, Month, Note, Span, Timeline, build
 from pydantic import ValidationError
 
 TODAY = Month(year=2026, month=11)
@@ -497,6 +497,102 @@ def test_the_development_promotion_cv_has_no_overlap() -> None:
     assert [span.kind for span in result.spans].count("work") == 3
 
 
+def test_a_heading_with_its_current_or_middle_roles_is_one_job() -> None:
+    # A heading open to today and its roles, the last one current.
+    assert not _overlaps(
+        _assertion("work_period", _ym(2019, 6), _open(), quote="Công ty A, 06/2019 – nay"),
+        _assertion("work_period", _ym(2019, 6), _ym(2021, 12), quote="- Nhân viên"),
+        _assertion("work_period", _ym(2022, 1), _open(), quote="- Trưởng nhóm"),
+    )
+    # A closed heading and three roles: the middle one shares no bound with it.
+    assert not _overlaps(
+        _assertion("work_period", _ym(2015, 1), _ym(2023, 12), quote="Công ty A"),
+        _assertion("work_period", _ym(2015, 1), _ym(2017, 12), quote="- Nhân viên"),
+        _assertion("work_period", _ym(2018, 1), _ym(2020, 12), quote="- Tổ trưởng"),
+        _assertion("work_period", _ym(2021, 1), _ym(2023, 12), quote="- Trưởng phòng"),
+    )
+
+
+def test_a_side_job_beside_a_heading_and_its_roles_is_one_overlap() -> None:
+    assert _overlaps(
+        _assertion("work_period", _ym(2019, 6), _ym(2023, 12), quote="Công ty A"),
+        _assertion("work_period", _ym(2019, 6), _ym(2021, 12), quote="- Nhân viên"),
+        _assertion("work_period", _ym(2022, 1), _ym(2023, 12), quote="- Trưởng nhóm"),
+        _assertion("work_period", _ym(2021, 1), _ym(2022, 6), quote="Cộng tác viên công ty B"),
+    ) == [(Month(year=2021, month=1), Month(year=2022, month=6))]
+
+
+def test_a_heading_and_its_line_count_as_one_short_job() -> None:
+    result = build(
+        [
+            _assertion("work_period", _ym(2024, 1), _ym(2024, 3), quote="Công ty A"),
+            _assertion("work_period", _ym(2024, 1), _ym(2024, 3), quote="- Nhân viên"),
+            _assertion("work_period", _ym(2024, 5), _ym(2024, 8), quote="Công ty B"),
+            _assertion("work_period", _ym(2024, 9), _open(), quote="Công ty C"),
+        ],
+        today=TODAY,
+    )
+    assert [note.code for note in result.notes] == []
+
+
+def test_a_span_within_one_month_or_one_year_is_read() -> None:
+    result = build(
+        [
+            _assertion("work_period", _ym(2019, 1), _ym(2020, 12), quote="Công ty A"),
+            _assertion("work_period", _y(2021), _y(2021), chronology="unknown", quote="Công ty B"),
+            _assertion(
+                "work_period", _ym(2022, 1), _ym(2022, 1), chronology="unknown", quote="Thời vụ"
+            ),
+            _assertion("work_period", _ym(2022, 2), _open(), quote="Công ty C"),
+        ],
+        today=TODAY,
+    )
+    assert [(s.quote, s.start, s.end, s.approximate) for s in result.spans] == [
+        ("Công ty A", Month(year=2019, month=1), Month(year=2020, month=12), False),
+        ("Công ty B", Month(year=2021, month=1), Month(year=2021, month=12), True),
+        ("Thời vụ", Month(year=2022, month=1), Month(year=2022, month=1), False),
+        ("Công ty C", Month(year=2022, month=2), TODAY, False),
+    ]
+    assert result.notes == ()
+
+
+def test_months_after_today_are_not_time_worked() -> None:
+    result = build(
+        [
+            _assertion("work_period", _ym(2024, 1), _ym(2027, 6), quote="Hợp đồng tới 06/2027"),
+            _assertion("work_period", _ym(2027, 9), _ym(2028, 1), quote="Đã nhận việc"),
+        ],
+        today=TODAY,
+    )
+    # 01/2024–11/2026; the planned job counts nothing yet.
+    assert result.work_months == 35
+    assert len(result.spans) == 2
+
+
+def test_repeated_lines_count_once_and_a_date_stuffed_cv_is_capped() -> None:
+    twice = build(
+        [
+            _assertion("work_period", _ym(2018, 1), _ym(2020, 12), quote="Công ty A"),
+            _assertion("work_period", _ym(2018, 1), _ym(2020, 12), quote="Công ty A", page=2),
+        ],
+        today=TODAY,
+    )
+    assert len(twice.spans) == 1
+    assert twice.omitted == 0
+
+    stuffed = build(
+        [
+            _assertion("work_period", _ym(1900 + i // 12, i % 12 + 1), _ym(2026, 1), quote=str(i))
+            for i in range(MAX_SPANS + 50)
+        ],
+        today=TODAY,
+    )
+    assert len(stuffed.spans) == MAX_SPANS
+    assert stuffed.omitted == 50
+    # The latest lines stay.
+    assert stuffed.spans[-1].quote == str(MAX_SPANS + 49)
+
+
 def test_work_overlapping_education_or_year_only_work_emits_no_overlap() -> None:
     part_time_during_school = build(
         [
@@ -830,13 +926,6 @@ def test_unordered_undated_and_ignored_assertions() -> None:
         ),
         _assertion(
             "work_period",
-            _y(2022),
-            _y(2022),
-            chronology="unknown",
-            quote="Công ty cùng năm, 2022 – 2022",
-        ),
-        _assertion(
-            "work_period",
             _open("hiện tại"),
             _y(2024),
             chronology="unknown",
@@ -872,7 +961,6 @@ def test_unordered_undated_and_ignored_assertions() -> None:
         [
             ("UNORDERED", "Chưa đọc được mốc thời gian của: «Công ty ngược, 2024 – 2023»."),
             ("UNDATED", "Chưa đọc được mốc thời gian của: «Công ty mơ hồ, 03/04/2022 – hiện tại»."),
-            ("UNORDERED", "Chưa đọc được mốc thời gian của: «Công ty cùng năm, 2022 – 2022»."),
             ("UNDATED", "Chưa đọc được mốc thời gian của: «Mốc mở ở đầu, hiện tại – 2024»."),
             ("UNORDERED", "Chưa đọc được mốc thời gian của: «Mốc mở ngược, hiện tại – 2024»."),
             ("UNDATED", "Chưa đọc được mốc thời gian của: «Thiếu tháng đầu»."),

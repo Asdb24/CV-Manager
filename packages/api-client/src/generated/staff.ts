@@ -4345,6 +4345,8 @@ export interface components {
             document_id: string | null;
             /** Notes */
             notes: components["schemas"]["TimelineNote"][];
+            /** Omitted */
+            omitted: number;
             /** Spans */
             spans: components["schemas"]["TimelineSpan"][];
             /**

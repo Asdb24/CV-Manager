@@ -137,6 +137,7 @@ def test_without_an_extraction_the_timeline_is_unavailable() -> None:
     assert report.spans == []
     assert report.notes == []
     assert report.work_months == 0
+    assert report.omitted == 0
 
 
 def test_an_unreadable_stored_result_is_unavailable_not_an_error() -> None:
@@ -155,6 +156,7 @@ def test_foundation_and_worker_agree() -> None:
     assert set(TimelineSpan.model_fields) == set(timeline.Span.model_fields)
     assert set(TimelineNote.model_fields) == set(timeline.Note.model_fields)
     assert get_args(TimelineReport.model_fields["version"].annotation) == (timeline.VERSION,)
+    assert set(timeline.Timeline.model_fields) <= set(TimelineReport.model_fields)
 
 
 def test_the_api_serves_one_read_of_an_applications_timeline() -> None:
