@@ -332,6 +332,68 @@ export function pendingRows(rows: readonly BoardRow[]): BoardRow[] {
     );
 }
 
+// --- Rescoring ------------------------------------------------------------------------
+
+/** The largest run title the server takes. */
+export const RUN_TITLE_CHARACTERS = 120;
+
+/** The rescore run's default title: the source title, cut to fit, and the version. */
+export function rescoreTitle(sourceTitle: string, version: number): string {
+  const suffix = ` · chấm lại theo phiên bản ${String(version)}`;
+  const room = RUN_TITLE_CHARACTERS - Array.from(suffix).length;
+  const head = Array.from(sourceTitle.trim()).slice(0, room).join("").trimEnd();
+  return `${head}${suffix}`;
+}
+
+/** Rows the AI has not read on the run's rubric yet and could read now: a
+ * readable CV and no job on the run's rubric (a failed job waits for staff). */
+export function needsRunAi(row: BoardRow): boolean {
+  const { document } = row;
+  return (
+    !row.ai_job &&
+    document.upload === "ready" &&
+    (document.extraction === "complete" || document.extraction === "partial")
+  );
+}
+
+export type RankChange = Readonly<{ before: number; after: number }>;
+
+/**
+ * How the AI order moved between two runs, for the applications both of them
+ * estimate: each run's pending order (the board's), narrowed to those
+ * applications and numbered from 1. A row without an estimate in either run, or
+ * confirmed in either, has no change: an estimate is never compared with a score.
+ */
+export function rankChanges(
+  current: readonly BoardRow[],
+  previous: readonly BoardRow[],
+): Map<string, RankChange> {
+  const estimated = (rows: readonly BoardRow[]) =>
+    pendingRows(rows)
+      .filter((row) => row.ai_estimate)
+      .map((row) => row.application_id);
+  const before = estimated(previous);
+  const after = estimated(current);
+  const both = new Set(before.filter((id) => after.includes(id)));
+  const rank = (ids: string[]) =>
+    new Map(ids.filter((id) => both.has(id)).map((id, at) => [id, at + 1]));
+  const was = rank(before);
+  const now = rank(after);
+  const changes = new Map<string, RankChange>();
+  for (const id of both)
+    changes.set(id, { before: was.get(id) ?? 0, after: now.get(id) ?? 0 });
+  return changes;
+}
+
+/** The change in words; it never relies on an arrow or a colour alone. */
+export function rankChangeText(change: RankChange | undefined): string {
+  if (!change) return "Chưa so được";
+  const moved = change.before - change.after;
+  if (moved > 0) return `Lên ${String(moved)} bậc`;
+  if (moved < 0) return `Xuống ${String(-moved)} bậc`;
+  return "Giữ nguyên";
+}
+
 // --- Board status ------------------------------------------------------------------
 
 /** What the row is waiting for, in the order the intake fills it in. */
@@ -353,8 +415,6 @@ export function progressText(row: BoardRow): string {
     return job.error_code === "AI_INTERRUPTED"
       ? "AI bị gián đoạn khi ứng dụng đóng"
       : "AI chưa đọc được hồ sơ này";
-  if (!row.rubric_matches_run)
-    return "Hồ sơ theo phiên bản tiêu chí khác, không ước tính";
   const proposal = row.ai_proposal;
   if (proposal?.source_state === "replaced")
     return "Đề xuất AI theo CV cũ, không ước tính";

@@ -454,7 +454,10 @@ test.describe.serial("Batch screening", () => {
     const rerun = calls.find(
       (call) => call.method === "POST" && call.path.endsWith("/ai-assessments"),
     );
-    expect(rerun?.path).toBe(`/staff/v1/applications/${id(7)}/ai-assessments`);
+    // On the run's rubric, through the run.
+    expect(rerun?.path).toBe(
+      `/staff/v1/screening-runs/${RUN_ID}/items/${id(7)}/ai-assessments`,
+    );
     expect(rerun?.key).toBeTruthy();
 
     await page.screenshot({
@@ -653,13 +656,13 @@ test.describe.serial("Batch screening", () => {
       "candidates/:id/pdfs/uploads",
       "candidates/:id/pdfs/uploads/:id/bytes",
       "candidates/:id/pdfs/:id/extraction",
-      "applications/:id/ai-assessments",
+      "screening-runs/:id/items/:id/ai-assessments",
       "applications",
       "screening-runs/:id/items",
       "candidates/:id/pdfs/uploads",
       "candidates/:id/pdfs/uploads/:id/bytes",
       "candidates/:id/pdfs/:id/extraction",
-      "applications/:id/ai-assessments",
+      "screening-runs/:id/items/:id/ai-assessments",
     ]);
     const attached = calls.find(
       (call) =>

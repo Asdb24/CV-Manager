@@ -20,6 +20,8 @@ export type ScreeningRun = components["schemas"]["ScreeningRun"];
 export type ScreeningBoard = components["schemas"]["ScreeningBoard"];
 export type BoardRow = components["schemas"]["BoardRow"];
 export type IntakePreview = components["schemas"]["IntakePreview"];
+export type ScreeningRescoreResult =
+  components["schemas"]["ScreeningRescoreResult"];
 type CandidateRecord = components["schemas"]["CandidateRecord"];
 
 type Result<T> = { data?: T; error?: unknown; response: Response };
@@ -109,20 +111,46 @@ export async function getBoard(
   );
 }
 
-export async function rerunAi(
+/** A run on the position's newer rubric with the run's applications; nothing is
+ * scored. `created` is false when the run had already been rescored on it. */
+export async function rescoreRun(
   session: MemorySessionState,
+  runId: string,
+  title: string,
+  key: string,
+): Promise<ScreeningRescoreResult> {
+  return call(() =>
+    session.client().POST("/staff/v1/screening-runs/{run_id}/rescore", {
+      body: { title },
+      params: {
+        path: { run_id: runId },
+        header: { "Idempotency-Key": key },
+      },
+    }),
+  );
+}
+
+/** Queue the AI for an application of the run, on the run's rubric. */
+export async function runAi(
+  session: MemorySessionState,
+  runId: string,
   applicationId: string,
   key: string,
+  signal?: AbortSignal,
 ): Promise<void> {
   await call(() =>
     session
       .client()
-      .POST("/staff/v1/applications/{application_id}/ai-assessments", {
-        params: {
-          path: { application_id: applicationId },
-          header: { "Idempotency-Key": key },
+      .POST(
+        "/staff/v1/screening-runs/{run_id}/items/{application_id}/ai-assessments",
+        {
+          params: {
+            path: { run_id: runId, application_id: applicationId },
+            header: { "Idempotency-Key": key },
+          },
+          signal: signal ?? null,
         },
-      }),
+      ),
   );
 }
 
@@ -387,17 +415,9 @@ export function intakePorts(
       return status.state;
     },
     async requestAi(applicationId, key) {
-      await call(() =>
-        session
-          .client()
-          .POST("/staff/v1/applications/{application_id}/ai-assessments", {
-            params: {
-              path: { application_id: applicationId },
-              header: { "Idempotency-Key": key },
-            },
-            signal: signal(),
-          }),
-      );
+      // On the run's rubric, so the board shows the job even for an application
+      // pinned to an older rubric.
+      await runAi(session, context.runId, applicationId, key, signal());
     },
   };
 }

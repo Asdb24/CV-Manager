@@ -33,6 +33,10 @@ import {
   confirmedRows,
   exactValue,
   pendingRows,
+  needsRunAi,
+  rankChanges,
+  rankChangeText,
+  rescoreTitle,
 } from "../apps/desktop/src/screening/matching.ts";
 
 // Synthetic fakes of the server ports: order, keys and recovery only.
@@ -982,6 +986,102 @@ test("the board says why a row has no estimate", () => {
     ),
     "Chờ AI đọc",
   );
+});
+
+test("a row pinned to an older rubric is read like any other on the run's rubric", () => {
+  // A rescore run: the estimate on the run's rubric is shown; the note is the board's.
+  assert.equal(
+    progressText(statusRow({ rubric_matches_run: false })),
+    "Có đề xuất AI",
+  );
+  assert.equal(
+    progressText(statusRow({ rubric_matches_run: false, ai_job: null })),
+    "Chưa yêu cầu AI",
+  );
+});
+
+// --- Rescoring ---------------------------------------------------------------------
+
+test("a rescore asks the AI only for a readable CV with no job on the run's rubric", () => {
+  assert.equal(needsRunAi(statusRow({ ai_job: null })), true);
+  const partial = { ...statusRow().document, extraction: "partial" };
+  assert.equal(
+    needsRunAi(statusRow({ ai_job: null, document: partial })),
+    true,
+  );
+  assert.equal(needsRunAi(statusRow()), false);
+  // A failed job waits for staff to run it again.
+  const failed = { id: "j", state: "failed", error_code: "AI_TIMEOUT" };
+  assert.equal(needsRunAi(statusRow({ ai_job: failed })), false);
+  for (const extraction of [
+    "pending",
+    "running",
+    "unreadable",
+    "failed",
+    null,
+  ]) {
+    const document = { ...statusRow().document, extraction };
+    assert.equal(needsRunAi(statusRow({ ai_job: null, document })), false);
+  }
+  for (const upload of ["none", "receiving", "held"]) {
+    const document = { ...statusRow().document, upload };
+    assert.equal(needsRunAi(statusRow({ ai_job: null, document })), false);
+  }
+});
+
+test("the rank change compares AI orders of the applications both runs estimate", () => {
+  const before = [
+    boardRow("a", 1, estimatedAt("4")),
+    boardRow("b", 2, estimatedAt("3")),
+    boardRow("c", 3, estimatedAt("2")),
+    // Confirmed in the source run: never compared with an estimate.
+    boardRow("scored", 4, confirmedAt("5")),
+    boardRow("gone", 5, estimatedAt("5")),
+  ];
+  const after = [
+    boardRow("a", 1, estimatedAt("2")),
+    boardRow("b", 2, estimatedAt("3")),
+    boardRow("c", 3, estimatedAt("5")),
+    boardRow("scored", 4, estimatedAt("4.5")),
+    boardRow("new", 6, estimatedAt("1")),
+    boardRow("waiting", 7, {}),
+  ];
+  const changes = rankChanges(after, before);
+  assert.deepEqual(Object.fromEntries(changes), {
+    a: { before: 1, after: 3 },
+    b: { before: 2, after: 2 },
+    c: { before: 3, after: 1 },
+  });
+  assert.equal(rankChangeText(changes.get("c")), "Lên 2 bậc");
+  assert.equal(rankChangeText(changes.get("a")), "Xuống 2 bậc");
+  assert.equal(rankChangeText(changes.get("b")), "Giữ nguyên");
+  for (const id of ["scored", "new", "waiting", "gone"])
+    assert.equal(rankChangeText(changes.get(id)), "Chưa so được");
+  // A review hint never moves a row.
+  const hinted = after.map((row) => ({
+    ...row,
+    integrity: {
+      version: "ig-v1",
+      document_id: "d",
+      count: 1,
+      codes: ["INSTRUCTION_LINE"],
+    },
+  }));
+  assert.deepEqual(rankChanges(hinted, before), changes);
+});
+
+test("a rescore title keeps the version and fits the server's limit", () => {
+  assert.equal(
+    rescoreTitle("  Lô tháng 12 (hư cấu) ", 3),
+    "Lô tháng 12 (hư cấu) · chấm lại theo phiên bản 3",
+  );
+  const long = rescoreTitle("Đ".repeat(200), 12);
+  assert.equal(Array.from(long).length, 120);
+  assert.ok(long.endsWith(" · chấm lại theo phiên bản 12"));
+  // A cut never splits a character made of two code units.
+  const wide = rescoreTitle("\u{1F600}".repeat(200), 2);
+  assert.equal(Array.from(wide).length, 120);
+  assert.ok(wide.isWellFormed());
 });
 
 // --- Duplicate checks in the confirm table -------------------------------------------

@@ -135,3 +135,7 @@
 .screening-resume {
   justify-self: start;
 }
+.screening-table .screening-change {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Badge } from "@cv/ui/reference/components/ui/badge";
 import { Button } from "@cv/ui/reference/components/ui/button";
@@ -14,15 +15,19 @@ import {
 import { stageLabels } from "../applications/commands";
 import { IntegrityBadge } from "../applications/integrity-badge";
 import { formatTimestamp, recommendationLabel } from "../format";
+import { getBoard, runAi, type BoardRow, type ScreeningBoard } from "./client";
 import {
-  getBoard,
-  rerunAi,
-  type BoardRow,
-  type ScreeningBoard,
-} from "./client";
-import { confirmedRows, pendingRows, progressText } from "./matching";
+  confirmedRows,
+  needsRunAi,
+  pendingRows,
+  progressText,
+  rankChanges,
+  rankChangeText,
+  type RankChange,
+} from "./matching";
 import { IntakeError } from "./orchestrator";
 import { IntakeProgress } from "./progress";
+import { RescoreAction, useRunAiQueue } from "./rescore";
 import { intakeFor } from "./store";
 import "./style.css";
 
@@ -77,13 +82,7 @@ function OpenReview({ row }: { row: BoardRow }) {
   );
 }
 
-function ConfirmedTable({
-  rows,
-  runVersion,
-}: {
-  rows: BoardRow[];
-  runVersion: number;
-}) {
+function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
   return (
     <Table className="screening-table" aria-label="Hồ sơ đã xác nhận">
       <TableCaption>
@@ -119,12 +118,6 @@ function ConfirmedTable({
                     {confirmed.ai_assisted ? ", có tham khảo đề xuất AI" : ""}
                   </small>
                 )}
-                {confirmed && confirmed.rubric_version !== runVersion && (
-                  <small>
-                    Chấm theo bộ tiêu chí phiên bản {confirmed.rubric_version},
-                    lượt dùng phiên bản {runVersion}
-                  </small>
-                )}
               </TableCell>
               <TableCell className="screening-total">
                 {confirmed?.total == null
@@ -158,20 +151,58 @@ function ConfirmedTable({
   );
 }
 
+/** Notes on a row pinned to another rubric than the run's. */
+function RubricNotes({
+  row,
+  runVersion,
+}: {
+  row: BoardRow;
+  runVersion: number;
+}) {
+  if (row.rubric_matches_run) return null;
+  const elsewhere = row.confirmed_elsewhere;
+  return (
+    <>
+      <small>
+        Hồ sơ chấm theo bộ tiêu chí phiên bản {row.rubric_version ?? "chưa gắn"}
+        ; ước tính theo phiên bản {runVersion} chỉ để so thứ tự.
+      </small>
+      {elsewhere && (
+        <small>
+          Đã xác nhận theo phiên bản {elsewhere.rubric_version} lúc{" "}
+          {formatTimestamp(elsewhere.assessed_at)}.
+        </small>
+      )}
+    </>
+  );
+}
+
 function PendingTable({
   rows,
+  runVersion,
   rerunning,
   onRerun,
+  autoQueue,
+  failures,
+  changes,
+  sourceTitle,
 }: {
   rows: BoardRow[];
+  runVersion: number;
   rerunning: string | null;
   onRerun: (row: BoardRow) => void;
+  autoQueue: boolean;
+  failures: ReadonlyMap<string, string>;
+  changes: Map<string, RankChange> | null;
+  sourceTitle: string | null;
 }) {
   return (
     <Table className="screening-table" aria-label="Hồ sơ chờ xác nhận">
       <TableCaption>
         Thứ tự theo ước tính của AI, chưa phải điểm. Nhân viên mở từng hồ sơ để
         chấm và xác nhận.
+        {changes &&
+          ` Cột thứ tự so với lượt “${sourceTitle ?? "trước"}” chỉ xét các hồ sơ có ước tính AI ở cả hai lượt.`}
       </TableCaption>
       <TableHeader>
         <TableRow>
@@ -182,6 +213,11 @@ function PendingTable({
             Tình trạng
           </TableHead>
           <TableHead scope="col">Ước tính AI</TableHead>
+          {changes && (
+            <TableHead scope="col" className="screening-change">
+              So với lượt trước
+            </TableHead>
+          )}
           <TableHead scope="col" className="screening-action">
             <span className="sr-only">Thao tác</span>
           </TableHead>
@@ -190,6 +226,10 @@ function PendingTable({
       <TableBody>
         {rows.map((row) => {
           const failed = row.ai_job?.state === "failed";
+          // A row the intake never asks for: pinned to an older rubric, no job on the run's.
+          const ask = !autoQueue && !row.rubric_matches_run && needsRunAi(row);
+          const failure = failures.get(row.application_id);
+          const change = changes?.get(row.application_id);
           return (
             <TableRow key={row.application_id}>
               <TableCell>
@@ -198,8 +238,12 @@ function PendingTable({
                 </span>
                 <IntegrityBadge summary={row.integrity} />
                 <small>{stageLabels[row.stage]}</small>
+                <RubricNotes row={row} runVersion={runVersion} />
               </TableCell>
-              <TableCell>{progressText(row)}</TableCell>
+              <TableCell>
+                {progressText(row)}
+                {failure && <small role="alert">{failure}</small>}
+              </TableCell>
               <TableCell>
                 {row.ai_estimate ? (
                   <span className="screening-estimate">
@@ -212,9 +256,21 @@ function PendingTable({
                   <span className="screening-muted">Chưa có</span>
                 )}
               </TableCell>
+              {changes && (
+                <TableCell
+                  className="screening-change"
+                  title={
+                    change
+                      ? `Lượt trước: thứ ${String(change.before)}; lượt này: thứ ${String(change.after)}`
+                      : "Không có ước tính AI ở cả hai lượt"
+                  }
+                >
+                  {rankChangeText(change)}
+                </TableCell>
+              )}
               <TableCell className="screening-action">
                 <span className="screening-actions">
-                  {failed && (
+                  {(failed || ask) && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -225,7 +281,9 @@ function PendingTable({
                     >
                       {rerunning === row.application_id
                         ? "Đang gửi…"
-                        : "Chạy lại AI"}
+                        : failed
+                          ? "Chạy lại AI"
+                          : "Chạy AI theo bộ tiêu chí này"}
                     </Button>
                   )}
                   <OpenReview row={row} />
@@ -261,6 +319,8 @@ export function ScreeningBoardPage({
   const [rerunning, setRerunning] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(() => Date.now());
+  const [canWrite, setCanWrite] = useState(false);
+  const [source, setSource] = useState<ScreeningBoard | null>(null);
   const queue = intakeFor(session, runId);
   const intake = useSyncExternalStore(
     queue?.subscribe ?? noSubscribe,
@@ -298,11 +358,59 @@ export function ScreeningBoardPage({
     };
   }, [session, runId, blocked, pollMs, attempt]);
 
+  // Who may write: the rescore button and the AI queue are for them only.
+  useEffect(() => {
+    const controller = new AbortController();
+    readStaffAccess(session, controller.signal).then(
+      (access) => {
+        setCanWrite(
+          staffAccessMatches(session, access) &&
+            access.permissions.includes("candidate.write"),
+        );
+      },
+      () => {
+        setCanWrite(false);
+      },
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [session]);
+
+  const board = state.kind === "loading" ? null : state.board;
+  const sourceId = board?.run.source?.id ?? null;
+  // The source run's board, once per visit, for the order the AI gave there.
+  useEffect(() => {
+    if (!sourceId || blocked) return;
+    const controller = new AbortController();
+    getBoard(session, sourceId, controller.signal).then(
+      (read) => {
+        setSource(read);
+      },
+      () => {
+        setSource(null);
+      },
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [session, sourceId, blocked]);
+
+  const autoQueue = !!sourceId && canWrite && !blocked;
+  const aiQueue = useRunAiQueue({
+    session,
+    board,
+    active: autoQueue,
+    onQueued: () => {
+      setAttempt((value) => value + 1);
+    },
+  });
+
   async function rerun(row: BoardRow) {
     setRerunning(row.application_id);
     setNotice("");
     try {
-      await rerunAi(session, row.application_id, crypto.randomUUID());
+      await runAi(session, runId, row.application_id, crypto.randomUUID());
       setNotice(
         `Đã xếp hàng AI cho hồ sơ của ${row.candidate_name ?? "ứng viên"}.`,
       );
@@ -318,10 +426,11 @@ export function ScreeningBoardPage({
     }
   }
 
-  const board = state.kind === "loading" ? null : state.board;
   const confirmed = board ? confirmedRows(board.items) : [];
   const pending = board ? pendingRows(board.items) : [];
   const eta = board ? etaText(board, now) : null;
+  const changes =
+    board && source ? rankChanges(board.items, source.items) : null;
   return (
     <div className="screening-page">
       <header className="work-heading">
@@ -332,7 +441,25 @@ export function ScreeningBoardPage({
               ? `${board.run.position_title} · bộ tiêu chí phiên bản ${String(board.run.rubric_version)} · ${String(board.items.length)} hồ sơ`
               : "Bảng xếp hạng một lượt sàng lọc CV theo vị trí."}
           </p>
+          {board?.run.source && (
+            <p>
+              Chấm lại từ lượt{" "}
+              <a href={`#screening/${encodeURIComponent(board.run.source.id)}`}>
+                {board.run.source.title}
+              </a>{" "}
+              (bộ tiêu chí phiên bản {board.run.source.rubric_version} →{" "}
+              {board.run.rubric_version}).
+            </p>
+          )}
         </div>
+        {board && (
+          <RescoreAction
+            session={session}
+            board={board}
+            canWrite={canWrite}
+            blocked={blocked}
+          />
+        )}
         <Button variant="outline" asChild>
           {/* The positions page opens on a company; the position is chosen there. */}
           <a
@@ -377,20 +504,32 @@ export function ScreeningBoardPage({
           {notice}
         </p>
       )}
+      {autoQueue && aiQueue.paused && (
+        <div role="alert" className="screening-failure">
+          <p>Tạm dừng xếp hàng AI cho lượt chấm lại: {aiQueue.paused}</p>
+          <Button variant="outline" onClick={aiQueue.resume}>
+            Tiếp tục xếp hàng AI
+          </Button>
+        </div>
+      )}
+      {autoQueue && !aiQueue.paused && aiQueue.waiting > 0 && (
+        <p role="status" className="screening-eta">
+          Đang xếp hàng AI theo bộ tiêu chí mới: còn {aiQueue.waiting} hồ sơ
+          chưa gửi. Giữ màn hình này mở để gửi tiếp.
+        </p>
+      )}
       {board && (
         <>
           <section className="screening-section" aria-labelledby="confirmed">
             <h2 id="confirmed">Đã xác nhận ({confirmed.length})</h2>
             {confirmed.length === 0 ? (
               <p className="screening-muted">
-                Chưa có hồ sơ nào được nhân viên chấm. Mở một hồ sơ bên dưới để
-                chấm và xác nhận.
+                {board.run.source
+                  ? "Chưa có hồ sơ nào được chấm theo bộ tiêu chí của lượt này. Hồ sơ gắn phiên bản cũ được chấm theo phiên bản đó, nên chỉ có ước tính AI ở đây."
+                  : "Chưa có hồ sơ nào được nhân viên chấm. Mở một hồ sơ bên dưới để chấm và xác nhận."}
               </p>
             ) : (
-              <ConfirmedTable
-                rows={confirmed}
-                runVersion={board.run.rubric_version}
-              />
+              <ConfirmedTable rows={confirmed} />
             )}
           </section>
           <section className="screening-section" aria-labelledby="pending">
@@ -406,8 +545,13 @@ export function ScreeningBoardPage({
             ) : (
               <PendingTable
                 rows={pending}
+                runVersion={board.run.rubric_version}
                 rerunning={rerunning}
                 onRerun={(row) => void rerun(row)}
+                autoQueue={autoQueue}
+                failures={aiQueue.failures}
+                changes={changes}
+                sourceTitle={board.run.source?.title ?? null}
               />
             )}
           </section>
