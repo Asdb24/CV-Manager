@@ -851,17 +851,23 @@ class AiAssessments:
             return RUNNER_STOPPED
         return None
 
-    def create(self, proof: str, key: UUID, application: UUID) -> AiJob:
+    def create(self, proof: str, key: UUID, application: UUID, run: UUID | None = None) -> AiJob:
+        """Queue the AI on the application's pinned rubric, or with `run` on that screening
+        run's rubric (a rescore run's rubric may be newer than the pin)."""
         reason = self.unavailable_reason()
         runner = self.runner
         if reason is not None or runner is None:
-            return self._replay(proof, key, application, reason or RUNNER_STOPPED)
+            return self._replay(proof, key, application, run, reason or RUNNER_STOPPED)
         secret = secrets.token_bytes(SECRET_BYTES)
         with self.assessments.transaction(proof) as tx:
             created = self.assessments.value(
                 tx,
-                "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)",
-                (application, key, runner.runner_id, secret_digest(secret)),
+                "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)"
+                if run is None
+                else "SELECT cv.ai_job_create_v2(%s,%s,%s,%s,%s)",
+                (application, key, runner.runner_id, secret_digest(secret))
+                if run is None
+                else (application, run, key, runner.runner_id, secret_digest(secret)),
             )
             job = AiJob.model_validate(created["job"])
             if created["replayed"]:
@@ -884,12 +890,18 @@ class AiAssessments:
         runner.submit(job.id, secret, built)
         return job
 
-    def _replay(self, proof: str, key: UUID, application: UUID, reason: str) -> AiJob:
+    def _replay(
+        self, proof: str, key: UUID, application: UUID, run: UUID | None, reason: str
+    ) -> AiJob:
         """While AI cannot run, a resent request still gets its job back; a new one is 409."""
         with self.assessments.transaction(proof) as tx:
             # Who may ask and which application come first: 401/403/404 before 409.
             replayed = self.assessments.value(
-                tx, "SELECT cv.ai_job_replay_v1(%s,%s)", (application, key)
+                tx,
+                "SELECT cv.ai_job_replay_v1(%s,%s)"
+                if run is None
+                else "SELECT cv.ai_job_replay_v2(%s,%s,%s)",
+                (application, key) if run is None else (application, run, key),
             )["job"]
         if replayed is not None:
             return AiJob.model_validate(replayed)
@@ -900,6 +912,6 @@ class AiAssessments:
     def latest(self, proof: str, application: UUID) -> AiAssessmentLatest:
         with self.assessments.transaction(proof) as tx:
             value = self.assessments.value(
-                tx, "SELECT cv.ai_assessment_latest_v1(%s)", (application,)
+                tx, "SELECT cv.ai_assessment_latest_v2(%s)", (application,)
             )
         return AiAssessmentLatest.model_validate(value)

@@ -384,6 +384,7 @@ def board_source(rows: list[tuple[UUID, UUID, str]]) -> ScreeningBoardSource:
             ],
             "ai_median_ms": None,
             "as_of": AT,
+            "newer_rubric": None,
         }
     )
 

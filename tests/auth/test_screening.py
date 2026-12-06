@@ -45,8 +45,8 @@ RUNS = "/staff/v1/screening-runs"
 PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
-# The database's head: the ACL snapshot below is taken there (0055 came after 0054).
-HEAD = "0055_integrity_signals"
+# The database's head: the ACL snapshot below is taken there (0055 and 0056 came after 0054).
+HEAD = "0056_screening_rescore"
 
 
 @pytest.fixture
@@ -521,15 +521,18 @@ def test_empty_database_downgrade_restores_privileges_and_upgrade_returns(
         assert migration_revision(w) == HEAD
         with w.connect() as db:
             assert acl_snapshot(db) == head
+            # The API reads the board 0056 added; the 0054 board is no longer granted.
             assert db.execute(
                 "SELECT has_schema_privilege('cv_guard','cv','CREATE'),"
-                "has_function_privilege('cv_runtime','cv.screening_board_v1(uuid,cv.digest)',"
+                "has_function_privilege('cv_runtime','cv.screening_board_v2(uuid,cv.digest)',"
                 "'EXECUTE'),"
-                "has_function_privilege('cv_public','cv.screening_board_v1(uuid,cv.digest)',"
+                "has_function_privilege('cv_public','cv.screening_board_v2(uuid,cv.digest)',"
                 "'EXECUTE'),"
                 "has_function_privilege('cv_runtime',"
-                "'cv.screening_document_v1(uuid,uuid,cv.digest)','EXECUTE')"
-            ).fetchone() == (False, True, False, False)
+                "'cv.screening_document_v1(uuid,uuid,cv.digest)','EXECUTE'),"
+                "has_function_privilege('cv_runtime','cv.screening_board_v1(uuid,cv.digest)',"
+                "'EXECUTE')"
+            ).fetchone() == (False, True, False, False, False)
             # Every new SECURITY DEFINER function is guard-owned with a fixed search_path.
             assert db.execute(
                 "SELECT count(*) FROM pg_proc WHERE pronamespace='cv'::regnamespace "

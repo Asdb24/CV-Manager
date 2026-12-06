@@ -11,6 +11,7 @@ from cv_api.screening import guess_display_name, preview_contacts
 from cv_foundation.rubric_contracts import RubricDefinition
 from cv_foundation.screening_contracts import (
     AiEstimate,
+    NewerRubric,
     ScreeningBoardSource,
     ScreeningProposalSource,
     ScreeningRunCreate,
@@ -111,6 +112,7 @@ def source(items: list[dict[str, Any]], rubric_id: Any) -> ScreeningBoardSource:
             "items": items,
             "ai_median_ms": 150000,
             "as_of": AT.isoformat(),
+            "newer_rubric": None,
         }
     )
 
@@ -196,6 +198,37 @@ def test_board_never_puts_an_estimate_on_a_confirmed_row() -> None:
     assert not other.rubric_matches_run and other.ai_estimate is None
     dumped = result.model_dump(mode="json")
     assert "recommendation" not in dumped["items"][1]["ai_estimate"]
+
+
+def test_a_score_on_another_rubric_is_a_note_and_the_estimate_ranks_the_row() -> None:
+    """A rescore run: the application is pinned to the older rubric staff scored it on."""
+    rubric_id = uuid4()
+    older = item(uuid4(), levels={"a": 5, "b": 4}, total="2.00")
+    older["assessment"]["rubric_version"] = 1
+    result = board(source([older], rubric_id))
+    [row] = result.items
+    assert not row.rubric_matches_run and row.confirmed is None
+    assert row.confirmed_elsewhere is not None
+    assert (row.confirmed_elsewhere.total, row.confirmed_elsewhere.rubric_version) == ("2.00", 1)
+    assert row.ai_estimate is not None and row.ai_estimate.total == "4.50"
+    # On the run's own rubric the same score is the row's confirmed score, and no note.
+    same = board(source([item(rubric_id, levels={"a": 5, "b": 4}, total="2.00")], rubric_id))
+    assert same.items[0].confirmed is not None and same.items[0].confirmed_elsewhere is None
+    assert same.items[0].ai_estimate is None
+
+
+def test_the_board_passes_on_the_newer_rubric() -> None:
+    rubric_id = uuid4()
+    offered = source([], rubric_id).model_copy(
+        update={
+            "newer_rubric": NewerRubric(
+                rubric_definition_id=uuid4(), rubric_version=3, rescore_run_id=None
+            )
+        }
+    )
+    result = board(offered)
+    assert result.newer_rubric == offered.newer_rubric
+    assert board(source([], rubric_id)).newer_rubric is None
 
 
 def test_run_title_is_one_trimmed_line() -> None:

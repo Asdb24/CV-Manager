@@ -651,17 +651,17 @@ def test_latest_reads_the_newest_job_and_proposal(recruitment: Recruitment) -> N
     r = recruitment
     application = r.create()
     target = application_id(application)
-    assert staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (target,)) == {
+    assert staff_call(r, "SELECT cv.ai_assessment_latest_v2(%s)", (target,)) == {
         "job": None,
         "proposal": None,
     }
     stored = completed_proposal(r, application)
     newer = create_job(r, application)["job"]
-    latest = staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (target,))
+    latest = staff_call(r, "SELECT cv.ai_assessment_latest_v2(%s)", (target,))
     # A new run is visible while the previous proposal stays readable.
     assert latest["job"] == newer and latest["proposal"] == stored
     with pytest.raises(psycopg.Error, match="APPLICATION_NOT_FOUND"):
-        staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (uuid4(),))
+        staff_call(r, "SELECT cv.ai_assessment_latest_v2(%s)", (uuid4(),))
 
 
 def source_rows(r: Recruitment) -> list[tuple[Any, ...]]:
@@ -689,7 +689,7 @@ def test_a_job_fixes_its_upload_and_the_proposal_says_where_it_stands(
     assert stored["source"] == {"document_id": first, "version_number": 1, "state": "current"}
     # A newer upload: the proposal keeps its source and says its quotes belong to the older one.
     second = document_of(r, store_upload(r, application, "a" * 64))
-    shown = staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (target,))["proposal"]
+    shown = staff_call(r, "SELECT cv.ai_assessment_latest_v2(%s)", (target,))["proposal"]
     assert shown["source"] == {"document_id": first, "version_number": 1, "state": "replaced"}
     # A job queued now reads the newer one.
     newer = create_job(r, application)["job"]
@@ -710,7 +710,7 @@ def test_a_job_fixes_its_upload_and_the_proposal_says_where_it_stands(
             "UPDATE cv.file_intent SET storage_removed_at=now() WHERE storage_document_id=%s",
             (first,),
         )
-    shown = staff_call(r, "SELECT cv.ai_assessment_latest_v1(%s)", (target,))["proposal"]
+    shown = staff_call(r, "SELECT cv.ai_assessment_latest_v2(%s)", (target,))["proposal"]
     assert shown["source"] == {"document_id": first, "version_number": 1, "state": "unavailable"}
 
 
