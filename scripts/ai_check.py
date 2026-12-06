@@ -107,12 +107,16 @@ from cv_worker.local_ai.ai1 import (
     with_repair,
 )
 from cv_worker.local_ai.ai2 import SYSTEMONE_PATH, ai2_request
+from cv_worker.local_ai.backends import gpu_backends
 from cv_worker.local_ai.citations import Span, redact_pages
+from cv_worker.local_ai.devices import Provenance
 from cv_worker.local_ai.manifest import VerificationState, check, load_manifest
 from cv_worker.local_ai.pipeline import Outcome, evaluate, evaluate_batch
 from cv_worker.local_ai.qualification import prompt_digests
 from cv_worker.local_ai.supervisor import (
     MESSAGES_VI,
+    Admission,
+    GpuBackend,
     Launcher,
     LocalAIError,
     LocalAIPaths,
@@ -387,6 +391,9 @@ class RoleRecord(ClosedModel):
     error_code: str | None
     # Free physical memory right before this start was asked for.
     available_memory_bytes: int | None = None
+    # Where it ran (docs/design/GPU_DEVICE.md): the CPU build, or a GPU build and its device.
+    backend: str = "cpu"
+    device: str | None = None
 
 
 class CriterionTiming(ClosedModel):
@@ -579,6 +586,8 @@ class Report(ClosedModel):
     # mode. Their time is still in the wall_ms of the CVs they were started for.
     unattributed_runs: list[RoleRecord] = Field(default_factory=list)
     prd_checks: list[PrdCheck] = Field(default_factory=list)
+    # Every GPU device the probe tried before admitting one (Supervisor.admissions).
+    admissions: list[Admission] = Field(default_factory=list)
 
 
 def _numbers(value: object) -> dict[str, float] | None:
@@ -712,9 +721,14 @@ class MeasuredSupervisor(Supervisor):
     """The production Supervisor; each model block also leaves a RoleRecord behind."""
 
     def __init__(
-        self, settings: LocalAISettings, paths: LocalAIPaths, launcher: Launcher = popen_launcher
+        self,
+        settings: LocalAISettings,
+        paths: LocalAIPaths,
+        launcher: Launcher = popen_launcher,
+        *,
+        gpus: Sequence[GpuBackend] = (),
     ) -> None:
-        super().__init__(settings, paths, launcher)
+        super().__init__(settings, paths, launcher, gpus=gpus)
         self.recorder = Recorder()
 
     @contextmanager
@@ -737,13 +751,16 @@ class MeasuredSupervisor(Supervisor):
                     peak_working_set_bytes=current.peak_working_set_bytes if current else None,
                     error_code=current.code if current else None,
                     available_memory_bytes=memory,
+                    backend=current.backend if current else "cpu",
+                    device=current.device if current else None,
                 )
             )
 
 
 def server_options(supervisor: Supervisor, role: ModelRole) -> list[str]:
-    """The llama-server options of a role, without the port, the key or local paths."""
-    argv = supervisor.argv(role, 0, "")
+    """The llama-server options of a role, without the port, the key or local paths: on the
+    backend of the last batch (Supervisor.current_argv)."""
+    argv = supervisor.current_argv(role)
     options = argv[1:]
     out: list[str] = []
     for index, value in enumerate(options):
@@ -1105,7 +1122,8 @@ def measure_cv(
     code: str | None = None
     message: str | None = None
     try:
-        draft = evaluate(supervisor, inp, settings)
+        with supervisor.batch():
+            draft = evaluate(supervisor, inp, settings)
     except LocalAIError as error:
         code, message = error.code, error.message_vi
     except Exception as error:
@@ -1219,7 +1237,8 @@ def measure_batch(
 
     outcomes: Sequence[Outcome | Exception]
     try:
-        outcomes = evaluate_batch(supervisor, inputs, settings, done, spent)
+        with supervisor.batch():
+            outcomes = evaluate_batch(supervisor, inputs, settings, done, spent)
     except Exception as error:
         outcomes = [error] * len(inputs)
     wall_ms = _elapsed_ms(started)
@@ -1568,10 +1587,12 @@ def run_check(
     count: int | None = None,
     launcher: Launcher = popen_launcher,
     host: Machine | None = None,
+    gpus: Sequence[GpuBackend] = (),
 ) -> Report:
     """Evaluate the first `count` CVs on one Supervisor, one by one or in batches. `host` is
-    the machine state measured before; measured here when not given."""
-    supervisor = MeasuredSupervisor(settings, paths, launcher)
+    the machine state measured before; measured here when not given. `gpus`: the GPU backends
+    `settings.device` may run on (backends.gpu_backends)."""
+    supervisor = MeasuredSupervisor(settings, paths, launcher, gpus=gpus)
     measured_host = host if host is not None else machine()
     cvs = fixture.cvs[:count] if count is not None else fixture.cvs
     records: list[CvRecord] = []
@@ -1594,6 +1615,7 @@ def run_check(
             totals=totals(records, settings, batch_wall_ms / 1000 if mode == "batch" else None),
             unattributed_runs=list(unattributed),
             prd_checks=prd_checks(fixture, records),
+            admissions=list(supervisor.admissions),
         )
 
     started_at = datetime.now(UTC).isoformat()
@@ -1900,6 +1922,22 @@ def _utf8_stdout() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
+def device_setup(
+    settings: Settings, log_root: Path
+) -> tuple[list[GpuBackend] | None, Provenance | None]:
+    """The GPU backends `local_ai.device` may run on, and for a device named outright (cuda,
+    vulkan) the build every report of the run is on; (None, None) when that device has no
+    usable backend. "auto" records its backend per model run (RoleRecord.backend)."""
+    gpus = gpu_backends(settings, log_root)
+    device = settings.local_ai.device
+    if device in ("cuda", "vulkan"):
+        named = [gpu for gpu in gpus if gpu.kind == device]
+        if not named:
+            return None, None
+        return gpus, named[0].provenance
+    return gpus, None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     _utf8_stdout()
     args = arguments().parse_args(argv)
@@ -1940,6 +1978,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ai_corpus.HoldoutRefused as error:
         print(str(error), file=sys.stderr)
         return 2
+    gpus, measured_on = device_setup(settings, paths.log_root)
+    if gpus is None:
+        print(
+            f"Không dùng được backend {settings.local_ai.device}: chưa cấu hình, manifest không "
+            "đọc được hoặc không ghim mã băm của cấu hình này (docs/design/GPU_DEVICE.md).",
+            file=sys.stderr,
+        )
+        return 2
     alive = running_servers(paths.server.name)
     if alive:
         print(
@@ -1966,8 +2012,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         git_head=_git_head(),
         git_dirty=dirty,
         git_tree_sha256=tree,
-        runtime_tag=manifest.runtime_tag,
-        manifest_sha256=hashlib.sha256(Path(dependencies.model_manifest).read_bytes()).hexdigest(),
+        runtime_tag=measured_on.runtime_tag if measured_on else manifest.runtime_tag,
+        manifest_sha256=(
+            measured_on.manifest_digest
+            if measured_on
+            else hashlib.sha256(Path(dependencies.model_manifest).read_bytes()).hexdigest()
+        ),
         readiness=verification.code,
     )
     report = run_check(
@@ -1980,6 +2030,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         output=output,
         count=args.cvs,
         host=host,
+        gpus=gpus,
     )
     print(table(report))
     print(f"Báo cáo: {output}")

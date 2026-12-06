@@ -15,7 +15,7 @@ depends on it: if the AI fails or is missing, staff score manually.
 | --- | --- | --- |
 | Model | Qwen3.5-4B Instruct, GGUF | LiquidAI d1-3B, GGUF |
 | License | Apache 2.0 | LFM Open License v1.0 (see section 8) |
-| Runtime | `llama-server` from one pinned llama.cpp release, Windows x64 CPU | same |
+| Runtime | `llama-server` from one pinned llama.cpp release, Windows x64 CPU; a CUDA or Vulkan build of the same release is a definition of its own (`docs/design/GPU_DEVICE.md`) | same |
 | Input | Full CV text (private contact context, the name heading and the values of labelled personal attribute lines such as age or photo removed), JD, rubric criteria with level descriptions | Per criterion: title, description, five level descriptions, AI 1 quotes that passed validation |
 | Output | JSON: per criterion keywords, verbatim quotes each with an evidence kind (DECLARED, CONTEXTUAL, SUPPORTED), a status (MATCH, PARTIAL, NOT_SHOWN), explanation, what the CV does not show yet; summary; items to verify; interview questions (Vietnamese) | Level 1–5 or Unknown per criterion |
 
@@ -62,7 +62,9 @@ Before the holdout run, the following are fixed and recorded in one manifest:
   validated quotes (`pipeline.consistent`), which name heading is hidden
   (`citations.headline_name`) and which personal attribute lines are hidden
   (`citations.without_attributes`);
-- the target laptop profile (CPU model, core count, RAM, Windows build, power plan).
+- the target laptop profile (CPU model, core count, RAM, Windows build, power plan), and the
+  backend the models run on (`local_ai.device`: the CPU build, or a CUDA or Vulkan build with
+  its own manifest, GPU model and driver version).
 
 Changing any of these after the holdout run creates a new definition. A new definition needs a
 new holdout (section 6).

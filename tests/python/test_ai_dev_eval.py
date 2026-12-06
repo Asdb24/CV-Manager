@@ -17,12 +17,14 @@ from cv_foundation.ai_proposal_contracts import (
     AiQuote,
     AiStatus,
 )
+from cv_worker.local_ai.devices import GPU_ORDER
 from cv_worker.local_ai.manifest import Verification, VerificationState
 from cv_worker.local_ai.supervisor import (
     LocalAIPaths,
     ModelFile,
     ModelRole,
     Supervisor,
+    _Target,
     console_log,
 )
 from test_local_ai_supervisor import FakeLauncher, settings
@@ -1225,10 +1227,14 @@ def test_the_server_log_files_are_those_the_supervisor_writes(tmp_path: Path) ->
     paths = fake_paths(tmp_path)
     supervisor = Supervisor(settings(), paths, FakeLauncher())
     expected = {paths.log_root}
+    # The CPU build's logs and each GPU build's (docs/design/GPU_DEVICE.md), whose server
+    # shares the log folder (backends.gpu_backends).
+    targets = [None, *(_Target(backend=kind, paths=paths, preflight=None) for kind in GPU_ORDER)]
     for role in ModelRole:
-        console = console_log(supervisor.argv(role, 0, ""))
-        assert console is not None
-        expected |= {supervisor.log_path(role), console}
+        for target in targets:
+            console = console_log(supervisor.argv(role, 0, "", target))
+            assert console is not None
+            expected |= {supervisor.log_path(role, target), console}
     assert set(ai_dev_eval.log_files(paths)) == expected
 
 

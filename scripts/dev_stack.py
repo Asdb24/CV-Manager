@@ -66,6 +66,8 @@ def api_settings(stack: dict[str, Any]) -> tuple[Path, Settings]:
     # The written config lives in .local/dev, so the local AI roots must not stay relative.
     for root in ["model_root", "runtime_root"]:
         raw["dependencies"][root] = str((ROOT / raw["dependencies"][root]).resolve())
+    for backend in raw["dependencies"].get("gpu_backends", {}).values():
+        backend["runtime_root"] = str((ROOT / backend["runtime_root"]).resolve())
     settings = Settings.model_validate(raw)
     path = STATE / "api.json"
     write_private(path, raw)

@@ -448,6 +448,66 @@ npm run dev:desktop -- --config infra/config/development.json --profile developm
 Mở địa chỉ desktop trong `infra/config/development.json` (mặc định `http://127.0.0.1:1427`),
 chọn "Cục bộ" và đăng nhập bằng tài khoản trong `.local/dev/admin.json`.
 
+### AI local trên GPU (tùy chọn)
+
+Thiết kế và số đo: [docs/design/GPU_DEVICE.md](../design/GPU_DEVICE.md). Mặc định
+`local_ai.device` là `"cpu"`: mọi thứ chạy như trên. Mỗi bản build GPU là một định nghĩa AI
+riêng, có manifest riêng (`contracts/model-manifest-cuda.json`,
+`contracts/model-manifest-vulkan.json`). Manifest gồm:
+
+- runtime của bản build đó, ghim SHA-256;
+- cùng hai mô hình như CPU;
+- digest `prompts` của cấu hình trên backend đó (`-ngl 99`);
+- đáp án đo được của phép thử d1 (`probe`);
+- `auto_select`.
+
+1. Cài runtime từ gói chính thức của b11681. Script từ chối gói có SHA-256 khác bản phát hành, và
+   chỉ chép các file máy chủ nạp:
+
+   ```powershell
+   uv run python -m scripts.gpu_backend install cuda --zip llama-b11681-bin-win-cuda-13.4-x64.zip --zip cudart-llama-bin-win-cuda-13.4-x64.zip
+   uv run python -m scripts.gpu_backend install vulkan --zip llama-b11681-bin-win-vulkan-x64.zip
+   ```
+
+   Hai lệnh này giải nén vào `.local/runtime-cuda` và `.local/runtime-vulkan`.
+2. Khai báo trong `dependencies.gpu_backends` của cấu hình:
+
+   ```json
+   "gpu_backends": {
+     "cuda": {"model_manifest": "contracts/model-manifest-cuda.json", "runtime_root": ".local/runtime-cuda"},
+     "vulkan": {"model_manifest": "contracts/model-manifest-vulkan.json", "runtime_root": ".local/runtime-vulkan"}
+   }
+   ```
+3. Chọn `local_ai.device`:
+   - `"cuda"` hoặc `"vulkan"`: chỉ chạy bản đó. Không dùng được thì việc AI lỗi
+     `AI_DEVICE_UNAVAILABLE`, không lùi về CPU. Dùng chế độ này để đo.
+   - `"auto"`: thử CUDA rồi Vulkan rồi CPU. Chỉ thử bản có `"auto_select": true` trong manifest.
+     Thiết bị phải có VRAM trống ≥ cỡ d1 + `vram_headroom_bytes` (1 GiB), và phép thử phải xong
+     trong `probe_max_ms` (2 000 ms; card rời khoảng 0,05–0,1 s, đồ họa tích hợp khoảng 0,9 s,
+     CPU khoảng 3 s) với xác suất lệch ≤ `probe_tolerance` (0,01), và hai lần trả lời cuối phải
+     giống hệt nhau. Trong một bản build, thiết bị
+     nhanh nhất được chọn. Đồ họa tích hợp cũng được dùng khi không có card rời (chủ dự án quyết
+     định ngày 05/12/2026).
+
+   Mỗi lô CV chạy trên đúng một thiết bị. Đề xuất ghi `runtime_tag` (`b11681-cuda`…) và
+   `manifest_digest` của bản đã chạy.
+4. Đổi cấu hình hay prompt thì phải ghi lại manifest. Lệnh sau đo lại phép thử trên thiết bị
+   nhanh nhất của backend, và luôn ghi `"auto_select": false`:
+
+   ```powershell
+   uv run python -m scripts.gpu_backend manifest cuda --config infra/config/development.json
+   ```
+5. Đo kết quả GPU so với CPU trên bộ CV phát triển:
+
+   ```powershell
+   uv run python -m scripts.ai_check --config <cấu hình device cpu> --fixture tests/fixtures/ai/corpus/dev/g1_software --label cpu-g1
+   uv run python -m scripts.ai_check --config <cấu hình device cuda> --fixture tests/fixtures/ai/corpus/dev/g1_software --label cuda-g1
+   uv run python -m scripts.gpu_backend compare --base ".local/ai-check/cpu-*.json" --other ".local/ai-check/cuda-*.json"
+   ```
+
+   Lệnh cuối báo tỉ lệ tiêu chí cùng mức, cùng trạng thái và cùng trích dẫn, kèm thời gian mỗi
+   CV. Chủ dự án chấp nhận mức khác biệt thì mới sửa `auto_select` thành `true`.
+
 ## Test giao diện M1 (Playwright)
 
 Chạy trên môi trường phát triển vừa dựng lại, để dữ liệu ở trạng thái ban đầu:
