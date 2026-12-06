@@ -660,6 +660,29 @@ def test_a_year_only_heading_and_its_mid_year_roles_are_one_job() -> None:
     assert result.notes == ()
 
 
+def test_month_dated_roles_date_their_year_only_heading() -> None:
+    # The roles chain through "2018 – 2023" with months, so a job beside it in an edge year
+    # is compared month by month, and the company stays one job.
+    assert _overlaps(
+        _assertion("work_period", _y(2018), _y(2023), quote="Công ty A, 2018 – 2023"),
+        _assertion("work_period", _ym(2018, 1), _ym(2020, 6), quote="- Nhân viên"),
+        _assertion("work_period", _ym(2020, 7), _ym(2023, 12), quote="- Trưởng nhóm"),
+        _assertion("work_period", _ym(2022, 6), _ym(2023, 6), quote="Cộng tác viên công ty B"),
+    ) == [(Month(year=2022, month=6), Month(year=2023, month=6))]
+    assert _overlaps(
+        _assertion("work_period", _y(2018), _y(2022), quote="Công ty A, 2018 – 2022"),
+        _assertion("work_period", _ym(2018, 1), _ym(2020, 6), quote="- Kỹ sư phần mềm"),
+        _assertion("work_period", _ym(2020, 7), _ym(2022, 12), quote="- Trưởng nhóm"),
+        _assertion("work_period", _ym(2018, 3), _ym(2019, 9), quote="Freelance công ty B"),
+    ) == [(Month(year=2018, month=3), Month(year=2019, month=9))]
+    assert _overlaps(
+        _assertion("work_period", _y(2019), _open(), quote="Công ty A, 2019 – nay"),
+        _assertion("work_period", _ym(2019, 1), _ym(2021, 12), quote="- Nhân viên"),
+        _assertion("work_period", _ym(2022, 1), _open(), quote="- Trưởng nhóm"),
+        _assertion("work_period", _ym(2019, 6), _ym(2021, 3), quote="Cộng tác viên công ty B"),
+    ) == [(Month(year=2019, month=6), Month(year=2021, month=3))]
+
+
 def test_a_side_job_starting_in_the_handover_month_leaves_the_chain_whole() -> None:
     assert _overlaps(
         _assertion("work_period", _ym(2019, 1), _open(), quote="Công ty TNHH ABC"),

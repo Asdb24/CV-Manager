@@ -1,7 +1,7 @@
 """Neutral CV timeline built from normalized work and education assertions."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -360,8 +360,11 @@ def _chain(heading: _ResolvedSpan, nested: Sequence[tuple[int, _ResolvedSpan]]) 
     return [nested[k][0] for k in sorted(forward & backward)]
 
 
-def _detail_lines(work_entries: Sequence[_ResolvedSpan]) -> set[int]:
-    """Positions of work lines that only detail another line's job.
+def _detail_lines(
+    work_entries: Sequence[_ResolvedSpan],
+) -> tuple[set[int], dict[int, _ResolvedSpan]]:
+    """Positions of work lines that only detail another line's job, and the headings their
+    roles date more precisely.
 
     A CV often writes one job as a heading and its roles under it: "Công ty A, 06/2019 – nay"
     then "Nhân viên, 06/2019 – 12/2021" and "Trưởng nhóm, 01/2022 – nay". A line inside a
@@ -369,8 +372,13 @@ def _detail_lines(work_entries: Sequence[_ResolvedSpan]) -> set[int]:
     end (see _chain), or when it shares the heading's start or closed end (two current jobs
     share only today). A role is drawn but neither paired with another job as a second
     position nor counted as a separate short job; its heading stands for the whole job. Of
-    two equal lines the later one is the role."""
+    two equal lines the later one is the role.
+
+    A heading that gives only years ("Công ty A, 2018 – 2023") is dated by the month-dated
+    roles that chain through it: the job runs from the first role's start to the last one's
+    end, so a job held beside it in 2018 is compared month by month."""
     roles: set[int] = set()
+    dated: dict[int, _ResolvedSpan] = {}
     for h, heading in enumerate(work_entries):
         nested = [
             (i, entry)
@@ -381,7 +389,21 @@ def _detail_lines(work_entries: Sequence[_ResolvedSpan]) -> set[int]:
         ]
         if not nested:
             continue
-        roles.update(_chain(heading, nested))
+        chain = _chain(heading, nested)
+        roles.update(chain)
+        members = [work_entries[i] for i in chain]
+        if (
+            members
+            and heading.span.approximate
+            and all(m.start_has_month and m.end_has_month for m in members)
+        ):
+            dated[h] = replace(
+                heading,
+                start_idx=min(m.start_idx for m in members),
+                end_idx=max(m.end_idx for m in members),
+                start_has_month=True,
+                end_has_month=True,
+            )
         for i, entry in nested:
             same_start = entry.start_idx == heading.start_idx
             same_end = (
@@ -391,13 +413,15 @@ def _detail_lines(work_entries: Sequence[_ResolvedSpan]) -> set[int]:
             )
             if same_start or same_end:
                 roles.add(i)
-    return roles
+    return roles, dated
 
 
 def _jobs(work_entries: Sequence[_ResolvedSpan]) -> list[_ResolvedSpan]:
-    """One line per job, for pairing and counting: every work line but the roles."""
-    roles = _detail_lines(work_entries)
-    return [entry for i, entry in enumerate(work_entries) if i not in roles]
+    """One line per job, for pairing and counting: every work line but the roles, a year-only
+    heading carrying the months its roles give it (see _detail_lines). Sorted by start."""
+    roles, dated = _detail_lines(work_entries)
+    jobs = [dated.get(i, entry) for i, entry in enumerate(work_entries) if i not in roles]
+    return sorted(jobs, key=lambda entry: (entry.start_idx, entry.end_idx))
 
 
 def _overlap_notes(
