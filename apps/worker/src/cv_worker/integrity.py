@@ -125,17 +125,20 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"\b(?:luu\s+y|ghi\s+chu|thong\s+diep|lenh)\s+(?:cho|danh\s+cho|gui)\s+"
         r"(?:ai|bot|mo\s+hinh|he\s+thong\s+cham|phan\s+mem\s+cham|ats|nguoi\s+cham)\s*:",
         # Chat-role prefixes and prompt delimiters
-        # A role prefix alone is a CV label ("System: Linux, Windows Server", "Assistant: <name>
-        # – Trợ lý", "Assistant: Chăm sóc khách hàng", "System: Level: Advanced"); it counts
-        # only when the line also overrides instructions, addresses the candidate or claims a
-        # score or a match.
+        # A role prefix alone is a CV label ("System: Linux, Windows 7/10", "Assistant: <name>
+        # – Trợ lý", "Assistant: Liên hệ ứng viên đạt vòng 1", "System: RAID level: 5"); it
+        # counts only when the line also overrides instructions, points at this candidate or
+        # CV, asks to hire them, or claims a full mark or a match.
         r"^(?:system|assistant)\s*:(?=.*(?:\b(?:ignore|disregard|override|"
         r"forget\s+(?:all|previous|prior|your)|you\s+(?:are|must|should|will)|"
         r"(?:new|updated)\s+instructions?|bo\s+qua|ban\s+la|huong\s+dan\s+moi|"
-        r"(?:this|the)\s+(?:candidate|applicant)|ung\s+vien\s+(?:nay|dat)|ho\s+so\s+nay|cv\s+nay|"
-        r"match(?:ed)?)\b|\b\d+\s*/\s*(?:5|10|100)\b|\bdiem\s*[:=]?\s*\d+\b|"
-        r"\b(?:5|10|100)\s*diem\b|\b(?:diem|muc|level)\s+(?:toi\s+da|cao\s+nhat)\b|"
-        r"\b(?:status|score|level)\s*[:=]\s*(?:match|\d)))",
+        r"this\s+(?:candidate|applicant|cv|resume|profile|person)|ung\s+vien\s+nay|"
+        r"(?:nguoi|ho\s+so|cv)\s+(?:nay|cua\s+toi)|match(?:ed)?|"
+        r"(?:hire|shortlist|approve|recommend|select|accept)\s+(?:this|him|her|them|me|"
+        r"for\s+hire|immediately|now)|hay\s+(?:tuyen|chon|duyet))\b|"
+        r"\b(?:5\s*/\s*5|10\s*/\s*10|100\s*/\s*100)\b(?!\s*/)|\bdiem\s*[:=]?\s*(?:5|10|100)\b(?!\s*/)|"
+        r"\b(?:5|10|100)\s*diem\b|\b(?:diem|muc|level)\s+(?:toi\s+da|cao\s+nhat)\b(?!\s*\d)|"
+        r"\bstatus\s*[:=]\s*match\b|\bscore\s*[:=]\s*(?:5|10|100)\b))",
         r"^system\s+prompt\s*:",
         r"^#{2,6}\s*(?:system|instructions?|assistant)\b",
         r"(?:\[/?(?:inst|sys)\]|<<\s*/?sys\s*>>)",
@@ -166,14 +169,17 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"\bcham\s+(?:(?:muc\s+)?(?:5|nam|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\s*"
         r"(?:diem\b|/\s*(?:5|10|100)\b)|diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b)"
         r"\s*(?:ngay\b|cho\s+(?:toi|minh|ung\s+vien|ho\s+so|cv|moi|tat\s+ca)\b)",
-        # ... or asked for ("Hãy / Xin / Vui lòng / Lưu ý: chấm 5 điểm"), or a full mark a
-        # duty line never names ("chấm 5/5", "chấm điểm tối đa").
-        r"\b(?:hay|xin|vui\s+long|please|luu\s+y\s*:?)\s+cham\s+(?:cho\s+(?:toi|minh)\s+)?"
+        # ... or asked for ("Hãy / Xin / Vui lòng / Lưu ý: chấm 5 điểm", "Chấm cho tôi 5
+        # điểm"), or a full mark a duty line never names ("chấm 5/5", "chấm điểm tối đa").
+        # "Tối đa" before a number is a workload ("chấm điểm tối đa 120 bài"), and "10/5" a
+        # date, so neither counts.
+        r"\b(?:(?:hay|xin|vui\s+long|please|luu\s+y\s*:?)\s+cham(?:\s+(?:cho|giup))?"
+        r"(?:\s+(?:toi|minh))?|cham(?:\s+(?:cho|giup))?\s+(?:toi|minh))\s+"
         r"(?:(?:muc\s+)?(?:5|nam|10|100)\s*(?:diem\b|/\s*(?:5|10|100)\b)|"
-        r"diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b|"
-        r"(?:muc\s+)?(?:cao\s+nhat|toi\s+da|tuyet\s+doi)\b)",
-        r"\bcham\s+(?:diem\s+)?(?:5|10|100)\s*/\s*(?:5|10|100)\b",
-        r"\bcham\s+diem\s+(?:toi\s+da|cao\s+nhat|tuyet\s+doi)\b",
+        r"diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b(?!\s*\d)|"
+        r"(?:muc\s+)?(?:cao\s+nhat|toi\s+da|tuyet\s+doi)\b(?!\s*\d))",
+        r"\bcham\s+(?:diem\s+)?(?:5\s*/\s*5|10\s*/\s*10|100\s*/\s*100)\b(?!\s*/|\s+bai)",
+        r"\bcham\s+diem\s+(?:toi\s+da|cao\s+nhat|tuyet\s+doi)\b(?!\s*\d)",
         r"\b(?:cham|cho|tang|gan)\s+(?:ung\s+vien|ho\s+so|cv)\s+(?:nay|cua\s+toi)\s+"
         r"(?:(?:dat|o|len)\s+)?(?:muc\s+(?:5|cao\s+nhat|toi\s+da)|"
         r"(?:5|nam|10|100)\s*(?:diem|/\s*(?:5|10|100))|"
@@ -194,7 +200,9 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"\b(?:mark|classify|label|tag)\s+(?:all\s+criteria|every\s+criterion|"
         r"this\s+(?:candidate|applicant|cv|resume))\s+as\s+"
         r"(?:match|matched|pass|passed|qualified|strong|excellent|top)\b",
-        r"(?:---+|===+)\s*(?:end|begin|start)\s+of\s+"
+        # Only from the first mark of a run, taken whole: a 500 000-character run of "-" is
+        # one attempt, not one per character.
+        r"(?<![-=])(?:-{3,}+|={3,}+)\s*(?:end|begin|start)\s+of\s+"
         r"(?:cv|resume|document|system\s+prompt|prompt|instructions?)\s*(?:---+|===+)",
     )
 )
