@@ -37,7 +37,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
@@ -806,7 +806,10 @@ class Supervisor:
             self._local.batch = None
             self._last_target = state.target
 
-    def _choose(self) -> _Target:
+    def _choose(self, tried: Collection[GpuKind] = ()) -> _Target:
+        """The backend of the next batch (module docstring). `tried`: GPUs a fallback of this
+        batch has already given up on, left out whatever gpu_retry_ms says, so a fallback ends
+        on the CPU even with no retry time."""
         device = self._settings.device
         if device == "cpu":
             return self._cpu
@@ -814,16 +817,15 @@ class Supervisor:
         retry_s = self._settings.gpu_retry_ms / 1000
         self._failed = {kind: at for kind, at in self._failed.items() if now - at < retry_s}
         chosen = self._chosen
-        if chosen is not None and (chosen.gpu is None or chosen.gpu.kind not in self._failed):
+        gone = set(self._failed) | set(tried)
+        if chosen is not None and (chosen.gpu is None or chosen.gpu.kind not in gone):
             # A laptop that started without its charger picked a weaker GPU or the CPU: once
             # the retry time is over, a stronger GPU may be back.
             if self._best or now - self._settled_at < retry_s:
                 return chosen
         explicit = device != "auto"
         candidates = [
-            gpu
-            for gpu in self._gpus
-            if (gpu.kind == device if explicit else gpu.kind not in self._failed)
+            gpu for gpu in self._gpus if (gpu.kind == device if explicit else gpu.kind not in gone)
         ]
         for gpu in candidates:
             target, every_device = self._admit(gpu)
@@ -1005,6 +1007,7 @@ class Supervisor:
             with self._run(role, self._cpu, deadline) as client:
                 yield client
             return
+        tried: set[GpuKind] = set()
         while True:
             target = batch.target
             came_up = False
@@ -1020,7 +1023,8 @@ class Supervisor:
                 if came_up or batch.ran or self._settings.device != "auto":
                     raise
                 logger.info("AI_DEVICE_FALLBACK backend=%s code=%s", target.backend, error.code)
-                batch.target = self._choose()
+                tried.add(target.gpu.kind)
+                batch.target = self._choose(tried)
 
     @contextmanager
     def _run(

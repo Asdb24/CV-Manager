@@ -4,6 +4,7 @@ loads a real model: the stand-in llama-server plays every device."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import time
 from collections.abc import Callable
@@ -390,6 +391,31 @@ def test_a_gpu_that_crashed_during_a_request_is_left_out_by_the_next_batch(
     with supervisor.batch(), supervisor.model(ModelRole.AI1):
         pass
     assert started_on(launcher)[-1] == ("ai1", "0", None) and supervisor.provenance == CPU
+
+
+def test_a_fallback_never_tries_a_backend_twice_even_without_a_retry_time(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    # d1 fits the GPU and passes the probe, AI 1 does not fit; with gpu_retry_ms 0 the failure
+    # expires at once, yet the fallback must go on to the CPU (Codex review of PR #31).
+    large = {
+        ModelRole.AI1: cpu_paths.models[ModelRole.AI1].model_copy(update={"bytes": 3 * 1024**3}),
+        ModelRole.AI2: cpu_paths.models[ModelRole.AI2],
+    }
+    launcher = FakeLauncher()
+    cuda = gpu(tmp_path, "cuda", lister([device("CUDA0", free_mib=2048)]))
+    cuda = dataclasses.replace(cuda, paths=cuda.paths.model_copy(update={"models": large}))
+    supervisor = Supervisor(
+        settings(device="auto", gpu_retry_ms=0, memory_headroom_bytes=0),
+        cpu_paths.model_copy(update={"models": large}),
+        launcher,
+        gpus=[cuda],
+        provenance=CPU,
+    )
+    with supervisor.batch(), supervisor.model(ModelRole.AI1, deadline=time.monotonic() + 60):
+        pass
+    assert started_on(launcher) == [("ai2", "99", "CUDA0"), ("ai1", "0", None)]
+    assert supervisor.provenance == CPU
 
 
 def test_an_explicit_device_never_falls_back(tmp_path: Path, cpu_paths: LocalAIPaths) -> None:
