@@ -389,20 +389,29 @@ def board_source(rows: list[tuple[UUID, UUID, str]]) -> ScreeningBoardSource:
 
 
 def test_a_summary_sticks_only_to_the_read_cv_it_came_from() -> None:
-    rows = [(uuid4(), uuid4(), state) for state in ("complete", "partial", "running", "complete")]
+    states = ("complete", "partial", "unreadable", "running", "failed", "complete")
+    rows = [(uuid4(), uuid4(), state) for state in states]
     summaries = {
         application: IntegritySummary(
             version="ig-v1", document_id=document, count=2, codes=["INSTRUCTION_LINE"]
         )
-        for application, document, _ in rows[:3]
+        for application, document, _ in rows[:5]
     }
-    # The fourth row's summary belongs to an older CV.
-    summaries[rows[3][0]] = IntegritySummary(
+    # The last row's summary belongs to an older CV.
+    summaries[rows[5][0]] = IntegritySummary(
         version="ig-v1", document_id=uuid4(), count=1, codes=["HIDDEN_TEXT_PAGE"]
     )
     source = board_source(rows)
     result = board(source, summaries)
-    assert [r.integrity is not None for r in result.items] == [True, True, False, False]
+    # An unreadable CV (every page withheld) keeps its hint: it is the one to look at.
+    assert [r.integrity is not None for r in result.items] == [
+        True,
+        True,
+        True,
+        False,
+        False,
+        False,
+    ]
     # Hints never reorder or change a row.
     plain = board(source)
     assert [r.application_id for r in result.items] == [r.application_id for r in plain.items]

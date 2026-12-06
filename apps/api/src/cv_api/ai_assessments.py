@@ -52,6 +52,7 @@ from cv_worker.local_ai.ai1 import (
     EvaluationInput,
     ReviewedFact,
 )
+from cv_worker.local_ai.backends import gpu_backends, manifest_provenance
 from cv_worker.local_ai.citations import (
     HIDDEN_KINDS,
     Locator,
@@ -60,10 +61,12 @@ from cv_worker.local_ai.citations import (
     redacted_span,
     unclassified_lines,
 )
+from cv_worker.local_ai.devices import Provenance
 from cv_worker.local_ai.manifest import LocalAIManifest, LocalAIReadiness, VerificationState
 from cv_worker.local_ai.pipeline import Done, Lease, Outcome, evaluate_leased
 from cv_worker.local_ai.supervisor import (
     INTERRUPTED,
+    GpuBackend,
     Launcher,
     LocalAIError,
     LocalAIPaths,
@@ -145,11 +148,15 @@ class SupervisedEvaluator:
         launcher: Launcher = popen_launcher,
         *,
         preflight: Preflight | None = None,
+        gpus: Callable[[], Sequence[GpuBackend]] = tuple,
+        provenance: Provenance | None = None,
     ) -> None:
         self._settings = settings
         self._paths = paths
         self._launcher = launcher
         self._preflight = preflight
+        self._gpus = gpus
+        self._cpu_provenance = provenance
         self._lock = threading.Lock()
         self._supervisor: Supervisor | None = None
         self._stopped = False
@@ -160,12 +167,27 @@ class SupervisedEvaluator:
                 raise LocalAIError(INTERRUPTED)
             if self._supervisor is None:
                 self._supervisor = Supervisor(
-                    self._settings, self._paths(), self._launcher, preflight=self._preflight
+                    self._settings,
+                    self._paths(),
+                    self._launcher,
+                    preflight=self._preflight,
+                    gpus=self._gpus(),
+                    provenance=self._cpu_provenance,
                 )
             return self._supervisor
 
     def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
-        return evaluate_leased(self._current(), leases, self._settings, on_done)
+        """One batch on one backend (Supervisor.batch), so every proposal of it records where it
+        was made (`provenance`)."""
+        supervisor = self._current()
+        with supervisor.batch():
+            return evaluate_leased(supervisor, leases, self._settings, on_done)
+
+    def provenance(self) -> Provenance | None:
+        """Where this thread's batch runs, else the last batch; None before the first."""
+        with self._lock:
+            supervisor = self._supervisor
+        return supervisor.provenance if supervisor is not None else None
 
     def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:
         """`work` inside Supervisor.model: one model at a time, its memory watched, always
@@ -187,12 +209,13 @@ def supervised_evaluator(settings: Settings, manifest: LocalAIManifest) -> Evalu
     rehashed (readiness's remembered digests decide only whether a job is accepted)."""
     dependencies = settings.dependencies
     runtime_root, model_root = Path(dependencies.runtime_root), Path(dependencies.model_root)
+    log_root = Path(dependencies.temporary_root) / LOG_FOLDER
     return SupervisedEvaluator(
         settings.local_ai,
-        lambda: LocalAIPaths.resolve(
-            manifest, runtime_root, model_root, Path(dependencies.temporary_root) / LOG_FOLDER
-        ),
+        lambda: LocalAIPaths.resolve(manifest, runtime_root, model_root, log_root),
         preflight=pinned_preflight(manifest, runtime_root, model_root),
+        gpus=lambda: gpu_backends(settings, log_root),
+        provenance=manifest_provenance(manifest, Path(dependencies.model_manifest)),
     )
 
 
@@ -754,10 +777,13 @@ class AiJobRunner:
         if isinstance(outcome, LocalAIError):
             logger.info("AI_JOB_FAILED job=%s code=%s", job, outcome.code)
             return _Outcome(job, secret, None, outcome.code)
+        # The build the batch ran on: a GPU's manifest when the evaluator says so.
+        where = getattr(self._evaluator, "provenance", None)
+        made_on = where() if callable(where) else None
         proposal = {
             **outcome.model_dump(mode="json"),
-            "runtime_tag": self._runtime_tag,
-            "manifest_digest": self._manifest_digest,
+            "runtime_tag": made_on.runtime_tag if made_on else self._runtime_tag,
+            "manifest_digest": made_on.manifest_digest if made_on else self._manifest_digest,
         }
         return _Outcome(job, secret, proposal, RUNNER_FAILED)
 
