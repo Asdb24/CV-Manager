@@ -81,8 +81,11 @@ lỗi thì lùi về thiết bị kế tiếp, cuối cùng là CPU. Số đo l�
      lại ngay. Đây là lùi về trong suốt.
    - Lỗi **sau khi lô đã chạy**: lô vẫn ở thiết bị đó, CV lỗi báo lỗi như trước; thiết bị bị
      đánh dấu hỏng, lô sau chọn lại.
-   - GPU bị đánh dấu hỏng chỉ bị bỏ qua trong `gpu_retry_ms` (10 phút). Khi `auto` đã lùi về
-     CPU, nó cũng dò lại GPU sau 10 phút. Lý do, đo trên máy RTX 4060 ngày 06/12:
+   - GPU bị đánh dấu hỏng chỉ bị bỏ qua trong `gpu_retry_ms` (10 phút). Sau 10 phút, `auto`
+     cũng dò lại nếu lựa chọn đang dùng chưa phải tốt nhất: đang chạy CPU, đang chạy một bản
+     build không phải ưu tiên đầu, hoặc lúc chọn có thiết bị bị loại. Ví dụ: lúc chạy pin máy
+     chọn đồ họa tích hợp qua Vulkan, cắm sạc lại thì quay về CUDA (góp ý của Codex ở PR #31).
+     Lựa chọn đã tốt nhất (CUDA, mọi thiết bị qua phép thử) thì không dò lại. Lý do, đo trên máy RTX 4060 ngày 06/12:
      - rút sạc thì Windows tắt RTX 4060: bản CUDA không thấy thiết bị nào, Windows chỉ còn
        Radeon 780M;
      - lúc chạy pin, d1 trên 780M lỗi ngay câu hỏi đầu ("the model could not evaluate the

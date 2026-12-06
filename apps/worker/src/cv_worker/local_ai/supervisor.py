@@ -754,9 +754,11 @@ class Supervisor:
         self._cpu_provenance = provenance
         # The backend later batches run on, once chosen; GPUs that failed (auto only).
         self._chosen: _Target | None = None
-        # When auto settled on the CPU, and when each GPU failed (time.monotonic): both are
-        # tried again after gpu_retry_ms.
+        # When auto settled on its choice, and when each GPU failed (time.monotonic): after
+        # gpu_retry_ms the GPUs are tried again, unless the choice is already the best there is
+        # (`_best`): the first GPU backend, every device of it admitted.
         self._settled_at = 0.0
+        self._best = False
         self._failed: dict[GpuKind, float] = {}
         self._local = _Local()
         self._last_target: _Target | None = None
@@ -807,10 +809,11 @@ class Supervisor:
         retry_s = self._settings.gpu_retry_ms / 1000
         self._failed = {kind: at for kind, at in self._failed.items() if now - at < retry_s}
         chosen = self._chosen
-        if chosen is not None and chosen.gpu is not None and chosen.gpu.kind not in self._failed:
-            return chosen
-        if chosen is self._cpu and now - self._settled_at < retry_s:
-            return chosen
+        if chosen is not None and (chosen.gpu is None or chosen.gpu.kind not in self._failed):
+            # A laptop that started without its charger picked a weaker GPU or the CPU: once
+            # the retry time is over, a stronger GPU may be back.
+            if self._best or now - self._settled_at < retry_s:
+                return chosen
         explicit = device != "auto"
         candidates = [
             gpu
@@ -818,15 +821,16 @@ class Supervisor:
             if (gpu.kind == device if explicit else gpu.kind not in self._failed)
         ]
         for gpu in candidates:
-            target = self._admit(gpu)
+            target, every_device = self._admit(gpu)
             if target is not None:
-                self._chosen = target
+                self._chosen, self._settled_at = target, time.monotonic()
+                self._best = every_device and gpu is self._gpus[0]
                 return target
             if not explicit:
                 self._failed[gpu.kind] = time.monotonic()
         if explicit:
             raise LocalAIError(DEVICE_UNAVAILABLE)
-        self._chosen, self._settled_at = self._cpu, time.monotonic()
+        self._chosen, self._settled_at, self._best = self._cpu, time.monotonic(), not self._gpus
         return self._cpu
 
     def _drop(self, target: _Target) -> None:
@@ -838,19 +842,21 @@ class Supervisor:
             self._failed[target.gpu.kind] = time.monotonic()
         self._chosen = None
 
-    def _admit(self, gpu: GpuBackend) -> _Target | None:
-        """The fastest device of `gpu` with the VRAM for d1 that passes the probe, or None. A
-        Vulkan build lists an integrated GPU too, often first; any device that passes beats
-        the CPU (owner, 05/12/2026), the fastest of them is the strongest."""
+    def _admit(self, gpu: GpuBackend) -> tuple[_Target | None, bool]:
+        """The fastest device of `gpu` with the VRAM for d1 that passes the probe, or None, and
+        whether every device it lists passed. A Vulkan build lists an integrated GPU too, often
+        first; any device that passes beats the CPU (owner, 05/12/2026), the fastest of them is
+        the strongest."""
         try:
             if gpu.preflight is not None:
                 gpu.preflight(ModelRole.AI2)
         except LocalAIError as error:
             logger.info("AI_DEVICE_REFUSED backend=%s code=%s", gpu.kind, error.code)
-            return None
+            return None, False
         need = gpu.paths.models[ModelRole.AI2].bytes + self._settings.vram_headroom_bytes
         passed: list[tuple[int, _Target]] = []
-        for device in gpu.list_devices(gpu.paths.server):
+        listed = gpu.list_devices(gpu.paths.server)
+        for device in listed:
             if device.free_mib * MIB < need:
                 self._admitted(gpu.kind, device, None, None, "AI_MEMORY_UNAVAILABLE")
                 continue
@@ -858,7 +864,9 @@ class Supervisor:
             probe_ms = self._probe(target, gpu)
             if probe_ms is not None:
                 passed.append((probe_ms, target))
-        return min(passed, key=lambda found: found[0])[1] if passed else None
+        if not passed:
+            return None, False
+        return min(passed, key=lambda found: found[0])[1], len(passed) == len(listed)
 
     def probe_answer(
         self, gpu: GpuBackend, device: Device

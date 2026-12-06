@@ -341,6 +341,32 @@ def test_auto_tries_the_gpus_again_after_the_retry_time(
     assert supervisor.provenance is not None and supervisor.provenance.backend == "cuda"
 
 
+def test_auto_moves_back_to_a_stronger_gpu_after_the_retry_time(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    # Unplugged, the laptop shows only its integrated GPU: Vulkan is picked. Plugged in again,
+    # CUDA must win back once its retry time is over (Codex review of PR #31).
+    launcher = FakeLauncher()
+    cuda = gpu(tmp_path, "cuda", lister([], [device("CUDA0")]))
+    vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
+    supervisor = Supervisor(
+        settings(device="auto", gpu_retry_ms=3000), cpu_paths, launcher, gpus=[cuda, vulkan]
+    )
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "99", "Vulkan0")
+    time.sleep(3.2)
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "99", "CUDA0")
+    # On the strongest backend with every device admitted, nothing is probed again.
+    count = len(launcher.calls)
+    time.sleep(3.2)
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert len(launcher.calls) == count + 1
+
+
 def test_an_explicit_device_never_falls_back(tmp_path: Path, cpu_paths: LocalAIPaths) -> None:
     launcher = FakeLauncher()
     cuda = gpu(tmp_path, "cuda", lister([]))
