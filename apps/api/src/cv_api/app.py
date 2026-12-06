@@ -66,6 +66,8 @@ from cv_api.rubric_routes import router as rubric_router
 from cv_api.rubrics import RubricError, Rubrics
 from cv_api.screening import Screening, ScreeningError
 from cv_api.screening_routes import router as screening_router
+from cv_api.timeline import CvTimeline
+from cv_api.timeline_routes import router as timeline_router
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -178,6 +180,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     # One derived-signal cache per API process, shared by the board and the review screen.
     integrity = IntegritySignals(authentication, settings.resources)
     app.include_router(integrity_router(integrity))
+    app.include_router(timeline_router(CvTimeline(integrity)))
     app.include_router(
         screening_router(
             Screening(authentication, settings.resources, settings.screening, integrity),

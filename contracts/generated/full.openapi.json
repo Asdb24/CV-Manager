@@ -9126,6 +9126,219 @@
         "title": "SubmissionReceipt",
         "type": "object"
       },
+      "TimelineMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "month"
+        ],
+        "title": "TimelineMonth",
+        "type": "object"
+      },
+      "TimelineNote": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "GAP",
+              "OVERLAP",
+              "SHORT_SPELLS",
+              "UNORDERED",
+              "UNDATED"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "months": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineMonth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "start",
+          "end",
+          "months",
+          "text"
+        ],
+        "title": "TimelineNote",
+        "type": "object"
+      },
+      "TimelineReport": {
+        "additionalProperties": false,
+        "description": "The timeline of an application's current CV. `unavailable` while the CV has no stored\nextraction under the current parser: then `document_id` is null and the lists are empty.",
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/TimelineMonth"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineSpan"
+            },
+            "title": "Spans",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "const": "tl-v1",
+            "title": "Version",
+            "type": "string"
+          },
+          "version_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Number"
+          },
+          "work_months": {
+            "minimum": 0.0,
+            "title": "Work Months",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "application_id",
+          "state",
+          "document_id",
+          "version_number",
+          "version",
+          "as_of",
+          "spans",
+          "work_months",
+          "notes"
+        ],
+        "title": "TimelineReport",
+        "type": "object"
+      },
+      "TimelineSpan": {
+        "additionalProperties": false,
+        "properties": {
+          "approximate": {
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "end": {
+            "$ref": "#/components/schemas/TimelineMonth"
+          },
+          "kind": {
+            "enum": [
+              "work",
+              "education",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "open_ended": {
+            "title": "Open Ended",
+            "type": "boolean"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "quote": {
+            "maxLength": 2048,
+            "title": "Quote",
+            "type": "string"
+          },
+          "start": {
+            "$ref": "#/components/schemas/TimelineMonth"
+          }
+        },
+        "required": [
+          "kind",
+          "start",
+          "end",
+          "open_ended",
+          "approximate",
+          "quote",
+          "page"
+        ],
+        "title": "TimelineSpan",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -10985,6 +11198,104 @@
           }
         ],
         "summary": "Move",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/applications/{application_id}/timeline": {
+      "get": {
+        "operationId": "getCvTimeline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report",
         "tags": [
           "staff"
         ]

@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import * as timeline from "../apps/desktop/src/applications/timeline.ts";
+
+const {
+  NOTE_LABELS,
+  SPAN_KINDS,
+  SPAN_LABELS,
+  durationText,
+  formatMonth,
+  layout,
+  spanLabel,
+  spanRange,
+  timelineDocumentNote,
+  workSummary,
+} = timeline;
+
+// A timeline prompts a question; it judges no one.
+const FORBIDDEN = [
+  "nhảy việc",
+  "gian lận",
+  "điểm đỏ",
+  "cảnh báo",
+  "đáng ngờ",
+  "bất thường",
+  "lừa đảo",
+];
+
+const m = (year, month) => ({ year, month });
+
+const span = (kind, start, end, extra = {}) => ({
+  kind,
+  start,
+  end,
+  open_ended: false,
+  approximate: false,
+  quote: `${kind} ${formatMonth(start)}`,
+  page: 1,
+  ...extra,
+});
+
+const report = (spans, notes = [], extra = {}) => ({
+  application_id: "app",
+  state: "ready",
+  document_id: "doc-2",
+  version_number: 2,
+  version: "tl-v1",
+  as_of: m(2026, 12),
+  spans,
+  work_months: 0,
+  notes,
+  ...extra,
+});
+
+test("months and durations read the Vietnamese way", () => {
+  assert.equal(formatMonth(m(2024, 6)), "06/2024");
+  assert.equal(durationText(8), "8 tháng");
+  assert.equal(durationText(24), "2 năm");
+  assert.equal(durationText(38), "3 năm 2 tháng");
+  assert.equal(
+    spanRange(span("work", m(2024, 6), m(2026, 12), { open_ended: true })),
+    "06/2024 – nay",
+  );
+  assert.equal(
+    spanRange(
+      span("education", m(2014, 1), m(2018, 12), { approximate: true }),
+    ),
+    "01/2014 – 12/2018 (CV chỉ ghi năm)",
+  );
+});
+
+test("a bar's name says what, when, how long, where and the CV's words", () => {
+  const label = spanLabel(
+    span("work", m(2024, 6), m(2026, 12), {
+      open_ended: true,
+      quote: "06/2024 – nay: Trưởng ca",
+      page: 2,
+    }),
+  );
+  assert.equal(
+    label,
+    "Công việc, 06/2024 – nay, 2 năm 7 tháng tới nay, trang 2: 06/2024 – nay: Trưởng ca",
+  );
+});
+
+test("the work summary appears only with a work span", () => {
+  assert.equal(
+    workSummary(report([span("education", m(2014, 1), m(2018, 12))])),
+    null,
+  );
+  assert.equal(
+    workSummary({
+      ...report([span("work", m(2018, 3), m(2022, 10))]),
+      work_months: 56,
+    }),
+    "Thời gian đi làm theo các mốc trong CV: 4 năm 8 tháng.",
+  );
+});
+
+test("the strip runs from the first start to the last end, in percent", () => {
+  const placed = layout(
+    report(
+      [
+        span("education", m(2020, 1), m(2020, 12)),
+        span("work", m(2021, 7), m(2021, 12)),
+        span("other", m(2021, 1), m(2021, 6)),
+      ],
+      [
+        {
+          code: "GAP",
+          start: m(2021, 1),
+          end: m(2021, 6),
+          months: 6,
+          text: "…",
+        },
+        { code: "UNDATED", start: null, end: null, months: null, text: "…" },
+      ],
+    ),
+  );
+  assert.ok(placed);
+  assert.deepEqual(placed.first, m(2020, 1));
+  assert.deepEqual(placed.last, m(2021, 12));
+  // Rows keep a fixed order whatever the input order.
+  assert.deepEqual(
+    placed.rows.map((row) => row.kind),
+    ["work", "education", "other"],
+  );
+  const [work, education, other] = placed.rows;
+  assert.equal(education.spans[0].left, 0);
+  assert.equal(education.spans[0].width, 50);
+  assert.equal(other.spans[0].left, 50);
+  assert.equal(other.spans[0].width, 25);
+  assert.equal(work.spans[0].left, 75);
+  assert.equal(work.spans[0].width, 25);
+  // Only dated gaps and overlaps become bands.
+  assert.deepEqual(
+    placed.bands.map((band) => [band.item.code, band.left, band.width]),
+    [["GAP", 50, 25]],
+  );
+  assert.deepEqual(
+    placed.years.map((tick) => [tick.year, tick.left]),
+    [
+      [2020, 0],
+      [2021, 50],
+    ],
+  );
+});
+
+test("rows without spans are left out and nothing dated draws no strip", () => {
+  assert.equal(layout(report([])), null);
+  const placed = layout(report([span("work", m(2022, 1), m(2022, 1))]));
+  assert.deepEqual(
+    placed.rows.map((row) => row.kind),
+    ["work"],
+  );
+  assert.equal(placed.rows[0].spans[0].width, 100);
+});
+
+test("a long career keeps at most eight year ticks", () => {
+  const placed = layout(report([span("work", m(1990, 3), m(2026, 12))]));
+  assert.ok(placed.years.length <= 8);
+  // The first tick sits at the strip's start, not before it.
+  assert.equal(placed.years[0].left, 0);
+});
+
+test("the version note shows only when another CV is on view", () => {
+  const ready = report([]);
+  assert.equal(timelineDocumentNote(ready, "doc-2"), null);
+  assert.equal(timelineDocumentNote(ready, null), null);
+  assert.equal(
+    timelineDocumentNote(ready, "doc-1"),
+    "Dòng thời gian này thuộc CV bản 2, khác bản đang xem.",
+  );
+  assert.equal(
+    timelineDocumentNote(
+      { ...ready, state: "unavailable", document_id: null },
+      "doc-1",
+    ),
+    null,
+  );
+});
+
+test("every kind and note code has a label", () => {
+  assert.deepEqual([...SPAN_KINDS].sort(), Object.keys(SPAN_LABELS).sort());
+  assert.deepEqual(Object.keys(NOTE_LABELS).sort(), [
+    "GAP",
+    "OVERLAP",
+    "SHORT_SPELLS",
+    "UNDATED",
+    "UNORDERED",
+  ]);
+});
+
+test("no wording judges the candidate", () => {
+  const sources = [
+    "apps/desktop/src/applications/timeline.ts",
+    "apps/desktop/src/applications/review/timeline-section.tsx",
+  ].map((path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
+  for (const text of sources)
+    for (const word of FORBIDDEN)
+      assert.ok(!text.toLowerCase().includes(word), word);
+});

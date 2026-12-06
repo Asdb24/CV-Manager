@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import random
+from pathlib import Path
 from typing import Literal
 
 import pytest
@@ -441,6 +443,58 @@ def test_overlap_four_months_and_boundaries() -> None:
             text="Hai vị trí trùng thời gian khoảng 4 tháng (01/2023–04/2023).",
         )
     ]
+
+
+def _overlaps(*assertions: Assertion) -> list[tuple[Month | None, Month | None]]:
+    return [(n.start, n.end) for n in build(assertions, today=TODAY).notes if n.code == "OVERLAP"]
+
+
+def test_a_job_and_its_own_role_line_are_no_overlap() -> None:
+    # A heading and its bullet starting the same month: one job written twice.
+    assert not _overlaps(
+        _assertion("work_period", _ym(2024, 6), _open(), quote="06/2024 – nay"),
+        _assertion("work_period", _ym(2024, 6), _ym(2024, 12), quote="- 06/2024 – 12/2024"),
+    )
+    # A role inside a longer stay that ends with it.
+    assert not _overlaps(
+        _assertion("work_period", _ym(2018, 1), _ym(2022, 12), quote="Công ty A"),
+        _assertion("work_period", _ym(2020, 6), _ym(2022, 12), quote="Trưởng nhóm"),
+    )
+
+
+def test_a_side_job_inside_a_main_job_is_still_an_overlap() -> None:
+    # Inside, but no shared bound.
+    assert _overlaps(
+        _assertion("work_period", _ym(2018, 1), _ym(2024, 12), quote="Công ty A"),
+        _assertion("work_period", _ym(2021, 3), _ym(2021, 9), quote="Cộng tác viên B"),
+    ) == [(Month(year=2021, month=3), Month(year=2021, month=9))]
+    # Two current jobs share only today, which is no shared bound.
+    assert _overlaps(
+        _assertion("work_period", _ym(2019, 1), _open(), quote="Công ty A"),
+        _assertion("work_period", _ym(2025, 2), _open(), quote="Dạy thêm buổi tối"),
+    ) == [(Month(year=2025, month=2), TODAY)]
+    # Crossing spans that share no bound stay an overlap.
+    assert _overlaps(
+        _assertion("work_period", _ym(2020, 1), _ym(2022, 6)),
+        _assertion("work_period", _ym(2022, 1), _ym(2023, 6)),
+    ) == [(Month(year=2022, month=1), Month(year=2022, month=6))]
+
+
+def test_the_development_promotion_cv_has_no_overlap() -> None:
+    # g6_logistics/cv04: "06/2024 – nay" with the bullet "06/2024 – 12/2024" under it.
+    root = Path(__file__).resolve().parents[2]
+    cv = json.loads(
+        (
+            root / "tests/fixtures/ai/corpus/dev/g6_logistics/cvs/cv04_dispatch_to_warehouse.json"
+        ).read_text(encoding="utf-8")
+    )
+    pages = [
+        Page(page=number, state="extracted", text="\n".join(lines), reason=None)
+        for number, lines in enumerate(cv["pages"], start=1)
+    ]
+    result = build(normalize_pdf_pages(pages, content_digest="dev").assertions, today=TODAY)
+    assert [note.code for note in result.notes] == []
+    assert [span.kind for span in result.spans].count("work") == 3
 
 
 def test_work_overlapping_education_or_year_only_work_emits_no_overlap() -> None:

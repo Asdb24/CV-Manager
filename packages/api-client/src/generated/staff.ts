@@ -308,6 +308,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/applications/{application_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report */
+        get: operations["getCvTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/candidates": {
         parameters: {
             query?: never;
@@ -4291,6 +4308,78 @@ export interface components {
             /** Received */
             received: number;
         };
+        /** TimelineMonth */
+        TimelineMonth: {
+            /** Month */
+            month: number;
+            /** Year */
+            year: number;
+        };
+        /** TimelineNote */
+        TimelineNote: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "GAP" | "OVERLAP" | "SHORT_SPELLS" | "UNORDERED" | "UNDATED";
+            end: components["schemas"]["TimelineMonth"] | null;
+            /** Months */
+            months: number | null;
+            start: components["schemas"]["TimelineMonth"] | null;
+            /** Text */
+            text: string;
+        };
+        /**
+         * TimelineReport
+         * @description The timeline of an application's current CV. `unavailable` while the CV has no stored
+         *     extraction under the current parser: then `document_id` is null and the lists are empty.
+         */
+        TimelineReport: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            as_of: components["schemas"]["TimelineMonth"];
+            /** Document Id */
+            document_id: string | null;
+            /** Notes */
+            notes: components["schemas"]["TimelineNote"][];
+            /** Spans */
+            spans: components["schemas"]["TimelineSpan"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "unavailable";
+            /**
+             * Version
+             * @constant
+             */
+            version: "tl-v1";
+            /** Version Number */
+            version_number: number | null;
+            /** Work Months */
+            work_months: number;
+        };
+        /** TimelineSpan */
+        TimelineSpan: {
+            /** Approximate */
+            approximate: boolean;
+            end: components["schemas"]["TimelineMonth"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "work" | "education" | "other";
+            /** Open Ended */
+            open_ended: boolean;
+            /** Page */
+            page: number;
+            /** Quote */
+            quote: string;
+            start: components["schemas"]["TimelineMonth"];
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -5533,6 +5622,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApplicationErrorRecord"];
+                };
+            };
+        };
+    };
+    getCvTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineReport"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
                 };
             };
         };

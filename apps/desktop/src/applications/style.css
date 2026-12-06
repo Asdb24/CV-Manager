@@ -1110,3 +1110,151 @@ button.integrity-badge {
   justify-items: start;
   gap: 8px;
 }
+
+/* CV timeline: one row per kind of dated line on a shared month scale. Gaps and jobs held at
+   once are shaded behind the bars, in neutral tones; nothing reads as a fault. */
+.timeline-section {
+  display: grid;
+  gap: 10px;
+  padding-block-end: 16px;
+  margin-block-end: 16px;
+  border-block-end: 1px solid var(--border);
+}
+.timeline-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.timeline-section p {
+  margin: 0;
+}
+.timeline-summary {
+  font-weight: 600;
+}
+.timeline-muted {
+  color: var(--readable-muted);
+  font-size: 0.875rem;
+}
+.timeline-failed {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.timeline-strip {
+  display: grid;
+  gap: 6px;
+  --timeline-label: 84px;
+}
+.timeline-axis {
+  position: relative;
+  height: 1.1rem;
+  margin-inline-start: var(--timeline-label);
+  color: var(--readable-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-axis span {
+  position: absolute;
+  inset-block-start: 0;
+  padding-inline-start: 2px;
+  border-inline-start: 1px solid var(--border);
+}
+.timeline-row {
+  display: grid;
+  grid-template-columns: var(--timeline-label) 1fr;
+  align-items: center;
+}
+.timeline-row-label {
+  font-size: 0.875rem;
+}
+.timeline-track {
+  position: relative;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 4px;
+  background: var(--muted);
+}
+.timeline-band,
+.timeline-slot {
+  position: absolute;
+  inset-block: 0;
+}
+.timeline-band {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in oklab, var(--foreground) 14%, transparent) 4px 6px
+  );
+}
+.timeline-slot {
+  padding: 3px 1px;
+}
+.timeline-bar {
+  display: block;
+  width: 100%;
+  min-width: 4px;
+  height: 100%;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: var(--primary);
+  cursor: pointer;
+}
+.timeline-bar[data-kind="education"] {
+  background: color-mix(in oklab, var(--primary) 45%, var(--background));
+}
+.timeline-bar[data-kind="other"] {
+  background: var(--background);
+  border-color: var(--foreground);
+  border-style: dashed;
+}
+.timeline-bar[data-open="true"] {
+  border-inline-end: 3px solid var(--foreground);
+}
+.timeline-bar[data-approximate="true"] {
+  opacity: 0.7;
+}
+.timeline-bar:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.timeline-bar:disabled {
+  cursor: default;
+}
+.timeline-tip {
+  display: grid;
+  gap: 2px;
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+.timeline-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-inline-start: var(--timeline-label) !important;
+  color: var(--readable-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-notes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline-notes li {
+  display: grid;
+  gap: 2px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--border);
+}
+@media (forced-colors: active) {
+  .timeline-bar {
+    border-color: CanvasText;
+    background: Highlight;
+  }
+  .timeline-bar[data-kind="other"] {
+    background: Canvas;
+  }
+}

@@ -296,6 +296,25 @@ def _covers_window_precisely(
     return start_clear and end_clear
 
 
+def _same_job_detail(left: _ResolvedSpan, right: _ResolvedSpan) -> bool:
+    """One span inside the other with a shared bound reads as one job written twice: a
+    heading "06/2024 – nay" and its bullet "06/2024 – 12/2024", or a role inside a longer
+    stay that ends with it. Two current jobs share only `today`, so an open end is no
+    shared bound."""
+    inner, outer = (
+        (left, right)
+        if left.end_idx - left.start_idx <= right.end_idx - right.start_idx
+        else (right, left)
+    )
+    if not (outer.start_idx <= inner.start_idx and inner.end_idx <= outer.end_idx):
+        return False
+    same_start = inner.start_idx == outer.start_idx
+    same_end = (
+        inner.end_idx == outer.end_idx and not inner.span.open_ended and not outer.span.open_ended
+    )
+    return same_start or same_end
+
+
 def _overlap_notes(
     work_entries: Sequence[_ResolvedSpan],
     *,
@@ -313,7 +332,7 @@ def _overlap_notes(
             ov_start_idx = max(left.start_idx, right.start_idx)
             ov_end_idx = min(left.end_idx, right.end_idx)
             months = ov_end_idx - ov_start_idx + 1
-            if months < overlap_months:
+            if months < overlap_months or _same_job_detail(left, right):
                 continue
             key = (ov_start_idx, ov_end_idx)
             if key in seen:
