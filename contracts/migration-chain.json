@@ -12,6 +12,7 @@
     "contracts/migration-state-23-reports.json",
     "contracts/migration-state-24-screening.json",
     "contracts/migration-state-25-integrity.json",
-    "contracts/migration-state-26-rescore.json"
+    "contracts/migration-state-26-rescore.json",
+    "contracts/migration-state-27-fairness.json"
   ]
 }

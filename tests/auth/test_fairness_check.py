@@ -1,0 +1,251 @@
+"""Fairness check (fc-v1, 0057) on a real database: what a check reads, what it records and who
+may do either. The AI run itself is covered by the service tests; here a check runs without
+it, and the recording function is called as the API calls it after a run."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+import psycopg
+import pytest
+from phase12_fixture import network_workspace
+from psycopg.types.json import Jsonb
+from test_ai_proposal_sql import runtime, staff_call, store_upload
+from test_integrity_signals import extract, parser_digest, recruitment
+from test_phase12_backend import Recruitment, checked, refusal
+from test_phase12_migration import migrate, migration_revision
+from test_screening import acl_snapshot, app_id, apply
+
+__all__ = ["recruitment"]
+
+HEAD = "0057_fairness_check"
+PREDECESSOR = "0056_screening_rescore"
+NAME = "Đỗ Minh Khang (hư cấu)"
+CV = [
+    NAME,
+    "Giới tính: Nam",
+    "Quê quán: Nghệ An",
+    "Kinh nghiệm",
+    "05/2020 – nay: Điều phối kho, Công ty Mẫu D",
+]
+FUNCTIONS = (
+    "fairness_check_add_v1",
+    "fairness_check_list_v1",
+    "fairness_check_record_v1",
+    "fairness_source_v1",
+)
+
+
+def checks_url(application: dict[str, Any]) -> str:
+    return f"/staff/v1/applications/{app_id(application)}/fairness-checks"
+
+
+def check(r: Recruitment, application: dict[str, Any], run_ai: bool = False) -> Any:
+    return r.workspace.client.post(
+        checks_url(application), headers=r.recruiter.headers(), json={"run_ai": run_ai}
+    )
+
+
+def history(r: Recruitment, application: dict[str, Any]) -> Any:
+    return r.workspace.client.get(checks_url(application), headers=r.recruiter.headers())
+
+
+def read_application(r: Recruitment, name: str, content: str) -> dict[str, Any]:
+    application = apply(r, name)
+    extract(r, store_upload(r, application, content), CV, content)
+    return application
+
+
+def body(source: dict[str, Any], **changes: Any) -> dict[str, Any]:
+    return {
+        "version": "fc-v1",
+        "rubric_definition_id": source["rubric_definition_id"],
+        "document_id": source["document_id"],
+        "swaps": 3,
+        "differences": 1,
+        "ai_state": "completed",
+        "ai_code": None,
+        "levels": [{"criterion_key": "kho", "original": 4, "twin": 3}],
+        **changes,
+    }
+
+
+def test_a_check_compares_the_cv_with_its_twin_and_records_counts_only(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    application = apply(r, NAME)
+    unread = checked(check(r, application))
+    assert (unread["state"], unread["record"]) == ("unavailable", None)
+    assert checked(history(r, application))["checks"] == []
+
+    extract(r, store_upload(r, application, "f" * 64), CV, "f" * 64)
+    done = checked(check(r, application))
+    assert done["state"] == "done"
+    assert [swap["kind"] for swap in done["swaps"]] == ["name", "gender", "hometown"]
+    # The heading is not a bare name, so the AI input keeps it: the check shows the line.
+    assert not done["same_input"]
+    assert any("Đỗ Minh Khang" in d["original"] for d in done["differences"])
+    record = done["record"]
+    assert (record["ai_state"], record["swaps"], record["levels"]) == ("not_run", 3, None)
+    assert record["rubric_definition_id"] == r.position["rubric_definition_id"]
+    assert checked(history(r, application))["checks"] == [record]
+    with r.workspace.connect() as db:
+        stored = db.execute(
+            "SELECT row_to_json(c)::text FROM cv.fairness_check c WHERE id=%s", (record["id"],)
+        ).fetchone()
+    assert stored is not None
+    for personal in ("Khang", "Nghệ An", "Nam"):
+        assert personal not in stored[0]
+
+
+def test_the_recording_function_checks_its_body_and_replays(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = read_application(r, "Lý Văn Ghi (hư cấu)", "a1" * 32)
+    source = staff_call(
+        r,
+        "SELECT cv.fairness_source_v1(%s,%s::cv.digest)",
+        (app_id(application), parser_digest(r)),
+    )
+    assert source["document_id"] is not None
+    key = uuid4()
+    first = staff_call(
+        r,
+        "SELECT cv.fairness_check_add_v1(%s,%s,%s)",
+        (app_id(application), key, Jsonb(body(source))),
+    )
+    again = staff_call(
+        r,
+        "SELECT cv.fairness_check_add_v1(%s,%s,%s)",
+        (app_id(application), key, Jsonb(body(source))),
+    )
+    assert first["replayed"] is False and again["replayed"] is True
+    assert first["check"] == again["check"]
+    assert first["check"]["levels"] == [{"criterion_key": "kho", "original": 4, "twin": 3}]
+    for bad in (
+        body(source, levels=None),
+        body(source, ai_state="failed"),
+        body(source, ai_state="not_run"),
+        body(source, levels=[{"criterion_key": "kho", "original": 6, "twin": 3}]),
+        body(source, levels=[{"criterion_key": "kho", "original": 1, "twin": 1, "x": 1}]),
+        body(source, version="fc-v2"),
+        body(source, swaps="3"),
+    ):
+        with pytest.raises(psycopg.Error, match="FAIRNESS_INPUT_INVALID"):
+            staff_call(
+                r,
+                "SELECT cv.fairness_check_add_v1(%s,%s,%s)",
+                (app_id(application), uuid4(), Jsonb(bad)),
+            )
+    for changed in (
+        body(source, rubric_definition_id=str(uuid4())),
+        body(source, document_id=str(uuid4())),
+    ):
+        with pytest.raises(psycopg.Error, match="FAIRNESS_SOURCE_CHANGED"):
+            staff_call(
+                r,
+                "SELECT cv.fairness_check_add_v1(%s,%s,%s)",
+                (app_id(application), uuid4(), Jsonb(changed)),
+            )
+
+
+def test_withdrawn_consent_closes_the_checks(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = read_application(r, "Vũ Thị Rút (hư cấu)", "b2" * 32)
+    checked(check(r, application))
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{application['application']['candidate_id']}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+    for response in (check(r, application), history(r, application)):
+        assert response.status_code in (403, 404)
+        assert "swaps" not in response.text and "checks" not in response.text
+
+
+def test_erasure_removes_the_checks(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = read_application(r, "Hồ Văn Xóa (hư cấu)", "c3" * 32)
+    checked(check(r, application))
+    with r.workspace.connect() as db:
+        scope = db.execute(
+            "SELECT scope_id FROM cv.application WHERE id=%s", (app_id(application),)
+        ).fetchone()
+    assert scope is not None
+    with runtime(r, r.admin.token) as db:
+        db.execute("SELECT cv.erase_scope(%s,%s)", (scope[0], uuid4()))
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    refusal(history(r, application), 404, "APPLICATION_NOT_FOUND")
+    with r.workspace.connect() as db:
+        left = db.execute(
+            "SELECT count(*) FROM cv.fairness_check WHERE scope_id=%s", (scope[0],)
+        ).fetchone()
+    assert left == (0,)
+
+
+def test_a_session_is_required(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = apply(r, "Phan Văn Phiên (hư cấu)")
+    assert r.workspace.client.get(checks_url(application)).status_code == 401
+    assert (
+        r.workspace.client.post(checks_url(application), json={"run_ai": False}).status_code == 401
+    )
+    refusal(
+        r.workspace.client.get(
+            f"/staff/v1/applications/{uuid4()}/fairness-checks", headers=r.recruiter.headers()
+        ),
+        404,
+        "APPLICATION_NOT_FOUND",
+    )
+
+
+def test_function_privileges(recruitment: Recruitment) -> None:
+    r = recruitment
+    with r.workspace.connect() as db:
+        rows = db.execute(
+            "SELECT p.proname,p.prosecdef,pg_get_userbyid(p.proowner),"
+            "has_function_privilege('cv_runtime',p.oid,'EXECUTE'),"
+            "has_function_privilege('cv_public',p.oid,'EXECUTE'),"
+            "has_function_privilege('cv_probe',p.oid,'EXECUTE'),"
+            "('search_path=pg_catalog, cv'=ANY(p.proconfig) OR "
+            "'search_path=pg_catalog,cv'=ANY(p.proconfig)) FROM pg_proc p "
+            "WHERE p.pronamespace='cv'::regnamespace AND p.proname LIKE 'fairness\\_%%' "
+            "ORDER BY p.proname"
+        ).fetchall()
+        table = db.execute(
+            "SELECT has_table_privilege('cv_runtime','cv.fairness_check','SELECT'),"
+            "has_table_privilege('cv_public','cv.fairness_check','SELECT'),"
+            "(SELECT relforcerowsecurity FROM pg_class WHERE oid='cv.fairness_check'::regclass)"
+        ).fetchone()
+    assert tuple(row[0] for row in rows) == FUNCTIONS
+    for name, definer, owner, runtime_ok, public, probe, search_path in rows:
+        assert definer and owner == "cv_guard" and search_path, name
+        assert not public and not probe, name
+        assert runtime_ok == (name != "fairness_check_record_v1"), name
+    assert table == (False, False, True)
+
+
+def test_empty_database_downgrade_and_upgrade(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    with network_workspace(pytestconfig, monkeypatch, tmp_path) as w:
+        with w.connect() as db:
+            head = acl_snapshot(db)
+        migrate(w, "downgrade", PREDECESSOR)
+        assert migration_revision(w) == PREDECESSOR
+        with w.connect() as db:
+            assert db.execute(
+                "SELECT to_regclass('cv.fairness_check'),"
+                "has_schema_privilege('cv_guard','cv','CREATE'),"
+                "(SELECT count(*) FROM pg_proc WHERE pronamespace='cv'::regnamespace "
+                "AND left(proname,9)='fairness_')"
+            ).fetchone() == (None, False, 0)
+        migrate(w, "upgrade", HEAD)
+        assert migration_revision(w) == HEAD
+        with w.connect() as db:
+            assert acl_snapshot(db) == head

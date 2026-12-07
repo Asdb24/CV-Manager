@@ -51,6 +51,8 @@ from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
 from cv_api.documents import DocumentError, configured_documents
 from cv_api.errors import classify, message
+from cv_api.fairness import FairnessChecks
+from cv_api.fairness_routes import router as fairness_router
 from cv_api.integrity import IntegrityError, IntegritySignals
 from cv_api.integrity_routes import router as integrity_router
 from cv_api.pdf_extraction import router as pdf_extraction_router
@@ -199,6 +201,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     ai_assessments = AiAssessments(assessments, ai_readiness, ai_runner, settings.resources)
     app.include_router(assessment_router(assessments))
     app.include_router(ai_assessment_router(ai_assessments))
+    app.include_router(fairness_router(FairnessChecks(integrity, ai_assessments)))
 
     @app.exception_handler(ApplicationError)
     async def application_error(_: Request, exc: ApplicationError) -> JSONResponse:

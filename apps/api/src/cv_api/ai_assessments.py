@@ -361,6 +361,25 @@ class ModelTask:
     context: object = None
 
 
+@dataclass(frozen=True)
+class EvaluationTask:
+    """CV inputs evaluated as one batch outside the job queue, as jobs are (AI 1, then AI 2,
+    each input on its own budget), but stored nowhere: the result is one outcome per input,
+    in order (an AiProposalDraft or a LocalAIError). The fairness check's CV and its twin."""
+
+    owner: UUID
+    inputs: tuple[EvaluationInput, ...]
+    context: object = None
+
+
+def _fixed(inp: EvaluationInput) -> Lease:
+    return lambda: inp
+
+
+def _ignore(index: int, outcome: Outcome) -> None:
+    """An evaluation task keeps its outcomes for its result; nothing is stored early."""
+
+
 TaskPhase = Literal["queued", "running", "completed", "failed", "expired"]
 OPEN_TASK: frozenset[TaskPhase] = frozenset({"queued", "running"})
 
@@ -382,7 +401,7 @@ class _Task:
     owner: UUID
     context: object
     # Dropped once the task starts: its input lives only as long as its run.
-    task: ModelTask | None
+    task: ModelTask | EvaluationTask | None
     state: TaskPhase = "queued"
     result: object = None
     code: str | None = None
@@ -507,7 +526,7 @@ class AiJobRunner:
                 if entry.state == "queued":
                     self._finish(entry, None, INTERRUPTED)
 
-    def submit_task(self, task: ModelTask) -> UUID:
+    def submit_task(self, task: ModelTask | EvaluationTask) -> UUID:
         """Queue a task and return its id. Refused with TASK_BUSY while its owner has another
         task queued or running, and with AI_INTERRUPTED once the runner is stopping."""
         with self._held_lock:
@@ -568,7 +587,10 @@ class AiJobRunner:
         try:
             if task is None:
                 raise LocalAIError(RUNNER_FAILED)
-            result = self._evaluator.run(task.role, task.work, task.budget_ms)
+            if isinstance(task, EvaluationTask):
+                result = self._evaluator([_fixed(inp) for inp in task.inputs], _ignore)
+            else:
+                result = self._evaluator.run(task.role, task.work, task.budget_ms)
         except LocalAIError as error:
             code = error.code
         except Exception:

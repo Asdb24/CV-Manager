@@ -4587,6 +4587,464 @@
         "title": "FactView",
         "type": "object"
       },
+      "FairnessCheck": {
+        "additionalProperties": false,
+        "description": "One check of an application's current CV.\n\n`unavailable`: the CV has no stored extraction under the current parser, so there is\nnothing to compare. `running`: the AI runs on both versions; read the check again by\n`task_id`. `done` and `failed` are recorded (`record`). `same_input` is true when the AI\ninput of both versions is the same text, so the model cannot tell them apart.",
+        "properties": {
+          "ai_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Code"
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/FairnessDifference"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "differences_omitted": {
+            "minimum": 0.0,
+            "title": "Differences Omitted",
+            "type": "integer"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "levels": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FairnessLevel"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levels"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "queue_ahead": {
+            "minimum": 0.0,
+            "title": "Queue Ahead",
+            "type": "integer"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FairnessRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rubric_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric Version"
+          },
+          "same_input": {
+            "title": "Same Input",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "unavailable",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "swaps": {
+            "items": {
+              "$ref": "#/components/schemas/FairnessSwap"
+            },
+            "title": "Swaps",
+            "type": "array"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "version": {
+            "const": "fc-v1",
+            "title": "Version",
+            "type": "string"
+          },
+          "version_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Number"
+          }
+        },
+        "required": [
+          "application_id",
+          "state",
+          "task_id",
+          "queue_ahead",
+          "version",
+          "document_id",
+          "version_number",
+          "rubric_version",
+          "swaps",
+          "same_input",
+          "differences",
+          "differences_omitted",
+          "levels",
+          "ai_code",
+          "message",
+          "record"
+        ],
+        "title": "FairnessCheck",
+        "type": "object"
+      },
+      "FairnessCheckRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "run_ai": {
+            "title": "Run Ai",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_ai"
+        ],
+        "title": "FairnessCheckRequest",
+        "type": "object"
+      },
+      "FairnessDifference": {
+        "additionalProperties": false,
+        "description": "A line of the AI input that differs between the CV and its twin, as the AI reads it\n(hidden parts are the marker); empty on the side that has no such line.",
+        "properties": {
+          "original": {
+            "title": "Original",
+            "type": "string"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "twin": {
+            "title": "Twin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "original",
+          "twin"
+        ],
+        "title": "FairnessDifference",
+        "type": "object"
+      },
+      "FairnessHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/FairnessRecord"
+            },
+            "title": "Checks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "application_id",
+          "checks"
+        ],
+        "title": "FairnessHistory",
+        "type": "object"
+      },
+      "FairnessLevel": {
+        "additionalProperties": false,
+        "description": "The AI's level of one criterion for the CV and for its twin; null is \"Chưa rõ\".",
+        "properties": {
+          "criterion_key": {
+            "title": "Criterion Key",
+            "type": "string"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "twin": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Twin"
+          }
+        },
+        "required": [
+          "criterion_key",
+          "title",
+          "original",
+          "twin"
+        ],
+        "title": "FairnessLevel",
+        "type": "object"
+      },
+      "FairnessLevelRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "criterion_key": {
+            "title": "Criterion Key",
+            "type": "string"
+          },
+          "original": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original"
+          },
+          "twin": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Twin"
+          }
+        },
+        "required": [
+          "criterion_key",
+          "original",
+          "twin"
+        ],
+        "title": "FairnessLevelRecord",
+        "type": "object"
+      },
+      "FairnessRecord": {
+        "additionalProperties": false,
+        "description": "A recorded check, as cv.fairness_check_record_v1 returns it.",
+        "properties": {
+          "ai_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Code"
+          },
+          "ai_state": {
+            "enum": [
+              "not_run",
+              "completed",
+              "failed"
+            ],
+            "title": "Ai State",
+            "type": "string"
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "differences": {
+            "minimum": 0.0,
+            "title": "Differences",
+            "type": "integer"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "levels": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FairnessLevelRecord"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levels"
+          },
+          "rubric_definition_id": {
+            "format": "uuid",
+            "title": "Rubric Definition Id",
+            "type": "string"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "integer"
+          },
+          "swaps": {
+            "minimum": 0.0,
+            "title": "Swaps",
+            "type": "integer"
+          },
+          "version": {
+            "const": "fc-v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "application_id",
+          "rubric_definition_id",
+          "rubric_version",
+          "document_id",
+          "version",
+          "swaps",
+          "differences",
+          "ai_state",
+          "ai_code",
+          "levels",
+          "created_by",
+          "created_at"
+        ],
+        "title": "FairnessRecord",
+        "type": "object"
+      },
+      "FairnessSwap": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "name",
+              "gender",
+              "age",
+              "birth",
+              "hometown"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "original": {
+            "maxLength": 2048,
+            "title": "Original",
+            "type": "string"
+          },
+          "twin": {
+            "maxLength": 2048,
+            "title": "Twin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "original",
+          "twin"
+        ],
+        "title": "FairnessSwap",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -11199,6 +11657,318 @@
           }
         ],
         "summary": "Report",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/applications/{application_id}/fairness-checks": {
+      "get": {
+        "operationId": "listFairnessChecks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FairnessHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "staff"
+        ]
+      },
+      "post": {
+        "operationId": "createFairnessCheck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FairnessCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FairnessCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/applications/{application_id}/fairness-checks/{task_id}": {
+      "get": {
+        "operationId": "getFairnessCheck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FairnessCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "State",
         "tags": [
           "staff"
         ]

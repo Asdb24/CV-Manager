@@ -45,8 +45,8 @@ RUNS = "/staff/v1/screening-runs"
 PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
-# The database's head: the ACL snapshot below is taken there (0055 and 0056 came after 0054).
-HEAD = "0056_screening_rescore"
+# The database's head: the ACL snapshot below is taken there (0055 to 0057 came after 0054).
+HEAD = "0057_fairness_check"
 
 
 @pytest.fixture
