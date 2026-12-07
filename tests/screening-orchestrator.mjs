@@ -1200,9 +1200,19 @@ test("reading a CV for a rescore waits when the PDF slots are busy and sets a ba
       kind: "park",
       ms: READ_CV_BUSY_RETRY_MS,
     });
+  // The candidate changed between the two requests, or the PDF was not ready for a
+  // moment: refused, but it passes, so the row waits instead of being set aside.
+  for (const code of [
+    "STORAGE_CONFLICT",
+    "STORAGE_UNAVAILABLE",
+    "CANDIDATE_REVISION_CONFLICT",
+  ])
+    assert.deepEqual(readCvOutcome(new IntakeError(code, "đổi", true), 4), {
+      kind: "park",
+      ms: READ_CV_BUSY_RETRY_MS,
+    });
   for (const code of [
     "PDF_NOT_FOUND",
-    "CANDIDATE_REVISION_CONFLICT",
     "STORAGE_SECURITY_CHECK_REQUIRED",
     "APPLICATION_ACCESS_DENIED",
   ])

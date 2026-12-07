@@ -197,6 +197,8 @@ export function useRunAiQueue({
   paused: string | null;
   failures: ReadonlyMap<string, string>;
   resume: () => void;
+  /** Try one set-aside row again. */
+  retry: (applicationId: string) => void;
 } {
   const [paused, setPaused] = useState<string | null>(null);
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
@@ -250,11 +252,13 @@ export function useRunAiQueue({
       const outcome = ask
         ? runAiOutcome(error, unknown.current)
         : readCvOutcome(error, unknown.current);
+      // A busy or passing answer waits its own time and does not grow the wait.
       const busy =
+        outcome.kind === "park" &&
         error instanceof IntakeError &&
-        ["AI_BUSY", "PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"].includes(
-          error.code,
-        );
+        (error.code === "AI_BUSY" ||
+          (!ask && error.refused) ||
+          error.code.endsWith("_BUSY"));
       unknown.current =
         outcome.kind === "park" && !busy ? unknown.current + 1 : 0;
       switch (outcome.kind) {
@@ -314,6 +318,15 @@ export function useRunAiQueue({
       unknown.current = 0;
       setFailures(new Map());
       setPaused(null);
+    },
+    retry: (applicationId) => {
+      parked.current.delete(applicationId);
+      read.current.delete(applicationId);
+      setFailures((previous) => {
+        const next = new Map(previous);
+        next.delete(applicationId);
+        return next;
+      });
     },
   };
 }

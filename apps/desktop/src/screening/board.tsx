@@ -17,6 +17,7 @@ import { IntegrityBadge } from "../applications/integrity-badge";
 import { formatTimestamp, recommendationLabel } from "../format";
 import { getBoard, runAi, type BoardRow, type ScreeningBoard } from "./client";
 import {
+  awaitsReading,
   confirmedRows,
   needsRunAi,
   pendingRows,
@@ -178,6 +179,7 @@ function PendingTable({
   runVersion,
   rerunning,
   onRerun,
+  onReread,
   canWrite,
   autoQueue,
   failures,
@@ -188,6 +190,8 @@ function PendingTable({
   runVersion: number;
   rerunning: string | null;
   onRerun: (row: BoardRow) => void;
+  /** The rescore queue reads this row's CV again (it set the row aside). */
+  onReread: (row: BoardRow) => void;
   canWrite: boolean;
   autoQueue: boolean;
   failures: ReadonlyMap<string, string>;
@@ -233,6 +237,9 @@ function PendingTable({
             canWrite &&
             needsRunAi(row) &&
             (failure !== undefined || (!autoQueue && !row.rubric_matches_run));
+          // A CV the rescore queue could not read: it tries again when asked.
+          const reread =
+            canWrite && failure !== undefined && awaitsReading(row);
           const name = row.candidate_name ?? "ứng viên";
           const change = changes?.get(row.application_id);
           return (
@@ -294,6 +301,18 @@ function PendingTable({
                         : failed
                           ? "Chạy lại AI"
                           : "Chạy AI theo bộ tiêu chí này"}
+                    </Button>
+                  )}
+                  {reread && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Đọc lại CV của ${name}`}
+                      onClick={() => {
+                        onReread(row);
+                      }}
+                    >
+                      Đọc lại CV
                     </Button>
                   )}
                   <OpenReview row={row} />
@@ -539,7 +558,7 @@ export function ScreeningBoardPage({
       {autoQueue && aiQueue.failures.size > 0 && (
         <p role="status" className="screening-muted">
           {aiQueue.failures.size} hồ sơ chưa gửi được cho AI; lý do ghi ở từng
-          dòng, có thể bấm chạy AI lại ở dòng đó.
+          dòng, bấm nút ở dòng đó để thử lại.
         </p>
       )}
       {board && (
@@ -572,6 +591,9 @@ export function ScreeningBoardPage({
                 runVersion={board.run.rubric_version}
                 rerunning={rerunning}
                 onRerun={(row) => void rerun(row)}
+                onReread={(row) => {
+                  aiQueue.retry(row.application_id);
+                }}
                 canWrite={writer}
                 autoQueue={autoQueue}
                 failures={aiQueue.failures}
