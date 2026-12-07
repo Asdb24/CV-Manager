@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as blind from "../apps/desktop/src/applications/blind.ts";
+
+const {
+  BLIND_NOTE,
+  blindAlias,
+  blindPieces,
+  blindScoring,
+  candidateName,
+  setBlindScoring,
+  subscribeBlindScoring,
+} = blind;
+
+const MARKER = "[đã ẩn]";
+const ID = "0b6f2c1e-6a1d-4c8e-9a5b-1f2e3d4c5b6a";
+
+test("an alias is stable, short and the same for any case of the id", () => {
+  const alias = blindAlias(ID);
+  assert.match(alias, /^Ứng viên #[0-9A-F]{4}$/u);
+  assert.equal(blindAlias(ID), alias);
+  assert.equal(blindAlias(ID.toUpperCase()), alias);
+  assert.notEqual(blindAlias("1c2d3e4f-0000-4000-8000-000000000001"), alias);
+});
+
+test("aliases of a lot rarely collide", () => {
+  const ids = Array.from(
+    { length: 200 },
+    (_, n) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`,
+  );
+  const aliases = new Set(ids.map(blindAlias));
+  assert.ok(aliases.size >= 198, `${String(aliases.size)} of 200`);
+});
+
+test("blind scoring swaps the name for the alias and never shows it", () => {
+  const row = { application_id: ID, candidate_name: "Nguyễn Văn A (hư cấu)" };
+  assert.equal(candidateName(row, false, "ứng viên"), "Nguyễn Văn A (hư cấu)");
+  assert.equal(candidateName(row, true, "ứng viên"), blindAlias(ID));
+  assert.equal(
+    candidateName(
+      { application_id: ID, candidate_name: null },
+      false,
+      "ứng viên",
+    ),
+    "ứng viên",
+  );
+});
+
+test("the choice reaches every screen that listens, and stays off by default", () => {
+  assert.equal(blindScoring(), false);
+  const seen = [];
+  const stop = subscribeBlindScoring(() => seen.push(blindScoring()));
+  setBlindScoring(true);
+  setBlindScoring(false);
+  stop();
+  setBlindScoring(true);
+  assert.deepEqual(seen, [true, false]);
+  assert.equal(blindScoring(), true);
+  setBlindScoring(false);
+});
+
+test("a page is cut into text, hidden parts and the cited quote", () => {
+  const text = `${MARKER}\nEmail: ${MARKER}\nKinh nghiệm\n03/2019 – nay: Kế toán tổng hợp,\nCông ty Mẫu C`;
+  const plain = blindPieces(text, MARKER, null);
+  assert.equal(plain.map((piece) => piece.text).join(""), text);
+  assert.equal(plain.filter((piece) => piece.kind === "hidden").length, 2);
+  assert.ok(!plain.some((piece) => piece.kind === "quote"));
+
+  // A citation that wraps a line still marks its words.
+  const cited = blindPieces(text, MARKER, "Kế toán tổng hợp, Công ty Mẫu C");
+  assert.equal(cited.map((piece) => piece.text).join(""), text);
+  const quote = cited.filter((piece) => piece.kind === "quote");
+  assert.equal(quote.length, 1);
+  assert.equal(quote[0].text, "Kế toán tổng hợp,\nCông ty Mẫu C");
+
+  const missing = blindPieces(text, MARKER, "Trưởng phòng (không có)");
+  assert.ok(!missing.some((piece) => piece.kind === "quote"));
+  assert.ok(
+    !blindPieces(text, MARKER, "a+b (c").some((p) => p.kind === "quote"),
+  );
+
+  // Whole words only: "Java" is marked as itself, not inside "JavaScript".
+  assert.deepEqual(blindPieces("Kỹ năng: JavaScript, Java", MARKER, "Java"), [
+    { text: "Kỹ năng: JavaScript, ", kind: "text" },
+    { text: "Java", kind: "quote" },
+  ]);
+  assert.ok(
+    !blindPieces("JavaScript", MARKER, "Java").some((p) => p.kind === "quote"),
+  );
+});
+
+test("the note says what stays visible", () => {
+  assert.match(BLIND_NOTE, /bí danh/u);
+  assert.match(BLIND_NOTE, /vẫn có thể cho biết/u);
+});
+
+test("CV text hides the candidate's name in any case or spacing, whole words only", () => {
+  const { withoutName, HIDDEN } = blind;
+  const name = "Nguyễn Văn An";
+  assert.equal(
+    withoutName("Dự án do Nguyễn  Văn An dẫn dắt, viết bằng Python.", name),
+    `Dự án do ${HIDDEN} dẫn dắt, viết bằng Python.`,
+  );
+  assert.equal(withoutName("NGUYỄN VĂN AN – kỹ sư", name), `${HIDDEN} – kỹ sư`);
+  // Not inside a longer word, and nothing to hide without a name.
+  assert.equal(withoutName("Nguyễn Văn Anh", name), "Nguyễn Văn Anh");
+  assert.equal(withoutName("Nguyễn Văn An", null), "Nguyễn Văn An");
+  assert.equal(
+    withoutName("Lê Thị (hư cấu) viết", "Lê Thị (hư cấu)"),
+    `${HIDDEN} viết`,
+  );
+  // A redacted quote still marks its place in the blind text.
+  const page = `${HIDDEN} dẫn dắt dự án`;
+  assert.ok(
+    blindPieces(page, HIDDEN, withoutName("Nguyễn Văn An dẫn dắt", name)).some(
+      (piece) => piece.kind === "quote",
+    ),
+  );
+});
+
+test("a name recorded with a note in brackets is hidden without it too", () => {
+  const { withoutName, HIDDEN } = blind;
+  assert.equal(
+    withoutName(
+      "Phạm Văn Tùng (giả định) và PHẠM VĂN TÙNG",
+      "Phạm Văn Tùng (giả định)",
+    ),
+    `${HIDDEN} và ${HIDDEN}`,
+  );
+});

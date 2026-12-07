@@ -18,6 +18,7 @@ import {
 } from "@cv/ui/reference/components/ui/select";
 import { CvPageTarget } from "../../documents/page-target";
 import { factText, kindLabel, type Fact } from "./draft";
+import { useRedact } from "./blind-pane";
 
 const ALL_KINDS = "all";
 
@@ -51,6 +52,7 @@ export function FactChips({
   disabled: boolean;
   onChange?: (facts: string[]) => void;
 }) {
+  const redact = useRedact();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState(ALL_KINDS);
   const showCvPage = useContext(CvPageTarget);
@@ -72,7 +74,7 @@ export function FactChips({
       {chosen.length > 0 && (
         <ul className="fact-chip-list" aria-label={`Căn cứ của ${title}`}>
           {chosen.map((fact) => {
-            const text = factText(fact);
+            const text = redact(factText(fact));
             return (
               <li key={fact.review_id} className="fact-chip" title={text}>
                 {showCvPage && fact.page !== null ? (
@@ -178,7 +180,7 @@ export function FactChips({
                           toggle(fact.review_id, checked === true);
                         }}
                       />
-                      <span>{factText(fact)}</span>
+                      <span>{redact(factText(fact))}</span>
                     </label>
                   </li>
                 ))}

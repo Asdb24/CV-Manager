@@ -11,6 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/reference/components/ui/table";
+import { candidateName } from "../applications/blind";
+import { useBlindScoring } from "../applications/review/blind-pane";
 import { recommendationLabel } from "../format";
 import "./style.css";
 
@@ -90,7 +92,8 @@ export type RowSelection = {
 };
 
 function SelectCell({ row, select }: { row: ReportRow; select: RowSelection }) {
-  const name = row.candidate_name ?? "ứng viên";
+  const blindOn = useBlindScoring();
+  const name = candidateName(row, blindOn, "ứng viên");
   const chosen = select.chosen(row);
   const block = chosen ? null : select.block(row);
   return (
@@ -121,12 +124,13 @@ function Rows({
   showPosition: boolean;
   select: RowSelection | undefined;
 }) {
+  const blindOn = useBlindScoring();
   return rows.map((row) => (
     <TableRow key={row.application_id}>
       {select && <SelectCell row={row} select={select} />}
       <TableCell>
         <span className="report-candidate">
-          {row.candidate_name ?? "Chưa xác định"}
+          {candidateName(row, blindOn, "Chưa xác định")}
         </span>
       </TableCell>
       {showPosition && (
@@ -146,7 +150,7 @@ function Rows({
         <Button variant="link" className="report-open" asChild>
           <a
             href={`#review/${encodeURIComponent(row.application_id)}`}
-            aria-label={`Mở màn hình đánh giá hồ sơ của ${row.candidate_name ?? "ứng viên"}`}
+            aria-label={`Mở màn hình đánh giá hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
           >
             Mở đánh giá
           </a>

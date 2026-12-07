@@ -28,6 +28,7 @@ import { FactChips } from "./fact-chips";
 import { LevelSegments } from "./level-segments";
 import type { AiProposalState } from "./use-ai-proposal";
 import type { AssessmentDraft } from "./use-assessment-draft";
+import { useRedact } from "./blind-pane";
 
 const STATUS_LABELS: Record<AiCriterionStatus, string> = {
   MATCH: "Khớp",
@@ -64,6 +65,7 @@ function AiExplanation({
   item: AiCriterionProposal;
   ai: AiProposalState;
 }) {
+  const redact = useRedact();
   const reason = REASON_LABELS[item.reason];
   const sourceUnavailable = ai.proposal?.source.state === "unavailable";
   return (
@@ -82,10 +84,12 @@ function AiExplanation({
         </Badge>
         {reason && <span>({reason})</span>}
       </p>
-      {item.explanation_vi.trim() !== "" && <p>{item.explanation_vi}</p>}
+      {item.explanation_vi.trim() !== "" && (
+        <p>{redact(item.explanation_vi)}</p>
+      )}
       {item.missing_vi.trim() !== "" && (
         <p>
-          <strong>Thông tin còn thiếu:</strong> {item.missing_vi}
+          <strong>Thông tin còn thiếu:</strong> {redact(item.missing_vi)}
         </p>
       )}
       {item.jd_keywords.length > 0 && (
@@ -104,7 +108,9 @@ function AiExplanation({
               key={`${String(quote.page)}-${String(quote.start)}-${String(index)}`}
               className="ai-quote-item"
             >
-              <blockquote className="ai-quote-text">{quote.text}</blockquote>
+              <blockquote className="ai-quote-text">
+                {redact(quote.text)}
+              </blockquote>
               <div className="ai-quote-meta">
                 <Badge variant="secondary">
                   {QUOTE_KIND_LABELS[quote.kind]}

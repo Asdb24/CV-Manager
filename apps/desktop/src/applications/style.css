@@ -1274,3 +1274,55 @@ button.integrity-badge {
     background: Canvas;
   }
 }
+
+/* Blind scoring: the heading's actions, the note while it is on, and the CV as text. */
+.review-heading > .review-heading-actions {
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+.new-workspace .work-heading.review-heading p.review-blind-note {
+  flex-basis: 100%;
+  color: var(--foreground);
+}
+.blind-pages {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.blind-page {
+  padding: 16px;
+  border-radius: var(--radius-control);
+  background: var(--background);
+}
+.blind-page h3 {
+  margin: 0 0 8px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.blind-page p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.blind-hidden {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.blind-quote {
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--action-background) 22%, transparent);
+  color: inherit;
+  outline: 1px solid var(--action-background);
+}
+@media (forced-colors: active) {
+  .blind-quote {
+    outline-color: Highlight;
+  }
+}

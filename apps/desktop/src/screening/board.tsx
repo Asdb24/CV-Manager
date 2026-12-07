@@ -27,6 +27,11 @@ import {
   type RankChange,
 } from "./matching";
 import { IntakeError } from "./orchestrator";
+import { BLIND_NOTE, candidateName } from "../applications/blind";
+import {
+  BlindToggle,
+  useBlindScoring,
+} from "../applications/review/blind-pane";
 import { IntakeProgress } from "./progress";
 import { RescoreAction, useRunAiQueue } from "./rescore";
 import { intakeFor } from "./store";
@@ -71,11 +76,12 @@ function etaText(board: ScreeningBoard, now: number): string | null {
 }
 
 function OpenReview({ row }: { row: BoardRow }) {
+  const name = candidateName(row, useBlindScoring(), "ứng viên");
   return (
     <Button variant="link" className="screening-open" asChild>
       <a
         href={`#review/${encodeURIComponent(row.application_id)}`}
-        aria-label={`Mở chấm điểm hồ sơ của ${row.candidate_name ?? "ứng viên"}`}
+        aria-label={`Mở chấm điểm hồ sơ của ${name}`}
       >
         Mở chấm điểm
       </a>
@@ -84,6 +90,7 @@ function OpenReview({ row }: { row: BoardRow }) {
 }
 
 function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
+  const blindOn = useBlindScoring();
   return (
     <Table className="screening-table" aria-label="Hồ sơ đã xác nhận">
       <TableCaption>
@@ -110,7 +117,7 @@ function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
             <TableRow key={row.application_id}>
               <TableCell>
                 <span className="screening-candidate">
-                  {row.candidate_name ?? "Chưa xác định"}
+                  {candidateName(row, blindOn, "Chưa xác định")}
                 </span>
                 <IntegrityBadge summary={row.integrity} />
                 {confirmed && (
@@ -198,6 +205,7 @@ function PendingTable({
   changes: Map<string, RankChange> | null;
   sourceTitle: string | null;
 }) {
+  const blindOn = useBlindScoring();
   return (
     <Table className="screening-table" aria-label="Hồ sơ chờ xác nhận">
       <TableCaption>
@@ -242,13 +250,13 @@ function PendingTable({
             canWrite &&
             failure !== undefined &&
             (awaitsReading(row) || row.document.extraction === "failed");
-          const name = row.candidate_name ?? "ứng viên";
+          const name = candidateName(row, blindOn, "ứng viên");
           const change = changes?.get(row.application_id);
           return (
             <TableRow key={row.application_id}>
               <TableCell>
                 <span className="screening-candidate">
-                  {row.candidate_name ?? "Chưa xác định"}
+                  {candidateName(row, blindOn, "Chưa xác định")}
                 </span>
                 <IntegrityBadge summary={row.integrity} />
                 <small>{stageLabels[row.stage]}</small>
@@ -346,6 +354,7 @@ export function ScreeningBoardPage({
   pollMs: number;
 }) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const blindOn = useBlindScoring();
   const [attempt, setAttempt] = useState(0);
   const [rerunning, setRerunning] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -445,7 +454,7 @@ export function ScreeningBoardPage({
     try {
       await runAi(session, runId, row.application_id, crypto.randomUUID());
       setNotice(
-        `Đã xếp hàng AI cho hồ sơ của ${row.candidate_name ?? "ứng viên"}.`,
+        `Đã xếp hàng AI cho hồ sơ của ${candidateName(row, blindOn, "ứng viên")}.`,
       );
       setAttempt((value) => value + 1);
     } catch (error) {
@@ -484,7 +493,9 @@ export function ScreeningBoardPage({
               {board.run.rubric_version}).
             </p>
           )}
+          {blindOn && <p>{BLIND_NOTE}</p>}
         </div>
+        <BlindToggle />
         {board && (
           <RescoreAction
             session={session}
