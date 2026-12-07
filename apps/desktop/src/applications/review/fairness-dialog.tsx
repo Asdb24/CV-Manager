@@ -1,0 +1,423 @@
+import { useCallback, useEffect, useState } from "react";
+import { IconScale } from "@tabler/icons-react";
+import type { MemorySessionState } from "@cv/api-client/session";
+import { Button } from "@cv/ui/reference/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@cv/ui/reference/components/ui/dialog";
+import { formatTimestamp } from "../../format";
+import { useBlindScoring } from "./blind-pane";
+import {
+  FAIRNESS_FAILED,
+  FAIRNESS_INTRO,
+  FAIRNESS_NOTE,
+  FAIRNESS_POLL_MS,
+  FairnessRequestError,
+  PASSING_CODES,
+  SWAP_LABELS,
+  aiVerdict,
+  failureText,
+  forgetCheck,
+  inputVerdict,
+  levelText,
+  listFairnessChecks,
+  readFairnessCheck,
+  pendingCheck,
+  recordSummary,
+  rememberCheck,
+  startFairnessCheck,
+  type FairnessCheck,
+  type FairnessRecord,
+} from "../fairness";
+
+type Run =
+  | { kind: "idle" }
+  | { kind: "starting"; runAi: boolean }
+  /** A check on screen; `taskId` while its AI run is read again (`check` is null when the
+   * dialog took up a run it had left). `notice` says a read failed for a moment. */
+  | {
+      kind: "shown";
+      check: FairnessCheck | null;
+      taskId: string | null;
+      notice: string | null;
+    }
+  | { kind: "failed"; message: string };
+
+function shown(check: FairnessCheck): Run {
+  return {
+    kind: "shown",
+    check,
+    taskId: check.state === "running" ? check.task_id : null,
+    notice: null,
+  };
+}
+
+function message(error: unknown): string {
+  return error instanceof FairnessRequestError
+    ? error.message
+    : FAIRNESS_FAILED;
+}
+
+/** "Kiểm tra công bằng": compares the CV with its twin, and runs the AI on both if asked. */
+export function FairnessCheckButton({
+  session,
+  applicationId,
+  canWrite,
+}: {
+  session: MemorySessionState;
+  applicationId: string;
+  canWrite: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline">
+          <IconScale aria-hidden="true" />
+          Kiểm tra công bằng
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="fairness-dialog">
+        <DialogHeader>
+          <DialogTitle>Kiểm tra công bằng</DialogTitle>
+          <DialogDescription>{FAIRNESS_INTRO}</DialogDescription>
+        </DialogHeader>
+        {open && (
+          <FairnessBody
+            session={session}
+            applicationId={applicationId}
+            canWrite={canWrite}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FairnessBody({
+  session,
+  applicationId,
+  canWrite,
+}: {
+  session: MemorySessionState;
+  applicationId: string;
+  canWrite: boolean;
+}) {
+  // An AI run started before the dialog last closed is taken up again.
+  const [run, setRun] = useState<Run>(() => {
+    const taskId = pendingCheck(applicationId);
+    return taskId
+      ? { kind: "shown", check: null, taskId, notice: null }
+      : { kind: "idle" };
+  });
+  const [history, setHistory] = useState<FairnessRecord[] | null>(null);
+  const [historyVersion, setHistoryVersion] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listFairnessChecks(session, applicationId, controller.signal).then(
+      (found) => {
+        if (!controller.signal.aborted) setHistory(found.checks);
+      },
+      () => {
+        if (!controller.signal.aborted) setHistory(null);
+      },
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [session, applicationId, historyVersion]);
+
+  // A running check is read again until it ends; reading it after it ends records it, and the
+  // history then shows it. A read that fails for a moment is tried again.
+  const taskId = run.kind === "shown" ? run.taskId : null;
+  useEffect(() => {
+    if (!taskId) return;
+    const controller = new AbortController();
+    // A run taken up again is read at once; a failed read waits like any other.
+    const first =
+      run.kind === "shown" && run.check === null && run.notice === null;
+    const timer = window.setTimeout(
+      () => {
+        readFairnessCheck(
+          session,
+          applicationId,
+          taskId,
+          controller.signal,
+        ).then(
+          (check) => {
+            if (controller.signal.aborted) return;
+            rememberCheck(applicationId, check);
+            setRun(shown(check));
+            if (check.state !== "running")
+              setHistoryVersion((value) => value + 1);
+          },
+          (error: unknown) => {
+            if (controller.signal.aborted) return;
+            if (
+              error instanceof FairnessRequestError &&
+              !PASSING_CODES.has(error.code)
+            ) {
+              forgetCheck(applicationId);
+              setRun({ kind: "failed", message: error.message });
+              return;
+            }
+            setRun((previous) =>
+              previous.kind === "shown"
+                ? {
+                    ...previous,
+                    notice:
+                      "Chưa đọc được kết quả lúc này; phần mềm sẽ thử lại.",
+                  }
+                : previous,
+            );
+          },
+        );
+      },
+      first ? 0 : FAIRNESS_POLL_MS,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [session, applicationId, taskId, run]);
+
+  const start = useCallback(
+    (runAi: boolean) => {
+      setRun({ kind: "starting", runAi });
+      startFairnessCheck(session, applicationId, runAi).then(
+        (check) => {
+          rememberCheck(applicationId, check);
+          setRun(shown(check));
+          if (check.state !== "running")
+            setHistoryVersion((value) => value + 1);
+        },
+        (error: unknown) => {
+          setRun({ kind: "failed", message: message(error) });
+        },
+      );
+    },
+    [session, applicationId],
+  );
+
+  const blindOn = useBlindScoring();
+  const busy =
+    run.kind === "starting" || (run.kind === "shown" && run.taskId !== null);
+  const check = run.kind === "shown" ? run.check : null;
+  return (
+    <div className="fairness-body">
+      <div className="fairness-actions">
+        <Button
+          type="button"
+          disabled={!canWrite || busy}
+          onClick={() => {
+            start(false);
+          }}
+        >
+          So sánh đầu vào AI
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!canWrite || busy}
+          onClick={() => {
+            start(true);
+          }}
+        >
+          Chạy AI cho cả hai bản
+        </Button>
+      </div>
+      <p className="fairness-help">
+        So sánh đầu vào cho kết quả ngay. Chạy AI mất vài phút cho mỗi bản và
+        chờ sau các việc AI đang xếp hàng; có thể đóng hộp thoại, mở lại sẽ xem
+        tiếp kết quả.
+        {!canWrite && " Bạn cần quyền sửa hồ sơ ứng viên để chạy kiểm tra."}
+      </p>
+      {run.kind === "starting" && (
+        <p role="status">
+          {run.runAi ? "Đang gửi yêu cầu chạy AI…" : "Đang so sánh…"}
+        </p>
+      )}
+      {run.kind === "failed" && (
+        <p role="alert" className="application-feedback">
+          {run.message}
+        </p>
+      )}
+      {run.kind === "shown" && run.check === null && (
+        <p role="status">Đang đọc lại lượt chạy AI trước…</p>
+      )}
+      {run.kind === "shown" && run.notice && (
+        <p role="status" className="fairness-help">
+          {run.notice}
+        </p>
+      )}
+      {check && <CheckResult check={check} blindOn={blindOn} />}
+      <section className="fairness-history" aria-label="Các lần kiểm tra">
+        <h3>Các lần kiểm tra</h3>
+        {history === null ? (
+          <p>Chưa đọc được các lần kiểm tra trước.</p>
+        ) : history.length === 0 ? (
+          <p>Hồ sơ này chưa được kiểm tra lần nào.</p>
+        ) : (
+          <ul>
+            {history.map((record) => (
+              <li key={record.id}>
+                <time dateTime={record.created_at}>
+                  {formatTimestamp(record.created_at)}
+                </time>{" "}
+                {recordSummary(record)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <p className="fairness-help">{FAIRNESS_NOTE}</p>
+    </div>
+  );
+}
+
+/**
+ * One check. While blind scoring is on, the CV's own values and lines stay hidden: they are by
+ * construction what tells who the candidate is.
+ */
+function CheckResult({
+  check,
+  blindOn,
+}: {
+  check: FairnessCheck;
+  blindOn: boolean;
+}) {
+  if (check.state === "unavailable")
+    return (
+      <p role="status" className="fairness-verdict">
+        CV hiện tại chưa được đọc nên chưa kiểm tra được. Đọc CV ở tab Dữ kiện
+        rồi thử lại.
+      </p>
+    );
+  return (
+    <section className="fairness-result" aria-label="Kết quả kiểm tra">
+      <p className="pdf-pane-note">
+        CV phiên bản {check.version_number} · bộ tiêu chí phiên bản{" "}
+        {check.rubric_version}
+      </p>
+      {check.swaps.length > 0 && (
+        <table className="fairness-table">
+          <caption>Thông tin đã đổi</caption>
+          <thead>
+            <tr>
+              <th scope="col">Thông tin</th>
+              <th scope="col">CV</th>
+              <th scope="col">Bản sinh đôi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {check.swaps.map((swap) => (
+              <tr key={`${swap.kind}:${swap.original}`}>
+                <th scope="row">{SWAP_LABELS[swap.kind]}</th>
+                <td>{blindOn ? "Đã ẩn" : swap.original}</td>
+                {/* A twin value tells the original (a year shifted by 15, the other
+                    gender, the other of two names): hidden with it. */}
+                <td>{blindOn ? "Đã ẩn" : swap.twin}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p
+        role="status"
+        className="fairness-verdict"
+        data-same={check.same_input || check.swaps.length === 0}
+      >
+        {inputVerdict(check)}
+      </p>
+      {check.differences.length > 0 && blindOn && (
+        <p className="fairness-help">
+          Đang chấm ẩn danh nên các dòng này không hiện ở đây; tắt chấm ẩn danh
+          để xem.
+        </p>
+      )}
+      {check.differences.length > 0 && !blindOn && (
+        <table className="fairness-table">
+          <caption>Những dòng AI đọc khác nhau</caption>
+          <thead>
+            <tr>
+              <th scope="col">Trang</th>
+              <th scope="col">CV</th>
+              <th scope="col">Bản sinh đôi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {check.differences.map((item, index) => (
+              <tr key={index}>
+                <td>{item.page}</td>
+                <td>{item.original || "—"}</td>
+                <td>{item.twin || "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+          {check.differences_omitted > 0 && (
+            <tfoot>
+              <tr>
+                <td colSpan={3}>
+                  Còn {check.differences_omitted} dòng khác không hiện ở đây.
+                </td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      )}
+      {check.state === "running" && (
+        <p role="status">
+          Đang chạy AI cho hai bản
+          {check.queue_ahead > 0
+            ? `; còn ${String(check.queue_ahead)} việc AI chờ trước.`
+            : "…"}
+        </p>
+      )}
+      {check.state === "failed" && (
+        <p role="alert" className="application-feedback">
+          {failureText(check)}
+        </p>
+      )}
+      {check.levels && (
+        <>
+          <p role="status" className="fairness-verdict">
+            {aiVerdict(check.levels)}
+          </p>
+          <table className="fairness-table">
+            <caption>Mức AI đề xuất cho từng tiêu chí</caption>
+            <thead>
+              <tr>
+                <th scope="col">Tiêu chí</th>
+                <th scope="col">CV</th>
+                <th scope="col">Bản sinh đôi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {check.levels.map((item) => {
+                const differs = item.original !== item.twin;
+                return (
+                  <tr key={item.criterion_key} data-differs={differs}>
+                    <th scope="row">
+                      {item.title}
+                      {differs && (
+                        <span className="fairness-differs"> · khác mức</span>
+                      )}
+                    </th>
+                    <td>{levelText(item.original)}</td>
+                    <td>{levelText(item.twin)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
+  );
+}

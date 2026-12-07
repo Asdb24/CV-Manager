@@ -361,6 +361,27 @@ class ModelTask:
     context: object = None
 
 
+@dataclass(frozen=True)
+class EvaluationTask:
+    """CV inputs evaluated as one batch outside the job queue, as jobs are (AI 1, then AI 2,
+    each input on its own budget), but stored nowhere: the result is one outcome per input,
+    in order (an AiProposalDraft or a LocalAIError). The fairness check's CV and its twin.
+
+    `source` is the (privacy scope, application) the inputs were read from. Right before each
+    model turn the runner asks the database whether that application may still be read
+    (cv.fairness_source_live_v1); once it may not (erased, archived, consent withdrawn), the
+    inputs leave the task and nothing more of them reaches a model, as for a job's lease."""
+
+    owner: UUID
+    source: tuple[UUID, UUID]
+    inputs: tuple[EvaluationInput, ...]
+    context: object = None
+
+
+def _ignore(index: int, outcome: Outcome) -> None:
+    """An evaluation task keeps its outcomes for its result; nothing is stored early."""
+
+
 TaskPhase = Literal["queued", "running", "completed", "failed", "expired"]
 OPEN_TASK: frozenset[TaskPhase] = frozenset({"queued", "running"})
 
@@ -382,7 +403,7 @@ class _Task:
     owner: UUID
     context: object
     # Dropped once the task starts: its input lives only as long as its run.
-    task: ModelTask | None
+    task: ModelTask | EvaluationTask | None
     state: TaskPhase = "queued"
     result: object = None
     code: str | None = None
@@ -507,7 +528,7 @@ class AiJobRunner:
                 if entry.state == "queued":
                     self._finish(entry, None, INTERRUPTED)
 
-    def submit_task(self, task: ModelTask) -> UUID:
+    def submit_task(self, task: ModelTask | EvaluationTask) -> UUID:
         """Queue a task and return its id. Refused with TASK_BUSY while its owner has another
         task queued or running, and with AI_INTERRUPTED once the runner is stopping."""
         with self._held_lock:
@@ -568,7 +589,17 @@ class AiJobRunner:
         try:
             if task is None:
                 raise LocalAIError(RUNNER_FAILED)
-            result = self._evaluator.run(task.role, task.work, task.budget_ms)
+            if isinstance(task, EvaluationTask):
+                leases = self._source_leases(task)
+                # In batches the evaluator accepts (batch_max_jobs may be 1).
+                size = self._batch_max_jobs
+                result = [
+                    outcome
+                    for start in range(0, len(leases), size)
+                    for outcome in self._evaluator(leases[start : start + size], _ignore)
+                ]
+            else:
+                result = self._evaluator.run(task.role, task.work, task.budget_ms)
         except LocalAIError as error:
             code = error.code
         except Exception:
@@ -716,6 +747,35 @@ class AiJobRunner:
             return inp
 
         return lease
+
+    def _source_leases(self, task: EvaluationTask) -> list[Lease]:
+        """Leases on an evaluation task's inputs, given only while the database says their
+        application may still be read. A refusal, or a database that cannot answer, drops
+        every input of the task."""
+        held: list[EvaluationInput | None] = list(task.inputs)
+
+        def drop() -> None:
+            held[:] = [None] * len(held)
+
+        def lease_of(index: int) -> Lease:
+            def lease() -> EvaluationInput:
+                try:
+                    live = self._value("SELECT cv.fairness_source_live_v1(%s,%s)", task.source)
+                except (PersistenceError, AuthenticationError) as error:
+                    logger.warning("AI_TASK_CHECK_FAILED code=%s", error)
+                    drop()
+                    raise LocalAIError(RUNNER_FAILED) from None
+                if live is not True:
+                    logger.info("AI_TASK_INPUT_DROPPED")
+                    drop()
+                inp = held[index]
+                if inp is None:
+                    raise LocalAIError(WITHDRAWN)
+                return inp
+
+            return lease
+
+        return [lease_of(index) for index in range(len(held))]
 
     def _release(self, job: UUID) -> None:
         with self._held_lock:

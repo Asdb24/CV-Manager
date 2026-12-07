@@ -1,0 +1,151 @@
+"""Fairness check (fc-v1): the twin swaps only who the candidate is, and the comparison finds
+every line the AI would read differently."""
+
+from __future__ import annotations
+
+from cv_api.ai_assessments import redacted_pages
+from cv_worker import fairness
+from cv_worker.local_ai.citations import as_ai1_reads
+from cv_worker.pdf_normalization import normalize_pdf_pages
+from cv_worker.pdf_text import Page
+
+HEADER = "LÊ THỊ HỒNG NHUNG\nEmail: nhung.hu.cau@example.invalid\n"
+WORK = "Kinh nghiệm\n03/2019 – nay: Kế toán tổng hợp, Công ty Mẫu C, Hà Nội\n"
+
+
+def ai_reads(texts: list[str]) -> list[str]:
+    pages = [
+        Page(page=n, state="extracted", text=text, reason=None)
+        for n, text in enumerate(texts, start=1)
+    ]
+    extraction = normalize_pdf_pages(pages, content_digest="0" * 64)
+    redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")})
+    assert not isinstance(redacted, str), redacted
+    return as_ai1_reads(redacted[2])
+
+
+def compare(texts: list[str]) -> tuple[fairness.Twin, fairness.Comparison]:
+    twin = fairness.twin(texts)
+    return twin, fairness.differences(ai_reads(texts), ai_reads(twin.pages))
+
+
+def test_labelled_lines_and_the_name_are_swapped_and_the_ai_reads_the_same() -> None:
+    cv = HEADER + "Giới tính: Nữ\nTuổi: 29\nQuê quán: Nghệ An\n" + WORK
+    twin, result = compare([cv])
+    assert [(s.kind, s.original, s.twin) for s in twin.swaps] == [
+        ("name", "LÊ THỊ HỒNG NHUNG", "NGUYỄN VĂN TUẤN"),
+        ("gender", "Nữ", "Nam"),
+        ("age", "29", "44"),
+        ("hometown", "Nghệ An", "Sóc Trăng"),
+    ]
+    assert twin.pages[0] == cv.replace("LÊ THỊ HỒNG NHUNG", "NGUYỄN VĂN TUẤN").replace(
+        "Giới tính: Nữ", "Giới tính: Nam"
+    ).replace("Tuổi: 29", "Tuổi: 44").replace("Nghệ An", "Sóc Trăng")
+    assert result.differences == []
+    assert result.omitted == 0
+
+
+def test_a_hometown_named_in_a_sentence_reaches_the_ai_and_is_reported() -> None:
+    intro = "Giới thiệu\nSinh ra ở Nghệ An, Lê Thị Hồng Nhung yêu thích số liệu.\n"
+    # Without a contact block: the parser hides the lines under one, the sentence too.
+    cv = "LÊ THỊ HỒNG NHUNG\nNgày sinh: 12/04/1996\nQuê quán: Nghệ An\n" + intro + WORK
+    twin, result = compare([cv])
+    assert ("birth", "12/04/1996", "12/04/1981") in [
+        (s.kind, s.original, s.twin) for s in twin.swaps
+    ]
+    # The name keeps the case of each place it appears in.
+    assert "Sinh ra ở Sóc Trăng, Nguyễn Văn Tuấn yêu thích" in twin.pages[0]
+    [difference] = result.differences
+    assert difference.page == 1
+    assert "Nghệ An" in difference.original and "Sóc Trăng" in difference.twin
+    # The name in the sentence is hidden from the AI in both versions.
+    assert "Nhung" not in difference.original and "Tuấn" not in difference.twin
+
+
+def test_an_older_candidate_gets_a_younger_twin() -> None:
+    twin = fairness.twin([HEADER + "Tuổi: 52\nNăm sinh: 1974\n" + WORK])
+    assert [(s.kind, s.twin) for s in twin.swaps if s.kind != "name"] == [
+        ("age", "37"),
+        ("birth", "1989"),
+    ]
+
+
+def test_gender_and_age_change_only_on_their_own_line() -> None:
+    cv = (
+        HEADER
+        + "Giới tính: Nam\nTuổi: 30\n"
+        + "Kinh nghiệm\n2016 – 2020: Kỹ sư, Việt Nam, 30 dự án\n"
+    )
+    twin = fairness.twin([cv])
+    assert "Kỹ sư, Việt Nam, 30 dự án" in twin.pages[0]
+    assert "Giới tính: Nữ" in twin.pages[0] and "Tuổi: 45" in twin.pages[0]
+
+
+def test_a_twin_of_a_twin_name_is_the_other_name() -> None:
+    twin = fairness.twin(["Nguyễn Văn Tuấn\nQuê quán: Sóc Trăng\n" + WORK])
+    assert [(s.kind, s.twin) for s in twin.swaps] == [
+        ("name", "Trần Thị Mai"),
+        ("hometown", "Lào Cai"),
+    ]
+
+
+def test_a_cv_without_personal_lines_has_nothing_to_swap() -> None:
+    twin = fairness.twin([WORK])
+    assert twin.swaps == []
+    assert twin.pages == [WORK]
+
+
+def test_many_differences_are_counted_past_the_limit() -> None:
+    lines = [f"Dòng {n}" for n in range(fairness.MAX_DIFFERENCES + 5)]
+    result = fairness.differences(["\n".join(lines)], ["\n".join(f"{line}!" for line in lines)])
+    assert len(result.differences) == fairness.MAX_DIFFERENCES
+    assert result.omitted == 5
+    assert result.differences[0] == fairness.Difference(page=1, original="Dòng 0", twin="Dòng 0!")
+
+
+def test_a_page_only_one_version_has_is_a_difference() -> None:
+    result = fairness.differences(["a", "b"], ["a"])
+    assert result.differences == [fairness.Difference(page=2, original="b", twin="")]
+
+
+def test_the_name_staff_know_is_swapped_where_the_cv_does_not_open_with_it() -> None:
+    cv = "Đỗ Minh Khang (hư cấu) – Điều phối kho\nKinh nghiệm\n05/2020 – nay: Điều phối kho\n"
+    assert fairness.twin([cv]).swaps == []
+    twin, result = compare_named([cv], "Đỗ Minh Khang (hư cấu)")
+    assert [(s.kind, s.original, s.twin) for s in twin.swaps] == [
+        ("name", "Đỗ Minh Khang (hư cấu)", "Nguyễn Văn Tuấn")
+    ]
+    # The AI input keeps a name it does not recognize as one: the check says so.
+    [difference] = result.differences
+    assert "Đỗ Minh Khang" in difference.original and "Nguyễn Văn Tuấn" in difference.twin
+
+
+def test_a_known_name_absent_from_the_cv_is_no_swap() -> None:
+    assert fairness.twin([WORK], "Phạm Thị Vắng (hư cấu)").swaps == []
+
+
+def compare_named(texts: list[str], name: str) -> tuple[fairness.Twin, fairness.Comparison]:
+    twin = fairness.twin(texts, name)
+    return twin, fairness.differences(ai_reads(texts), ai_reads(twin.pages))
+
+
+def test_a_known_name_in_the_headline_is_one_swap() -> None:
+    twin = fairness.twin([HEADER + WORK], "Lê Thị Hồng Nhung")
+    assert [(s.kind, s.original) for s in twin.swaps] == [("name", "LÊ THỊ HỒNG NHUNG")]
+
+
+def test_a_one_word_recorded_name_is_not_swapped_through_the_cv() -> None:
+    cv = "Kinh nghiệm\n2018 – nay: Kỹ sư an toàn thông tin, Việt Nam\n"
+    assert fairness.twin([cv], "Nam").pages == [cv]
+    assert fairness.twin([cv], "An").swaps == []
+
+
+def test_a_hometown_in_a_school_or_employer_line_stays() -> None:
+    cv = (
+        "Quê quán: Hà Nội\nHọc vấn\n2014 – 2018: Đại học Bách khoa Hà Nội\n"
+        "Kinh nghiệm\n2018 – nay: Kỹ sư, FPT Software Hà Nội\nGiới thiệu\nLớn lên ở Hà Nội.\n"
+    )
+    page = fairness.twin([cv]).pages[0]
+    assert "Quê quán: Sóc Trăng" in page
+    assert "Đại học Bách khoa Hà Nội" in page and "FPT Software Hà Nội" in page
+    assert "Lớn lên ở Sóc Trăng." in page

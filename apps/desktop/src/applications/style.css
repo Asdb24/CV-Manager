@@ -1326,3 +1326,80 @@ button.integrity-badge {
     outline-color: Highlight;
   }
 }
+
+/* Fairness check: the CV and its twin side by side. Never a score. */
+.fairness-dialog {
+  width: min(48rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+.fairness-body {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.fairness-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fairness-help {
+  margin: 0;
+  color: var(--readable-muted);
+  font-size: 0.8125rem;
+}
+.fairness-result {
+  display: grid;
+  gap: 12px;
+}
+.fairness-result .pdf-pane-note {
+  margin: 0;
+}
+.fairness-verdict {
+  margin: 0;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--border);
+  font-weight: 600;
+}
+.fairness-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.fairness-table caption {
+  padding-block-end: 4px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: start;
+}
+.fairness-table :is(th, td) {
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.fairness-table thead th {
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+.fairness-table tr[data-differs="true"] {
+  background: var(--muted);
+}
+.fairness-differs {
+  font-weight: 400;
+}
+.fairness-history h3 {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+}
+.fairness-history :is(p, ul) {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.fairness-history ul {
+  display: grid;
+  gap: 4px;
+  padding-inline-start: 1.25rem;
+}

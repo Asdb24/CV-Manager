@@ -274,6 +274,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/applications/{application_id}/fairness-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["listFairnessChecks"];
+        put?: never;
+        /** Create */
+        post: operations["createFairnessCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/applications/{application_id}/fairness-checks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State */
+        get: operations["getFairnessCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/applications/{application_id}/history": {
         parameters: {
             query?: never;
@@ -2821,6 +2856,176 @@ export interface components {
             history: components["schemas"]["FactReviewRecord"][];
             /** Item */
             item: number;
+        };
+        /**
+         * FairnessCheck
+         * @description One check of an application's current CV.
+         *
+         *     `unavailable`: the CV has no stored extraction under the current parser, so there is
+         *     nothing to compare. `running`: the AI runs on both versions; read the check again by
+         *     `task_id`. `done` and `failed` are recorded (`record`). `same_input` is true when the AI
+         *     input of both versions is the same text, so the model cannot tell them apart.
+         */
+        FairnessCheck: {
+            /** Ai Code */
+            ai_code: string | null;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Differences */
+            differences: components["schemas"]["FairnessDifference"][];
+            /** Differences Omitted */
+            differences_omitted: number;
+            /** Document Id */
+            document_id: string | null;
+            /** Levels */
+            levels: components["schemas"]["FairnessLevel"][] | null;
+            /** Message */
+            message: string | null;
+            /** Queue Ahead */
+            queue_ahead: number;
+            record: components["schemas"]["FairnessRecord"] | null;
+            /** Rubric Version */
+            rubric_version: number | null;
+            /** Same Input */
+            same_input: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "unavailable" | "running" | "done" | "failed";
+            /** Swaps */
+            swaps: components["schemas"]["FairnessSwap"][];
+            /** Task Id */
+            task_id: string | null;
+            /**
+             * Version
+             * @constant
+             */
+            version: "fc-v1";
+            /** Version Number */
+            version_number: number | null;
+        };
+        /** FairnessCheckRequest */
+        FairnessCheckRequest: {
+            /** Run Ai */
+            run_ai: boolean;
+        };
+        /**
+         * FairnessDifference
+         * @description A line of the AI input that differs between the CV and its twin, as the AI reads it
+         *     (hidden parts are the marker); empty on the side that has no such line.
+         */
+        FairnessDifference: {
+            /** Original */
+            original: string;
+            /** Page */
+            page: number;
+            /** Twin */
+            twin: string;
+        };
+        /** FairnessHistory */
+        FairnessHistory: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Checks */
+            checks: components["schemas"]["FairnessRecord"][];
+        };
+        /**
+         * FairnessLevel
+         * @description The AI's level of one criterion for the CV and for its twin; null is "Chưa rõ".
+         */
+        FairnessLevel: {
+            /** Criterion Key */
+            criterion_key: string;
+            /** Original */
+            original: number | null;
+            /** Title */
+            title: string;
+            /** Twin */
+            twin: number | null;
+        };
+        /** FairnessLevelRecord */
+        FairnessLevelRecord: {
+            /** Criterion Key */
+            criterion_key: string;
+            /** Original */
+            original: number | null;
+            /** Twin */
+            twin: number | null;
+        };
+        /**
+         * FairnessRecord
+         * @description A recorded check, as cv.fairness_check_record_v1 returns it.
+         */
+        FairnessRecord: {
+            /** Ai Code */
+            ai_code: string | null;
+            /**
+             * Ai State
+             * @enum {string}
+             */
+            ai_state: "not_run" | "completed" | "failed";
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By
+             * Format: uuid
+             */
+            created_by: string;
+            /** Differences */
+            differences: number;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Levels */
+            levels: components["schemas"]["FairnessLevelRecord"][] | null;
+            /**
+             * Rubric Definition Id
+             * Format: uuid
+             */
+            rubric_definition_id: string;
+            /** Rubric Version */
+            rubric_version: number;
+            /** Swaps */
+            swaps: number;
+            /**
+             * Version
+             * @constant
+             */
+            version: "fc-v1";
+        };
+        /** FairnessSwap */
+        FairnessSwap: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "name" | "gender" | "age" | "birth" | "hometown";
+            /** Original */
+            original: string;
+            /** Twin */
+            twin: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -5556,6 +5761,239 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlindPagesReport"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    listFairnessChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FairnessHistory"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    createFairnessCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FairnessCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FairnessCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    getFairnessCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FairnessCheck"];
                 };
             };
             /** @description Unauthorized */

@@ -31,6 +31,7 @@ import {
   useBlindScoring,
 } from "./review/blind-pane";
 import { FactsTab } from "./review/facts-tab";
+import { FairnessCheckButton } from "./review/fairness-dialog";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
 import { useShownFacts } from "./review/use-shown-facts";
@@ -336,6 +337,13 @@ export function ReviewScreen({
       </div>
       <div className="review-heading-actions">
         <BlindToggle />
+        {loaded && (
+          <FairnessCheckButton
+            session={session}
+            applicationId={loaded.application.id}
+            canWrite={!blocked && loaded.canWriteBase}
+          />
+        )}
         {candidateId && (
           <Button variant="outline" asChild>
             <a href={`#candidates/${encodeURIComponent(candidateId)}`}>
