@@ -31,6 +31,7 @@ import {
   type CandidateDraft,
 } from "./form";
 import { CandidateDetail, actionLabels, consentLabels } from "./detail";
+import { EraseCandidate, ErasureDuePanel } from "./erasure";
 import "./style.css";
 import { ApplicationsWorkspace } from "../applications/workspace";
 import { describeRestore } from "../restore-summary";
@@ -69,6 +70,9 @@ export function CandidateWorkspace({
     roleAccess.permissions.includes("candidate.read");
   const canWrite =
     canRead && roleAccess.permissions.includes("candidate.write");
+  // Erasure is an admin power (staff.manage), checked again by the server.
+  const canErase = canRead && roleAccess.permissions.includes("staff.manage");
+  const [erasures, setErasures] = useState(0);
   const [metadata, setMetadata] = useState<CandidateMetadata | null>(null);
   const [page, setPage] = useState<CandidatePage | null>(null);
   const [detail, setDetail] = useState<Candidate | null>(null);
@@ -796,6 +800,18 @@ export function CandidateWorkspace({
                 void moreHistory();
               }}
             >
+              {canErase && detail.eligibility.can_request_erasure && (
+                <EraseCandidate
+                  session={session}
+                  candidateId={detail.id}
+                  disabled={busy || blocked}
+                  onErased={() => {
+                    select(null);
+                    setErasures((value) => value + 1);
+                    setQuery({ ...query, after: null });
+                  }}
+                />
+              )}
               <CandidatePdfs
                 key={[
                   authority ?? "",
@@ -819,6 +835,13 @@ export function CandidateWorkspace({
                 onOpenCandidate={select}
               />
             </CandidateDetail>
+          )}
+          {canErase && (
+            <ErasureDuePanel
+              session={session}
+              refreshKey={erasures}
+              onOpen={select}
+            />
           )}
           <form
             className="candidate-search"

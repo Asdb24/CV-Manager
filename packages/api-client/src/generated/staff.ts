@@ -447,6 +447,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/candidates/{candidate_id}/erasure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Erase */
+        post: operations["eraseCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/candidates/{candidate_id}/history": {
         parameters: {
             query?: never;
@@ -1008,6 +1025,23 @@ export interface paths {
         };
         /** Owners */
         get: operations["companyOwners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/erasure/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Due */
+        get: operations["listErasureDue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2674,6 +2708,70 @@ export interface components {
             upper: string | null;
             /** Upper Closed */
             upper_closed: boolean;
+        };
+        /** ErasureDue */
+        ErasureDue: {
+            /** Files Pending */
+            files_pending: number;
+            /** Items */
+            items: components["schemas"]["ErasureDueItem"][];
+        };
+        /**
+         * ErasureDueItem
+         * @description A candidate whose consent has ended. No name or contact: those close with consent.
+         */
+        ErasureDueItem: {
+            /** Applications */
+            applications: number;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /**
+             * Consent Ended At
+             * Format: date-time
+             */
+            consent_ended_at: string;
+            /**
+             * Consent Status
+             * @enum {string}
+             */
+            consent_status: "expired" | "withdrawn";
+            /** Erasure Allowed */
+            erasure_allowed: boolean;
+            /** Positions */
+            positions: string[];
+        };
+        /**
+         * ErasureReceipt
+         * @description What an erasure did: one request per privacy scope of the candidate. `complete` once
+         *     every request is final: `verified` (its files deleted and checked) or `database_purged`
+         *     (it had no files). `files_pending` means the files are still to be deleted.
+         */
+        ErasureReceipt: {
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /** Complete */
+            complete: boolean;
+            /** Requests */
+            requests: components["schemas"]["ErasureRequestState"][];
+        };
+        /** ErasureRequestState */
+        ErasureRequestState: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "requested" | "database_purged" | "files_pending" | "verified";
         };
         /**
          * EvidenceFact
@@ -6840,6 +6938,82 @@ export interface operations {
             };
         };
     };
+    eraseCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErasureReceipt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
     candidateHistory: {
         parameters: {
             query?: {
@@ -10177,6 +10351,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyErrorRecord"];
+                };
+            };
+        };
+    };
+    listErasureDue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErasureDue"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
                 };
             };
         };

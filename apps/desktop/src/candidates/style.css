@@ -232,3 +232,37 @@
     min-inline-size: 38rem;
   }
 }
+
+/* Admin erasure: the erase action on a candidate and the list of expired consents. */
+.candidate-erasure {
+  margin-block: 12px;
+}
+.candidate-erasure-form {
+  display: grid;
+  gap: 8px;
+}
+.erasure-due {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
+}
+.erasure-due h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.erasure-due-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.erasure-due-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 0;
+  border-block-end: 1px solid var(--border);
+}

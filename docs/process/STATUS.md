@@ -149,7 +149,7 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên `main`. Thứ tự dưới đây là thứ tự
 sẽ làm; mỗi mục một PR.
 
-### 1. Tài liệu và giấy phép (xong ở PR #36, chờ merge)
+### 1. Tài liệu và giấy phép (xong, PR #36)
 
 - Cập nhật README (tính năng mới, GPU, bỏ web công khai, ghi "AI chưa kiểm định"), thêm file
   `LICENSE` (MIT), ghi rõ phần đã bỏ trong [ACCEPTANCE_LEDGER.md](../product/ACCEPTANCE_LEDGER.md),
@@ -237,8 +237,9 @@ Làm lần lượt các mục ở phần "Còn lại", từ mục 1. Mỗi mục
      `pytest tests/database` và `pytest tests/auth` với
      `--database-config .local/phase03/database-test.json` (khoảng 45 phút), rồi `... stop`.
 4. Mở PR, một lượt rà soát độc lập (và Codex nếu còn lượt), sửa hết góp ý, ghi kết quả kiểm tra
-   vào mô tả PR. Commit và merge kèm `[skip ci]`; hỏi chủ dự án trước khi merge vào `main`.
-5. Sau khi merge, chạy CI thật một lần trên `main`: `gh workflow run ci.yml --ref main`.
+   vào mô tả PR. CI trên GitHub chạy bình thường cho mọi PR và mỗi lần merge (từ 08/12/2026
+   không dùng `[skip ci]` nữa); chờ CI của PR xanh rồi hỏi chủ dự án trước khi merge vào `main`.
+5. Sau khi merge, xem CI của lần đẩy lên `main`; đỏ thì sửa ngay.
 6. Cập nhật file này: chuyển mục đã xong sang phần "Đã xong".
 
 Chạy ứng dụng để thử tay: `uv run python -m scripts.dev_stack` (API và cơ sở dữ liệu), rồi mở

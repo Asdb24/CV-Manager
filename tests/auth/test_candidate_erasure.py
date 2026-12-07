@@ -1,0 +1,225 @@
+"""Admin erasure (0058) on a real database: who may erase, what the due list shows, and that an
+erasure leaves nothing of the candidate behind."""
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from role_business_fixture import create_candidate
+from test_ai_proposal_sql import store_upload
+from test_integrity_signals import extract, recruitment
+from test_phase12_backend import Recruitment, checked, refusal
+from test_screening import app_id, apply
+
+__all__ = ["recruitment"]
+
+DUE = "/staff/v1/erasure/due"
+CV = [
+    "Đinh Thị Xóa (hư cấu)",
+    "Email: xoa.hu.cau@example.invalid",
+    "Kinh nghiệm",
+    "03/2019 – nay: Kế toán, Công ty Mẫu E",
+]
+
+
+def candidate_of(application: dict[str, Any]) -> str:
+    return str(application["application"]["candidate_id"])
+
+
+def erase(r: Recruitment, candidate: str, admin: bool = True) -> Any:
+    who = r.admin if admin else r.recruiter
+    return r.workspace.client.post(
+        f"/staff/v1/candidates/{candidate}/erasure", headers=who.headers()
+    )
+
+
+def due(r: Recruitment) -> dict[str, Any]:
+    return checked(r.workspace.client.get(DUE, headers=r.admin.headers()))
+
+
+def withdraw(r: Recruitment, application: dict[str, Any]) -> None:
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{candidate_of(application)}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+
+
+def footprint(r: Recruitment, candidate: str) -> dict[str, int]:
+    """Rows still tied to the candidate, read as the database owner."""
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL ROLE cv_guard")
+        row = db.execute(
+            "SELECT (SELECT count(*) FROM cv.privacy_scope WHERE candidate_id=%(c)s),"
+            "(SELECT count(*) FROM cv.application WHERE candidate_id=%(c)s),"
+            "(SELECT count(*) FROM cv.candidate_profile_v2 WHERE candidate_id=%(c)s),"
+            "(SELECT count(*) FROM cv.contact_revision x JOIN cv.privacy_scope s "
+            " ON (s.tenant_id,s.id)=(x.tenant_id,x.scope_id) WHERE s.candidate_id=%(c)s)",
+            {"c": candidate},
+        ).fetchone()
+    assert row is not None
+    return dict(zip(("scopes", "applications", "profiles", "contacts"), row, strict=True))
+
+
+def assert_finished(r: Recruitment, receipt: dict[str, Any], *, has_files: bool) -> None:
+    """The database part is done; the files part is verified when the API has a document
+    store to clean, and stays pending (reported, not hidden) when it has none."""
+    statuses = {state["status"] for state in receipt["requests"]}
+    if not has_files:
+        assert statuses == {"database_purged"} and receipt["complete"] is True, receipt
+    elif r.workspace.settings.dependencies.document_storage is None:
+        assert statuses == {"files_pending"} and receipt["complete"] is False, receipt
+    else:
+        assert statuses == {"verified"} and receipt["complete"] is True, receipt
+
+
+def scopes_of(r: Recruitment, candidate: str) -> list[Any]:
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL ROLE cv_guard")
+        rows = db.execute(
+            "SELECT id FROM cv.privacy_scope WHERE candidate_id=%s", (candidate,)
+        ).fetchall()
+    return [row[0] for row in rows]
+
+
+def rows_left(r: Recruitment, scopes: list[Any]) -> dict[str, int]:
+    """Every row of every cv table with a scope_id column that still names an erased scope."""
+    left: dict[str, int] = {}
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL ROLE cv_guard")
+        tables = [
+            row[0]
+            for row in db.execute(
+                "SELECT c.table_name FROM information_schema.columns c "
+                "JOIN information_schema.tables t "
+                "ON (t.table_schema,t.table_name)=(c.table_schema,c.table_name) "
+                "WHERE c.table_schema='cv' AND c.column_name='scope_id' "
+                "AND t.table_type='BASE TABLE' ORDER BY 1"
+            ).fetchall()
+        ]
+        assert "application" in tables and "contact_revision" in tables
+        for table in tables:
+            # erasure_request keeps its own row with scope_id set to NULL by design.
+            row = db.execute(
+                f"SELECT count(*) FROM cv.{table} WHERE scope_id=ANY(%s)",  # noqa: S608
+                (scopes,),
+            ).fetchone()
+            assert row is not None
+            if row[0]:
+                left[table] = row[0]
+    return left
+
+
+def test_only_an_admin_sees_the_due_list_and_erases(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = apply(r, "Lương Văn Quyền (hư cấu)")
+    refusal(r.workspace.client.get(DUE, headers=r.recruiter.headers()), 403, "STAFF_ACCESS_DENIED")
+    refusal(erase(r, candidate_of(application), admin=False), 403, "STAFF_ACCESS_DENIED")
+    assert r.workspace.client.get(DUE).status_code == 401
+    # Live consent: not due, and still there.
+    assert candidate_of(application) not in {i["candidate_id"] for i in due(r)["items"]}
+    assert footprint(r, candidate_of(application))["scopes"] == 1
+
+
+def test_withdrawn_consent_is_due_without_a_name_and_erasure_leaves_nothing(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    application = apply(r, "Đinh Thị Xóa (hư cấu)")
+    extract(r, store_upload(r, application, "e1" * 32), CV, "e1" * 32)
+    candidate = candidate_of(application)
+    withdraw(r, application)
+    listed = due(r)
+    [item] = [i for i in listed["items"] if i["candidate_id"] == candidate]
+    assert item["consent_status"] == "withdrawn"
+    assert item["applications"] == 1
+    assert len(item["positions"]) == 1
+    assert item["erasure_allowed"] is True
+    # The list names no person.
+    assert "Xóa" not in str(listed) and "example.invalid" not in str(listed)
+
+    scopes = scopes_of(r, candidate)
+    assert scopes and rows_left(r, scopes)
+    receipt = checked(erase(r, candidate))
+    assert receipt["candidate_id"] == candidate
+    assert len(receipt["requests"]) == 1
+    assert_finished(r, receipt, has_files=True)
+    assert footprint(r, candidate) == {
+        "scopes": 0,
+        "applications": 0,
+        "profiles": 0,
+        "contacts": 0,
+    }
+    assert rows_left(r, scopes) == {}
+    assert candidate not in {i["candidate_id"] for i in due(r)["items"]}
+    refusal(
+        r.workspace.client.get(f"/staff/v1/candidates/{candidate}", headers=r.admin.headers()),
+        404,
+        "CANDIDATE_NOT_FOUND",
+    )
+    refusal(
+        r.workspace.client.get(
+            f"/staff/v1/applications/{app_id(application)}", headers=r.admin.headers()
+        ),
+        404,
+        "APPLICATION_NOT_FOUND",
+    )
+    # A resent erasure finds nothing left.
+    refusal(erase(r, candidate), 404, "CANDIDATE_NOT_FOUND")
+
+
+def test_expired_consent_is_due(recruitment: Recruitment) -> None:
+    r = recruitment
+    # A consent that ends two seconds from now; nothing in the database is rewritten.
+    with r.workspace.connect() as db:
+        deadline = db.execute("SELECT clock_timestamp()+interval '2 seconds'").fetchone()
+    assert deadline is not None
+    person = create_candidate(
+        r.workspace,
+        r.business,
+        display_name="Tạ Văn Hạn (hư cấu)",
+        email=f"han-{uuid4().hex[:8]}@example.invalid",
+        consent_expires_at=deadline[0].isoformat(),
+    )
+    candidate = str(person["id"])
+    with r.workspace.connect() as db:
+        db.execute(
+            "SELECT pg_sleep(GREATEST(0,EXTRACT(EPOCH FROM (%s::timestamptz-clock_timestamp()))))",
+            (deadline[0],),
+        )
+    [item] = [i for i in due(r)["items"] if i["candidate_id"] == candidate]
+    assert item["consent_status"] == "expired"
+    assert (item["applications"], item["positions"]) == (0, [])
+    assert_finished(r, checked(erase(r, candidate)), has_files=False)
+    assert footprint(r, candidate)["scopes"] == 0
+
+
+@pytest.mark.parametrize("target", ["00000000-0000-4000-8000-000000000000"])
+def test_an_unknown_candidate_is_not_found(recruitment: Recruitment, target: str) -> None:
+    refusal(erase(recruitment, target), 404, "CANDIDATE_NOT_FOUND")
+
+
+def test_function_privileges(recruitment: Recruitment) -> None:
+    with recruitment.workspace.connect() as db:
+        rows = db.execute(
+            "SELECT p.proname,p.prosecdef,pg_get_userbyid(p.proowner),"
+            "has_function_privilege('cv_runtime',p.oid,'EXECUTE'),"
+            "has_function_privilege('cv_public',p.oid,'EXECUTE'),"
+            "has_function_privilege('cv_probe',p.oid,'EXECUTE'),"
+            "pg_get_functiondef(p.oid) FROM pg_proc p "
+            "WHERE p.pronamespace='cv'::regnamespace AND p.proname IN "
+            "('erasure_due_v1','candidate_erase_v1','erasure_status_v1') ORDER BY 1"
+        ).fetchall()
+    assert [row[0] for row in rows] == [
+        "candidate_erase_v1",
+        "erasure_due_v1",
+        "erasure_status_v1",
+    ]
+    for name, definer, owner, runtime_ok, public, probe, body in rows:
+        assert definer and owner == "cv_guard" and runtime_ok, name
+        assert not public and not probe, name
+        assert "staff_require_v2('staff.manage')" in body, name
