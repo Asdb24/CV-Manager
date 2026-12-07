@@ -52,6 +52,7 @@ def source(text: str | None) -> dict[str, Any]:
         "application_id": str(uuid4()),
         "rubric_definition_id": str(uuid4()),
         "rubric_version": 2,
+        "scope_id": str(uuid4()),
         "position_title": "Điều phối kho",
         "jd_text": "Điều phối kho lạnh",
         "definition": DEFINITION.model_dump(mode="json"),
@@ -338,37 +339,78 @@ def test_no_score_or_report_module_reads_a_fairness_check(path: str) -> None:
     assert "fairness" not in (ROOT / path).read_text(encoding="utf-8").lower()
 
 
-def test_an_evaluation_task_runs_in_batches_the_runner_allows() -> None:
-    # batch_max_jobs=1 is valid: the CV and its twin then run one after the other.
+def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
+    """An evaluation task of two inputs on a real runner with batch_max_jobs=1, the database
+    answering `live` to each check in turn. Returns the task state, what the evaluator was
+    given, and the batch sizes."""
     from cv_api.ai_assessments import AiJobRunner
     from test_local_ai_rubric_draft import TaskEvaluator, wait_state
 
+    given: list[Any] = []
+    sizes: list[int] = []
+
     class Batches(TaskEvaluator):
-        def __init__(self) -> None:
-            super().__init__()
-            self.sizes: list[int] = []
-
         def __call__(self, leases: Any, on_done: Any) -> list[Any]:
-            self.sizes.append(len(leases))
-            return [draft({"kho": len(self.sizes)}) for _ in leases]
+            sizes.append(len(leases))
+            outcomes: list[Any] = []
+            for lease in leases:
+                try:
+                    given.append(lease())
+                except LocalAIError as error:
+                    outcomes.append(error)
+                    continue
+                outcomes.append(draft({"kho": len(given)}))
+            return outcomes
 
-    evaluator = Batches()
+    answers = iter(live)
+    checks: list[tuple[Any, ...]] = []
+
+    def value(statement: str, parameters: tuple[Any, ...] = ()) -> Any:
+        if "fairness_source_live_v1" in statement:
+            checks.append(parameters)
+            return next(answers)
+        return 0
+
     runner = AiJobRunner(
         object(),  # type: ignore[arg-type]  # never used: the database answer is stubbed
-        evaluator,
+        Batches(),
         runtime_tag="synthetic",
         manifest_digest="d" * 64,
         batch_max_jobs=1,
         idle_poll_s=0.05,
         task_ttl_s=60.0,
     )
-    runner._value = lambda *_: 0  # type: ignore[method-assign]
-    inputs = tuple(cast(Any, object()) for _ in range(2))
-    task = runner.submit_task(EvaluationTask(owner=OWNER, inputs=inputs, context="check"))
+    runner._value = value  # type: ignore[method-assign]
+    scope, application = uuid4(), uuid4()
+    inputs = ("cv", "twin")
+    task = runner.submit_task(
+        EvaluationTask(
+            owner=OWNER,
+            source=(scope, application),
+            inputs=cast(Any, inputs),
+            context="check",
+        )
+    )
     runner.start()
     try:
         done = wait_state(runner, task, OWNER, "completed")
     finally:
         runner.stop()
-    assert evaluator.sizes == [1, 1]
+    assert checks and all(check == (scope, application) for check in checks)
+    return done, given, sizes
+
+
+def test_an_evaluation_task_runs_in_batches_the_runner_allows() -> None:
+    # batch_max_jobs=1 is valid: the CV and its twin then run one after the other.
+    done, given, sizes = run_task([True, True])
+    assert sizes == [1, 1]
+    assert given == ["cv", "twin"]
     assert [c.level for o in done.result for c in o.criteria] == [1, 2]
+
+
+def test_an_erased_or_withdrawn_source_reaches_no_model_after_it() -> None:
+    # The database says no before the twin's turn: the twin is never given to a model.
+    done, given, _ = run_task([True, False])
+    assert given == ["cv"]
+    assert isinstance(done.result[1], LocalAIError)
+    assert done.result[1].code == "AI_JOB_WITHDRAWN"

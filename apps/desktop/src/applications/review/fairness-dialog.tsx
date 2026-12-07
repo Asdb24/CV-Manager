@@ -320,7 +320,9 @@ function CheckResult({
               <tr key={`${swap.kind}:${swap.original}`}>
                 <th scope="row">{SWAP_LABELS[swap.kind]}</th>
                 <td>{blindOn ? "Đã ẩn" : swap.original}</td>
-                <td>{swap.twin}</td>
+                {/* A twin value tells the original (a year shifted by 15, the other
+                    gender, the other of two names): hidden with it. */}
+                <td>{blindOn ? "Đã ẩn" : swap.twin}</td>
               </tr>
             ))}
           </tbody>

@@ -94,7 +94,7 @@ BEGIN
   SELECT p.version_number INTO n FROM cv.staff_pdf_upload p
   WHERE (p.tenant_id,p.scope_id,p.intent_id)=(t,a.scope_id,f.id);
  END IF;
- RETURN jsonb_build_object('application_id',a.id,'rubric_definition_id',rd.id,
+ RETURN jsonb_build_object('application_id',a.id,'scope_id',a.scope_id,'rubric_definition_id',rd.id,
   'rubric_version',rd.version,
   'position_title',(SELECT p.title FROM cv.position p WHERE (p.tenant_id,p.id)=(t,a.position_id)),
   'jd_text',(SELECT d.content FROM cv.jd_version d
@@ -103,6 +103,33 @@ BEGIN
   'document_id',CASE WHEN e.result IS NULL THEN NULL ELSE f.storage_document_id END,
   'version_number',CASE WHEN e.result IS NULL THEN NULL ELSE n END,
   'result_digest',e.result_digest,'extraction',e.result);
+END $$;
+
+-- Runner: whether the application a fairness task reads may still be read: the application
+-- and its candidate are there and not archived, and the consent of the candidate's current
+-- privacy scope is neither revoked nor expired (the scope rules of scope_allowed, which needs a
+-- staff session the runner does not have). An erased scope removes the application, so the
+-- answer is then false. It is asked right before each model turn of the task, as
+-- ai_job_running_v1 is for a job. It returns no data: the caller must know both ids, which only
+-- the API that queued the task holds in memory.
+CREATE FUNCTION cv.fairness_source_live_v1(scope uuid,target uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a cv.application; profile cv.candidate_profile_v2; s cv.privacy_scope;
+BEGIN
+ IF scope IS NULL OR target IS NULL THEN RETURN false; END IF;
+ SELECT * INTO a FROM cv.application WHERE (scope_id,id)=(scope,target);
+ IF NOT FOUND OR a.removed_at IS NOT NULL THEN RETURN false; END IF;
+ IF NOT EXISTS(SELECT 1 FROM cv.candidate c
+  WHERE (c.tenant_id,c.id)=(a.tenant_id,a.candidate_id) AND c.removed_at IS NULL) THEN
+  RETURN false;
+ END IF;
+ SELECT * INTO profile FROM cv.candidate_profile_v2
+ WHERE (tenant_id,candidate_id)=(a.tenant_id,a.candidate_id);
+ IF FOUND AND profile.archived_at IS NOT NULL THEN RETURN false; END IF;
+ SELECT * INTO s FROM cv.privacy_scope
+ WHERE (tenant_id,id)=(a.tenant_id,coalesce(profile.current_scope_id,a.scope_id));
+ RETURN FOUND AND s.revoked_at IS NULL
+  AND (s.consent_expires_at IS NULL OR s.consent_expires_at>clock_timestamp());
 END $$;
 
 -- Records one check. The rubric must still be the application's pin and the document one of
@@ -194,8 +221,10 @@ END $$;
 
 REVOKE ALL ON FUNCTION cv.fairness_check_record_v1(cv.fairness_check),
  cv.fairness_source_v1(uuid,cv.digest),cv.fairness_check_add_v1(uuid,uuid,jsonb),
- cv.fairness_check_list_v1(uuid,integer) FROM PUBLIC,cv_runtime,cv_public,cv_probe;
+ cv.fairness_check_list_v1(uuid,integer),cv.fairness_source_live_v1(uuid,uuid)
+ FROM PUBLIC,cv_runtime,cv_public,cv_probe;
 GRANT EXECUTE ON FUNCTION cv.fairness_source_v1(uuid,cv.digest),
- cv.fairness_check_add_v1(uuid,uuid,jsonb),cv.fairness_check_list_v1(uuid,integer) TO cv_runtime;
+ cv.fairness_check_add_v1(uuid,uuid,jsonb),cv.fairness_check_list_v1(uuid,integer),
+ cv.fairness_source_live_v1(uuid,uuid) TO cv_runtime;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA cv FROM cv_guard;

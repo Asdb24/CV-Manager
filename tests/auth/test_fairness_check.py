@@ -12,7 +12,7 @@ import psycopg
 import pytest
 from phase12_fixture import network_workspace
 from psycopg.types.json import Jsonb
-from test_ai_proposal_sql import runtime, staff_call, store_upload
+from test_ai_proposal_sql import runner_call, runtime, staff_call, store_upload
 from test_integrity_signals import extract, parser_digest, recruitment
 from test_phase12_backend import Recruitment, checked, refusal
 from test_phase12_migration import migrate, migration_revision
@@ -34,6 +34,7 @@ FUNCTIONS = (
     "fairness_check_add_v1",
     "fairness_check_list_v1",
     "fairness_check_record_v1",
+    "fairness_source_live_v1",
     "fairness_source_v1",
 )
 
@@ -156,10 +157,28 @@ def test_the_recording_function_checks_its_body_and_replays(recruitment: Recruit
             )
 
 
+def live(r: Recruitment, application: dict[str, Any], scope: Any) -> Any:
+    """What the AI runner is told before a model turn of a check of this application."""
+    return runner_call(r, "SELECT cv.fairness_source_live_v1(%s,%s)", (scope, app_id(application)))
+
+
+def scope_of(r: Recruitment, application: dict[str, Any]) -> Any:
+    with r.workspace.connect() as db:
+        row = db.execute(
+            "SELECT scope_id FROM cv.application WHERE id=%s", (app_id(application),)
+        ).fetchone()
+    assert row is not None
+    return row[0]
+
+
 def test_withdrawn_consent_closes_the_checks(recruitment: Recruitment) -> None:
     r = recruitment
     application = read_application(r, "Vũ Thị Rút (hư cấu)", "b2" * 32)
     checked(check(r, application))
+    scope = scope_of(r, application)
+    assert live(r, application, scope) is True
+    # Another scope with the same application id is not it.
+    assert live(r, application, uuid4()) is False
     checked(
         r.workspace.client.post(
             f"/staff/v1/candidates/{application['application']['candidate_id']}/withdraw",
@@ -170,6 +189,8 @@ def test_withdrawn_consent_closes_the_checks(recruitment: Recruitment) -> None:
     for response in (check(r, application), history(r, application)):
         assert response.status_code in (403, 404)
         assert "swaps" not in response.text and "checks" not in response.text
+    # A running check's next model turn is refused.
+    assert live(r, application, scope) is False
 
 
 def test_erasure_removes_the_checks(recruitment: Recruitment) -> None:
@@ -186,6 +207,7 @@ def test_erasure_removes_the_checks(recruitment: Recruitment) -> None:
         db.execute("SET CONSTRAINTS ALL IMMEDIATE")
         db.execute("SELECT cv.auth_validate_transaction()")
     refusal(history(r, application), 404, "APPLICATION_NOT_FOUND")
+    assert live(r, application, scope[0]) is False
     with r.workspace.connect() as db:
         left = db.execute(
             "SELECT count(*) FROM cv.fairness_check WHERE scope_id=%s", (scope[0],)

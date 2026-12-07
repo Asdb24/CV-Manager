@@ -334,6 +334,7 @@ class FairnessChecks:
             task = runner.submit_task(
                 EvaluationTask(
                     owner=owner,
+                    source=(UUID(str(source["scope_id"])), application),
                     inputs=tuple(inputs),
                     context=_Pending(application=application, compared=compared),
                 )
