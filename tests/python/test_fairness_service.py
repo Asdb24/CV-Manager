@@ -155,20 +155,46 @@ def draft(found: dict[str, int | None]) -> AiProposalDraft:
 
 
 def test_labelled_lines_are_swapped_and_the_ai_input_stays_the_same() -> None:
-    found = compare(source(LABELLED), None)
-    assert found is not None
-    assert [s.kind for s in found.twin.swaps] == ["name", "gender", "age", "hometown"]
+    read = compare(source(LABELLED), None)
+    assert read is not None
+    found = read.compared
+    assert [s.kind for s in found.swaps] == ["name", "gender", "age", "hometown"]
     assert found.same_input
     assert found.comparison.differences == []
     assert found.titles == {"kho": "kho", "excel": "excel"}
 
 
 def test_a_name_the_ai_does_not_recognize_is_a_difference() -> None:
-    found = compare(source(LEAKY), NAME)
-    assert found is not None
+    read = compare(source(LEAKY), NAME)
+    assert read is not None
+    found = read.compared
     assert not found.same_input
     [difference] = found.comparison.differences
     assert "Đỗ Minh Khang" in difference.original
+
+
+def test_both_versions_are_read_again_the_same_way() -> None:
+    # A page without text between two pages keeps its state in both versions.
+    row = source(None)
+    stored = normalize_pdf_pages(
+        [
+            Page(page=1, state="extracted", text=LABELLED, reason=None),
+            Page(page=2, state="textless", text="", reason="no_text_layer"),
+            Page(page=3, state="extracted", text="Thêm dòng mô tả công việc\n", reason=None),
+        ],
+        content_digest="0" * 64,
+    )
+    row.update(
+        document_id=str(uuid4()),
+        version_number=1,
+        result_digest="a" * 64,
+        extraction=stored.model_dump(mode="json"),
+    )
+    read = compare(row, None)
+    assert read is not None
+    assert [page["state"] for page in read.twin.pages] == ["extracted", "textless", "extracted"]
+    assert read.original.model_dump() == stored.model_dump()
+    assert read.compared.same_input
 
 
 def test_without_a_read_cv_there_is_nothing_to_compare() -> None:
@@ -177,8 +203,9 @@ def test_without_a_read_cv_there_is_nothing_to_compare() -> None:
 
 
 def test_levels_pair_each_criterion_or_name_the_failure() -> None:
-    found = compare(source(LABELLED), None)
-    assert found is not None
+    read = compare(source(LABELLED), None)
+    assert read is not None
+    found = read.compared
     pair = levels(found, [draft({"kho": 4, "excel": None}), draft({"kho": 3, "excel": None})])
     assert not isinstance(pair, str)
     assert [(p.criterion_key, p.original, p.twin) for p in pair] == [
@@ -309,3 +336,39 @@ def test_the_api_serves_the_three_fairness_operations() -> None:
 )
 def test_no_score_or_report_module_reads_a_fairness_check(path: str) -> None:
     assert "fairness" not in (ROOT / path).read_text(encoding="utf-8").lower()
+
+
+def test_an_evaluation_task_runs_in_batches_the_runner_allows() -> None:
+    # batch_max_jobs=1 is valid: the CV and its twin then run one after the other.
+    from cv_api.ai_assessments import AiJobRunner
+    from test_local_ai_rubric_draft import TaskEvaluator, wait_state
+
+    class Batches(TaskEvaluator):
+        def __init__(self) -> None:
+            super().__init__()
+            self.sizes: list[int] = []
+
+        def __call__(self, leases: Any, on_done: Any) -> list[Any]:
+            self.sizes.append(len(leases))
+            return [draft({"kho": len(self.sizes)}) for _ in leases]
+
+    evaluator = Batches()
+    runner = AiJobRunner(
+        object(),  # type: ignore[arg-type]  # never used: the database answer is stubbed
+        evaluator,
+        runtime_tag="synthetic",
+        manifest_digest="d" * 64,
+        batch_max_jobs=1,
+        idle_poll_s=0.05,
+        task_ttl_s=60.0,
+    )
+    runner._value = lambda *_: 0  # type: ignore[method-assign]
+    inputs = tuple(cast(Any, object()) for _ in range(2))
+    task = runner.submit_task(EvaluationTask(owner=OWNER, inputs=inputs, context="check"))
+    runner.start()
+    try:
+        done = wait_state(runner, task, OWNER, "completed")
+    finally:
+        runner.stop()
+    assert evaluator.sizes == [1, 1]
+    assert [c.level for o in done.result for c in o.criteria] == [1, 2]

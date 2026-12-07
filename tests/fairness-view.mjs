@@ -108,7 +108,28 @@ test("the AI verdict counts the criteria whose level differs, unknown included",
     ["b"],
   );
   assert.match(aiVerdict(levels), /1\/3 tiêu chí/u);
-  assert.match(aiVerdict([level("a", 2, 2)]), /cùng mức ở cả 1 tiêu chí/u);
+  assert.equal(
+    aiVerdict([level("a", 2, 2)]),
+    "AI cho cùng mức ở 1 tiêu chí với hai bản.",
+  );
+  // "Chưa rõ" on both sides is never "the same level".
+  assert.equal(
+    aiVerdict([level("a", 2, 2), level("b", null, null)]),
+    "AI cho cùng mức ở 1 tiêu chí với hai bản. 1 tiêu chí AI chưa rõ ở cả hai bản nên chưa so sánh được.",
+  );
+  assert.match(
+    aiVerdict([level("a", null, null)]),
+    /chưa rõ mức ở mọi tiêu chí/u,
+  );
+  assert.match(
+    recordSummary(
+      record({
+        ai_state: "completed",
+        levels: [{ criterion_key: "a", original: null, twin: null }],
+      }),
+    ),
+    /AI chưa rõ mọi tiêu chí/u,
+  );
   // "Chưa rõ" is never 0.
   assert.equal(levelText(null), "Chưa rõ");
   assert.equal(levelText(3), "Mức 3");
@@ -157,4 +178,33 @@ test("the wording stays neutral and says it is not a score", () => {
         `${word} in ${text}`,
       );
   assert.match(FAIRNESS_NOTE, /không phải điểm/u);
+});
+
+test("a running AI check is remembered until it ends", () => {
+  const { pendingCheck, rememberCheck, forgetCheck } = fairness;
+  assert.equal(pendingCheck("app"), null);
+  rememberCheck("app", check({ state: "running", task_id: "t1" }));
+  assert.equal(pendingCheck("app"), "t1");
+  assert.equal(pendingCheck("other"), null);
+  rememberCheck("app", check({ state: "done", task_id: "t1" }));
+  assert.equal(pendingCheck("app"), null);
+  rememberCheck("app", check({ state: "running", task_id: "t2" }));
+  forgetCheck("app");
+  assert.equal(pendingCheck("app"), null);
+  // A moment's failure keeps the dialog reading; a refusal ends it.
+  assert.ok(fairness.PASSING_CODES.has("DATABASE_BUSY"));
+  assert.ok(!fairness.PASSING_CODES.has("APPLICATION_NOT_FOUND"));
+});
+
+test("a failed check always says why", () => {
+  const { failureText } = fairness;
+  assert.equal(failureText(check({})), null);
+  assert.equal(
+    failureText(check({ state: "failed", message: "AI đã dừng." })),
+    "AI đã dừng.",
+  );
+  assert.match(
+    failureText(check({ state: "failed", ai_code: "AI_INPUT_INVALID" })),
+    /AI_INPUT_INVALID/u,
+  );
 });

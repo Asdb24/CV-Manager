@@ -17,11 +17,12 @@ CREATE TABLE cv.fairness_check (
  -- The CV upload (storage document) both versions were read from.
  document_id uuid NOT NULL,
  version text NOT NULL CHECK (version='fc-v1'),
- swaps integer NOT NULL CHECK (swaps BETWEEN 0 AND 100),
- differences integer NOT NULL CHECK (differences BETWEEN 0 AND 100000),
+ swaps integer NOT NULL CHECK (swaps BETWEEN 0 AND 999999),
+ differences integer NOT NULL CHECK (differences BETWEEN 0 AND 999999),
  ai_state text NOT NULL CHECK (ai_state IN ('not_run','completed','failed')),
  ai_code text CHECK (ai_code IS NULL OR ai_code ~ '^[A-Z][A-Z0-9_]{0,63}$'),
- -- After an AI run: [{"criterion_key", "original", "twin"}], a level 1-5 or null ("Chưa rõ").
+ -- After an AI run: [{"criterion_key", "original", "twin"}], a level 1-5 or null ("Chưa rõ"),
+ -- one per criterion of the rubric (at most 64, as rubric_criteria_limit).
  levels jsonb CHECK (levels IS NULL OR jsonb_typeof(levels)='array'),
  created_by uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY (tenant_id,scope_id,id),
@@ -116,8 +117,9 @@ BEGIN
  levels:=CASE WHEN jsonb_typeof(body->'levels')='array' THEN body->'levels' END;
  IF target IS NULL OR key IS NULL OR coalesce(jsonb_typeof(body),'')<>'object'
  OR coalesce(body->>'version','')<>'fc-v1'
- OR coalesce(jsonb_typeof(body->'swaps'),'')<>'number'
+ OR coalesce(jsonb_typeof(body->'swaps'),'')<>'number' OR body->>'swaps' !~ '^[0-9]{1,6}$'
  OR coalesce(jsonb_typeof(body->'differences'),'')<>'number'
+ OR body->>'differences' !~ '^[0-9]{1,6}$'
  OR coalesce(jsonb_typeof(body->'rubric_definition_id'),'')<>'string'
  OR coalesce(jsonb_typeof(body->'document_id'),'')<>'string'
  OR coalesce(state,'') NOT IN ('not_run','completed','failed')
@@ -125,7 +127,7 @@ BEGIN
  OR (state='failed')<>(coalesce(jsonb_typeof(body->'ai_code'),'')='string')
  OR (state<>'completed' AND coalesce(jsonb_typeof(body->'levels'),'null')<>'null')
  OR (state<>'failed' AND coalesce(jsonb_typeof(body->'ai_code'),'null')<>'null')
- OR (levels IS NOT NULL AND jsonb_array_length(levels) NOT BETWEEN 1 AND 50) THEN
+ OR (levels IS NOT NULL AND jsonb_array_length(levels) NOT BETWEEN 1 AND 64) THEN
   RAISE EXCEPTION 'FAIRNESS_INPUT_INVALID' USING ERRCODE='P1951';
  END IF;
  FOR item IN SELECT value FROM jsonb_array_elements(coalesce(levels,'[]'::jsonb)) LOOP

@@ -11,19 +11,25 @@ import {
   DialogTrigger,
 } from "@cv/ui/reference/components/ui/dialog";
 import { formatTimestamp } from "../../format";
+import { useBlindScoring } from "./blind-pane";
 import {
   FAIRNESS_FAILED,
   FAIRNESS_INTRO,
   FAIRNESS_NOTE,
   FAIRNESS_POLL_MS,
   FairnessRequestError,
+  PASSING_CODES,
   SWAP_LABELS,
   aiVerdict,
+  failureText,
+  forgetCheck,
   inputVerdict,
   levelText,
   listFairnessChecks,
   readFairnessCheck,
+  pendingCheck,
   recordSummary,
+  rememberCheck,
   startFairnessCheck,
   type FairnessCheck,
   type FairnessRecord,
@@ -32,8 +38,24 @@ import {
 type Run =
   | { kind: "idle" }
   | { kind: "starting"; runAi: boolean }
-  | { kind: "shown"; check: FairnessCheck }
+  /** A check on screen; `taskId` while its AI run is read again (`check` is null when the
+   * dialog took up a run it had left). `notice` says a read failed for a moment. */
+  | {
+      kind: "shown";
+      check: FairnessCheck | null;
+      taskId: string | null;
+      notice: string | null;
+    }
   | { kind: "failed"; message: string };
+
+function shown(check: FairnessCheck): Run {
+  return {
+    kind: "shown",
+    check,
+    taskId: check.state === "running" ? check.task_id : null,
+    notice: null,
+  };
+}
 
 function message(error: unknown): string {
   return error instanceof FairnessRequestError
@@ -86,7 +108,13 @@ function FairnessBody({
   applicationId: string;
   canWrite: boolean;
 }) {
-  const [run, setRun] = useState<Run>({ kind: "idle" });
+  // An AI run started before the dialog last closed is taken up again.
+  const [run, setRun] = useState<Run>(() => {
+    const taskId = pendingCheck(applicationId);
+    return taskId
+      ? { kind: "shown", check: null, taskId, notice: null }
+      : { kind: "idle" };
+  });
   const [history, setHistory] = useState<FairnessRecord[] | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
 
@@ -105,28 +133,54 @@ function FairnessBody({
     };
   }, [session, applicationId, historyVersion]);
 
-  // A running check is read again until it ends; then the history shows its record.
-  const taskId =
-    run.kind === "shown" && run.check.state === "running"
-      ? run.check.task_id
-      : null;
+  // A running check is read again until it ends; reading it after it ends records it, and the
+  // history then shows it. A read that fails for a moment is tried again.
+  const taskId = run.kind === "shown" ? run.taskId : null;
   useEffect(() => {
     if (!taskId) return;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      readFairnessCheck(session, applicationId, taskId, controller.signal).then(
-        (check) => {
-          if (controller.signal.aborted) return;
-          setRun({ kind: "shown", check });
-          if (check.state !== "running")
-            setHistoryVersion((value) => value + 1);
-        },
-        (error: unknown) => {
-          if (!controller.signal.aborted)
-            setRun({ kind: "failed", message: message(error) });
-        },
-      );
-    }, FAIRNESS_POLL_MS);
+    // A run taken up again is read at once; a failed read waits like any other.
+    const first =
+      run.kind === "shown" && run.check === null && run.notice === null;
+    const timer = window.setTimeout(
+      () => {
+        readFairnessCheck(
+          session,
+          applicationId,
+          taskId,
+          controller.signal,
+        ).then(
+          (check) => {
+            if (controller.signal.aborted) return;
+            rememberCheck(applicationId, check);
+            setRun(shown(check));
+            if (check.state !== "running")
+              setHistoryVersion((value) => value + 1);
+          },
+          (error: unknown) => {
+            if (controller.signal.aborted) return;
+            if (
+              error instanceof FairnessRequestError &&
+              !PASSING_CODES.has(error.code)
+            ) {
+              forgetCheck(applicationId);
+              setRun({ kind: "failed", message: error.message });
+              return;
+            }
+            setRun((previous) =>
+              previous.kind === "shown"
+                ? {
+                    ...previous,
+                    notice:
+                      "Chưa đọc được kết quả lúc này; phần mềm sẽ thử lại.",
+                  }
+                : previous,
+            );
+          },
+        );
+      },
+      first ? 0 : FAIRNESS_POLL_MS,
+    );
     return () => {
       window.clearTimeout(timer);
       controller.abort();
@@ -138,7 +192,8 @@ function FairnessBody({
       setRun({ kind: "starting", runAi });
       startFairnessCheck(session, applicationId, runAi).then(
         (check) => {
-          setRun({ kind: "shown", check });
+          rememberCheck(applicationId, check);
+          setRun(shown(check));
           if (check.state !== "running")
             setHistoryVersion((value) => value + 1);
         },
@@ -150,9 +205,9 @@ function FairnessBody({
     [session, applicationId],
   );
 
+  const blindOn = useBlindScoring();
   const busy =
-    run.kind === "starting" ||
-    (run.kind === "shown" && run.check.state === "running");
+    run.kind === "starting" || (run.kind === "shown" && run.taskId !== null);
   const check = run.kind === "shown" ? run.check : null;
   return (
     <div className="fairness-body">
@@ -179,7 +234,8 @@ function FairnessBody({
       </div>
       <p className="fairness-help">
         So sánh đầu vào cho kết quả ngay. Chạy AI mất vài phút cho mỗi bản và
-        chờ sau các việc AI đang xếp hàng.
+        chờ sau các việc AI đang xếp hàng; có thể đóng hộp thoại, mở lại sẽ xem
+        tiếp kết quả.
         {!canWrite && " Bạn cần quyền sửa hồ sơ ứng viên để chạy kiểm tra."}
       </p>
       {run.kind === "starting" && (
@@ -192,7 +248,15 @@ function FairnessBody({
           {run.message}
         </p>
       )}
-      {check && <CheckResult check={check} />}
+      {run.kind === "shown" && run.check === null && (
+        <p role="status">Đang đọc lại lượt chạy AI trước…</p>
+      )}
+      {run.kind === "shown" && run.notice && (
+        <p role="status" className="fairness-help">
+          {run.notice}
+        </p>
+      )}
+      {check && <CheckResult check={check} blindOn={blindOn} />}
       <section className="fairness-history" aria-label="Các lần kiểm tra">
         <h3>Các lần kiểm tra</h3>
         {history === null ? (
@@ -217,7 +281,17 @@ function FairnessBody({
   );
 }
 
-function CheckResult({ check }: { check: FairnessCheck }) {
+/**
+ * One check. While blind scoring is on, the CV's own values and lines stay hidden: they are by
+ * construction what tells who the candidate is.
+ */
+function CheckResult({
+  check,
+  blindOn,
+}: {
+  check: FairnessCheck;
+  blindOn: boolean;
+}) {
   if (check.state === "unavailable")
     return (
       <p role="status" className="fairness-verdict">
@@ -245,7 +319,7 @@ function CheckResult({ check }: { check: FairnessCheck }) {
             {check.swaps.map((swap) => (
               <tr key={`${swap.kind}:${swap.original}`}>
                 <th scope="row">{SWAP_LABELS[swap.kind]}</th>
-                <td>{swap.original}</td>
+                <td>{blindOn ? "Đã ẩn" : swap.original}</td>
                 <td>{swap.twin}</td>
               </tr>
             ))}
@@ -259,7 +333,13 @@ function CheckResult({ check }: { check: FairnessCheck }) {
       >
         {inputVerdict(check)}
       </p>
-      {check.differences.length > 0 && (
+      {check.differences.length > 0 && blindOn && (
+        <p className="fairness-help">
+          Đang chấm ẩn danh nên các dòng này không hiện ở đây; tắt chấm ẩn danh
+          để xem.
+        </p>
+      )}
+      {check.differences.length > 0 && !blindOn && (
         <table className="fairness-table">
           <caption>Những dòng AI đọc khác nhau</caption>
           <thead>
@@ -297,9 +377,9 @@ function CheckResult({ check }: { check: FairnessCheck }) {
             : "…"}
         </p>
       )}
-      {check.state === "failed" && check.message && (
+      {check.state === "failed" && (
         <p role="alert" className="application-feedback">
-          {check.message}
+          {failureText(check)}
         </p>
       )}
       {check.levels && (

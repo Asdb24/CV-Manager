@@ -588,7 +588,14 @@ class AiJobRunner:
             if task is None:
                 raise LocalAIError(RUNNER_FAILED)
             if isinstance(task, EvaluationTask):
-                result = self._evaluator([_fixed(inp) for inp in task.inputs], _ignore)
+                # In batches the evaluator accepts (batch_max_jobs may be 1).
+                leases = [_fixed(inp) for inp in task.inputs]
+                size = self._batch_max_jobs
+                result = [
+                    outcome
+                    for start in range(0, len(leases), size)
+                    for outcome in self._evaluator(leases[start : start + size], _ignore)
+                ]
             else:
                 result = self._evaluator.run(task.role, task.work, task.budget_ms)
         except LocalAIError as error:

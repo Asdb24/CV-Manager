@@ -223,7 +223,7 @@
     "apps/api/migrations/versions/0056_screening_rescore.sql": "a7d17e1390b705309e0ae46d62d8a9755e9ad0cdcd7f86aec1067e9927d8e0cb",
     "apps/api/migrations/versions/0056_screening_rescore_down.sql": "2e5f3e68c1f1779b0b6cc071ce129ee375353cfd17557a28f5aac86bd9a82dd8",
     "apps/api/migrations/versions/0057_fairness_check.py": "c2fdd2287db6182f36d21fa3d8e9123b298e06c52401a0545dc5c36f41247413",
-    "apps/api/migrations/versions/0057_fairness_check.sql": "8c861bc5e38299d7bd93b26bad5c4e3351b7510fbe30e9273414a33d2c70dbe8",
+    "apps/api/migrations/versions/0057_fairness_check.sql": "611ba5fe88368345f4df7599719c5172052a7e2cba4baf4012ab654d78754699",
     "apps/api/migrations/versions/0057_fairness_check_down.sql": "d55fc29ff0f791603bdbadb5d47ae50e2209df4b173e86ff1e3932c867940cc5"
   },
   "head": "0057_fairness_check",

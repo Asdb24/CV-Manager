@@ -132,3 +132,20 @@ def compare_named(texts: list[str], name: str) -> tuple[fairness.Twin, fairness.
 def test_a_known_name_in_the_headline_is_one_swap() -> None:
     twin = fairness.twin([HEADER + WORK], "Lê Thị Hồng Nhung")
     assert [(s.kind, s.original) for s in twin.swaps] == [("name", "LÊ THỊ HỒNG NHUNG")]
+
+
+def test_a_one_word_recorded_name_is_not_swapped_through_the_cv() -> None:
+    cv = "Kinh nghiệm\n2018 – nay: Kỹ sư an toàn thông tin, Việt Nam\n"
+    assert fairness.twin([cv], "Nam").pages == [cv]
+    assert fairness.twin([cv], "An").swaps == []
+
+
+def test_a_hometown_in_a_school_or_employer_line_stays() -> None:
+    cv = (
+        "Quê quán: Hà Nội\nHọc vấn\n2014 – 2018: Đại học Bách khoa Hà Nội\n"
+        "Kinh nghiệm\n2018 – nay: Kỹ sư, FPT Software Hà Nội\nGiới thiệu\nLớn lên ở Hà Nội.\n"
+    )
+    page = fairness.twin([cv]).pages[0]
+    assert "Quê quán: Sóc Trăng" in page
+    assert "Đại học Bách khoa Hà Nội" in page and "FPT Software Hà Nội" in page
+    assert "Lớn lên ở Sóc Trăng." in page

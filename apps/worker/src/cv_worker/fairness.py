@@ -2,12 +2,14 @@
 candidate is?
 
 `twin` rewrites a CV's page texts as its twin. The headline name and the values of labelled
-gender, age, birth date and hometown lines are swapped for fixed contrasting values: a name and
-a hometown wherever they appear in the CV (a hometown named in a sentence changes there too),
-the other values on their own line only ("Nam" is also part of "Việt Nam"). Nothing else
-changes. The caller reads both versions with the parser and redacts them as the AI input is,
-then `differences` lists the lines the AI would read differently. No line means the model gets
-the same input for both, so it cannot tell them apart.
+gender, age, birth date and hometown lines are swapped for fixed contrasting values. A name
+changes wherever it appears in the CV. A hometown also changes in a sentence ("Sinh ra ở Nghệ
+An"), but not in a line that names a school or an employer ("Đại học Bách khoa Hà Nội"),
+which is evidence, not who the candidate is. The other values change on their own line only
+("Nam" is also part of "Việt Nam"). Nothing else changes. The caller reads both versions with
+the parser and redacts them as the AI input is, then `differences` lists the lines the AI
+would read differently. No line means the model gets the same input for both, so it cannot
+tell them apart.
 
 Pure functions: no model, no database, nothing stored. The twin's values are fixed synthetic
 ones, never another candidate's.
@@ -33,6 +35,16 @@ TWIN_HOMETOWNS = ("Sóc Trăng", "Lào Cai")
 TWIN_GENDER = {"nam": "Nữ", "nữ": "Nam", "male": "Female", "female": "Male"}
 # Differences past this many are counted, not listed.
 MAX_DIFFERENCES = 20
+# A recorded name of one word ("Nam", "An") is also an ordinary word: only a name of two to five
+# words is swapped outside its line, as for the headline name.
+NAME_WORDS = (2, 5)
+# A line that names a school or an employer keeps its place names.
+_ORGANISATION = re.compile(
+    r"(?<!\w)(?:đại học|trường|học viện|cao đẳng|trung cấp|công ty|tập đoàn|ngân hàng|bệnh viện"
+    r"|chi nhánh|văn phòng|university|college|institute|academy|school|company|corporation"
+    r"|corp|ltd|jsc|inc|bank|hospital|group|software)(?!\w)",
+    re.IGNORECASE,
+)
 
 SwapKind = Literal["name", "gender", "age", "birth", "hometown"]
 
@@ -137,12 +149,16 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
     older = _years_older(pages)
     swaps: list[Swap] = []
     everywhere: list[tuple[re.Pattern[str], str]] = []
+    places: list[tuple[re.Pattern[str], str]] = []
 
     # The headline name and the recorded one, each once whatever its case or spacing.
     names: list[str] = []
     for given in (headline_name(pages), known_name):
         name = " ".join((given or "").split())
-        if name and all(name.casefold() != seen.casefold() for seen in names):
+        low, high = NAME_WORDS
+        if low <= len(name.split()) <= high and all(
+            name.casefold() != seen.casefold() for seen in names
+        ):
             names.append(name)
     if names:
         other = _other(names[0], TWIN_NAMES)
@@ -165,15 +181,29 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
         if swap not in swaps:
             swaps.append(swap)
         if kind == "hometown":
-            everywhere.append((_whole(value, ignore_case=False), changed))
+            places.append((_whole(value, ignore_case=False), changed))
         return match.group(0).replace(value, changed, 1)
 
     out = [_LINE.sub(on_line, page) for page in pages]
-    # Longest first, so a hometown inside a longer swapped value is not changed twice.
+    # Longest first, so a value inside a longer swapped one is not changed twice.
     everywhere.sort(key=lambda item: len(item[0].pattern), reverse=True)
+    places.sort(key=lambda item: len(item[0].pattern), reverse=True)
     for pattern, value in everywhere:
         out = [pattern.sub(_cased(value), page) for page in out]
+    if places:
+        out = [_swap_places(page, places) for page in out]
     return Twin(pages=out, swaps=swaps)
+
+
+def _swap_places(page: str, places: Sequence[tuple[re.Pattern[str], str]]) -> str:
+    lines = page.split("\n")
+    for index, line in enumerate(lines):
+        if _ORGANISATION.search(line):
+            continue
+        for pattern, value in places:
+            line = pattern.sub(value, line)
+        lines[index] = line
+    return "\n".join(lines)
 
 
 def differences(original: Sequence[str], twin_pages: Sequence[str]) -> Comparison:

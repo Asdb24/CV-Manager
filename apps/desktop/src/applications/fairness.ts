@@ -39,9 +39,18 @@ export function inputVerdict(check: FairnessCheck): string {
   return `AI vẫn đọc được ${String(count)} dòng khác nhau giữa hai bản. Những dòng này có thể cho AI biết ứng viên là ai; xem bên dưới.`;
 }
 
-/** The criteria whose AI level differs between the CV and its twin. */
+/** The criteria whose AI level differs between the CV and its twin ("Chưa rõ" on one side
+ * only is a difference). */
 export function differingLevels(levels: FairnessLevel[]): FairnessLevel[] {
   return levels.filter((item) => item.original !== item.twin);
+}
+
+function counts(levels: { original: number | null; twin: number | null }[]) {
+  const differing = levels.filter((item) => item.original !== item.twin).length;
+  const unknown = levels.filter(
+    (item) => item.original === null && item.twin === null,
+  ).length;
+  return { differing, unknown, compared: levels.length - differing - unknown };
 }
 
 export function levelText(level: number | null): string {
@@ -50,10 +59,17 @@ export function levelText(level: number | null): string {
 
 /** What the AI run says, in one sentence. */
 export function aiVerdict(levels: FairnessLevel[]): string {
-  const differing = differingLevels(levels).length;
-  return differing === 0
-    ? `AI cho cùng mức ở cả ${String(levels.length)} tiêu chí với hai bản.`
-    : `AI cho mức khác nhau ở ${String(differing)}/${String(levels.length)} tiêu chí giữa hai bản; nên xem lại các tiêu chí này.`;
+  const { differing, unknown, compared } = counts(levels);
+  // "Chưa rõ" on both sides compares nothing: it is never counted as the same level.
+  const rest =
+    unknown > 0
+      ? ` ${String(unknown)} tiêu chí AI chưa rõ ở cả hai bản nên chưa so sánh được.`
+      : "";
+  if (differing > 0)
+    return `AI cho mức khác nhau ở ${String(differing)}/${String(levels.length)} tiêu chí giữa hai bản; nên xem lại các tiêu chí này.${rest}`;
+  if (compared === 0)
+    return "AI chưa rõ mức ở mọi tiêu chí của cả hai bản, nên chưa so sánh được.";
+  return `AI cho cùng mức ở ${String(compared)} tiêu chí với hai bản.${rest}`;
 }
 
 /** One line of the check history. */
@@ -68,14 +84,53 @@ export function recordSummary(record: FairnessRecord): string {
   if (record.ai_state === "not_run") ai = "chưa chạy AI";
   else if (record.ai_state === "failed") ai = "AI chưa chạy xong";
   else {
-    const levels = record.levels ?? [];
-    const differing = levels.filter((item) => item.original !== item.twin);
+    const { differing, compared } = counts(record.levels ?? []);
     ai =
-      differing.length === 0
-        ? "AI cùng mức mọi tiêu chí"
-        : `AI khác mức ${String(differing.length)} tiêu chí`;
+      differing > 0
+        ? `AI khác mức ${String(differing)} tiêu chí`
+        : compared === 0
+          ? "AI chưa rõ mọi tiêu chí"
+          : `AI cùng mức ${String(compared)} tiêu chí đã so sánh`;
   }
   return `Bộ tiêu chí phiên bản ${String(record.rubric_version)}: ${input}, ${ai}.`;
+}
+
+/** Codes a read of a running check may meet for a moment; the dialog keeps reading. */
+export const PASSING_CODES = new Set([
+  "FAIRNESS_REQUEST_FAILED",
+  "DATABASE_BUSY",
+  "DATABASE_UNAVAILABLE",
+  "AUTH_DENIED",
+]);
+
+// The AI check running for each application, so that the dialog takes it up again when it is
+// opened again: the server records a check only when it is read after it ends.
+const pending = new Map<string, string>();
+
+export function pendingCheck(applicationId: string): string | null {
+  return pending.get(applicationId) ?? null;
+}
+
+export function rememberCheck(
+  applicationId: string,
+  check: FairnessCheck,
+): void {
+  if (check.state === "running" && check.task_id)
+    pending.set(applicationId, check.task_id);
+  else pending.delete(applicationId);
+}
+
+export function forgetCheck(applicationId: string): void {
+  pending.delete(applicationId);
+}
+
+/** The failure text of a check, also when the server gave only a code. */
+export function failureText(check: FairnessCheck): string | null {
+  if (check.state !== "failed") return null;
+  if (check.message) return check.message;
+  return check.ai_code
+    ? `AI chưa chạy xong cho hai bản (mã ${check.ai_code}).`
+    : FAIRNESS_FAILED;
 }
 
 export class FairnessRequestError extends Error {

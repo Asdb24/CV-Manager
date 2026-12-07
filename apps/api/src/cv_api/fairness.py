@@ -9,8 +9,9 @@ the parts of who the candidate is that still reach the AI.
 
 When staff ask, the AI then evaluates both as one batch on the AI job runner
 (EvaluationTask): no job row, no proposal, nothing of either input stored. The check is
-recorded once it ends (cv.fairness_check_add_v1, keyed by the task so a repeated read records
-it once) with counts and criterion levels only. A check never scores anything.
+recorded with counts and criterion levels only (cv.fairness_check_add_v1) when staff read it
+after it ends, keyed by the task so that repeated reads record it once; the review screen keeps
+reading a running check, also after its dialog closes. A check never scores anything.
 """
 
 from __future__ import annotations
@@ -75,17 +76,26 @@ EXPIRED = "Kết quả kiểm tra đã quá hạn giữ trong bộ nhớ; chạy
 
 @dataclass(frozen=True)
 class _Compared:
-    """A check's comparison, before any AI run."""
+    """What a check shows of its comparison. A running check keeps only this with its task: no
+    CV text and no twin, which leave memory once the comparison is made."""
 
     document_id: UUID
     version_number: int
     rubric_definition_id: UUID
     rubric_version: int
     titles: dict[str, str]
-    twin: fairness.Twin
-    twin_extraction: Extraction
+    swaps: tuple[fairness.Swap, ...]
     comparison: fairness.Comparison
     same_input: bool
+
+
+@dataclass(frozen=True)
+class _Read:
+    """A comparison with the two extractions the AI would be given."""
+
+    compared: _Compared
+    original: Extraction
+    twin: Extraction
 
 
 @dataclass(frozen=True)
@@ -96,12 +106,19 @@ class _Pending:
     compared: _Compared
 
 
-def _read(texts: list[str]) -> Extraction:
+def _reparsed(extraction: Extraction, texts: list[str]) -> Extraction:
+    """The extraction's pages read again by the parser, the text of each extracted page from
+    `texts`. A page without text keeps its state, so both versions are read the same way."""
     pages = [
-        Page(page=number, state="extracted", text=text, reason=None)
-        for number, text in enumerate(texts, start=1)
+        Page(
+            page=page["page"],
+            state=page["state"],
+            text=texts[page["page"] - 1] if page["state"] == "extracted" else page["text"],
+            reason=page["reason"],
+        )
+        for page in extraction.pages
     ]
-    # The parser's digest only names the stored result; the twin is never stored.
+    # The parser's digest only names a stored result; neither version is stored.
     return normalize_pdf_pages(pages, content_digest="0" * 64)
 
 
@@ -110,34 +127,37 @@ def _ai_reads(extraction: Extraction) -> list[str] | None:
     return None if isinstance(redacted, str) else as_ai1_reads(redacted[2])
 
 
-def compare(source: Mapping[str, Any], known_name: str | None) -> _Compared | None:
-    """The check of a fairness source row, or None when it has no usable extraction."""
+def compare(source: Mapping[str, Any], known_name: str | None) -> _Read | None:
+    """The check of a fairness source row, or None when it has no usable extraction. The CV
+    and its twin are both read again by the parser from the stored page texts, so they differ
+    only by the swaps."""
     if source.get("extraction") is None or source.get("result_digest") is None:
         return None
     try:
-        extraction = Extraction.model_validate(source["extraction"])
+        stored = Extraction.model_validate(source["extraction"])
         definition = RubricDefinition.model_validate(source["definition"])
     except ValidationError:
         return None
-    original = _ai_reads(extraction)
-    if original is None:
+    texts = page_texts(stored)
+    twin = fairness.twin(texts, known_name)
+    original = _reparsed(stored, texts)
+    twinned = _reparsed(stored, twin.pages)
+    original_reads, twin_reads = _ai_reads(original), _ai_reads(twinned)
+    if original_reads is None or twin_reads is None:
         return None
-    twin = fairness.twin(page_texts(extraction), known_name)
-    twin_extraction = _read(twin.pages)
-    twin_reads = _ai_reads(twin_extraction)
-    if twin_reads is None:
-        return None
-    comparison = fairness.differences(original, twin_reads)
-    return _Compared(
-        document_id=UUID(str(source["document_id"])),
-        version_number=int(source["version_number"]),
-        rubric_definition_id=UUID(str(source["rubric_definition_id"])),
-        rubric_version=int(source["rubric_version"]),
-        titles={criterion.key: criterion.title for criterion in definition.criteria},
-        twin=twin,
-        twin_extraction=twin_extraction,
-        comparison=comparison,
-        same_input=original == twin_reads,
+    return _Read(
+        compared=_Compared(
+            document_id=UUID(str(source["document_id"])),
+            version_number=int(source["version_number"]),
+            rubric_definition_id=UUID(str(source["rubric_definition_id"])),
+            rubric_version=int(source["rubric_version"]),
+            titles={criterion.key: criterion.title for criterion in definition.criteria},
+            swaps=tuple(twin.swaps),
+            comparison=fairness.differences(original_reads, twin_reads),
+            same_input=original_reads == twin_reads,
+        ),
+        original=original,
+        twin=twinned,
     )
 
 
@@ -214,7 +234,7 @@ class FairnessChecks:
             "version": fairness.VERSION,
             "rubric_definition_id": str(compared.rubric_definition_id),
             "document_id": str(compared.document_id),
-            "swaps": len(compared.twin.swaps),
+            "swaps": len(compared.swaps),
             "differences": len(compared.comparison.differences) + compared.comparison.omitted,
             "ai_state": "failed" if code else "completed" if found is not None else "not_run",
             "ai_code": code,
@@ -256,7 +276,7 @@ class FairnessChecks:
                 "rubric_version": compared.rubric_version if compared else None,
                 "swaps": [
                     FairnessSwap(kind=s.kind, original=s.original, twin=s.twin)
-                    for s in (compared.twin.swaps if compared else [])
+                    for s in (compared.swaps if compared else ())
                 ],
                 "same_input": compared.same_input if compared else True,
                 "differences": [
@@ -282,10 +302,11 @@ class FairnessChecks:
                 row = self.value(tx, "SELECT cv.application_get_v1(%s)", (application,))
                 candidate = self.value(tx, "SELECT cv.candidate_get_v2(%s)", (row["candidate_id"],))
                 name = candidate.get("display_name")
-            compared = compare(source, name)
-        if compared is None:
+            read = compare(source, name)
+        if read is None:
             return self._view(application, "unavailable", None)
-        if not body.run_ai or not compared.twin.swaps:
+        compared = read.compared
+        if not body.run_ai or not compared.swaps:
             # Nothing was swapped: the AI cannot be shown a different person.
             record = self._record(proof, application, uuid4(), compared, None, None)
             return self._view(application, "done", compared, record=record)
@@ -294,11 +315,20 @@ class FairnessChecks:
         if reason is not None or runner is None:
             raise IntegrityError("FAIRNESS_AI_UNAVAILABLE", *AI_UNAVAILABLE)
         inputs = []
-        for extraction in (source["extraction"], compared.twin_extraction.model_dump(mode="json")):
-            built = evaluation_input({**source, "extraction": extraction, "reviews": []})
+        for extraction in (read.original, read.twin):
+            built = evaluation_input(
+                {**source, "extraction": extraction.model_dump(mode="json"), "reviews": []}
+            )
             if isinstance(built, str):
                 record = self._record(proof, application, uuid4(), compared, None, built)
-                return self._view(application, "failed", compared, code=built, record=record)
+                return self._view(
+                    application,
+                    "failed",
+                    compared,
+                    code=built,
+                    message=LocalAIError(built).message_vi,
+                    record=record,
+                )
             inputs.append(built)
         try:
             task = runner.submit_task(
@@ -317,7 +347,11 @@ class FairnessChecks:
     def state(self, proof: str, application: UUID, task: UUID) -> FairnessCheck:
         with self.transaction(proof) as tx:
             owner = self._writer(tx)
-            self.value(tx, "SELECT cv.application_get_v1(%s)", (application,))
+            # The source's rules again (consent, visibility, an approved pin) before anything of
+            # the check is shown.
+            self.value(
+                tx, "SELECT cv.fairness_source_v1(%s,%s::cv.digest)", (application, self.definition)
+            )
         runner = self.ai.runner
         known = runner.task_state(task, owner) if runner is not None else None
         if (

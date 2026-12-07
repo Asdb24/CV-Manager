@@ -132,6 +132,11 @@ def test_the_recording_function_checks_its_body_and_replays(recruitment: Recruit
         body(source, levels=[{"criterion_key": "kho", "original": 1, "twin": 1, "x": 1}]),
         body(source, version="fc-v2"),
         body(source, swaps="3"),
+        body(source, swaps=2.5),
+        body(source, differences=-1),
+        body(
+            source, levels=[{"criterion_key": f"k{n}", "original": 1, "twin": 1} for n in range(65)]
+        ),
     ):
         with pytest.raises(psycopg.Error, match="FAIRNESS_INPUT_INVALID"):
             staff_call(
