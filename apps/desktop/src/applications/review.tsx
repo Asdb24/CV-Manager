@@ -26,6 +26,7 @@ import { AssessmentPanel } from "./review/assessment-panel";
 import { FactsTab } from "./review/facts-tab";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
+import { useShownFacts } from "./review/use-shown-facts";
 import "./style.css";
 
 /** The uploads staff can open, newest first, or why the list could not be read. */
@@ -100,6 +101,12 @@ export function ReviewScreen({
   const [openIntegrity, setOpenIntegrity] = useState(0);
   const integrity = useIntegrityReport(session, applicationId, factsVersion);
   const timeline = useCvTimeline(session, applicationId, factsVersion);
+  const shownFacts = useShownFacts(
+    session,
+    loaded?.target ?? null,
+    shown?.id ?? null,
+    factsVersion,
+  );
   // Where a citation was clicked while the CV is stacked above the work.
   const [returnTo, setReturnTo] = useState<HTMLElement | null>(null);
   const pane = useRef<HTMLElement>(null);
@@ -457,6 +464,7 @@ export function ReviewScreen({
             canWrite={canWrite}
             headingLevel={2}
             refreshKey={factsVersion}
+            shownFacts={shownFacts}
             facts={
               record
                 ? (level) => (

@@ -54,6 +54,15 @@ export function citingFacts(context: AssessmentContext): boolean {
   return context.facts.length > 0 || context.reviewable_facts > 0;
 }
 
+/** The notice before scoring, numbered as the "Dữ kiện" tab lists the CV shown. The
+ * context's `reviewable_facts` also counts older readings and other CV versions, so it
+ * is never shown as a number; without the shown CV's count there is no number. */
+export function unreviewedText(shownFacts: number | null): string {
+  return shownFacts !== null && shownFacts > 0
+    ? `CV có ${String(shownFacts)} dữ kiện chưa được duyệt.`
+    : "CV có dữ kiện chưa được duyệt.";
+}
+
 /** Highest level the cited facts allow; mirrors the server rule in level_cap. */
 export function levelCap(context: AssessmentContext, cited: string[]): number {
   if (cited.length === 0) return 5;
