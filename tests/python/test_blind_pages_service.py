@@ -51,14 +51,21 @@ def extracted(*texts: str) -> Extraction:
 
 
 class FakeTx:
-    def __init__(self, source: dict[str, Any]) -> None:
+    def __init__(self, source: dict[str, Any], name: str | None = NAME) -> None:
         self.source = source
+        self.name = name
         self.statements: list[str] = []
 
     def execute(self, statement: str, parameters: tuple[Any, ...]) -> Any:
         self.statements.append(statement)
-        assert "integrity_source_v1" in statement, statement
-        return SimpleNamespace(fetchone=lambda: (self.source,))
+        if "integrity_source_v1" in statement:
+            row: Any = self.source
+        elif "application_get_v1" in statement:
+            row = {"candidate_id": str(uuid4())}
+        else:
+            assert "candidate_get_v2" in statement, statement
+            row = {"display_name": self.name}
+        return SimpleNamespace(fetchone=lambda: (row,))
 
 
 class FakeSignals(IntegritySignals):
@@ -90,10 +97,11 @@ def source(extraction: Extraction | None) -> dict[str, Any]:
     }
 
 
-def read(row: dict[str, Any]) -> Any:
-    tx = FakeTx(row)
+def read(row: dict[str, Any], name: str | None = NAME) -> Any:
+    tx = FakeTx(row, name)
     report = BlindPages(FakeSignals(tx)).report("proof", uuid4())
-    assert len(tx.statements) == 1
+    # The name is read only for a CV there is text of.
+    assert len(tx.statements) == (3 if report.state == "ready" else 1)
     return report
 
 
@@ -112,13 +120,25 @@ def test_the_blind_pages_hide_the_person_and_keep_the_work() -> None:
     assert "Đại học Kinh tế Mẫu" in report.pages[1].text
 
 
+def test_the_name_staff_know_is_hidden_where_the_ai_input_keeps_it() -> None:
+    # Not a bare name heading, so the AI input keeps it; the blind view must not.
+    cv = f"{NAME} (hư cấu) – Kế toán\nKinh nghiệm\nTrưởng nhóm: {NAME.upper()}\n"
+    text = "\n".join(page.text for page in read(source(extracted(cv))).pages)
+    assert "Hồng Nhung" not in text and "HỒNG NHUNG" not in text
+    assert f"{REDACTED} (hư cấu) – Kế toán" in text
+    # Without a name on record, the AI input is shown as it is.
+    shown = read(source(extracted(cv)), name=None).pages[0].text
+    assert NAME in shown
+
+
 def test_the_blind_pages_are_the_text_the_ai_reads() -> None:
     row = source(extracted(CV, SECOND))
     redacted = redacted_pages(row)
     assert not isinstance(redacted, str)
     # The CV turn reads only the pages; the rest of the input does not reach it.
     message = ai1_cv_message(EvaluationInput.model_construct(pages=redacted[2]))
-    for page in read(row).pages:
+    # Without a name on record the view is exactly what the AI reads.
+    for page in read(row, name=None).pages:
         assert neutralized(page.text) in message
 
 

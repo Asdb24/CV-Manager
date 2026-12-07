@@ -78,6 +78,15 @@ test("a page is cut into text, hidden parts and the cited quote", () => {
   assert.ok(
     !blindPieces(text, MARKER, "a+b (c").some((p) => p.kind === "quote"),
   );
+
+  // Whole words only: "Java" is marked as itself, not inside "JavaScript".
+  assert.deepEqual(blindPieces("Kỹ năng: JavaScript, Java", MARKER, "Java"), [
+    { text: "Kỹ năng: JavaScript, ", kind: "text" },
+    { text: "Java", kind: "quote" },
+  ]);
+  assert.ok(
+    !blindPieces("JavaScript", MARKER, "Java").some((p) => p.kind === "quote"),
+  );
 });
 
 test("the note says what stays visible", () => {

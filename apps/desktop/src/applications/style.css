@@ -1286,6 +1286,7 @@ button.integrity-badge {
   color: var(--foreground);
 }
 .blind-pages {
+  position: relative;
   display: grid;
   align-content: start;
   gap: 12px;

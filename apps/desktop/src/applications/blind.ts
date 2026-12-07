@@ -78,7 +78,8 @@ export type BlindPiece = {
 
 /**
  * A page cut into plain text, hidden parts (the marker) and the cited quote, if the page
- * holds it. A quote is matched with its spaces folded, as a citation may wrap lines.
+ * holds it as whole words. A quote is matched with its spaces folded, as a citation may
+ * wrap lines.
  */
 export function blindPieces(
   text: string,
@@ -119,7 +120,11 @@ function findQuote(
   const escaped = words.map((word) =>
     word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
   );
-  const match = new RegExp(escaped.join("\\s+"), "u").exec(text);
+  // Whole words only, as the server places a quote: "Java" is not inside "JavaScript".
+  const match = new RegExp(
+    `(?<![\\p{L}\\p{N}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}])`,
+    "u",
+  ).exec(text);
   return match
     ? { start: match.index, end: match.index + match[0].length }
     : null;

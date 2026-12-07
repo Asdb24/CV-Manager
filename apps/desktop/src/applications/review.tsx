@@ -251,6 +251,18 @@ export function ReviewScreen({
   const showPage = useCallback(
     ({ documentId, page, quote }: CvPageRequest) => {
       const record = records?.find((item) => item.id === documentId);
+      if (!record && blindOn) {
+        // The blind text comes from its own read: it needs no PDF the screen can open.
+        setPaneNotice(null);
+        jumps.current += 1;
+        setShown({
+          id: documentId,
+          page: Math.max(1, page),
+          quote: quote?.trim() ? quote.trim() : null,
+          seq: jumps.current,
+        });
+        return;
+      }
       if (!record) {
         setPaneNotice(
           "Không mở được bản CV của trích dẫn này: tệp đã bị gỡ hoặc không còn được phép mở.",
@@ -275,7 +287,7 @@ export function ReviewScreen({
         pane.current?.scrollIntoView({ block: "start" });
       } else setReturnTo(null);
     },
-    [records],
+    [records, blindOn],
   );
   const reportSource = useCallback((next: AiProposalSource) => {
     setSource((previous) => (sameSource(previous, next) ? previous : next));
@@ -429,9 +441,17 @@ export function ReviewScreen({
               session={session}
               applicationId={application.id}
               refreshKey={factsVersion}
+              documentId={shown && shown.seq > 0 ? shown.id : null}
               page={shown?.page ?? 1}
-              quote={
-                shown?.quote ? { text: shown.quote, seq: shown.seq } : null
+              jump={shown?.seq ?? 0}
+              quote={shown?.quote ?? null}
+              aiSource={
+                source && source.state !== "unavailable"
+                  ? {
+                      documentId: source.document_id,
+                      version: source.version_number,
+                    }
+                  : null
               }
               clearQuote={() => {
                 if (shown) setShown({ ...shown, quote: null });

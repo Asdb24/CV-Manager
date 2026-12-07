@@ -49,28 +49,39 @@ type BlindState =
 
 /**
  * The left pane while blind scoring is on: the application's current CV as the AI reads it,
- * page by page, the hidden parts marked. A citation scrolls to its page and marks the quote.
+ * page by page, the hidden parts marked. A citation of that CV scrolls to its page and marks
+ * the quote; a citation of another version only names its page, since its text is not here.
  */
 export function BlindPane({
   session,
   applicationId,
   refreshKey,
+  documentId,
   page,
+  jump,
   quote,
+  aiSource,
   clearQuote,
   actions,
 }: {
   session: MemorySessionState;
   applicationId: string;
   refreshKey: number;
+  /** The CV upload the screen is on (a citation's), or null for the current one. */
+  documentId: string | null;
   page: number;
-  quote: { text: string; seq: number } | null;
+  /** Counts the jumps to a page; each one scrolls once. */
+  jump: number;
+  quote: string | null;
+  /** The upload the latest AI proposal read, if any. */
+  aiSource: { documentId: string; version: number } | null;
   clearQuote: () => void;
   actions?: ReactNode;
 }) {
   const [state, setState] = useState<BlindState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const pages = useRef<HTMLDivElement>(null);
+  const placed = useRef<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     setState((previous) =>
@@ -98,14 +109,32 @@ export function BlindPane({
   }, []);
 
   const report = state.kind === "ready" ? state.report : null;
-  const seq = quote?.seq ?? 0;
-  useEffect(() => {
-    if (!report) return;
-    const target = pages.current?.querySelector<HTMLElement>(
-      seq > 0 ? ".blind-quote" : `[data-page="${String(page)}"]`,
+  const here =
+    report?.state === "ready" &&
+    (documentId === null || documentId === report.document_id);
+  const cited = here ? quote : null;
+  const found =
+    cited !== null &&
+    !!report?.pages.some(
+      (item) =>
+        item.page === page &&
+        blindPieces(item.text, report.marker, cited).some(
+          (piece) => piece.kind === "quote",
+        ),
     );
-    target?.scrollIntoView({ block: seq > 0 ? "center" : "start" });
-  }, [report, page, seq]);
+  // Once per jump: a refreshed text keeps the place the reader scrolled to.
+  useEffect(() => {
+    const box = pages.current;
+    if (!report || !box || !here) return;
+    const key = `${String(report.document_id)}:${String(jump)}:${String(page)}`;
+    if (placed.current === key) return;
+    placed.current = key;
+    const target =
+      (found ? box.querySelector<HTMLElement>(".blind-quote") : null) ??
+      box.querySelector<HTMLElement>(`[data-page="${String(page)}"]`);
+    if (target)
+      box.scrollTo({ top: Math.max(0, target.offsetTop - (found ? 64 : 8)) });
+  }, [report, here, page, jump, found]);
 
   if (state.kind === "loading")
     return (
@@ -135,16 +164,8 @@ export function BlindPane({
     );
 
   const { marker } = state.report;
-  const quotePage = quote ? page : null;
-  const found =
-    quote !== null &&
-    state.report.pages.some(
-      (item) =>
-        item.page === quotePage &&
-        blindPieces(item.text, marker, quote.text).some(
-          (piece) => piece.kind === "quote",
-        ),
-    );
+  const aiElsewhere =
+    aiSource !== null && aiSource.documentId !== state.report.document_id;
   return (
     <div className="pdf-pane blind-pane">
       <header className="pdf-pane-heading">
@@ -157,18 +178,31 @@ export function BlindPane({
           Phần “{marker}” là chỗ đã ẩn: tên, liên hệ và các dòng thông tin cá
           nhân có nhãn.
         </p>
+        {aiElsewhere && (
+          <p className="pdf-pane-note">
+            Đây là bản CV hiện tại; đề xuất AI gần nhất đọc phiên bản{" "}
+            {aiSource.version}.
+          </p>
+        )}
       </header>
       {(quote || actions) && (
         <div className="pdf-quote-strip">
           {quote && (
             <p role="status">
               <span className="pdf-quote-label">Trích dẫn · trang {page}</span>
-              <q>{quote.text}</q>
-              {!found && (
+              <q>{quote}</q>
+              {!here ? (
                 <span className="pdf-quote-missing">
-                  Không định vị được đoạn này trong bản chữ; đối chiếu theo nội
-                  dung trích dẫn.
+                  Trích dẫn này thuộc một phiên bản CV khác với bản chữ đang
+                  hiện; đối chiếu theo nội dung trích dẫn.
                 </span>
+              ) : (
+                !found && (
+                  <span className="pdf-quote-missing">
+                    Không định vị được đoạn này trong bản chữ; đối chiếu theo
+                    nội dung trích dẫn.
+                  </span>
+                )
               )}
             </p>
           )}
@@ -200,7 +234,7 @@ export function BlindPane({
               {blindPieces(
                 item.text,
                 marker,
-                item.page === quotePage ? (quote?.text ?? null) : null,
+                item.page === page ? cited : null,
               ).map((piece, index) =>
                 piece.kind === "hidden" ? (
                   <span key={index} className="blind-hidden">
