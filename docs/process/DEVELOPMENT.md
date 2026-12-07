@@ -450,8 +450,10 @@ chọn "Cục bộ" và đăng nhập bằng tài khoản trong `.local/dev/admi
 
 ### AI local trên GPU (tùy chọn)
 
-Thiết kế và số đo: [docs/design/GPU_DEVICE.md](../design/GPU_DEVICE.md). Mặc định
-`local_ai.device` là `"cpu"`: mọi thứ chạy như trên. Mỗi bản build GPU là một định nghĩa AI
+Thiết kế và số đo: [docs/design/GPU_DEVICE.md](../design/GPU_DEVICE.md). Trong schema cấu
+hình, `local_ai.device` mặc định là `"cpu"`, và `infra/config/test.json` giữ `"cpu"`.
+`infra/config/development.json` đặt `"auto"`: thử CUDA, rồi Vulkan, rồi CPU, nên máy chưa cài
+runtime GPU vẫn chạy như trên. Mỗi bản build GPU là một định nghĩa AI
 riêng, có manifest riêng (`contracts/model-manifest-cuda.json`,
 `contracts/model-manifest-vulkan.json`). Manifest gồm:
 

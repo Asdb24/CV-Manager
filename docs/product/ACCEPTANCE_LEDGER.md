@@ -145,3 +145,11 @@ prospective1–5/Unknown definitions are not converted; Phase11 emits null score
 Real three-role AI qualification remains STOP with its existing owners.
 The additional Phase07 recovery requirement preserves the old path and loss
 disclosures; it is neither a product gate nor an off-machine backup claim.
+
+## Owner scope decisions, 2026-12-08
+
+The dropped and changed rows are listed in [DEFERRED_SCOPE](DEFERRED_SCOPE.md#owner-scope-decisions-2026-12-01-and-2026-12-08):
+PUB-001..008, UX-004, SEC-006, SEC-007, REL-007, REL-009, AI-008 and AI-009 are DROPPED (offline
+only); the public and connected parts of SEC-003 and the server/web part of REL-008 are DROPPED;
+the holdout qualification of the AI rows does not run (AI ships labelled unqualified). Current
+progress and the remaining required rows are tracked in [STATUS](../process/STATUS.md).

@@ -33,3 +33,28 @@ The separately supplied Phase 05 prompt and user roadmap choice supersede remain
 ## Rubric assistant amendment (2026-12-03)
 
 The owner reopened free-form local generation for one place only: the rubric assistant on the position screen. Staff describe in free text what a position needs; AI 1 (`Qwen3.5-4B-Q4_K_M.gguf`, the pinned llama.cpp runtime, no external API) answers with a draft rubric that a grammar holds to 3–8 criteria of bounded text, five level descriptions and an integer weight each. The server normalises the draft (keys, weights summing to exactly 100, the sources staff chose, the current rubric's policy and declared engine) and runs the rubric quality check; nothing is stored. Staff put the draft into the rubric form, edit it and save and approve it themselves through `rubric_write_v2`; the AI never approves a rubric. Prompt `rd-v1` is pinned by [the assistant manifest](../../contracts/rubric-assistant-manifest.json), independently of the assessment prompts, and qualified by [the rubric assistant qualification](../process/RUBRIC_ASSIST_QUALIFICATION.md). Every other row of the table above is unchanged: CV assessment output stays schema-constrained with verbatim quotes, and free-form generation elsewhere remains deferred.
+
+
+## Owner scope decisions (2026-12-01 and 2026-12-08)
+
+- **Offline only (2026-12-01).** The product ships as an offline Windows desktop application.
+  The public website, anonymous public applications, connected publication and inbox, the
+  connected HTTPS mode and its staging qualification are dropped, not deferred: PUB-001..008,
+  UX-004, SEC-006, SEC-007, the public and connected parts of SEC-003, REL-007, REL-009,
+  AI-008, AI-009, the server/web part of REL-008, and phases 26–29, the connected part of 37,
+  and 42. `apps/web` stays in the repository unused. A future online edition needs a new
+  owner-approved scope.
+- **Full offline installer (2026-12-08).** Phases 34–36 and 40 stay required: the desktop
+  supervises its own PostgreSQL and API, runs a first-run setup, and ships as a per-user NSIS
+  installer and a portable build made on GitHub-hosted Windows Actions. The API keeps
+  supervising the local AI process (Python, not Rust). Code signing is not done.
+- **AI shipped unqualified (2026-12-08).** The owner will not label the 24 development CVs nor
+  write the 12 holdout CVs, so the one-time holdout qualification of
+  [AI_QUALIFICATION](../process/AI_QUALIFICATION.md) does not run. AI stays enabled, proposes
+  only, and the application and README state that it has not been independently qualified. No
+  accuracy figure is published.
+- **Retention (2026-12-08).** Expired consent closes access as before; an admin sees the
+  applications whose consent has expired and erases them permanently after confirmation. There
+  is no automatic purge.
+- **Licence (2026-12-08).** Project source code is MIT licensed; the two AI models keep their
+  own licences (Apache-2.0 and LFM Open License v1.0).

@@ -214,6 +214,42 @@ sẽ làm; mỗi mục một PR.
 - Kiểm định trên máy Windows sạch, ngắt mạng, cho cả bộ cài và bản portable (cần máy hoặc VM
   sạch).
 
+## Cách làm tiếp
+
+Làm lần lượt các mục ở phần "Còn lại", từ mục 1. Mỗi mục là một nhánh và một PR:
+
+1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
+2. Viết mã kèm test. Migration mới đánh số tiếp từ `0058`; mỗi migration cần file
+   `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước trong
+   `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
+   `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không
+   sửa migration đã merge, kể cả `0052_ai_proposal_down.sql`: migration lùi luôn chạy qua
+   `apps/api/migrations/env.py`, nơi tự cấp lại quyền tạo cho `cv_guard` trước mỗi bước, nên
+   file đó không phải lỗi.
+3. Kiểm tra ở máy trước khi mở PR. Dừng dev stack trước, vì bước cuối tắt cụm PostgreSQL dùng
+   chung (cổng 48891):
+   - `node scripts/tasks.mjs format:check`, `node scripts/tasks.mjs lint`, tsc cho
+     `packages/api-client`, `packages/ui`, `apps/desktop`;
+   - `uv run python -m mypy`, `uv run python scripts/migration_check.py`;
+   - `uv run python -m pytest tests/python`;
+   - các test client `node tests/<tên>.mjs` (danh sách trong `.github/workflows/ci.yml`);
+   - `uv run python scripts/test_postgres.py start`, `... prepare`, rồi
+     `pytest tests/database` và `pytest tests/auth` với
+     `--database-config .local/phase03/database-test.json` (khoảng 45 phút), rồi `... stop`.
+4. Mở PR, một lượt rà soát độc lập (và Codex nếu còn lượt), sửa hết góp ý, ghi kết quả kiểm tra
+   vào mô tả PR. Commit và merge kèm `[skip ci]`; hỏi chủ dự án trước khi merge vào `main`.
+5. Sau khi merge, chạy CI thật một lần trên `main`: `gh workflow run ci.yml --ref main`.
+6. Cập nhật file này: chuyển mục đã xong sang phần "Đã xong".
+
+Chạy ứng dụng để thử tay: `uv run python -m scripts.dev_stack` (API và cơ sở dữ liệu), rồi mở
+desktop ở `http://127.0.0.1:1427` (dùng 127.0.0.1, không dùng localhost). Không chạy
+`dev_stack --reset` trên dữ liệu đang dùng. AI dùng GPU nếu worktree có `.local/runtime-cuda`
+hoặc `.local/runtime-vulkan`; cài bằng `uv run python -m scripts.gpu_backend install`.
+
+Giữ nguyên các nguyên tắc nền: nhân viên quyết định, AI chỉ đề xuất; "Chưa rõ" không bao giờ là
+0; hồ sơ gắn cố định với bộ tiêu chí đã duyệt; ước tính AI không bao giờ thành điểm hay vào báo
+cáo; dữ liệu mẫu chỉ là dữ liệu tổng hợp.
+
 ## Việc của chủ dự án
 
 - Đổi mật khẩu tài khoản demo đã lộ trong chat trước đây.
