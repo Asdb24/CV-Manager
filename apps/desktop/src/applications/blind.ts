@@ -71,6 +71,44 @@ export function candidateName(
   return row.candidate_name ?? fallback;
 }
 
+/** The marker the blind text and redacted quotes use for a hidden part. */
+export const HIDDEN = "[đã ẩn]";
+
+/**
+ * The text with every occurrence of the candidate's name (any case, any spacing between its
+ * words, whole words only) replaced by the marker. Quotes and facts are the CV's own words:
+ * while blind scoring is on, they must not bring back the name the alias stands for.
+ */
+export function withoutName(
+  text: string,
+  name: string | null | undefined,
+): string {
+  let out = text;
+  for (const form of nameForms(name)) {
+    const escaped = form
+      .split(/\s+/u)
+      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+    out = out.replace(
+      new RegExp(
+        `(?<![\\p{L}\\p{N}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}])`,
+        "giu",
+      ),
+      HIDDEN,
+    );
+  }
+  return out;
+}
+
+/** The name as recorded and, if it ends with a note in brackets ("(giả định)"), without it:
+ * a CV names the person without the note. The longer form first. */
+function nameForms(name: string | null | undefined): string[] {
+  const full = (name ?? "").trim().split(/\s+/u).filter(Boolean).join(" ");
+  const bare = full.replace(/\s*\([^()]*\)$/u, "").trim();
+  return [full, bare].filter(
+    (form, index, all) => form !== "" && all.indexOf(form) === index,
+  );
+}
+
 export type BlindPiece = {
   text: string;
   kind: "text" | "hidden" | "quote";

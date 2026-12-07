@@ -24,6 +24,7 @@ import type { FactView, PdfTarget } from "../../documents/client";
 import { DECISION, KIND, months, usePdfFacts } from "../../documents/facts";
 import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
+import { useRedact } from "./blind-pane";
 
 type Decision = "confirmed" | "corrected" | "rejected";
 
@@ -65,6 +66,7 @@ export function FactsTab({
   onChanged: () => void;
   headingLevel: HeadingLevel;
 }) {
+  const redact = useRedact();
   const facts = usePdfFacts({ session, target, documentId, onChanged });
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [kind, setKind] = useState(ALL_KINDS);
@@ -181,7 +183,7 @@ export function FactsTab({
           const latest = fact.history[0];
           const a = fact.assertion;
           const editing = draft?.item === fact.item;
-          const state = stateText(fact);
+          const state = redact(stateText(fact));
           return (
             <li
               key={fact.item}
@@ -194,8 +196,8 @@ export function FactsTab({
                   {a.alias ? ` · ${a.alias}` : ""}
                   {months(a) ? ` · ${months(a)}` : ""}
                 </span>
-                <q className="fact-line-quote" title={a.quote}>
-                  {a.quote}
+                <q className="fact-line-quote" title={redact(a.quote)}>
+                  {redact(a.quote)}
                 </q>
                 <Button
                   variant="link"

@@ -17,6 +17,7 @@ import {
   keepOnRefresh,
   type IntegrityReport,
 } from "../integrity";
+import { useRedact } from "./blind-pane";
 
 export type IntegrityState =
   | { kind: "loading" }
@@ -96,6 +97,7 @@ export function IntegrityTab({
   goTo: (documentId: string, page: number) => void;
   headingLevel: HeadingLevel;
 }) {
+  const redact = useRedact();
   const heading = (
     <LevelHeading level={headingLevel} className="integrity-title">
       {INTEGRITY_TAB}
@@ -147,7 +149,7 @@ export function IntegrityTab({
                 {item.excerpt !== null ? (
                   // Shown as plain text: the line may itself be an instruction.
                   <blockquote className="integrity-excerpt">
-                    {item.excerpt}
+                    {redact(item.excerpt)}
                   </blockquote>
                 ) : (
                   item.code !== "HIDDEN_TEXT_PAGE" && (

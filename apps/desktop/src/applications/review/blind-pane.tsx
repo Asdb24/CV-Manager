@@ -1,5 +1,7 @@
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -17,11 +19,29 @@ import {
   getBlindPages,
   setBlindScoring,
   subscribeBlindScoring,
+  withoutName,
   type BlindPagesReport,
 } from "../blind";
 
 export function useBlindScoring(): boolean {
   return useSyncExternalStore(subscribeBlindScoring, blindScoring);
+}
+
+/** The candidate's name on the screen below it, for the blind redaction of CV text. */
+const BlindName = createContext<string | null>(null);
+export const BlindNameProvider = BlindName.Provider;
+
+/**
+ * What a component runs CV text through before showing it (a quote, a fact, an excerpt, AI
+ * text): while blind scoring is on, the candidate's name becomes the marker.
+ */
+export function useRedact(): (text: string) => string {
+  const on = useBlindScoring();
+  const name = useContext(BlindName);
+  return useCallback(
+    (text: string) => (on && name ? withoutName(text, name) : text),
+    [on, name],
+  );
 }
 
 /** Turns blind scoring on or off for every scoring screen of this computer. */
@@ -108,11 +128,13 @@ export function BlindPane({
     setAttempt((value) => value + 1);
   }, []);
 
+  const redact = useRedact();
   const report = state.kind === "ready" ? state.report : null;
   const here =
     report?.state === "ready" &&
     (documentId === null || documentId === report.document_id);
-  const cited = here ? quote : null;
+  // A quote may hold the name the blind text hides: shown and looked for with it hidden too.
+  const cited = here && quote !== null ? redact(quote) : null;
   const found =
     cited !== null &&
     !!report?.pages.some(
@@ -190,7 +212,7 @@ export function BlindPane({
           {quote && (
             <p role="status">
               <span className="pdf-quote-label">Trích dẫn · trang {page}</span>
-              <q>{quote}</q>
+              <q>{redact(quote)}</q>
               {!here ? (
                 <span className="pdf-quote-missing">
                   Trích dẫn này thuộc một phiên bản CV khác với bản chữ đang

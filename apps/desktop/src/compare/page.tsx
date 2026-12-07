@@ -17,7 +17,11 @@ import { Badge } from "@cv/ui/reference/components/ui/badge";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import { candidateName } from "../applications/blind";
 import { QuotePdfDialog } from "../applications/review/ai-tab";
-import { useBlindScoring } from "../applications/review/blind-pane";
+import {
+  BlindNameProvider,
+  useBlindScoring,
+  useRedact,
+} from "../applications/review/blind-pane";
 import { mandatoryText } from "../applications/review/criterion-row";
 import type { Criterion } from "../applications/review/draft";
 import { totalLabel } from "../applications/review/draft";
@@ -58,7 +62,12 @@ type Contexts =
   | { kind: "failed"; message: string };
 
 /** One compared application: its context and the name the list gives its candidate. */
-type Column = { context: AssessmentContext; name: string };
+type Column = {
+  context: AssessmentContext;
+  name: string;
+  /** The candidate's own name, hidden in CV text while blind scoring is on. */
+  realName: string | null;
+};
 
 const LONG_QUOTE = 140;
 
@@ -217,6 +226,7 @@ function columnsOf(
         blindOn,
         `Hồ sơ ${String(index + 1)}`,
       ),
+      realName: row?.candidate_name ?? null,
     };
   });
 }
@@ -490,6 +500,7 @@ function QuoteBlock({
 }) {
   const [expanded, setExpanded] = useState(false);
   const id = useId();
+  const redact = useRedact();
   const long = quote.text.length > LONG_QUOTE;
   return (
     <figure className="compare-quote">
@@ -497,7 +508,7 @@ function QuoteBlock({
         id={id}
         className={long && !expanded ? "compare-quote-clamped" : undefined}
       >
-        {quote.text}
+        {redact(quote.text)}
       </blockquote>
       <figcaption>
         {long && (
@@ -554,45 +565,47 @@ function CriterionCell({
   );
   return (
     <td className="compare-cell">
-      <StaffLevel level={level} />
-      {ai && (
-        <Badge variant="outline" className="compare-ai">
-          AI đề xuất:{" "}
-          {ai.level === null ? "Chưa rõ" : `Mức ${String(ai.level)}`}
-        </Badge>
-      )}
-      {quote && source && (
-        <QuoteBlock
-          quote={quote}
-          name={name}
-          disabled={pdf.opening}
-          open={() => {
-            if (source.state === "unavailable")
-              pdf.refuse(missingSourceText(source));
-            else
-              pdf.open(
-                applicationId,
-                {
-                  documentId: source.document_id,
-                  page: quote.page,
-                  quote: quote.text,
-                },
-                missingSourceText(source),
-              );
-          }}
-        />
-      )}
-      {cited.length > 0 && (
-        <CvPageTarget.Provider value={showPage}>
-          <FactChips
-            context={context}
-            title={`${criterion.title} của ${name}`}
-            cited={cited.map((fact) => fact.review_id)}
-            pool={cited}
-            disabled
+      <BlindNameProvider value={column.realName}>
+        <StaffLevel level={level} />
+        {ai && (
+          <Badge variant="outline" className="compare-ai">
+            AI đề xuất:{" "}
+            {ai.level === null ? "Chưa rõ" : `Mức ${String(ai.level)}`}
+          </Badge>
+        )}
+        {quote && source && (
+          <QuoteBlock
+            quote={quote}
+            name={name}
+            disabled={pdf.opening}
+            open={() => {
+              if (source.state === "unavailable")
+                pdf.refuse(missingSourceText(source));
+              else
+                pdf.open(
+                  applicationId,
+                  {
+                    documentId: source.document_id,
+                    page: quote.page,
+                    quote: quote.text,
+                  },
+                  missingSourceText(source),
+                );
+            }}
           />
-        </CvPageTarget.Provider>
-      )}
+        )}
+        {cited.length > 0 && (
+          <CvPageTarget.Provider value={showPage}>
+            <FactChips
+              context={context}
+              title={`${criterion.title} của ${name}`}
+              cited={cited.map((fact) => fact.review_id)}
+              pool={cited}
+              disabled
+            />
+          </CvPageTarget.Provider>
+        )}
+      </BlindNameProvider>
     </td>
   );
 }

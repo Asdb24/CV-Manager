@@ -19,6 +19,7 @@ import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
 import type { QuoteViewer } from "./quote-pdf";
 import type { AiProposalState } from "./use-ai-proposal";
+import { useRedact } from "./blind-pane";
 
 const PROBABILITY_LEVELS = ["1", "2", "3", "4", "5"] as const;
 
@@ -149,6 +150,7 @@ export function AiTab({
   reviewFirst: boolean;
   headingLevel: HeadingLevel;
 }) {
+  const redact = useRedact();
   const { proposal, job, state } = ai;
   const readinessText =
     ai.readinessNote === "unavailable"
@@ -290,7 +292,9 @@ export function AiTab({
             <AccordionItem value="summary">
               <AccordionTrigger>Tóm tắt</AccordionTrigger>
               <AccordionContent>
-                <p>{proposal.summary_vi || "Chưa có nội dung tóm tắt."}</p>
+                <p>
+                  {redact(proposal.summary_vi) || "Chưa có nội dung tóm tắt."}
+                </p>
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="verify">
@@ -301,7 +305,7 @@ export function AiTab({
                 {proposal.verify_items_vi.length > 0 ? (
                   <ul>
                     {proposal.verify_items_vi.map((item, index) => (
-                      <li key={`${String(index)}-${item}`}>{item}</li>
+                      <li key={`${String(index)}-${item}`}>{redact(item)}</li>
                     ))}
                   </ul>
                 ) : (
@@ -319,7 +323,7 @@ export function AiTab({
                 {proposal.interview_questions_vi.length > 0 ? (
                   <ul>
                     {proposal.interview_questions_vi.map((item, index) => (
-                      <li key={`${String(index)}-${item}`}>{item}</li>
+                      <li key={`${String(index)}-${item}`}>{redact(item)}</li>
                     ))}
                   </ul>
                 ) : (

@@ -38,6 +38,7 @@ import {
   workSummary,
   type TimelineReport,
 } from "../timeline";
+import { useRedact } from "./blind-pane";
 
 export type TimelineState =
   | { kind: "loading" }
@@ -120,6 +121,7 @@ export function TimelineSection({
   goTo: (documentId: string, page: number, quote: string) => void;
   headingLevel: HeadingLevel;
 }) {
+  const redact = useRedact();
   const heading = (
     <LevelHeading level={headingLevel} className="timeline-title">
       {TIMELINE_TITLE}
@@ -235,7 +237,7 @@ export function TimelineSection({
                         </TooltipTrigger>
                         <TooltipContent className="timeline-tip">
                           <strong>{spanRange(item)}</strong>
-                          <span>{item.quote}</span>
+                          <span>{redact(item.quote)}</span>
                         </TooltipContent>
                       </Tooltip>
                     </li>
