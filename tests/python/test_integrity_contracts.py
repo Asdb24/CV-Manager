@@ -68,11 +68,12 @@ def test_the_signals_are_not_part_of_the_parser_definition() -> None:
     assert "integrity" not in definition and "text_fold" not in definition
 
 
-def test_the_schema_head_is_the_integrity_migration() -> None:
-    assert SCHEMA_REVISION == "0055_integrity_signals"
+def test_the_integrity_migration_follows_the_screening_migration() -> None:
     manifest = current_migrations(ROOT)
     assert manifest["head"] == SCHEMA_REVISION
-    assert manifest["expected_revisions"][-2:] == ["0054_screening_run", SCHEMA_REVISION]
+    revisions = manifest["expected_revisions"]
+    at = revisions.index("0055_integrity_signals")
+    assert revisions[at - 1] == "0054_screening_run"
     added = {name for name in manifest["files_sha256"] if "0055_" in name}
     assert added == {
         f"apps/api/migrations/versions/0055_integrity_signals{suffix}"

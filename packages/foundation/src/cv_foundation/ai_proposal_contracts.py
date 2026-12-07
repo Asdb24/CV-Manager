@@ -148,15 +148,22 @@ class AiProposal(AiProposalDraft):
 
 
 class AiAssessmentLatest(ClosedModel):
-    """The newest job and the newest proposal of an application. While a new job runs, the
-    proposal may still be the one an earlier job stored; compare `proposal.job_id`."""
+    """The newest job and the newest proposal of an application on the rubric it is pinned
+    to. While a new job runs, the proposal may still be the one an earlier job stored; compare
+    `proposal.job_id`.
+
+    `busy` is a queued or running job on another rubric (a screening run rescoring the
+    application on a newer one): no other job can start until it ends, and its result is an
+    estimate on that run's board, never a proposal here."""
 
     job: AiJob | None
     proposal: AiProposal | None
+    busy: AiJob | None = None
 
 
 # unavailable: AI is off, not qualified or its files are missing (ai_reason says why);
-# running: a job is queued or running; failed: the newest job failed (ai_reason is its code).
+# running: a job is queued or running (also one a screening run queued on another rubric);
+# failed: the newest job failed (ai_reason is its code).
 AiState = Literal["unavailable", "idle", "running", "failed"]
 
 

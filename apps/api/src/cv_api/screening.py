@@ -23,6 +23,8 @@ from cv_foundation.screening_contracts import (
     ScreeningErrorRecord,
     ScreeningItemAdd,
     ScreeningItemResult,
+    ScreeningRescore,
+    ScreeningRescoreResult,
     ScreeningRunCreate,
     ScreeningRunList,
     ScreeningRunResult,
@@ -65,6 +67,11 @@ SCREENING_ERRORS: dict[str, tuple[int, str, str | None]] = {
         "application_id",
     ),
     "SCREENING_RUN_FULL": (409, "Lượt sàng lọc đã đủ số hồ sơ cho phép.", None),
+    "SCREENING_RUBRIC_UNCHANGED": (
+        409,
+        "Vị trí chưa có bộ tiêu chí mới hơn bộ của lượt này để chấm lại.",
+        None,
+    ),
     "SCREENING_PREVIEW_UNAVAILABLE": (
         422,
         "Không đọc được nội dung CV để điền sẵn. Hãy nhập thông tin ứng viên bằng tay.",
@@ -205,7 +212,7 @@ class Screening:
             return ScreeningRunList.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.screening_run_list_v1(%s,%s)",
+                    "SELECT cv.screening_run_list_v2(%s,%s)",
                     (position, self.resources.application_max_page_size),
                 )
             )
@@ -222,11 +229,25 @@ class Screening:
                 )
             )
 
+    def rescore(
+        self, proof: str, key: UUID, run: UUID, body: ScreeningRescore
+    ) -> ScreeningRescoreResult:
+        """A new run on the position's newer rubric with the run's applications; nothing is
+        scored and no application changes. The desktop then asks the AI per application."""
+        with self.transaction(proof) as tx:
+            return ScreeningRescoreResult.model_validate(
+                self.value(
+                    tx,
+                    "SELECT cv.screening_run_rescore_v1(%s,%s,%s,%s)",
+                    (run, body.title, key, self.settings.max_files_per_batch),
+                )
+            )
+
     def board(self, proof: str, run: UUID) -> ScreeningBoard:
         with self.transaction(proof) as tx:
             source = ScreeningBoardSource.model_validate(
                 self.value(
-                    tx, "SELECT cv.screening_board_v1(%s,%s::cv.digest)", (run, self.definition)
+                    tx, "SELECT cv.screening_board_v2(%s,%s::cv.digest)", (run, self.definition)
                 )
             )
             # Signals only add a hint to a row: the board's order and content stay as read.

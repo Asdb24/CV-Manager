@@ -11,6 +11,8 @@ from cv_foundation.screening_contracts import (
     ScreeningErrorRecord,
     ScreeningItemAdd,
     ScreeningItemResult,
+    ScreeningRescore,
+    ScreeningRescoreResult,
     ScreeningRunCreate,
     ScreeningRunList,
     ScreeningRunQuery,
@@ -61,6 +63,17 @@ def router(service: Screening, timeout_ms: int, slots: asyncio.Semaphore) -> API
         run_id: UUID, token: StaffProof, key: OperationKey, body: ScreeningItemAdd
     ) -> ScreeningItemResult:
         return service.add_item(token, key, run_id, body)
+
+    @api.post(
+        "/screening-runs/{run_id}/rescore",
+        response_model=ScreeningRescoreResult,
+        operation_id="rescoreScreeningRun",
+        status_code=201,
+    )
+    def rescore(
+        run_id: UUID, token: StaffProof, key: OperationKey, body: ScreeningRescore
+    ) -> ScreeningRescoreResult:
+        return service.rescore(token, key, run_id, body)
 
     @api.get(
         "/screening-runs/{run_id}/board",

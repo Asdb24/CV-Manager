@@ -86,6 +86,8 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
     ),
     "APPLICATION_LIFECYCLE_CONFLICT": (409, "Hồ sơ đã lưu trữ; không thể chấm.", None),
     "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
+    "SCREENING_NOT_FOUND": (404, "Không tìm thấy lượt sàng lọc hoặc vị trí còn hoạt động.", None),
+    "SCREENING_ITEM_NOT_FOUND": (404, "Hồ sơ không thuộc lượt sàng lọc này.", None),
     "AI_UNAVAILABLE": (409, "AI chưa khả dụng. Vẫn có thể chấm tay như bình thường.", None),
     "AI_BUSY": (
         409,
@@ -125,7 +127,7 @@ def ai_state(reason: str | None, latest: AiAssessmentLatest) -> tuple[AiState, s
     if reason is not None:
         return "unavailable", reason
     job = latest.job
-    if job is not None and job.state in ("queued", "running"):
+    if latest.busy is not None or (job is not None and job.state in ("queued", "running")):
         return "running", None
     if job is not None and job.state == "failed":
         return "failed", job.error_code
@@ -191,7 +193,7 @@ class Assessments:
             facts = self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,))
             evidence = self.value(tx, "SELECT cv.assessment_evidence_state_v1(%s)", (application,))
             latest = AiAssessmentLatest.model_validate(
-                self.value(tx, "SELECT cv.ai_assessment_latest_v1(%s)", (application,))
+                self.value(tx, "SELECT cv.ai_assessment_latest_v2(%s)", (application,))
             )
         definition, unavailable = self.rubric(context)
         ai, ai_reason = ai_state(self.ai_reason(), latest)

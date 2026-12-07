@@ -395,32 +395,37 @@ def test_permission_guard_and_function_privileges(recruitment: Recruitment) -> N
             "WHERE p.pronamespace='cv'::regnamespace AND p.proname LIKE 'report\\_%%' "
             "ORDER BY p.proname"
         ).fetchall()
+    # 0056 added the v2 readers (the AI job state on the application's own rubric); the
+    # runtime reads only those.
     assert [row[0] for row in privileges] == [
         "report_base_v1",
+        "report_base_v2",
         "report_filter_v1",
         "report_mandatory_v1",
         "report_rows_v1",
+        "report_rows_v2",
         "report_summary_v1",
+        "report_summary_v2",
     ]
     for name, definer, owner, runtime, public, probe, search_path, body in privileges:
         assert search_path and not public and not probe, name
-        entry = name in ("report_rows_v1", "report_summary_v1")
+        entry = name in ("report_rows_v2", "report_summary_v2")
         assert runtime == entry, name
         if name != "report_mandatory_v1":
             assert definer and owner == "cv_guard", name
-        if entry:
+        if name.startswith(("report_rows", "report_summary")):
             # The same staff read permission as application reads.
             assert "staff_require_v2('candidate.read')" in body, name
     # Without a bound staff session the runtime role reads nothing.
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         with r.workspace.connect("cv_runtime") as db:
-            db.execute("SELECT cv.report_summary_v1(NULL,NULL)")
+            db.execute("SELECT cv.report_summary_v2(NULL,NULL)")
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         with r.workspace.connect("cv_public") as db:
-            db.execute("SELECT cv.report_rows_v1(NULL,NULL,'total_desc',NULL,NULL,10)")
+            db.execute("SELECT cv.report_rows_v2(NULL,NULL,'total_desc',NULL,NULL,10)")
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         with r.workspace.connect("cv_runtime") as db:
-            db.execute("SELECT * FROM cv.report_base_v1(%s,NULL,NULL)", (r.admin.tenant,))
+            db.execute("SELECT * FROM cv.report_base_v2(%s,NULL,NULL)", (r.admin.tenant,))
 
 
 def test_invalid_queries_are_refused(recruitment: Recruitment) -> None:

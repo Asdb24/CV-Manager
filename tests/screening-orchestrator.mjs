@@ -11,6 +11,9 @@ import {
   resumable,
   rowState,
   runRow,
+  runAiOutcome,
+  RUN_AI_BUSY_RETRY_MS,
+  RUN_AI_RETRY_MS,
 } from "../apps/desktop/src/screening/orchestrator.ts";
 import {
   DraftRows,
@@ -33,6 +36,12 @@ import {
   confirmedRows,
   exactValue,
   pendingRows,
+  needsRunAi,
+  awaitsReading,
+  intakeJob,
+  rankChanges,
+  rankChangeText,
+  rescoreTitle,
 } from "../apps/desktop/src/screening/matching.ts";
 
 // Synthetic fakes of the server ports: order, keys and recovery only.
@@ -982,6 +991,203 @@ test("the board says why a row has no estimate", () => {
     ),
     "Chờ AI đọc",
   );
+});
+
+test("a row pinned to an older rubric is read like any other on the run's rubric", () => {
+  // A rescore run: the estimate on the run's rubric is shown; the note is the board's.
+  assert.equal(
+    progressText(statusRow({ rubric_matches_run: false })),
+    "Có đề xuất AI",
+  );
+  assert.equal(
+    progressText(statusRow({ rubric_matches_run: false, ai_job: null })),
+    "Chưa yêu cầu AI",
+  );
+});
+
+// --- Rescoring ---------------------------------------------------------------------
+
+test("a rescore asks the AI only for a readable CV with no job on the run's rubric", () => {
+  assert.equal(needsRunAi(statusRow({ ai_job: null })), true);
+  const partial = { ...statusRow().document, extraction: "partial" };
+  assert.equal(
+    needsRunAi(statusRow({ ai_job: null, document: partial })),
+    true,
+  );
+  assert.equal(needsRunAi(statusRow()), false);
+  // A failed job waits for staff to run it again.
+  const failed = { id: "j", state: "failed", error_code: "AI_TIMEOUT" };
+  assert.equal(needsRunAi(statusRow({ ai_job: failed })), false);
+  for (const extraction of [
+    "pending",
+    "running",
+    "unreadable",
+    "failed",
+    null,
+  ]) {
+    const document = { ...statusRow().document, extraction };
+    assert.equal(needsRunAi(statusRow({ ai_job: null, document })), false);
+  }
+  for (const upload of ["none", "receiving", "held"]) {
+    const document = { ...statusRow().document, upload };
+    assert.equal(needsRunAi(statusRow({ ai_job: null, document })), false);
+  }
+});
+
+test("the rank change compares AI orders of the applications both runs estimate", () => {
+  const before = [
+    boardRow("a", 1, estimatedAt("4")),
+    boardRow("b", 2, estimatedAt("3")),
+    boardRow("c", 3, estimatedAt("2")),
+    // Confirmed in the source run: never compared with an estimate.
+    boardRow("scored", 4, confirmedAt("5")),
+    boardRow("gone", 5, estimatedAt("5")),
+  ];
+  const after = [
+    boardRow("a", 1, estimatedAt("2")),
+    boardRow("b", 2, estimatedAt("3")),
+    boardRow("c", 3, estimatedAt("5")),
+    boardRow("scored", 4, estimatedAt("4.5")),
+    boardRow("new", 6, estimatedAt("1")),
+    boardRow("waiting", 7, {}),
+  ];
+  const changes = rankChanges(after, before);
+  assert.deepEqual(Object.fromEntries(changes), {
+    a: { before: 1, after: 3 },
+    b: { before: 2, after: 2 },
+    c: { before: 3, after: 1 },
+  });
+  assert.equal(rankChangeText(changes.get("c")), "Lên 2 bậc");
+  assert.equal(rankChangeText(changes.get("a")), "Xuống 2 bậc");
+  assert.equal(rankChangeText(changes.get("b")), "Giữ nguyên");
+  for (const id of ["scored", "new", "waiting", "gone"])
+    assert.equal(rankChangeText(changes.get(id)), "Chưa so được");
+  // A review hint never moves a row.
+  const hinted = after.map((row) => ({
+    ...row,
+    integrity: {
+      version: "ig-v1",
+      document_id: "d",
+      count: 1,
+      codes: ["INSTRUCTION_LINE"],
+    },
+  }));
+  assert.deepEqual(rankChanges(hinted, before), changes);
+});
+
+test("a rescore title keeps the version and fits the server's limit", () => {
+  assert.equal(
+    rescoreTitle("  Lô tháng 12 (hư cấu) ", 3),
+    "Lô tháng 12 (hư cấu) · chấm lại theo phiên bản 3",
+  );
+  const long = rescoreTitle("Đ".repeat(200), 12);
+  assert.equal(Array.from(long).length, 120);
+  assert.ok(long.endsWith(" · chấm lại theo phiên bản 12"));
+  // A cut never splits a character made of two code units.
+  const wide = rescoreTitle("\u{1F600}".repeat(200), 2);
+  assert.equal(Array.from(wide).length, 120);
+  assert.ok(wide.isWellFormed());
+});
+
+test("the intake reads an application of an earlier rubric on that rubric", () => {
+  const runJob = { id: "run-job", source_document_id: "d" };
+  const pinJob = { id: "pin-job", source_document_id: "d-old" };
+  const same = statusRow({ ai_job: runJob, pinned_job: null });
+  assert.equal(intakeJob(same), runJob);
+  const older = statusRow({
+    rubric_matches_run: false,
+    ai_job: runJob,
+    pinned_job: pinJob,
+  });
+  assert.equal(intakeJob(older), pinJob);
+  assert.equal(intakeJob(undefined), undefined);
+  // The board says the AI read it for scoring, and that the run has no estimate yet.
+  const waiting = statusRow({
+    rubric_matches_run: false,
+    ai_job: null,
+    pinned_job: { id: "p", state: "running", error_code: null },
+  });
+  assert.equal(progressText(waiting), "AI đang đọc theo bộ tiêu chí của hồ sơ");
+  const read = statusRow({
+    rubric_matches_run: false,
+    ai_job: null,
+    pinned_job: { id: "p", state: "completed", error_code: null },
+  });
+  assert.match(
+    progressText(read),
+    /theo bộ tiêu chí của hồ sơ, chưa ước tính/u,
+  );
+  // A job on the run's rubric is what the row shows once there is one.
+  assert.equal(progressText(older), "Có đề xuất AI");
+});
+
+test("the rescore queue waits after a busy or unknown answer and never resends at once", () => {
+  assert.deepEqual(runAiOutcome(null, 3), { kind: "queued" });
+  const busy = new IntakeError("AI_BUSY", "AI đang chạy", true);
+  assert.deepEqual(runAiOutcome(busy, 0), {
+    kind: "park",
+    ms: RUN_AI_BUSY_RETRY_MS,
+  });
+  // A timeout, a throttle, a 5xx or a lost connection: later, with a growing wait.
+  const lost = new IntakeError("INTAKE_CONNECTION_LOST", "mất kết nối");
+  const waits = [0, 1, 2, 3, 9].map((n) => runAiOutcome(lost, n));
+  assert.ok(waits.every((outcome) => outcome.kind === "park"));
+  assert.deepEqual(
+    waits.map((outcome) => outcome.ms),
+    [...RUN_AI_RETRY_MS, RUN_AI_RETRY_MS.at(-1)],
+  );
+  assert.ok(
+    RUN_AI_RETRY_MS.every((ms, at, all) => ms > 0 && ms >= (all[at - 1] ?? 0)),
+  );
+  // Anything that is not an API answer is retried later too, never dropped.
+  assert.equal(runAiOutcome(new Error("x"), 0).kind, "park");
+});
+
+test("the rescore queue sets one application aside but pauses for everything else", () => {
+  for (const code of [
+    "APPLICATION_LIFECYCLE_CONFLICT",
+    "APPLICATION_ACCESS_DENIED",
+    "APPLICATION_NOT_FOUND",
+    "SCREENING_ITEM_NOT_FOUND",
+  ])
+    assert.deepEqual(runAiOutcome(new IntakeError(code, "lý do", true), 0), {
+      kind: "fail",
+      message: "lý do",
+    });
+  // Signed out, no permission, the run is gone, the AI is off: not this row's fault.
+  for (const code of [
+    "AUTH_DENIED",
+    "ACCESS_DENIED",
+    "SCREENING_NOT_FOUND",
+    "AI_UNAVAILABLE",
+    "ASSESSMENT_RUBRIC_REQUIRED",
+    "IDEMPOTENCY_CONFLICT",
+  ])
+    assert.deepEqual(runAiOutcome(new IntakeError(code, "dừng", true), 0), {
+      kind: "pause",
+      message: "dừng",
+    });
+});
+
+test("a CV nothing has read yet waits, and a rescore says so instead of asking the AI", () => {
+  const unread = { ...statusRow().document, extraction: "pending" };
+  const row = statusRow({ ai_job: null, ai_proposal: null, document: unread });
+  assert.equal(progressText(row), "Chờ đọc CV");
+  assert.equal(awaitsReading(row), true);
+  assert.equal(needsRunAi(row), false);
+  const running = { ...statusRow().document, extraction: "running" };
+  assert.equal(
+    progressText(statusRow({ ai_job: null, document: running })),
+    "Đang đọc CV",
+  );
+  assert.equal(awaitsReading(statusRow({ document: running })), false);
+  assert.equal(awaitsReading(statusRow()), false);
+  const none = {
+    ...statusRow().document,
+    upload: "none",
+    extraction: "pending",
+  };
+  assert.equal(awaitsReading(statusRow({ document: none })), false);
 });
 
 // --- Duplicate checks in the confirm table -------------------------------------------

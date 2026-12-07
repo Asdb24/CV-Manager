@@ -1136,6 +1136,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/screening-runs/{run_id}/items/{application_id}/ai-assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request In Run */
+        post: operations["requestRunAiAssessment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/screening-runs/{run_id}/rescore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rescore */
+        post: operations["rescoreScreeningRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/users": {
         parameters: {
             query?: never;
@@ -1177,10 +1211,16 @@ export interface components {
     schemas: {
         /**
          * AiAssessmentLatest
-         * @description The newest job and the newest proposal of an application. While a new job runs, the
-         *     proposal may still be the one an earlier job stored; compare `proposal.job_id`.
+         * @description The newest job and the newest proposal of an application on the rubric it is pinned
+         *     to. While a new job runs, the proposal may still be the one an earlier job stored; compare
+         *     `proposal.job_id`.
+         *
+         *     `busy` is a queued or running job on another rubric (a screening run rescoring the
+         *     application on a newer one): no other job can start until it ends, and its result is an
+         *     estimate on that run's board, never a proposal here.
          */
         AiAssessmentLatest: {
+            busy?: components["schemas"]["AiJob"] | null;
             job: components["schemas"]["AiJob"] | null;
             proposal: components["schemas"]["AiProposal"] | null;
         };
@@ -1737,8 +1777,10 @@ export interface components {
             /** Candidate Name */
             candidate_name: string | null;
             confirmed: components["schemas"]["ConfirmedScore"] | null;
+            confirmed_elsewhere?: components["schemas"]["ConfirmedScore"] | null;
             document: components["schemas"]["ScreeningDocument"];
             integrity?: components["schemas"]["IntegritySummary"] | null;
+            pinned_job?: components["schemas"]["ScreeningAiJob"] | null;
             /** Rubric Matches Run */
             rubric_matches_run: boolean;
             /** Rubric Version */
@@ -3037,6 +3079,22 @@ export interface components {
             /** Level */
             level: number;
         };
+        /**
+         * NewerRubric
+         * @description The position's current approved rubric when it is newer than the run's: the run can be
+         *     rescored on it. `rescore_run_id` is that rescore when it already exists.
+         */
+        NewerRubric: {
+            /** Rescore Run Id */
+            rescore_run_id: string | null;
+            /**
+             * Rubric Definition Id
+             * Format: uuid
+             */
+            rubric_definition_id: string;
+            /** Rubric Version */
+            rubric_version: number;
+        };
         /** Page */
         Page: {
             /** Page */
@@ -3932,6 +3990,7 @@ export interface components {
             as_of: string;
             /** Items */
             items: components["schemas"]["BoardRow"][];
+            newer_rubric?: components["schemas"]["NewerRubric"] | null;
             run: components["schemas"]["ScreeningRun"];
         };
         /**
@@ -4003,6 +4062,27 @@ export interface components {
             /** Replayed */
             replayed: boolean;
         };
+        /** ScreeningRescore */
+        ScreeningRescore: {
+            /** Title */
+            title: string;
+        };
+        /**
+         * ScreeningRescoreResult
+         * @description A run on the position's newer rubric with the source run's applications. `created` is
+         *     false when the run had already been rescored on that rubric: that run is returned.
+         */
+        ScreeningRescoreResult: {
+            /** Created */
+            created: boolean;
+            /** Items */
+            items: number;
+            /** Replayed */
+            replayed: boolean;
+            run: components["schemas"]["ScreeningRun"];
+            /** Skipped */
+            skipped: number;
+        };
         /**
          * ScreeningRun
          * @description A run holds no personal data: position, approved rubric, a staff title, its author.
@@ -4042,6 +4122,7 @@ export interface components {
             rubric_definition_id: string;
             /** Rubric Version */
             rubric_version: number;
+            source?: components["schemas"]["ScreeningRunSource"] | null;
             /** Title */
             title: string;
         };
@@ -4065,6 +4146,21 @@ export interface components {
             /** Replayed */
             replayed: boolean;
             run: components["schemas"]["ScreeningRun"];
+        };
+        /**
+         * ScreeningRunSource
+         * @description The run a rescore run was copied from.
+         */
+        ScreeningRunSource: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rubric Version */
+            rubric_version: number;
+            /** Title */
+            title: string;
         };
         /** SessionRevoke */
         SessionRevoke: {
@@ -10350,6 +10446,167 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScreeningItemResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+        };
+    };
+    requestRunAiAssessment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                application_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiJob"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    rescoreScreeningRun: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScreeningRescore"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningRescoreResult"];
                 };
             };
             /** @description Unauthorized */

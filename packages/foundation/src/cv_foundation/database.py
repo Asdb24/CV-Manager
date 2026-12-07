@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0055_integrity_signals"
+SCHEMA_REVISION = "0056_screening_rescore"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -122,6 +122,8 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1903": "SCREENING_RUBRIC_REQUIRED",
         "P1904": "SCREENING_POSITION_MISMATCH",
         "P1905": "SCREENING_RUN_FULL",
+        "P1906": "SCREENING_RUBRIC_UNCHANGED",
+        "P1907": "SCREENING_ITEM_NOT_FOUND",
         "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",

@@ -377,6 +377,7 @@ def board_source(rows: list[tuple[UUID, UUID, str]]) -> ScreeningBoardSource:
                         "extraction_error": None,
                     },
                     "ai_job": None,
+                    "pinned_job": None,
                     "ai_proposal": None,
                     "assessment": None,
                 }
@@ -384,6 +385,7 @@ def board_source(rows: list[tuple[UUID, UUID, str]]) -> ScreeningBoardSource:
             ],
             "ai_median_ms": None,
             "as_of": AT,
+            "newer_rubric": None,
         }
     )
 

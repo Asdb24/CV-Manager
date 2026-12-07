@@ -101,7 +101,7 @@ class Reports:
         return ReportSummary.model_validate(
             Reports.value(
                 tx,
-                "SELECT cv.report_summary_v1(%s,%s)",
+                "SELECT cv.report_summary_v2(%s,%s)",
                 (query.company_id, query.position_id),
             )
         )
@@ -115,7 +115,7 @@ class Reports:
         with self.transaction(proof) as tx:
             value = self.value(
                 tx,
-                "SELECT cv.report_rows_v1(%s,%s,%s,%s,%s,%s)",
+                "SELECT cv.report_rows_v2(%s,%s,%s,%s,%s,%s)",
                 (
                     query.company_id,
                     query.position_id,
@@ -133,7 +133,7 @@ class Reports:
             summary = self._summary(tx, query)
             value = self.value(
                 tx,
-                "SELECT cv.report_rows_v1(%s,%s,%s,NULL,NULL,%s)",
+                "SELECT cv.report_rows_v2(%s,%s,%s,NULL,NULL,%s)",
                 (query.company_id, query.position_id, query.sort, EXPORT_MAX_ROWS),
             )
             if value.get("next_after") is not None:

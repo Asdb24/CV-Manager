@@ -51,6 +51,8 @@
 .screening-table .screening-action .screening-actions {
   flex-wrap: nowrap;
   justify-content: flex-end;
+  /* Never narrower than its buttons, however long the other cells' text is. */
+  min-width: max-content;
 }
 .screening-candidate {
   font-weight: 600;
@@ -134,4 +136,8 @@
 }
 .screening-resume {
   justify-self: start;
+}
+.screening-table .screening-change {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

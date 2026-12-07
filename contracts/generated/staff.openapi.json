@@ -3,8 +3,18 @@
     "schemas": {
       "AiAssessmentLatest": {
         "additionalProperties": false,
-        "description": "The newest job and the newest proposal of an application. While a new job runs, the\nproposal may still be the one an earlier job stored; compare `proposal.job_id`.",
+        "description": "The newest job and the newest proposal of an application on the rubric it is pinned\nto. While a new job runs, the proposal may still be the one an earlier job stored; compare\n`proposal.job_id`.\n\n`busy` is a queued or running job on another rubric (a screening run rescoring the\napplication on a newer one): no other job can start until it ends, and its result is an\nestimate on that run's board, never a proposal here.",
         "properties": {
+          "busy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "job": {
             "anyOf": [
               {
@@ -1528,6 +1538,16 @@
               }
             ]
           },
+          "confirmed_elsewhere": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "document": {
             "$ref": "#/components/schemas/ScreeningDocument"
           },
@@ -1535,6 +1555,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/IntegritySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pinned_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningAiJob"
               },
               {
                 "type": "null"
@@ -5212,6 +5242,40 @@
         "title": "MinimumLevel",
         "type": "object"
       },
+      "NewerRubric": {
+        "additionalProperties": false,
+        "description": "The position's current approved rubric when it is newer than the run's: the run can be\nrescored on it. `rescore_run_id` is that rescore when it already exists.",
+        "properties": {
+          "rescore_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rescore Run Id"
+          },
+          "rubric_definition_id": {
+            "format": "uuid",
+            "title": "Rubric Definition Id",
+            "type": "string"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rubric_definition_id",
+          "rubric_version",
+          "rescore_run_id"
+        ],
+        "title": "NewerRubric",
+        "type": "object"
+      },
       "Page": {
         "additionalProperties": false,
         "properties": {
@@ -7867,6 +7931,16 @@
             "title": "Items",
             "type": "array"
           },
+          "newer_rubric": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewerRubric"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "run": {
             "$ref": "#/components/schemas/ScreeningRun"
           }
@@ -8059,6 +8133,54 @@
         "title": "ScreeningItemResult",
         "type": "object"
       },
+      "ScreeningRescore": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ScreeningRescore",
+        "type": "object"
+      },
+      "ScreeningRescoreResult": {
+        "additionalProperties": false,
+        "description": "A run on the position's newer rubric with the source run's applications. `created` is\nfalse when the run had already been rescored on that rubric: that run is returned.",
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ScreeningRun"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run",
+          "created",
+          "replayed",
+          "items",
+          "skipped"
+        ],
+        "title": "ScreeningRescoreResult",
+        "type": "object"
+      },
       "ScreeningRun": {
         "additionalProperties": false,
         "description": "A run holds no personal data: position, approved rubric, a staff title, its author.",
@@ -8100,6 +8222,16 @@
           "rubric_version": {
             "title": "Rubric Version",
             "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningRunSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "title": "Title",
@@ -8173,6 +8305,32 @@
           "replayed"
         ],
         "title": "ScreeningRunResult",
+        "type": "object"
+      },
+      "ScreeningRunSource": {
+        "additionalProperties": false,
+        "description": "The run a rescore run was copied from.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "rubric_version"
+        ],
+        "title": "ScreeningRunSource",
         "type": "object"
       },
       "SessionRevoke": {
@@ -18002,6 +18160,242 @@
           }
         ],
         "summary": "Add",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/screening-runs/{run_id}/items/{application_id}/ai-assessments": {
+      "post": {
+        "operationId": "requestRunAiAssessment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request In Run",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/screening-runs/{run_id}/rescore": {
+      "post": {
+        "operationId": "rescoreScreeningRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreeningRescore"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningRescoreResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rescore",
         "tags": [
           "staff"
         ]

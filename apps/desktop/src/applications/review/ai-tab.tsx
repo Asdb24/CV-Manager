@@ -203,6 +203,14 @@ export function AiTab({
         {state === "running" && (
           <div className="ai-proposal-status ai-proposal-status-running">
             <strong>AI đang đánh giá…</strong>
+            {ai.busy !== null && (
+              <p>
+                AI đang đọc hồ sơ này cho một lượt sàng lọc theo bộ tiêu chí
+                khác. Kết quả đó là ước tính trên bảng sàng lọc, không hiện ở
+                đây; khi xong, bạn có thể chạy đề xuất AI theo bộ tiêu chí của
+                hồ sơ.
+              </p>
+            )}
             {job?.state === "queued" && <p>Đang chờ đến lượt chạy.</p>}
             <p>
               Quá trình đánh giá có thể mất vài phút cho mỗi CV. Bạn vẫn có thể
@@ -212,6 +220,9 @@ export function AiTab({
               (job.state === "queued" || job.state === "running") && (
                 <AiWaitTime key={job.id} since={job.created_at} />
               )}
+            {ai.busy !== null && (
+              <AiWaitTime key={ai.busy.id} since={ai.busy.created_at} />
+            )}
           </div>
         )}
         {state !== "running" &&

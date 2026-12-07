@@ -332,6 +332,85 @@ export function pendingRows(rows: readonly BoardRow[]): BoardRow[] {
     );
 }
 
+// --- Rescoring ------------------------------------------------------------------------
+
+/** The largest run title the server takes. */
+export const RUN_TITLE_CHARACTERS = 120;
+
+/** The rescore run's default title: the source title, cut to fit, and the version. */
+export function rescoreTitle(sourceTitle: string, version: number): string {
+  const suffix = ` · chấm lại theo phiên bản ${String(version)}`;
+  const room = RUN_TITLE_CHARACTERS - Array.from(suffix).length;
+  const head = Array.from(sourceTitle.trim()).slice(0, room).join("").trimEnd();
+  return `${head}${suffix}`;
+}
+
+/** The job the intake asks for: on the run's rubric, or, for an application of an
+ * earlier rubric, on that rubric (the one staff score it on). */
+export function intakeJob(
+  row: BoardRow | undefined,
+): BoardRow["ai_job"] | undefined {
+  if (!row) return undefined;
+  return row.rubric_matches_run ? row.ai_job : row.pinned_job;
+}
+
+/** Rows the AI has not read on the run's rubric yet and could read now: a
+ * readable CV and no job on the run's rubric (a failed job waits for staff). */
+export function needsRunAi(row: BoardRow): boolean {
+  const { document } = row;
+  return (
+    !row.ai_job &&
+    document.upload === "ready" &&
+    (document.extraction === "complete" || document.extraction === "partial")
+  );
+}
+
+/** A stored CV nothing has read under the current parser: the AI cannot be asked
+ * until staff have its facts extracted. */
+export function awaitsReading(row: BoardRow): boolean {
+  return (
+    row.document.upload === "ready" && row.document.extraction === "pending"
+  );
+}
+
+export type RankChange = Readonly<{ before: number; after: number }>;
+
+/**
+ * How the AI order moved between two runs, for the applications both of them
+ * estimate: each run's pending order (the board's), narrowed to those
+ * applications and numbered from 1. A row without an estimate in either run, or
+ * confirmed in either, has no change: an estimate is never compared with a score.
+ */
+export function rankChanges(
+  current: readonly BoardRow[],
+  previous: readonly BoardRow[],
+): Map<string, RankChange> {
+  const estimated = (rows: readonly BoardRow[]) =>
+    pendingRows(rows)
+      .filter((row) => row.ai_estimate)
+      .map((row) => row.application_id);
+  const before = estimated(previous);
+  const after = estimated(current);
+  const both = new Set(before.filter((id) => after.includes(id)));
+  const rank = (ids: string[]) =>
+    new Map(ids.filter((id) => both.has(id)).map((id, at) => [id, at + 1]));
+  const was = rank(before);
+  const now = rank(after);
+  const changes = new Map<string, RankChange>();
+  for (const id of both)
+    changes.set(id, { before: was.get(id) ?? 0, after: now.get(id) ?? 0 });
+  return changes;
+}
+
+/** The change in words; it never relies on an arrow or a colour alone. */
+export function rankChangeText(change: RankChange | undefined): string {
+  if (!change) return "Chưa so được";
+  const moved = change.before - change.after;
+  if (moved > 0) return `Lên ${String(moved)} bậc`;
+  if (moved < 0) return `Xuống ${String(-moved)} bậc`;
+  return "Giữ nguyên";
+}
+
 // --- Board status ------------------------------------------------------------------
 
 /** What the row is waiting for, in the order the intake fills it in. */
@@ -341,20 +420,27 @@ export function progressText(row: BoardRow): string {
   if (document.upload === "receiving") return "Đang tải CV lên";
   if (document.upload === "held")
     return "CV đang chờ hoặc không qua kiểm tra an toàn, chưa đọc được";
-  if (document.extraction === null) return "Chờ đọc CV";
-  if (document.extraction === "pending" || document.extraction === "running")
-    return "Đang đọc CV";
+  // "pending": no reading under the current parser yet (one may be about to start).
+  if (document.extraction === null || document.extraction === "pending")
+    return "Chờ đọc CV";
+  if (document.extraction === "running") return "Đang đọc CV";
   if (document.extraction === "unreadable" || document.extraction === "failed")
     return "Không đọc được CV, cần chấm tay";
-  if (!job) return "Chưa yêu cầu AI";
+  if (!job) {
+    // An application of an earlier rubric: the AI read it on that rubric, for scoring.
+    const pinned = row.rubric_matches_run ? null : row.pinned_job;
+    if (pinned?.state === "queued" || pinned?.state === "running")
+      return "AI đang đọc theo bộ tiêu chí của hồ sơ";
+    if (pinned?.state === "completed")
+      return "Có đề xuất AI theo bộ tiêu chí của hồ sơ, chưa ước tính theo lượt";
+    return "Chưa yêu cầu AI";
+  }
   if (job.state === "queued") return "Chờ AI đọc";
   if (job.state === "running") return "AI đang đọc";
   if (job.state === "failed")
     return job.error_code === "AI_INTERRUPTED"
       ? "AI bị gián đoạn khi ứng dụng đóng"
       : "AI chưa đọc được hồ sơ này";
-  if (!row.rubric_matches_run)
-    return "Hồ sơ theo phiên bản tiêu chí khác, không ước tính";
   const proposal = row.ai_proposal;
   if (proposal?.source_state === "replaced")
     return "Đề xuất AI theo CV cũ, không ước tính";
