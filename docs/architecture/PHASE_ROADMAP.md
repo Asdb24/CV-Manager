@@ -63,3 +63,10 @@ Native runtime completion in 35–37 follows developer E2E 33. Development tests
 ## Historical ownership reconciliation
 
 Old 05→new 06–07; 06→08–10 and 26–27; 07→11–12 and 29; 08→13–14 and 28–29; 09→15–16; 10→17–19 and 21–24; 11→20/25; 12→30–32; 13→33; 14→34–35; 15→36–37; 16→38–40; 17→41–42; 18→43–45. Completed 01–04 keep their existing numbers and dated ownership. [The acceptance ledger](../product/ACCEPTANCE_LEDGER.md) maps every existing stable ID individually.
+
+## Owner scope decisions, 2026-12-08
+
+Phases 26–29, the connected part of 37, and 42 are DROPPED: the product is offline only. Phases
+34–36, 38–41, 43 and 45 stay required for the offline installer; phase 44 measures 100 synthetic
+CVs without the holdout qualification. Details: [DEFERRED_SCOPE](../product/DEFERRED_SCOPE.md#owner-scope-decisions-2026-12-01-and-2026-12-08);
+progress: [STATUS](../process/STATUS.md).

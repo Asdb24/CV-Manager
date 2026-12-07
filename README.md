@@ -31,11 +31,10 @@ Dữ liệu trong repository là dữ liệu tổng hợp (giả định), khôn
 | Thành phần                    | Công nghệ                                                                                                                                     |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ứng dụng desktop              | Tauri 2 (Rust 1.98.1), React 19, TypeScript 5.9, Vite 8, pdf.js                                                                               |
-| Trang web công khai (mốc sau) | Next.js 16                                                                                                                                    |
 | API                           | Python 3.13, FastAPI 0.143, Pydantic 2                                                                                                        |
 | Cơ sở dữ liệu                 | PostgreSQL 18: hàm `SECURITY DEFINER`, Row-Level Security bắt buộc (FORCE RLS), migration bằng Alembic và SQL thuần                           |
 | Đọc PDF                       | pypdf 7: trích xuất lớp chữ và kiểm tra chữ ẩn                                                                                                |
-| AI chạy trên máy              | llama.cpp b11681 (CPU): AI 1 Qwen3.5-4B Q4_K_M viết trích dẫn và giải thích tiếng Việt; AI 2 LiquidAI d1-3B Q8_0 đề xuất mức 1–5 kèm xác suất |
+| AI chạy trên máy              | llama.cpp b11681 (CPU, tự dùng GPU CUDA/Vulkan nếu có): AI 1 Qwen3.5-4B Q4_K_M viết trích dẫn và giải thích tiếng Việt; AI 2 LiquidAI d1-3B Q8_0 đề xuất mức 1–5 kèm xác suất |
 | Kiểm thử                      | pytest, Playwright, ruff, mypy, ESLint, Prettier, clippy                                                                                      |
 | Quản lý phụ thuộc             | uv (Python), npm (Node 26.8.2), Cargo                                                                                                         |
 
@@ -69,6 +68,23 @@ Tài khoản quản trị đầu tiên được tạo lúc cài đặt.
 - **Báo cáo:** bảng hồ sơ theo vị trí, sắp theo tổng điểm đã chấm, hồ sơ chưa đủ dữ liệu xếp
   cuối. Thẻ số liệu theo giai đoạn, khuyến nghị và trạng thái AI. Xuất CSV mở được bằng Excel
   với tiếng Việt hiển thị đúng.
+- **Sàng lọc lô:** kéo thả nhiều CV vào một vị trí; ứng dụng tạo ứng viên, hồ sơ, đọc CV và gửi
+  AI lần lượt. Bảng xếp hạng cập nhật dần: hồ sơ đã chấm theo tổng điểm, hồ sơ chưa chấm theo
+  ước tính AI (có nhãn riêng, không bao giờ là điểm, không vào báo cáo).
+- **Chấm lại cả lô theo bộ tiêu chí mới:** thêm hay sửa tiêu chí rồi chấm lại cả lô; bảng ghi
+  thay đổi thứ hạng. Hồ sơ vẫn gắn bộ tiêu chí lúc tạo.
+- **Trợ lý soạn bộ tiêu chí:** trò chuyện với AI để có bản nháp bộ tiêu chí; bản nháp phải được
+  duyệt như mọi bộ tiêu chí khác.
+- **So sánh hồ sơ:** đặt 2–4 hồ sơ cùng vị trí cạnh nhau theo từng tiêu chí.
+- **Gợi ý "Cần xem lại CV":** báo trang có chữ ẩn, dòng giống lệnh gửi cho phần mềm, kỹ năng bị
+  nhồi. Chỉ để nhân viên xem lại, không ảnh hưởng điểm.
+- **Dòng thời gian CV:** các mốc làm việc và học tập trên một dải thời gian, kèm khoảng trống và
+  thời gian trùng để hỏi khi phỏng vấn.
+- **Chấm ẩn danh:** bật một công tắc thì tên ứng viên được thay bằng bí danh ở mọi màn chấm, ô CV
+  hiện đúng phần chữ AI đọc, tên được ẩn cả trong trích dẫn và dữ kiện.
+- **Kiểm tra công bằng:** tạo bản sinh đôi của CV (đổi tên, giới tính, tuổi, quê quán thành giá
+  trị giả định), so sánh phần chữ AI đọc của hai bản và có thể chạy AI cho cả hai để đặt mức
+  từng tiêu chí cạnh nhau. Chỉ lưu số lượng và mức, không lưu nội dung CV.
 
 ## Cấu trúc mã nguồn
 
@@ -76,7 +92,7 @@ Tài khoản quản trị đầu tiên được tạo lúc cài đặt.
 apps/
   api/        API FastAPI và migration PostgreSQL (apps/api/migrations/versions)
   desktop/    Ứng dụng desktop: React (src/) và vỏ Tauri (src-tauri/)
-  web/        Trang web công khai Next.js (mốc sau)
+  web/        Khung trang web công khai Next.js, không dùng (dự án chỉ làm bản offline)
   worker/     Đọc PDF, chuẩn hóa dữ kiện và hai AI chạy trên máy (local_ai/)
 packages/
   foundation/ Hợp đồng dữ liệu, cấu hình, tính điểm (Python)
@@ -91,8 +107,8 @@ docs/         Đặc tả sản phẩm, thiết kế, quy trình, ảnh demo
 
 ## Cài đặt và chạy
 
-Môi trường hiện tại dành cho phát triển và demo trên một máy Windows, với dữ liệu tổng hợp.
-Bộ cài Windows thuộc mốc sau.
+Hiện ứng dụng chạy từ mã nguồn trên một máy Windows, với dữ liệu tổng hợp. Bộ cài Windows
+(ứng dụng tự chạy cơ sở dữ liệu, API và AI) đang làm; xem [docs/process/STATUS.md](docs/process/STATUS.md).
 
 ### Yêu cầu
 
@@ -143,12 +159,15 @@ Bộ cài Windows thuộc mốc sau.
    mô hình GGUF vào `.local/models`, đúng tên và SHA-256 trong
    `contracts/model-manifest.json`. Cách làm chi tiết ở mục "AI local" của
    [docs/process/DEVELOPMENT.md](docs/process/DEVELOPMENT.md). Thiếu AI thì chấm tay vẫn chạy;
-   khối đề xuất AI hiện "AI chưa khả dụng" kèm lý do.
+   khối đề xuất AI hiện "AI chưa khả dụng" kèm lý do. Máy có card NVIDIA hoặc GPU hỗ trợ Vulkan
+   thì cài thêm runtime GPU để AI chạy nhanh hơn nhiều lần (ứng dụng tự chọn GPU, lỗi thì lùi về
+   CPU): `uv run python -m scripts.gpu_backend install cuda --zip <file zip llama.cpp CUDA> --zip <file zip cudart>`;
+   chi tiết ở [docs/design/GPU_DEVICE.md](docs/design/GPU_DEVICE.md).
 
-### Dữ liệu demo và tài khoản thử theo vai trò
+### Dữ liệu mẫu và tài khoản thử theo vai trò
 
-Bộ dữ liệu cho buổi demo gồm CV PDF tiếng Việt, một vị trí với bộ tiêu chí đã duyệt, các hồ sơ
-đã chạy AI sẵn, cùng mỗi vai trò một tài khoản thử:
+Bộ dữ liệu mẫu gồm CV PDF tiếng Việt, một vị trí với bộ tiêu chí đã duyệt, các hồ sơ đã chạy AI
+sẵn, cùng mỗi vai trò một tài khoản thử:
 
 ```powershell
 node scripts/demo_pdfs.mjs
@@ -159,8 +178,8 @@ uv run python -m scripts.demo_seed --label demo1 --accounts
 
 Lệnh cuối tạo `demo.quantri` (quản trị) và `demo.tuyendung` (tuyển dụng). Mật khẩu được sinh
 ngẫu nhiên và chỉ ghi vào `.local/dev/demo-accounts.json` (không nằm trong Git). Sự đồng ý của
-ứng viên có hạn tối đa 7 ngày theo hợp đồng dữ liệu, nên bộ dữ liệu demo cần được nạp trong vòng
-6 ngày trước buổi demo. Các bước đầy đủ, cách sao lưu và khôi phục dữ liệu, và lối tắt mở ứng
+ứng viên có hạn tối đa 7 ngày theo hợp đồng dữ liệu, nên khi hết hạn thì nạp lại dữ liệu mẫu
+(thêm `--renew-candidates` hoặc dùng nhãn mới). Các bước đầy đủ, cách sao lưu và khôi phục dữ liệu, và lối tắt mở ứng
 dụng bằng một cú bấm nằm ở
 [docs/demo/midterm/CHUAN_BI_DEMO.md](docs/demo/midterm/CHUAN_BI_DEMO.md). Hướng dẫn dùng tính
 năng đề xuất AI cho nhân viên: [docs/demo/m2/HUONG_DAN_DE_XUAT_AI.md](docs/demo/m2/HUONG_DAN_DE_XUAT_AI.md).
@@ -193,20 +212,21 @@ Thứ tự đầy đủ các bước mà CI chạy nằm trong [.github/workflow
 
 ## Tiến độ
 
-Lộ trình 6 tuần gồm các mốc M0–M5, chi tiết ở [docs/process/STATUS.md](docs/process/STATUS.md).
+Chi tiết từng mốc, việc còn lại và cách làm tiếp ở [docs/process/STATUS.md](docs/process/STATUS.md).
 
-| Mốc           | Nội dung                                                                                                                                                                                           | Pull request                                                                                                                                                                                               |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 01–15   | Phạm vi sản phẩm, khung ứng dụng, database và cách ly dữ liệu, đăng nhập và phân quyền, doanh nghiệp, vị trí và JD, bộ tiêu chí, ứng viên, hồ sơ ứng tuyển, lưu tệp, tải và xem PDF, trích xuất CV | [#1](https://github.com/Asdb24/CV-Manager/pull/1), [#2](https://github.com/Asdb24/CV-Manager/pull/2), [#4](https://github.com/Asdb24/CV-Manager/pull/4), [#7](https://github.com/Asdb24/CV-Manager/pull/7) |
-| M0            | Ổn định sau audit: mã lỗi đúng nghĩa, pool kết nối, CI trên mọi PR                                                                                                                                 | [#10](https://github.com/Asdb24/CV-Manager/pull/10)                                                                                                                                                        |
-| M1            | Chấm tay theo tiêu chí, tổng điểm và khuyến nghị chính xác, duyệt dữ kiện có số trang, lịch sử đánh giá                                                                                            | [#11](https://github.com/Asdb24/CV-Manager/pull/11)                                                                                                                                                        |
-| M2            | Hai AI chạy trên máy, khối đề xuất AI, bộ 24 CV phát triển cho kiểm định AI                                                                                                                        | [#14](https://github.com/Asdb24/CV-Manager/pull/14), [#15](https://github.com/Asdb24/CV-Manager/pull/15), [#16](https://github.com/Asdb24/CV-Manager/pull/16)                                              |
-| Demo          | Màn hình đánh giá chia đôi, thanh điểm theo tiêu chí, đọc PDF Word/Chromium                                                                                                                        | [#17](https://github.com/Asdb24/CV-Manager/pull/17), [#18](https://github.com/Asdb24/CV-Manager/pull/18)                                                                                                   |
-| M3 (đang làm) | Báo cáo và xuất CSV, script chuẩn bị demo; còn nhập lô CV, xuất PDF, tự khởi động dịch vụ                                                                                                          | [#19](https://github.com/Asdb24/CV-Manager/pull/19), [#20](https://github.com/Asdb24/CV-Manager/pull/20)                                                                                                   |
-| M4–M5         | Sao lưu và khôi phục, bộ cài Windows, kiểm định AI trên tập độc lập, đo 100 CV                                                                                                                     | —                                                                                                                                                                                                          |
+| Mốc                 | Nội dung                                                                                                                                                                         | Pull request    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Phase 01–15         | Phạm vi sản phẩm, khung ứng dụng, database và cách ly dữ liệu, đăng nhập và phân quyền, doanh nghiệp, vị trí và JD, bộ tiêu chí, ứng viên, hồ sơ ứng tuyển, lưu tệp, tải và xem PDF, trích xuất CV | #1, #2, #4, #7  |
+| M0                  | Ổn định sau audit: mã lỗi đúng nghĩa, pool kết nối, CI trên mọi PR                                                                                                               | #10             |
+| M1                  | Chấm tay theo tiêu chí, tổng điểm và khuyến nghị chính xác, duyệt dữ kiện có số trang, lịch sử đánh giá                                                                          | #11             |
+| M2                  | Hai AI chạy trên máy, khối đề xuất AI, bộ 24 CV phát triển                                                                                                                       | #14, #15, #16   |
+| M3 (một phần)       | Màn hình đánh giá chia đôi, đọc PDF Word/Chromium, báo cáo và xuất CSV, dữ liệu mẫu                                                                                              | #17–#23         |
+| Nâng cấp sau demo   | Màn chấm gọn, so sánh hồ sơ, sàng lọc lô, gợi ý cần xem lại CV, trợ lý soạn tiêu chí, chấm lại cả lô, dòng thời gian, chấm ẩn danh, kiểm tra công bằng, AI chạy trên GPU           | #24–#35         |
+| Còn lại             | Xóa dữ liệu theo yêu cầu, sao lưu và khôi phục, xuất PDF, lô 100 CV và đo tài nguyên, bộ cài Windows và bản portable, hướng dẫn sử dụng                                           | —               |
 
-AI chưa qua kiểm định độc lập trên tập dữ liệu giữ riêng, nên dự án chưa công bố độ chính xác.
-Kế hoạch và ngưỡng kiểm định ở [docs/process/AI_QUALIFICATION.md](docs/process/AI_QUALIFICATION.md).
+AI chỉ đề xuất và chưa qua kiểm định độc lập trên tập dữ liệu giữ riêng (chủ dự án quyết định
+không làm phần kiểm định này), nên dự án không công bố độ chính xác của AI. Nhân viên luôn là
+người quyết định mức điểm.
 
 ## Tài liệu
 
@@ -216,3 +236,8 @@ Kế hoạch và ngưỡng kiểm định ở [docs/process/AI_QUALIFICATION.md]
 - Quy trình phát triển: [docs/process/DEVELOPMENT.md](docs/process/DEVELOPMENT.md)
 - Trạng thái và việc còn lại: [docs/process/STATUS.md](docs/process/STATUS.md)
 - Ảnh demo: [docs/demo/](docs/demo/)
+
+## Giấy phép
+
+Mã nguồn phát hành theo giấy phép [MIT](LICENSE). Hai mô hình AI có giấy phép riêng: Qwen3.5-4B
+(Apache-2.0) và LiquidAI d1-3B (LFM Open License v1.0); xem `contracts/model-manifest.json`.
