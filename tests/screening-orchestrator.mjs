@@ -12,6 +12,8 @@ import {
   rowState,
   runRow,
   runAiOutcome,
+  readCvOutcome,
+  READ_CV_BUSY_RETRY_MS,
   RUN_AI_BUSY_RETRY_MS,
   RUN_AI_RETRY_MS,
 } from "../apps/desktop/src/screening/orchestrator.ts";
@@ -38,6 +40,7 @@ import {
   pendingRows,
   needsRunAi,
   awaitsReading,
+  readableNow,
   intakeJob,
   rankChanges,
   rankChangeText,
@@ -1188,6 +1191,63 @@ test("a CV nothing has read yet waits, and a rescore says so instead of asking t
     extraction: "pending",
   };
   assert.equal(awaitsReading(statusRow({ document: none })), false);
+});
+
+test("reading a CV for a rescore waits when the PDF slots are busy and sets a bad PDF aside", () => {
+  assert.deepEqual(readCvOutcome(null, 2), { kind: "queued" });
+  for (const code of ["PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"])
+    // 503s: not refused, but busy, so a short wait rather than the growing one.
+    assert.deepEqual(readCvOutcome(new IntakeError(code, "bận"), 3), {
+      kind: "park",
+      ms: READ_CV_BUSY_RETRY_MS,
+    });
+  // The candidate changed between the two requests, or the PDF was not ready for a
+  // moment: refused, but it passes, so the row waits instead of being set aside.
+  for (const code of [
+    "STORAGE_CONFLICT",
+    "STORAGE_UNAVAILABLE",
+    "CANDIDATE_REVISION_CONFLICT",
+  ])
+    assert.deepEqual(readCvOutcome(new IntakeError(code, "đổi", true), 4), {
+      kind: "park",
+      ms: READ_CV_BUSY_RETRY_MS,
+    });
+  for (const code of [
+    "PDF_NOT_FOUND",
+    "STORAGE_SECURITY_CHECK_REQUIRED",
+    "APPLICATION_ACCESS_DENIED",
+  ])
+    assert.deepEqual(readCvOutcome(new IntakeError(code, "lý do", true), 0), {
+      kind: "fail",
+      message: "lý do",
+    });
+  // Signed out or no permission: the queue stops instead of failing every row.
+  for (const code of ["AUTH_DENIED", "ACCESS_DENIED"])
+    assert.equal(
+      readCvOutcome(new IntakeError(code, "dừng", true), 0).kind,
+      "pause",
+    );
+  // A lost answer is tried again later, with the growing wait.
+  const lost = new IntakeError("INTAKE_CONNECTION_LOST", "mất kết nối");
+  assert.deepEqual(readCvOutcome(lost, 1), {
+    kind: "park",
+    ms: RUN_AI_RETRY_MS[1],
+  });
+});
+
+test("a CV whose reading failed for a moment stays readable for the rescore queue", () => {
+  const failed = { ...statusRow().document, extraction: "failed" };
+  const row = statusRow({ ai_job: null, document: failed });
+  // The API recorded the attempt as failed: only a reading the queue retries goes on.
+  assert.equal(readableNow(row, false), false);
+  assert.equal(readableNow(row, true), true);
+  const pending = { ...statusRow().document, extraction: "pending" };
+  assert.equal(readableNow(statusRow({ document: pending }), false), true);
+  // Never a CV that is not stored and admitted, retried or not.
+  for (const upload of ["none", "receiving", "held"]) {
+    const document = { ...failed, upload, document_id: null };
+    assert.equal(readableNow(statusRow({ document }), true), false);
+  }
 });
 
 // --- Duplicate checks in the confirm table -------------------------------------------

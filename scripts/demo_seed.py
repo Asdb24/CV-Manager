@@ -16,6 +16,10 @@ least level 2), ten candidates with fresh consent, their applications, the CV PD
 except the live one (cv03_junior), so "Dùng tất cả đề xuất" is not capped by evidence.
 It never writes an assessment: only staff scores count, and the presenter makes them.
 
+A rerun with the same --label also reads again every CV the API's current PDF parser has
+not read (a CV seeded before a parser change shows "Chờ đọc CV" and has no facts to cite)
+and confirms its experience facts again, since a fact review belongs to one reading.
+
 Consent may not outlive the retention policy, which the contract caps at seven days, so
 run the seed at most six days before the demo. Every id is recorded in
 `.local/dev/demo.json`; a rerun with the same --label resumes and creates nothing twice
@@ -439,6 +443,9 @@ class Seeder:
     save: Callable[[dict[str, Any]], None]
     resources: dict[str, int]
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
+    # The API's parser definition digest. A CV read with another one is read again, and
+    # its experience facts are confirmed again (a fact review belongs to one reading).
+    parser: str = ""
     sleep: Sleep = time.sleep
     log: Callable[[str], None] = lambda line: print(line, flush=True)
 
@@ -664,6 +671,16 @@ class Seeder:
         state = str(status["state"])
         if state not in ("complete", "partial"):
             raise SystemExit(f"DEMO_EXTRACTION_FAILED: {state} {status.get('error_code')}")
+        # The parser the API read with, not the one this script computed: an API started
+        # before a parser change still answers with its old reading.
+        read_with = status.get("definition_digest")
+        if self.parser and read_with != self.parser:
+            raise SystemExit(
+                "DEMO_PARSER_MISMATCH: the API read the CV with another parser than this"
+                " checkout's; restart scripts.dev_stack, then run the seed again"
+            )
+        if isinstance(read_with, str):
+            record["extraction_parser"] = read_with
         return state
 
     def review_facts(self, record: dict[str, Any], fixture: str) -> int:
@@ -674,6 +691,8 @@ class Seeder:
         params = {"revision": record["candidate_revision"]}
         listed = self.api.request("GET", path, params=params)
         reviewed = sum(1 for fact in listed["facts"] if fact["history"])
+        # Reviews of a newer reading get their own keys; the first reading keeps its old ones.
+        reading = [self.parser] if self.parser else []
         for item in experience_facts(listed["facts"]):
             self.api.request(
                 "POST",
@@ -684,7 +703,7 @@ class Seeder:
                     "value": None,
                     "note": "Đã đối chiếu với CV giả định khi chuẩn bị demo.",
                 },
-                key=self.key("fact", fixture, record["document_id"], item),
+                key=self.key("fact", fixture, record["document_id"], item, *reading),
                 params=params,
             )
             reviewed += 1
@@ -703,8 +722,11 @@ class Seeder:
                 data = guard(folder / item["file"]).read_bytes()
                 record["document_id"] = self.upload(record, data, item["upload_name"], fixture_id)
                 self.save(self.state)
-            if record.get("extraction_state") not in ("complete", "partial"):
+            stale = bool(self.parser) and record.get("extraction_parser") != self.parser
+            if stale or record.get("extraction_state") not in ("complete", "partial"):
                 record["extraction_state"] = self.extract(record)
+                if stale:
+                    record["facts_reviewed"] = False
                 self.save(self.state)
             if not record["live"] and not record.get("facts_reviewed"):
                 record["reviewed_facts"] = self.review_facts(record, fixture_id)
@@ -988,8 +1010,9 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     return arguments
 
 
-def connect() -> tuple[Api, dict[str, int]]:
+def connect() -> tuple[Api, dict[str, int], str]:
     from cv_foundation.settings import Settings
+    from cv_worker.pdf_extract import definition_digest, parser_definition
 
     settings = Settings.model_validate_json((STATE / "api.json").read_bytes())
     admin = json.loads((STATE / "admin.json").read_text(encoding="utf-8"))
@@ -1004,7 +1027,10 @@ def connect() -> tuple[Api, dict[str, int]]:
         "candidate_duplicate_limit": resources.candidate_duplicate_limit,
         "candidate_search_characters": resources.candidate_search_characters,
     }
-    return api, limits
+    parser = definition_digest(
+        parser_definition(resources.max_pdf_pages, resources.max_text_characters)
+    )
+    return api, limits, parser
 
 
 def refresh_main(label: str, now: datetime) -> int:
@@ -1016,9 +1042,9 @@ def refresh_main(label: str, now: datetime) -> int:
     seed_path = STATE / "seed.json"
     if not seed_path.exists():
         raise SystemExit("DEV_SEED_MISSING: .local/dev/seed.json; run scripts.dev_seed first")
-    api, limits = connect()
+    api, limits, parser = connect()
     try:
-        seeder = Seeder(api, state, lambda value: write_state(value, path), limits)
+        seeder = Seeder(api, state, lambda value: write_state(value, path), limits, parser=parser)
         refreshed = refresh_dev_seed(seeder, seed_path, now, lambda i: synthetic_cv(CVS[i]))
     finally:
         api.logout()
@@ -1043,7 +1069,7 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.refresh_consent:
         return refresh_main(arguments.label, now)
     if arguments.accounts:
-        api, _ = connect()
+        api, _, _ = connect()
         try:
             created = demo_accounts(api, arguments.label)
         finally:
@@ -1063,9 +1089,9 @@ def main(argv: list[str] | None = None) -> int:
         archive.write_text(json.dumps(existing, ensure_ascii=False, indent=2) + "\n", "utf-8")
     fixture = json.loads(guard(FIXTURE).read_text(encoding="utf-8"))
     manifest = load_manifest(arguments.pdfs)
-    api, limits = connect()
+    api, limits, parser = connect()
     try:
-        seeder = Seeder(api, state, write_state, limits)
+        seeder = Seeder(api, state, write_state, limits, parser=parser)
         seeder.seed(fixture, manifest, arguments.pdfs)
         print("DEMO_SEEDED: " + str(DEMO_STATE.as_posix()), flush=True)
         if arguments.run_ai:

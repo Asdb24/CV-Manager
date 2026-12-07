@@ -179,6 +179,7 @@ function PendingTable({
   runVersion,
   rerunning,
   onRerun,
+  onReread,
   canWrite,
   autoQueue,
   failures,
@@ -189,6 +190,8 @@ function PendingTable({
   runVersion: number;
   rerunning: string | null;
   onRerun: (row: BoardRow) => void;
+  /** The rescore queue reads this row's CV again (it set the row aside). */
+  onReread: (row: BoardRow) => void;
   canWrite: boolean;
   autoQueue: boolean;
   failures: ReadonlyMap<string, string>;
@@ -234,6 +237,11 @@ function PendingTable({
             canWrite &&
             needsRunAi(row) &&
             (failure !== undefined || (!autoQueue && !row.rubric_matches_run));
+          // A CV the rescore queue could not read: it tries again when asked.
+          const reread =
+            canWrite &&
+            failure !== undefined &&
+            (awaitsReading(row) || row.document.extraction === "failed");
           const name = row.candidate_name ?? "ứng viên";
           const change = changes?.get(row.application_id);
           return (
@@ -295,6 +303,18 @@ function PendingTable({
                         : failed
                           ? "Chạy lại AI"
                           : "Chạy AI theo bộ tiêu chí này"}
+                    </Button>
+                  )}
+                  {reread && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Đọc lại CV của ${name}`}
+                      onClick={() => {
+                        onReread(row);
+                      }}
+                    >
+                      Đọc lại CV
                     </Button>
                   )}
                   <OpenReview row={row} />
@@ -444,7 +464,6 @@ export function ScreeningBoardPage({
   const eta = board ? etaText(board, now) : null;
   const changes =
     board && source ? rankChanges(board.items, source.items) : null;
-  const unread = board ? board.items.filter(awaitsReading).length : 0;
   return (
     <div className="screening-page">
       <header className="work-heading">
@@ -532,17 +551,16 @@ export function ScreeningBoardPage({
           chưa gửi. Giữ màn hình này mở để gửi tiếp.
         </p>
       )}
-      {autoQueue && unread > 0 && (
-        <p role="status" className="screening-muted">
-          {unread} hồ sơ chưa được đọc CV nên chưa gửi được cho AI. Mở hồ sơ ứng
-          viên, chọn “Xem PDF” rồi “Trích xuất dữ kiện”; bảng này sẽ tự gửi
-          tiếp.
+      {autoQueue && !aiQueue.paused && aiQueue.reading > 0 && (
+        <p role="status" className="screening-eta">
+          Đang đọc lại CV theo bộ đọc hiện tại: còn {aiQueue.reading} hồ sơ. Đọc
+          xong hồ sơ nào thì hồ sơ đó được gửi cho AI.
         </p>
       )}
       {autoQueue && aiQueue.failures.size > 0 && (
         <p role="status" className="screening-muted">
           {aiQueue.failures.size} hồ sơ chưa gửi được cho AI; lý do ghi ở từng
-          dòng, có thể bấm chạy AI lại ở dòng đó.
+          dòng, bấm nút ở dòng đó để thử lại.
         </p>
       )}
       {board && (
@@ -575,6 +593,9 @@ export function ScreeningBoardPage({
                 runVersion={board.run.rubric_version}
                 rerunning={rerunning}
                 onRerun={(row) => void rerun(row)}
+                onReread={(row) => {
+                  aiQueue.retry(row);
+                }}
                 canWrite={writer}
                 autoQueue={autoQueue}
                 failures={aiQueue.failures}

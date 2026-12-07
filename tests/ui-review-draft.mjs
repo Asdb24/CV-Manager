@@ -15,6 +15,7 @@ import {
   totalPreview,
   withEvidence,
   withFacts,
+  unreviewedText,
 } from "../apps/desktop/src/applications/review/draft.ts";
 
 const criterion = (key, weight) => ({
@@ -271,4 +272,11 @@ test("a fact reads as its kind, value and page", () => {
     factText({ ...fact("x", null), value: "3 năm", page: null }),
     "Dữ kiện: 3 năm",
   );
+});
+
+test("the notice before scoring is numbered only by the CV the screen shows", () => {
+  assert.equal(unreviewedText(41), "CV có 41 dữ kiện chưa được duyệt.");
+  // Unknown or not read yet: no number, rather than the scope-wide total.
+  for (const count of [null, 0])
+    assert.equal(unreviewedText(count), "CV có dữ kiện chưa được duyệt.");
 });
