@@ -65,6 +65,7 @@ function context(overrides = {}) {
     proposal: null,
     reason_characters: 500,
     reviewable_facts: 0,
+    current_facts: 0,
     rubric_id: "r",
     rubric_version: 1,
     unavailable_reason: null,

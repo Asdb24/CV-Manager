@@ -13,7 +13,7 @@ import { formatTimestamp } from "../../format";
 import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
 import { AiQuoteViewer, AiTab } from "./ai-tab";
 import { CriterionRow } from "./criterion-row";
-import { citingFacts } from "./draft";
+import { citingFacts, unreviewedText } from "./draft";
 import { HistoryTab } from "./history-tab";
 import { ScoreBar } from "./score-bar";
 import { useAiProposal, type AiProposalState } from "./use-ai-proposal";
@@ -127,9 +127,8 @@ function ScoreTab({
         (onOpenFacts ? (
           <div role="status" className="assessment-review-first">
             <p>
-              CV có {context.reviewable_facts} dữ kiện chưa được duyệt. Xác nhận
-              dữ kiện ở tab <strong>Dữ kiện</strong>, rồi chọn chúng làm căn cứ
-              khi chấm.
+              {unreviewedText(context)} Xác nhận dữ kiện ở tab{" "}
+              <strong>Dữ kiện</strong>, rồi chọn chúng làm căn cứ khi chấm.
             </p>
             <Button
               type="button"
@@ -142,9 +141,8 @@ function ScoreTab({
           </div>
         ) : (
           <p role="status" className="assessment-review-first">
-            CV có {context.reviewable_facts} dữ kiện chưa được duyệt. Mở{" "}
-            <strong>Tài liệu CV → Xem PDF</strong> để xác nhận dữ kiện trước,
-            rồi chọn chúng làm căn cứ khi chấm.
+            {unreviewedText(context)} Mở <strong>Tài liệu CV → Xem PDF</strong>{" "}
+            để xác nhận dữ kiện trước, rồi chọn chúng làm căn cứ khi chấm.
           </p>
         ))}
       <ProposalStrip
@@ -306,8 +304,8 @@ export function AssessmentPanel({
             {facts && (
               <TabsTrigger value="facts">
                 Dữ kiện
-                {context.reviewable_facts > 0
-                  ? ` (${String(context.reviewable_facts)})`
+                {context.current_facts > 0
+                  ? ` (${String(context.current_facts)})`
                   : ""}
               </TabsTrigger>
             )}

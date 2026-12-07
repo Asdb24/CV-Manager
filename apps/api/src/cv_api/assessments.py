@@ -24,6 +24,7 @@ from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transactio
 from cv_foundation.rubric_contracts import RubricDefinition
 from cv_foundation.scoring import ScoringError, score
 from cv_foundation.settings import Resources
+from cv_worker.pdf_extract import definition_digest, parser_definition
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
@@ -150,6 +151,10 @@ class Assessments:
         # None when an AI job can run now, otherwise the readiness code saying why not.
         self.ai_reason = ai_reason
         self.reason_characters = resources.application_reason_characters
+        # The parser the "Dữ kiện" tab reads the current CV with.
+        self.definition = definition_digest(
+            parser_definition(resources.max_pdf_pages, resources.max_text_characters)
+        )
         self.evidence_policy = EvidencePolicy(
             skill_only_max_level=resources.assessment_skill_only_max_level,
             levels_by_citations=list(resources.assessment_levels_by_citations),
@@ -191,7 +196,11 @@ class Assessments:
             context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
             history = self.value(tx, "SELECT cv.assessment_list_v3(%s)", (application,))
             facts = self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,))
-            evidence = self.value(tx, "SELECT cv.assessment_evidence_state_v1(%s)", (application,))
+            evidence = self.value(
+                tx,
+                "SELECT cv.assessment_evidence_state_v2(%s,%s::cv.digest)",
+                (application, self.definition),
+            )
             latest = AiAssessmentLatest.model_validate(
                 self.value(tx, "SELECT cv.ai_assessment_latest_v2(%s)", (application,))
             )
@@ -219,6 +228,7 @@ class Assessments:
             history=[AssessmentRecord.model_validate(item) for item in history],
             facts=[EvidenceFact.model_validate(item) for item in facts],
             reviewable_facts=evidence["reviewable"],
+            current_facts=evidence["current"],
             evidence_policy=self.evidence_policy,
             reason_characters=self.reason_characters,
             ai=ai,

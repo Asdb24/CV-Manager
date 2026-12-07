@@ -160,6 +160,9 @@ class AssessmentContext(ClosedModel):
     # Reviewable facts in the candidate's extracted CVs. Above 0, a level must cite a
     # reviewed fact; only at 0 (nothing extracted) does the staff attestation apply.
     reviewable_facts: int
+    # Reviewable facts of the current CV as the current parser read it: what the "Dữ kiện"
+    # tab lists. 0 while that CV has not been read with it.
+    current_facts: int
     # The level ceiling each set of cited facts allows; the server enforces the same rule.
     evidence_policy: EvidencePolicy
     reason_characters: int

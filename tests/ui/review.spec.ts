@@ -327,6 +327,7 @@ function context(
       },
     ],
     reviewable_facts: 1,
+    current_facts: 1,
     evidence_policy: {
       experience_kinds: ["work_period", "quantity"],
       levels_by_citations: [3, 4, 5],
@@ -956,6 +957,7 @@ test.describe.serial("Review split screen", () => {
           current_revision: 0,
           facts: reviewed ? base.facts : [],
           reviewable_facts: reviewed ? 0 : 1,
+          current_facts: reviewed ? 0 : 1,
         });
       },
     );

@@ -28,7 +28,7 @@ from test_phase12_migration import migrate, migration_revision
 from test_screening import acl_snapshot, add, app_id, apply, board, open_run, row_of
 
 PREDECESSOR = "0054_screening_run"
-HEAD = "0056_screening_rescore"
+HEAD = "0057_current_facts"
 EMAIL = "an.nguyen.hu.cau@example.invalid"
 PHONE = "0912 345 678"
 CV = [
