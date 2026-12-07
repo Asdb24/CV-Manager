@@ -365,6 +365,14 @@ export function needsRunAi(row: BoardRow): boolean {
   );
 }
 
+/** A stored CV nothing has read under the current parser: the AI cannot be asked
+ * until staff have its facts extracted. */
+export function awaitsReading(row: BoardRow): boolean {
+  return (
+    row.document.upload === "ready" && row.document.extraction === "pending"
+  );
+}
+
 export type RankChange = Readonly<{ before: number; after: number }>;
 
 /**
@@ -412,9 +420,10 @@ export function progressText(row: BoardRow): string {
   if (document.upload === "receiving") return "Đang tải CV lên";
   if (document.upload === "held")
     return "CV đang chờ hoặc không qua kiểm tra an toàn, chưa đọc được";
-  if (document.extraction === null) return "Chờ đọc CV";
-  if (document.extraction === "pending" || document.extraction === "running")
-    return "Đang đọc CV";
+  // "pending": no reading under the current parser yet (one may be about to start).
+  if (document.extraction === null || document.extraction === "pending")
+    return "Chờ đọc CV";
+  if (document.extraction === "running") return "Đang đọc CV";
   if (document.extraction === "unreadable" || document.extraction === "failed")
     return "Không đọc được CV, cần chấm tay";
   if (!job) {

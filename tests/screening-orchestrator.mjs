@@ -37,6 +37,7 @@ import {
   exactValue,
   pendingRows,
   needsRunAi,
+  awaitsReading,
   intakeJob,
   rankChanges,
   rankChangeText,
@@ -1166,6 +1167,27 @@ test("the rescore queue sets one application aside but pauses for everything els
       kind: "pause",
       message: "dừng",
     });
+});
+
+test("a CV nothing has read yet waits, and a rescore says so instead of asking the AI", () => {
+  const unread = { ...statusRow().document, extraction: "pending" };
+  const row = statusRow({ ai_job: null, ai_proposal: null, document: unread });
+  assert.equal(progressText(row), "Chờ đọc CV");
+  assert.equal(awaitsReading(row), true);
+  assert.equal(needsRunAi(row), false);
+  const running = { ...statusRow().document, extraction: "running" };
+  assert.equal(
+    progressText(statusRow({ ai_job: null, document: running })),
+    "Đang đọc CV",
+  );
+  assert.equal(awaitsReading(statusRow({ document: running })), false);
+  assert.equal(awaitsReading(statusRow()), false);
+  const none = {
+    ...statusRow().document,
+    upload: "none",
+    extraction: "pending",
+  };
+  assert.equal(awaitsReading(statusRow({ document: none })), false);
 });
 
 // --- Duplicate checks in the confirm table -------------------------------------------

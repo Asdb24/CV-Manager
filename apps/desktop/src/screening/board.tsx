@@ -17,6 +17,7 @@ import { IntegrityBadge } from "../applications/integrity-badge";
 import { formatTimestamp, recommendationLabel } from "../format";
 import { getBoard, runAi, type BoardRow, type ScreeningBoard } from "./client";
 import {
+  awaitsReading,
   confirmedRows,
   needsRunAi,
   pendingRows,
@@ -443,6 +444,7 @@ export function ScreeningBoardPage({
   const eta = board ? etaText(board, now) : null;
   const changes =
     board && source ? rankChanges(board.items, source.items) : null;
+  const unread = board ? board.items.filter(awaitsReading).length : 0;
   return (
     <div className="screening-page">
       <header className="work-heading">
@@ -528,6 +530,13 @@ export function ScreeningBoardPage({
         <p role="status" className="screening-eta">
           Đang xếp hàng AI theo bộ tiêu chí mới: còn {aiQueue.waiting} hồ sơ
           chưa gửi. Giữ màn hình này mở để gửi tiếp.
+        </p>
+      )}
+      {autoQueue && unread > 0 && (
+        <p role="status" className="screening-muted">
+          {unread} hồ sơ chưa được đọc CV nên chưa gửi được cho AI. Mở hồ sơ ứng
+          viên, chọn “Xem PDF” rồi “Trích xuất dữ kiện”; bảng này sẽ tự gửi
+          tiếp.
         </p>
       )}
       {autoQueue && aiQueue.failures.size > 0 && (
