@@ -24,7 +24,12 @@ import { BLIND_NOTE, blindAlias } from "./blind";
 import { reportCodes } from "./integrity";
 import { IntegrityBadge } from "./integrity-badge";
 import { AssessmentPanel } from "./review/assessment-panel";
-import { BlindPane, BlindToggle, useBlindScoring } from "./review/blind-pane";
+import {
+  BlindNameProvider,
+  BlindPane,
+  BlindToggle,
+  useBlindScoring,
+} from "./review/blind-pane";
 import { FactsTab } from "./review/facts-tab";
 import { FairnessCheckButton } from "./review/fairness-dialog";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
@@ -571,10 +576,12 @@ export function ReviewScreen({
     <CvPageTarget.Provider value={showPage}>
       <CvAiSource.Provider value={reportSource}>
         {/* One tree in every state, so the focused page heading is never replaced. */}
-        <div className="review-screen">
-          {heading}
-          {body()}
-        </div>
+        <BlindNameProvider value={loaded?.candidate.display_name ?? null}>
+          <div className="review-screen">
+            {heading}
+            {body()}
+          </div>
+        </BlindNameProvider>
       </CvAiSource.Provider>
     </CvPageTarget.Provider>
   );

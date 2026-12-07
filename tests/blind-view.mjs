@@ -93,3 +93,38 @@ test("the note says what stays visible", () => {
   assert.match(BLIND_NOTE, /bí danh/u);
   assert.match(BLIND_NOTE, /vẫn có thể cho biết/u);
 });
+
+test("CV text hides the candidate's name in any case or spacing, whole words only", () => {
+  const { withoutName, HIDDEN } = blind;
+  const name = "Nguyễn Văn An";
+  assert.equal(
+    withoutName("Dự án do Nguyễn  Văn An dẫn dắt, viết bằng Python.", name),
+    `Dự án do ${HIDDEN} dẫn dắt, viết bằng Python.`,
+  );
+  assert.equal(withoutName("NGUYỄN VĂN AN – kỹ sư", name), `${HIDDEN} – kỹ sư`);
+  // Not inside a longer word, and nothing to hide without a name.
+  assert.equal(withoutName("Nguyễn Văn Anh", name), "Nguyễn Văn Anh");
+  assert.equal(withoutName("Nguyễn Văn An", null), "Nguyễn Văn An");
+  assert.equal(
+    withoutName("Lê Thị (hư cấu) viết", "Lê Thị (hư cấu)"),
+    `${HIDDEN} viết`,
+  );
+  // A redacted quote still marks its place in the blind text.
+  const page = `${HIDDEN} dẫn dắt dự án`;
+  assert.ok(
+    blindPieces(page, HIDDEN, withoutName("Nguyễn Văn An dẫn dắt", name)).some(
+      (piece) => piece.kind === "quote",
+    ),
+  );
+});
+
+test("a name recorded with a note in brackets is hidden without it too", () => {
+  const { withoutName, HIDDEN } = blind;
+  assert.equal(
+    withoutName(
+      "Phạm Văn Tùng (giả định) và PHẠM VĂN TÙNG",
+      "Phạm Văn Tùng (giả định)",
+    ),
+    `${HIDDEN} và ${HIDDEN}`,
+  );
+});

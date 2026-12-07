@@ -23,14 +23,18 @@ from cv_api.integrity import IntegritySignals
 
 def without_known_name(pages: Sequence[str], name: str | None) -> list[str]:
     """The pages with every occurrence of the candidate's name (any case, any spacing between
-    its words) replaced by the marker."""
-    words = (name or "").split()
-    if not words:
-        return list(pages)
-    pattern = re.compile(
-        r"(?<!\w)" + r"\s+".join(re.escape(word) for word in words) + r"(?!\w)", re.IGNORECASE
-    )
-    return [pattern.sub(REDACTED, page) for page in pages]
+    its words) replaced by the marker: the name as recorded and, if it ends with a note in
+    brackets ("(giả định)"), without it, since a CV names the person without the note."""
+    full = " ".join((name or "").split())
+    bare = re.sub(r"\s*\([^()]*\)$", "", full).strip()
+    out = list(pages)
+    for form in dict.fromkeys(form for form in (full, bare) if form):
+        pattern = re.compile(
+            r"(?<!\w)" + r"\s+".join(re.escape(word) for word in form.split()) + r"(?!\w)",
+            re.IGNORECASE,
+        )
+        out = [pattern.sub(REDACTED, page) for page in out]
+    return out
 
 
 class BlindPages:

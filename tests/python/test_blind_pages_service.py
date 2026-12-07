@@ -167,3 +167,11 @@ def test_the_api_serves_one_read_of_the_blind_pages() -> None:
     schema = json.loads((ROOT / "contracts/generated/staff.openapi.json").read_bytes())
     assert schema["paths"][PATH]["get"]["operationId"] == "getBlindPages"
     assert {"BlindPagesReport", "BlindPage"} <= set(schema["components"]["schemas"])
+
+
+def test_a_name_recorded_with_a_note_is_hidden_without_it_too() -> None:
+    from cv_api.blind import without_known_name
+
+    pages = ["Trưởng nhóm: LÊ THỊ HỒNG NHUNG\nNgười viết: Lê Thị Hồng Nhung (hư cấu)"]
+    out = without_known_name(pages, "Lê Thị Hồng Nhung (hư cấu)")
+    assert out == [f"Trưởng nhóm: {REDACTED}\nNgười viết: {REDACTED}"]
