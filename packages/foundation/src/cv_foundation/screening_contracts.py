@@ -179,6 +179,8 @@ class BoardSourceRow(ClosedModel):
     rubric_version: int | None
     document: ScreeningDocument
     ai_job: ScreeningAiJob | None
+    # For an application pinned to another rubric: its newest job on that rubric.
+    pinned_job: ScreeningAiJob | None
     # The newest job and proposal on the run's rubric, whatever the application is pinned to.
     ai_proposal: ScreeningProposalSource | None
     assessment: ConfirmedSource | None
@@ -269,6 +271,9 @@ class BoardRow(ClosedModel):
     # A staff-confirmed assessment on another rubric (the application's own, older than the
     # run's). Shown as a note only: it never ranks the row next to scores on the run's rubric.
     confirmed_elsewhere: ConfirmedScore | None = None
+    # For an application pinned to another rubric: its newest AI job on that rubric, whose
+    # proposal staff score with on the review screen. Never an estimate on this board.
+    pinned_job: ScreeningAiJob | None = None
 
 
 class ScreeningBoard(ClosedModel):
@@ -405,6 +410,7 @@ def board(
                 else ai_estimate(source.rubric.definition, proposal),
                 integrity=summary,
                 confirmed_elsewhere=None if matches else assessed,
+                pinned_job=None if matches else item.pinned_job,
             )
         )
     return ScreeningBoard(

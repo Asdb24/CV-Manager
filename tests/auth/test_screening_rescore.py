@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -18,6 +19,8 @@ from uuid import uuid4
 
 import psycopg
 import pytest
+from cv_api.assessments import ai_state
+from cv_foundation.ai_proposal_contracts import AiAssessmentLatest
 from phase12_fixture import network_workspace
 from psycopg import sql
 from test_ai_assessments import AiCase, store_extraction
@@ -29,15 +32,27 @@ from test_ai_proposal_sql import (
     claim,
     complete,
     create_job,
+    fail_job,
     has_upload,
     proposal,
+    runtime,
     staff_call,
     store_upload,
 )
 from test_assessments import write
 from test_phase12_backend import Recruitment, checked, refusal, setup_recruitment
 from test_phase12_migration import migrate, migration_revision
-from test_screening import RUNS, add, app_id, apply, board, open_run, row_of
+from test_screening import (
+    RUNS,
+    add,
+    app_id,
+    apply,
+    board,
+    open_run,
+    report_csv_table,
+    report_rows,
+    row_of,
+)
 
 HEAD = "0056_screening_rescore"
 PREDECESSOR = "0055_integrity_signals"
@@ -348,7 +363,7 @@ def test_the_api_runs_the_ai_on_the_rescore_runs_rubric(ai: AiCase) -> None:
             headers=r.recruiter.headers(),
         )
     )
-    assert latest == {"job": None, "proposal": None}
+    assert latest == {"job": None, "proposal": None, "busy": None}
     again = checked(r.workspace.client.post(path, headers=r.recruiter.headers(key)), 202)
     assert again["id"] == job["id"] and len(ai.stub.inputs) == 1
     other = r.workspace.client.post(
@@ -360,6 +375,197 @@ def test_the_api_runs_the_ai_on_the_rescore_runs_rubric(ai: AiCase) -> None:
         headers=r.recruiter.headers(),
     )
     assert outsider.status_code == 404 and outsider.json()["code"] == "SCREENING_NOT_FOUND"
+
+
+def review(r: Recruitment, application: dict[str, Any]) -> dict[str, Any]:
+    """What the review screen reads for an application."""
+    return checked(
+        r.workspace.client.get(
+            f"/staff/v1/applications/{app_id(application)}/assessments",
+            headers=r.recruiter.headers(),
+        )
+    )
+
+
+def ai_jobs(r: Recruitment) -> dict[str, int]:
+    counted: dict[str, int] = checked(
+        r.workspace.client.get(
+            "/staff/v1/reports/summary",
+            headers=r.recruiter.headers(),
+            params={"position_id": r.position["position_id"]},
+        )
+    )["ai_jobs"]
+    return counted
+
+
+def test_a_rescore_job_stays_out_of_reports_and_is_busy_on_the_review_screen(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    source = checked(open_run(r), 201)["run"]["id"]
+    application = apply(r, "Âu Văn Báo Cáo (hư cấu)")
+    checked(add(r, source, application))
+    old = create_job(r, application)["job"]
+    claim(r, old["id"])
+    complete(r, old["id"], proposal(4))
+    before = report_rows(r), report_csv_table(r), ai_jobs(r)
+    assert before[0][0]["ai_job_state"] == "completed" and before[2]["completed"] == 1
+    approve_next_rubric(r)
+    run = checked(rescore(r, source), 201)["run"]["id"]
+
+    job = run_job(r, application, run)["job"]
+    # Reports and the CSV tell the AI state on the application's own rubric only.
+    assert (report_rows(r), report_csv_table(r), ai_jobs(r)) == before
+    # The review screen says the AI is busy with the application, without offering its result.
+    latest = staff_call(r, "SELECT cv.ai_assessment_latest_v2(%s)", (app_id(application),))
+    assert latest["job"]["id"] == old["id"] and latest["busy"]["id"] == job["id"]
+    # (The AI is off in this workspace, so the state is worked out as the API does.)
+    assert ai_state(None, AiAssessmentLatest.model_validate(latest)) == ("running", None)
+    shown = review(r, application)
+    assert shown["job"]["id"] == old["id"] and shown["proposal"]["job_id"] == old["id"]
+    # The rescore board tells the two jobs apart; the source board has only its own.
+    row = row_of(board(r, run), application)
+    assert row["ai_job"]["id"] == job["id"] and row["pinned_job"]["id"] == old["id"]
+    kept = row_of(board(r, source), application)
+    assert kept["ai_job"]["id"] == old["id"] and kept["pinned_job"] is None
+
+    claim(r, job["id"])
+    fail_job(r, job["id"], "AI_TIMEOUT")
+    # A failed estimate is not a failed proposal.
+    assert (report_rows(r), report_csv_table(r), ai_jobs(r)) == before
+    latest = staff_call(r, "SELECT cv.ai_assessment_latest_v2(%s)", (app_id(application),))
+    assert latest["busy"] is None and latest["job"]["id"] == old["id"]
+    assert ai_state(None, AiAssessmentLatest.model_validate(latest)) == ("idle", None)
+    again = run_job(r, application, run)["job"]
+    claim(r, again["id"])
+    complete(r, again["id"], proposal(2))
+    assert (report_rows(r), report_csv_table(r), ai_jobs(r)) == before
+    assert row_of(board(r, run), application)["ai_estimate"]["total"] == "2.00"
+
+
+def test_an_application_without_a_proposal_gets_none_from_a_rescore(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    source = checked(open_run(r), 201)["run"]["id"]
+    application = apply(r, "Bế Thị Chưa Có Đề Xuất (hư cấu)")
+    checked(add(r, source, application))
+    approve_next_rubric(r)
+    run = checked(rescore(r, source), 201)["run"]["id"]
+    job = run_job(r, application, run)["job"]
+    claim(r, job["id"])
+    complete(r, job["id"], proposal(5))
+    # An estimate on the run's board is no proposal anywhere else.
+    (row,) = report_rows(r)
+    assert row["ai_job_state"] is None and row["assessment"] is None
+    assert ai_jobs(r) == {"none": 1, "queued": 0, "running": 0, "completed": 0, "failed": 0}
+    shown = review(r, application)
+    assert (shown["job"], shown["proposal"]) == (None, None)
+    assert row_of(board(r, run), application)["pinned_job"] is None
+
+
+def test_erasing_a_scope_removes_its_run_jobs_and_their_proposals(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    application = apply(r, "Cù Văn Xóa Lượt (hư cấu)")
+    checked(add(r, run, application))
+    # A job queued through the run on the application's own rubric: staff score with it.
+    job = run_job(r, application, run)["job"]
+    claim(r, job["id"])
+    done = complete(r, job["id"], proposal(3))
+    checked(assess(r, application, 3, expected=0, proposal_id=done["id"]), 201)
+    approve_next_rubric(r)
+    rescored = checked(rescore(r, run), 201)["run"]["id"]
+    estimate = run_job(r, application, rescored)["job"]
+    claim(r, estimate["id"])
+    complete(r, estimate["id"], proposal(4))
+    with r.workspace.connect() as db:
+        scope = db.execute(
+            "SELECT scope_id FROM cv.application WHERE id=%s", (app_id(application),)
+        ).fetchone()
+    assert scope is not None
+    with runtime(r, r.admin.token) as db:
+        db.execute("SELECT cv.erase_scope(%s,%s)", (scope[0], uuid4()))
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    with r.workspace.connect() as db:
+        assert db.execute(
+            "SELECT (SELECT count(*) FROM cv.screening_item),"
+            "(SELECT count(*) FROM cv.ai_assessment_job),"
+            "(SELECT count(*) FROM cv.ai_assessment_proposal),"
+            "(SELECT count(*) FROM cv.assessment),(SELECT count(*) FROM cv.screening_run)"
+        ).fetchone() == (0, 0, 0, 0, 2)
+    # The runs hold no personal data and stay, with nothing on their boards.
+    assert board(r, run)["items"] == [] and board(r, rescored)["items"] == []
+
+
+def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> None:
+    r = recruitment
+    source = checked(open_run(r), 201)["run"]["id"]
+    checked(add(r, source, apply(r, "Dư Thị Cùng Lúc (hư cấu)")))
+    approve_next_rubric(r)
+    statement = "SELECT cv.screening_run_rescore_v1(%s,%s,%s,50)"
+    second: list[Any] = []
+    # The first request holds its transaction open while the second one arrives.
+    with runtime(r, r.recruiter.token) as db:
+        row = db.execute(statement, (source, "Chấm lại A (hư cấu)", uuid4())).fetchone()
+        assert row is not None
+        first = row[0]
+        waiting = threading.Thread(
+            target=lambda: second.append(
+                staff_call(r, statement, (source, "Chấm lại B (hư cấu)", uuid4()))
+            )
+        )
+        waiting.start()
+        time.sleep(0.5)
+        assert second == []
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    waiting.join(WAIT_S)
+    assert first["created"] is True
+    [other] = second
+    assert other["created"] is False and other["run"]["id"] == first["run"]["id"]
+    assert other["run"]["title"] == "Chấm lại A (hư cấu)"
+    with r.workspace.connect() as db:
+        assert db.execute(
+            "SELECT count(*) FROM cv.screening_run WHERE source_run_id=%s", (source,)
+        ).fetchone() == (1,)
+
+
+def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment) -> None:
+    granted = (
+        "screening_run_list_v2(uuid,integer)",
+        "screening_run_rescore_v1(uuid,text,uuid,integer)",
+        "screening_board_v2(uuid,cv.digest)",
+        "ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest)",
+        "ai_job_replay_v2(uuid,uuid,uuid)",
+        "ai_assessment_latest_v2(uuid)",
+        "report_summary_v2(uuid,uuid)",
+        "report_rows_v2(uuid,uuid,text,text,uuid,integer)",
+    )
+    withheld = (
+        "screening_run_list_v1(uuid,integer)",
+        "screening_board_v1(uuid,cv.digest)",
+        "ai_assessment_latest_v1(uuid)",
+        "report_summary_v1(uuid,uuid)",
+        "report_rows_v1(uuid,uuid,text,text,uuid,integer)",
+        "report_base_v2(uuid,uuid,uuid)",
+        "screening_run_record_v2(cv.screening_run)",
+        "screening_newer_rubric_v1(cv.screening_run)",
+        "screening_rescore_result_v1(cv.screening_run,boolean,boolean)",
+        "ai_job_run_binding_v1()",
+    )
+    with recruitment.workspace.connect() as db:
+        for name in granted + withheld:
+            row = db.execute(
+                "SELECT has_function_privilege('cv_runtime',%s,'EXECUTE'),"
+                "has_function_privilege('cv_public',%s,'EXECUTE'),"
+                "has_function_privilege('cv_probe',%s,'EXECUTE')",
+                (f"cv.{name}",) * 3,
+            ).fetchone()
+            assert row == (name in granted, False, False), name
 
 
 def rows(r: Recruitment, table: str) -> list[tuple[Any, ...]]:

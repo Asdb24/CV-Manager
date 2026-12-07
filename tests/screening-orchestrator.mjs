@@ -11,6 +11,9 @@ import {
   resumable,
   rowState,
   runRow,
+  runAiOutcome,
+  RUN_AI_BUSY_RETRY_MS,
+  RUN_AI_RETRY_MS,
 } from "../apps/desktop/src/screening/orchestrator.ts";
 import {
   DraftRows,
@@ -34,6 +37,7 @@ import {
   exactValue,
   pendingRows,
   needsRunAi,
+  intakeJob,
   rankChanges,
   rankChangeText,
   rescoreTitle,
@@ -1082,6 +1086,86 @@ test("a rescore title keeps the version and fits the server's limit", () => {
   const wide = rescoreTitle("\u{1F600}".repeat(200), 2);
   assert.equal(Array.from(wide).length, 120);
   assert.ok(wide.isWellFormed());
+});
+
+test("the intake reads an application of an earlier rubric on that rubric", () => {
+  const runJob = { id: "run-job", source_document_id: "d" };
+  const pinJob = { id: "pin-job", source_document_id: "d-old" };
+  const same = statusRow({ ai_job: runJob, pinned_job: null });
+  assert.equal(intakeJob(same), runJob);
+  const older = statusRow({
+    rubric_matches_run: false,
+    ai_job: runJob,
+    pinned_job: pinJob,
+  });
+  assert.equal(intakeJob(older), pinJob);
+  assert.equal(intakeJob(undefined), undefined);
+  // The board says the AI read it for scoring, and that the run has no estimate yet.
+  const waiting = statusRow({
+    rubric_matches_run: false,
+    ai_job: null,
+    pinned_job: { id: "p", state: "running", error_code: null },
+  });
+  assert.equal(progressText(waiting), "AI đang đọc theo bộ tiêu chí của hồ sơ");
+  const read = statusRow({
+    rubric_matches_run: false,
+    ai_job: null,
+    pinned_job: { id: "p", state: "completed", error_code: null },
+  });
+  assert.match(
+    progressText(read),
+    /theo bộ tiêu chí của hồ sơ, chưa ước tính/u,
+  );
+  // A job on the run's rubric is what the row shows once there is one.
+  assert.equal(progressText(older), "Có đề xuất AI");
+});
+
+test("the rescore queue waits after a busy or unknown answer and never resends at once", () => {
+  assert.deepEqual(runAiOutcome(null, 3), { kind: "queued" });
+  const busy = new IntakeError("AI_BUSY", "AI đang chạy", true);
+  assert.deepEqual(runAiOutcome(busy, 0), {
+    kind: "park",
+    ms: RUN_AI_BUSY_RETRY_MS,
+  });
+  // A timeout, a throttle, a 5xx or a lost connection: later, with a growing wait.
+  const lost = new IntakeError("INTAKE_CONNECTION_LOST", "mất kết nối");
+  const waits = [0, 1, 2, 3, 9].map((n) => runAiOutcome(lost, n));
+  assert.ok(waits.every((outcome) => outcome.kind === "park"));
+  assert.deepEqual(
+    waits.map((outcome) => outcome.ms),
+    [...RUN_AI_RETRY_MS, RUN_AI_RETRY_MS.at(-1)],
+  );
+  assert.ok(
+    RUN_AI_RETRY_MS.every((ms, at, all) => ms > 0 && ms >= (all[at - 1] ?? 0)),
+  );
+  // Anything that is not an API answer is retried later too, never dropped.
+  assert.equal(runAiOutcome(new Error("x"), 0).kind, "park");
+});
+
+test("the rescore queue sets one application aside but pauses for everything else", () => {
+  for (const code of [
+    "APPLICATION_LIFECYCLE_CONFLICT",
+    "APPLICATION_ACCESS_DENIED",
+    "APPLICATION_NOT_FOUND",
+    "SCREENING_ITEM_NOT_FOUND",
+  ])
+    assert.deepEqual(runAiOutcome(new IntakeError(code, "lý do", true), 0), {
+      kind: "fail",
+      message: "lý do",
+    });
+  // Signed out, no permission, the run is gone, the AI is off: not this row's fault.
+  for (const code of [
+    "AUTH_DENIED",
+    "ACCESS_DENIED",
+    "SCREENING_NOT_FOUND",
+    "AI_UNAVAILABLE",
+    "ASSESSMENT_RUBRIC_REQUIRED",
+    "IDEMPOTENCY_CONFLICT",
+  ])
+    assert.deepEqual(runAiOutcome(new IntakeError(code, "dừng", true), 0), {
+      kind: "pause",
+      message: "dừng",
+    });
 });
 
 // --- Duplicate checks in the confirm table -------------------------------------------

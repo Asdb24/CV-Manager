@@ -142,6 +142,7 @@ def item(
             "extraction": "complete",
             "extraction_error": None,
         },
+        "pinned_job": None,
         "ai_job": None
         if levels is None and newer_job is None
         else {
@@ -211,6 +212,14 @@ def test_a_score_on_another_rubric_is_a_note_and_the_estimate_ranks_the_row() ->
     assert row.confirmed_elsewhere is not None
     assert (row.confirmed_elsewhere.total, row.confirmed_elsewhere.rubric_version) == ("2.00", 1)
     assert row.ai_estimate is not None and row.ai_estimate.total == "4.50"
+    # Its job on its own rubric is told apart from the run's job, and only for such a row.
+    older["pinned_job"] = {**older["ai_job"], "id": str(uuid4())}
+    [told] = board(source([older], rubric_id)).items
+    assert told.pinned_job is not None and told.ai_job is not None
+    assert told.pinned_job.id != told.ai_job.id
+    same_rubric = item(rubric_id, levels={"a": 5, "b": 4})
+    same_rubric["pinned_job"] = same_rubric["ai_job"]
+    assert board(source([same_rubric], rubric_id)).items[0].pinned_job is None
     # On the run's own rubric the same score is the row's confirmed score, and no note.
     same = board(source([item(rubric_id, levels={"a": 5, "b": 4}, total="2.00")], rubric_id))
     assert same.items[0].confirmed is not None and same.items[0].confirmed_elsewhere is None

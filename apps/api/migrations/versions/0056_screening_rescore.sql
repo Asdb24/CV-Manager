@@ -162,12 +162,14 @@ END $$;
 -- application is pinned to: `ai_job` is the application's newest job on the run's
 -- rubric and `ai_proposal` the newest proposal on it, so another run's jobs never make a
 -- row stale. For an application pinned to another rubric such a proposal is an estimate
--- only (assessment_write_v3 accepts proposals on the pin alone). `newer_rubric` is
+-- only (assessment_write_v3 accepts proposals on the pin alone); `pinned_job` is then
+-- its newest job on its own rubric, the one the review screen shows. `newer_rubric` is
 -- cv.screening_newer_rubric_v1. Matches cv_foundation.screening_contracts.ScreeningBoardSource.
 CREATE FUNCTION cv.screening_board_v2(run uuid,definition cv.digest) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE actor jsonb; t uuid; r cv.screening_run; rd cv.rubric_definition; item record; a cv.application;
  items jsonb:='[]'; label text; name_scope uuid; job cv.ai_assessment_job;
+ pinned_job cv.ai_assessment_job;
  proposal cv.ai_assessment_proposal; x cv.assessment; pinned integer; median_ms bigint;
 BEGIN
  actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
@@ -194,10 +196,16 @@ BEGIN
   WHERE (z.tenant_id,z.scope_id)=(t,name_scope);
   SELECT d.version INTO pinned FROM cv.rubric_definition d
   WHERE (d.tenant_id,d.position_id,d.id)=(t,a.position_id,a.rubric_definition_id);
-  job:=NULL;proposal:=NULL;x:=NULL;
+  job:=NULL;pinned_job:=NULL;proposal:=NULL;x:=NULL;
   SELECT * INTO job FROM cv.ai_assessment_job k
   WHERE (k.tenant_id,k.scope_id,k.application_id,k.rubric_definition_id)=(t,a.scope_id,a.id,r.rubric_definition_id)
   ORDER BY k.created_at DESC,k.id DESC LIMIT 1;
+  IF a.rubric_definition_id IS DISTINCT FROM r.rubric_definition_id THEN
+   SELECT * INTO pinned_job FROM cv.ai_assessment_job k
+   WHERE (k.tenant_id,k.scope_id,k.application_id,k.rubric_definition_id)=
+    (t,a.scope_id,a.id,a.rubric_definition_id)
+   ORDER BY k.created_at DESC,k.id DESC LIMIT 1;
+  END IF;
   SELECT * INTO proposal FROM cv.ai_assessment_proposal q
   WHERE (q.tenant_id,q.scope_id,q.application_id,q.rubric_definition_id)=
    (t,a.scope_id,a.id,r.rubric_definition_id)
@@ -214,6 +222,10 @@ BEGIN
     'state',job.state,'error_code',job.error_code,'created_at',job.created_at,
     'source_document_id',job.source_document_id,
     'started_at',job.started_at,'finished_at',job.finished_at) END,
+   'pinned_job',CASE WHEN pinned_job.id IS NULL THEN NULL ELSE jsonb_build_object('id',pinned_job.id,
+    'state',pinned_job.state,'error_code',pinned_job.error_code,'created_at',pinned_job.created_at,
+    'source_document_id',pinned_job.source_document_id,
+    'started_at',pinned_job.started_at,'finished_at',pinned_job.finished_at) END,
    'ai_proposal',CASE WHEN proposal.id IS NULL THEN NULL ELSE jsonb_build_object('id',proposal.id,
     'job_id',proposal.job_id,'created_at',proposal.created_at,
     'source_state',cv.ai_proposal_source_v1(proposal)->>'state',
@@ -319,7 +331,9 @@ BEGIN
 END $$;
 
 -- The newest job and proposal on the rubric the application is pinned to: the only
--- proposals staff can score with. A rescore on a newer rubric stays on its board.
+-- proposals staff can score with. A rescore on a newer rubric stays on its board;
+-- while such a job is queued or running it is `busy`, because an application has one
+-- unfinished job at a time (AI_BUSY) whatever rubric it reads.
 CREATE FUNCTION cv.ai_assessment_latest_v2(target uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE actor jsonb; t uuid; a cv.application;
@@ -337,7 +351,155 @@ BEGIN
   'proposal',(SELECT cv.ai_proposal_record_v1(p) FROM cv.ai_assessment_proposal p
    WHERE (p.tenant_id,p.scope_id,p.application_id,p.rubric_definition_id)=
     (t,a.scope_id,target,a.rubric_definition_id)
-   ORDER BY p.created_at DESC,p.id DESC LIMIT 1));
+   ORDER BY p.created_at DESC,p.id DESC LIMIT 1),
+  'busy',(SELECT cv.ai_job_record_v1(j) FROM cv.ai_assessment_job j
+   WHERE (j.tenant_id,j.scope_id,j.application_id)=(t,a.scope_id,target)
+   AND j.state IN ('queued','running')
+   AND j.rubric_definition_id IS DISTINCT FROM a.rubric_definition_id LIMIT 1));
+END $$;
+
+-- Reports as in 0053, with the AI job state read on the application's own rubric only: a
+-- job a rescore run queued on a newer rubric gives an estimate on that run's board and
+-- says nothing about the proposals staff can score with.
+CREATE FUNCTION cv.report_base_v2(t uuid,filter_company uuid,filter_position uuid)
+RETURNS TABLE(application_id uuid,application_revision integer,candidate_id uuid,name_scope uuid,
+ company_id uuid,company_name text,position_id uuid,position_title text,stage cv.stage,
+ rubric_version integer,assessment_revision integer,total numeric,exact_total text,
+ recommendation text,mandatory jsonb,ai_assisted boolean,assessed_at timestamptz,
+ assessment_rubric_version integer,sort_total numeric,ai_job_state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+#variable_conflict use_column
+BEGIN
+ RETURN QUERY
+ SELECT a.id,a.revision,a.candidate_id,coalesce(pr.current_scope_id,a.scope_id),
+  p.company_id,c.name,a.position_id,p.title,a.stage,r.version,
+  x.revision,x.total,x.exact_total,x.recommendation,x.mandatory,x.ai_proposal_id IS NOT NULL,
+  x.created_at,xr.version,
+  -- The exact total orders rows; the rounded total is only for display.
+  CASE WHEN x.exact_total IS NULL THEN NULL
+   WHEN x.exact_total ~ '^[0-9]+/[0-9]+$'
+    THEN split_part(x.exact_total,'/',1)::numeric/split_part(x.exact_total,'/',2)::numeric
+   ELSE x.exact_total::numeric END,
+  j.state
+ FROM cv.application a
+ JOIN cv.position p ON (p.tenant_id,p.id)=(a.tenant_id,a.position_id)
+ JOIN cv.company c ON (c.tenant_id,c.id)=(p.tenant_id,p.company_id)
+ LEFT JOIN cv.candidate_profile_v2 pr ON (pr.tenant_id,pr.candidate_id)=(a.tenant_id,a.candidate_id)
+ LEFT JOIN cv.rubric_definition r
+  ON (r.tenant_id,r.position_id,r.id)=(a.tenant_id,a.position_id,a.rubric_definition_id)
+ LEFT JOIN LATERAL (SELECT * FROM cv.assessment y
+  WHERE (y.tenant_id,y.application_id)=(a.tenant_id,a.id) ORDER BY y.revision DESC LIMIT 1) x ON true
+ LEFT JOIN cv.rubric_definition xr
+  ON (xr.tenant_id,xr.position_id,xr.id)=(x.tenant_id,x.position_id,x.rubric_definition_id)
+ LEFT JOIN LATERAL (SELECT k.state FROM cv.ai_assessment_job k
+  WHERE (k.tenant_id,k.application_id,k.rubric_definition_id)=(a.tenant_id,a.id,a.rubric_definition_id)
+  ORDER BY k.created_at DESC,k.id DESC LIMIT 1) j ON true
+ WHERE a.tenant_id=t AND a.removed_at IS NULL AND p.removed_at IS NULL AND c.removed_at IS NULL
+ AND (filter_company IS NULL OR p.company_id=filter_company)
+ AND (filter_position IS NULL OR a.position_id=filter_position)
+ AND cv.application_visible_v1(a);
+END $$;
+
+CREATE FUNCTION cv.report_summary_v2(filter_company uuid,filter_position uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; filter jsonb; result jsonb; instant timestamptz;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
+ filter:=cv.report_filter_v1(t,filter_company,filter_position);
+ instant:=clock_timestamp();
+ WITH b AS (SELECT * FROM cv.report_base_v2(t,filter_company,filter_position))
+ SELECT jsonb_build_object(
+  'as_of',instant,'filter',filter,
+  'applications',(SELECT count(*) FROM b),
+  'stages',jsonb_build_object(
+   'received',(SELECT count(*) FROM b WHERE stage='received'),
+   'evaluating',(SELECT count(*) FROM b WHERE stage='evaluating'),
+   'interview',(SELECT count(*) FROM b WHERE stage='interview'),
+   'hired',(SELECT count(*) FROM b WHERE stage='hired'),
+   'not_continuing',(SELECT count(*) FROM b WHERE stage='not_continuing')),
+  'assessments',jsonb_build_object(
+   'scored',(SELECT count(*) FROM b WHERE assessment_revision IS NOT NULL AND total IS NOT NULL),
+   'total_unknown',(SELECT count(*) FROM b WHERE assessment_revision IS NOT NULL AND total IS NULL),
+   'not_assessed',(SELECT count(*) FROM b WHERE assessment_revision IS NULL),
+   'ai_assisted',(SELECT count(*) FROM b WHERE assessment_revision IS NOT NULL AND ai_assisted)),
+  'recommendations',jsonb_build_object(
+   'tot',(SELECT count(*) FROM b WHERE recommendation='tot'),
+   'xem_xet',(SELECT count(*) FROM b WHERE recommendation='xem_xet'),
+   'loai',(SELECT count(*) FROM b WHERE recommendation='loai'),
+   'pending',(SELECT count(*) FROM b WHERE recommendation='pending')),
+  'mandatory',jsonb_build_object(
+   'passed',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='pass'),
+   'failed',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='fail'),
+   'unknown',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='unknown'),
+   'not_required',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='not_required')),
+  'ai_jobs',jsonb_build_object(
+   'none',(SELECT count(*) FROM b WHERE ai_job_state IS NULL),
+   'queued',(SELECT count(*) FROM b WHERE ai_job_state='queued'),
+   'running',(SELECT count(*) FROM b WHERE ai_job_state='running'),
+   'completed',(SELECT count(*) FROM b WHERE ai_job_state='completed'),
+   'failed',(SELECT count(*) FROM b WHERE ai_job_state='failed')),
+  'rubric_versions',coalesce((SELECT jsonb_agg(v ORDER BY v) FROM
+   (SELECT DISTINCT rubric_version v FROM b WHERE rubric_version IS NOT NULL) versions),'[]'::jsonb))
+ INTO result;
+ RETURN result;
+END $$;
+
+-- One keyset page as report_rows_v1, over report_base_v2.
+CREATE FUNCTION cv.report_rows_v2(filter_company uuid,filter_position uuid,sort text,after_total text,
+ after_id uuid,cap integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; item record; items jsonb:='[]'; direction numeric; after_key numeric;
+ last_total numeric; last_id uuid; has_more boolean:=false; label text; instant timestamptz;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
+ -- The API supplies the page size; 5000 is the export ceiling.
+ IF cap IS NULL OR cap NOT BETWEEN 1 AND 5000 OR sort IS NULL OR sort NOT IN ('total_desc','total_asc')
+ OR (after_total IS NOT NULL AND (after_id IS NULL OR after_total !~ '^[0-9]+(\.[0-9]+)?$'
+     OR char_length(after_total)>64)) THEN
+  RAISE EXCEPTION 'REPORT_INPUT_INVALID' USING ERRCODE='P1801';
+ END IF;
+ PERFORM cv.report_filter_v1(t,filter_company,filter_position);
+ instant:=clock_timestamp();
+ direction:=CASE sort WHEN 'total_desc' THEN -1 ELSE 1 END;
+ after_key:=direction*after_total::numeric;
+ FOR item IN SELECT b.*,direction*b.sort_total AS sort_key
+  FROM cv.report_base_v2(t,filter_company,filter_position) b
+  WHERE after_id IS NULL
+  OR (b.sort_total IS NULL AND (after_key IS NOT NULL OR b.application_id>after_id))
+  OR (b.sort_total IS NOT NULL AND after_key IS NOT NULL
+      AND (direction*b.sort_total,b.application_id)>(after_key,after_id))
+  ORDER BY (b.sort_total IS NULL),direction*b.sort_total,b.application_id LIMIT cap+1
+ LOOP
+  IF jsonb_array_length(items)=cap THEN has_more:=true;EXIT;END IF;
+  -- The name is private contact data: its consent must still be live at commit.
+  PERFORM cv.candidate_obligation(t,item.name_scope,true,false);
+  SELECT r.display_name INTO label FROM cv.candidate_assertion z JOIN cv.contact_revision r
+   ON (r.tenant_id,r.scope_id,r.id)=(z.tenant_id,z.scope_id,z.contact_id)
+  WHERE (z.tenant_id,z.scope_id)=(t,item.name_scope);
+  items:=items||jsonb_build_array(jsonb_build_object(
+   'application_id',item.application_id,'application_revision',item.application_revision,
+   'candidate_id',item.candidate_id,'candidate_name',label,
+   'company_id',item.company_id,'company_name',item.company_name,
+   'position_id',item.position_id,'position_title',item.position_title,
+   'stage',item.stage,
+   'stage_label',CASE item.stage WHEN 'received' THEN 'Đã nhận' WHEN 'evaluating' THEN 'Đang đánh giá'
+    WHEN 'interview' THEN 'Phỏng vấn' WHEN 'hired' THEN 'Đã tuyển'
+    WHEN 'not_continuing' THEN 'Không tiếp tục' END,
+   'rubric_version',item.rubric_version,
+   'score_group',CASE WHEN item.total IS NULL THEN 'insufficient' ELSE 'scored' END,
+   'assessment',CASE WHEN item.assessment_revision IS NULL THEN NULL ELSE jsonb_build_object(
+    'revision',item.assessment_revision,
+    'total',CASE WHEN item.total IS NULL THEN NULL ELSE to_char(item.total,'FM0.00') END,
+    'exact_total',item.exact_total,'recommendation',item.recommendation,
+    'mandatory',cv.report_mandatory_v1(item.mandatory),
+    'rubric_version',item.assessment_rubric_version,'assessed_at',item.assessed_at,
+    'ai_assisted',item.ai_assisted) END,
+   'ai_job_state',item.ai_job_state));
+  last_total:=item.sort_total;last_id:=item.application_id;
+ END LOOP;
+ RETURN jsonb_build_object('items',items,'limit',cap,'sort',sort,'as_of',instant,
+  'next_after',CASE WHEN has_more THEN jsonb_build_object(
+   'total',CASE WHEN last_total IS NULL THEN NULL ELSE last_total::text END,'id',last_id) END);
 END $$;
 
 REVOKE ALL ON FUNCTION cv.ai_job_run_binding_v1(),cv.screening_run_record_v2(cv.screening_run),
@@ -345,15 +507,18 @@ REVOKE ALL ON FUNCTION cv.ai_job_run_binding_v1(),cv.screening_run_record_v2(cv.
  cv.screening_rescore_result_v1(cv.screening_run,boolean,boolean),
  cv.screening_run_rescore_v1(uuid,text,uuid,integer),cv.screening_board_v2(uuid,cv.digest),
  cv.ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest),cv.ai_job_replay_v2(uuid,uuid,uuid),
- cv.ai_assessment_latest_v2(uuid)
+ cv.ai_assessment_latest_v2(uuid),cv.report_base_v2(uuid,uuid,uuid),
+ cv.report_summary_v2(uuid,uuid),cv.report_rows_v2(uuid,uuid,text,text,uuid,integer)
  FROM PUBLIC,cv_runtime,cv_public,cv_probe;
 GRANT EXECUTE ON FUNCTION cv.screening_run_list_v2(uuid,integer),
  cv.screening_run_rescore_v1(uuid,text,uuid,integer),cv.screening_board_v2(uuid,cv.digest),
  cv.ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest),cv.ai_job_replay_v2(uuid,uuid,uuid),
- cv.ai_assessment_latest_v2(uuid) TO cv_runtime;
+ cv.ai_assessment_latest_v2(uuid),cv.report_summary_v2(uuid,uuid),
+ cv.report_rows_v2(uuid,uuid,text,text,uuid,integer) TO cv_runtime;
 -- The API reads only the versions above from now on.
 REVOKE EXECUTE ON FUNCTION cv.screening_run_list_v1(uuid,integer),cv.screening_board_v1(uuid,cv.digest),
- cv.ai_assessment_latest_v1(uuid) FROM cv_runtime;
+ cv.ai_assessment_latest_v1(uuid),cv.report_summary_v1(uuid,uuid),
+ cv.report_rows_v1(uuid,uuid,text,text,uuid,integer) FROM cv_runtime;
 RESET ROLE;
 CREATE TRIGGER ai_job_run_binding BEFORE UPDATE ON cv.ai_assessment_job
  FOR EACH ROW EXECUTE FUNCTION cv.ai_job_run_binding_v1();

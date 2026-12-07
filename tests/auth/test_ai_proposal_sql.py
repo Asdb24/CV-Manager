@@ -654,6 +654,7 @@ def test_latest_reads_the_newest_job_and_proposal(recruitment: Recruitment) -> N
     assert staff_call(r, "SELECT cv.ai_assessment_latest_v2(%s)", (target,)) == {
         "job": None,
         "proposal": None,
+        "busy": None,
     }
     stored = completed_proposal(r, application)
     newer = create_job(r, application)["job"]

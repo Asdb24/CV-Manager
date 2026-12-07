@@ -219,8 +219,8 @@
     "apps/api/migrations/versions/0055_integrity_signals.sql": "fccb9c57ff4e2a0538ca87237e3f4b316bf86c3c279d23296268a6e4b1b04846",
     "apps/api/migrations/versions/0055_integrity_signals_down.sql": "a04c9c8cb02926af5539f3a9e944acace75ba55702c79b8e8e38c8165fb3e415",
     "apps/api/migrations/versions/0056_screening_rescore.py": "545c7d164585489104eff76a93b34a1d65be68d2c9510c5b61021db1b3670ed6",
-    "apps/api/migrations/versions/0056_screening_rescore.sql": "7c5563a325dc697c243e57da270a7096c7832326b459767bca442b61617055c5",
-    "apps/api/migrations/versions/0056_screening_rescore_down.sql": "bdfbcb584be4625a8d8318d80fd75944f1c91eb7590439c399c60fcaa72024a1"
+    "apps/api/migrations/versions/0056_screening_rescore.sql": "a7d17e1390b705309e0ae46d62d8a9755e9ad0cdcd7f86aec1067e9927d8e0cb",
+    "apps/api/migrations/versions/0056_screening_rescore_down.sql": "2e5f3e68c1f1779b0b6cc071ce129ee375353cfd17557a28f5aac86bd9a82dd8"
   },
   "head": "0056_screening_rescore",
   "owner_phase": "M3-rescore",

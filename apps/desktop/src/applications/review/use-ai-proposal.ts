@@ -58,6 +58,11 @@ export function useAiProposal({
   );
   const [job, setJob] = useState<AiJob | null>(null);
   const [proposal, setProposal] = useState<AiProposal | null>(null);
+  // A queued or running job a screening run started on another rubric: nothing else can
+  // start until it ends, and its result is an estimate on that run's board, not shown here.
+  const [busy, setBusy] = useState<AiJob | null>(null);
+  // Once the latest job was read, it decides the state; before that the context does.
+  const [latestRead, setLatestRead] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [quoteNotice, setQuoteNotice] = useState<string | null>(null);
@@ -106,6 +111,8 @@ export function useAiProposal({
           setJob(latest.job);
           setProposal(latest.proposal);
         }
+        setBusy(latest.busy ?? null);
+        setLatestRead(true);
       })
       .catch(() => {
         // Keep initial context state if the background check fails.
@@ -124,13 +131,13 @@ export function useAiProposal({
   const state: AiRunState =
     unavailableReason !== null
       ? "unavailable"
-      : job?.state === "queued" || job?.state === "running"
+      : busy !== null || job?.state === "queued" || job?.state === "running"
         ? "running"
         : job?.state === "failed"
           ? "failed"
-          : !job && context?.ai === "running"
+          : !job && !latestRead && context?.ai === "running"
             ? "running"
-            : !job && context?.ai === "failed"
+            : !job && !latestRead && context?.ai === "failed"
               ? "failed"
               : "idle";
 
@@ -154,9 +161,12 @@ export function useAiProposal({
           setJob(latest.job);
           setProposal(latest.proposal);
         }
+        setBusy(latest.busy ?? null);
+        setLatestRead(true);
         if (
-          latest.job?.state === "completed" ||
-          latest.job?.state === "failed"
+          !latest.busy &&
+          latest.job?.state !== "queued" &&
+          latest.job?.state !== "running"
         ) {
           return;
         }
@@ -251,9 +261,15 @@ export function useAiProposal({
         // show that job (the running state polls it) instead of starting another.
         try {
           const latest = await repository.latestAi(applicationId);
-          if (latest.job === null) throw new Error("AI_JOB_NOT_FOUND");
-          setJob(latest.job);
-          setProposal(latest.proposal);
+          const other = latest.busy ?? null;
+          if (latest.job === null && other === null)
+            throw new Error("AI_JOB_NOT_FOUND");
+          if (latest.job !== null) {
+            setJob(latest.job);
+            setProposal(latest.proposal);
+          }
+          setBusy(other);
+          setLatestRead(true);
         } catch {
           setNotice(
             "AI đang chạy cho hồ sơ này nhưng chưa đọc được trạng thái. Hãy thử lại.",
@@ -337,6 +353,8 @@ export function useAiProposal({
     readinessNote,
     job,
     proposal,
+    /** The job a screening run queued on another rubric, while it is unfinished. */
+    busy,
     requesting,
     notice,
     rubricReady,

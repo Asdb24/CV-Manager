@@ -8,7 +8,13 @@ import {
   uploadPdf,
   type PdfRecord,
 } from "../documents/client";
-import { allPages, exactContacts, pdfChoice, searchTerms } from "./matching";
+import {
+  allPages,
+  exactContacts,
+  intakeJob,
+  pdfChoice,
+  searchTerms,
+} from "./matching";
 import {
   IntakeError,
   type CandidateRef,
@@ -269,15 +275,16 @@ export function intakePorts(
     path: { candidate_id: candidate.id, document_id: documentId },
     query: { revision: candidate.revision },
   });
+  const boardRow = async (applicationId: string) =>
+    (await getBoard(session, context.runId, signal())).items.find(
+      (item) => item.application_id === applicationId,
+    );
   return {
     newKey: () => crypto.randomUUID(),
     now: () => Date.now(),
     async aiReads(applicationId, documentId) {
-      const board = await getBoard(session, context.runId, signal());
-      const job = board.items.find(
-        (item) => item.application_id === applicationId,
-      )?.ai_job;
-      return job?.source_document_id === documentId;
+      const row = await boardRow(applicationId);
+      return intakeJob(row)?.source_document_id === documentId;
     },
     sleep: (ms) =>
       new Promise((resolve) => {
@@ -415,9 +422,22 @@ export function intakePorts(
       return status.state;
     },
     async requestAi(applicationId, key) {
-      // On the run's rubric, so the board shows the job even for an application
-      // pinned to an older rubric.
-      await runAi(session, context.runId, applicationId, key, signal());
+      // An application of an earlier rubric (a candidate who applied before) is
+      // read on its own rubric, as staff score it; every other one through the run.
+      const row = await boardRow(applicationId);
+      if (row && !row.rubric_matches_run)
+        await call(() =>
+          session
+            .client()
+            .POST("/staff/v1/applications/{application_id}/ai-assessments", {
+              params: {
+                path: { application_id: applicationId },
+                header: { "Idempotency-Key": key },
+              },
+              signal: signal(),
+            }),
+        );
+      else await runAi(session, context.runId, applicationId, key, signal());
     },
   };
 }

@@ -1211,10 +1211,16 @@ export interface components {
     schemas: {
         /**
          * AiAssessmentLatest
-         * @description The newest job and the newest proposal of an application. While a new job runs, the
-         *     proposal may still be the one an earlier job stored; compare `proposal.job_id`.
+         * @description The newest job and the newest proposal of an application on the rubric it is pinned
+         *     to. While a new job runs, the proposal may still be the one an earlier job stored; compare
+         *     `proposal.job_id`.
+         *
+         *     `busy` is a queued or running job on another rubric (a screening run rescoring the
+         *     application on a newer one): no other job can start until it ends, and its result is an
+         *     estimate on that run's board, never a proposal here.
          */
         AiAssessmentLatest: {
+            busy?: components["schemas"]["AiJob"] | null;
             job: components["schemas"]["AiJob"] | null;
             proposal: components["schemas"]["AiProposal"] | null;
         };
@@ -1774,6 +1780,7 @@ export interface components {
             confirmed_elsewhere?: components["schemas"]["ConfirmedScore"] | null;
             document: components["schemas"]["ScreeningDocument"];
             integrity?: components["schemas"]["IntegritySummary"] | null;
+            pinned_job?: components["schemas"]["ScreeningAiJob"] | null;
             /** Rubric Matches Run */
             rubric_matches_run: boolean;
             /** Rubric Version */

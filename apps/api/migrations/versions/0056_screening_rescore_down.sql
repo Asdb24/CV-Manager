@@ -2,7 +2,11 @@ DROP TRIGGER ai_job_run_binding ON cv.ai_assessment_job;
 GRANT CREATE ON SCHEMA cv TO cv_guard;
 SET ROLE cv_guard;
 GRANT EXECUTE ON FUNCTION cv.screening_run_list_v1(uuid,integer),cv.screening_board_v1(uuid,cv.digest),
- cv.ai_assessment_latest_v1(uuid) TO cv_runtime;
+ cv.ai_assessment_latest_v1(uuid),cv.report_summary_v1(uuid,uuid),
+ cv.report_rows_v1(uuid,uuid,text,text,uuid,integer) TO cv_runtime;
+DROP FUNCTION cv.report_rows_v2(uuid,uuid,text,text,uuid,integer);
+DROP FUNCTION cv.report_summary_v2(uuid,uuid);
+DROP FUNCTION cv.report_base_v2(uuid,uuid,uuid);
 DROP FUNCTION cv.ai_assessment_latest_v2(uuid);
 DROP FUNCTION cv.ai_job_replay_v2(uuid,uuid,uuid);
 DROP FUNCTION cv.ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest);

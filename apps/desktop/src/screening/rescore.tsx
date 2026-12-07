@@ -5,10 +5,7 @@ import { Button as LinkButton } from "@cv/ui/reference/components/ui/button";
 import { CandidateDialog } from "../candidates/dialog";
 import { rescoreRun, runAi, type ScreeningBoard } from "./client";
 import { needsRunAi, rescoreTitle } from "./matching";
-import { IntakeError } from "./orchestrator";
-
-/** How long an application busy with another AI job waits before it is asked again. */
-export const AI_BUSY_RETRY_MS = 60_000;
+import { IntakeError, runAiOutcome } from "./orchestrator";
 
 /** "Chấm lại theo bộ tiêu chí mới" when the position has a newer approved rubric, or
  * the way to the run already rescored on it. */
@@ -172,8 +169,10 @@ const keys = new Map<string, string>();
 /**
  * A rescore run asks the AI for each of its applications on the run's rubric, one
  * request at a time, while the board is open. What is left is read from the board,
- * so leaving and coming back carries on. An application busy with another job is
- * asked again later; when the AI is unavailable the queue pauses until resumed.
+ * so leaving and coming back carries on. `runAiOutcome` decides what an answer
+ * means: an application busy with another job or an unknown outcome is asked again
+ * later, an application that cannot be read is set aside, and anything else pauses
+ * the queue until staff resume it.
  */
 export function useRunAiQueue({
   session,
@@ -196,6 +195,7 @@ export function useRunAiQueue({
     new Map(),
   );
   const parked = useRef(new Map<string, number>());
+  const unknown = useRef(0);
   const sending = useRef(false);
   const lifetime = useRef<AbortController | null>(null);
   const queued = useRef(onQueued);
@@ -222,36 +222,44 @@ export function useRunAiQueue({
     );
     if (!row) return;
     const runId = board.run.id;
-    const id = `${runId}:${row.application_id}`;
+    const applicationId = row.application_id;
+    const id = `${runId}:${applicationId}`;
     const key = keys.get(id) ?? crypto.randomUUID();
     keys.set(id, key);
     sending.current = true;
-    void runAi(session, runId, row.application_id, key, signal)
-      .then(
-        () => {
+    const settle = (error: unknown) => {
+      sending.current = false;
+      if (signal.aborted) return;
+      const outcome = runAiOutcome(error, unknown.current);
+      unknown.current =
+        outcome.kind === "park" &&
+        !(error instanceof IntakeError && error.code === "AI_BUSY")
+          ? unknown.current + 1
+          : 0;
+      switch (outcome.kind) {
+        case "queued":
           keys.delete(id);
-        },
-        (error: unknown) => {
-          if (!(error instanceof IntakeError)) return;
-          if (error.code === "AI_BUSY")
-            parked.current.set(
-              row.application_id,
-              Date.now() + AI_BUSY_RETRY_MS,
-            );
-          else if (error.code === "AI_UNAVAILABLE") setPaused(error.message);
-          else if (error.refused) {
-            keys.delete(id);
-            setFailures((previous) =>
-              new Map(previous).set(row.application_id, error.message),
-            );
-          }
-          // Otherwise the outcome is unknown: the next board says whether a job exists.
-        },
-      )
-      .finally(() => {
-        sending.current = false;
-        if (!signal.aborted) queued.current();
-      });
+          // The board now shows the job; reading it picks the next application.
+          queued.current();
+          break;
+        case "park":
+          // The next board read (the board's own pace) looks again.
+          parked.current.set(applicationId, Date.now() + outcome.ms);
+          break;
+        case "pause":
+          setPaused(outcome.message);
+          break;
+        case "fail":
+          keys.delete(id);
+          setFailures((previous) =>
+            new Map(previous).set(applicationId, outcome.message),
+          );
+          break;
+      }
+    };
+    void runAi(session, runId, applicationId, key, signal).then(() => {
+      settle(null);
+    }, settle);
   }, [session, board, active, paused, failures]);
 
   const waiting = board
@@ -265,6 +273,8 @@ export function useRunAiQueue({
     failures,
     resume: () => {
       parked.current.clear();
+      unknown.current = 0;
+      setFailures(new Map());
       setPaused(null);
     },
   };

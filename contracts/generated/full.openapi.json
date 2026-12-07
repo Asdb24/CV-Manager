@@ -3,8 +3,18 @@
     "schemas": {
       "AiAssessmentLatest": {
         "additionalProperties": false,
-        "description": "The newest job and the newest proposal of an application. While a new job runs, the\nproposal may still be the one an earlier job stored; compare `proposal.job_id`.",
+        "description": "The newest job and the newest proposal of an application on the rubric it is pinned\nto. While a new job runs, the proposal may still be the one an earlier job stored; compare\n`proposal.job_id`.\n\n`busy` is a queued or running job on another rubric (a screening run rescoring the\napplication on a newer one): no other job can start until it ends, and its result is an\nestimate on that run's board, never a proposal here.",
         "properties": {
+          "busy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "job": {
             "anyOf": [
               {
@@ -1584,6 +1594,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/IntegritySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pinned_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningAiJob"
               },
               {
                 "type": "null"

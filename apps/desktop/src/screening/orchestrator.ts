@@ -625,3 +625,48 @@ export class IntakeQueue {
     this.#ports = ports;
   }
 }
+
+// --- A rescore run's AI queue ---------------------------------------------------------
+
+/** How long an application busy with another AI job waits before it is asked again. */
+export const RUN_AI_BUSY_RETRY_MS = 60_000;
+/** Waits after an answer that leaves the outcome unknown, growing with each in a row. */
+export const RUN_AI_RETRY_MS = [5_000, 20_000, 60_000, 300_000] as const;
+
+export type RunAiOutcome =
+  /** The job is queued (or was already): the next board shows it. */
+  | Readonly<{ kind: "queued" }>
+  /** Ask this application again after `ms`, with the same key. */
+  | Readonly<{ kind: "park"; ms: number }>
+  /** Nothing more is sent until staff resume: the reason is not this application's. */
+  | Readonly<{ kind: "pause"; message: string }>
+  /** This application cannot be read now; the others go on. */
+  | Readonly<{ kind: "fail"; message: string }>;
+
+/**
+ * What the queue does with one request's answer. `unknownInARow` counts the answers
+ * before this one that left the outcome unknown (a timeout, a throttle, a 5xx, a
+ * lost connection): they are retried later with the same key, never at once.
+ * A refusal about the application itself fails that row only; any other refusal
+ * (signed out, no permission, the run is gone, the AI is unavailable) pauses the
+ * queue instead of failing every row after it.
+ */
+export function runAiOutcome(
+  error: unknown,
+  unknownInARow: number,
+): RunAiOutcome {
+  if (error === null || error === undefined) return { kind: "queued" };
+  const retry =
+    RUN_AI_RETRY_MS[Math.min(unknownInARow, RUN_AI_RETRY_MS.length - 1)] ??
+    RUN_AI_BUSY_RETRY_MS;
+  if (!(error instanceof IntakeError)) return { kind: "park", ms: retry };
+  if (error.code === "AI_BUSY")
+    return { kind: "park", ms: RUN_AI_BUSY_RETRY_MS };
+  if (!error.refused) return { kind: "park", ms: retry };
+  if (
+    error.code.startsWith("APPLICATION_") ||
+    error.code === "SCREENING_ITEM_NOT_FOUND"
+  )
+    return { kind: "fail", message: error.message };
+  return { kind: "pause", message: error.message };
+}

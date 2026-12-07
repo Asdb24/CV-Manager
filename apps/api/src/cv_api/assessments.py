@@ -127,7 +127,7 @@ def ai_state(reason: str | None, latest: AiAssessmentLatest) -> tuple[AiState, s
     if reason is not None:
         return "unavailable", reason
     job = latest.job
-    if job is not None and job.state in ("queued", "running"):
+    if latest.busy is not None or (job is not None and job.state in ("queued", "running")):
         return "running", None
     if job is not None and job.state == "failed":
         return "failed", job.error_code

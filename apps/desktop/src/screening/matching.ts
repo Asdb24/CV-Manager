@@ -345,6 +345,15 @@ export function rescoreTitle(sourceTitle: string, version: number): string {
   return `${head}${suffix}`;
 }
 
+/** The job the intake asks for: on the run's rubric, or, for an application of an
+ * earlier rubric, on that rubric (the one staff score it on). */
+export function intakeJob(
+  row: BoardRow | undefined,
+): BoardRow["ai_job"] | undefined {
+  if (!row) return undefined;
+  return row.rubric_matches_run ? row.ai_job : row.pinned_job;
+}
+
 /** Rows the AI has not read on the run's rubric yet and could read now: a
  * readable CV and no job on the run's rubric (a failed job waits for staff). */
 export function needsRunAi(row: BoardRow): boolean {
@@ -408,7 +417,15 @@ export function progressText(row: BoardRow): string {
     return "Đang đọc CV";
   if (document.extraction === "unreadable" || document.extraction === "failed")
     return "Không đọc được CV, cần chấm tay";
-  if (!job) return "Chưa yêu cầu AI";
+  if (!job) {
+    // An application of an earlier rubric: the AI read it on that rubric, for scoring.
+    const pinned = row.rubric_matches_run ? null : row.pinned_job;
+    if (pinned?.state === "queued" || pinned?.state === "running")
+      return "AI đang đọc theo bộ tiêu chí của hồ sơ";
+    if (pinned?.state === "completed")
+      return "Có đề xuất AI theo bộ tiêu chí của hồ sơ, chưa ước tính theo lượt";
+    return "Chưa yêu cầu AI";
+  }
   if (job.state === "queued") return "Chờ AI đọc";
   if (job.state === "running") return "AI đang đọc";
   if (job.state === "failed")

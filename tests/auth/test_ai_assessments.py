@@ -663,7 +663,7 @@ def test_disabled_ai_is_409_with_its_reason_and_queues_nothing(recruitment: Recr
         None,
         None,
     )
-    assert latest(r, application) == {"job": None, "proposal": None}
+    assert latest(r, application) == {"job": None, "proposal": None, "busy": None}
     # Who asks and for which application are checked before availability.
     missing = r.workspace.client.post(
         f"{APPLICATIONS}/{uuid4()}/ai-assessments", headers=r.recruiter.headers()

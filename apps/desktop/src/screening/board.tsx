@@ -165,7 +165,8 @@ function RubricNotes({
     <>
       <small>
         Hồ sơ chấm theo bộ tiêu chí phiên bản {row.rubric_version ?? "chưa gắn"}
-        ; ước tính theo phiên bản {runVersion} chỉ để so thứ tự.
+        ; ước tính theo phiên bản {runVersion} chỉ để so thứ tự. Muốn có đề xuất
+        AI để chấm, mở chấm điểm rồi chạy AI ở đó.
       </small>
       {elsewhere && (
         <small>
@@ -182,6 +183,7 @@ function PendingTable({
   runVersion,
   rerunning,
   onRerun,
+  canWrite,
   autoQueue,
   failures,
   changes,
@@ -191,6 +193,7 @@ function PendingTable({
   runVersion: number;
   rerunning: string | null;
   onRerun: (row: BoardRow) => void;
+  canWrite: boolean;
   autoQueue: boolean;
   failures: ReadonlyMap<string, string>;
   changes: Map<string, RankChange> | null;
@@ -225,10 +228,15 @@ function PendingTable({
       </TableHeader>
       <TableBody>
         {rows.map((row) => {
-          const failed = row.ai_job?.state === "failed";
-          // A row the intake never asks for: pinned to an older rubric, no job on the run's.
-          const ask = !autoQueue && !row.rubric_matches_run && needsRunAi(row);
           const failure = failures.get(row.application_id);
+          const failed = canWrite && row.ai_job?.state === "failed";
+          // Rows nothing else asks for: one the rescore queue set aside, or (outside a
+          // rescore run) one pinned to an older rubric with no job on the run's.
+          const ask =
+            canWrite &&
+            needsRunAi(row) &&
+            (failure !== undefined || (!autoQueue && !row.rubric_matches_run));
+          const name = row.candidate_name ?? "ứng viên";
           const change = changes?.get(row.application_id);
           return (
             <TableRow key={row.application_id}>
@@ -242,7 +250,7 @@ function PendingTable({
               </TableCell>
               <TableCell>
                 {progressText(row)}
-                {failure && <small role="alert">{failure}</small>}
+                {failure && <small>Chưa gửi được cho AI: {failure}</small>}
               </TableCell>
               <TableCell>
                 {row.ai_estimate ? (
@@ -275,6 +283,11 @@ function PendingTable({
                       variant="outline"
                       size="sm"
                       disabled={rerunning !== null}
+                      aria-label={
+                        failed
+                          ? `Chạy lại AI cho hồ sơ của ${name}`
+                          : `Chạy AI theo bộ tiêu chí này cho hồ sơ của ${name}`
+                      }
                       onClick={() => {
                         onRerun(row);
                       }}
@@ -319,7 +332,8 @@ export function ScreeningBoardPage({
   const [rerunning, setRerunning] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(() => Date.now());
-  const [canWrite, setCanWrite] = useState(false);
+  // Null until the access was read: nothing that writes is offered before then.
+  const [canWrite, setCanWrite] = useState<boolean | null>(null);
   const [source, setSource] = useState<ScreeningBoard | null>(null);
   const queue = intakeFor(session, runId);
   const intake = useSyncExternalStore(
@@ -396,7 +410,8 @@ export function ScreeningBoardPage({
     };
   }, [session, sourceId, blocked]);
 
-  const autoQueue = !!sourceId && canWrite && !blocked;
+  const writer = canWrite === true;
+  const autoQueue = !!sourceId && writer && !blocked;
   const aiQueue = useRunAiQueue({
     session,
     board,
@@ -456,7 +471,7 @@ export function ScreeningBoardPage({
           <RescoreAction
             session={session}
             board={board}
-            canWrite={canWrite}
+            canWrite={writer}
             blocked={blocked}
           />
         )}
@@ -506,7 +521,7 @@ export function ScreeningBoardPage({
       )}
       {autoQueue && aiQueue.paused && (
         <div role="alert" className="screening-failure">
-          <p>Tạm dừng xếp hàng AI cho lượt chấm lại: {aiQueue.paused}</p>
+          <p>Tạm dừng gửi hồ sơ cho AI của lượt chấm lại: {aiQueue.paused}</p>
           <Button variant="outline" onClick={aiQueue.resume}>
             Tiếp tục xếp hàng AI
           </Button>
@@ -516,6 +531,12 @@ export function ScreeningBoardPage({
         <p role="status" className="screening-eta">
           Đang xếp hàng AI theo bộ tiêu chí mới: còn {aiQueue.waiting} hồ sơ
           chưa gửi. Giữ màn hình này mở để gửi tiếp.
+        </p>
+      )}
+      {autoQueue && aiQueue.failures.size > 0 && (
+        <p role="status" className="screening-muted">
+          {aiQueue.failures.size} hồ sơ chưa gửi được cho AI; lý do ghi ở từng
+          dòng, có thể bấm chạy AI lại ở dòng đó.
         </p>
       )}
       {board && (
@@ -548,6 +569,7 @@ export function ScreeningBoardPage({
                 runVersion={board.run.rubric_version}
                 rerunning={rerunning}
                 onRerun={(row) => void rerun(row)}
+                canWrite={writer}
                 autoQueue={autoQueue}
                 failures={aiQueue.failures}
                 changes={changes}
