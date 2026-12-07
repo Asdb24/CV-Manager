@@ -10,7 +10,12 @@ import {
   type BoardRow,
   type ScreeningBoard,
 } from "./client";
-import { awaitsReading, needsRunAi, rescoreTitle } from "./matching";
+import {
+  awaitsReading,
+  needsRunAi,
+  readableNow,
+  rescoreTitle,
+} from "./matching";
 import { IntakeError, readCvOutcome, runAiOutcome } from "./orchestrator";
 
 /** "Chấm lại theo bộ tiêu chí mới" when the position has a newer approved rubric, or
@@ -197,8 +202,8 @@ export function useRunAiQueue({
   paused: string | null;
   failures: ReadonlyMap<string, string>;
   resume: () => void;
-  /** Try one set-aside row again. */
-  retry: (applicationId: string) => void;
+  /** Try one set-aside row again; a CV whose reading failed is read again. */
+  retry: (row: BoardRow) => void;
 } {
   const [paused, setPaused] = useState<string | null>(null);
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
@@ -207,6 +212,9 @@ export function useRunAiQueue({
   const parked = useRef(new Map<string, number>());
   // CVs read during this visit: the board shows "pending" until its next read.
   const read = useRef(new Set<string>());
+  // CVs whose reading is to be tried again: a reading that failed for a moment is
+  // recorded as failed (the board says "failed", not "pending"), yet it is retried.
+  const rereading = useRef(new Set<string>());
   const unknown = useRef(0);
   const sending = useRef(false);
   const lifetime = useRef<AbortController | null>(null);
@@ -235,8 +243,7 @@ export function useRunAiQueue({
       ? undefined
       : board.items.find(
           (item) =>
-            awaitsReading(item) &&
-            item.document.document_id !== null &&
+            readableNow(item, rereading.current.has(item.application_id)) &&
             !read.current.has(item.application_id) &&
             free(item.application_id),
         );
@@ -264,19 +271,24 @@ export function useRunAiQueue({
       switch (outcome.kind) {
         case "queued":
           if (ask) keys.delete(id);
-          else read.current.add(applicationId);
+          else {
+            read.current.add(applicationId);
+            rereading.current.delete(applicationId);
+          }
           // The board now shows the job or the reading; reading it picks the next row.
           queued.current();
           break;
         case "park":
           // The next board read (the board's own pace) looks again.
           parked.current.set(applicationId, Date.now() + outcome.ms);
+          if (!ask) rereading.current.add(applicationId);
           break;
         case "pause":
           setPaused(outcome.message);
           break;
         case "fail":
           if (ask) keys.delete(id);
+          else rereading.current.delete(applicationId);
           setFailures((previous) =>
             new Map(previous).set(applicationId, outcome.message),
           );
@@ -309,19 +321,26 @@ export function useRunAiQueue({
       : 0;
   return {
     waiting: left(needsRunAi),
-    reading: left(awaitsReading),
+    reading: left(
+      (item) =>
+        awaitsReading(item) || rereading.current.has(item.application_id),
+    ),
     paused,
     failures,
     resume: () => {
       parked.current.clear();
       read.current.clear();
+      rereading.current.clear();
       unknown.current = 0;
       setFailures(new Map());
       setPaused(null);
     },
-    retry: (applicationId) => {
+    retry: (row) => {
+      const applicationId = row.application_id;
       parked.current.delete(applicationId);
       read.current.delete(applicationId);
+      if (awaitsReading(row) || row.document.extraction === "failed")
+        rereading.current.add(applicationId);
       setFailures((previous) => {
         const next = new Map(previous);
         next.delete(applicationId);

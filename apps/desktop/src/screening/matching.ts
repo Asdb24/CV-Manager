@@ -373,6 +373,17 @@ export function awaitsReading(row: BoardRow): boolean {
   );
 }
 
+/** A CV the rescore queue may read now: one nothing has read yet, or one whose last
+ * reading failed for a moment (`retrying`). The API records such a reading as failed,
+ * so the board says "failed", yet it is read again. */
+export function readableNow(row: BoardRow, retrying: boolean): boolean {
+  const { document } = row;
+  return (
+    document.document_id !== null &&
+    (awaitsReading(row) || (retrying && document.upload === "ready"))
+  );
+}
+
 export type RankChange = Readonly<{ before: number; after: number }>;
 
 /**

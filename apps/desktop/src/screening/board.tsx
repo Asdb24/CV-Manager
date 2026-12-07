@@ -239,7 +239,9 @@ function PendingTable({
             (failure !== undefined || (!autoQueue && !row.rubric_matches_run));
           // A CV the rescore queue could not read: it tries again when asked.
           const reread =
-            canWrite && failure !== undefined && awaitsReading(row);
+            canWrite &&
+            failure !== undefined &&
+            (awaitsReading(row) || row.document.extraction === "failed");
           const name = row.candidate_name ?? "ứng viên";
           const change = changes?.get(row.application_id);
           return (
@@ -592,7 +594,7 @@ export function ScreeningBoardPage({
                 rerunning={rerunning}
                 onRerun={(row) => void rerun(row)}
                 onReread={(row) => {
-                  aiQueue.retry(row.application_id);
+                  aiQueue.retry(row);
                 }}
                 canWrite={writer}
                 autoQueue={autoQueue}

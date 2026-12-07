@@ -40,6 +40,7 @@ import {
   pendingRows,
   needsRunAi,
   awaitsReading,
+  readableNow,
   intakeJob,
   rankChanges,
   rankChangeText,
@@ -1232,6 +1233,21 @@ test("reading a CV for a rescore waits when the PDF slots are busy and sets a ba
     kind: "park",
     ms: RUN_AI_RETRY_MS[1],
   });
+});
+
+test("a CV whose reading failed for a moment stays readable for the rescore queue", () => {
+  const failed = { ...statusRow().document, extraction: "failed" };
+  const row = statusRow({ ai_job: null, document: failed });
+  // The API recorded the attempt as failed: only a reading the queue retries goes on.
+  assert.equal(readableNow(row, false), false);
+  assert.equal(readableNow(row, true), true);
+  const pending = { ...statusRow().document, extraction: "pending" };
+  assert.equal(readableNow(statusRow({ document: pending }), false), true);
+  // Never a CV that is not stored and admitted, retried or not.
+  for (const upload of ["none", "receiving", "held"]) {
+    const document = { ...failed, upload, document_id: null };
+    assert.equal(readableNow(statusRow({ document }), true), false);
+  }
 });
 
 // --- Duplicate checks in the confirm table -------------------------------------------
