@@ -1649,8 +1649,6 @@ export interface components {
             archived: boolean;
             /** Criteria */
             criteria: components["schemas"]["CriterionView"][];
-            /** Current Facts */
-            current_facts: number;
             /** Current Revision */
             current_revision: number;
             evidence_policy: components["schemas"]["EvidencePolicy"];

@@ -1136,10 +1136,6 @@
             "title": "Criteria",
             "type": "array"
           },
-          "current_facts": {
-            "title": "Current Facts",
-            "type": "integer"
-          },
           "current_revision": {
             "title": "Current Revision",
             "type": "integer"
@@ -1239,7 +1235,6 @@
           "history",
           "facts",
           "reviewable_facts",
-          "current_facts",
           "evidence_policy",
           "reason_characters",
           "ai",

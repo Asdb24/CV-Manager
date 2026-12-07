@@ -183,7 +183,6 @@ function context(
       },
     ],
     reviewable_facts: 0,
-    current_facts: 0,
     evidence_policy: {
       experience_kinds: ["work_period"],
       levels_by_citations: [3, 4, 5],

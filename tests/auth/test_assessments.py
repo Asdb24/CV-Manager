@@ -559,8 +559,6 @@ def test_unreviewed_extracted_facts_block_the_attestation(recruitment: Recruitme
     context = checked(r.workspace.client.get(path(application), headers=r.recruiter.headers()))
     # Contact data never counts as something to review for scoring.
     assert context["reviewable_facts"] == 1 and context["facts"] == []
-    # No CV upload stands behind that extraction row, so the "Dữ kiện" tab lists nothing.
-    assert context["current_facts"] == 0
     refused = write(r, application, 2)
     assert refused.status_code == 422
     assert refused.json()["code"] == "ASSESSMENT_EVIDENCE_REQUIRED"
