@@ -151,27 +151,22 @@ function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
   );
 }
 
-/** Notes on a row pinned to another rubric than the run's. */
-function RubricNotes({
-  row,
-  runVersion,
-}: {
-  row: BoardRow;
-  runVersion: number;
-}) {
+/** Notes on a row pinned to another rubric than the run's; the table says once what
+ * that means. */
+function RubricNotes({ row }: { row: BoardRow }) {
   if (row.rubric_matches_run) return null;
   const elsewhere = row.confirmed_elsewhere;
   return (
     <>
       <small>
-        Hồ sơ chấm theo bộ tiêu chí phiên bản {row.rubric_version ?? "chưa gắn"}
-        ; ước tính theo phiên bản {runVersion} chỉ để so thứ tự. Muốn có đề xuất
-        AI để chấm, mở chấm điểm rồi chạy AI ở đó.
+        {row.rubric_version === null
+          ? "Chưa gắn bộ tiêu chí"
+          : `Chấm theo bộ tiêu chí phiên bản ${String(row.rubric_version)}`}
       </small>
       {elsewhere && (
         <small>
           Đã xác nhận theo phiên bản {elsewhere.rubric_version} lúc{" "}
-          {formatTimestamp(elsewhere.assessed_at)}.
+          {formatTimestamp(elsewhere.assessed_at)}
         </small>
       )}
     </>
@@ -204,6 +199,8 @@ function PendingTable({
       <TableCaption>
         Thứ tự theo ước tính của AI, chưa phải điểm. Nhân viên mở từng hồ sơ để
         chấm và xác nhận.
+        {rows.some((row) => !row.rubric_matches_run) &&
+          ` Hồ sơ gắn bộ tiêu chí phiên bản khác vẫn được chấm theo phiên bản đó: ước tính theo phiên bản ${String(runVersion)} ở đây chỉ để so thứ tự; muốn có đề xuất AI để chấm, mở chấm điểm rồi chạy AI ở đó.`}
         {changes &&
           ` Cột thứ tự so với lượt “${sourceTitle ?? "trước"}” chỉ xét các hồ sơ có ước tính AI ở cả hai lượt.`}
       </TableCaption>
@@ -246,7 +243,7 @@ function PendingTable({
                 </span>
                 <IntegrityBadge summary={row.integrity} />
                 <small>{stageLabels[row.stage]}</small>
-                <RubricNotes row={row} runVersion={runVersion} />
+                <RubricNotes row={row} />
               </TableCell>
               <TableCell>
                 {progressText(row)}
