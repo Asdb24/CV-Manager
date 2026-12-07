@@ -149,7 +149,7 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên `main`. Thứ tự dưới đây là thứ tự
 sẽ làm; mỗi mục một PR.
 
-### 1. Tài liệu và giấy phép
+### 1. Tài liệu và giấy phép (xong ở PR #36, chờ merge)
 
 - Cập nhật README (tính năng mới, GPU, bỏ web công khai, ghi "AI chưa kiểm định"), thêm file
   `LICENSE` (MIT), ghi rõ phần đã bỏ trong [ACCEPTANCE_LEDGER.md](../product/ACCEPTANCE_LEDGER.md),
