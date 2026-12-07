@@ -671,6 +671,16 @@ class Seeder:
         state = str(status["state"])
         if state not in ("complete", "partial"):
             raise SystemExit(f"DEMO_EXTRACTION_FAILED: {state} {status.get('error_code')}")
+        # The parser the API read with, not the one this script computed: an API started
+        # before a parser change still answers with its old reading.
+        read_with = status.get("definition_digest")
+        if self.parser and read_with != self.parser:
+            raise SystemExit(
+                "DEMO_PARSER_MISMATCH: the API read the CV with another parser than this"
+                " checkout's; restart scripts.dev_stack, then run the seed again"
+            )
+        if isinstance(read_with, str):
+            record["extraction_parser"] = read_with
         return state
 
     def review_facts(self, record: dict[str, Any], fixture: str) -> int:
@@ -715,8 +725,6 @@ class Seeder:
             stale = bool(self.parser) and record.get("extraction_parser") != self.parser
             if stale or record.get("extraction_state") not in ("complete", "partial"):
                 record["extraction_state"] = self.extract(record)
-                if self.parser:
-                    record["extraction_parser"] = self.parser
                 if stale:
                     record["facts_reviewed"] = False
                 self.save(self.state)

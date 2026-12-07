@@ -267,6 +267,8 @@ class FakeApi:
         self.consent_status = "active"
         self.position_revision = 1
         self.reviews: list[str] = []
+        # The parser digest the API reads with.
+        self.parser = "a" * 64
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         method, path = request.method, request.url.path
@@ -357,7 +359,11 @@ class FakeApi:
             stored.append(record)
             return 200, record
         if rest.endswith("/extraction"):
-            return 200, {"state": "complete", "error_code": None}
+            return 200, {
+                "state": "complete",
+                "error_code": None,
+                "definition_digest": self.parser,
+            }
         if rest.endswith("/facts"):
             kinds = ["job_text", "skill", "work_period", "contact"]
             return 200, {
@@ -495,7 +501,9 @@ def test_a_rerun_reads_again_what_another_parser_read(pdf_folder: Path) -> None:
     state = demo_seed.start_state(None, "demo1", False, NOW)
     make_seeder(fake, state, []).seed(FIXTURE, demo_seed.load_manifest(pdf_folder), pdf_folder)
     assert len(extractions(fake)) == 3 and len(fake.reviews) == 4
-    assert all("extraction_parser" not in c for c in state["candidates"].values())
+    # A seed from before this change kept no parser.
+    for record in state["candidates"].values():
+        del record["extraction_parser"]
     current = make_seeder(fake, state, [])
     current.parser = "a" * 64
     current.seed(FIXTURE, demo_seed.load_manifest(pdf_folder), pdf_folder)
@@ -507,6 +515,19 @@ def test_a_rerun_reads_again_what_another_parser_read(pdf_folder: Path) -> None:
     before = len(posts(fake))
     current.seed(FIXTURE, demo_seed.load_manifest(pdf_folder), pdf_folder)
     assert len(posts(fake)) == before
+
+
+def test_an_api_still_on_the_old_parser_stops_the_seed(pdf_folder: Path) -> None:
+    """The API answers with the reading it has: if that is not this checkout's parser, the
+    seed stops instead of recording a reading the API never made."""
+    fake = FakeApi()
+    fake.parser = "b" * 64
+    state = demo_seed.start_state(None, "demo1", False, NOW)
+    seeder = make_seeder(fake, state, [])
+    seeder.parser = "a" * 64
+    with pytest.raises(SystemExit, match="DEMO_PARSER_MISMATCH"):
+        seeder.seed(FIXTURE, demo_seed.load_manifest(pdf_folder), pdf_folder)
+    assert all("extraction_parser" not in c for c in state["candidates"].values())
 
 
 def test_lost_state_replays_the_same_records(pdf_folder: Path) -> None:
