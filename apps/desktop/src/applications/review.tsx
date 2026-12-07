@@ -20,9 +20,11 @@ import {
   type CvPageRequest,
 } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
+import { BLIND_NOTE, blindAlias } from "./blind";
 import { reportCodes } from "./integrity";
 import { IntegrityBadge } from "./integrity-badge";
 import { AssessmentPanel } from "./review/assessment-panel";
+import { BlindPane, BlindToggle, useBlindScoring } from "./review/blind-pane";
 import { FactsTab } from "./review/facts-tab";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
@@ -100,6 +102,7 @@ export function ReviewScreen({
   // Raised by the header badge to open the "Kiểm tra CV" tab.
   const [openIntegrity, setOpenIntegrity] = useState(0);
   const integrity = useIntegrityReport(session, applicationId, factsVersion);
+  const blindOn = useBlindScoring();
   const timeline = useCvTimeline(session, applicationId, factsVersion);
   const shownFacts = useShownFacts(
     session,
@@ -291,7 +294,10 @@ export function ReviewScreen({
         {loaded && (
           <p>
             <strong>
-              {loaded.candidate.display_name ?? "Ứng viên chưa có tên hiển thị"}
+              {blindOn
+                ? blindAlias(loaded.application.id)
+                : (loaded.candidate.display_name ??
+                  "Ứng viên chưa có tên hiển thị")}
             </strong>{" "}
             · {loaded.application.position_title} ·{" "}
             {loaded.application.company_name} · Giai đoạn:{" "}
@@ -309,14 +315,18 @@ export function ReviewScreen({
             }}
           />
         )}
+        {blindOn && <p className="review-blind-note">{BLIND_NOTE}</p>}
       </div>
-      {candidateId && (
-        <Button variant="outline" asChild>
-          <a href={`#candidates/${encodeURIComponent(candidateId)}`}>
-            Về hồ sơ ứng viên
-          </a>
-        </Button>
-      )}
+      <div className="review-heading-actions">
+        <BlindToggle />
+        {candidateId && (
+          <Button variant="outline" asChild>
+            <a href={`#candidates/${encodeURIComponent(candidateId)}`}>
+              Về hồ sơ ứng viên
+            </a>
+          </Button>
+        )}
+      </div>
     </header>
   );
 
@@ -407,14 +417,29 @@ export function ReviewScreen({
         <section
           ref={pane}
           className="review-document"
-          aria-label="CV của ứng viên"
+          aria-label={blindOn ? "Bản chữ AI đọc của CV" : "CV của ứng viên"}
         >
           {paneNotice && (
             <p role="alert" className="application-feedback">
               {paneNotice}
             </p>
           )}
-          {record && shown ? (
+          {blindOn ? (
+            <BlindPane
+              session={session}
+              applicationId={application.id}
+              refreshKey={factsVersion}
+              page={shown?.page ?? 1}
+              quote={
+                shown?.quote ? { text: shown.quote, seq: shown.seq } : null
+              }
+              clearQuote={() => {
+                if (shown) setShown({ ...shown, quote: null });
+                setReturnTo(null);
+              }}
+              actions={back}
+            />
+          ) : record && shown ? (
             <PdfPane
               key={record.id}
               session={session}

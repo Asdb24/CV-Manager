@@ -257,6 +257,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/applications/{application_id}/blind-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report */
+        get: operations["getBlindPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/applications/{application_id}/history": {
         parameters: {
             query?: never;
@@ -1751,6 +1768,38 @@ export interface components {
             ratings: components["schemas"]["RatingInput"][];
             /** Reason */
             reason?: string | null;
+        };
+        /** BlindPage */
+        BlindPage: {
+            /** Page */
+            page: number;
+            /** Text */
+            text: string;
+        };
+        /**
+         * BlindPagesReport
+         * @description `unavailable` while the current CV has no readable extraction under the current parser:
+         *     then `document_id` is null and `pages` is empty.
+         */
+        BlindPagesReport: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Document Id */
+            document_id: string | null;
+            /** Marker */
+            marker: string;
+            /** Pages */
+            pages: components["schemas"]["BlindPage"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "unavailable";
+            /** Version Number */
+            version_number: number | null;
         };
         /** BoardRow */
         BoardRow: {
@@ -5431,6 +5480,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssessmentResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    getBlindPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindPagesReport"];
                 };
             };
             /** @description Unauthorized */

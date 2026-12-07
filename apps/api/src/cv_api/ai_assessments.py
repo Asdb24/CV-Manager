@@ -234,8 +234,9 @@ def _pages(extraction: Extraction) -> list[str]:
     return texts
 
 
-def evaluation_input(source: Mapping[str, Any]) -> EvaluationInput | str:
-    """AI 1's input from cv.ai_assessment_source_v1, or the code the job fails with."""
+def redacted_pages(source: Mapping[str, Any]) -> tuple[Extraction, list[Locator], list[str]] | str:
+    """The source's extraction with its page texts redacted as AI 1 is given them, or the code
+    a job fails with. The blind view (cv_api.blind) shows these same pages."""
     if source.get("extraction") is None:
         return CV_TEXT_MISSING
     try:
@@ -255,10 +256,18 @@ def evaluation_input(source: Mapping[str, Any]) -> EvaluationInput | str:
             texts, extraction.assertions, limit_reached=coverage.assertion_limit_reached
         )
     try:
-        pages = redact_pages(texts, hidden)
+        return extraction, hidden, redact_pages(texts, hidden)
     except ValueError:
         # A contact or private span that cannot be placed cannot be proven hidden.
         return CV_TEXT_INVALID
+
+
+def evaluation_input(source: Mapping[str, Any]) -> EvaluationInput | str:
+    """AI 1's input from cv.ai_assessment_source_v1, or the code the job fails with."""
+    redacted = redacted_pages(source)
+    if isinstance(redacted, str):
+        return redacted
+    extraction, hidden, pages = redacted
     facts: list[ReviewedFact] = []
     for review in source.get("reviews", []):
         index = int(review["item"]) - 1

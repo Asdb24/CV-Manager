@@ -1,0 +1,149 @@
+"""Blind scoring read: the CV staff see is the text the AI reads, without the person."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+from uuid import uuid4
+
+import pytest
+from cv_api.ai_assessments import redacted_pages
+from cv_api.app import create_app
+from cv_api.blind import BlindPages
+from cv_api.integrity import IntegritySignals
+from cv_foundation.settings import Component, Profile, Resources, load_settings
+from cv_worker.local_ai.ai1 import EvaluationInput, ai1_cv_message
+from cv_worker.local_ai.citations import REDACTED
+from cv_worker.local_ai.prompts import neutralized
+from cv_worker.pdf_normalization import Extraction, normalize_pdf_pages
+from cv_worker.pdf_text import Page
+
+ROOT = Path(__file__).resolve().parents[2]
+PATH = "/staff/v1/applications/{application_id}/blind-pages"
+RESOURCES = cast(Resources, SimpleNamespace(max_pdf_pages=100, max_text_characters=500000))
+
+NAME = "Lê Thị Hồng Nhung"
+EMAIL = "nhung.le.hu.cau@example.invalid"
+PHONE = "0912 345 678"
+CV = (
+    f"{NAME}\n"
+    f"Email: {EMAIL}\n"
+    f"Điện thoại: {PHONE}\n"
+    "Ngày sinh: 12/04/1996\n"
+    "Giới tính: Nữ\n"
+    "Kinh nghiệm\n"
+    "03/2019 – nay: Kế toán tổng hợp, Công ty Mẫu C\n"
+    "Kỹ năng: Excel, MISA, báo cáo thuế\n"
+)
+SECOND = "Học vấn\n2014 – 2018: Đại học Kinh tế Mẫu, ngành Kế toán\n"
+
+
+def extracted(*texts: str) -> Extraction:
+    pages = [
+        Page(page=n, state="extracted", text=text, reason=None)
+        for n, text in enumerate(texts, start=1)
+    ]
+    return normalize_pdf_pages(pages, content_digest="0" * 64)
+
+
+class FakeTx:
+    def __init__(self, source: dict[str, Any]) -> None:
+        self.source = source
+        self.statements: list[str] = []
+
+    def execute(self, statement: str, parameters: tuple[Any, ...]) -> Any:
+        self.statements.append(statement)
+        assert "integrity_source_v1" in statement, statement
+        return SimpleNamespace(fetchone=lambda: (self.source,))
+
+
+class FakeSignals(IntegritySignals):
+    def __init__(self, tx: FakeTx) -> None:
+        super().__init__(cast(Any, None), RESOURCES)
+        self.tx = tx
+
+    @contextmanager
+    def transaction(self, proof: str) -> Iterator[Any]:
+        assert proof == "proof"
+        yield self.tx
+
+
+def source(extraction: Extraction | None) -> dict[str, Any]:
+    if extraction is None:
+        return {
+            "application_id": str(uuid4()),
+            "document_id": None,
+            "version_number": None,
+            "result_digest": None,
+            "extraction": None,
+        }
+    return {
+        "application_id": str(uuid4()),
+        "document_id": str(uuid4()),
+        "version_number": 3,
+        "result_digest": "a" * 64,
+        "extraction": extraction.model_dump(mode="json"),
+    }
+
+
+def read(row: dict[str, Any]) -> Any:
+    tx = FakeTx(row)
+    report = BlindPages(FakeSignals(tx)).report("proof", uuid4())
+    assert len(tx.statements) == 1
+    return report
+
+
+def test_the_blind_pages_hide_the_person_and_keep_the_work() -> None:
+    report = read(source(extracted(CV, SECOND)))
+    assert report.state == "ready"
+    assert report.version_number == 3
+    assert report.marker == REDACTED
+    assert [page.page for page in report.pages] == [1, 2]
+    text = "\n".join(page.text for page in report.pages)
+    for personal in (NAME, EMAIL, PHONE, "12/04/1996", "Nữ\n"):
+        assert personal not in text, personal
+    assert REDACTED in text
+    assert "Kế toán tổng hợp, Công ty Mẫu C" in text
+    assert "Excel, MISA, báo cáo thuế" in text
+    assert "Đại học Kinh tế Mẫu" in report.pages[1].text
+
+
+def test_the_blind_pages_are_the_text_the_ai_reads() -> None:
+    row = source(extracted(CV, SECOND))
+    redacted = redacted_pages(row)
+    assert not isinstance(redacted, str)
+    # The CV turn reads only the pages; the rest of the input does not reach it.
+    message = ai1_cv_message(EvaluationInput.model_construct(pages=redacted[2]))
+    for page in read(row).pages:
+        assert neutralized(page.text) in message
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        source(None),
+        {**source(extracted(CV)), "extraction": {"not": "an extraction"}},
+        {**source(extracted(CV)), "result_digest": None},
+        source(extracted("   ")),
+    ],
+)
+def test_without_a_readable_cv_the_view_is_unavailable(row: dict[str, Any]) -> None:
+    report = read(row)
+    assert report.state == "unavailable"
+    assert (report.document_id, report.version_number, report.pages) == (None, None, [])
+
+
+def test_the_api_serves_one_read_of_the_blind_pages() -> None:
+    settings = load_settings(ROOT / "infra/config/test.json", Profile.TEST, Component.API)
+    operation = create_app(settings).openapi()["paths"][PATH]
+    assert set(operation) == {"get"}
+    assert operation["get"]["operationId"] == "getBlindPages"
+    assert operation["get"]["tags"] == ["staff"]
+    assert {"401", "403", "404", "503"} <= set(operation["get"]["responses"])
+    schema = json.loads((ROOT / "contracts/generated/staff.openapi.json").read_bytes())
+    assert schema["paths"][PATH]["get"]["operationId"] == "getBlindPages"
+    assert {"BlindPagesReport", "BlindPage"} <= set(schema["components"]["schemas"])

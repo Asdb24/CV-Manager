@@ -15,7 +15,9 @@ import {
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Badge } from "@cv/ui/reference/components/ui/badge";
 import { Button } from "@cv/ui/reference/components/ui/button";
+import { candidateName } from "../applications/blind";
 import { QuotePdfDialog } from "../applications/review/ai-tab";
+import { useBlindScoring } from "../applications/review/blind-pane";
 import { mandatoryText } from "../applications/review/criterion-row";
 import type { Criterion } from "../applications/review/draft";
 import { totalLabel } from "../applications/review/draft";
@@ -193,7 +195,11 @@ function useContexts(session: MemorySessionState, applicationIds: string[]) {
 }
 
 /** Candidate names from the position's list; a missing list leaves numbered names. */
-function columnsOf(contexts: AssessmentContext[], rows: ReportRows): Column[] {
+function columnsOf(
+  contexts: AssessmentContext[],
+  rows: ReportRows,
+  blindOn: boolean,
+): Column[] {
   return contexts.map((context, index) => {
     const row =
       rows.kind === "ready"
@@ -203,7 +209,14 @@ function columnsOf(contexts: AssessmentContext[], rows: ReportRows): Column[] {
         : undefined;
     return {
       context,
-      name: row?.candidate_name ?? `Hồ sơ ${String(index + 1)}`,
+      name: candidateName(
+        {
+          application_id: context.application_id,
+          candidate_name: row?.candidate_name,
+        },
+        blindOn,
+        `Hồ sơ ${String(index + 1)}`,
+      ),
     };
   });
 }
@@ -227,7 +240,8 @@ function Comparison({
 }) {
   const { state, retry } = useContexts(session, applicationIds);
   const { state: rows } = useReportRows(session, positionId);
-  const pdf = usePdfDialog(session);
+  const blindOn = useBlindScoring();
+  const pdf = usePdfDialog(session, blindOn);
   const title =
     rows.kind === "ready" ? (rows.rows[0]?.position_title ?? null) : null;
   const again = `#${compareHash(positionId)}`;
@@ -263,11 +277,14 @@ function Comparison({
             lại hồ sơ từ danh sách của vị trí.
           </p>
         ) : sameRubric(state.contexts) ? (
-          <CompareTable columns={columnsOf(state.contexts, rows)} pdf={pdf} />
+          <CompareTable
+            columns={columnsOf(state.contexts, rows, blindOn)}
+            pdf={pdf}
+          />
         ) : (
           <RubricMismatch
             positionId={positionId}
-            columns={columnsOf(state.contexts, rows)}
+            columns={columnsOf(state.contexts, rows, blindOn)}
           />
         ))}
       {pdf.notice && (
@@ -291,7 +308,7 @@ function Comparison({
 }
 
 /** Opens a cited page of one application's CV in a dialog, as the review panel does. */
-function usePdfDialog(session: MemorySessionState) {
+function usePdfDialog(session: MemorySessionState, blindOn: boolean) {
   const [viewer, setViewer] = useState<QuoteViewer | null>(null);
   const [opening, setOpening] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -305,6 +322,13 @@ function usePdfDialog(session: MemorySessionState) {
   const open = useCallback(
     (applicationId: string, request: CvPageRequest, missing: string) => {
       pending.current?.abort();
+      if (blindOn) {
+        // The PDF shows who the candidate is; the review screen shows the text the AI read.
+        setNotice(
+          "Đang chấm ẩn danh nên màn so sánh không mở tệp CV. Mở màn hình đánh giá của hồ sơ để xem bản chữ AI đọc.",
+        );
+        return;
+      }
       const controller = new AbortController();
       pending.current = controller;
       setNotice(null);
@@ -334,7 +358,7 @@ function usePdfDialog(session: MemorySessionState) {
           if (!controller.signal.aborted) setOpening(false);
         });
     },
-    [session],
+    [session, blindOn],
   );
   return {
     viewer,

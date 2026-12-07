@@ -1,0 +1,162 @@
+// Blind scoring: while it is on, the screens where staff score show an alias instead of the
+// candidate's name, and the review screen shows the CV as the AI reads it instead of the PDF.
+// A preference of this computer, kept across restarts. Type imports only, so Node can run
+// this file in tests.
+import type { components } from "../../../../packages/api-client/src/generated/staff";
+import type { MemorySessionState } from "@cv/api-client/session";
+
+export type BlindPagesReport = components["schemas"]["BlindPagesReport"];
+
+const KEY = "cv-manager.blind-scoring";
+
+/** What blind scoring hides and what it cannot, shown while it is on. */
+export const BLIND_NOTE =
+  "Đang chấm ẩn danh: tên ứng viên được thay bằng bí danh, CV hiện đúng bản chữ AI đọc (tên, liên hệ và các dòng thông tin cá nhân có nhãn như tuổi, giới tính đã được ẩn). Những chi tiết không có nhãn như trường học, nơi làm việc vẫn có thể cho biết ứng viên là ai.";
+
+export const BLIND_FAILED =
+  "Chưa đọc được bản chữ của CV. Kiểm tra kết nối rồi bấm Thử lại.";
+
+function stored(): boolean {
+  try {
+    return globalThis.localStorage.getItem(KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+let blind: boolean | null = null;
+const listeners = new Set<() => void>();
+
+export function blindScoring(): boolean {
+  blind ??= stored();
+  return blind;
+}
+
+export function setBlindScoring(on: boolean): void {
+  blind = on;
+  try {
+    if (on) globalThis.localStorage.setItem(KEY, "on");
+    else globalThis.localStorage.removeItem(KEY);
+  } catch {
+    // Storage blocked or full: the choice lasts until the app closes.
+  }
+  for (const listener of listeners) listener();
+}
+
+export function subscribeBlindScoring(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** A stable alias for one application, such as "Ứng viên #3F2A" (FNV-1a of its id). */
+export function blindAlias(applicationId: string): string {
+  let hash = 0x811c9dc5;
+  for (const char of applicationId.toLowerCase()) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const code = (hash >>> 0).toString(16).toUpperCase().padStart(8, "0");
+  return `Ứng viên #${code.slice(0, 4)}`;
+}
+
+/** The name a scoring screen shows for an application's candidate. */
+export function candidateName(
+  row: { application_id: string; candidate_name?: string | null | undefined },
+  blindOn: boolean,
+  fallback: string,
+): string {
+  if (blindOn) return blindAlias(row.application_id);
+  return row.candidate_name ?? fallback;
+}
+
+export type BlindPiece = {
+  text: string;
+  kind: "text" | "hidden" | "quote";
+};
+
+/**
+ * A page cut into plain text, hidden parts (the marker) and the cited quote, if the page
+ * holds it. A quote is matched with its spaces folded, as a citation may wrap lines.
+ */
+export function blindPieces(
+  text: string,
+  marker: string,
+  quote: string | null,
+): BlindPiece[] {
+  const quoted = quote ? findQuote(text, quote) : null;
+  const pieces: BlindPiece[] = [];
+  const plain = (from: number, to: number) => {
+    let cursor = from;
+    while (cursor < to) {
+      const at = marker ? text.indexOf(marker, cursor) : -1;
+      if (at === -1 || at + marker.length > to) {
+        pieces.push({ text: text.slice(cursor, to), kind: "text" });
+        return;
+      }
+      if (at > cursor)
+        pieces.push({ text: text.slice(cursor, at), kind: "text" });
+      pieces.push({ text: marker, kind: "hidden" });
+      cursor = at + marker.length;
+    }
+  };
+  if (!quoted) plain(0, text.length);
+  else {
+    plain(0, quoted.start);
+    pieces.push({ text: text.slice(quoted.start, quoted.end), kind: "quote" });
+    plain(quoted.end, text.length);
+  }
+  return pieces.filter((piece) => piece.text !== "");
+}
+
+function findQuote(
+  text: string,
+  quote: string,
+): { start: number; end: number } | null {
+  const words = quote.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return null;
+  const escaped = words.map((word) =>
+    word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  );
+  const match = new RegExp(escaped.join("\\s+"), "u").exec(text);
+  return match
+    ? { start: match.index, end: match.index + match[0].length }
+    : null;
+}
+
+export class BlindRequestError extends Error {
+  // A plain field, not a parameter property: Node strips types but does not compile them.
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+    this.name = "BlindRequestError";
+  }
+}
+
+/** The application's current CV as the AI reads it. */
+export async function getBlindPages(
+  session: MemorySessionState,
+  applicationId: string,
+  signal?: AbortSignal,
+): Promise<BlindPagesReport> {
+  const result = await session
+    .client()
+    .GET("/staff/v1/applications/{application_id}/blind-pages", {
+      params: { path: { application_id: applicationId } },
+      signal: signal ?? null,
+    });
+  if (result.data !== undefined && result.response.ok) return result.data;
+  const error: unknown = result.error;
+  if (
+    typeof error === "object" &&
+    error &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    "message" in error &&
+    typeof error.message === "string"
+  )
+    throw new BlindRequestError(error.code, error.message);
+  throw new BlindRequestError("BLIND_REQUEST_FAILED", BLIND_FAILED);
+}

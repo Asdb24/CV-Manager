@@ -41,6 +41,8 @@ from cv_api.assessments import AssessmentError, Assessments
 from cv_api.auth_boundary import AuthenticationBoundary, pdf_slots
 from cv_api.auth_routes import proof, router
 from cv_api.authentication import Authentication, AuthenticationError
+from cv_api.blind import BlindPages
+from cv_api.blind_routes import router as blind_router
 from cv_api.candidate_routes import router as candidate_router
 from cv_api.candidate_validation import project_validation as candidate_validation
 from cv_api.candidates import CandidateError, Candidates
@@ -181,6 +183,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     integrity = IntegritySignals(authentication, settings.resources)
     app.include_router(integrity_router(integrity))
     app.include_router(timeline_router(CvTimeline(integrity)))
+    app.include_router(blind_router(BlindPages(integrity)))
     app.include_router(
         screening_router(
             Screening(authentication, settings.resources, settings.screening, integrity),
