@@ -1,7 +1,21 @@
-# Trạng thái lộ trình 6 tuần
+# Trạng thái dự án
 
-Cập nhật 25/11/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
-local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Đọc file này trước khi làm tiếp.
+Cập nhật 08/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
+dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
+này trước khi làm tiếp.
+
+Quyết định của chủ dự án còn hiệu lực:
+
+- Chỉ làm bản offline trên Windows (01/12/2026). Website công khai, chế độ kết nối HTTPS và
+  máy chủ trung tâm (phase 26–29, 37 phần kết nối, 42) đã bỏ khỏi phạm vi.
+- Làm đủ bộ cài (08/12/2026): ứng dụng tự chạy PostgreSQL, API và AI; có màn hình thiết lập lần
+  đầu; bộ cài NSIS cho từng người dùng và bản portable, build trên GitHub-hosted Windows Actions.
+- Không làm kiểm định AI độc lập (08/12/2026): chủ dự án không gán nhãn 24 CV phát triển và không
+  viết 12 CV holdout. AI vẫn bật; ứng dụng và README ghi rõ AI chỉ đề xuất và chưa qua kiểm định.
+- Dữ liệu hết hạn đồng ý (08/12/2026): quản trị viên xem danh sách rồi chọn xóa vĩnh viễn, có
+  xác nhận; ứng dụng không tự xóa.
+- Giấy phép mã nguồn: MIT (08/12/2026).
 
 ## Đã xong
 
@@ -95,39 +109,115 @@ Bản thiết kế và các quyết định của chủ dự án: [docs/design/M
 - Đọc kỹ giấy phép LFM Open License v1.0 của d1 trước khi thương mại hoá (xem mục 8 của
   [AI_QUALIFICATION.md](AI_QUALIFICATION.md)).
 
+### M2 phần còn lại và chuẩn bị demo giữa kỳ (PR #15–#23, 28/11–02/12/2026)
+
+- Bộ 24 CV phát triển tổng hợp, công cụ `scripts/ai_dev_eval.py`, chặn AI ở realm server (#15,
+  #16).
+- Bộ đọc PDF đọc được CV xuất từ Word và Chromium (#17), sửa thêm mốc "– nay" và tiêu đề mục
+  (#28, 05/12).
+- Màn hình đánh giá chia đôi, điểm theo tiêu chí (#18); ứng dụng sẵn sàng cho giáo viên tự dùng
+  thử, cảnh báo trước thao tác phá dữ liệu (#22); tải lại cửa sổ không mất phiên (#23).
+- Script dữ liệu mẫu, sao lưu/khôi phục dữ liệu demo và mở ứng dụng bằng một cú bấm (#19).
+- M3 báo cáo: báo cáo theo vị trí, số liệu tổng hợp và xuất CSV (#20).
+- README tiếng Việt: đề tài, công nghệ, chức năng, cài đặt và chạy (#21).
+
+### Kế hoạch nâng cấp 9 đợt sau demo (PR #24–#35, 04/12–07/12/2026)
+
+1. Màn hình chấm điểm gọn: 4 tab và thanh tổng điểm dính (#24).
+2. So sánh 2–4 hồ sơ cùng vị trí theo từng tiêu chí (#26).
+3. Sàng lọc lô: kéo thả nhiều CV, bảng xếp hạng cập nhật dần, ước tính AI có nhãn riêng và không
+   bao giờ là điểm (#27, migration 0054).
+4. Gợi ý "Cần xem lại CV": chữ ẩn, dòng chèn lệnh, nhồi từ khóa (#29, migration 0055).
+5. Trợ lý AI soạn bản nháp bộ tiêu chí bằng trò chuyện; bản nháp phải được duyệt như cũ (#25).
+6. Chấm lại cả lô theo bộ tiêu chí mới, hồ sơ vẫn gắn bộ tiêu chí cũ (#32, #33, migration 0056).
+7. Dòng thời gian CV ở tab Dữ kiện: khoảng trống, trùng thời gian, số năm kinh nghiệm (#30).
+8. Chấm ẩn danh: bí danh thay tên ở mọi màn chấm, ô CV hiện đúng bản chữ AI đọc, tên được ẩn cả
+   trong trích dẫn và dữ kiện (#34).
+9. Kiểm tra công bằng: bản sinh đôi của CV đổi tên, giới tính, tuổi, quê quán; so sánh đầu vào
+   AI và chạy AI cho cả hai bản; chỉ lưu số lượng và mức (#35, migration 0057).
+
+Ngoài kế hoạch: AI tự chọn GPU mạnh nhất (CUDA, rồi Vulkan), lỗi thì lùi về CPU; CUDA trên RTX
+4060 nhanh hơn CPU khoảng 4–7 lần (#31, [GPU_DEVICE.md](../design/GPU_DEVICE.md)). Runtime GPU
+cài riêng từng máy bằng `uv run python -m scripts.gpu_backend install`.
+
+Mỗi PR có test, một lượt rà soát độc lập và kiểm tra đầy đủ ở máy (format, lint, tsc, mypy,
+migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI thật chạy trên
+`main` sau mỗi đợt và đều xanh. Head schema hiện tại: `0057_fairness_check`.
+
 ## Còn lại
 
-### Kiểm định AI của M2
+Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên `main`. Thứ tự dưới đây là thứ tự
+sẽ làm; mỗi mục một PR.
 
-- Bộ 24 CV phát triển tổng hợp nằm trong `tests/fixtures/ai/corpus/dev/`, kèm mẫu nhãn trống.
-  Nhãn do chủ dự án (và giáo viên) ghi, không phải agent.
-- Chạy kiểm định một lần trên 12 CV holdout (Q1–Q6, R1–R3, xem
-  [AI_QUALIFICATION.md](AI_QUALIFICATION.md)). Chưa đạt thì phát hành với AI tắt ("AI chưa đạt
-  kiểm định"); chấm điểm thủ công vẫn dùng được.
+### 1. Tài liệu và giấy phép
 
-### M3–M5 (tuần 3–6)
+- Cập nhật README (tính năng mới, GPU, bỏ web công khai, ghi "AI chưa kiểm định"), thêm file
+  `LICENSE` (MIT), ghi rõ phần đã bỏ trong [ACCEPTANCE_LEDGER.md](../product/ACCEPTANCE_LEDGER.md),
+  [PHASE_ROADMAP.md](../architecture/PHASE_ROADMAP.md) và RELEASE_CONTRACT.
+- `DEVELOPMENT.md`: mặc định thiết bị AI (schema `cpu`, cấu hình phát triển `auto`, test `cpu`).
 
-- M3: báo cáo, xuất CSV/PDF, nhập lô 100 CV, Rust giám sát PostgreSQL nhúng + API + AI,
-  cấu hình nạp lúc chạy, thiết lập lần đầu.
-- M4: sao lưu/khôi phục, nâng cấp, bộ cài NSIS và bản portable; phần kết nối/công khai.
-- M5: cài trên máy Windows sạch, HTTPS, rà bảo mật và quyền riêng tư, đo 100 CV, hướng dẫn
-  sử dụng, kịch bản demo bảo vệ.
-- Đường cắt: nếu hết tuần 4 còn chậm, phần kết nối/công khai để "sau bảo vệ". Bản cài offline
-  có AI là bắt buộc.
+### 2. Quyền riêng tư: xóa dữ liệu và lưu giữ
+
+- Đã có ở SQL: `cv.erase_scope` xóa dây chuyền mọi dữ liệu của một phạm vi riêng tư.
+- Còn thiếu: route API chỉ cho quản trị viên, hộp thoại xóa vĩnh viễn có xác nhận và biên nhận
+  trong desktop; dọn tệp PDF trên đĩa sau khi xóa (gọi `reconcile` lúc khởi động và sau mỗi lần
+  xóa); danh sách hồ sơ hết hạn đồng ý để quản trị viên chọn xóa; test chứng minh xóa xong không
+  còn dấu vết trong bảng và thư mục tài liệu.
+
+### 3. Sao lưu và khôi phục (phase 38)
+
+- Hiện chỉ có `scripts/demo_snapshot.py` cho dữ liệu demo.
+- Còn thiếu: lệnh hoặc màn hình sao lưu cho quản trị viên (dump cơ sở dữ liệu, PDF, manifest,
+  phiên bản schema) ra thư mục tự chọn; khôi phục được trên máy mới (gắn lại thư mục tài liệu);
+  nhật ký xóa ngoài cơ sở dữ liệu để bản sao lưu cũ hơn một lần xóa không làm sống lại dữ liệu
+  đã xóa (DAT-007); test sao lưu, xóa, khôi phục trên PostgreSQL thật.
+
+### 4. Xuất PDF (REP-002)
+
+- CSV đã có. Còn báo cáo đánh giá PDF tiếng Việt cho từng hồ sơ: tiêu chí, mức, trọng số, căn
+  cứ kèm trang, tiêu chí bắt buộc, tổng và khuyến nghị, phiên bản bộ tiêu chí.
+
+### 5. Lô 100 CV và đo tài nguyên (phase 32, 44)
+
+- Trần một lượt sàng lọc hiện là 50 CV; nâng lên 100.
+- Sinh 100 CV PDF tổng hợp; script chạy cả lô qua API thật, ghi thời gian, lỗi, trích dẫn và đỉnh
+  bộ nhớ của cả cây tiến trình (PostgreSQL, API, llama-server, desktop); ghi thêm VRAM khi chạy
+  GPU.
+
+### 6. Đóng gói và bộ cài (phase 34–36, 40)
+
+- Rust trong `apps/desktop/src-tauri` hiện chỉ là vỏ (`main.rs` 32 dòng). Còn phải làm:
+  - Rust tự chạy PostgreSQL riêng của ứng dụng (initdb vào LocalAppData, cổng loopback, chờ sẵn
+    sàng, tắt sạch), Python riêng của ứng dụng cho API, rồi mới mở giao diện; AI vẫn do API giám
+    sát như hiện tại.
+  - Cấu hình lúc chạy cho bản phát hành (`infra/config/standalone.json`, release manifest), bỏ
+    chặn profile phát hành ở desktop.
+  - Màn hình thiết lập lần đầu: tạo quản trị viên, gọi `POST /auth/v1/bootstrap`.
+  - Công thức tải payload có ghim SHA-256 (PostgreSQL 18, Python embeddable cùng wheel, llama.cpp
+    CPU/CUDA/Vulkan, 2 mô hình GGUF, WebView2 Fixed Version) và danh mục giấy phép.
+  - Bộ cài NSIS cho từng người dùng và bản portable, build bằng workflow `release.yml` trên
+    GitHub-hosted Windows, tải artifact kèm SHA-256. Mô hình khoảng 5 GB có thể vượt giới hạn
+    tệp của NSIS; khi đó tách gói mô hình.
+- Ký số bộ cài: không làm (tốn phí); hướng dẫn cài ghi rõ cảnh báo SmartScreen.
+
+### 7. Nâng cấp bản đã cài (phase 39, phần offline)
+
+- Sau khi có bộ cài: sao lưu trước khi nâng cấp, chạy migration, kiểm tra, lùi lại khi lỗi.
+
+### 8. Bảo mật, kiểm thử và bàn giao (phase 33, 41, 43, 45)
+
+- Test đầu-cuối trên dev stack thật (không giả lập API) cho cả luồng chấm điểm.
+- Quét lỗ hổng phụ thuộc (pip-audit, npm audit, cargo audit); rà log không chứa chữ CV hay bí mật;
+  rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768).
+- Hướng dẫn sử dụng tiếng Việt cho nhân viên; hướng dẫn vận hành (cài, dữ liệu nằm đâu, GPU,
+  sao lưu/khôi phục, nâng cấp, xóa dữ liệu); bảng truy vết yêu cầu → mã/test/bằng chứng.
+- Kiểm định trên máy Windows sạch, ngắt mạng, cho cả bộ cài và bản portable (cần máy hoặc VM
+  sạch).
 
 ## Việc của chủ dự án
 
 - Đổi mật khẩu tài khoản demo đã lộ trong chat trước đây.
-- Merge M2: đã xong (PR #14, 24/11/2026).
-- Gán nhãn 24 CV phát triển, nếu được thì cùng giáo viên (xem mục 2 của
-  [AI_QUALIFICATION.md](AI_QUALIFICATION.md)): mỗi tiêu chí một mức 1–5 hoặc "Chưa rõ", chỉ dựa
-  vào mô tả mức trong rubric, ghi vào `tests/fixtures/ai/corpus/dev/<nhóm>/labels.json` (mẫu
-  trống; người A là chủ dự án, người B là giáo viên). Ghi nhãn trước khi xem bất kỳ kết quả AI
-  nào của CV đó và trước khi đọc `coverage.json` của nhóm. Làm theo
-  [hướng dẫn gán nhãn](../../tests/fixtures/ai/corpus/dev/HUONG_DAN_GAN_NHAN.md); phiếu đọc của
-  mỗi nhóm tạo bằng `uv run python -m scripts.ai_corpus sheet G1`.
-- Tự viết 12 CV holdout tổng hợp cùng nhãn của chúng vào `.local/ai-corpus/holdout/`, ngoài
-  Git. Agent không bao giờ đọc thư mục này.
-- Sau đó chạy `scripts/ai_dev_eval.py` trên 24 CV phát triển đã gán nhãn. Khi các chỉ số đạt
-  ngưỡng thì đóng băng định nghĩa AI và chạy kiểm định một lần trên holdout (mục 6 của
-  [AI_QUALIFICATION.md](AI_QUALIFICATION.md)).
+- Chuẩn bị một máy hoặc máy ảo Windows 11 sạch để thử bộ cài khi có artifact.
+- Xác nhận được phép phân phối lại mô hình LiquidAI d1-3B (giấy phép LFM Open License v1.0) và các
+  DLL CUDA của NVIDIA trong bộ cài; nếu không, bộ cài chỉ kèm runtime CPU và người dùng tự cài
+  runtime GPU.
