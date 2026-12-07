@@ -670,3 +670,30 @@ export function runAiOutcome(
     return { kind: "fail", message: error.message };
   return { kind: "pause", message: error.message };
 }
+
+/** How long a CV waits when the PDF slots are taken before it is read again. */
+export const READ_CV_BUSY_RETRY_MS = 15_000;
+
+/**
+ * What the rescore queue does with the answer to reading one CV. Busy PDF slots and
+ * unknown outcomes are tried again later; a refusal about this candidate or its PDF
+ * sets the row aside (staff open it themselves); anything else pauses the queue.
+ */
+export function readCvOutcome(
+  error: unknown,
+  unknownInARow: number,
+): RunAiOutcome {
+  if (error === null || error === undefined) return { kind: "queued" };
+  if (
+    error instanceof IntakeError &&
+    (error.code === "PDF_EXTRACTION_BUSY" || error.code === "PDF_UPLOAD_BUSY")
+  )
+    return { kind: "park", ms: READ_CV_BUSY_RETRY_MS };
+  if (
+    error instanceof IntakeError &&
+    error.refused &&
+    /^(PDF_|CANDIDATE_|STORAGE_|DOCUMENT_|EXTRACTION_)/u.test(error.code)
+  )
+    return { kind: "fail", message: error.message };
+  return runAiOutcome(error, unknownInARow);
+}

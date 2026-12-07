@@ -136,6 +136,38 @@ export async function rescoreRun(
   );
 }
 
+/** Read a stored CV with the current parser, as "Trích xuất dữ kiện" does: the
+ * candidate's current revision, then the extraction. The answer is the reading's
+ * state; the API reads the PDF before it answers. */
+export async function readCv(
+  session: MemorySessionState,
+  candidateId: string,
+  documentId: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const candidate = await call(() =>
+    session.client().GET("/staff/v1/candidates/{candidate_id}", {
+      params: { path: { candidate_id: candidateId } },
+      signal: signal ?? null,
+    }),
+  );
+  const status = await call(() =>
+    session
+      .client()
+      .POST(
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
+        {
+          params: {
+            path: { candidate_id: candidateId, document_id: documentId },
+            query: { revision: candidate.revision },
+          },
+          signal: signal ?? null,
+        },
+      ),
+  );
+  return status.state;
+}
+
 /** Queue the AI for an application of the run, on the run's rubric. */
 export async function runAi(
   session: MemorySessionState,
