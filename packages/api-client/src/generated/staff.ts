@@ -2718,7 +2718,9 @@ export interface components {
         };
         /**
          * ErasureDueItem
-         * @description A candidate whose consent has ended. No name or contact: those close with consent.
+         * @description A candidate staff can no longer open: consent expired or withdrawn, or (`policy_ended`)
+         *     a policy pinned on the record no longer in force, in which case there is no end date. No
+         *     name or contact: those close with the record.
          */
         ErasureDueItem: {
             /** Applications */
@@ -2728,16 +2730,13 @@ export interface components {
              * Format: uuid
              */
             candidate_id: string;
-            /**
-             * Consent Ended At
-             * Format: date-time
-             */
-            consent_ended_at: string;
+            /** Consent Ended At */
+            consent_ended_at: string | null;
             /**
              * Consent Status
              * @enum {string}
              */
-            consent_status: "expired" | "withdrawn";
+            consent_status: "expired" | "withdrawn" | "policy_ended";
             /** Erasure Allowed */
             erasure_allowed: boolean;
             /** Positions */

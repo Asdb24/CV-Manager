@@ -266,3 +266,12 @@
   padding: 8px 0;
   border-block-end: 1px solid var(--border);
 }
+.erasure-due-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.erasure-due-actions .candidate-erasure {
+  margin-block: 0;
+}

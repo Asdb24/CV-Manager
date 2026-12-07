@@ -5,10 +5,17 @@ cv.erase_scope) in one transaction, then storage maintenance (Documents.reconcil
 nothing left, which deletes the erased PDFs from disk and marks each request verified. Reading
 the due list also finishes any maintenance an earlier erasure left (the API stopped between the
 two, say). Maintenance needs a staff session, so it runs only inside these admin requests.
+
+Once the first transaction has committed, the data is gone and nothing can undo it, so
+whatever happens next the request answers with a receipt: maintenance stops after a time
+budget, and a status that cannot be read is reported as files still pending, never as a failed
+erasure.
 """
 
 from __future__ import annotations
 
+import logging
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -22,12 +29,17 @@ from cv_api.documents import DocumentError, Documents
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
 from cv_api.integrity import IntegrityError
 
+logger = logging.getLogger(__name__)
+
 DUE_LIMIT = 200
 # Final request states: files deleted and checked (verified), or none to delete
 # (database_purged).
 DONE = frozenset({"verified", "database_purged"})
 # Maintenance passes per request; each deletes up to the storage policy's batch of files.
 MAINTENANCE_PASSES = 20
+# Maintenance stops after this long, well inside the desktop's request deadline; what is left
+# is finished the next time an admin opens the due list.
+MAINTENANCE_BUDGET_S = 4.0
 
 ERRORS: dict[str, tuple[int, str]] = {
     "CANDIDATE_NOT_FOUND": (
@@ -36,6 +48,10 @@ ERRORS: dict[str, tuple[int, str]] = {
     ),
     "STAFF_ACCESS_DENIED": (403, "Chỉ quản trị viên được xóa dữ liệu ứng viên."),
     "ERASURE_POLICY_REQUIRED": (
+        409,
+        "Chính sách xóa dữ liệu của hồ sơ không cho phép xóa lúc này.",
+    ),
+    "ERASURE_AUTH_REVOKED": (
         409,
         "Chính sách xóa dữ liệu của hồ sơ không cho phép xóa lúc này.",
     ),
@@ -63,10 +79,11 @@ class Erasure:
         except PersistenceError as error:
             if session_lost(error):
                 raise IntegrityError("AUTH_DENIED", 401, STATUS_MESSAGES[401]) from None
-            code = str(error)
-            if code in ERRORS:
-                status, message = ERRORS[code]
-                raise IntegrityError(code, status, message) from None
+            # A guarded function's own reason travels in `detail` under ACCESS_DENIED (42501).
+            for code in (str(error), error.detail):
+                if code in ERRORS:
+                    status, message = ERRORS[code]
+                    raise IntegrityError(code, status, message) from None
             status, public = classify(error)
             if status == 403:
                 raise IntegrityError(
@@ -82,14 +99,18 @@ class Erasure:
         return row[0]
 
     def maintain(self, proof: str) -> bool:
-        """Storage maintenance until nothing is left; False if it could not finish."""
+        """Storage maintenance until nothing is left; False if it could not finish in the
+        passes and time it has."""
         if self.documents is None:
             return False
+        deadline = time.monotonic() + MAINTENANCE_BUDGET_S
         for _ in range(MAINTENANCE_PASSES):
             try:
                 if self.documents.reconcile(proof) == 0:
                     return True
             except DocumentError:
+                return False
+            if time.monotonic() >= deadline:
                 return False
         return False
 
@@ -103,11 +124,19 @@ class Erasure:
         with self.transaction(proof) as tx:
             erased = self.value(tx, "SELECT cv.candidate_erase_v1(%s)", (candidate,))
         requests = [UUID(str(request)) for request in erased["requests"]]
-        self.maintain(proof)
-        with self.transaction(proof) as tx:
+        # Committed: from here on the answer is a receipt, whatever fails.
+        try:
+            self.maintain(proof)
+            with self.transaction(proof) as tx:
+                states = [
+                    ErasureRequestState.model_validate(state)
+                    for state in self.value(tx, "SELECT cv.erasure_status_v1(%s)", (requests,))
+                ]
+        except Exception as error:
+            # Also a lost session or a database that went away: the erasure itself stands.
+            logger.warning("ERASURE_STATUS_UNREAD error=%s", type(error).__name__)
             states = [
-                ErasureRequestState.model_validate(state)
-                for state in self.value(tx, "SELECT cv.erasure_status_v1(%s)", (requests,))
+                ErasureRequestState(id=request, status="files_pending") for request in requests
             ]
         return ErasureReceipt(
             candidate_id=candidate,

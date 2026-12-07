@@ -20,11 +20,13 @@ ErasureStatus = Literal["requested", "database_purged", "files_pending", "verifi
 
 
 class ErasureDueItem(ClosedModel):
-    """A candidate whose consent has ended. No name or contact: those close with consent."""
+    """A candidate staff can no longer open: consent expired or withdrawn, or (`policy_ended`)
+    a policy pinned on the record no longer in force, in which case there is no end date. No
+    name or contact: those close with the record."""
 
     candidate_id: UUID
-    consent_status: Literal["expired", "withdrawn"]
-    consent_ended_at: datetime
+    consent_status: Literal["expired", "withdrawn", "policy_ended"]
+    consent_ended_at: datetime | None
     applications: Annotated[StrictInt, Field(ge=0)]
     positions: list[StrictStr]
     # The candidate's erasure policy allows an erasure.

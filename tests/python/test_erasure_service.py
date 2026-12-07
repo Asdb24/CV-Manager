@@ -102,3 +102,66 @@ def test_the_api_serves_the_erasure_operations() -> None:
     assert set(erase) == {"post"} and erase["post"]["operationId"] == "eraseCandidate"
     schema = json.loads((ROOT / "contracts/generated/staff.openapi.json").read_bytes())
     assert {"ErasureDue", "ErasureReceipt"} <= set(schema["components"]["schemas"])
+
+
+def test_a_committed_erasure_always_answers_with_a_receipt() -> None:
+    # The status read fails after the erasure committed: still a receipt, files pending.
+    class Unreadable(FakeTx):
+        def execute(self, statement: str, parameters: tuple[Any, ...]) -> Any:
+            if "erasure_status_v1" in statement:
+                raise RuntimeError("database went away")
+            return super().execute(statement, parameters)
+
+    tx = Unreadable(["verified"])
+    receipt = Service(tx, FakeDocuments([0])).erase("proof", uuid4())
+    assert receipt.complete is False
+    assert [(state.id, state.status) for state in receipt.requests] == [
+        (tx.requests[0], "files_pending")
+    ]
+
+
+def test_maintenance_stops_at_its_time_budget(monkeypatch: Any) -> None:
+    import cv_api.erasure as module
+
+    clock = iter([0.0, 0.0, module.MAINTENANCE_BUDGET_S + 1])
+    monkeypatch.setattr("cv_api.erasure.time.monotonic", lambda: next(clock))
+    documents = FakeDocuments([])
+    assert Service(FakeTx([]), documents).maintain("proof") is False
+    assert documents.calls == 2
+
+
+def test_a_policy_refusal_is_told_as_one_not_as_missing_admin_rights() -> None:
+    from contextlib import contextmanager as manager
+
+    from cv_api.integrity import IntegrityError
+    from cv_foundation.database import PersistenceError
+
+    class Refusing:
+        def __init__(self, error: PersistenceError) -> None:
+            self.error = error
+
+        @manager
+        def staff(self, proof: str) -> Iterator[Any]:
+            raise self.error
+            yield
+
+    def refused(error: PersistenceError) -> tuple[int, str]:
+        try:
+            with Erasure(cast(Any, Refusing(error)), None).transaction("proof"):
+                raise AssertionError("unreachable")
+        except IntegrityError as raised:
+            return raised.status, str(raised.record["code"])
+
+    # Raised under SQLSTATE 42501: the reason is in `detail`.
+    assert refused(PersistenceError("ACCESS_DENIED", "ERASURE_AUTH_REVOKED")) == (
+        409,
+        "ERASURE_AUTH_REVOKED",
+    )
+    assert refused(PersistenceError("ERASURE_POLICY_REQUIRED")) == (
+        409,
+        "ERASURE_POLICY_REQUIRED",
+    )
+    assert refused(PersistenceError("ACCESS_DENIED", "ACCESS_DENIED")) == (
+        403,
+        "STAFF_ACCESS_DENIED",
+    )

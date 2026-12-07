@@ -14,7 +14,7 @@ export const ERASE_WARNING =
   "Xóa vĩnh viễn mọi dữ liệu của ứng viên này: thông tin liên hệ, nguồn và đồng ý, mọi hồ sơ ứng tuyển, tệp CV, dữ kiện, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm tra công bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa.";
 
 export const DUE_INTRO =
-  "Các ứng viên đã hết hạn hoặc đã rút lại đồng ý. Ứng dụng không tự xóa; quản trị viên mở từng hồ sơ và xóa vĩnh viễn khi không còn cần giữ. Danh sách không hiện tên vì thông tin liên hệ đã bị khóa khi hết đồng ý.";
+  "Các ứng viên đã hết hạn hoặc đã rút lại đồng ý, hoặc có chính sách đã hết hiệu lực: nhân viên không còn mở được các hồ sơ này. Ứng dụng không tự xóa; quản trị viên xóa vĩnh viễn từng hồ sơ khi không còn cần giữ. Danh sách không hiện tên vì thông tin liên hệ đã bị khóa.";
 
 /** XÓA in any case; XOA too, for a keyboard without Vietnamese input. */
 export function confirmationMatches(typed: string): boolean {
@@ -28,10 +28,14 @@ export function shortCandidateId(id: string): string {
 }
 
 export function dueStatusText(item: ErasureDueItem): string {
-  return item.consent_status === "withdrawn"
-    ? "Đã rút lại đồng ý"
-    : "Hết hạn đồng ý";
+  if (item.consent_status === "withdrawn") return "Đã rút lại đồng ý";
+  if (item.consent_status === "expired") return "Hết hạn đồng ý";
+  return "Chính sách của hồ sơ đã hết hiệu lực";
 }
+
+/** Shown when the server answers that the candidate's data is already gone. */
+export const ERASED_BEFORE =
+  "Dữ liệu của ứng viên này đã được xóa vĩnh viễn trước đó.";
 
 export function receiptText(receipt: ErasureReceipt): string {
   if (receipt.complete)

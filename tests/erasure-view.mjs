@@ -34,6 +34,11 @@ test("a due candidate is shown by a short id, never a name", () => {
   });
   assert.equal(dueStatusText(item("withdrawn")), "Đã rút lại đồng ý");
   assert.equal(dueStatusText(item("expired")), "Hết hạn đồng ý");
+  assert.equal(
+    dueStatusText({ ...item("policy_ended"), consent_ended_at: null }),
+    "Chính sách của hồ sơ đã hết hiệu lực",
+  );
+  assert.match(erasure.ERASED_BEFORE, /đã được xóa vĩnh viễn trước đó/u);
 });
 
 test("the warning says it cannot be undone and what stays outside the app", () => {

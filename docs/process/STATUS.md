@@ -16,6 +16,7 @@ Quyết định của chủ dự án còn hiệu lực:
 - Dữ liệu hết hạn đồng ý (08/12/2026): quản trị viên xem danh sách rồi chọn xóa vĩnh viễn, có
   xác nhận; ứng dụng không tự xóa.
 - Giấy phép mã nguồn: MIT (08/12/2026).
+- Mô hình AI giao bằng gói riêng, không nằm trong bộ cài (08/12/2026); xem mục 6 phần "Còn lại".
 
 ## Đã xong
 
@@ -156,7 +157,7 @@ sẽ làm; mỗi mục một PR.
   [PHASE_ROADMAP.md](../architecture/PHASE_ROADMAP.md) và RELEASE_CONTRACT.
 - `DEVELOPMENT.md`: mặc định thiết bị AI (schema `cpu`, cấu hình phát triển `auto`, test `cpu`).
 
-### 2. Quyền riêng tư: xóa dữ liệu và lưu giữ
+### 2. Quyền riêng tư: xóa dữ liệu và lưu giữ (đang làm, nhánh `claude/erasure`, migration 0058)
 
 - Đã có ở SQL: `cv.erase_scope` xóa dây chuyền mọi dữ liệu của một phạm vi riêng tư.
 - Còn thiếu: route API chỉ cho quản trị viên, hộp thoại xóa vĩnh viễn có xác nhận và biên nhận
@@ -196,8 +197,13 @@ sẽ làm; mỗi mục một PR.
   - Công thức tải payload có ghim SHA-256 (PostgreSQL 18, Python embeddable cùng wheel, llama.cpp
     CPU/CUDA/Vulkan, 2 mô hình GGUF, WebView2 Fixed Version) và danh mục giấy phép.
   - Bộ cài NSIS cho từng người dùng và bản portable, build bằng workflow `release.yml` trên
-    GitHub-hosted Windows, tải artifact kèm SHA-256. Mô hình khoảng 5 GB có thể vượt giới hạn
-    tệp của NSIS; khi đó tách gói mô hình.
+    GitHub-hosted Windows, tải artifact kèm SHA-256.
+  - Gói mô hình AI riêng (chủ dự án quyết ngày 08/12/2026): mỗi mô hình nặng hơn 2 GB, vượt giới
+    hạn một tệp của GitHub Release và NSIS, nên bộ cài không kèm mô hình. Ứng dụng có nút "Tải mô
+    hình AI" (tải từ Hugging Face đúng phiên bản đã ghim, kiểm SHA-256) và nút "Nhập gói mô hình"
+    từ thư mục hoặc USB cho máy không có mạng. Chưa có mô hình thì chấm tay vẫn dùng được.
+  - Không dùng Docker: người dùng sẽ phải tự cài Docker Desktop và WSL2, trái với mục tiêu cài
+    là dùng được.
 - Ký số bộ cài: không làm (tốn phí); hướng dẫn cài ghi rõ cảnh báo SmartScreen.
 
 ### 7. Nâng cấp bản đã cài (phase 39, phần offline)

@@ -13,6 +13,7 @@ import { Input } from "@cv/ui/reference/components/ui/input";
 import { formatTimestamp } from "../format";
 import {
   DUE_INTRO,
+  ERASED_BEFORE,
   ERASE_CONFIRMATION,
   ERASE_WARNING,
   ERASURE_FAILED,
@@ -31,7 +32,8 @@ type Step =
   | { kind: "closed" }
   | { kind: "confirm"; typed: string; failure: string | null }
   | { kind: "erasing" }
-  | { kind: "done"; receipt: ErasureReceipt };
+  /** Erased; `receipt` is null when the server says the data was already gone. */
+  | { kind: "done"; receipt: ErasureReceipt | null };
 
 /**
  * "Xóa vĩnh viễn dữ liệu" on a candidate, for an admin whose erasure policy allows it. The admin
@@ -42,12 +44,14 @@ export function EraseCandidate({
   candidateId,
   disabled,
   onErased,
+  label = "Xóa vĩnh viễn dữ liệu",
 }: {
   session: MemorySessionState;
   candidateId: string;
   disabled: boolean;
   /** The candidate no longer exists: leave its view. */
   onErased: () => void;
+  label?: string;
 }) {
   const [step, setStep] = useState<Step>({ kind: "closed" });
   const inputId = useId();
@@ -58,6 +62,14 @@ export function EraseCandidate({
         setStep({ kind: "done", receipt });
       },
       (error: unknown) => {
+        // An earlier attempt may have erased it before its answer was lost.
+        if (
+          error instanceof ErasureRequestError &&
+          error.code === "CANDIDATE_NOT_FOUND"
+        ) {
+          setStep({ kind: "done", receipt: null });
+          return;
+        }
         setStep({
           kind: "confirm",
           typed: "",
@@ -80,7 +92,7 @@ export function EraseCandidate({
           setStep({ kind: "confirm", typed: "", failure: null });
         }}
       >
-        Xóa vĩnh viễn dữ liệu
+        {label}
       </Button>
       <Dialog
         open={open}
@@ -99,7 +111,9 @@ export function EraseCandidate({
             <DialogDescription>{ERASE_WARNING}</DialogDescription>
           </DialogHeader>
           {step.kind === "done" ? (
-            <p role="status">{receiptText(step.receipt)}</p>
+            <p role="status">
+              {step.receipt ? receiptText(step.receipt) : ERASED_BEFORE}
+            </p>
           ) : (
             <form
               className="candidate-erasure-form"
@@ -171,22 +185,30 @@ type DueState =
   | { kind: "failed"; message: string };
 
 /**
- * For admins: the candidates whose consent has expired or been withdrawn. Each row opens the
- * candidate, where the erase button is. Nothing is erased from here.
+ * For admins: the candidates staff can no longer open (consent expired or withdrawn, or a
+ * pinned policy ended). Each row erases its candidate, after the same typed confirmation; a row
+ * whose consent ended can also be opened to look at what is left of the record first.
  */
 export function ErasureDuePanel({
   session,
   refreshKey,
+  disabled,
   onOpen,
+  onErased,
 }: {
   session: MemorySessionState;
-  refreshKey: number;
+  /** Changes when the list may have changed: after an erasure, a withdrawal, a reload. */
+  refreshKey: string;
+  disabled: boolean;
   onOpen: (candidateId: string) => void;
+  onErased: (candidateId: string) => void;
 }) {
   const [state, setState] = useState<DueState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
+    // A stale list could offer a candidate that was just erased.
+    setState({ kind: "loading" });
     listErasureDue(session, controller.signal).then(
       (due) => {
         if (!controller.signal.aborted) setState({ kind: "ready", due });
@@ -244,10 +266,16 @@ export function ErasureDuePanel({
                 <li key={item.candidate_id}>
                   <div>
                     <strong>{shortCandidateId(item.candidate_id)}</strong> ·{" "}
-                    {dueStatusText(item)} từ{" "}
-                    <time dateTime={item.consent_ended_at}>
-                      {formatTimestamp(item.consent_ended_at)}
-                    </time>
+                    {dueStatusText(item)}
+                    {item.consent_ended_at && (
+                      <>
+                        {" "}
+                        từ{" "}
+                        <time dateTime={item.consent_ended_at}>
+                          {formatTimestamp(item.consent_ended_at)}
+                        </time>
+                      </>
+                    )}
                     <br />
                     <span className="cv-muted">
                       {item.applications > 0
@@ -255,18 +283,34 @@ export function ErasureDuePanel({
                         : "Chưa có hồ sơ ứng tuyển"}
                       {item.erasure_allowed
                         ? ""
-                        : " · Chính sách xóa của hồ sơ chưa cho phép xóa"}
+                        : " · Chính sách xóa của hồ sơ không cho phép xóa"}
                     </span>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      onOpen(item.candidate_id);
-                    }}
-                  >
-                    Mở hồ sơ
-                  </Button>
+                  <div className="erasure-due-actions">
+                    {item.consent_status !== "policy_ended" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          onOpen(item.candidate_id);
+                        }}
+                      >
+                        Mở hồ sơ
+                      </Button>
+                    )}
+                    {item.erasure_allowed && (
+                      <EraseCandidate
+                        session={session}
+                        candidateId={item.candidate_id}
+                        disabled={disabled}
+                        label="Xóa vĩnh viễn"
+                        onErased={() => {
+                          setAttempt((value) => value + 1);
+                          onErased(item.candidate_id);
+                        }}
+                      />
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

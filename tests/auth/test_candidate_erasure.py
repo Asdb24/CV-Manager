@@ -198,6 +198,37 @@ def test_expired_consent_is_due(recruitment: Recruitment) -> None:
     assert footprint(r, candidate)["scopes"] == 0
 
 
+def test_an_ended_erasure_policy_does_not_keep_data_from_being_erased(
+    recruitment: Recruitment,
+) -> None:
+    # A scope pins its erasure policy for life and every policy version ends one day. The
+    # record then cannot be opened any more, but it must still be erasable.
+    r = recruitment
+    application = apply(r, "Mạc Thị Hết (hư cấu)")
+    candidate = candidate_of(application)
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL ROLE cv_guard")
+        pinned = db.execute(
+            "SELECT s.tenant_id,s.erasure_policy_id,(SELECT m.user_id FROM cv.membership m "
+            "WHERE m.tenant_id=s.tenant_id LIMIT 1) FROM cv.privacy_scope s "
+            "WHERE s.candidate_id=%s",
+            (candidate,),
+        ).fetchone()
+        assert pinned is not None
+        db.execute(
+            "INSERT INTO cv.policy_revocation VALUES(%s,%s,clock_timestamp(),%s,%s)",
+            (pinned[0], pinned[1], pinned[2], "SYNTHETIC erasure policy revoked"),
+        )
+    opened = r.workspace.client.get(f"/staff/v1/candidates/{candidate}", headers=r.admin.headers())
+    assert opened.status_code == 403
+    [item] = [i for i in due(r)["items"] if i["candidate_id"] == candidate]
+    assert (item["consent_status"], item["consent_ended_at"]) == ("policy_ended", None)
+    assert item["erasure_allowed"] is True
+    scopes = scopes_of(r, candidate)
+    assert_finished(r, checked(erase(r, candidate)), has_files=False)
+    assert rows_left(r, scopes) == {} and footprint(r, candidate)["scopes"] == 0
+
+
 @pytest.mark.parametrize("target", ["00000000-0000-4000-8000-000000000000"])
 def test_an_unknown_candidate_is_not_found(recruitment: Recruitment, target: str) -> None:
     refusal(erase(recruitment, target), 404, "CANDIDATE_NOT_FOUND")
@@ -212,14 +243,19 @@ def test_function_privileges(recruitment: Recruitment) -> None:
             "has_function_privilege('cv_probe',p.oid,'EXECUTE'),"
             "pg_get_functiondef(p.oid) FROM pg_proc p "
             "WHERE p.pronamespace='cv'::regnamespace AND p.proname IN "
-            "('erasure_due_v1','candidate_erase_v1','erasure_status_v1') ORDER BY 1"
+            "('erasure_due_v1','candidate_erase_v1','erasure_status_v1',"
+            "'erasure_authority_v1') ORDER BY 1"
         ).fetchall()
     assert [row[0] for row in rows] == [
         "candidate_erase_v1",
+        "erasure_authority_v1",
         "erasure_due_v1",
         "erasure_status_v1",
     ]
     for name, definer, owner, runtime_ok, public, probe, body in rows:
-        assert definer and owner == "cv_guard" and runtime_ok, name
+        assert definer and owner == "cv_guard", name
         assert not public and not probe, name
-        assert "staff_require_v2('staff.manage')" in body, name
+        # The authority rule is internal: only the guard's own functions call it.
+        assert runtime_ok == (name != "erasure_authority_v1"), name
+        if name != "erasure_authority_v1":
+            assert "staff_require_v2('staff.manage')" in body, name

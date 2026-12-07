@@ -4106,7 +4106,7 @@
       },
       "ErasureDueItem": {
         "additionalProperties": false,
-        "description": "A candidate whose consent has ended. No name or contact: those close with consent.",
+        "description": "A candidate staff can no longer open: consent expired or withdrawn, or (`policy_ended`)\na policy pinned on the record no longer in force, in which case there is no end date. No\nname or contact: those close with the record.",
         "properties": {
           "applications": {
             "minimum": 0.0,
@@ -4119,14 +4119,22 @@
             "type": "string"
           },
           "consent_ended_at": {
-            "format": "date-time",
-            "title": "Consent Ended At",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Ended At"
           },
           "consent_status": {
             "enum": [
               "expired",
-              "withdrawn"
+              "withdrawn",
+              "policy_ended"
             ],
             "title": "Consent Status",
             "type": "string"

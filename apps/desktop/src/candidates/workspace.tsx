@@ -839,8 +839,18 @@ export function CandidateWorkspace({
           {canErase && (
             <ErasureDuePanel
               session={session}
-              refreshKey={erasures}
+              refreshKey={[
+                String(erasures),
+                detail?.id ?? "",
+                detail?.consent_status ?? "",
+              ].join(":")}
+              disabled={busy || blocked}
               onOpen={select}
+              onErased={(candidateId) => {
+                if (detail?.id === candidateId) select(null);
+                setErasures((value) => value + 1);
+                setQuery({ ...query, after: null });
+              }}
             />
           )}
           <form
