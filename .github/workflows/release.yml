@@ -3,15 +3,17 @@ name: Release
 # Builds the payload of the installed copy from pinned downloads, smoke-tests it with its own
 # Python and PostgreSQL, builds the per-user NSIS installer, installs it silently into a
 # Vietnamese-named folder, drives the installed application through its first run, closes
-# it, and uninstalls it. Runs on pull requests that touch packaging, and by hand. It uploads
-# nothing yet: the repository is public, so an artifact is a public distribution, which
-# waits for the complete license bundle (docs/architecture/PACKAGING.md, section 8).
+# it, and uninstalls it. Runs on pull requests that touch packaging, and by hand. Only a run
+# started by hand uploads the installer: the repository is public, so an artifact is a
+# public distribution, and the payload carries the license texts of everything in it
+# (payload\licenses, scripts/release_licenses.py).
 on:
   pull_request:
     paths:
       - .github/workflows/release.yml
       - contracts/release-payload.json
       - scripts/release_payload.py
+      - scripts/release_licenses.py
       - scripts/standalone_payload.py
       - apps/api/src/cv_api/standalone/**
       - tests/standalone/**
@@ -118,7 +120,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $target = Join-Path $env:LOCALAPPDATA 'Ứng dụng thử\CV Manager'
           Start-Process -Wait -FilePath $env:CV_INSTALLER -ArgumentList '/S', "/D=$target"
-          foreach ($file in 'payload\release.json', 'payload\python\python.exe', 'payload\pgsql\bin\postgres.exe', 'payload\llama-cpu\llama-server.exe', 'payload\app\alembic.ini') {
+          foreach ($file in 'payload\release.json', 'payload\python\python.exe', 'payload\pgsql\bin\postgres.exe', 'payload\llama-cpu\llama-server.exe', 'payload\app\alembic.ini', 'payload\licenses\README.txt', 'payload\licenses\postgresql', 'payload\licenses\llama.cpp', 'payload\licenses\vendored\shadcn-4.23.0\SHADCN_LICENSE.md') {
             if (-not (Test-Path "$target\$file")) { throw "INSTALL_INCOMPLETE: $file" }
           }
           # The build step's payload override must not reach the installed copy: it would run
@@ -140,6 +142,22 @@ jobs:
           if (Test-Path "$target\agency-cv-shell.exe") { throw 'UNINSTALL_INCOMPLETE' }
           if (-not (Test-Path "$data\pg\PG_VERSION")) { throw 'DATA_REMOVED_BY_UNINSTALL' }
           'INSTALLER_CHECKED'
+      - name: Installer checksum
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          $installer = Get-Item $env:CV_INSTALLER
+          $hash = (Get-FileHash -Algorithm SHA256 $installer.FullName).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Set-Content -Encoding utf8NoBOM (Join-Path $installer.DirectoryName 'SHA256SUMS.txt')
+      - name: Upload installer
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cv-manager-installer
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            apps/desktop/src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
+          retention-days: 14
+          if-no-files-found: error
       - name: Logs of the installed copy
         if: failure()
         run: |
