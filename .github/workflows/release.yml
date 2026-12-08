@@ -1,9 +1,11 @@
-name: Release payload
+name: Release
 
-# Builds the payload of the installed copy from pinned downloads and smoke-tests it with its
-# own Python and PostgreSQL. Runs on pull requests that touch packaging, and by hand. It
-# uploads nothing yet: the repository is public, so an artifact is a public distribution,
-# which waits for the complete license bundle (docs/architecture/PACKAGING.md, section 8).
+# Builds the payload of the installed copy from pinned downloads, smoke-tests it with its own
+# Python and PostgreSQL, builds the per-user NSIS installer, installs it silently into a
+# Vietnamese-named folder, drives the installed application through its first run, closes
+# it, and uninstalls it. Runs on pull requests that touch packaging, and by hand. It uploads
+# nothing yet: the repository is public, so an artifact is a public distribution, which
+# waits for the complete license bundle (docs/architecture/PACKAGING.md, section 8).
 on:
   pull_request:
     paths:
@@ -15,6 +17,10 @@ on:
       - tests/standalone/**
       - infra/config/standalone.json
       - infra/config/authentication-standalone.json
+      - apps/desktop/src-tauri/**
+      - apps/desktop/src/companies/**
+      - apps/desktop/vite.config.ts
+      - tests/installer-smoke.mjs
   workflow_dispatch:
 
 permissions:
@@ -27,7 +33,7 @@ concurrency:
 jobs:
   payload:
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 120
     defaults:
       run:
         shell: pwsh
@@ -36,6 +42,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.8.2
       - name: Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
@@ -47,7 +57,13 @@ jobs:
           enable-cache: false
       - name: Install locked dependencies
         run: |
+          npm.cmd install --global npm@12.0.2 --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm.cmd ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv sync --frozen --group dev --python 3.13.15
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup toolchain install 1.98.1-x86_64-pc-windows-msvc --profile minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build payload
         # Into a Vietnamese-named folder on the system drive, like a real per-user install.
@@ -69,3 +85,46 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Smoke test on the payload
         run: uv run --frozen python -m pytest tests/standalone -q
+      - name: Build installer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:CV_DESKTOP_RELEASE = '1'
+          Push-Location apps/desktop
+          node ../../node_modules/vite/bin/vite.js build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The payload goes under payload\ in the installation folder.
+          $resources = @{ bundle = @{ resources = @{ "$env:CV_STANDALONE_PAYLOAD\" = 'payload/' } } }
+          $overlay = Join-Path $env:RUNNER_TEMP 'resources.json'
+          $resources | ConvertTo-Json -Depth 5 -Compress | Set-Content -Encoding utf8NoBOM $overlay
+          node ../../node_modules/@tauri-apps/cli/tauri.js build --config src-tauri/tauri.release.conf.json --config $overlay
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          $installer = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          "CV_INSTALLER=$($installer.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Get-FileHash -Algorithm SHA256 $installer.FullName | Format-List
+          "{0:N0} bytes" -f $installer.Length
+      - name: Install, first run, close, uninstall
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = Join-Path $env:LOCALAPPDATA 'Ứng dụng thử\CV Manager'
+          Start-Process -Wait -FilePath $env:CV_INSTALLER -ArgumentList '/S', "/D=$target"
+          if (-not (Test-Path "$target\payload\release.json")) { throw 'INSTALL_INCOMPLETE' }
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=29333'
+          $app = Start-Process -PassThru -FilePath "$target\agency-cv-shell.exe"
+          node tests/installer-smoke.mjs 29333 "$env:RUNNER_TEMP\installer-shots"
+          if ($LASTEXITCODE -ne 0) { throw 'INSTALLER_SMOKE_FAILED' }
+          # A normal close: the shell stops the API, then the database.
+          taskkill /PID $app.Id
+          if (-not $app.WaitForExit(180000)) { throw 'SHELL_DID_NOT_EXIT' }
+          $data = Join-Path $env:LOCALAPPDATA 'org.coursework.agencycv'
+          if (Test-Path "$data\pg\postmaster.pid") { throw 'DATABASE_LEFT_RUNNING' }
+          Start-Process -Wait -FilePath "$target\uninstall.exe" -ArgumentList '/S'
+          Start-Sleep -Seconds 5
+          if (Test-Path "$target\agency-cv-shell.exe") { throw 'UNINSTALL_INCOMPLETE' }
+          if (-not (Test-Path "$data\pg\PG_VERSION")) { throw 'DATA_REMOVED_BY_UNINSTALL' }
+          'INSTALLER_CHECKED'
+      - name: Logs of the installed copy
+        if: failure()
+        run: |
+          Get-ChildItem (Join-Path $env:LOCALAPPDATA 'org.coursework.agencycv\logs') -ErrorAction SilentlyContinue |
+            ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 }
