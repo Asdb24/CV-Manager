@@ -28,6 +28,14 @@ export function FirstRunSetup({
   const id = useId();
   const mismatch = repeat !== "" && repeat !== password;
   const short = password !== "" && password.length < PASSWORD_MIN;
+  const missing = [
+    agency.trim() === "" && "tên cơ quan",
+    login === "" && "tên đăng nhập",
+    password.length < PASSWORD_MIN &&
+      `mật khẩu từ ${String(PASSWORD_MIN)} ký tự`,
+    (repeat === "" || repeat !== password) && "nhập lại đúng mật khẩu",
+    !synthetic && "đánh dấu ô xác nhận dữ liệu tổng hợp",
+  ].filter((item): item is string => typeof item === "string");
   const ready =
     !snapshot.pending &&
     agency.trim() !== "" &&
@@ -162,7 +170,17 @@ export function FirstRunSetup({
             </span>
           </label>
           {snapshot.message && <p role="alert">{snapshot.message}</p>}
-          <Button className="signin-submit" type="submit" disabled={!ready}>
+          {!snapshot.pending && missing.length > 0 && (
+            <p id={`${id}-missing`} className="setup-missing">
+              Còn thiếu: {missing.join(", ")}.
+            </p>
+          )}
+          <Button
+            className="signin-submit"
+            type="submit"
+            disabled={!ready}
+            aria-describedby={missing.length > 0 ? `${id}-missing` : undefined}
+          >
             {snapshot.pending ? (
               <>
                 <IconLoader2 className="pending-spinner" aria-hidden="true" />
