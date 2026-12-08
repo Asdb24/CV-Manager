@@ -5,15 +5,17 @@ use std::iter::once;
 use std::os::windows::ffi::OsStrExt;
 use std::ptr::{null, null_mut};
 
-use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+use windows_sys::core::BOOL;
+use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM};
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
     SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
-use windows_sys::Win32::System::Threading::{CreateMutexW, GetCurrentProcess};
+use windows_sys::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, GetCurrentProcessId};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, MessageBoxW, SetForegroundWindow, ShowWindow, MB_ICONERROR, MB_OK, SW_RESTORE,
+    EnumWindows, GetWindowTextW, GetWindowThreadProcessId, MessageBoxW, SetForegroundWindow,
+    ShowWindow, MB_ICONERROR, MB_OK, SW_RESTORE,
 };
 
 fn wide(text: &str) -> Vec<u16> {
@@ -29,17 +31,55 @@ pub fn another_instance(name: &str, title: &str) -> bool {
     // SAFETY: reads this thread's last error right after the call above.
     let exists = mutex.is_null() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
     if exists {
-        let title = wide(title);
-        // SAFETY: valid NUL-terminated title; a null window handle is checked before use.
-        unsafe {
-            let window = FindWindowW(null(), title.as_ptr());
-            if !window.is_null() {
+        if let Some(window) = window_of_another_process(title) {
+            // SAFETY: a window handle just returned by EnumWindows.
+            unsafe {
                 ShowWindow(window, SW_RESTORE);
                 SetForegroundWindow(window);
             }
         }
     }
     exists
+}
+
+struct Search {
+    title: Vec<u16>,
+    me: u32,
+    found: HWND,
+}
+
+unsafe extern "system" fn visit(window: HWND, search: LPARAM) -> BOOL {
+    // SAFETY: `search` is the &mut Search passed to EnumWindows below, alive for its call.
+    let search = unsafe { &mut *(search as *mut Search) };
+    let mut owner = 0u32;
+    // SAFETY: `window` comes from EnumWindows; `owner` is a valid out pointer.
+    unsafe { GetWindowThreadProcessId(window, &raw mut owner) };
+    if owner == search.me {
+        return 1;
+    }
+    let mut text = [0u16; 256];
+    // SAFETY: the buffer holds 256 UTF-16 units, its length is passed.
+    let length = unsafe { GetWindowTextW(window, text.as_mut_ptr(), 256) };
+    let length = usize::try_from(length).unwrap_or(0);
+    if text[..length] == search.title[..] {
+        search.found = window;
+        return 0;
+    }
+    1
+}
+
+/// A window with this title owned by another process. The process asking may already have
+/// a window of its own with the same title, which must not be the one brought forward.
+fn window_of_another_process(title: &str) -> Option<HWND> {
+    let mut search = Search {
+        title: OsStr::new(title).encode_wide().collect(),
+        // SAFETY: no arguments, no preconditions.
+        me: unsafe { GetCurrentProcessId() },
+        found: null_mut(),
+    };
+    // SAFETY: `visit` only reads `search` during this call.
+    unsafe { EnumWindows(Some(visit), &raw mut search as LPARAM) };
+    (!search.found.is_null()).then_some(search.found)
 }
 
 /// Puts this process, and so every process it starts, in a job that Windows ends when the
