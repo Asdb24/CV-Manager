@@ -20,6 +20,7 @@ function fakeApi() {
     proofs: [],
     bootstrapStatus: 200,
     bootstrapCode: null,
+    commitThenFail: false,
     defaults: 0,
     bodies: [],
   };
@@ -52,6 +53,11 @@ function fakeApi() {
       if (request.url === "/auth/v1/bootstrap") {
         state.proofs.push(request.headers["x-bootstrap-authority"]);
         state.bodies.push(JSON.parse(raw));
+        if (state.commitThenFail) {
+          // The administrator is created, but the reply is an error.
+          state.installation = "initialized";
+          return reply(state.bootstrapStatus, { code: state.bootstrapCode });
+        }
         if (state.bootstrapStatus !== 200)
           return reply(state.bootstrapStatus, { code: state.bootstrapCode });
         state.installation = "initialized";
@@ -197,4 +203,38 @@ test("the password rule shown matches the installed policy", () => {
       "u",
     ),
   );
+});
+
+test("a bootstrap that committed but answered badly ends on the sign-in screen", async () => {
+  for (const [status, code] of [
+    [502, null],
+    [403, "BOOTSTRAP_CLOSED"],
+  ]) {
+    await withApi(async (state, configuration) => {
+      const access = new DesktopAccess(configuration, async () => "proof");
+      await access.initialize();
+      state.commitThenFail = true;
+      state.bootstrapStatus = status;
+      state.bootstrapCode = code;
+      assert.equal(
+        await access.setup("Cơ quan", "quantri", "mật-khẩu-đủ-dài-123"),
+        false,
+      );
+      assert.equal(access.snapshot().state, "login");
+      assert.equal(access.snapshot().message, SETUP_MESSAGES.BOOTSTRAP_CLOSED);
+      access.dispose();
+    });
+  }
+});
+
+test("a refusal does not switch to sign-in while the workspace is still new", async () => {
+  await withApi(async (state, configuration) => {
+    const access = new DesktopAccess(configuration, async () => "proof");
+    await access.initialize();
+    state.bootstrapStatus = 502;
+    await access.setup("Cơ quan", "quantri", "mật-khẩu-đủ-dài-123");
+    assert.equal(access.snapshot().state, "setup");
+    assert.match(access.snapshot().message, /Không kết nối được/u);
+    access.dispose();
+  });
 });
