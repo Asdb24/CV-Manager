@@ -101,10 +101,10 @@ def before_migration(
     retire(layout, port, owner, now)
     folder = layout.backups
     try:
-        if not folder.is_dir():
-            folder.mkdir(parents=True)
-            # Also when the data folder itself was made by the shell, with a wider list.
-            protect_directory(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        # Every time, not only when the folder is made: a start that made it and then failed
+        # to restrict it leaves a folder with the wider list of a shell-made data folder.
+        protect_directory(folder)
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
             row = connection.execute("SELECT pg_database_size(%s)", (cluster.DATABASE,)).fetchone()
         size = int(str(row[0])) if row else 0

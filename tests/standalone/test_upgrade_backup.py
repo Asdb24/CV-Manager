@@ -7,6 +7,7 @@ migration back is the upgrade.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from collections.abc import Iterator
@@ -31,6 +32,21 @@ def last_migration(installation: Installation) -> list[Path]:
     versions = installation.payload / "app" / "migrations" / "versions"
     newest = sorted(path.stem for path in versions.glob("[0-9]*.py"))[-1]
     return sorted(versions.glob(f"{newest}*"))
+
+
+def allowed(path: Path) -> set[str]:
+    """Who the access list of a file or folder names, as Windows' own tool reports it."""
+    saved = path.parent / "access-list.txt"
+    subprocess.run(  # noqa: S603 - Windows' own program
+        ["icacls.exe", str(path), "/save", str(saved)],  # noqa: S607
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
+    try:
+        return set(re.findall(r";;;([^)]+)[)]", saved.read_bytes().decode("utf-16-le")))
+    finally:
+        saved.unlink()
 
 
 def stored_revision(installation: Installation) -> str:
@@ -67,9 +83,22 @@ def test_an_upgrade_copies_the_database_first_and_the_copy_does_not_stay(
     assert stored_revision(installation) == older
     backups.unlink()
 
+    # What a start leaves when it made the folder and could not restrict it: a folder that
+    # everyone on the computer may read.
+    backups.mkdir()
+    subprocess.run(  # noqa: S603 - Windows' own program
+        ["icacls.exe", str(backups), "/grant", "*S-1-1-0:(OI)(CI)R"],  # noqa: S607
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
+    assert len(allowed(backups)) > 1
+
     # The newer version: the database as the older one left it is archived, then migrated.
     newer = installation.done("prepare")["schema"]
     assert newer != older and stored_revision(installation) == newer
+    # The archive went into a folder, and is a file, that this Windows user alone may open.
+    assert len(allowed(backups)) == len(allowed(archive)) == 1
     facts = json.loads(record.read_text(encoding="utf-8"))
     assert (facts["from"], facts["to"]) == (older, newer)
     assert facts["bytes"] == archive.stat().st_size > 0
