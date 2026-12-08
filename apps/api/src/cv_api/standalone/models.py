@@ -112,6 +112,13 @@ def state(layout: Layout, *, verify: bool = False) -> dict[str, Any]:
     return {"models": items, "folder": str(layout.models)}
 
 
+def _discard_imports(layout: Layout, models: list[Model]) -> None:
+    """Remove what a stopped import left (a cancel, the application closing mid-copy): the
+    next import copies from the start anyway, and the space counts toward the room check."""
+    for model in models:
+        (layout.models / (model.file + ".import")).unlink(missing_ok=True)
+
+
 def _room(layout: Layout, needed: int) -> None:
     layout.models.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(layout.models).free < needed + FREE_MARGIN:
@@ -150,6 +157,7 @@ def import_from(layout: Layout, folder: Path) -> dict[str, Any]:
             raise StandaloneError("MODEL_SOURCE_NOT_FOUND")
         if source.stat().st_size != model.bytes:
             raise StandaloneError("MODEL_SOURCE_WRONG_SIZE")
+    _discard_imports(layout, models)
     _room(layout, sum(m.bytes for m in wanted))
     for model in wanted:
         pending = layout.models / (model.file + ".import")
@@ -162,6 +170,8 @@ def import_from(layout: Layout, folder: Path) -> dict[str, Any]:
                     report(file=model.file, done=done, total=model.bytes)
         report(file=model.file, done=model.bytes, total=model.bytes)
         _finish(model, pending, layout.models / model.file)
+        # An unfinished download of the same file is of no use any more.
+        (layout.models / (model.file + ".part")).unlink(missing_ok=True)
     return state(layout)
 
 
@@ -210,7 +220,9 @@ def _opener(source: str) -> Callable[..., Any]:
 
 def download(layout: Layout, source: str = HUB) -> dict[str, Any]:
     """Fetch the missing model files from the pinned revisions; a stopped download resumes."""
-    models = [m for m in manifest(layout) if not intact(layout, m)]
+    everything = manifest(layout)
+    _discard_imports(layout, everything)
+    models = [m for m in everything if not intact(layout, m)]
     remaining = 0
     for model in models:
         partial = layout.models / (model.file + ".part")

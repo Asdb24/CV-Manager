@@ -208,6 +208,40 @@ def test_a_file_damaged_in_place_is_replaced(
     ]
 
 
+def test_leftovers_of_a_stopped_import_are_reclaimed_before_the_room_check(
+    layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A cancelled import leaves its .import copy; on a drive with just enough room the retry
+    # must not count it as taken space, or every retry fails with MODEL_DISK_FULL.
+    usb = tmp_path / "USB"
+    usb.mkdir()
+    for name, body in FILES.values():
+        (usb / name).write_bytes(body)
+        (layout.models / (name + ".import")).write_bytes(body[:1000])
+    stale_part = layout.models / (FILES["ai1"][0] + ".part")
+    stale_part.write_bytes(FILES["ai1"][1][:500])
+    checked = models._room
+    seen: list[list[str]] = []
+
+    def room(target: Layout, needed: int) -> None:
+        seen.append(sorted(p.name for p in target.models.glob("*.import")))
+        checked(target, needed)
+
+    monkeypatch.setattr(models, "_room", room)
+    models.import_from(layout, usb)
+    assert seen == [[]]
+    # The unfinished download of a file now imported is gone too.
+    assert not stale_part.exists()
+    assert sorted(p.name for p in layout.models.iterdir()) == sorted(
+        name for name, _ in FILES.values()
+    )
+    # A download also reclaims what a stopped import left.
+    (layout.models / (FILES["ai2"][0] + ".import")).write_bytes(b"x")
+    seen.clear()
+    models.download(layout, "http://127.0.0.1:9")
+    assert seen == [[]]
+
+
 def test_a_model_file_in_use_is_reported(
     layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
