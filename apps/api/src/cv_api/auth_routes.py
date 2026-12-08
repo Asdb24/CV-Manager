@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from cv_api.authentication import Authentication
+from cv_api.default_policies import DefaultPolicies
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -107,6 +108,14 @@ def router(authentication: Authentication) -> APIRouter:
     @routes.post("/staff/v1/policies", operation_id="activatePolicy", response_model=PolicyRecord)
     def activate(body: PolicyActivate, token: StaffProof, key: OperationKey) -> PolicyRecord:
         return PolicyRecord.model_validate(authentication.policy_command(token, key, body))
+
+    @routes.post(
+        "/staff/v1/policies/defaults",
+        operation_id="ensureDefaultPolicies",
+        response_model=DefaultPolicies,
+    )
+    def default_policies(token: StaffProof) -> DefaultPolicies:
+        return authentication.ensure_default_policies(token)
 
     @routes.post(
         "/staff/v1/policies/{policy_id}/revoke",

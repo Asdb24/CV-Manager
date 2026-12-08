@@ -19,6 +19,8 @@ import {
 import "@cv/ui/styles.css";
 import { CompanyArea } from "./companies";
 import { CompanyLogin } from "./companies/login";
+import { FirstRunSetup } from "./companies/setup";
+import { DefaultPoliciesPanel } from "./companies/default-policies";
 import { DesktopAccess } from "./companies/access";
 import { CandidateArea } from "./candidates";
 import { candidateAdapter } from "./candidate-adapter";
@@ -35,8 +37,9 @@ import { PdfUploads } from "./documents/uploads";
 import { ScreeningBoardPage } from "./screening/board";
 import { formatTimestamp, staffRoleLabel } from "./format";
 import { dataRefreshMs, developmentProfile } from "./refresh";
+import { clientConfiguration } from "./client-configuration";
 
-const configuration = __CLIENT_CONFIGURATION__;
+const configuration = clientConfiguration();
 const developmentBuild = developmentProfile(configuration);
 const access = new DesktopAccess(configuration);
 const ReferenceWorkspace = lazy(() => import("@cv/ui/reference/Workspace"));
@@ -245,7 +248,12 @@ function Shell() {
       account={snapshot.identity?.login_name ?? null}
       role={role}
       connection={connection}
-      notice={developmentBuild ? "Bản chạy thử · dữ liệu giả định" : null}
+      notice={
+        developmentBuild
+          ? "Bản chạy thử · dữ liệu giả định"
+          : // Every configuration is synthetic-only (settings.py), the installed copy too.
+            "Chỉ dùng dữ liệu tổng hợp"
+      }
       // The review screen puts the CV beside the assessment and needs the width.
       compactNavigation={page === "review" && !!navigation.applicationId}
       logout={() => {
@@ -253,7 +261,11 @@ function Shell() {
       }}
     >
       {page === "login" ? (
-        <CompanyLogin access={access} snapshot={snapshot} />
+        snapshot.state === "setup" ? (
+          <FirstRunSetup access={access} snapshot={snapshot} />
+        ) : (
+          <CompanyLogin access={access} snapshot={snapshot} />
+        )
       ) : (
         <div key={snapshot.identity?.session_id} className="live-content">
           {page === "companies" && (
@@ -313,6 +325,9 @@ function Shell() {
                 <p>Tài khoản và vai trò do quản trị viên quản lý.</p>
                 <SessionRecheck message={snapshot.message} />
               </section>
+              {snapshot.identity?.role === "admin" && (
+                <DefaultPoliciesPanel access={access} />
+              )}
               {access.session && (
                 <StaffAccounts
                   session={access.session}

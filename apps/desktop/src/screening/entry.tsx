@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import { formatTimestamp } from "../format";
-import { developmentProfile } from "../refresh";
+import { SYNTHETIC_ONLY } from "../refresh";
+import { clientConfiguration } from "../client-configuration";
 import { listRuns, type ScreeningRun } from "./client";
 import { IntakeDialog } from "./intake-dialog";
 import { IntakeError } from "./orchestrator";
 import "./style.css";
 
-const configuration = __CLIENT_CONFIGURATION__;
+const configuration = clientConfiguration();
 
 /** "Sàng lọc lô" on a position: open a batch, and the position's earlier runs. */
 export function ScreeningEntry({
@@ -90,7 +91,7 @@ export function ScreeningEntry({
           positionTitle={positionTitle}
           maxFiles={configuration.screening.max_files_per_batch}
           progressIntervalMs={configuration.company_ui.session_recheck_ms}
-          syntheticAttestation={developmentProfile(configuration)}
+          syntheticAttestation={SYNTHETIC_ONLY}
           onClose={() => {
             setOpen(false);
           }}

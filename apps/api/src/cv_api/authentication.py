@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import BoundedSemaphore
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -33,6 +33,9 @@ from cv_foundation.database import Database, PersistenceError, Transaction
 from cv_foundation.settings import Settings
 from cv_foundation.staff_access_contracts import StaffAccess
 from psycopg.types.json import Jsonb
+
+from cv_api import default_policies
+from cv_api.default_policies import DefaultPolicies
 
 
 class AuthenticationError(RuntimeError):
@@ -351,6 +354,31 @@ class Authentication:
                 raise AuthenticationError("ACCESS_DENIED")
             result = [PolicyRecord.model_validate(value) for value in row[0]]
         return result
+
+    def all_policies(self, proof: str) -> list[PolicyRecord]:
+        records: list[PolicyRecord] = []
+        after: UUID | None = None
+        while True:
+            page = self.list_policies(proof, after)
+            records += page
+            if not page or page[-1].policy_id == after:
+                return records
+            after = page[-1].policy_id
+
+    def ensure_default_policies(self, proof: str) -> DefaultPolicies:
+        """Reuse a live policy of each kind; activate the missing ones (admins only)."""
+        now = default_policies.now_utc()
+        chosen = default_policies.choose(self.all_policies(proof), now)
+        created: list[default_policies.Kind] = []
+        for kind, extra in default_policies.definitions(self.settings.resources).items():
+            if kind in chosen:
+                continue
+            result = self.policy_command(
+                proof, uuid4(), default_policies.activation(kind, extra, now)
+            )
+            chosen[kind] = PolicyRecord.model_validate(result).policy_id
+            created.append(kind)
+        return DefaultPolicies.model_validate({**chosen, "created": created})
 
     def policy_command(
         self,
