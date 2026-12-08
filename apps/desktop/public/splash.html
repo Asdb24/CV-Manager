@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>Quản lý hồ sơ tuyển dụng</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        color: #1f2933;
+        background: #f6f5f1;
+      }
+      main {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 0.75rem;
+        height: 100%;
+        padding: 2rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 600;
+      }
+      p {
+        margin: 0;
+        line-height: 1.5;
+        color: #52606d;
+      }
+      .bar {
+        height: 4px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: #e4e2da;
+      }
+      .bar span {
+        display: block;
+        width: 35%;
+        height: 100%;
+        background: #2f5d50;
+        animation: slide 1.4s ease-in-out infinite;
+      }
+      @keyframes slide {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(300%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bar span {
+          animation: none;
+          width: 100%;
+          opacity: 0.4;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main aria-busy="true">
+      <h1>Đang mở ứng dụng…</h1>
+      <div class="bar" aria-hidden="true"><span></span></div>
+      <p>
+        Lần đầu mở có thể mất vài phút để chuẩn bị cơ sở dữ liệu trên máy này.
+      </p>
+    </main>
+  </body>
+</html>

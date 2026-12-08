@@ -1,11 +1,175 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::Manager;
+mod native;
+mod runtime;
+
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
+use runtime::{failure_text, Paths, Runtime, Startup};
+use tauri::http::header::{HeaderValue, CONTENT_SECURITY_POLICY};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+const TITLE: &str = "Quản lý hồ sơ tuyển dụng";
+const APP_WINDOW: &str = "app";
+const SPLASH_WINDOW: &str = "splash";
+/// The first start creates the database and runs every migration.
+const START_WAIT: Duration = Duration::from_secs(600);
+/// The page's own origin; no other page may run in the application window.
+const PAGE_ORIGIN: &str = "http://tauri.localhost";
+
+#[derive(Default)]
+struct Shell {
+    runtime: OnceLock<Arc<Runtime>>,
+}
+
+/// The one-time authority for the first-run screen. Only the application window may ask,
+/// and only an installed copy without an administrator gets one.
+#[tauri::command]
+fn bootstrap_proof(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+) -> Result<String, String> {
+    if window.label() != APP_WINDOW {
+        return Err("BOOTSTRAP_PROOF_FORBIDDEN".into());
+    }
+    shell
+        .runtime
+        .get()
+        .ok_or_else(|| "BOOTSTRAP_PROOF_UNAVAILABLE".to_string())?
+        .proof()
+}
+
+/// The page learns its API origin only now, so it is injected before any page script runs,
+/// and only into this application's own top-level page.
+fn configuration_script(client: &str) -> String {
+    format!(
+        "if (window.location.origin === {origin:?} && window.top === window) {{ \
+         globalThis.__CV_CLIENT_CONFIGURATION__ = Object.freeze({client}); }}",
+        origin = PAGE_ORIGIN,
+    )
+}
+
+/// The page may reach exactly the API it was started with, besides itself and the IPC.
+fn exact_connect_source(policy: &str, origin: &str) -> String {
+    let allowed = format!("connect-src 'self' ipc: http://ipc.localhost {origin}");
+    let mut directives: Vec<String> = policy
+        .split(';')
+        .map(str::trim)
+        .filter(|directive| !directive.is_empty() && !directive.starts_with("connect-src"))
+        .map(str::to_string)
+        .collect();
+    directives.push(allowed);
+    directives.join("; ")
+}
+
+fn open_application(app: &tauri::AppHandle, client: &str, origin: &str) -> tauri::Result<()> {
+    let origin = origin.to_string();
+    let window = WebviewWindowBuilder::new(app, APP_WINDOW, WebviewUrl::App("index.html".into()))
+        .title(TITLE)
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(640.0, 480.0)
+        .center()
+        .visible(false)
+        .initialization_script(configuration_script(client))
+        .on_navigation(|url| url.as_str().starts_with(PAGE_ORIGIN))
+        .on_web_resource_request(move |_request, response| {
+            let headers = response.headers_mut();
+            let current = headers
+                .get(CONTENT_SECURITY_POLICY)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("default-src 'self'")
+                .to_string();
+            if let Ok(value) = HeaderValue::from_str(&exact_connect_source(&current, &origin)) {
+                headers.insert(CONTENT_SECURITY_POLICY, value);
+            }
+        })
+        .build()?;
+    window.show()?;
+    if let Some(splash) = app.get_webview_window(SPLASH_WINDOW) {
+        splash.close()?;
+    }
+    Ok(())
+}
+
+fn fail(app: &tauri::AppHandle, paths_logs: &std::path::Path, code: &str) {
+    native::error_box(TITLE, &failure_text(code, paths_logs));
+    app.exit(1);
+}
+
+/// An installed copy: start the runtime, show the splash, then the application.
+fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::Error>> {
+    if native::another_instance("Local\\org.coursework.agencycv", TITLE) {
+        std::process::exit(0);
+    }
+    if !native::kill_children_with_me() {
+        native::error_box(
+            TITLE,
+            &failure_text("JOB_OBJECT_UNAVAILABLE", &paths.logs()),
+        );
+        std::process::exit(1);
+    }
+    // The development configuration declares a window of its own; this mode makes its own.
+    if let Some(window) = app.get_webview_window("main") {
+        window.destroy()?;
+    }
+    WebviewWindowBuilder::new(app, SPLASH_WINDOW, WebviewUrl::App("splash.html".into()))
+        .title(TITLE)
+        .inner_size(460.0, 280.0)
+        .resizable(false)
+        .center()
+        .build()?;
+    let logs = paths.logs();
+    let (runtime, outcome) = match Runtime::start(&paths) {
+        Ok(started) => started,
+        Err(code) => {
+            native::error_box(TITLE, &failure_text(&code, &logs));
+            std::process::exit(1);
+        }
+    };
+    let shell = app.state::<Shell>();
+    let _ = shell.runtime.set(Arc::clone(&runtime));
+    let handle = app.handle().clone();
+    std::thread::spawn(move || match outcome.recv_timeout(START_WAIT) {
+        Ok(Startup::Ready { client, origin }) => {
+            let opened = handle.clone();
+            let window_logs = logs.clone();
+            let _ = handle.run_on_main_thread(move || {
+                if open_application(&opened, &client, &origin).is_err() {
+                    fail(&opened, &window_logs, "WINDOW_UNAVAILABLE");
+                }
+            });
+            // Later, an unexpected end of the runtime closes the application with its reason.
+            if let Ok(Startup::Failed(code)) = outcome.recv() {
+                let ended = handle.clone();
+                let _ = handle.run_on_main_thread(move || fail(&ended, &logs, &code));
+            }
+        }
+        Ok(Startup::Failed(code)) => {
+            let ended = handle.clone();
+            let _ = handle.run_on_main_thread(move || fail(&ended, &logs, &code));
+        }
+        Err(_) => {
+            let ended = handle.clone();
+            let _ = handle.run_on_main_thread(move || fail(&ended, &logs, "START_TIMEOUT"));
+        }
+    });
+    Ok(())
+}
 
 fn main() {
-    // Phase 02 shell only: no native HTTP, service bootstrap, login or filesystem authority.
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        .manage(Shell::default())
+        .invoke_handler(tauri::generate_handler![bootstrap_proof])
         .setup(|app| {
+            let paths = Paths::find(
+                app.path().resource_dir().ok(),
+                app.path().app_local_data_dir().ok(),
+            );
+            if let Some(paths) = paths {
+                return supervise(app, paths);
+            }
+            // Development: the API runs on its own (scripts/dev_stack.py).
             let window = app
                 .get_webview_window("main")
                 .ok_or("SHELL_WINDOW_MISSING")?;
@@ -27,6 +191,14 @@ fn main() {
             window.show()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("SHELL_START_FAILED");
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            // API first, then the database, before the process (and its job) ends.
+            if let Some(runtime) = handle.state::<Shell>().runtime.get() {
+                runtime.stop();
+            }
+        }
+    });
 }

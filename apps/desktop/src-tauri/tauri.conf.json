@@ -5,6 +5,7 @@
   "identifier": "org.coursework.agencycv",
   "build": { "frontendDist": "../dist" },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "Quản lý hồ sơ tuyển dụng",
