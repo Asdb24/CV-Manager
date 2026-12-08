@@ -1,0 +1,307 @@
+//! The one child process of an installed copy: `python -m cv_api.standalone run`.
+//!
+//! It prepares the installation, runs the API and the database server, and prints one JSON
+//! event per line; it takes `PROOF` and `STOP` on stdin and stops everything when stdin
+//! closes. All the lifecycle logic and its tests live in Python (apps/api/src/cv_api/
+//! standalone); this side starts it, reads it, asks it for a proof, and stops it.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const PROOF_WAIT: Duration = Duration::from_secs(60);
+const STOP_WAIT: Duration = Duration::from_secs(90);
+
+/// Where the installed copy's parts are. Development runs of the shell point at a payload
+/// built from the repository through environment variables; an installed copy finds its
+/// payload next to the executable.
+pub struct Paths {
+    pub python: PathBuf,
+    pub payload: PathBuf,
+    pub data: PathBuf,
+    pub postgres_bin: Option<PathBuf>,
+}
+
+impl Paths {
+    pub fn find(resources: Option<PathBuf>, data: Option<PathBuf>) -> Option<Paths> {
+        let resources = resources.map(plain);
+        let data = std::env::var_os("CV_STANDALONE_DATA")
+            .map(PathBuf::from)
+            .or(data)
+            .map(plain)?;
+        if let Some(payload) = std::env::var_os("CV_STANDALONE_PAYLOAD")
+            .map(PathBuf::from)
+            .map(plain)
+        {
+            let python = std::env::var_os("CV_STANDALONE_PYTHON")
+                .map(PathBuf::from)
+                .map(plain)
+                .unwrap_or_else(|| payload.join("python").join("python.exe"));
+            let postgres_bin = std::env::var_os("CV_STANDALONE_POSTGRES_BIN")
+                .map(PathBuf::from)
+                .map(plain);
+            return Some(Paths {
+                python,
+                payload,
+                data,
+                postgres_bin,
+            });
+        }
+        let payload = resources?.join("payload");
+        if !payload.join("release.json").is_file() {
+            return None;
+        }
+        Some(Paths {
+            python: payload.join("python").join("python.exe"),
+            payload,
+            data,
+            postgres_bin: None,
+        })
+    }
+
+    pub fn logs(&self) -> PathBuf {
+        self.data.join("logs")
+    }
+}
+
+/// A drive path without the verbatim prefix Tauri's path resolver returns (`\\?\C:\...`).
+/// PostgreSQL's programs cannot run from such a path: initdb fails to start `postgres -V`
+/// from it. A UNC path (`\\?\UNC\...`) is left alone; the document store refuses it anyway.
+pub fn plain(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest)
+            if rest.len() >= 3
+                && rest.as_bytes()[0].is_ascii_alphabetic()
+                && rest[1..].starts_with(r":\") =>
+        {
+            PathBuf::from(rest)
+        }
+        _ => path,
+    }
+}
+
+/// What the shell waits for while the splash window shows.
+pub enum Startup {
+    /// The API answers; `client` is the client configuration to inject.
+    Ready { client: String, origin: String },
+    /// `run` ended or refused; the code is what it printed on stderr.
+    Failed(String),
+}
+
+/// The request waiting for `run`'s answer, and how many timed-out requests are still owed one.
+#[derive(Default)]
+struct ProofSlot {
+    waiting: Option<Sender<Result<String, String>>>,
+    late: u32,
+}
+
+pub struct Runtime {
+    stdin: Mutex<Option<ChildStdin>>,
+    child: Mutex<Child>,
+    proof: Mutex<ProofSlot>,
+    asking: Mutex<()>,
+    /// Set by `stop`: the end of `run` that follows is the shutdown, not a failure.
+    stopping: AtomicBool,
+}
+
+fn arguments(paths: &Paths) -> Vec<std::ffi::OsString> {
+    let mut list: Vec<std::ffi::OsString> = vec![
+        "-I".into(),
+        "-m".into(),
+        "cv_api.standalone".into(),
+        "run".into(),
+        "--payload".into(),
+        paths.payload.clone().into_os_string(),
+        "--data".into(),
+        paths.data.clone().into_os_string(),
+    ];
+    if let Some(bin) = &paths.postgres_bin {
+        list.push("--postgres-bin".into());
+        list.push(bin.clone().into_os_string());
+    }
+    list
+}
+
+impl Runtime {
+    /// Starts `run`; the receiver gets the startup outcome once.
+    pub fn start(paths: &Paths) -> Result<(Arc<Runtime>, Receiver<Startup>), String> {
+        let mut child = Command::new(&paths.python)
+            .args(arguments(paths))
+            .current_dir(&paths.payload)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|_| "RUNTIME_START_FAILED".to_string())?;
+        let stdout = child.stdout.take().ok_or("RUNTIME_START_FAILED")?;
+        let stderr = child.stderr.take().ok_or("RUNTIME_START_FAILED")?;
+        let runtime = Arc::new(Runtime {
+            stdin: Mutex::new(child.stdin.take()),
+            child: Mutex::new(child),
+            proof: Mutex::new(ProofSlot::default()),
+            asking: Mutex::new(()),
+            stopping: AtomicBool::new(false),
+        });
+        let (startup, outcome) = channel();
+        // `run` prints the code of a failure on stderr; that pipe ends when the process does.
+        let code = thread::spawn(move || {
+            let mut text = String::new();
+            let _ = BufReader::new(stderr).read_to_string(&mut text);
+            text.lines().last().unwrap_or("").trim().to_string()
+        });
+        let reader = Arc::clone(&runtime);
+        thread::spawn(move || reader.read(stdout, &startup, code));
+        Ok((runtime, outcome))
+    }
+
+    fn read(&self, stdout: impl Read, startup: &Sender<Startup>, code: JoinHandle<String>) {
+        let mut prepared: Option<(String, String)> = None;
+        let mut started = false;
+        for line in BufReader::new(stdout).lines() {
+            let Ok(line) = line else { break };
+            let Ok(event) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            match event["event"].as_str() {
+                Some("prepared") => {
+                    let origin = event["api_origin"].as_str().unwrap_or("").to_string();
+                    prepared = Some((event["client"].to_string(), origin));
+                }
+                Some("ready") if !started => {
+                    if let Some((client, origin)) = prepared.take() {
+                        started = true;
+                        let _ = startup.send(Startup::Ready { client, origin });
+                    }
+                }
+                Some("proof") => self.answer(Ok(event["startup"].as_str().unwrap_or("").into())),
+                Some("refused") => self.answer(Err(event["code"].as_str().unwrap_or("").into())),
+                _ => {}
+            }
+        }
+        // End of output: `run` has finished; its last stderr line is the reason.
+        let reason = code.join().unwrap_or_default();
+        self.answer_stopped();
+        if self.stopping.load(Ordering::SeqCst) {
+            return;
+        }
+        let _ = startup.send(Startup::Failed(if reason.is_empty() {
+            "RUNTIME_STOPPED".into()
+        } else {
+            reason
+        }));
+    }
+
+    /// An answer of `run` to a PROOF line. `run` answers in order, so an answer that arrives
+    /// after its request timed out belongs to that request, not to the one waiting now.
+    fn answer(&self, value: Result<String, String>) {
+        if let Ok(mut slot) = self.proof.lock() {
+            if slot.late > 0 {
+                slot.late -= 1;
+                return;
+            }
+            if let Some(sender) = slot.waiting.take() {
+                let _ = sender.send(value);
+            }
+        }
+    }
+
+    /// `run` has ended: whoever waits gets that, whatever is still owed.
+    fn answer_stopped(&self) {
+        if let Ok(mut slot) = self.proof.lock() {
+            if let Some(sender) = slot.waiting.take() {
+                let _ = sender.send(Err("RUNTIME_STOPPED".into()));
+            }
+        }
+    }
+
+    fn command(&self, line: &str) -> bool {
+        let Ok(mut stdin) = self.stdin.lock() else {
+            return false;
+        };
+        let Some(pipe) = stdin.as_mut() else {
+            return false;
+        };
+        pipe.write_all(line.as_bytes()).is_ok() && pipe.flush().is_ok()
+    }
+
+    /// The one-time authority to create the first administrator; one request at a time.
+    pub fn proof(&self) -> Result<String, String> {
+        let _one = self.asking.lock().map_err(|_| "PROOF_UNAVAILABLE")?;
+        let (sender, receiver) = channel();
+        self.proof.lock().map_err(|_| "PROOF_UNAVAILABLE")?.waiting = Some(sender);
+        if !self.command("PROOF\n") {
+            return Err("RUNTIME_STOPPED".into());
+        }
+        match receiver.recv_timeout(PROOF_WAIT) {
+            Ok(answer) => answer,
+            Err(_) => {
+                if let Ok(mut slot) = self.proof.lock() {
+                    // Still unanswered: its answer, if it comes, must be dropped.
+                    if slot.waiting.take().is_some() {
+                        slot.late += 1;
+                    }
+                }
+                Err("PROOF_UNAVAILABLE".into())
+            }
+        }
+    }
+
+    /// Stops `run` in order (API, then database) and waits for it, killing it only when it
+    /// does not finish in time.
+    pub fn stop(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
+        let _ = self.command("STOP\n");
+        let deadline = Instant::now() + STOP_WAIT;
+        while Instant::now() < deadline {
+            if let Ok(mut child) = self.child.lock() {
+                if matches!(child.try_wait(), Ok(Some(_))) {
+                    return;
+                }
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+        if let Ok(mut child) = self.child.lock() {
+            let _ = child.kill();
+        }
+    }
+}
+
+/// The text shown when the installed copy cannot start.
+pub fn failure_text(code: &str, logs: &Path) -> String {
+    let reason = match code {
+        "ALREADY_RUNNING" | "API_ALREADY_RUNNING" => {
+            "Ứng dụng đang chạy trong một cửa sổ khác của tài khoản này."
+        }
+        "SECRETS_UNREADABLE" | "SECRETS_MISSING" => {
+            "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản Windows khác."
+        }
+        "PATH_NOT_SUPPORTED_BY_POSTGRESQL" => {
+            "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."
+        }
+        "DOCUMENT_STORAGE_ROOT_UNAVAILABLE" => {
+            "Thư mục dữ liệu phải nằm trên ổ NTFS cố định của máy, không qua liên kết thư mục."
+        }
+        "DATABASE_NEWER_THAN_APPLICATION" => {
+            "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới đó."
+        }
+        "STILL_CLOSING" => {
+            "Ứng dụng vẫn đang đóng lại sau lần dùng trước. Chờ một lát rồi mở lại."
+        }
+        "PAYLOAD_INCOMPLETE" | "RUNTIME_START_FAILED" => {
+            "Bản cài thiếu tệp. Hãy cài lại ứng dụng."
+        }
+        _ => "Không khởi động được các dịch vụ của ứng dụng.",
+    };
+    format!("{reason}\n\nMã lỗi: {code}\nNhật ký: {}", logs.display())
+}

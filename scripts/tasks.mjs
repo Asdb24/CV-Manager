@@ -122,9 +122,17 @@ switch (task) {
       "--locked",
       "--manifest-path",
       "apps/desktop/src-tauri/Cargo.toml",
+      "--all-targets",
       "--",
       "-D",
       "warnings",
+    ]);
+    // The shell's pure helpers (CSP of the API origin, configuration injection).
+    run("cargo", [
+      "test",
+      "--locked",
+      "--manifest-path",
+      "apps/desktop/src-tauri/Cargo.toml",
     ]);
     break;
   case "typecheck":
