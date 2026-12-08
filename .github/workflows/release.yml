@@ -142,5 +142,31 @@ jobs:
       - name: Logs of the installed copy
         if: failure()
         run: |
-          Get-ChildItem (Join-Path $env:LOCALAPPDATA 'org.coursework.agencycv\logs') -ErrorAction SilentlyContinue |
+          $data = Join-Path $env:LOCALAPPDATA 'org.coursework.agencycv'
+          Get-ChildItem (Join-Path $data 'logs') -ErrorAction SilentlyContinue |
             ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 }
+          '--- state.json'
+          Get-Content (Join-Path $data 'state.json') -ErrorAction SilentlyContinue
+          '--- processes'
+          Get-CimInstance Win32_Process |
+            Where-Object { $_.Name -in 'agency-cv-shell.exe', 'python.exe', 'postgres.exe', 'msedgewebview2.exe' } |
+            ForEach-Object { "$($_.ProcessId) <- $($_.ParentProcessId) $($_.Name) $($_.CommandLine)" }
+          '--- API ready'
+          try {
+            $api = (Get-Content (Join-Path $data 'state.json') | ConvertFrom-Json).api
+            (Invoke-WebRequest -UseBasicParsing -NoProxy "http://127.0.0.1:$api/ready").Content
+          } catch { "no answer: $_" }
+          '--- DevTools pages'
+          try { (Invoke-WebRequest -UseBasicParsing -NoProxy 'http://127.0.0.1:29333/json/list').Content } catch { "no answer: $_" }
+          '--- windows of the shell, with their text'
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $shell = Get-Process agency-cv-shell -ErrorAction SilentlyContinue
+          foreach ($process in $shell) {
+            $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+            $windows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $condition)
+            foreach ($window in $windows) {
+              "window: $($window.Current.Name) [$($window.Current.ClassName)]"
+              $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+                Where-Object { $_.Current.Name } | Select-Object -First 15 | ForEach-Object { "  - $($_.Current.Name)" }
+            }
+          }

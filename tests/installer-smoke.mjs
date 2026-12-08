@@ -16,19 +16,22 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function applicationPage() {
   const deadline = Date.now() + 15 * 60_000;
+  let seen = "no answer from the DevTools port";
   while (Date.now() < deadline) {
     try {
       const pages = await (
         await fetch(`http://127.0.0.1:${String(port)}/json/list`)
       ).json();
+      seen = JSON.stringify(pages.map((item) => [item.type, item.url]));
       const page = pages.find((item) => item.url === "http://tauri.localhost/");
       if (page) return page;
-    } catch {
+    } catch (error) {
       // The WebView is not up yet.
+      seen = String(error);
     }
     await wait(2000);
   }
-  throw new Error("APPLICATION_WINDOW_NOT_OPENED");
+  throw new Error(`APPLICATION_WINDOW_NOT_OPENED; last seen: ${seen}`);
 }
 
 const page = await applicationPage();
