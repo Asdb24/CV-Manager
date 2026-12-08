@@ -202,3 +202,34 @@ fn main() {
         }
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{configuration_script, exact_connect_source};
+
+    #[test]
+    fn connect_source_is_the_one_api_origin() {
+        let policy = "default-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:*";
+        let result = exact_connect_source(policy, "http://127.0.0.1:41384");
+        assert!(result.contains("script-src 'self'"));
+        assert!(
+            result.ends_with("connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:41384")
+        );
+        assert!(!result.contains("127.0.0.1:*"));
+        assert_eq!(result.matches("connect-src").count(), 1);
+        // A policy without connect-src gets one.
+        assert!(
+            exact_connect_source("default-src 'self'", "http://127.0.0.1:1")
+                .contains("connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:1")
+        );
+    }
+
+    #[test]
+    fn configuration_goes_only_to_the_application_page() {
+        let script = configuration_script("{\"api_origin\":\"http://127.0.0.1:2\"}");
+        assert!(script.starts_with(
+            "if (window.location.origin === \"http://tauri.localhost\" && window.top === window)"
+        ));
+        assert!(script.contains("Object.freeze({\"api_origin\":\"http://127.0.0.1:2\"})"));
+    }
+}
