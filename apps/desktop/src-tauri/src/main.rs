@@ -51,9 +51,12 @@ async fn models_status(
     if verify {
         arguments.push("--verify".into());
     }
-    tauri::async_runtime::spawn_blocking(move || models::ask(&paths, &arguments))
+    let mut status = tauri::async_runtime::spawn_blocking(move || models::ask(&paths, &arguments))
         .await
-        .map_err(|_| "MODELS_UNAVAILABLE".to_string())?
+        .map_err(|_| "MODELS_UNAVAILABLE".to_string())??;
+    // Read last, so a job that ends after this answer still sends its `models-done`.
+    status["busy"] = serde_json::Value::Bool(shell.models.running());
+    Ok(status)
 }
 
 /// Model packs found at the root of a drive (a USB stick), offered for import.

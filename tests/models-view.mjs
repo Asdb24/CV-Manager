@@ -8,9 +8,11 @@ import {
   modelsAvailable,
   modelsClient,
   percent,
+  progressLabel,
   remainingBytes,
   roleLabel,
   stateLabel,
+  verifiedMessage,
   MODEL_MESSAGES,
 } from "../apps/desktop/src/settings/models.ts";
 
@@ -53,6 +55,26 @@ test("what is left to download counts partial files", () => {
   assert.equal(remainingBytes(status), 600);
 });
 
+test("a check of the files in place reads apart from a transfer", () => {
+  assert.equal(
+    progressLabel({ file: "a.gguf", done: 1, total: 4 }),
+    "a.gguf: 25%",
+  );
+  assert.equal(
+    progressLabel({ file: "a.gguf", done: 2, total: 4, stage: "verify" }),
+    "Đang kiểm tra a.gguf: 50%",
+  );
+  const status = (states) => ({
+    folder: "C:/data/models",
+    models: states.map((state, index) =>
+      item({ role: `ai${String(index + 1)}`, state }),
+    ),
+  });
+  assert.match(verifiedMessage(status(["ready", "damaged"])), /1 tệp hỏng/u);
+  assert.match(verifiedMessage(status(["ready", "ready"])), /nguyên vẹn/u);
+  assert.match(verifiedMessage(status(["ready", "missing"])), /thiếu/u);
+});
+
 test("every code the runtime can report has a Vietnamese explanation", () => {
   for (const code of [
     "MODEL_DISK_FULL",
@@ -62,6 +84,7 @@ test("every code the runtime can report has a Vietnamese explanation", () => {
     "MODEL_REDIRECT_REFUSED",
     "MODEL_SOURCE_NOT_FOUND",
     "MODEL_SOURCE_WRONG_SIZE",
+    "MODEL_FILE_IN_USE",
     "MODELS_BUSY",
     "MODELS_CANCELLED",
   ])

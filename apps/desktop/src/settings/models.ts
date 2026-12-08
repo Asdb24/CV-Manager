@@ -15,9 +15,20 @@ export type ModelItem = {
   partial_bytes: number;
 };
 
-export type ModelsStatus = { models: ModelItem[]; folder: string };
+/** `busy`: an import or a download started earlier is still running in the shell. */
+export type ModelsStatus = {
+  models: ModelItem[];
+  folder: string;
+  busy?: boolean;
+};
 
-export type ModelsProgress = { file: string; done: number; total: number };
+/** `stage` "verify": a file already in place is being checked before it is kept. */
+export type ModelsProgress = {
+  file: string;
+  done: number;
+  total: number;
+  stage?: "verify";
+};
 
 export type ModelsDone = {
   ok: boolean;
@@ -117,6 +128,23 @@ export function percent(done: number, total: number): number {
     : 0;
 }
 
+export function progressLabel(progress: ModelsProgress): string {
+  const share = `${String(percent(progress.done, progress.total))}%`;
+  return progress.stage === "verify"
+    ? `Đang kiểm tra ${progress.file}: ${share}`
+    : `${progress.file}: ${share}`;
+}
+
+/** After a check of every file (`status(true)`): what it found, in a sentence. */
+export function verifiedMessage(status: ModelsStatus): string {
+  const damaged = status.models.filter((item) => item.state === "damaged");
+  if (damaged.length > 0)
+    return `Có ${String(damaged.length)} tệp hỏng. Hãy bấm “Tải về” hoặc nhập lại từ USB để thay.`;
+  if (status.models.every((item) => item.state === "ready"))
+    return "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra.";
+  return "Còn thiếu tệp mô hình.";
+}
+
 /** What is still to fetch: the size of every model not ready, minus what is downloaded. */
 export function remainingBytes(status: ModelsStatus): number {
   return status.models
@@ -139,6 +167,8 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
     "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp).",
   MODEL_SOURCE_WRONG_SIZE:
     "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong.",
+  MODEL_FILE_IN_USE:
+    "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút.",
   MODELS_BUSY: "Đang có một lần tải hoặc nhập khác chạy.",
   MODELS_CANCELLED: "Đã dừng. Phần đã tải được giữ lại để lần sau tải tiếp.",
 };

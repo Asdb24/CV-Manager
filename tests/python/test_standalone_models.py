@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import http.server
 import json
+import os
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -173,6 +174,54 @@ def test_download_refusals(layout: Layout, hub: tuple[str, Hub]) -> None:
     with pytest.raises(StandaloneError, match="^MODEL_REDIRECT_REFUSED$"):
         models.download(layout, url)
     assert states(layout) == {"ai1": "missing", "ai2": "missing"}
+
+
+def test_a_file_damaged_in_place_is_replaced(
+    layout: Layout, tmp_path: Path, hub: tuple[str, Hub], capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Same size, other bytes: the size-only status says ready, so an import or a download must
+    # check the digest before skipping a file, or a damaged model could never be repaired.
+    for name, body in FILES.values():
+        (layout.models / name).write_bytes(b"Z" * len(body))
+    assert states(layout) == {"ai1": "ready", "ai2": "ready"}
+    usb = tmp_path / "USB"
+    usb.mkdir()
+    for name, body in FILES.values():
+        (usb / name).write_bytes(body)
+    capsys.readouterr()
+    models.import_from(layout, usb)
+    verified = models.state(layout, verify=True)["models"]
+    assert [item["state"] for item in verified] == ["ready", "ready"]
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert {line["file"] for line in lines if line.get("stage") == "verify"} == {
+        name for name, _ in FILES.values()
+    }
+    # A whole file is skipped; a damaged one is downloaded again.
+    url, behaviour = hub
+    damaged, body = FILES["ai2"]
+    (layout.models / damaged).write_bytes(b"Z" * len(body))
+    models.download(layout, url)
+    assert (layout.models / damaged).read_bytes() == body
+    assert [item["state"] for item in models.state(layout, verify=True)["models"]] == [
+        "ready",
+        "ready",
+    ]
+
+
+def test_a_model_file_in_use_is_reported(
+    layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usb = tmp_path / "USB"
+    usb.mkdir()
+    for name, body in FILES.values():
+        (usb / name).write_bytes(body)
+
+    def refuse(*_: Any) -> None:
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(os, "replace", refuse)
+    with pytest.raises(StandaloneError, match="^MODEL_FILE_IN_USE$"):
+        models.import_from(layout, usb)
 
 
 def test_a_pack_on_a_drive_is_found(layout: Layout, tmp_path: Path) -> None:

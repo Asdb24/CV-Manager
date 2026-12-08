@@ -7,7 +7,8 @@ final name in the data folder's models\\ directory, which the API reads (and che
 before every model start. Nothing here runs inside the API: its readiness never touches the
 network.
 
-Progress is printed as JSON lines: {"event": "progress", "file": ..., "done": ..., "total": ...}.
+Progress is printed as JSON lines: {"event": "progress", "file": ..., "done": ..., "total": ...},
+with "stage": "verify" while a file already in place is being checked.
 """
 
 from __future__ import annotations
@@ -74,11 +75,17 @@ def report(**values: Any) -> None:
     sys.stdout.flush()
 
 
-def digest(path: Path) -> str:
+def digest(path: Path, *, progress: str | None = None) -> str:
+    """SHA-256 of a file; with `progress` (the file's name), reported as a "verify" stage."""
     hashed = hashlib.sha256()
+    total = path.stat().st_size if progress else 0
+    done = 0
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(CHUNK), b""):
             hashed.update(block)
+            done += len(block)
+            if progress and done % REPORT_EVERY < CHUNK:
+                report(file=progress, done=done, total=total, stage="verify")
     return hashed.hexdigest()
 
 
@@ -115,7 +122,12 @@ def _finish(model: Model, pending: Path, target: Path) -> None:
     if pending.stat().st_size != model.bytes or digest(pending) != model.sha256:
         pending.unlink(missing_ok=True)
         raise StandaloneError("MODEL_DIGEST_MISMATCH")
-    os.replace(pending, target)
+    try:
+        os.replace(pending, target)
+    except OSError:
+        # The file being replaced is open elsewhere (the application checking it). The checked
+        # copy stays under its temporary name and the next attempt checks it again.
+        raise StandaloneError("MODEL_FILE_IN_USE") from None
 
 
 def _plain_file(path: Path) -> bool:
@@ -131,7 +143,7 @@ def import_from(layout: Layout, folder: Path) -> dict[str, Any]:
     models = manifest(layout)
     folder = Path(os.path.abspath(folder))
     sources = {m.file: folder / m.file for m in models}
-    wanted = [m for m in models if state_of(layout, m) != "ready"]
+    wanted = [m for m in models if not intact(layout, m)]
     for model in wanted:
         source = sources[model.file]
         if not _plain_file(source):
@@ -153,11 +165,16 @@ def import_from(layout: Layout, folder: Path) -> dict[str, Any]:
     return state(layout)
 
 
-def state_of(layout: Layout, model: Model) -> str:
+def intact(layout: Layout, model: Model) -> bool:
+    """Whether the installed file is whole: its size and its digest. An import or a download
+    skips only such a file, so one damaged in place (same size, other bytes) is replaced."""
     path = layout.models / model.file
-    if path.is_file() and not path.is_symlink() and path.stat().st_size == model.bytes:
-        return "ready"
-    return "missing"
+    return (
+        path.is_file()
+        and not path.is_symlink()
+        and path.stat().st_size == model.bytes
+        and digest(path, progress=model.file) == model.sha256
+    )
 
 
 class _HubRedirects(urllib.request.HTTPRedirectHandler):
@@ -193,7 +210,7 @@ def _opener(source: str) -> Callable[..., Any]:
 
 def download(layout: Layout, source: str = HUB) -> dict[str, Any]:
     """Fetch the missing model files from the pinned revisions; a stopped download resumes."""
-    models = [m for m in manifest(layout) if state_of(layout, m) != "ready"]
+    models = [m for m in manifest(layout) if not intact(layout, m)]
     remaining = 0
     for model in models:
         partial = layout.models / (model.file + ".part")

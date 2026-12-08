@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import { Input } from "@cv/ui/reference/components/ui/input";
 import { Progress } from "@cv/ui/reference/components/ui/progress";
@@ -7,9 +7,11 @@ import {
   modelMessage,
   modelsClient,
   percent,
+  progressLabel,
   remainingBytes,
   roleLabel,
   stateLabel,
+  verifiedMessage,
   type ModelsProgress,
   type ModelsStatus,
 } from "./models";
@@ -26,21 +28,29 @@ export function ModelsPanel() {
   const [progress, setProgress] = useState<ModelsProgress | null>(null);
   const [message, setMessage] = useState("");
   const [folder, setFolder] = useState("");
+  const [checking, setChecking] = useState(false);
+  // How many jobs have ended since this screen opened: a status asked before an end must not
+  // mark the screen busy again after it.
+  const ended = useRef(0);
 
   const refresh = useCallback(async () => {
+    const before = ended.current;
     try {
-      setStatus(await modelsClient.status());
+      const next = await modelsClient.status();
+      setStatus(next);
+      // A job started on an earlier visit is still running: show its progress and Stop.
+      if (next.busy && ended.current === before) setBusy(true);
     } catch (error) {
       setMessage(modelMessage((error as Error).message));
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
     let stop: (() => void) | undefined;
     let gone = false;
     void modelsClient
       .listen(setProgress, (done) => {
+        ended.current += 1;
         setBusy(false);
         setProgress(null);
         setMessage(
@@ -52,8 +62,13 @@ export function ModelsPanel() {
         else void refresh();
       })
       .then((unlisten) => {
-        if (gone) unlisten();
-        else stop = unlisten;
+        if (gone) {
+          unlisten();
+          return;
+        }
+        stop = unlisten;
+        // Listening first: a running job's end is then heard, however soon it comes.
+        void refresh();
       });
     return () => {
       gone = true;
@@ -61,14 +76,30 @@ export function ModelsPanel() {
     };
   }, [refresh]);
 
+  async function check() {
+    setMessage("");
+    setChecking(true);
+    try {
+      const next = await modelsClient.status(true);
+      setStatus(next);
+      setMessage(verifiedMessage(next));
+    } catch (error) {
+      setMessage(modelMessage((error as Error).message));
+    } finally {
+      setChecking(false);
+    }
+  }
+
   async function begin(action: () => Promise<unknown>) {
     setMessage("");
     setBusy(true);
     try {
       await action();
     } catch (error) {
-      setBusy(false);
-      setMessage(modelMessage((error as Error).message));
+      const code = (error as Error).message;
+      // Already running (started on an earlier visit): its progress and its end still come.
+      if (code !== "MODELS_BUSY") setBusy(false);
+      setMessage(modelMessage(code));
     }
   }
 
@@ -99,20 +130,26 @@ export function ModelsPanel() {
       )}
       {busy && progress && (
         <div className="models-progress">
-          <p role="status">
-            {progress.file}: {String(percent(progress.done, progress.total))}%
-          </p>
+          <p role="status">{progressLabel(progress)}</p>
           <Progress
             value={percent(progress.done, progress.total)}
             aria-label={`Tiến độ ${progress.file}`}
           />
         </div>
       )}
+      {busy && !progress && (
+        <p role="status">Đang chuẩn bị tải hoặc nhập mô hình…</p>
+      )}
+      {checking && (
+        <p role="status">
+          Đang kiểm tra mã của từng tệp, có thể mất một đến vài phút…
+        </p>
+      )}
       {message && <p role="status">{message}</p>}
       <div className="models-actions">
         <Button
           type="button"
-          disabled={busy || allReady || !status}
+          disabled={busy || checking || allReady || !status}
           onClick={() => {
             void begin(() => modelsClient.download());
           }}
@@ -131,6 +168,16 @@ export function ModelsPanel() {
             Dừng
           </Button>
         )}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy || checking || !status}
+          onClick={() => {
+            void check();
+          }}
+        >
+          Kiểm tra tệp
+        </Button>
       </div>
       <div className="signin-field">
         <label htmlFor={`${id}-folder`}>Nhập từ thư mục</label>
@@ -171,7 +218,7 @@ export function ModelsPanel() {
         <Button
           type="button"
           variant="outline"
-          disabled={busy || allReady || folder.trim() === ""}
+          disabled={busy || checking || allReady || folder.trim() === ""}
           onClick={() => {
             void begin(() => modelsClient.importFrom(folder.trim()));
           }}

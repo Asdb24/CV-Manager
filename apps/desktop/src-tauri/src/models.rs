@@ -132,6 +132,15 @@ impl Models {
         Ok(())
     }
 
+    /// Whether an import or a download is still running: the settings screen asks on every
+    /// visit, since the job outlives the screen that started it.
+    pub fn running(&self) -> bool {
+        self.job.lock().ok().is_some_and(|mut slot| {
+            slot.as_mut()
+                .is_some_and(|child| matches!(child.try_wait(), Ok(None)))
+        })
+    }
+
     /// Stops the running import or download; a download resumes from its partial file later.
     pub fn cancel(&self) {
         if let Ok(mut slot) = self.job.lock() {
