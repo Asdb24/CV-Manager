@@ -3,6 +3,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "resources": { "payload/": "payload/" },
     "windows": {
       "webviewInstallMode": { "type": "skip" },
       "nsis": {

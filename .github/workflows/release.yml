@@ -92,11 +92,11 @@ jobs:
           Push-Location apps/desktop
           node ../../node_modules/vite/bin/vite.js build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The payload goes under payload\ in the installation folder.
-          $resources = @{ bundle = @{ resources = @{ "$env:CV_STANDALONE_PAYLOAD\" = 'payload/' } } }
-          $overlay = Join-Path $env:RUNNER_TEMP 'resources.json'
-          $resources | ConvertTo-Json -Depth 5 -Compress | Set-Content -Encoding utf8NoBOM $overlay
-          node ../../node_modules/@tauri-apps/cli/tauri.js build --config src-tauri/tauri.release.conf.json --config $overlay
+          # tauri.release.conf.json bundles src-tauri\payload as payload\ in the installation
+          # folder. Tauri mangles an absolute resource path with a drive letter, so the built
+          # payload is copied there and named relatively.
+          Copy-Item -Recurse -Path $env:CV_STANDALONE_PAYLOAD -Destination src-tauri/payload
+          node ../../node_modules/@tauri-apps/cli/tauri.js build --config src-tauri/tauri.release.conf.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
           $installer = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
