@@ -23,6 +23,7 @@
       "why": "contracts/model-manifest.json pins runtime tag b11681 and the 23 files taken from this archive."
     }
   },
+  "llama_tag": "b11681",
   "postgresql_keep": ["bin", "lib", "share"],
   "postgresql_leave": ["plperl", "plpython", "pltcl"],
   "msvc_runtime": [

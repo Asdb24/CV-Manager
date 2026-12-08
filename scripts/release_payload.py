@@ -37,6 +37,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from scripts import release_licenses  # noqa: E402
 from scripts.standalone_payload import write_app  # noqa: E402
 
 LEDGER = ROOT / "contracts/release-payload.json"
@@ -265,6 +266,11 @@ def build(out: Path) -> None:
             downloads["postgresql"], payload, ledger["postgresql_keep"], ledger["postgresql_leave"]
         )
         llama_part(downloads["llama_cpu"], payload)
+        release_licenses.collect(
+            payload,
+            downloads,
+            {"postgresql": "18.6-1", "llama_cpu": ledger["llama_tag"]},
+        )
     # Alembic loads the migrations from source; compiled now, the installed copy never writes
     # __pycache__ into its own folder (which an uninstall would then leave behind).
     run(
