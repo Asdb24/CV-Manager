@@ -24,6 +24,7 @@
     }
   },
   "postgresql_keep": ["bin", "lib", "share"],
+  "postgresql_leave": ["plperl", "plpython", "pltcl"],
   "msvc_runtime": [
     "concrt140.dll",
     "msvcp140.dll",

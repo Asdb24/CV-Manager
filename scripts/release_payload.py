@@ -100,11 +100,15 @@ def python_part(archive: Path, payload: Path, work: Path) -> None:
     run([*install, "--no-deps", str(wheel)])
 
 
-def postgresql_part(archive: Path, payload: Path, keep: list[str]) -> None:
+def postgresql_part(archive: Path, payload: Path, keep: list[str], leave: list[str]) -> None:
     with zipfile.ZipFile(archive) as bundle:
         for member in bundle.infolist():
             parts = PurePosixPath(member.filename).parts
             if len(parts) < 3 or parts[0] != "pgsql" or parts[1] not in keep or member.is_dir():
+                continue
+            # Procedural languages the application never uses; they need a Perl, Python or
+            # Tcl the payload does not carry (the import check fails on them otherwise).
+            if any(word in parts[-1].lower() for word in leave):
                 continue
             target = payload / "pgsql" / Path(*parts[1:])
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -257,7 +261,9 @@ def build(out: Path) -> None:
         work = Path(temporary)
         downloads = {key: fetch(pin, work) for key, pin in ledger["downloads"].items()}
         python_part(downloads["python"], payload, work)
-        postgresql_part(downloads["postgresql"], payload, ledger["postgresql_keep"])
+        postgresql_part(
+            downloads["postgresql"], payload, ledger["postgresql_keep"], ledger["postgresql_leave"]
+        )
         llama_part(downloads["llama_cpu"], payload)
     resolved = resolve_imports(payload, ledger["msvc_runtime"])
     payload_manifest(payload, {"imports": resolved})
