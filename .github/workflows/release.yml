@@ -108,7 +108,14 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $target = Join-Path $env:LOCALAPPDATA 'Ứng dụng thử\CV Manager'
           Start-Process -Wait -FilePath $env:CV_INSTALLER -ArgumentList '/S', "/D=$target"
-          if (-not (Test-Path "$target\payload\release.json")) { throw 'INSTALL_INCOMPLETE' }
+          foreach ($file in 'payload\release.json', 'payload\python\python.exe', 'payload\pgsql\bin\postgres.exe', 'payload\llama-cpu\llama-server.exe', 'payload\app\alembic.ini') {
+            if (-not (Test-Path "$target\$file")) { throw "INSTALL_INCOMPLETE: $file" }
+          }
+          # The build step's payload override must not reach the installed copy: it would run
+          # the build folder's files instead of the installed ones.
+          foreach ($name in 'CV_STANDALONE_PAYLOAD', 'CV_STANDALONE_PYTHON', 'CV_STANDALONE_POSTGRES_BIN', 'CV_STANDALONE_DATA') {
+            Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+          }
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=29333'
           $app = Start-Process -PassThru -FilePath "$target\agency-cv-shell.exe"
           node tests/installer-smoke.mjs 29333 "$env:RUNNER_TEMP\installer-shots"
