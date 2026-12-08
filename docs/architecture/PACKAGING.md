@@ -51,16 +51,16 @@ agency-cv-shell.exe (Rust, trong Job Object đóng-là-giết)
 
 **Đã có mã** (`apps/api/src/cv_api/standalone/`, PR runtime standalone):
 
-| Tệp                       | Việc                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------- |
-| `layout.py`               | hai gốc payload và dữ liệu; tạo thư mục dữ liệu kèm ACL chỉ người dùng hiện tại |
-| `secrets.py`              | ba mật khẩu cơ sở dữ liệu niêm phong DPAPI                                      |
-| `ports.py`                | chọn cổng loopback                                                              |
-| `ansi.py`                 | đường dẫn dạng ngắn 8.3 cho các chương trình PostgreSQL (mục 3)                 |
-| `cluster.py`              | initdb, khởi động, dừng, role, cơ sở dữ liệu                                    |
-| `installation.py`         | migration, cấu hình cài đặt, căn chính sách và giới hạn, bằng chứng             |
-| `runtime.py`              | sinh `config\api.json`, kiểm kho tài liệu trước                                 |
-| `cli.py`, `supervisor.py` | các lệnh `prepare`, `serve`, `proof`, `stop`, `run`                             |
+| Tệp                       | Việc                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| `layout.py`               | hai gốc payload và dữ liệu; tạo thư mục dữ liệu, giữ ACL chỉ người dùng hiện tại |
+| `secrets.py`              | ba mật khẩu cơ sở dữ liệu niêm phong DPAPI                                       |
+| `ports.py`                | chọn cổng loopback                                                               |
+| `ansi.py`                 | đường dẫn dạng ngắn 8.3 cho các chương trình PostgreSQL (mục 3)                  |
+| `cluster.py`              | initdb, khởi động, dừng, role, cơ sở dữ liệu                                     |
+| `installation.py`         | migration, cấu hình cài đặt, căn chính sách và giới hạn, bằng chứng              |
+| `runtime.py`              | sinh `config\api.json`, kiểm kho tài liệu trước                                  |
+| `cli.py`, `supervisor.py` | các lệnh `prepare`, `serve`, `proof`, `stop`, `run`                              |
 
 ## 3. Bố cục trên đĩa
 
@@ -173,7 +173,15 @@ thấy cửa sổ (bản đầu đang tắt) thì chờ khóa nhả có hạn r�
   (`cv_cluster_admin`, `cv_migrator`) và `runtime.secret` (`cv_runtime`). Ghi qua tên tạm rồi đổi
   tên. Tiến trình API chỉ mở `runtime.secret`. Đây là giảm quyền theo quy ước trong cùng một tài
   khoản, không phải ranh giới bảo mật.
-- Thư mục dữ liệu được khóa ACL chỉ cho người dùng hiện tại ngay khi tạo; mọi thư mục con thừa kế.
+- Thư mục dữ liệu được khóa ACL chỉ cho người dùng hiện tại; thứ gì tạo ra bên trong sau đó thừa
+  kế danh sách này. Việc khóa không chỉ làm một lần lúc tạo: vỏ Tauri tạo thư mục gốc cho WebView
+  trước khi runtime chạy lần đầu, nên mỗi lần khởi động `Layout.ensure` đọc danh sách quyền đang có
+  trên đĩa và đặt lại khi nó còn ghi tên ai khác (SYSTEM, Administrators hay một nhóm mà hồ sơ
+  người dùng truyền xuống). Các thư mục của runtime (`secrets`, `pg`, `documents`, `models`,
+  `config`, `tmp`, `logs`) được kiểm riêng; thư mục nào còn danh sách cũ thì được đặt lại cùng mọi
+  thứ đang nằm trong nó, kể cả khi PostgreSQL đang chạy. Hai giới hạn: thư mục `EBWebView` của vỏ
+  giữ nguyên danh sách nó có lúc được tạo (tệp của WebView đang mở khi ứng dụng khởi động), và tệp
+  khóa rỗng `serve.lock`, `run.lock` do một bản cũ tạo ra cũng giữ danh sách cũ.
 - Mọi kết nối của các lệnh standalone đặt `require_auth=scram-sha-256`. PostgreSQL chỉ nghe
   `127.0.0.1`.
 - Không mật khẩu nào nằm trong tệp cấu hình, dòng lệnh, log, sự kiện của `run` hay phép chiếu

@@ -15,6 +15,7 @@ from cv_api.standalone.layout import Layout
 from cv_foundation.settings import Profile, client_projection
 
 from scripts.standalone_payload import write_app
+from scripts.windows_access import allowed, inherit_again
 
 VIETNAMESE = "Người dùng thử"
 
@@ -30,6 +31,44 @@ def test_a_payload_without_its_files_is_refused(tmp_path: Path) -> None:
     (tmp_path / "payload").mkdir()
     with pytest.raises(StandaloneError, match="^PAYLOAD_INCOMPLETE$"):
         Layout.of(tmp_path / "payload", tmp_path / "data")
+
+
+def test_a_data_folder_made_before_the_runtime_is_closed_with_what_it_holds(
+    tmp_path: Path,
+) -> None:
+    # The shell makes the data folder for its web view before the runtime first runs, and an
+    # earlier version left its folders as it found them: with the list of the folder above,
+    # which names more than this account.
+    data = tmp_path / VIETNAMESE / "dữ liệu"
+    data.mkdir(parents=True)
+    inherit_again(data)
+    layout = Layout.of(write_app(tmp_path / "payload"), data)
+    scanned = layout.documents / "a" / "cv.pdf"
+    scanned.parent.mkdir(parents=True)
+    scanned.write_bytes(b"%PDF")
+    table = layout.cluster / "base" / "1"
+    table.parent.mkdir(parents=True)
+    table.write_bytes(b"row")
+    page = data / "EBWebView" / "Local State"
+    page.parent.mkdir()
+    page.write_text("{}", encoding="utf-8")
+    opened = [data, layout.documents, scanned, layout.cluster, table]
+    assert all(len(allowed(path)) > 1 for path in opened)
+    shell = allowed(page)
+
+    layout.ensure()
+
+    made = [layout.secrets, layout.logs, layout.temporary, layout.api_configuration.parent]
+    layout.state.write_text("{}", encoding="utf-8")
+    for path in [*opened, *made, layout.state]:
+        assert len(allowed(path)) == 1, path
+    # The shell's own folder is left as the shell made it: its files are in use while the
+    # application starts.
+    assert allowed(page) == shell
+
+    # A second start finds nothing to change and nothing in its way.
+    layout.ensure()
+    assert scanned.read_bytes() == b"%PDF" and table.read_bytes() == b"row"
 
 
 def test_secrets_are_sealed_and_made_once(layout: Layout) -> None:

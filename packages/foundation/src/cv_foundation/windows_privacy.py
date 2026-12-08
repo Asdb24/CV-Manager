@@ -1,15 +1,33 @@
-"""Restrict a harness directory to its current Windows token using native DACL APIs."""
+"""Keep a directory for the current Windows account alone, through the native access-list calls."""
 
 import ctypes
 from ctypes import wintypes
 from pathlib import Path
+from typing import Any
+
+# Win32 invariants: TOKEN_QUERY, TokenUser, the SDDL revision, SE_FILE_OBJECT, the DACL and
+# protected-DACL selectors, AclSizeInformation and the allow entry type.
+_TOKEN_QUERY = 0x0008
+_TOKEN_USER = 1
+_SDDL_REVISION = 1
+_FILE_OBJECT = 1
+_DACL = 0x00000004
+_PROTECTED_DACL = 0x80000000
+_ACL_SIZE_INFORMATION = 2
+_ACCESS_ALLOWED = 0
+# An entry starts with its type, flags and size, then the rights; the account follows.
+_ENTRY_ACCOUNT_OFFSET = 8
 
 
 class SidAndAttributes(ctypes.Structure):
     _fields_ = [("sid", ctypes.c_void_p), ("attributes", wintypes.DWORD)]
 
 
-def protect_directory(directory: Path) -> None:
+class _AclSize(ctypes.Structure):
+    _fields_ = [("entries", wintypes.DWORD), ("used", wintypes.DWORD), ("free", wintypes.DWORD)]
+
+
+def _libraries() -> tuple[Any, Any]:
     advapi = ctypes.WinDLL("advapi32", use_last_error=True)
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.GetCurrentProcess.restype = wintypes.HANDLE
@@ -35,34 +53,142 @@ def protect_directory(directory: Path) -> None:
         ctypes.c_void_p,
     ]
     advapi.SetFileSecurityW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p]
+    advapi.GetSecurityDescriptorDacl.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(wintypes.BOOL),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(wintypes.BOOL),
+    ]
+    advapi.SetNamedSecurityInfoW.restype = wintypes.DWORD
+    advapi.SetNamedSecurityInfoW.argtypes = [
+        wintypes.LPCWSTR,
+        ctypes.c_uint,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+    advapi.GetNamedSecurityInfoW.restype = wintypes.DWORD
+    advapi.GetNamedSecurityInfoW.argtypes = [
+        wintypes.LPCWSTR,
+        ctypes.c_uint,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    advapi.GetAclInformation.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.c_uint,
+    ]
+    advapi.GetAce.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p)]
+    advapi.EqualSid.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    return advapi, kernel
+
+
+def _account(advapi: Any, kernel: Any) -> ctypes.Array[ctypes.c_char]:
+    """The account this process runs as; the SID lives in the returned buffer."""
     token = wintypes.HANDLE()
-    # TOKEN_QUERY, TokenUser, SDDL revision, DACL and protected-DACL flags are Win32 invariants.
-    if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+    if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), _TOKEN_QUERY, ctypes.byref(token)):
         raise OSError("WINDOWS_TOKEN_UNAVAILABLE")
+    try:
+        length = wintypes.DWORD()
+        advapi.GetTokenInformation(token, _TOKEN_USER, None, 0, ctypes.byref(length))
+        buffer = ctypes.create_string_buffer(length.value)
+        if not advapi.GetTokenInformation(token, _TOKEN_USER, buffer, length, ctypes.byref(length)):
+            raise OSError("WINDOWS_IDENTITY_UNAVAILABLE")
+        return buffer
+    finally:
+        kernel.CloseHandle(token)
+
+
+def _sid(account: ctypes.Array[ctypes.c_char]) -> int | None:
+    sid: int | None = ctypes.cast(account, ctypes.POINTER(SidAndAttributes)).contents.sid
+    return sid
+
+
+def protect_directory(directory: Path, *, contents: bool = False) -> None:
+    """Give the directory an access list that names this Windows account and no other, and
+    that nothing above it adds to. What is made inside afterwards inherits it. With `contents`,
+    what is already inside inherits it too, in place of what it had inherited before."""
+    advapi, kernel = _libraries()
+    account = _account(advapi, kernel)
     sid_text = ctypes.c_wchar_p()
     descriptor = ctypes.c_void_p()
     try:
-        length = wintypes.DWORD()
-        advapi.GetTokenInformation(token, 1, None, 0, ctypes.byref(length))
-        buffer = ctypes.create_string_buffer(length.value)
-        if not advapi.GetTokenInformation(token, 1, buffer, length, ctypes.byref(length)):
-            raise OSError("WINDOWS_IDENTITY_UNAVAILABLE")
-        user = ctypes.cast(buffer, ctypes.POINTER(SidAndAttributes)).contents
         if (
-            not advapi.ConvertSidToStringSidW(user.sid, ctypes.byref(sid_text))
+            not advapi.ConvertSidToStringSidW(_sid(account), ctypes.byref(sid_text))
             or not sid_text.value
         ):
             raise OSError("WINDOWS_IDENTITY_UNAVAILABLE")
         sddl = f"D:P(A;OICI;FA;;;{sid_text.value})"
         if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            sddl, 1, ctypes.byref(descriptor), None
+            sddl, _SDDL_REVISION, ctypes.byref(descriptor), None
         ):
             raise OSError("WINDOWS_SECURITY_DESCRIPTOR_INVALID")
-        if not advapi.SetFileSecurityW(str(directory), 0x00000004 | 0x80000000, descriptor):
+        if contents:
+            present, defaulted, entries = wintypes.BOOL(), wintypes.BOOL(), ctypes.c_void_p()
+            # Unlike SetFileSecurityW, this call also rewrites what the contents inherited.
+            if (
+                not advapi.GetSecurityDescriptorDacl(
+                    descriptor,
+                    ctypes.byref(present),
+                    ctypes.byref(entries),
+                    ctypes.byref(defaulted),
+                )
+                or not entries
+                or advapi.SetNamedSecurityInfoW(
+                    str(directory), _FILE_OBJECT, _DACL | _PROTECTED_DACL, None, None, entries, None
+                )
+            ):
+                raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
+        elif not advapi.SetFileSecurityW(str(directory), _DACL | _PROTECTED_DACL, descriptor):
             raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")
     finally:
         if descriptor:
             kernel.LocalFree(descriptor)
         if sid_text:
             kernel.LocalFree(ctypes.cast(sid_text, ctypes.c_void_p))
-        kernel.CloseHandle(token)
+
+
+def private(directory: Path) -> bool:
+    """Whether the access list names this Windows account and no other, inherited or not."""
+    advapi, kernel = _libraries()
+    account = _account(advapi, kernel)
+    entries, descriptor = ctypes.c_void_p(), ctypes.c_void_p()
+    if advapi.GetNamedSecurityInfoW(
+        str(directory),
+        _FILE_OBJECT,
+        _DACL,
+        None,
+        None,
+        ctypes.byref(entries),
+        None,
+        ctypes.byref(descriptor),
+    ):
+        raise OSError("WINDOWS_ACCESS_LIST_UNREADABLE")
+    try:
+        size = _AclSize()
+        # No list at all lets everyone in; an empty one lets nobody in, this account included.
+        if not entries or not advapi.GetAclInformation(
+            entries, ctypes.byref(size), ctypes.sizeof(size), _ACL_SIZE_INFORMATION
+        ):
+            return False
+        for index in range(size.entries):
+            entry = ctypes.c_void_p()
+            if (
+                not advapi.GetAce(entries, index, ctypes.byref(entry))
+                or not entry.value
+                or ctypes.cast(entry, ctypes.POINTER(ctypes.c_ubyte)).contents.value
+                != _ACCESS_ALLOWED
+                or not advapi.EqualSid(entry.value + _ENTRY_ACCOUNT_OFFSET, _sid(account))
+            ):
+                return False
+        return bool(size.entries)
+    finally:
+        kernel.LocalFree(descriptor)
