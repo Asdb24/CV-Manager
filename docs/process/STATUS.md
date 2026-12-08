@@ -187,17 +187,26 @@ sẽ làm; mỗi mục một PR.
   bộ nhớ của cả cây tiến trình (PostgreSQL, API, llama-server, desktop); ghi thêm VRAM khi chạy
   GPU.
 
-### 6. Đóng gói và bộ cài (phase 34–36, 40) (đang làm)
+### 6. Đóng gói và bộ cài (phase 34–36, 40) (phần lớn đã xong)
 
-- Bản thiết kế đã rà soát: [PACKAGING.md](../architecture/PACKAGING.md). Thứ tự PR ở mục 13 của
-  tài liệu đó; câu hỏi cho chủ dự án ở mục 15.
-- PR 1, runtime standalone ở Python (nhánh `claude/standalone-runtime`): lệnh
-  `python -m cv_api.standalone run` tự dựng cụm PostgreSQL riêng trong LocalAppData, tạo role,
-  migrate, sinh cấu hình API, chạy và theo dõi API, cấp bằng chứng tạo quản trị viên đầu tiên, tắt
-  theo thứ tự. Kiểm thử thật trong `tests/standalone` (thư mục tên tiếng Việt có dấu cách).
-- Còn lại theo thứ tự: payload và `release.yml` với bài khói không giao diện; giao diện thiết lập
-  lần đầu và chính sách mặc định; vỏ Rust và bộ cài NSIS; gói mô hình AI (tải hoặc nhập từ USB);
-  nâng cấp; sao lưu và khôi phục; bản portable nếu chủ dự án giữ.
+- Bản thiết kế đã rà soát: [PACKAGING.md](../architecture/PACKAGING.md); câu hỏi cho chủ dự án ở
+  mục 15 của tài liệu đó.
+- Đã xong (PR #39–#43, 08/12/2026):
+  - #39 runtime standalone: `python -m cv_api.standalone run` tự dựng PostgreSQL riêng trong
+    LocalAppData, migrate, chạy và theo dõi API, cấp bằng chứng tạo quản trị viên đầu tiên, tắt
+    theo thứ tự. Kiểm thử thật trong `tests/standalone`.
+  - #40 payload: CPython 3.13.15, PostgreSQL 18.6, llama.cpp b11681 ghim SHA-256
+    (`contracts/release-payload.json`, `scripts/release_payload.py`); bài khói chạy trên chính
+    Python và PostgreSQL của payload.
+  - #41 màn hình "Thiết lập lần đầu", năm chính sách riêng tư mặc định, build giao diện phát hành
+    đọc cấu hình do vỏ chèn.
+  - #42 vỏ Rust: một bản duy nhất, Job Object, cửa sổ chờ, CSP đúng cổng API, hộp thoại lỗi gốc,
+    kiểm WebView2.
+  - #43 bộ cài NSIS cho từng người dùng: `release.yml` build bộ cài, cài im lặng vào thư mục tên
+    tiếng Việt, chạy thiết lập lần đầu qua UI Automation, đóng ứng dụng, gỡ cài đặt.
+- Còn lại theo thứ tự: danh mục văn bản giấy phép (bắt buộc trước khi tải bộ cài lên làm
+  artifact); gói mô hình AI (tải trong ứng dụng hoặc nhập từ USB); nâng cấp; sao lưu và khôi phục
+  (kèm lệnh `recover-secrets`); bản portable nếu chủ dự án giữ; kiểm định trên máy Windows sạch.
 - Không dùng Docker. Không ký số; hướng dẫn cài ghi rõ cảnh báo SmartScreen.
 
 ### 7. Nâng cấp bản đã cài (phase 39, phần offline)
