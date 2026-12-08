@@ -251,7 +251,9 @@ export class DesktopAccess {
     )
       return false;
     this.#publish({ state: "setup", message: "", pending: true });
-    let code = "BOOTSTRAP_DENIED";
+    // Set only when the server answered with a refusal; anything else (a lost reply, a time
+    // out, an unexpected status) may have created the administrator anyway.
+    let code: string | undefined;
     try {
       let proof: string;
       try {
@@ -277,13 +279,28 @@ export class DesktopAccess {
         if (typeof reply?.code === "string" && reply.code in SETUP_MESSAGES)
           code = reply.code;
         else if (result.response.status === 422) code = "INPUT_INVALID";
-        throw new Error(code);
+        throw new Error(code ?? "BOOTSTRAP_UNCERTAIN");
       }
     } catch {
+      if (
+        (code === undefined || code === "BOOTSTRAP_CLOSED") &&
+        (await this.#initializedNow(instanceId))
+      ) {
+        // The administrator exists (this attempt's reply was lost, or another one won):
+        // signing in is all that is left.
+        this.#instanceId = undefined;
+        await this.#open(instanceId);
+        this.#publish({
+          state: "login",
+          message: SETUP_MESSAGES.BOOTSTRAP_CLOSED ?? "",
+          pending: false,
+        });
+        return false;
+      }
       this.#publish({
         state: "setup",
         message:
-          SETUP_MESSAGES[code] ??
+          (code === undefined ? undefined : SETUP_MESSAGES[code]) ??
           "Không kết nối được dịch vụ để thiết lập. Thử lại.",
         pending: false,
       });
@@ -295,6 +312,22 @@ export class DesktopAccess {
     if (!this.session?.identity()) return false;
     await this.ensureDefaultPolicies();
     return true;
+  }
+  /** Whether the workspace has its administrator now, read again from the server. */
+  async #initializedNow(instanceId: string): Promise<boolean> {
+    try {
+      const result = await staffClient(
+        this.configuration.api_origin,
+        this.configuration.request_timeout_ms,
+      ).GET("/auth/v1/instance");
+      return (
+        result.data?.instance_id === instanceId &&
+        result.data.realm_key === this.configuration.realm_key &&
+        result.data.state === "initialized"
+      );
+    } catch {
+      return false;
+    }
   }
   /**
    * The five privacy policies a candidate pins (admins only). The server reuses live ones
