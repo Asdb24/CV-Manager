@@ -18,6 +18,7 @@ from cv_api.standalone import cluster, upgrade
 from cv_api.standalone import secrets as sealed
 from cv_api.standalone.ansi import ansi_safe
 from standalone_fixture import Installation, installed
+from test_supervised_run import Supervised
 
 
 @pytest.fixture
@@ -89,8 +90,36 @@ def test_an_upgrade_copies_the_database_first_and_the_copy_does_not_stay(
     # An ordinary start keeps the copy while it is recent...
     installation.done("prepare")
     assert json.loads(record.read_text(encoding="utf-8")) == facts
-    # ...and removes it once it is a week old.
-    facts["created"] = (datetime.now(UTC) - upgrade.KEEP - timedelta(minutes=1)).isoformat()
-    record.write_text(json.dumps(facts), encoding="utf-8")
+    kept = archive.read_bytes()
+
+    # ...removes it once a candidate has been erased after it was made...
+    port = json.loads((installation.data / "state.json").read_text(encoding="utf-8"))["postgres"]
+    with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as db:
+        # The row alone, without the agency and the administrator it belongs to.
+        db.execute("SET session_replication_role = replica")
+        db.execute(
+            "INSERT INTO cv.erasure_request(tenant_id,id,actor_id,status) "
+            "VALUES (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'verified')"
+        )
     installation.done("prepare")
+    assert not archive.exists() and not record.exists()
+
+    # ...and once it is a week old, also while the application is only open and then closed:
+    # the running copy checks it, not only the next start.
+    run = Supervised(installation)
+    try:
+        run.expect("prepared")
+        run.expect("ready")
+        with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as db:
+            db.execute("SET session_replication_role = replica")
+            db.execute("DELETE FROM cv.erasure_request")
+        backups.mkdir(exist_ok=True)
+        archive.write_bytes(kept)
+        facts["created"] = (datetime.now(UTC) - upgrade.KEEP - timedelta(minutes=1)).isoformat()
+        record.write_text(json.dumps(facts), encoding="utf-8")
+        run.send("STOP")
+        run.expect("stopped")
+        assert run.process.wait(timeout=60) == 0
+    finally:
+        run.process.kill()
     assert not archive.exists() and not record.exists()

@@ -9,8 +9,9 @@ before, `prepare` writes one `pg_dump` archive into the data folder's backups di
 
 Only one is kept: the next upgrade replaces it. It is for going back on this computer after an
 upgrade that turned out wrong, and it holds personal data, so it does not stay: it is removed
-once it is a week old, or as soon as a candidate has been erased after it was made (an archive
-that could bring an erased person back must not exist). A dump that cannot be written stops
+once it is a week old, or once a candidate has been erased after it was made (an archive that
+could bring an erased person back must not exist). That is checked at every start, every
+minute while the application is open, and when it closes. A dump that cannot be written stops
 the upgrade: the database is then left exactly as the old version wrote it.
 """
 
@@ -26,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from alembic.script import ScriptDirectory
+from cv_foundation.windows_privacy import protect_directory
 
 from cv_api.standalone import cluster, installation
 from cv_api.standalone.ansi import ansi_safe
@@ -94,9 +96,15 @@ def before_migration(
     change = pending(layout, port, owner.migrator)
     if change is None:
         return None
+    # What an earlier upgrade or a stopped dump left goes first: a copy past its time must
+    # not wait for this start to succeed, and its room counts for the new one.
+    retire(layout, port, owner, now)
     folder = layout.backups
     try:
-        folder.mkdir(parents=True, exist_ok=True)
+        if not folder.is_dir():
+            folder.mkdir(parents=True)
+            # Also when the data folder itself was made by the shell, with a wider list.
+            protect_directory(folder)
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
             row = connection.execute("SELECT pg_database_size(%s)", (cluster.DATABASE,)).fetchone()
         size = int(str(row[0])) if row else 0
@@ -176,7 +184,7 @@ def outdated(facts: dict[str, Any] | None, now: datetime, last_erasure: datetime
 
 def retire(layout: Layout, port: int, owner: OwnerPasswords, now: datetime | None = None) -> bool:
     """Remove an archive that must no longer exist. True when one was removed. Run at every
-    start, after the database is at this version's schema."""
+    start, every minute while the application is open, and when it closes."""
     folder = layout.backups
     if not folder.is_dir():
         return False

@@ -29,7 +29,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import IO, Any
 
-from cv_api.standalone import cluster, installation, secrets
+from cv_api.standalone import cluster, installation, secrets, upgrade
 from cv_api.standalone.cli import owning, prepare, settings_of
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
@@ -39,6 +39,8 @@ READY_SECONDS = 120
 # The API's own graceful stop is bounded by shutdown_timeout_ms plus the AI runner's stop.
 STOP_MARGIN_SECONDS = 20
 WATCH_SECONDS = 5.0
+# How often the copy made before an upgrade is checked while the application is open.
+RETIRE_SECONDS = 60.0
 RESTARTS = 2
 
 
@@ -226,7 +228,7 @@ class Run:
             api = self._start_api()
             self.out.event("ready")
             restarts = 0
-            last_watch = time.monotonic()
+            last_watch = last_retire = time.monotonic()
             while True:
                 self._drain_commands(1.0)
                 if api.process.poll() is not None:
@@ -240,6 +242,9 @@ class Run:
                     last_watch = time.monotonic()
                     if cluster.running_port(self.layout) is None:
                         raise StandaloneError("DATABASE_STOPPED")
+                if time.monotonic() - last_retire >= RETIRE_SECONDS:
+                    last_retire = time.monotonic()
+                    self._retire_copy()
         except _Stop:
             self._shutdown()
             self.out.event("stopped")
@@ -247,9 +252,26 @@ class Run:
             self._shutdown()
             raise
 
+    def _retire_copy(self) -> None:
+        """The copy made before an upgrade must not outlive its week, nor a candidate erased
+        while the application is open: `prepare` alone would leave it until the next start."""
+        folder = self.layout.backups
+        if not (folder / upgrade.ARCHIVE).exists() and not (folder / upgrade.RECORD).exists():
+            return
+        try:
+            port = cluster.running_port(self.layout)
+            if port is not None:
+                upgrade.retire(self.layout, port, secrets.owner(self.layout.secrets))
+        except Exception:  # noqa: BLE001, S110 - tried again at the next pass and the next start
+            pass
+
     def _shutdown(self) -> None:
         if self.api is not None:
             self.api.stop(self.stop_seconds)
+        if self.origin:
+            # Prepared, so the database is this version's: an erasure made just before
+            # closing is seen now, not at the next start.
+            self._retire_copy()
         try:
             cluster.stop(self.layout)
         except StandaloneError:

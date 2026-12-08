@@ -214,7 +214,8 @@ sẽ làm; mỗi mục một PR.
 - Đã làm: trước khi bản mới đổi schema, `prepare` sao lưu cơ sở dữ liệu bằng `pg_dump` vào
   `backups\before-upgrade.dump` (kèm revision trước và sau), kiểm dung lượng trống và kiểm bản sao
   đọc được; không sao lưu được thì không nâng cấp. Chỉ giữ một bản, tự xóa sau 7 ngày hoặc khi có
-  ứng viên bị xóa sau lúc sao lưu. Chi tiết ở `docs/architecture/PACKAGING.md` mục 11.
+  ứng viên bị xóa sau lúc sao lưu (kiểm lúc khởi động, mỗi phút khi đang mở, và lúc đóng). Chi tiết
+  ở `docs/architecture/PACKAGING.md` mục 11.
 - Còn lại: lệnh lùi về bản sao lưu này (làm cùng phần sao lưu và khôi phục, mục 3), và thử nâng cấp
   giữa hai bộ cài thật khi có bản phát hành thứ hai.
 

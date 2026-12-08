@@ -304,9 +304,10 @@ Hai PR riêng.
   chỗ thì báo `UPGRADE_BACKUP_NO_ROOM`; dump hỏng thì báo `UPGRADE_BACKUP_FAILED`. Cả hai trường hợp
   đều không migrate, nên dữ liệu còn nguyên như bản cũ ghi.
 - Chỉ giữ một bản; lần nâng cấp sau thay bản trước. Bản sao chứa dữ liệu cá nhân nên không được nằm
-  lâu: mỗi lần khởi động, `prepare` xóa nó khi đã đủ 7 ngày, hoặc khi có một lần xóa ứng viên xảy
-  ra sau lúc tạo bản sao (để không còn tệp nào có thể làm sống lại người đã bị xóa). Giới hạn: việc
-  xóa này chạy ở lần khởi động kế tiếp, không chạy ngay lúc quản trị viên xóa ứng viên.
+  lâu: nó bị xóa khi đã đủ 7 ngày, hoặc khi có một lần xóa ứng viên xảy ra sau lúc tạo bản sao (để
+  không còn tệp nào có thể làm sống lại người đã bị xóa). Việc kiểm này chạy ở mỗi lần khởi động,
+  mỗi phút khi ứng dụng đang mở (trình giám sát `run`), và lúc đóng ứng dụng. Thư mục `backups` có
+  danh sách quyền riêng, chỉ cho tài khoản Windows này.
 - Bản này chỉ để khôi phục tại chỗ. Lệnh khôi phục chưa có; nó thuộc PR sao lưu và khôi phục bên
   dưới, vì phải xử lý cả kho tài liệu và nhật ký xóa.
 - Cơ sở dữ liệu mới tạo, cơ sở dữ liệu đã đúng revision, và cơ sở dữ liệu do bản mới hơn ghi
