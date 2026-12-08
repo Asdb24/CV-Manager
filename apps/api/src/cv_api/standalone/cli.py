@@ -19,7 +19,7 @@ import os
 import sys
 import traceback
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -64,10 +64,10 @@ def write_ports(layout: Layout, value: Ports) -> None:
 
 
 @contextmanager
-def serving(layout: Layout) -> Iterator[None]:
-    """Held by the API of this installation for as long as it runs: one API per data folder."""
+def exclusive(layout: Layout, name: str, taken: str) -> Iterator[None]:
+    """A lock file in the data folder, held until the block ends or the process dies."""
     try:
-        handle = (layout.data / "serve.lock").open("a+b")
+        handle = (layout.data / name).open("a+b")
     except OSError:
         raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None
     try:
@@ -75,10 +75,21 @@ def serving(layout: Layout) -> Iterator[None]:
         try:
             msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError:
-            raise StandaloneError("API_ALREADY_RUNNING") from None
+            raise StandaloneError(taken) from None
         yield
     finally:
         handle.close()
+
+
+def serving(layout: Layout) -> AbstractContextManager[None]:
+    """Held by the API of this installation for as long as it runs: one API per data folder."""
+    return exclusive(layout, "serve.lock", "API_ALREADY_RUNNING")
+
+
+def owning(layout: Layout) -> AbstractContextManager[None]:
+    """Held by `run` for its whole life. Only its holder may stop this installation's
+    database: a second launch that is refused must leave the first one running."""
+    return exclusive(layout, "run.lock", "ALREADY_RUNNING")
 
 
 def prepare(layout: Layout) -> dict[str, Any]:

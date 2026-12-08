@@ -81,6 +81,11 @@ def test_events_commands_restart_and_shutdown(installation: Installation) -> Non
         run.expect("ready")
         assert call(origin, "/ready")[0] == 200
 
+        # A second launch is refused and leaves this one, database included, running.
+        second = installation.run("run")
+        assert (second.code, second.error) == (3, "ALREADY_RUNNING")
+        assert call(origin, "/ready")[0] == 200
+
         run.send("PROOF")
         startup = run.expect("proof")["startup"]
         status, instance = call(origin, "/auth/v1/instance")

@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import IO, Any
 
 from cv_api.standalone import cluster, installation, secrets
-from cv_api.standalone.cli import prepare, settings_of
+from cv_api.standalone.cli import owning, prepare, settings_of
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 
@@ -195,6 +195,12 @@ class Run:
         return False
 
     def run(self) -> None:
+        self.layout.ensure()
+        # Refused here, nothing has been touched: the cleanup below belongs to the owner only.
+        with owning(self.layout):
+            self._own()
+
+    def _own(self) -> None:
         threading.Thread(
             target=_forward, args=(sys.stdin.buffer, self.events, "stdin"), daemon=True
         ).start()
