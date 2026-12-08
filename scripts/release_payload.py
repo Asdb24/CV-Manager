@@ -265,6 +265,18 @@ def build(out: Path) -> None:
             downloads["postgresql"], payload, ledger["postgresql_keep"], ledger["postgresql_leave"]
         )
         llama_part(downloads["llama_cpu"], payload)
+    # Alembic loads the migrations from source; compiled now, the installed copy never writes
+    # __pycache__ into its own folder (which an uninstall would then leave behind).
+    run(
+        [
+            str(payload / "python" / "python.exe"),
+            "-I",
+            "-m",
+            "compileall",
+            "-q",
+            str(payload / "app"),
+        ]
+    )
     resolved = resolve_imports(payload, ledger["msvc_runtime"])
     payload_manifest(payload, {"imports": resolved})
     print(json.dumps({"payload": str(payload), **resolved}, indent=2))

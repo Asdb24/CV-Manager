@@ -117,6 +117,12 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
             std::process::exit(1);
         }
     }
+    // Without WebView2 no window of this application can open, so the reason can only be
+    // shown natively.
+    if !native::webview2_installed() {
+        native::error_box(TITLE, &failure_text("WEBVIEW2_MISSING", &paths.logs()));
+        std::process::exit(1);
+    }
     if !native::kill_children_with_me() {
         native::error_box(
             TITLE,

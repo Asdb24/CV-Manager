@@ -1,0 +1,81 @@
+﻿# Smoke test of an installed copy, run by release.yml after a silent install.
+#
+#     pwsh tests/installer-smoke.ps1 -ProcessId <shell pid>
+#
+# Saved with a byte order mark: Windows PowerShell 5.1 reads a file without one in the
+# ANSI code page and would mangle the Vietnamese names it looks for.
+#
+# A release build has DevTools turned off, so the application window is driven the way a
+# screen reader sees it, through Windows UI Automation: wait for the first-run screen, fill
+# it, create the administrator, and wait for the signed-in overview. The administrator
+# password is random and never printed.
+param(
+    [Parameter(Mandatory = $true)][int]$ProcessId,
+    [int]$TimeoutSeconds = 900
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$A = [System.Windows.Automation.AutomationElement]
+$Tree = [System.Windows.Automation.TreeScope]
+
+function Window-Of([int]$Id) {
+    $condition = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $Id)
+    foreach ($window in $A::RootElement.FindAll($Tree::Children, $condition)) {
+        if ($window.Current.ClassName -eq 'Tauri Window' -and $window.Current.Name) { return $window }
+    }
+    return $null
+}
+
+function Text-Of($Window) {
+    ($Window.FindAll($Tree::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+        ForEach-Object { $_.Current.Name }) -join "`n"
+}
+
+function Wait-For([scriptblock]$Ready, [string]$What, [int]$Seconds) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $deadline) {
+        $value = & $Ready
+        if ($value) { return $value }
+        Start-Sleep -Seconds 2
+    }
+    throw "TIMEOUT: $What"
+}
+
+function Named($Window, [string]$Name, $Type) {
+    $byName = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $Name)
+    $byType = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, $Type)
+    $both = New-Object System.Windows.Automation.AndCondition($byName, $byType)
+    $found = $Window.FindFirst($Tree::Descendants, $both)
+    if (-not $found) { throw "NOT_FOUND: $Name" }
+    return $found
+}
+
+function Set-Field($Window, [string]$Label, [string]$Value) {
+    $field = Named $Window $Label ([System.Windows.Automation.ControlType]::Edit)
+    $pattern = $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    $pattern.SetValue($Value)
+}
+
+$window = Wait-For { $w = Window-Of $ProcessId; if ($w -and (Text-Of $w) -match 'Thiết lập lần đầu') { $w } } 'first-run screen' $TimeoutSeconds
+'first-run screen shown'
+
+$bytes = New-Object byte[] 18
+# Works on Windows PowerShell 5.1 as well as PowerShell 7.
+(New-Object System.Security.Cryptography.RNGCryptoServiceProvider).GetBytes($bytes)
+$password = [Convert]::ToBase64String($bytes).Replace('+', 'a').Replace('/', 'b')
+
+Set-Field $window 'Tên cơ quan' 'Cơ quan kiểm thử bộ cài (dữ liệu tổng hợp)'
+Set-Field $window 'Tên đăng nhập của quản trị viên' 'quantri'
+Set-Field $window 'Mật khẩu' $password
+Set-Field $window 'Nhập lại mật khẩu' $password
+$attest = $window.FindFirst($Tree::Descendants,
+    (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::CheckBox)))
+if (-not $attest) { throw 'NOT_FOUND: attestation checkbox' }
+$attest.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+
+$create = Named $window 'Tạo và đăng nhập' ([System.Windows.Automation.ControlType]::Button)
+Wait-For { $create.Current.IsEnabled } 'create button enabled' 20 | Out-Null
+$create.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+
+Wait-For { $t = Text-Of $window; ($t -match 'Tổng quan') -and ($t -match 'Quản trị viên') -and ($t -notmatch 'Thiết lập lần đầu') } 'signed-in overview' 180 | Out-Null
+'INSTALLER_SMOKE: first run, administrator created, overview signed in'

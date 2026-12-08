@@ -14,6 +14,9 @@ use windows_sys::Win32::System::JobObjects::{
     SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
+use windows_sys::Win32::System::Registry::{
+    RegGetValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
+};
 use windows_sys::Win32::System::Threading::{
     CreateMutexW, GetCurrentProcess, GetCurrentProcessId, WaitForSingleObject,
 };
@@ -145,4 +148,49 @@ pub fn error_box(caption: &str, text: &str) {
             MB_OK | MB_ICONERROR,
         );
     }
+}
+
+/// Whether the WebView2 runtime is installed, for the machine or for this user, as
+/// Microsoft's distribution guide says to check: a `pv` value other than 0.0.0.0 under the
+/// runtime's client key. Windows 11 ships it; the installer does not carry it.
+pub fn webview2_installed() -> bool {
+    const CLIENT: &str = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+    let places = [
+        (
+            HKEY_LOCAL_MACHINE,
+            format!(r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{CLIENT}"),
+        ),
+        (
+            HKEY_LOCAL_MACHINE,
+            format!(r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{CLIENT}"),
+        ),
+        (
+            HKEY_CURRENT_USER,
+            format!(r"Software\Microsoft\EdgeUpdate\Clients\{CLIENT}"),
+        ),
+    ];
+    let value = wide("pv");
+    places.iter().any(|(root, key)| {
+        let key = wide(key);
+        let mut buffer = [0u16; 64];
+        let mut size = u32::try_from(std::mem::size_of_val(&buffer)).unwrap_or(0);
+        // SAFETY: NUL-terminated key and value names; the buffer and its byte size match.
+        let status = unsafe {
+            RegGetValueW(
+                *root,
+                key.as_ptr(),
+                value.as_ptr(),
+                RRF_RT_REG_SZ,
+                null_mut(),
+                buffer.as_mut_ptr().cast(),
+                &raw mut size,
+            )
+        };
+        if status != 0 {
+            return false;
+        }
+        let text = String::from_utf16_lossy(&buffer);
+        let version = text.trim_end_matches('\0');
+        !version.is_empty() && version != "0.0.0.0"
+    })
 }
