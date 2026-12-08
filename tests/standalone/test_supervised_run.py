@@ -14,20 +14,18 @@ from pathlib import Path
 from typing import IO, Any
 
 import pytest
-from standalone_fixture import Installation, call, make_installation
+from standalone_fixture import Installation, call, installed
 
 
 @pytest.fixture
-def installation(tmp_path: Path) -> Iterator[Installation]:
-    result = make_installation(tmp_path)
-    try:
+def installation() -> Iterator[Installation]:
+    with installed() as result:
         yield result
-    finally:
-        result.run("stop")
 
 
 class Supervised:
     def __init__(self, installation: Installation) -> None:
+        self.installation = installation
         self.events: queue.Queue[dict[str, Any] | None] = queue.Queue()
         self.process = subprocess.Popen(  # noqa: S603 - this interpreter and module
             installation.arguments("run"),
@@ -49,8 +47,13 @@ class Supervised:
 
     def expect(self, name: str) -> dict[str, Any]:
         event = self.next()
-        assert event is not None and event["event"] == name, event
+        assert event is not None and event["event"] == name, (event, self.why())
         return event
+
+    def why(self) -> str:
+        err = self.installation.data.parent / "run.err"
+        text = err.read_text(encoding="utf-8", errors="replace") if err.is_file() else ""
+        return text + "\n" + self.installation.logs()
 
     def send(self, command: str) -> None:
         self.stdin.write(command.encode() + b"\n")

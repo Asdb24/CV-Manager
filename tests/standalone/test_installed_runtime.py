@@ -6,24 +6,19 @@ from __future__ import annotations
 import json
 import secrets
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from cv_api.standalone import cluster
 from cv_api.standalone import secrets as sealed
-from standalone_fixture import Installation, call, make_installation, stop_api, wait_ready
+from standalone_fixture import Installation, call, installed, stop_api, wait_ready
 
 DEVELOPMENT_ORIGIN = "http://127.0.0.1:1427"
 
 
 @pytest.fixture
-def installation(tmp_path: Path) -> Iterator[Installation]:
-    result = make_installation(tmp_path)
-    try:
+def installation() -> Iterator[Installation]:
+    with installed() as result:
         yield result
-    finally:
-        # Whatever a failed test left running must not outlive it.
-        result.run("stop")
 
 
 def test_first_run_bootstrap_shutdown_and_second_run(installation: Installation) -> None:
