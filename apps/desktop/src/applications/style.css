@@ -1403,3 +1403,71 @@ button.integrity-badge {
   gap: 4px;
   padding-inline-start: 1.25rem;
 }
+
+/* The evaluation report: nothing on screen, the only thing on paper. */
+.print-report {
+  display: none;
+}
+.report-print-failed {
+  font-size: 0.8125rem;
+}
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  body > *:not(.print-report) {
+    display: none !important;
+  }
+  .print-report {
+    display: block;
+    color: #000;
+    background: #fff;
+    font-size: 10.5pt;
+    line-height: 1.45;
+  }
+  .print-report h1 {
+    margin: 0 0 8pt;
+    font-size: 16pt;
+  }
+  .print-report-facts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4pt 16pt;
+    margin: 0 0 10pt;
+  }
+  .print-report-facts dt {
+    font-size: 8.5pt;
+    font-weight: 600;
+  }
+  .print-report-facts dd {
+    margin: 0;
+  }
+  .print-report table {
+    width: 100%;
+    margin-block: 8pt;
+    border-collapse: collapse;
+  }
+  .print-report :is(th, td) {
+    padding: 4pt 6pt;
+    border: 0.5pt solid #000;
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .print-report tr {
+    break-inside: avoid;
+  }
+  .print-report small {
+    display: block;
+    font-size: 8.5pt;
+    font-weight: 400;
+  }
+  .print-report ul {
+    margin: 0;
+    padding-inline-start: 12pt;
+  }
+  .print-report-note {
+    margin: 4pt 0 0;
+    font-size: 8.5pt;
+  }
+}

@@ -89,7 +89,7 @@ jobs:
           foreach ($test in 'candidate-contracts', 'candidate-read-retry', 'company-state',
             'desktop-access', 'desktop-repairs', 'position-contracts', 'presentation', 'session-forbidden',
             'screening-orchestrator', 'session-persistence', 'session-state', 'ui-format', 'ui-navigation',
-            'ui-progress', 'ui-review-draft', 'ui-compare', 'integrity-labels', 'timeline-view', 'blind-view', 'fairness-view') {
+            'ui-progress', 'ui-review-draft', 'ui-compare', 'integrity-labels', 'timeline-view', 'blind-view', 'fairness-view', 'erasure-view', 'report-print') {
             node "tests/$test.mjs"
             if ($LASTEXITCODE -ne 0) { throw "tests/$test.mjs failed" }
           }

@@ -16,6 +16,7 @@ Quyết định của chủ dự án còn hiệu lực:
 - Dữ liệu hết hạn đồng ý (08/12/2026): quản trị viên xem danh sách rồi chọn xóa vĩnh viễn, có
   xác nhận; ứng dụng không tự xóa.
 - Giấy phép mã nguồn: MIT (08/12/2026).
+- Mô hình AI giao bằng gói riêng, không nằm trong bộ cài (08/12/2026); xem mục 6 phần "Còn lại".
 
 ## Đã xong
 
@@ -149,14 +150,14 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên `main`. Thứ tự dưới đây là thứ tự
 sẽ làm; mỗi mục một PR.
 
-### 1. Tài liệu và giấy phép (xong ở PR #36, chờ merge)
+### 1. Tài liệu và giấy phép (xong, PR #36)
 
 - Cập nhật README (tính năng mới, GPU, bỏ web công khai, ghi "AI chưa kiểm định"), thêm file
   `LICENSE` (MIT), ghi rõ phần đã bỏ trong [ACCEPTANCE_LEDGER.md](../product/ACCEPTANCE_LEDGER.md),
   [PHASE_ROADMAP.md](../architecture/PHASE_ROADMAP.md) và RELEASE_CONTRACT.
 - `DEVELOPMENT.md`: mặc định thiết bị AI (schema `cpu`, cấu hình phát triển `auto`, test `cpu`).
 
-### 2. Quyền riêng tư: xóa dữ liệu và lưu giữ
+### 2. Quyền riêng tư: xóa dữ liệu và lưu giữ (xong, PR #37, migration 0058)
 
 - Đã có ở SQL: `cv.erase_scope` xóa dây chuyền mọi dữ liệu của một phạm vi riêng tư.
 - Còn thiếu: route API chỉ cho quản trị viên, hộp thoại xóa vĩnh viễn có xác nhận và biên nhận
@@ -172,10 +173,12 @@ sẽ làm; mỗi mục một PR.
   nhật ký xóa ngoài cơ sở dữ liệu để bản sao lưu cũ hơn một lần xóa không làm sống lại dữ liệu
   đã xóa (DAT-007); test sao lưu, xóa, khôi phục trên PostgreSQL thật.
 
-### 4. Xuất PDF (REP-002)
+### 4. Xuất PDF (REP-002) (xong, PR #38)
 
-- CSV đã có. Còn báo cáo đánh giá PDF tiếng Việt cho từng hồ sơ: tiêu chí, mức, trọng số, căn
-  cứ kèm trang, tiêu chí bắt buộc, tổng và khuyến nghị, phiên bản bộ tiêu chí.
+- CSV đã có. Báo cáo đánh giá cho từng hồ sơ: nút "In hoặc lưu PDF" ở màn chấm mở hộp thoại in
+  của hệ thống (chọn "Save as PDF" để lưu). Báo cáo gồm tiêu chí, trọng số, mức, căn cứ kèm
+  trang, tiêu chí bắt buộc, tổng và khuyến nghị do máy chủ tính, phiên bản bộ tiêu chí, người
+  chấm và thời điểm in. Ứng dụng không ghi tệp nào, nên không để lại bản xuất trên máy.
 
 ### 5. Lô 100 CV và đo tài nguyên (phase 32, 44)
 
@@ -234,8 +237,9 @@ Làm lần lượt các mục ở phần "Còn lại", từ mục 1. Mỗi mục
      `pytest tests/database` và `pytest tests/auth` với
      `--database-config .local/phase03/database-test.json` (khoảng 45 phút), rồi `... stop`.
 4. Mở PR, một lượt rà soát độc lập (và Codex nếu còn lượt), sửa hết góp ý, ghi kết quả kiểm tra
-   vào mô tả PR. Commit và merge kèm `[skip ci]`; hỏi chủ dự án trước khi merge vào `main`.
-5. Sau khi merge, chạy CI thật một lần trên `main`: `gh workflow run ci.yml --ref main`.
+   vào mô tả PR. CI trên GitHub chạy bình thường cho mọi PR và mỗi lần merge (từ 08/12/2026
+   không dùng `[skip ci]` nữa); chờ CI của PR xanh rồi hỏi chủ dự án trước khi merge vào `main`.
+5. Sau khi merge, xem CI của lần đẩy lên `main`; đỏ thì sửa ngay.
 6. Cập nhật file này: chuyển mục đã xong sang phần "Đã xong".
 
 Chạy ứng dụng để thử tay: `uv run python -m scripts.dev_stack` (API và cơ sở dữ liệu), rồi mở

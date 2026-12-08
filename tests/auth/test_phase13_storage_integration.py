@@ -646,40 +646,104 @@ def test_phase13_candidate_erasure_policy_denies_purge(scenario: Scenario) -> No
     )
 
 
-def test_phase13_erasure_policy_revocation_before_commit_rolls_back(scenario: Scenario) -> None:
+def test_phase13_erasure_policy_revocation_does_not_keep_data(scenario: Scenario) -> None:
+    # Until 0058 a policy revoked before commit rolled the erasure back, and so did one that had
+    # simply reached its end date: the pinned erasure policy had to be live. A scope pins that
+    # version for life, so the data of the people whose policy ended first could never be
+    # deleted. Since 0058 the pinned version only has to have come into force; a revocation in
+    # the same transaction is recorded and the erasure still commits. A policy that must forbid
+    # erasure says so in its definition (test_phase13_candidate_erasure_policy_denies_purge).
+    # The recheck of the requesting admin at commit is unchanged
+    # (tests/database/test_integrity.py).
     w = scenario.workspace
     service = scenario.service()
     published = scenario.upload(service, uuid4())
     assert published.document_id is not None
+    final = scenario.disk_path(published.id, "objects")
     request = uuid4()
     policy = scenario.business.body["erasure_policy_id"]
     revocation = json.dumps({"policy_id": policy, "reason": "SYNTHETIC final recheck"})
-    with pytest.raises(psycopg.errors.InsufficientPrivilege, match="ERASURE_AUTH_REVOKED"):
-        with w.connect("cv_runtime") as db:
-            bind(db, w, scenario.business.admin)
-            assert db.execute(
-                "SELECT cv.erase_scope(%s,%s)", (scenario.candidate["scope_id"], request)
-            ).fetchone() == (request,)
-            db.execute(
-                "SELECT cv.auth_policy_write_v2('policy-revoke',%s,%s,%s::jsonb)",
-                (uuid4(), hashlib.sha256(revocation.encode()).hexdigest(), revocation),
-            )
+    with w.connect("cv_runtime") as db:
+        bind(db, w, scenario.business.admin)
+        assert db.execute(
+            "SELECT cv.erase_scope(%s,%s)", (scenario.candidate["scope_id"], request)
+        ).fetchone() == (request,)
+        db.execute(
+            "SELECT cv.auth_policy_write_v2('policy-revoke',%s,%s,%s::jsonb)",
+            (uuid4(), hashlib.sha256(revocation.encode()).hexdigest(), revocation),
+        )
     with w.connect() as db:
         assert db.execute(
-            "SELECT count(*) FROM cv.erasure_request WHERE id=%s", (request,)
-        ).fetchone() == (0,)
+            "SELECT status FROM cv.erasure_request WHERE id=%s", (request,)
+        ).fetchone() == ("files_pending",)
         assert db.execute(
             "SELECT count(*) FROM cv.policy_revocation WHERE policy_id=%s", (policy,)
+        ).fetchone() == (1,)
+        assert db.execute(
+            "SELECT count(*) FROM cv.privacy_scope WHERE id=%s", (scenario.candidate["scope_id"],)
         ).fetchone() == (0,)
-    assert service.reconcile(scenario.admin) == 0
-    assert service.read(scenario.admin, scenario.candidate_id, 1, published.document_id) == (
-        DOCUMENT_BYTES
-    )
+    # The files go too, although the policy is revoked by now.
+    assert final.exists()
+    assert service.reconcile(scenario.admin) == 1
+    assert not final.exists()
+    with w.connect() as db:
+        assert db.execute(
+            "SELECT status FROM cv.erasure_request WHERE id=%s", (request,)
+        ).fetchone() == ("verified",)
     readback(
         "candidate-erasure-policy-finalization",
-        revoked_policy_refused_at_commit=True,
-        request_and_revocation_rolled_back=True,
-        original_bytes_still_readable=True,
+        revoked_policy_does_not_block_erasure=True,
+        request_and_revocation_committed=True,
+        files_deleted_after_revocation=True,
+    )
+
+
+def test_phase13_another_admin_finishes_a_pending_erasure(scenario: Scenario) -> None:
+    # An erasure that left files pending is finished by whichever admin runs maintenance next,
+    # also when the admin who asked for it has been disabled since.
+    w = scenario.workspace
+    service = scenario.service()
+    published = scenario.upload(service, uuid4())
+    assert published.document_id is not None
+    final = scenario.disk_path(published.id, "objects")
+    login = "synthetic-second-admin-" + uuid4().hex
+    created = w.client.post(
+        "/staff/v1/users",
+        headers=headers(scenario.business.admin),
+        json={"login_name": login, "password": w.password, "role": "admin"},
+    )
+    assert created.status_code == 200, created.json().get("code")
+    second = w.login(login)
+    request = uuid4()
+    with w.connect("cv_runtime") as db:
+        bind(db, w, scenario.business.admin)
+        assert db.execute(
+            "SELECT cv.erase_scope(%s,%s)", (scenario.candidate["scope_id"], request)
+        ).fetchone() == (request,)
+        finish(db)
+    with w.connect() as db:
+        requester = db.execute(
+            "SELECT actor_id FROM cv.erasure_request WHERE id=%s", (request,)
+        ).fetchone()
+        assert requester is not None
+        db.execute("UPDATE cv.staff_user SET active=false WHERE id=%s", (requester[0],))
+    assert final.exists()
+    assert service.reconcile(str(second["token"])) == 1
+    assert not final.exists()
+    with w.connect() as db:
+        assert db.execute(
+            "SELECT status,actor_id FROM cv.erasure_request WHERE id=%s", (request,)
+        ).fetchone() == ("verified", requester[0])
+        deleted_by = db.execute(
+            "SELECT storage_deleted_by FROM cv.erasure_file WHERE request_id=%s", (request,)
+        ).fetchall()
+    assert len(deleted_by) == 1 and deleted_by[0][0] not in (None, requester[0])
+    assert service.reconcile(str(second["token"])) == 0
+    readback(
+        "candidate-erasure-another-admin",
+        files_deleted_by_second_admin=True,
+        request_verified=True,
+        requester_kept_on_request=True,
     )
 
 

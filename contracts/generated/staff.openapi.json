@@ -3920,6 +3920,142 @@
         "title": "DurationRange",
         "type": "object"
       },
+      "ErasureDue": {
+        "additionalProperties": false,
+        "properties": {
+          "files_pending": {
+            "minimum": 0.0,
+            "title": "Files Pending",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ErasureDueItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "files_pending"
+        ],
+        "title": "ErasureDue",
+        "type": "object"
+      },
+      "ErasureDueItem": {
+        "additionalProperties": false,
+        "description": "A candidate staff can no longer open: consent expired or withdrawn, or (`policy_ended`)\na policy pinned on the record no longer in force, in which case there is no end date. No\nname or contact: those close with the record.",
+        "properties": {
+          "applications": {
+            "minimum": 0.0,
+            "title": "Applications",
+            "type": "integer"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "consent_ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Ended At"
+          },
+          "consent_status": {
+            "enum": [
+              "expired",
+              "withdrawn",
+              "policy_ended"
+            ],
+            "title": "Consent Status",
+            "type": "string"
+          },
+          "erasure_allowed": {
+            "title": "Erasure Allowed",
+            "type": "boolean"
+          },
+          "positions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Positions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "consent_status",
+          "consent_ended_at",
+          "applications",
+          "positions",
+          "erasure_allowed"
+        ],
+        "title": "ErasureDueItem",
+        "type": "object"
+      },
+      "ErasureReceipt": {
+        "additionalProperties": false,
+        "description": "What an erasure did: one request per privacy scope of the candidate. `complete` once\nevery request is final: `verified` (its files deleted and checked) or `database_purged`\n(it had no files). `files_pending` means the files are still to be deleted.",
+        "properties": {
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/ErasureRequestState"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "requests",
+          "complete"
+        ],
+        "title": "ErasureReceipt",
+        "type": "object"
+      },
+      "ErasureRequestState": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "requested",
+              "database_purged",
+              "files_pending",
+              "verified"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "ErasureRequestState",
+        "type": "object"
+      },
       "EvidenceFact": {
         "additionalProperties": false,
         "description": "A reviewed CV fact as cited: the staff decision, the original quote and its page.",
@@ -12726,6 +12862,104 @@
         ]
       }
     },
+    "/staff/v1/candidates/{candidate_id}/erasure": {
+      "post": {
+        "operationId": "eraseCandidate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Erase",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
     "/staff/v1/candidates/{candidate_id}/history": {
       "get": {
         "operationId": "candidateHistory",
@@ -17788,6 +18022,92 @@
           }
         ],
         "summary": "Owners",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/erasure/due": {
+      "get": {
+        "operationId": "listErasureDue",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureDue"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Due",
         "tags": [
           "staff"
         ]

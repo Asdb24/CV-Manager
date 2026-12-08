@@ -50,6 +50,8 @@ from cv_api.companies import Companies, CompanyError
 from cv_api.company_routes import metadata_router as company_metadata_router
 from cv_api.company_routes import router as company_router
 from cv_api.documents import DocumentError, configured_documents
+from cv_api.erasure import Erasure
+from cv_api.erasure_routes import router as erasure_router
 from cv_api.errors import classify, message
 from cv_api.fairness import FairnessChecks
 from cv_api.fairness_routes import router as fairness_router
@@ -179,6 +181,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
         )
     )
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
+    app.include_router(erasure_router(Erasure(authentication, documents)))
     app.include_router(application_router(Applications(authentication, settings.resources)))
     app.include_router(report_router(Reports(authentication, settings.resources)))
     # One derived-signal cache per API process, shared by the board and the review screen.
