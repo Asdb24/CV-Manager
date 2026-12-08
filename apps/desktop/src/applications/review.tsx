@@ -33,6 +33,7 @@ import {
 import { FactsTab } from "./review/facts-tab";
 import { FairnessCheckButton } from "./review/fairness-dialog";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
+import { ReportPrintButton } from "./review/report-print";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
 import { useShownFacts } from "./review/use-shown-facts";
 import "./style.css";
@@ -342,6 +343,21 @@ export function ReviewScreen({
             session={session}
             applicationId={loaded.application.id}
             canWrite={!blocked && loaded.canWriteBase}
+          />
+        )}
+        {loaded && (
+          <ReportPrintButton
+            session={session}
+            applicationId={loaded.application.id}
+            candidateName={
+              blindOn
+                ? blindAlias(loaded.application.id)
+                : (loaded.candidate.display_name ??
+                  "Ứng viên chưa có tên hiển thị")
+            }
+            positionTitle={loaded.application.position_title}
+            companyName={loaded.application.company_name}
+            stageLabel={loaded.application.stage_label}
           />
         )}
         {candidateId && (

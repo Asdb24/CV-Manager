@@ -173,10 +173,12 @@ sẽ làm; mỗi mục một PR.
   nhật ký xóa ngoài cơ sở dữ liệu để bản sao lưu cũ hơn một lần xóa không làm sống lại dữ liệu
   đã xóa (DAT-007); test sao lưu, xóa, khôi phục trên PostgreSQL thật.
 
-### 4. Xuất PDF (REP-002)
+### 4. Xuất PDF (REP-002) (đang làm, nhánh `claude/pdf-report`)
 
-- CSV đã có. Còn báo cáo đánh giá PDF tiếng Việt cho từng hồ sơ: tiêu chí, mức, trọng số, căn
-  cứ kèm trang, tiêu chí bắt buộc, tổng và khuyến nghị, phiên bản bộ tiêu chí.
+- CSV đã có. Báo cáo đánh giá cho từng hồ sơ: nút "In hoặc lưu PDF" ở màn chấm mở hộp thoại in
+  của hệ thống (chọn "Save as PDF" để lưu). Báo cáo gồm tiêu chí, trọng số, mức, căn cứ kèm
+  trang, tiêu chí bắt buộc, tổng và khuyến nghị do máy chủ tính, phiên bản bộ tiêu chí, người
+  chấm và thời điểm in. Ứng dụng không ghi tệp nào, nên không để lại bản xuất trên máy.
 
 ### 5. Lô 100 CV và đo tài nguyên (phase 32, 44)
 

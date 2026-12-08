@@ -6,6 +6,7 @@ import type {
 import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
 import { formatTimestamp, recommendationLabel } from "../../format";
 import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
+import { useRedact } from "./blind-pane";
 import { totalLabel } from "./draft";
 
 const MANDATORY_STATE: Record<string, string> = {
@@ -244,6 +245,7 @@ export function HistoryTab({
   headingLevel: HeadingLevel;
 }) {
   const [compare, setCompare] = useState<string[]>([]);
+  const redact = useRedact();
   const compared = context.history.filter((h) => compare.includes(h.id));
   return (
     <div className="history-tab">
@@ -281,7 +283,7 @@ export function HistoryTab({
                     {formatTimestamp(item.created_at)}
                   </time>
                 </label>
-                {item.reason && <p>Lý do: {item.reason}</p>}
+                {item.reason && <p>Lý do: {redact(item.reason)}</p>}
               </li>
             ))}
           </ol>
