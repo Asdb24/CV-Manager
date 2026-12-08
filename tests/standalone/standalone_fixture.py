@@ -71,8 +71,19 @@ class Installation:
 
     def done(self, command: str) -> dict[str, Any]:
         result = self.run(command)
-        assert result.code == 0, (command, result.error)
+        assert result.code == 0, (command, result.error, self.logs())
         return result.value
+
+    def logs(self) -> str:
+        """The end of each log of the installation, for a failure message."""
+        folder = self.data / "logs"
+        if not folder.is_dir():
+            return "no logs"
+        parts = []
+        for log in sorted(folder.glob("*.log")):
+            lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[-25:]
+            parts.append(f"--- {log.name}\n" + "\n".join(lines))
+        return "\n".join(parts)
 
     def serve(self) -> subprocess.Popen[bytes]:
         log = (self.data.parent / "serve.log").open("ab")
