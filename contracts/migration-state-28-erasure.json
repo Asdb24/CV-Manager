@@ -227,7 +227,7 @@
     "apps/api/migrations/versions/0057_fairness_check.sql": "667f8893a4fff44baeb15cf196189c4b64959abcd7d95a9deafd4af930836093",
     "apps/api/migrations/versions/0057_fairness_check_down.sql": "5d32bc45b79b827a7007ddedd004737def7cf4f86f47abfccbf1bd71a6bb215f",
     "apps/api/migrations/versions/0058_candidate_erasure.py": "88c8dd7bc43e55d0a0fe96b9bcd05838f4e9ffd0af5f07218b4bc39de666342e",
-    "apps/api/migrations/versions/0058_candidate_erasure.sql": "580e4d6c848cf0f878ddc5b060da5fb400e646fad59e61ab216e536173fff201",
+    "apps/api/migrations/versions/0058_candidate_erasure.sql": "1f734722a437c6f809d5bbb94964dcf1abaefad4fed9fc243f12fc4a6719fe9b",
     "apps/api/migrations/versions/0058_candidate_erasure_down.sql": "ce5217fc4dad8cff9339f6d28f52e7e51517c45d85b4a2c804c51a58fdca224b"
   },
   "head": "0058_candidate_erasure",

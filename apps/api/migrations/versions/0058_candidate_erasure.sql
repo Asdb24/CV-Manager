@@ -21,6 +21,8 @@
 --   pinned version is an erasure policy that had come into force; an admin is still required,
 --   and a candidate scope still needs a policy whose definition allows candidate erasure
 --   (storage_require_candidate_erasure_v1, 0043). erase_scope itself is unchanged.
+-- * Any current admin may finish an erasure whose files are still pending; the commit-time
+--   check asked for the admin who made the request (see final_erasure_check below).
 -- * erasure_status_v1: where given erasure requests stand (files_pending until storage
 --   maintenance has deleted their files, then verified).
 GRANT CREATE ON SCHEMA cv TO cv_guard;
@@ -34,13 +36,23 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
   WHERE (v.tenant_id,v.id,v.kind)=(t,p,'erasure') AND v.activated_at<=instant)
 $$;
 
--- 0010's check with erasure_authority_v1 in place of policy_live.
+-- 0010's check with erasure_authority_v1 in place of policy_live, and with the two events told
+-- apart. A new request must still belong to the admin acting at commit. An update is storage
+-- maintenance recording that the request's files are gone (storage_maintenance_finish_v1,
+-- 0043), which any current admin may finish: 0010 asked for the original requester there too,
+-- so after an erasure left files pending, another admin's maintenance deleted the files on disk
+-- and then lost its receipts at commit, for as long as the requester stayed away (for ever, once
+-- that account was disabled). Who asked stays on the request (actor_id may not change) and who
+-- deleted each file is on erasure_file.storage_deleted_by.
 CREATE OR REPLACE FUNCTION cv.final_erasure_check() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 BEGIN
  IF session_user='cv_runtime' THEN
+  IF TG_OP='UPDATE' AND NEW.actor_id IS DISTINCT FROM OLD.actor_id THEN
+   RAISE EXCEPTION 'ERASURE_AUTH_REVOKED' USING ERRCODE='42501'; END IF;
   IF NOT EXISTS(SELECT 1 FROM cv.current_authority() a
-  WHERE (a.tenant_id,a.user_id,a.role)=(NEW.tenant_id,NEW.actor_id,'admin'))
+  WHERE (a.tenant_id,a.role)=(NEW.tenant_id,'admin')
+  AND (TG_OP='UPDATE' OR a.user_id=NEW.actor_id))
   OR NOT cv.erasure_authority_v1(NEW.tenant_id,NEW.erasure_policy_id,statement_timestamp()) THEN
    RAISE EXCEPTION 'ERASURE_AUTH_REVOKED' USING ERRCODE='42501'; END IF;
  END IF;
