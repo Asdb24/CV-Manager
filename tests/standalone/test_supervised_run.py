@@ -14,16 +14,13 @@ from pathlib import Path
 from typing import IO, Any
 
 import pytest
-from standalone_fixture import Installation, call, make_installation
+from standalone_fixture import Installation, call, installed
 
 
 @pytest.fixture
-def installation(tmp_path: Path) -> Iterator[Installation]:
-    result = make_installation(tmp_path)
-    try:
+def installation() -> Iterator[Installation]:
+    with installed() as result:
         yield result
-    finally:
-        result.run("stop")
 
 
 class Supervised:

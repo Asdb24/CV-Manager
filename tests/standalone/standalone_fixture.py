@@ -10,12 +10,16 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from scripts.standalone_payload import write_app
 
@@ -140,3 +144,24 @@ def make_installation(root: Path) -> Installation:
     data = root / "Người dùng thử" / "dữ liệu ứng dụng"
     data.parent.mkdir()
     return Installation(write_app(root / "payload"), data, Path(tool).parent)
+
+
+@contextmanager
+def installed() -> Iterator[Installation]:
+    """An installation in a folder made with ordinary permissions.
+
+    Not pytest's tmp_path: Python 3.13 makes those folders readable only by the current user
+    and Administrators. On a runner whose account is an elevated administrator, initdb drops
+    Administrators from its token and can then no longer open that folder's parents (it
+    fails with "could not create directory ...: File exists"). The data folder of a real
+    installation grants the user by name, which initdb keeps.
+    """
+    root = Path(tempfile.gettempdir()) / f"cv-standalone-{uuid4().hex}"
+    root.mkdir()
+    result = make_installation(root)
+    try:
+        yield result
+    finally:
+        # Whatever a failed test left running must not outlive it.
+        result.run("stop")
+        shutil.rmtree(root, ignore_errors=True)
