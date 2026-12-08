@@ -1,0 +1,394 @@
+# Đóng gói và bộ cài offline: bản thiết kế
+
+Viết ngày 08/12/2026, sửa lại cùng ngày sau một lượt rà soát độc lập theo năm góc (khớp mã, sự kiện
+về Windows và Tauri, bảo mật, lỗi khi chạy, phạm vi và thứ tự). Mọi phát hiện của lượt rà soát đều
+được kiểm chứng lại. Tài liệu này là kế hoạch cho mục 6 và mục 7 của
+[STATUS.md](../process/STATUS.md). Phần đã có mã ghi rõ tệp và kiểm thử; phần chưa làm ghi rõ là
+kế hoạch.
+
+## 1. Mục tiêu và phạm vi
+
+Người nhận tải một tệp cài đặt, bấm cài, mở ứng dụng và dùng được ngay trên Windows 11 x64, không
+cần mạng, không cần quyền quản trị, không cài Python, PostgreSQL, Node hay Docker.
+
+Chủ dự án đã quyết ngày 08/12/2026:
+
+- Làm bộ cài đầy đủ: ứng dụng tự chạy PostgreSQL, API và AI riêng; có màn hình thiết lập lần đầu;
+  bộ cài NSIS cho từng người dùng build trên GitHub-hosted Windows; **và bản portable**.
+- Chỉ làm bản offline; không làm chế độ kết nối máy chủ và web công khai.
+- Mô hình AI tách thành gói riêng (mỗi tệp nặng hơn 2 GB): tải trong ứng dụng đúng phiên bản đã
+  ghim, kiểm SHA-256, hoặc nhập từ thư mục, USB. Không dùng Docker.
+- Không ký số; không tự tạo GitHub Release.
+
+Bản portable có một vướng mắc kỹ thuật thật (mục 15, câu 2): kho tài liệu bị ghim theo danh tính
+NTFS của thư mục, nên bản portable chạy được trên một máy nhưng không mang dữ liệu sang máy khác.
+Bản thiết kế này đề nghị làm bộ cài trước, portable sau, và chờ chủ dự án xác nhận.
+
+## 2. Kiến trúc
+
+Hai lớp, mỗi lớp một việc:
+
+1. **Vỏ Rust (Tauri)** chỉ làm những việc Python không làm được: một bản duy nhất, Job Object, cửa
+   sổ chờ và cửa sổ chính, chèn cấu hình client, bề mặt IPC tối thiểu, hộp thoại lỗi gốc của
+   Windows. Vỏ chỉ bật **một** tiến trình con.
+2. **Lệnh `python -m cv_api.standalone run`** (Python riêng của ứng dụng, nằm trong wheel) giữ toàn
+   bộ vòng đời: dựng và khởi động cụm PostgreSQL, tạo role, chạy migration, cấu hình cài đặt, sinh
+   cấu hình API, bật API làm tiến trình con, theo dõi API và PostgreSQL, cấp bằng chứng thiết lập
+   lần đầu theo lệnh, tắt theo thứ tự.
+
+Đặt vòng đời ở Python vì: `settings.py` là bộ kiểm cấu hình duy nhất; trình tự dựng cụm và thiết
+lập đã có và chạy ổn trong `scripts/`; và quan trọng nhất là **Python chạy kiểm thử thật trong CI**
+(cụm PostgreSQL thật, tiến trình thật, giết tiến trình thật), còn Rust trong CI chỉ có clippy. Lượt
+rà soát chỉ ra rằng nếu điều phối nằm ở Rust thì không có kiểm thử tự động nào cho nó.
+
+```text
+agency-cv-shell.exe (Rust, trong Job Object đóng-là-giết)
+ └─ python -m cv_api.standalone run            stdin: PROOF | STOP; stdout: sự kiện JSON từng dòng
+     ├─ pg_ctl start → postgres.exe            cụm trong thư mục dữ liệu
+     └─ python -m cv_api.standalone serve      API, chỉ đọc mật khẩu của cv_runtime
+         └─ llama-server.exe                   API tự giám sát như hiện nay
+```
+
+**Đã có mã** (`apps/api/src/cv_api/standalone/`, PR runtime standalone):
+
+| Tệp                       | Việc                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `layout.py`               | hai gốc payload và dữ liệu; tạo thư mục dữ liệu kèm ACL chỉ người dùng hiện tại |
+| `secrets.py`              | ba mật khẩu cơ sở dữ liệu niêm phong DPAPI                                      |
+| `ports.py`                | chọn cổng loopback                                                              |
+| `ansi.py`                 | đường dẫn dạng ngắn 8.3 cho các chương trình PostgreSQL (mục 3)                 |
+| `cluster.py`              | initdb, khởi động, dừng, role, cơ sở dữ liệu                                    |
+| `installation.py`         | migration, cấu hình cài đặt, căn chính sách và giới hạn, bằng chứng             |
+| `runtime.py`              | sinh `config\api.json`, kiểm kho tài liệu trước                                 |
+| `cli.py`, `supervisor.py` | các lệnh `prepare`, `serve`, `proof`, `stop`, `run`                             |
+
+## 3. Bố cục trên đĩa
+
+Thư mục cài của Tauri NSIS theo người dùng là `%LOCALAPPDATA%\<productName>\` (đã đọc mẫu NSIS ở
+đúng thẻ `tauri-cli-v2.12.2`); người dùng đổi được ở trang chọn thư mục. Mọi tệp thay đổi được nằm
+ngoài đó:
+
+```text
+<thư mục cài>\
+  agency-cv-shell.exe
+  payload\
+    release.json            {manifest_version, release_kind: "installed", owner: "native-release"}
+    payload-manifest.json   đường dẫn, số byte, SHA-256 của mọi tệp trong payload (kế hoạch)
+    python\  pgsql\  llama-cpu\  licenses\
+    app\  alembic.ini, migrations\, contracts\, config\standalone.json, config\authentication-standalone.json
+
+%LOCALAPPDATA%\org.coursework.agencycv\      (app_local_data_dir của Tauri; ACL chỉ người dùng này)
+  state.json  serve.lock  secrets\  pg\  documents\  models\  runtime-cuda\  runtime-vulkan\
+  config\api.json  tmp\  logs\
+```
+
+`scripts/standalone_payload.py` dựng phần `app\` và `release.json` từ repo; kiểm thử dùng nó.
+
+**Đường dẫn có dấu.** Đã đo trên PostgreSQL 18.6 ở máy này (code page 1252): `initdb` nhận đối số
+qua code page ANSI, nên một thư mục tên "Người dùng" đến tay nó thành "Ng??i d?ng" và hỏng; một
+`initdb.exe` nằm trong thư mục có dấu không tìm thấy `postgres.exe` cạnh nó. Cả hai chạy được qua
+tên ngắn 8.3 (ASCII). Python và `llama-server` dùng API Unicode nên không bị. Vì vậy mọi đường dẫn
+đưa cho chương trình PostgreSQL đi qua `ansi.ansi_safe`. Khi ổ đĩa tắt tên 8.3 thì `prepare` báo
+`PATH_NOT_SUPPORTED_BY_POSTGRESQL`; phương án dự phòng (đặt cụm và một bản `pgsql` dưới một gốc
+ASCII riêng theo SID người dùng, khóa ACL) là việc của PR vỏ.
+
+## 4. Vòng đời
+
+`run` in sự kiện JSON từng dòng và nhận lệnh từng dòng (đặc tả ở đầu `supervisor.py`):
+
+1. **prepare** (giữ khóa `serve.lock`, nên không chạy song song với một API khác của cùng thư mục
+   dữ liệu):
+   - bỏ phần dở dang của lần chạy đầu bị ngắt (`pg.new\`, tệp mật khẩu tạm của initdb);
+   - sinh ba mật khẩu một lần, trước khi có cụm; cụm đã có mà mất tệp bí mật thì báo
+     `SECRETS_MISSING`, không bao giờ sinh mật khẩu mới cho cụm cũ;
+   - `initdb` vào `pg.new\`, xong mới đổi tên thành `pg\`; `pg\` có mà thiếu `PG_VERSION` thì báo
+     `CLUSTER_DAMAGED`; khác major 18 thì báo `CLUSTER_VERSION_UNSUPPORTED`;
+   - cụm chưa chạy thì chọn cổng (cổng lần trước nếu còn trống, nếu không thì cổng ngẫu nhiên trong
+     20000–48999, dưới dải động mà Windows giữ) và `pg_ctl start -w -t 120` với các thiết lập truyền
+     qua `-c` ở mỗi lần khởi động: `listen_addresses=127.0.0.1`, `password_encryption=scram-sha-256`,
+     `wal_sync_method=fsync` (giữ giao dịch đã commit khi mất điện), `log_statement=none`,
+     `log_min_error_statement=panic`, `log_error_verbosity=terse` (log không chứa câu lệnh hay giá
+     trị khóa); độ bền mặc định của PostgreSQL không bị tắt;
+   - tạo role (`cv_migrator`, `cv_runtime` đăng nhập bằng SCRAM verifier tính sẵn ở client, mật
+     khẩu không bao giờ nằm trong câu lệnh; `cv_guard`, `cv_public`, `cv_probe` NOLOGIN), cơ sở dữ
+     liệu và quyền CONNECT, lặp lại được;
+   - migration bằng `cv_migrator` trong một giao dịch; cơ sở dữ liệu do bản mới hơn ghi thì báo
+     `DATABASE_NEWER_THAN_APPLICATION` và không đụng tới;
+   - sinh `config\api.json` (mọi đường dẫn tuyệt đối, kiểm bằng `load_settings` với profile
+     `standalone`), mở thử kho tài liệu như API sẽ mở (báo `DOCUMENT_STORAGE_ROOT_UNAVAILABLE` cho
+     ổ không phải NTFS cố định, đường dẫn qua junction...);
+   - cấu hình cài đặt: lần đầu ghi realm qua `cv.auth_configure`; các lần sau, nếu chính sách xác
+     thực đã lưu khác tệp của bản đang cài thì thay bằng tệp (không có API nào chạy lúc này); giới
+     hạn ứng viên được ghi ở **mọi** lần `prepare` với revision hiện tại, nên bị ngắt giữa chừng
+     hay đổi giới hạn ở bản mới đều tự khớp lại.
+2. **serve** là tiến trình con. Nó bind cổng với `SO_EXCLUSIVEADDRUSE`, in `{"bound": cổng}` ngay
+   khi giữ cổng, trước yêu cầu đầu tiên. `run` chỉ tin `/ready` sau dòng đó, từ đúng tiến trình con
+   đó, nên một chương trình khác giành cổng trước không thể giả làm API (lỗi bind thì tiến trình con
+   thoát, `run` báo lỗi). `/ready` có hạn 120 giây; hết hạn thì báo mã của cơ sở dữ liệu trong thân 503.
+3. **Chạy**: API tự thoát thì khởi động lại, tối đa hai lần (`restarting`, rồi `ready`); PostgreSQL
+   mất thì dừng có thứ tự và báo `DATABASE_STOPPED`. Lệnh `PROOF` trả bằng chứng (mục 7).
+4. **Tắt**: `STOP` hoặc hết stdin (vỏ chết) → gửi `STOP` cho API, chờ `shutdown_timeout_ms` + 20 giây
+   rồi mới giết → `pg_ctl stop -m fast` → sự kiện `stopped`. Job Object của vỏ là lưới an toàn cuối:
+   giết `postgres` theo kiểu này tương đương sự cố, PostgreSQL tự phục hồi ở lần sau.
+
+Kiểm thử (`tests/standalone`, cụm PostgreSQL riêng trong thư mục tạm tên tiếng Việt có dấu cách):
+lần đầu, bằng chứng cũ bị bằng chứng mới thay, tạo quản trị viên, đăng nhập, API thứ hai bị từ
+chối, tắt, lần hai giữ cổng và dữ liệu, bản mới đổi chính sách và giới hạn, không log nào chứa mật
+khẩu; `run` với API bị giết giữa chừng được khởi động lại; đóng stdin thì mọi thứ dừng.
+
+**Kế hoạch cho vỏ** (PR vỏ): hạn tổng cho `prepare` lần đầu; lỗi xảy ra trước khi có WebView (thiếu
+WebView2, panic) hiện bằng hộp thoại gốc `MessageBoxW`, ghi log tạm vào `%TEMP%` nếu thư mục dữ liệu
+không ghi được; cửa sổ chờ có ba nút tối thiểu (thử lại, mở thư mục log, thoát); bản thứ hai không
+thấy cửa sổ (bản đầu đang tắt) thì chờ khóa nhả có hạn rồi chạy bình thường.
+
+## 5. Cấu hình, CSP và origin
+
+- `infra/config/standalone.json` là mẫu; chỉ hợp lệ sau khi `prepare` điền đường dẫn và cổng. Mẫu
+  đặt `desktop_origin` = `web_origin` = `http://tauri.localhost`, nên CORS chỉ có một origin.
+- `auth_boundary.py`: với profile `standalone` và realm `local`, `/auth/` và `/staff/` chỉ nhận
+  origin `http://tauri.localhost` (trước đây tập rỗng nên WebView bị `ORIGIN_DENIED`); origin của
+  máy chủ dev bị từ chối (đã kiểm thử). Kiểm Origin chỉ chặn trình duyệt; tiến trình cục bộ của
+  chính người dùng gửi được yêu cầu không có Origin, đúng ranh giới ở RELEASE_CONTRACT §2.
+- `server.py` không đổi: `python -m cv_api` vẫn chỉ chạy development và test; bản cài đi qua
+  `cv_api.standalone serve`, nạp cấu hình với profile `standalone` rồi gọi `serve()`.
+- **Giao diện (PR giao diện)**: `vite.config.ts` có chế độ phát hành chọn bằng một biến tường minh,
+  không gọi phép chiếu Python, định nghĩa `__CLIENT_CONFIGURATION__` thành
+  `globalThis.__CV_CLIENT_CONFIGURATION__`; một mô-đun kiểm đứng trước hai chỗ đọc ở mức mô-đun
+  (`main.tsx`, `screening/entry.tsx`) và báo lỗi rõ khi thiếu. `access.ts` mở cho profile
+  `standalone` và thêm nhánh `state = "new"` dẫn tới màn hình thiết lập. `refresh.ts`
+  `developmentProfile()` không phải cổng chặn mà điều khiển ba thứ: nhãn và ô xác nhận "dữ liệu tổng
+  hợp" và trang `#design-preview`; tách thành `syntheticOnly` (chiếu từ `privacy.data_class`, cần
+  sinh lại `configuration.ts`) và `developerSurface` (chỉ development, test).
+- **CSP (PR vỏ)**: CSP tĩnh của lớp phủ phát hành không có nguồn loopback; khi tạo cửa sổ chính, vỏ
+  đặt `connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:<đúng cổng>` qua
+  `on_web_resource_request`, thêm `form-action 'none'`, `frame-src 'none'`. Chỉ dùng
+  `http://127.0.0.1:*` nếu cách trên không chạy được trên Tauri 2.12.3, và ghi lý do.
+  `on_navigation` chỉ cho `http://tauri.localhost`.
+- Đây là thay đổi so với ARCHITECTURE.md (cầu nối HTTP do Rust giữ): WebView gọi thẳng API loopback,
+  token phiên nằm trong bộ nhớ trang như bản dev. Cần sửa đổi có ngày trong ARCHITECTURE.md.
+
+## 6. Bí mật
+
+- Ba mật khẩu ngẫu nhiên niêm phong DPAPI theo người dùng, kèm chuỗi mục đích: `owner.secret`
+  (`cv_cluster_admin`, `cv_migrator`) và `runtime.secret` (`cv_runtime`). Ghi qua tên tạm rồi đổi
+  tên. Tiến trình API chỉ mở `runtime.secret`. Đây là giảm quyền theo quy ước trong cùng một tài
+  khoản, không phải ranh giới bảo mật.
+- Thư mục dữ liệu được khóa ACL chỉ cho người dùng hiện tại ngay khi tạo; mọi thư mục con thừa kế.
+- Mọi kết nối của các lệnh standalone đặt `require_auth=scram-sha-256`. PostgreSQL chỉ nghe
+  `127.0.0.1`.
+- Không mật khẩu nào nằm trong tệp cấu hình, dòng lệnh, log, sự kiện của `run` hay phép chiếu
+  client (đã kiểm thử bằng cách quét log).
+- DPAPI chống người dùng Windows khác; không chống quản trị viên máy hay phần mềm chạy dưới chính
+  tài khoản đó.
+- **Mất bí mật** (quản trị viên đặt lại mật khẩu Windows, thư mục dữ liệu chép sang máy hay tài
+  khoản khác): `prepare` báo `SECRETS_UNREADABLE` hoặc `SECRETS_MISSING`, không đụng tệp cũ. Kế
+  hoạch (PR sao lưu): lệnh `recover-secrets` chạy khi cụm dừng, dùng `postgres --single` đặt lại
+  mật khẩu ba role rồi niêm phong lại.
+
+## 7. Thiết lập lần đầu
+
+Không có tài khoản mẫu, không có mật khẩu viết sẵn.
+
+1. Giao diện gọi `GET /auth/v1/instance`. Trạng thái `new` thì hiện màn hình thiết lập: tên cơ
+   quan, tên đăng nhập, mật khẩu nhập hai lần. Độ dài tối thiểu lấy từ lỗi `PASSWORD_POLICY` của máy
+   chủ hoặc từ một trường thêm vào kết quả `prepare`, không viết cứng.
+2. Bấm tạo: giao diện gọi lệnh native `bootstrap_proof`; vỏ gửi `PROOF` cho `run`, nhận bằng chứng
+   (mỗi lần cấp thay bằng chứng trước; hạn 300 giây). Nút bị khóa tới khi xong, để bấm hai lần không
+   làm hỏng bằng chứng đầu. Sau khi đã có quản trị viên, `run` trả `refused` với
+   `INSTALLATION_INITIALIZED` (đã kiểm thử).
+3. Giao diện gửi `POST /auth/v1/bootstrap` kèm `X-Bootstrap-Authority`, rồi đăng nhập.
+4. **Chính sách riêng tư mặc định**: biểu mẫu ứng viên bắt buộc chọn năm chính sách (nguồn, đồng ý,
+   lưu giữ, xóa, tài nguyên) mà hôm nay chỉ script seed tạo. Ngay sau lần đăng nhập đầu, giao diện
+   kích hoạt năm chính sách mặc định qua `POST /staff/v1/policies` và báo khi chính sách sắp hết
+   hạn. Thiếu bước này thì bản cài không tạo được ứng viên nào.
+
+Bằng chứng chỉ đi qua ống stdout của `run` tới Rust rồi tới WebView; không ghi ra đĩa, không vào
+log. Mật khẩu quản trị đi thẳng từ giao diện tới API qua loopback.
+
+**IPC (PR vỏ)**: `build.rs` khai `AppManifest::commands([...])`; một capability chỉ cho cửa sổ
+`main`; cửa sổ chờ không thuộc capability nào; không bật `withGlobalTauri` cho cửa sổ chờ. Initialization
+script chỉ đặt cấu hình khi `window.location.origin === "http://tauri.localhost"` và
+`window.top === window`. Lệnh mở thư mục log không nhận tham số. Liên kết giấy phép mở bằng trình
+duyệt mặc định qua danh sách URL cố định.
+
+## 8. Payload và ghim
+
+Một sổ ghim `contracts/release-payload.json`: URL, SHA-256, số byte, giấy phép cho từng thứ tải về.
+Công thức `scripts/release_payload.py` tải, kiểm băm, chỉ lấy đúng tệp cần, dựng `payload\`, sinh
+`payload-manifest.json`.
+
+| Thành phần           | Nguồn                                                                        | Ghi chú                                                                                                                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CPython 3.13.15      | python-build-standalone, biến thể `install_only_stripped` mà uv 0.12.19 ghim | Chạy bằng `python -m`, không dùng launcher trong `Scripts\` (pbs ghi launcher không portable). CI hiện chạy Python của `setup-python`, nên chỉ bài khói của release mới chạy trên đúng bản này |
+| Thư viện Python      | `uv export --frozen --no-dev` có băm                                         | Wheel của dự án cài `--no-deps`                                                                                                                                                                |
+| PostgreSQL 18.6-1    | zip EDB, URL và SHA đã ghim trong `ci.yml`                                   | Giữ `bin`, `lib`, `share` (cả `pg_trgm`); bỏ pgAdmin, StackBuilder, tài liệu, header                                                                                                           |
+| llama.cpp b11681 CPU | zip chính thức                                                               | Đúng 23 tệp có băm trong `contracts/model-manifest.json`                                                                                                                                       |
+| VC++ runtime         | Thư mục redist của Visual Studio                                             | Danh sách DLL cho từng thư mục lấy từ bước quét bảng import, chỉ chép DLL thư mục đó còn thiếu, không đè DLL có sẵn của Python; vỏ Tauri đã link tĩnh CRT                                      |
+| WebView2             | Trình cài Evergreen Standalone x64 ghim URL và SHA-256                       | Xem mục 9                                                                                                                                                                                      |
+
+Khi khởi động, vỏ kiểm `payload-manifest.json`: số byte ở mọi lần, băm đầy đủ ở lần đầu sau cài
+hoặc nâng cấp; sai thì báo `PAYLOAD_INVALID`.
+
+Repo là public nên artifact của `release.yml` thực chất là phân phối công khai. Trước lần chạy đầu,
+`payload\licenses` phải đủ văn bản giấy phép của mọi thành phần (CPython, PostgreSQL, llama.cpp,
+LLVM OpenMP, VC++ theo danh sách REDIST của giấy phép Visual Studio của chủ dự án, psycopg LGPL-3.0
+giữ ở dạng tệp rời thay được, phông chữ). `scripts/licenses.py` chạy trên môi trường chỉ runtime và
+xuất văn bản giấy phép.
+
+## 9. Bộ cài và workflow phát hành
+
+- Lớp phủ cấu hình Tauri cho bản phát hành: `bundle.active`, `targets: ["nsis"]`,
+  `installMode: currentUser`, `resources` dạng map đặt `payload\` dưới thư mục cài,
+  `webviewInstallMode: {type: "skip"}`, `app.windows: []` (cửa sổ chờ và cửa sổ chính đều tạo bằng
+  mã). Không đặt `mainBinaryName` vì nhiều script ghi cứng `agency-cv-shell.exe`. Giữ
+  `productName` tiếng Việt (tên lối tắt và mục gỡ cài đặt), vì đường dẫn có dấu đã được xử lý lúc
+  chạy (mục 3).
+- WebView2: `NSIS_HOOK_POSTINSTALL` chạy trình cài Evergreen đã ghim với `/silent /install` chỉ khi
+  máy thiếu WebView2 (khóa `pv` ở HKLM và HKCU); chạy không nâng quyền thì cài theo người dùng.
+  Không dùng `offlineInstaller` vì Tauri tải trình cài mới nhất lúc build qua liên kết không ghim;
+  không dùng Fixed Version vì bản đó không được vá.
+- Hook dừng ứng dụng trước khi cài đè hoặc gỡ: gọi `payload\python\python.exe -m cv_api.standalone
+stop` theo thư mục dữ liệu; không bao giờ giết theo tên ảnh (máy có thể có Python hay PostgreSQL
+  khác). Cài đè xóa `$INSTDIR\payload` cũ trước khi chép, để tệp thừa của bản cũ (một `ggml*.dll`
+  lạ làm runtime AI bị coi là không hợp lệ) không còn sót.
+- Ô "xóa dữ liệu ứng dụng" có sẵn của trình gỡ xóa đệ quy thư mục dữ liệu (cụm, PDF, mô hình, bản
+  sao lưu). Sửa chuỗi của ô đó để cảnh báo rõ; bản sao lưu cho quản trị viên ghi vào thư mục người
+  dùng chọn, không nằm trong thư mục dữ liệu.
+- `.github/workflows/release.yml`: chỉ chạy tay, `windows-2025`, `contents: read`, action ghim SHA,
+  không cache, không secrets, `retention-days` đặt rõ. Các bước: công cụ như `ci.yml`, dựng payload,
+  **bài khói không giao diện** trên Python của payload (`run`, bootstrap, đăng nhập, tạo chính sách,
+  tạo ứng viên, tải một PDF, tắt, chạy lại, đọc lại PDF), build giao diện ở chế độ phát hành,
+  `tauri build`, **bài khói trên bộ cài** (cài im lặng `/S` vào thư mục có dấu và dấu cách, chạy vỏ
+  với một cờ kiểm thử chỉ có trong bản kiểm thử để vỏ tự thoát khi `ready`, cài đè lên bản cũ và
+  kiểm dữ liệu còn nguyên, gỡ, kiểm không còn tiến trình), tính SHA-256, xuất
+  `release-manifest.json` (commit, ghim công cụ, ghim payload, danh mục tệp) cùng artifact.
+- Không mở rộng `contracts/quality-ci.json` cho `release.yml` (bộ kiểm đó đang lệch với
+  `quality.yml`, lỗi có sẵn `BASELINE_MUST_PRECEDE_HARNESS`); viết kiểm tra riêng cho `release.yml`.
+
+## 10. Gói mô hình AI
+
+- **Gói mô hình** là một thư mục gồm hai tệp `.gguf` đúng tên cùng tệp kê SHA-256. Máy có mạng tạo
+  gói bằng nút tải trong ứng dụng hoặc tải tay đúng `repo@revision/file` trong
+  `contracts/model-manifest.json`, rồi chép qua USB sang máy không mạng.
+- Lệnh `models status | import | download` trong `cv_api.standalone`, chạy như tiến trình riêng do vỏ
+  bật, không nằm trong API (đường sẵn sàng của API không bao giờ gọi mạng). Tiến độ là JSON từng dòng.
+- Tải: chỉ HTTPS với kiểm chứng chỉ mặc định; mỗi lần nối lại gọi lại URL `resolve` của
+  huggingface.co và theo chuyển hướng tới host CDN (URL CDN có chữ ký hết hạn sau vài giờ, không
+  lưu); chỉ theo chuyển hướng tới `huggingface.co`, `hf.co` và host CDN của chúng; không đọc
+  `HF_TOKEN` hay `.netrc`, không gửi `Authorization`; kiểm `X-Linked-Size` với manifest trước khi
+  tải; dừng khi số byte vượt manifest; kiểm dung lượng trống trước; tên tệp đích lấy từ manifest;
+  ghi `.part`, băm toàn tệp, rồi mới đổi tên. 401 hoặc 403 kèm `GatedRepo` hay `RepoNotFound` thành
+  mã lỗi riêng, kèm chỉ dẫn dùng nút nhập.
+- Nhập: chỉ hai tên tệp trong manifest, không theo symlink hay junction, kiểm số byte trước khi
+  chép, chép qua tên tạm, kiểm băm, đổi tên.
+- Giao diện: mục "Mô hình AI" cho quản trị viên với trạng thái, dung lượng cần, giấy phép từng mô
+  hình, nút tải, nhập, hủy. API kiểm lại manifest ở mỗi lần gọi `/ready`, nên nhập xong là dùng được.
+- Runtime GPU (CUDA, Vulkan) làm sau theo cùng cách, dùng các ghim trong `scripts/gpu_backend.py`.
+
+## 11. Nâng cấp, sao lưu và khôi phục
+
+Hai PR riêng.
+
+**Nâng cấp** (STATUS mục 7):
+
+- Trước migration đổi schema, `pg_dump -Fc` bằng `cv_cluster_admin` (mật khẩu qua `PGPASSWORD` của
+  tiến trình con; `cv_migrator` không đọc được bảng bật FORCE RLS) vào một tên tạm rồi đổi tên, kiểm
+  dung lượng trống trước. Chỉ giữ một bản trước nâng cấp, ghi kèm revision; xóa khi bản mới đã chạy
+  ổn. Bản này chỉ để khôi phục tại chỗ.
+- Hiện tại (PR runtime) `prepare` đã migrate khi bản mới hơn, chưa dump. PR nâng cấp phải xong trước
+  khi phát hành bản thứ hai.
+- Major PostgreSQL cố định trong suốt vòng đời định dạng dữ liệu; nếu phải đổi thì bộ cài giữ
+  `pgsql` của major cũ bên cạnh cho tới khi chuyển xong.
+
+**Sao lưu và khôi phục cho quản trị viên** (STATUS mục 3):
+
+- Phạm vi: cơ sở dữ liệu, thư mục `documents`, revision schema, phiên bản ứng dụng; ghi ra thư mục
+  người dùng chọn.
+- Nhật ký xóa ngoài cơ sở dữ liệu (DAT-007): mỗi lần xóa vĩnh viễn ghi vào nhật ký; khôi phục áp
+  lại nhật ký trước khi mở API, nên bản sao lưu cũ không làm sống lại dữ liệu đã xóa.
+- Kho tài liệu bị ghim theo danh tính thư mục, nên khôi phục sang máy khác cần một thủ tục gắn lại
+  kho có kiểm băm từng tệp (migration mới). Cho tới khi có, hướng dẫn ghi rõ chỉ khôi phục tại chỗ.
+- Lệnh `recover-secrets` (mục 6).
+
+## 12. Kiểm thử và CI
+
+- `tests/python/test_standalone_runtime.py`: bí mật, cổng, đường dẫn ASCII, cấu hình lúc chạy, khóa
+  một API.
+- `tests/standalone/`: tự dựng cụm PostgreSQL riêng (cần PostgreSQL 18 trên PATH, như
+  `tests/database`), không dùng cụm kiểm thử chung. Bước "Standalone runtime tests" trong `ci.yml`
+  chạy sau bước "PostgreSQL 18"; thư mục đã thêm vào mypy.
+- PR giao diện: kiểm thử `.mjs` cho màn hình thiết lập, cấu hình lúc chạy, nhãn dữ liệu tổng hợp ở
+  profile `standalone`; đăng ký trong `ci.yml` và `scripts/tasks.mjs`.
+- Rust: `cargo clippy --locked -- -D warnings`, `cargo fmt --check`; hành vi qua bài khói trên bộ cài.
+
+## 13. Thứ tự làm (mỗi dòng một PR)
+
+1. **Runtime standalone ở Python** (nhánh `claude/standalone-runtime`): các lệnh ở mục 2, gỡ chặn
+   origin cho `standalone`, cấu hình mẫu, kiểm thử tích hợp. Chạy CI GitHub.
+2. **Thử giả định trên runner và dựng payload**: công thức payload, sổ ghim, giấy phép,
+   `release.yml` chỉ dựng payload và chạy bài khói không giao diện. Kiểm các giả định của mục 16 trên
+   runner trước khi xây tiếp.
+3. **Giao diện**: thiết lập lần đầu, chính sách mặc định, cấu hình lúc chạy, tách `refresh.ts`, nhãn
+   dữ liệu tổng hợp.
+4. **Vỏ Rust và bộ cài**: Job Object, một bản, cửa sổ chờ, cửa sổ chính, CSP đúng cổng, IPC, hộp
+   thoại lỗi gốc, kiểm payload, lớp phủ NSIS, hook, WebView2, bài khói trên bộ cài.
+5. **Gói mô hình AI**.
+6. **Nâng cấp**.
+7. **Sao lưu và khôi phục**, nhật ký xóa, `recover-secrets`.
+8. **Bản portable** (nếu chủ dự án giữ), runtime GPU trong ứng dụng, hướng dẫn cài đặt và vận hành.
+
+Kiểm định trên máy Windows sạch, ngắt mạng là bước của chủ dự án, không phải một PR.
+
+## 14. Vận hành
+
+- Một nguồn phiên bản duy nhất (`release.json`), hiện ở màn hình đăng nhập và trong tên tệp bộ cài.
+- Log: `postgresql.log` đổi tệp khi quá 5 MiB; log API và log của các lệnh nằm trong `logs\`; không
+  chứa mật khẩu hay câu lệnh SQL (đã kiểm thử phần mật khẩu). Kế hoạch: bài khói chạy một lượt AI và
+  một yêu cầu lỗi với chuỗi đánh dấu trong CV rồi quét `logs\` và `tmp\`.
+- Hướng dẫn: dữ liệu nằm đâu, cảnh báo SmartScreen (không ký số), phần mềm diệt vi-rút, ô xóa dữ
+  liệu khi gỡ.
+
+## 15. Câu hỏi mở cho chủ dự án
+
+1. **Nhãn "chỉ dữ liệu tổng hợp".** `settings.py` buộc `privacy.data_class = "synthetic-only"`. Đề
+   nghị: giữ, và giao diện thực thi điều đó ở bản cài (nhãn thường trực, ô xác nhận ở màn hình
+   thiết lập, ở biểu mẫu ứng viên và ở lô sàng lọc). Dùng hồ sơ thật là quyết định về trách nhiệm dữ
+   liệu cá nhân, cần một PR riêng.
+2. **Bản portable.** Chạy được trên một máy, nhưng thư mục dữ liệu không mang sang máy khác (kho tài
+   liệu ghim theo NTFS, bí mật DPAPI theo người dùng). Đề nghị: làm sau bộ cài, và ghi rõ giới hạn
+   này; hoặc hoãn hẳn.
+3. **Quên mật khẩu quản trị viên.** Hiện không có đường đặt lại. Đề nghị: lệnh đặt lại cục bộ do vỏ
+   gọi (migration mới, ghi nhật ký kiểm toán, đóng mọi phiên), dựa trên nguyên tắc tài khoản Windows
+   là chủ dữ liệu; hoặc ghi rõ là không khôi phục được.
+4. **Giấy phép**: mô hình d1-3B (LFM) và DLL CUDA của NVIDIA không do dự án phân phối (người dùng tự
+   tải từ nguồn chính thức), vẫn cần chủ dự án đọc điều khoản dùng; giấy phép Visual Studio làm căn
+   cứ phân phối DLL VC++.
+5. **Máy Windows sạch hoặc máy ảo** để kiểm định bộ cài.
+
+## 16. Giả định chưa kiểm
+
+Kiểm trên runner ở PR 2 trước khi dựa vào:
+
+- python-build-standalone `install_only_stripped` 3.13.15 chạy được sau khi chép sang thư mục khác,
+  có dấu;
+- nội dung zip EDB, DLL VC++ cần cho `postgres.exe` và `llama-server.exe`;
+- `pg_ctl` trong Job Object của vỏ (đã đọc mã nguồn `pg_ctl.c`: nó bỏ qua việc tạo job riêng khi đã ở
+  trong job; chưa chạy thử);
+- `on_web_resource_request` đặt CSP lúc chạy trên Tauri 2.12.3;
+- dung lượng bộ cài so với giới hạn artifact.
+
+Đã kiểm (không còn là giả định): initdb, pg_ctl với thư mục có dấu qua tên 8.3; llama-server với
+đường dẫn có dấu; Tauri NSIS theo người dùng cài không cần quyền quản trị, thư mục cài mặc định,
+bốn hook; trình cài Evergreen cài theo người dùng khi không nâng quyền; Windows 11 có sẵn WebView2;
+hai kho mô hình tải ẩn danh được, có chuyển hướng CDN.
+
+## 17. Sửa đổi tài liệu đi kèm
+
+- RELEASE_CONTRACT.md: sửa đổi có ngày cho gói mô hình riêng (REL-004, REL-006, câu "no model
+  download"; nghiệm thu REL-006 thành "bộ cài cùng gói mô hình chuyển riêng, máy ngắt mạng"), phạm vi
+  chỉ offline, WebView2 Evergreen thay Fixed Version, Python giữ vòng đời có trạng thái dưới Job
+  Object của Rust, worker tài liệu chạy trong API, quyết định về portable.
+- ACCEPTANCE_LEDGER (REL-012, CI-004), DEFERRED_SCOPE, PHASE_ROADMAP theo quyết định về portable.
+- ARCHITECTURE.md (WebView gọi thẳng API loopback), CONFIGURATION.md (trình khởi chạy standalone,
+  CSP desktop), DEVELOPMENT.md, REPRODUCIBILITY.md (các câu "không tải mô hình"),
+  `icons/vanh-mo/README.md`.

@@ -184,21 +184,18 @@ sẽ làm; mỗi mục một PR.
   bộ nhớ của cả cây tiến trình (PostgreSQL, API, llama-server, desktop); ghi thêm VRAM khi chạy
   GPU.
 
-### 6. Đóng gói và bộ cài (phase 34–36, 40)
+### 6. Đóng gói và bộ cài (phase 34–36, 40) (đang làm)
 
-- Rust trong `apps/desktop/src-tauri` hiện chỉ là vỏ (`main.rs` 32 dòng). Còn phải làm:
-  - Rust tự chạy PostgreSQL riêng của ứng dụng (initdb vào LocalAppData, cổng loopback, chờ sẵn
-    sàng, tắt sạch), Python riêng của ứng dụng cho API, rồi mới mở giao diện; AI vẫn do API giám
-    sát như hiện tại.
-  - Cấu hình lúc chạy cho bản phát hành (`infra/config/standalone.json`, release manifest), bỏ
-    chặn profile phát hành ở desktop.
-  - Màn hình thiết lập lần đầu: tạo quản trị viên, gọi `POST /auth/v1/bootstrap`.
-  - Công thức tải payload có ghim SHA-256 (PostgreSQL 18, Python embeddable cùng wheel, llama.cpp
-    CPU/CUDA/Vulkan, 2 mô hình GGUF, WebView2 Fixed Version) và danh mục giấy phép.
-  - Bộ cài NSIS cho từng người dùng và bản portable, build bằng workflow `release.yml` trên
-    GitHub-hosted Windows, tải artifact kèm SHA-256. Mô hình khoảng 5 GB có thể vượt giới hạn
-    tệp của NSIS; khi đó tách gói mô hình.
-- Ký số bộ cài: không làm (tốn phí); hướng dẫn cài ghi rõ cảnh báo SmartScreen.
+- Bản thiết kế đã rà soát: [PACKAGING.md](../architecture/PACKAGING.md). Thứ tự PR ở mục 13 của
+  tài liệu đó; câu hỏi cho chủ dự án ở mục 15.
+- PR 1, runtime standalone ở Python (nhánh `claude/standalone-runtime`): lệnh
+  `python -m cv_api.standalone run` tự dựng cụm PostgreSQL riêng trong LocalAppData, tạo role,
+  migrate, sinh cấu hình API, chạy và theo dõi API, cấp bằng chứng tạo quản trị viên đầu tiên, tắt
+  theo thứ tự. Kiểm thử thật trong `tests/standalone` (thư mục tên tiếng Việt có dấu cách).
+- Còn lại theo thứ tự: payload và `release.yml` với bài khói không giao diện; giao diện thiết lập
+  lần đầu và chính sách mặc định; vỏ Rust và bộ cài NSIS; gói mô hình AI (tải hoặc nhập từ USB);
+  nâng cấp; sao lưu và khôi phục; bản portable nếu chủ dự án giữ.
+- Không dùng Docker. Không ký số; hướng dẫn cài ghi rõ cảnh báo SmartScreen.
 
 ### 7. Nâng cấp bản đã cài (phase 39, phần offline)
 
