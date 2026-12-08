@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0057_fairness_check"
+SCHEMA_REVISION = "0058_candidate_erasure"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -126,6 +126,8 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1907": "SCREENING_ITEM_NOT_FOUND",
         "P1951": "FAIRNESS_INPUT_INVALID",
         "P1952": "FAIRNESS_SOURCE_CHANGED",
+        "P1961": "ERASURE_INPUT_INVALID",
+        "P1962": "ERASURE_POLICY_REQUIRED",
         "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",

@@ -54,7 +54,7 @@ from test_screening import (
     row_of,
 )
 
-HEAD = "0057_fairness_check"
+HEAD = "0058_candidate_erasure"
 PREDECESSOR = "0055_integrity_signals"
 NEW_TITLE = "Kinh nghiệm thực hành theo bộ tiêu chí mới"
 WAIT_S = 30

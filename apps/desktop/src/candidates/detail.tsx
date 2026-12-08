@@ -189,10 +189,10 @@ export function CandidateDetail({
       )}
       <p className="cv-muted">
         Gỡ khỏi danh sách vẫn giữ lịch sử. Đưa lại vào danh sách cần đồng ý và
-        chính sách còn hiệu lực. Chức năng xóa dữ liệu riêng tư chưa khả dụng.{" "}
+        chính sách còn hiệu lực.{" "}
         {record.eligibility.can_request_erasure
-          ? "Hồ sơ đáp ứng điều kiện yêu cầu xóa theo chính sách hiện tại."
-          : "Chỉ quản trị viên được yêu cầu xóa dữ liệu, và chỉ khi chính sách xóa của hồ sơ cho phép."}
+          ? "Quản trị viên có thể xóa vĩnh viễn dữ liệu của hồ sơ này; thao tác không hoàn tác được."
+          : "Chỉ quản trị viên được xóa vĩnh viễn dữ liệu, và chỉ khi chính sách xóa của hồ sơ cho phép."}
       </p>
       <section aria-label="Nguồn và chính sách đã ghi nhận">
         <h3>Nguồn và phiên bản chính sách</h3>
