@@ -295,6 +295,15 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         "DATABASE_NEWER_THAN_APPLICATION" => {
             "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới đó."
         }
+        "UPGRADE_BACKUP_NO_ROOM" => {
+            "Ổ đĩa không đủ chỗ để sao lưu dữ liệu trước khi nâng cấp. Hãy giải phóng thêm dung lượng rồi mở lại ứng dụng. Dữ liệu chưa bị thay đổi."
+        }
+        "UPGRADE_BACKUP_FAILED" => {
+            "Không sao lưu được dữ liệu trước khi nâng cấp nên ứng dụng chưa nâng cấp. Dữ liệu chưa bị thay đổi; hãy mở lại ứng dụng, hoặc cài lại phiên bản trước để dùng tiếp."
+        }
+        "UPGRADE_BACKUP_NOT_REMOVED" => {
+            "Không xóa được bản sao lưu cũ trong thư mục dữ liệu (thư mục backups). Hãy đóng chương trình đang mở tệp đó rồi mở lại ứng dụng."
+        }
         "WEBVIEW2_MISSING" => {
             "Máy chưa có Microsoft Edge WebView2 Runtime, thành phần Windows mà ứng dụng dùng để hiển thị. Cài bản Evergreen từ trang WebView2 của Microsoft rồi mở lại ứng dụng."
         }

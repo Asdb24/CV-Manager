@@ -32,13 +32,18 @@ from cv_api.standalone.secrets import OwnerPasswords
 State = Literal["new", "initialized"]
 
 
-def migrate(layout: Layout, port: int, password: str) -> str:
-    """Upgrade to this version's schema and return its revision. A database written by a
-    newer version is left untouched and refused."""
+def alembic_config(layout: Layout) -> Config:
     config = Config(str(layout.alembic))
     # alembic.ini puts its working directory on sys.path; here that is the read-only payload,
     # never whatever folder the shell happened to start in.
     config.set_main_option("prepend_sys_path", str(layout.app))
+    return config
+
+
+def migrate(layout: Layout, port: int, password: str) -> str:
+    """Upgrade to this version's schema and return its revision. A database written by a
+    newer version is left untouched and refused."""
+    config = alembic_config(layout)
     heads = ScriptDirectory.from_config(config).get_heads()
     if len(heads) != 1:
         raise StandaloneError("PAYLOAD_INCOMPLETE")

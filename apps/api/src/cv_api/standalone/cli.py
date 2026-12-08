@@ -30,7 +30,7 @@ from cv_foundation.settings import Component, Profile, Settings, client_projecti
 
 from cv_api.authentication import AuthenticationError
 from cv_api.documents import DocumentStorageUnavailable
-from cv_api.standalone import cluster, installation, ports, runtime, secrets
+from cv_api.standalone import cluster, installation, ports, runtime, secrets, upgrade
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 
@@ -113,11 +113,15 @@ def prepare(layout: Layout) -> dict[str, Any]:
             owner.cluster_admin,
             {"cv_migrator": owner.migrator, "cv_runtime": secrets.runtime(layout.secrets)},
         )
+        # An existing database about to get a newer schema is copied first; without the copy
+        # the upgrade does not start.
+        upgrade.before_migration(layout, port, owner)
         schema = installation.migrate(layout, port, owner.migrator)
         api = ports.choose(saved.api, frozenset({port}))
         settings = runtime.write(layout, api)
         runtime.check_documents(settings)
         state = installation.configure(layout, port, owner, settings)
+        upgrade.retire(layout, port, owner)
         write_ports(layout, Ports(port, api))
     return {
         "state": state,
