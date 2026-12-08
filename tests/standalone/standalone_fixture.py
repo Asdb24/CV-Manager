@@ -7,6 +7,7 @@ starts its own cluster in a temporary folder and never touches the shared test c
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -34,10 +35,11 @@ class Installation:
     payload: Path
     data: Path
     postgres_bin: Path
+    python: Path
 
     def arguments(self, command: str) -> list[str]:
         return [
-            sys.executable,
+            str(self.python),
             "-m",
             "cv_api.standalone",
             command,
@@ -123,9 +125,22 @@ def stop_api(process: subprocess.Popen[bytes]) -> int:
 
 
 def make_installation(root: Path) -> Installation:
-    tool = shutil.which("pg_ctl")
-    assert tool is not None, "PostgreSQL 18 programs must be on PATH for tests/standalone"
+    """By default the repository's own Python and the PostgreSQL on PATH. With
+    CV_STANDALONE_PAYLOAD set to a built payload (scripts/release_payload.py), the payload's
+    own Python, with the wheel installed in it, and its own PostgreSQL: the release workflow's
+    smoke test. Its app files are copied, since tests change them."""
     # A Windows user and a data folder named in Vietnamese, with spaces.
     data = root / "Người dùng thử" / "dữ liệu ứng dụng"
     data.parent.mkdir()
-    return Installation(write_app(root / "payload"), data, Path(tool).parent)
+    built = os.environ.get("CV_STANDALONE_PAYLOAD")
+    if built:
+        source = Path(built)
+        payload = root / "payload"
+        shutil.copytree(source / "app", payload / "app")
+        shutil.copyfile(source / "release.json", payload / "release.json")
+        return Installation(
+            payload, data, source / "pgsql" / "bin", source / "python" / "python.exe"
+        )
+    tool = shutil.which("pg_ctl")
+    assert tool is not None, "PostgreSQL 18 programs must be on PATH for tests/standalone"
+    return Installation(write_app(root / "payload"), data, Path(tool).parent, Path(sys.executable))
