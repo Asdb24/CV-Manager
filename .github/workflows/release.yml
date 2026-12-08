@@ -21,6 +21,7 @@ on:
       - apps/desktop/src/companies/**
       - apps/desktop/vite.config.ts
       - tests/installer-smoke.mjs
+      - tests/installer-smoke.ps1
       - uv.lock
       - pyproject.toml
       - package-lock.json
@@ -125,9 +126,9 @@ jobs:
           foreach ($name in 'CV_STANDALONE_PAYLOAD', 'CV_STANDALONE_PYTHON', 'CV_STANDALONE_POSTGRES_BIN', 'CV_STANDALONE_DATA') {
             Remove-Item "Env:$name" -ErrorAction SilentlyContinue
           }
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=29333'
           $app = Start-Process -PassThru -FilePath "$target\agency-cv-shell.exe"
-          node tests/installer-smoke.mjs 29333 "$env:RUNNER_TEMP\installer-shots"
+          # A release build has no DevTools: the window is driven through UI Automation.
+          pwsh -NoProfile -File tests/installer-smoke.ps1 -ProcessId $app.Id
           if ($LASTEXITCODE -ne 0) { throw 'INSTALLER_SMOKE_FAILED' }
           # A normal close: the shell stops the API, then the database.
           taskkill /PID $app.Id

@@ -1,4 +1,5 @@
-// Smoke test of an installed copy, run by release.yml after a silent install.
+// Smoke test of a development run of the shell (its debug build keeps DevTools). An installed
+// release build has DevTools off; release.yml drives it with tests/installer-smoke.ps1.
 //
 //     node tests/installer-smoke.mjs <devtools-port> [screenshot-folder]
 //
