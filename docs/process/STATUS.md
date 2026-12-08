@@ -157,7 +157,7 @@ sẽ làm; mỗi mục một PR.
   [PHASE_ROADMAP.md](../architecture/PHASE_ROADMAP.md) và RELEASE_CONTRACT.
 - `DEVELOPMENT.md`: mặc định thiết bị AI (schema `cpu`, cấu hình phát triển `auto`, test `cpu`).
 
-### 2. Quyền riêng tư: xóa dữ liệu và lưu giữ (đang làm, nhánh `claude/erasure`, migration 0058)
+### 2. Quyền riêng tư: xóa dữ liệu và lưu giữ (xong, PR #37, migration 0058)
 
 - Đã có ở SQL: `cv.erase_scope` xóa dây chuyền mọi dữ liệu của một phạm vi riêng tư.
 - Còn thiếu: route API chỉ cho quản trị viên, hộp thoại xóa vĩnh viễn có xác nhận và biên nhận
@@ -173,7 +173,7 @@ sẽ làm; mỗi mục một PR.
   nhật ký xóa ngoài cơ sở dữ liệu để bản sao lưu cũ hơn một lần xóa không làm sống lại dữ liệu
   đã xóa (DAT-007); test sao lưu, xóa, khôi phục trên PostgreSQL thật.
 
-### 4. Xuất PDF (REP-002) (đang làm, nhánh `claude/pdf-report`)
+### 4. Xuất PDF (REP-002) (xong, PR #38)
 
 - CSV đã có. Báo cáo đánh giá cho từng hồ sơ: nút "In hoặc lưu PDF" ở màn chấm mở hộp thoại in
   của hệ thống (chọn "Save as PDF" để lưu). Báo cáo gồm tiêu chí, trọng số, mức, căn cứ kèm
@@ -187,26 +187,18 @@ sẽ làm; mỗi mục một PR.
   bộ nhớ của cả cây tiến trình (PostgreSQL, API, llama-server, desktop); ghi thêm VRAM khi chạy
   GPU.
 
-### 6. Đóng gói và bộ cài (phase 34–36, 40)
+### 6. Đóng gói và bộ cài (phase 34–36, 40) (đang làm)
 
-- Rust trong `apps/desktop/src-tauri` hiện chỉ là vỏ (`main.rs` 32 dòng). Còn phải làm:
-  - Rust tự chạy PostgreSQL riêng của ứng dụng (initdb vào LocalAppData, cổng loopback, chờ sẵn
-    sàng, tắt sạch), Python riêng của ứng dụng cho API, rồi mới mở giao diện; AI vẫn do API giám
-    sát như hiện tại.
-  - Cấu hình lúc chạy cho bản phát hành (`infra/config/standalone.json`, release manifest), bỏ
-    chặn profile phát hành ở desktop.
-  - Màn hình thiết lập lần đầu: tạo quản trị viên, gọi `POST /auth/v1/bootstrap`.
-  - Công thức tải payload có ghim SHA-256 (PostgreSQL 18, Python embeddable cùng wheel, llama.cpp
-    CPU/CUDA/Vulkan, 2 mô hình GGUF, WebView2 Fixed Version) và danh mục giấy phép.
-  - Bộ cài NSIS cho từng người dùng và bản portable, build bằng workflow `release.yml` trên
-    GitHub-hosted Windows, tải artifact kèm SHA-256.
-  - Gói mô hình AI riêng (chủ dự án quyết ngày 08/12/2026): mỗi mô hình nặng hơn 2 GB, vượt giới
-    hạn một tệp của GitHub Release và NSIS, nên bộ cài không kèm mô hình. Ứng dụng có nút "Tải mô
-    hình AI" (tải từ Hugging Face đúng phiên bản đã ghim, kiểm SHA-256) và nút "Nhập gói mô hình"
-    từ thư mục hoặc USB cho máy không có mạng. Chưa có mô hình thì chấm tay vẫn dùng được.
-  - Không dùng Docker: người dùng sẽ phải tự cài Docker Desktop và WSL2, trái với mục tiêu cài
-    là dùng được.
-- Ký số bộ cài: không làm (tốn phí); hướng dẫn cài ghi rõ cảnh báo SmartScreen.
+- Bản thiết kế đã rà soát: [PACKAGING.md](../architecture/PACKAGING.md). Thứ tự PR ở mục 13 của
+  tài liệu đó; câu hỏi cho chủ dự án ở mục 15.
+- PR 1, runtime standalone ở Python (nhánh `claude/standalone-runtime`): lệnh
+  `python -m cv_api.standalone run` tự dựng cụm PostgreSQL riêng trong LocalAppData, tạo role,
+  migrate, sinh cấu hình API, chạy và theo dõi API, cấp bằng chứng tạo quản trị viên đầu tiên, tắt
+  theo thứ tự. Kiểm thử thật trong `tests/standalone` (thư mục tên tiếng Việt có dấu cách).
+- Còn lại theo thứ tự: payload và `release.yml` với bài khói không giao diện; giao diện thiết lập
+  lần đầu và chính sách mặc định; vỏ Rust và bộ cài NSIS; gói mô hình AI (tải hoặc nhập từ USB);
+  nâng cấp; sao lưu và khôi phục; bản portable nếu chủ dự án giữ.
+- Không dùng Docker. Không ký số; hướng dẫn cài ghi rõ cảnh báo SmartScreen.
 
 ### 7. Nâng cấp bản đã cài (phase 39, phần offline)
 

@@ -52,12 +52,17 @@ class AuthenticationBoundary:
         origin = headers.get(b"origin", b"").decode("latin-1")
         code = None
         if private:
-            allowed = (
-                {self.settings.network.desktop_origin, self.settings.network.native_desktop_origin}
-                if self.settings.profile in {Profile.DEVELOPMENT, Profile.TEST}
-                and self.settings.realm == "local"
-                else set()
-            )
+            allowed: set[str] = set()
+            if self.settings.realm == "local":
+                if self.settings.profile in {Profile.DEVELOPMENT, Profile.TEST}:
+                    allowed = {
+                        self.settings.network.desktop_origin,
+                        self.settings.network.native_desktop_origin,
+                    }
+                elif self.settings.profile == Profile.STANDALONE:
+                    # The installed copy has one client: its own WebView. No development
+                    # server origin is accepted there.
+                    allowed = {self.settings.network.native_desktop_origin}
             # Connected staff uses the native typed HTTPS transport, never public-web CORS.
             if origin and origin not in allowed:
                 code = "ORIGIN_DENIED"

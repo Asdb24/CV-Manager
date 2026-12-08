@@ -1,0 +1,167 @@
+"""The installed runtime on a real PostgreSQL of its own.
+
+Needs `initdb`, `pg_ctl` and `postgres` of PostgreSQL 18 on PATH, like tests/database. It
+starts its own cluster in a temporary folder and never touches the shared test cluster.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from scripts.standalone_payload import write_app
+
+NATIVE_ORIGIN = "http://tauri.localhost"
+
+
+@dataclass
+class Completed:
+    code: int
+    value: dict[str, Any]
+    error: str
+
+
+@dataclass
+class Installation:
+    payload: Path
+    data: Path
+    postgres_bin: Path
+
+    def arguments(self, command: str) -> list[str]:
+        return [
+            sys.executable,
+            "-m",
+            "cv_api.standalone",
+            command,
+            "--payload",
+            str(self.payload),
+            "--data",
+            str(self.data),
+            "--postgres-bin",
+            str(self.postgres_bin),
+        ]
+
+    def run(self, command: str) -> Completed:
+        # Output goes to files: the database server started by `prepare` inherits the
+        # handles, and a pipe would keep this reader waiting for it.
+        out, err = self.data.parent / f"{command}.out", self.data.parent / f"{command}.err"
+        with out.open("wb") as stdout, err.open("wb") as stderr:
+            code = subprocess.run(  # noqa: S603 - this interpreter and module
+                self.arguments(command),
+                stdin=subprocess.DEVNULL,
+                stdout=stdout,
+                stderr=stderr,
+                timeout=900,
+                check=False,
+            ).returncode
+        text = out.read_text(encoding="utf-8").strip()
+        return Completed(
+            code, json.loads(text) if code == 0 else {}, err.read_text(encoding="utf-8").strip()
+        )
+
+    def done(self, command: str) -> dict[str, Any]:
+        result = self.run(command)
+        assert result.code == 0, (command, result.error, self.logs())
+        return result.value
+
+    def logs(self) -> str:
+        """The end of each log of the installation, for a failure message."""
+        folder = self.data / "logs"
+        if not folder.is_dir():
+            return "no logs"
+        parts = []
+        for log in sorted(folder.glob("*.log")):
+            lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[-25:]
+            parts.append(f"--- {log.name}\n" + "\n".join(lines))
+        return "\n".join(parts)
+
+    def serve(self) -> subprocess.Popen[bytes]:
+        log = (self.data.parent / "serve.log").open("ab")
+        return subprocess.Popen(  # noqa: S603
+            self.arguments("serve"), stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT
+        )
+
+
+def call(
+    origin: str,
+    path: str,
+    body: dict[str, Any] | None = None,
+    *,
+    page_origin: str = NATIVE_ORIGIN,
+    **headers: str,
+) -> tuple[int, Any]:
+    data = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(  # noqa: S310 - the loopback origin `prepare` reported
+        origin + path, data=data, method="POST" if data is not None else "GET"
+    )
+    request.add_header("Content-Type", "application/json")
+    request.add_header("Origin", page_origin)
+    for name, value in headers.items():
+        request.add_header(name.replace("_", "-"), value)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+            return response.status, json.loads(response.read() or b"null")
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read() or b"null")
+
+
+def wait_ready(origin: str, process: subprocess.Popen[bytes], seconds: int = 120) -> None:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        assert process.poll() is None, f"API exited with {process.returncode}"
+        try:
+            if call(origin, "/ready")[0] == 200:
+                return
+        except OSError:
+            pass
+        time.sleep(0.5)
+    raise AssertionError("API not ready")
+
+
+def stop_api(process: subprocess.Popen[bytes]) -> int:
+    assert process.stdin is not None
+    process.stdin.write(b"STOP\n")
+    process.stdin.flush()
+    return process.wait(timeout=60)
+
+
+def make_installation(root: Path) -> Installation:
+    tool = shutil.which("pg_ctl")
+    assert tool is not None, "PostgreSQL 18 programs must be on PATH for tests/standalone"
+    # A Windows user and a data folder named in Vietnamese, with spaces.
+    data = root / "Người dùng thử" / "dữ liệu ứng dụng"
+    data.parent.mkdir()
+    return Installation(write_app(root / "payload"), data, Path(tool).parent)
+
+
+@contextmanager
+def installed() -> Iterator[Installation]:
+    """An installation in a folder made with ordinary permissions.
+
+    Not pytest's tmp_path: Python 3.13 makes those folders readable only by the current user
+    and Administrators. On a runner whose account is an elevated administrator, initdb drops
+    Administrators from its token and can then no longer open that folder's parents (it
+    fails with "could not create directory ...: File exists"). The data folder of a real
+    installation grants the user by name, which initdb keeps.
+    """
+    root = Path(tempfile.gettempdir()) / f"cv-standalone-{uuid4().hex}"
+    root.mkdir()
+    result = make_installation(root)
+    try:
+        yield result
+    finally:
+        # Whatever a failed test left running must not outlive it.
+        result.run("stop")
+        shutil.rmtree(root, ignore_errors=True)

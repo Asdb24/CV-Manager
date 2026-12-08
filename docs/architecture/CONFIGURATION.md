@@ -4,7 +4,7 @@ Date: 2026-10-13. Phase work began 2026-10-12; Phase 01 baseline remains dated 2
 
 ## Selection and compatibility
 
-Every runnable developer service requires `--config` and `--profile`. Profile mismatch, unknown/extra fields and required missing/invalid settings fail before startup. Developer API/worker/frontend launchers refuse release/server startup because those runtimes have not been qualified.
+Every runnable developer service requires `--config` and `--profile`. Profile mismatch, unknown/extra fields and required missing/invalid settings fail before startup. Developer API/worker/frontend launchers refuse release/server startup because those runtimes have not been qualified. Amendment 2026-12-08: the installed offline copy runs its API through `python -m cv_api.standalone` with profile `standalone`, which writes an absolute-path configuration from `infra/config/standalone.json` and validates it here; with that profile the API accepts staff requests only from the WebView origin `http://tauri.localhost` ([PACKAGING](PACKAGING.md)).
 
 | Component | development | test | standalone | server | connected |
 | --- | --- | --- | --- | --- | --- |
