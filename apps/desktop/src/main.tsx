@@ -236,11 +236,13 @@ function Shell() {
   }
   const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";
   // A message here is an outage: the access layer keeps rechecking on schedule.
-  const connection = snapshot.message
-    ? "Mất kết nối tạm thời, đang thử lại"
-    : configuration.execution_mode === "standalone"
-      ? "Dữ liệu lưu trên máy này"
-      : "Dữ liệu lưu trên máy chủ của đơn vị";
+  // Only a signed-in screen's message is an outage; setup and sign-in messages are answers.
+  const connection =
+    snapshot.state === "active" && snapshot.message
+      ? "Mất kết nối tạm thời, đang thử lại"
+      : configuration.execution_mode === "standalone"
+        ? "Dữ liệu lưu trên máy này"
+        : "Dữ liệu lưu trên máy chủ của đơn vị";
   return (
     <StaffFrame
       route={page}

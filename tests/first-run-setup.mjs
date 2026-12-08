@@ -124,8 +124,13 @@ test("a new installed workspace shows setup, then signs in with default policies
       agency_name: "Cơ quan thử",
     });
     assert.equal(access.snapshot().state, "active");
+    // Made once for the administrator's session, in the background.
+    for (let i = 0; i < 50 && state.defaults === 0; i++)
+      await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(state.defaults, 1);
     assert.equal(access.policiesPending, false);
+    await access.recheck();
+    assert.equal(state.defaults, 1);
     access.dispose();
   });
 });
@@ -235,6 +240,21 @@ test("a refusal does not switch to sign-in while the workspace is still new", as
     await access.setup("Cơ quan", "quantri", "mật-khẩu-đủ-dài-123");
     assert.equal(access.snapshot().state, "setup");
     assert.match(access.snapshot().message, /Không kết nối được/u);
+    access.dispose();
+  });
+});
+
+test("an administrator signing in later also gets the default policies", async () => {
+  await withApi(async (state, configuration) => {
+    state.installation = "initialized";
+    const access = new DesktopAccess(configuration, async () => "proof");
+    await access.initialize();
+    assert.equal(access.snapshot().state, "login");
+    await access.login("quantri", "mật-khẩu-đủ-dài-123");
+    assert.equal(access.snapshot().state, "active");
+    for (let i = 0; i < 50 && state.defaults === 0; i++)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(state.defaults, 1);
     access.dispose();
   });
 });
