@@ -265,6 +265,10 @@ def build(out: Path) -> None:
 
 
 def main() -> None:
+    # Paths are Vietnamese on purpose; the runner's console code page cannot print them.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     built = commands.add_parser("build")
