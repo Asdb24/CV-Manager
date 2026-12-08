@@ -1,0 +1,134 @@
+// The model pack as the settings screen words it, and the calls it makes to the desktop shell
+// (a fake window.__TAURI__ stands in for it).
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  gigabytes,
+  modelMessage,
+  modelsAvailable,
+  modelsClient,
+  percent,
+  remainingBytes,
+  roleLabel,
+  stateLabel,
+  MODEL_MESSAGES,
+} from "../apps/desktop/src/settings/models.ts";
+
+const item = (overrides) => ({
+  role: "ai1",
+  file: "Qwen3.5-4B-Q4_K_M.gguf",
+  bytes: 2_740_937_888,
+  repo: "unsloth/Qwen3.5-4B-GGUF",
+  revision: "e87f1764",
+  license: "Apache-2.0",
+  state: "missing",
+  partial_bytes: 0,
+  ...overrides,
+});
+
+test("sizes, states and progress read as a person would say them", () => {
+  assert.equal(gigabytes(2_740_937_888), "2,74 GB");
+  assert.equal(stateLabel(item({ state: "ready" })), "Đã có");
+  assert.equal(stateLabel(item({})), "Chưa có");
+  assert.equal(
+    stateLabel(item({ partial_bytes: 1_370_468_944 })),
+    "Tải dở 50%",
+  );
+  assert.match(stateLabel(item({ state: "damaged" })), /hỏng/u);
+  assert.equal(percent(1, 3), 33);
+  assert.equal(percent(5, 0), 0);
+  assert.equal(percent(9, 3), 100);
+  assert.match(roleLabel("ai2"), /AI 2/u);
+  assert.equal(roleLabel("other"), "other");
+});
+
+test("what is left to download counts partial files", () => {
+  const status = {
+    folder: "C:/data/models",
+    models: [
+      item({ state: "ready" }),
+      item({ role: "ai2", bytes: 1000, partial_bytes: 400 }),
+    ],
+  };
+  assert.equal(remainingBytes(status), 600);
+});
+
+test("every code the runtime can report has a Vietnamese explanation", () => {
+  for (const code of [
+    "MODEL_DISK_FULL",
+    "MODEL_NOT_AVAILABLE",
+    "MODEL_DOWNLOAD_FAILED",
+    "MODEL_DIGEST_MISMATCH",
+    "MODEL_REDIRECT_REFUSED",
+    "MODEL_SOURCE_NOT_FOUND",
+    "MODEL_SOURCE_WRONG_SIZE",
+    "MODELS_BUSY",
+    "MODELS_CANCELLED",
+  ])
+    assert.equal(modelMessage(code), MODEL_MESSAGES[code]);
+  assert.match(modelMessage("SOMETHING_NEW"), /SOMETHING_NEW/u);
+});
+
+test("without the desktop shell there is no model panel", async () => {
+  delete globalThis.__TAURI__;
+  assert.equal(modelsAvailable(), false);
+  await assert.rejects(modelsClient.status(), /MODELS_UNAVAILABLE/u);
+});
+
+test("the calls and events go through the shell", async () => {
+  const calls = [];
+  const handlers = {};
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command, args) => {
+        calls.push([command, args]);
+        if (command === "models_import") throw "MODEL_SOURCE_NOT_FOUND";
+        return command === "models_find"
+          ? { packs: ["E:\\CV-Manager-models"] }
+          : null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        handlers[name] = handler;
+        return () => {
+          delete handlers[name];
+        };
+      },
+    },
+  };
+  try {
+    assert.equal(modelsAvailable(), true);
+    assert.deepEqual(await modelsClient.find(), {
+      packs: ["E:\\CV-Manager-models"],
+    });
+    await assert.rejects(
+      modelsClient.importFrom("F:\\nowhere"),
+      /MODEL_SOURCE_NOT_FOUND/u,
+    );
+    await modelsClient.status(true);
+    assert.deepEqual(
+      calls.map(([c]) => c),
+      ["models_find", "models_import", "models_status"],
+    );
+    assert.deepEqual(calls[1][1], { folder: "F:\\nowhere" });
+    assert.deepEqual(calls[2][1], { verify: true });
+    const seen = [];
+    const stop = await modelsClient.listen(
+      (progress) => seen.push(["progress", progress.done]),
+      (done) => seen.push(["done", done.ok]),
+    );
+    handlers["models-progress"]({ payload: { file: "a", done: 5, total: 10 } });
+    handlers["models-done"]({
+      payload: { ok: true, code: null, result: null },
+    });
+    assert.deepEqual(seen, [
+      ["progress", 5],
+      ["done", true],
+    ]);
+    stop();
+    assert.deepEqual(Object.keys(handlers), []);
+  } finally {
+    delete globalThis.__TAURI__;
+  }
+});
