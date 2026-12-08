@@ -159,8 +159,11 @@ test("a total the server could not compute is not a number", () => {
   assert.equal(report.assessment.recommendation, "Chờ bổ sung");
 });
 
-test("blind scoring hides the name in the evidence too", () => {
+test("blind scoring hides the name in the evidence and in typed reasons", () => {
   const ctx = context();
+  ctx.history[0].reason = "Phạm Văn Tùng bổ sung chứng chỉ";
+  ctx.history[0].ratings[0].override_reason =
+    "CV của Phạm Văn Tùng chỉ nêu 2 năm";
   ctx.history[0].ratings[0].evidence = [
     fact("f1", "Phạm Văn Tùng dẫn dắt nhóm Python", 1),
   ];
@@ -170,6 +173,11 @@ test("blind scoring hides the name in the evidence too", () => {
   );
   assert.equal(report.candidate, "Ứng viên #3F2A");
   assert.ok(!JSON.stringify(report).includes("Tùng"));
+  assert.equal(report.assessment.reason, "[đã ẩn] bổ sung chứng chỉ");
+  assert.equal(
+    report.criteria[0].overrideReason,
+    "CV của [đã ẩn] chỉ nêu 2 năm",
+  );
 });
 
 test("the report says what the numbers are and that AI is not a score", () => {

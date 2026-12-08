@@ -11,7 +11,10 @@ export type ReportLabels = {
   factText: (fact: Fact) => string;
   recommendation: (value: string) => string;
   time: (value: string) => string;
-  /** Hides the candidate's name in CV text while blind scoring is on; identity otherwise. */
+  /**
+   * Hides the candidate's name while blind scoring is on; identity otherwise. Applied to CV
+   * text and to what staff typed (a reason may name the person).
+   */
   redact: (text: string) => string;
 };
 
@@ -111,7 +114,7 @@ export function buildReport(
               ? "Chưa đủ dữ liệu"
               : `${record.total.replace(".", ",")} / 5`,
           recommendation: labels.recommendation(record.recommendation),
-          reason: record.reason,
+          reason: record.reason ? labels.redact(record.reason) : null,
         }
       : null,
     criteria: context.criteria.map((criterion) => {
@@ -132,7 +135,9 @@ export function buildReport(
             ? "Chưa rõ"
             : `Mức ${String(rating.level)}`,
         source: rating ? (SOURCE[rating.source] ?? null) : null,
-        overrideReason: rating?.override_reason ?? null,
+        overrideReason: rating?.override_reason
+          ? labels.redact(rating.override_reason)
+          : null,
         evidence: (rating?.evidence ?? []).map((fact) =>
           labels.redact(labels.factText(fact)),
         ),

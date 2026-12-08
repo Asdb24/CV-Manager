@@ -253,7 +253,7 @@ export function FactsTab({
                   (a.polarity === "negated"
                     ? " · CV nói không có điều này."
                     : " · Câu trong CV chưa rõ nghĩa.")}
-                {latest?.note ? ` · Ghi chú: ${latest.note}` : ""}
+                {latest?.note ? ` · Ghi chú: ${redact(latest.note)}` : ""}
               </p>
               {canWrite && editing && (
                 <div className="pdf-fact-form">
