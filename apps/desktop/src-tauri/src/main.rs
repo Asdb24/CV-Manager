@@ -225,7 +225,22 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    use super::runtime::plain;
     use super::{configuration_script, exact_connect_source};
+    use std::path::PathBuf;
+
+    #[test]
+    fn resource_paths_lose_the_verbatim_prefix() {
+        let installed = PathBuf::from(r"\\?\C:\Users\Người dùng\AppData\Local\CV Manager");
+        assert_eq!(
+            plain(installed),
+            PathBuf::from(r"C:\Users\Người dùng\AppData\Local\CV Manager")
+        );
+        let unc = PathBuf::from(r"\\?\UNC\server\share\app");
+        assert_eq!(plain(unc.clone()), unc);
+        let ordinary = PathBuf::from(r"D:\data");
+        assert_eq!(plain(ordinary.clone()), ordinary);
+    }
 
     #[test]
     fn connect_source_is_the_one_api_origin() {
