@@ -120,7 +120,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $target = Join-Path $env:LOCALAPPDATA 'Ứng dụng thử\CV Manager'
           Start-Process -Wait -FilePath $env:CV_INSTALLER -ArgumentList '/S', "/D=$target"
-          foreach ($file in 'payload\release.json', 'payload\python\python.exe', 'payload\pgsql\bin\postgres.exe', 'payload\llama-cpu\llama-server.exe', 'payload\app\alembic.ini', 'payload\licenses\README.txt', 'payload\licenses\postgresql', 'payload\licenses\llama.cpp') {
+          foreach ($file in 'payload\release.json', 'payload\python\python.exe', 'payload\pgsql\bin\postgres.exe', 'payload\llama-cpu\llama-server.exe', 'payload\app\alembic.ini', 'payload\licenses\README.txt', 'payload\licenses\postgresql', 'payload\licenses\llama.cpp', 'payload\licenses\vendored\shadcn-4.23.0\SHADCN_LICENSE.md') {
             if (-not (Test-Path "$target\$file")) { throw "INSTALL_INCOMPLETE: $file" }
           }
           # The build step's payload override must not reach the installed copy: it would run

@@ -5,6 +5,7 @@ payload/licenses/ with one folder per component and an index, licenses/README.tx
 every component, its version, its declared license, and the files kept for it:
 
     project/          this application (MIT)
+    vendored/         third-party code copied into this repository (a SOURCE.json beside it)
     python/           CPython and the libraries python-build-standalone bundles
     python-packages/  each runtime package installed in the payload's Python
     postgresql/       PostgreSQL and the libraries EDB bundles
@@ -75,6 +76,29 @@ def keep(out: Path, entry: Entry, sources: list[Path], base: Path) -> Entry:
 
 def safe(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9._@+-]", "_", name)
+
+
+def vendored(out: Path, root: Path = ROOT) -> list[Entry]:
+    """Third-party code copied into the workspace packages, which the npm walk skips: each copy
+    sits in a folder with a SOURCE.json (package, version, license) and its license text."""
+    entries = []
+    for folder in ("packages", "apps"):
+        for source in sorted((root / folder).rglob("SOURCE.json")):
+            parts = source.relative_to(root).parts
+            if any(part in {"node_modules", "target", "dist"} for part in parts):
+                continue
+            facts = json.loads(source.read_text(encoding="utf-8"))
+            entry = Entry(
+                "vendored",
+                str(facts["package"]),
+                str(facts["version"]),
+                str(facts.get("license") or ""),
+            )
+            texts = notice_files(source.parent, depth=1)
+            if not texts:
+                raise SystemExit(f"LICENSE_TEXT_MISSING: vendored {entry.name}")
+            entries.append(keep(out, entry, texts, source.parent))
+    return entries
 
 
 def python_packages(payload: Path, out: Path) -> list[Entry]:
@@ -243,6 +267,7 @@ def collect(payload: Path, archives: dict[str, Path], versions: dict[str, str]) 
     out.mkdir()
     entries = [
         keep(out, Entry("project", "agency-cv", "0.1.0", "MIT"), [ROOT / "LICENSE"], ROOT),
+        *vendored(out),
         python_runtime(payload, out),
         *python_packages(payload, out),
         from_archive(
