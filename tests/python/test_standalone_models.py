@@ -10,6 +10,8 @@ import hashlib
 import http.server
 import json
 import os
+import shutil
+import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -235,11 +237,80 @@ def test_leftovers_of_a_stopped_import_are_reclaimed_before_the_room_check(
     assert sorted(p.name for p in layout.models.iterdir()) == sorted(
         name for name, _ in FILES.values()
     )
-    # A download also reclaims what a stopped import left.
-    (layout.models / (FILES["ai2"][0] + ".import")).write_bytes(b"x")
+    # A download also reclaims what a stopped import left; with every file whole it has
+    # nothing to fetch and asks for no room.
+    stale = layout.models / (FILES["ai2"][0] + ".import")
+    stale.write_bytes(b"x")
     seen.clear()
     models.download(layout, "http://127.0.0.1:9")
-    assert seen == [[]]
+    assert seen == []
+    assert not stale.exists()
+
+
+def test_an_unfinished_download_gives_its_room_to_an_import(
+    layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A drive with room for the two models and the margin, part of it held by a stopped
+    # download: the import frees that part itself, so it must not answer MODEL_DISK_FULL.
+    usb = tmp_path / "USB"
+    usb.mkdir()
+    for name, body in FILES.values():
+        (usb / name).write_bytes(body)
+    partial = layout.models / (FILES["ai1"][0] + ".part")
+    partial.write_bytes(FILES["ai1"][1][:100_000])
+    total = sum(len(body) for _, body in FILES.values())
+    capacity = total + models.FREE_MARGIN + 50_000
+    real = shutil.disk_usage(tmp_path)
+
+    def usage(folder: Path) -> Any:
+        used = sum(p.stat().st_size for p in Path(folder).iterdir())
+        return real._replace(free=capacity - used)
+
+    monkeypatch.setattr(shutil, "disk_usage", usage)
+    models.import_from(layout, usb)
+    assert states(layout) == {"ai1": "ready", "ai2": "ready"}
+    assert not partial.exists()
+    # Too small even without the unfinished download: refused, and the download is kept.
+    for name, _ in FILES.values():
+        (layout.models / name).unlink()
+    partial.write_bytes(FILES["ai1"][1][:100_000])
+    capacity = total + models.FREE_MARGIN - 1
+    with pytest.raises(StandaloneError, match="^MODEL_DISK_FULL$"):
+        models.import_from(layout, usb)
+    assert partial.exists()
+
+
+def test_a_pack_on_a_substituted_drive_is_accepted_and_a_junction_refused(
+    layout: Layout, tmp_path: Path
+) -> None:
+    if sys.platform != "win32":
+        pytest.skip("drive letters and junctions are Windows notions")
+    import _winapi
+    import ctypes
+
+    pack = tmp_path / "share" / models.PACK_FOLDER
+    pack.mkdir(parents=True)
+    for name, body in FILES.values():
+        (pack / name).write_bytes(body)
+    # Through a junction the files are refused: the pack must be the folder it seems to be.
+    link = tmp_path / "link"
+    _winapi.CreateJunction(str(pack), str(link))
+    with pytest.raises(StandaloneError, match="^MODEL_SOURCE_NOT_FOUND$"):
+        models.import_from(layout, link)
+    # A substituted drive (as a mapped network drive) resolves to another spelling of the
+    # same plain folder, and is accepted.
+    letter = next((c for c in "QRSTUVW" if not Path(f"{c}:/").exists()), None)
+    if letter is None:
+        pytest.skip("no free drive letter")
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    assert kernel.DefineDosDeviceW(0, f"{letter}:", str(pack.parent))  # what subst does
+    try:
+        drive = Path(f"{letter}:/")
+        assert models.find_packs(layout, [drive]) == {"packs": [str(drive / models.PACK_FOLDER)]}
+        models.import_from(layout, drive / models.PACK_FOLDER)
+    finally:
+        kernel.DefineDosDeviceW(2, f"{letter}:", None)  # DDD_REMOVE_DEFINITION
+    assert states(layout) == {"ai1": "ready", "ai2": "ready"}
 
 
 def test_a_model_file_in_use_is_reported(

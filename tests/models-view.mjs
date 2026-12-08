@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  forgetDamage,
   gigabytes,
   modelMessage,
   modelsAvailable,
@@ -13,6 +14,7 @@ import {
   roleLabel,
   stateLabel,
   verifiedMessage,
+  withKnownDamage,
   MODEL_MESSAGES,
 } from "../apps/desktop/src/settings/models.ts";
 
@@ -73,6 +75,42 @@ test("a check of the files in place reads apart from a transfer", () => {
   assert.match(verifiedMessage(status(["ready", "damaged"])), /1 tệp hỏng/u);
   assert.match(verifiedMessage(status(["ready", "ready"])), /nguyên vẹn/u);
   assert.match(verifiedMessage(status(["ready", "missing"])), /thiếu/u);
+});
+
+test("a file a check found damaged stays damaged until a repair succeeds", () => {
+  const quick = () => ({
+    folder: "C:/data/models",
+    models: [
+      item({ state: "ready" }),
+      item({ role: "ai2", file: "b.gguf", state: "ready" }),
+    ],
+  });
+  const checked = {
+    folder: "C:/data/models",
+    models: [
+      item({ state: "ready" }),
+      item({ role: "ai2", file: "b.gguf", state: "damaged" }),
+    ],
+  };
+  forgetDamage();
+  assert.deepEqual(withKnownDamage(checked, true), checked);
+  // The quick status compares sizes only and would say "ready" again.
+  assert.deepEqual(
+    withKnownDamage(quick(), false).models.map((m) => m.state),
+    ["ready", "damaged"],
+  );
+  forgetDamage();
+  assert.deepEqual(
+    withKnownDamage(quick(), false).models.map((m) => m.state),
+    ["ready", "ready"],
+  );
+  // A later check that finds nothing clears what an earlier one found.
+  withKnownDamage(checked, true);
+  withKnownDamage(quick(), true);
+  assert.deepEqual(
+    withKnownDamage(quick(), false).models.map((m) => m.state),
+    ["ready", "ready"],
+  );
 });
 
 test("every code the runtime can report has a Vietnamese explanation", () => {

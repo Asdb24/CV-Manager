@@ -140,7 +140,12 @@ def _finish(model: Model, pending: Path, target: Path) -> None:
 def _plain_file(path: Path) -> bool:
     """A regular file reached without a symbolic link or junction on the way."""
     try:
-        return path.is_file() and Path(os.path.realpath(path)) == path.absolute()
+        # Each part is asked in turn: comparing with the resolved path would also refuse a
+        # mapped network drive or a subst drive, which resolve to another spelling.
+        path = path.absolute()
+        return path.is_file() and not any(
+            part.is_symlink() or part.is_junction() for part in (path, *path.parents)
+        )
     except OSError:
         return False
 
@@ -158,7 +163,19 @@ def import_from(layout: Layout, folder: Path) -> dict[str, Any]:
         if source.stat().st_size != model.bytes:
             raise StandaloneError("MODEL_SOURCE_WRONG_SIZE")
     _discard_imports(layout, models)
-    _room(layout, sum(m.bytes for m in wanted))
+    needed = sum(m.bytes for m in wanted)
+    if wanted:
+        try:
+            _room(layout, needed)
+        except StandaloneError:
+            # A stopped download of these same files holds room this import gives back
+            # anyway: its resume is given up only when the drive has no room for both.
+            partials = [
+                part for m in wanted if (part := layout.models / (m.file + ".part")).is_file()
+            ]
+            _room(layout, needed - sum(part.stat().st_size for part in partials))
+            for part in partials:
+                part.unlink()
     for model in wanted:
         pending = layout.models / (model.file + ".import")
         done = 0
@@ -227,7 +244,8 @@ def download(layout: Layout, source: str = HUB) -> dict[str, Any]:
     for model in models:
         partial = layout.models / (model.file + ".part")
         remaining += model.bytes - (partial.stat().st_size if partial.is_file() else 0)
-    _room(layout, remaining)
+    if models:
+        _room(layout, remaining)
     fetch = _opener(source)
     for model in models:
         url = f"{source}/{model.repo}/resolve/{model.revision}/{urllib.parse.quote(model.file)}"

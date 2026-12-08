@@ -128,6 +128,36 @@ export function percent(done: number, total: number): number {
     : 0;
 }
 
+// Files a check found damaged. The quick status compares sizes only, so it would call such a
+// file ready again; what a check found holds until a download or an import succeeds.
+const knownDamaged = new Set<string>();
+
+/** A status as the screen shows it: a file a check found damaged stays damaged. */
+export function withKnownDamage(
+  status: ModelsStatus,
+  verified: boolean,
+): ModelsStatus {
+  if (verified) {
+    knownDamaged.clear();
+    for (const item of status.models)
+      if (item.state === "damaged") knownDamaged.add(item.file);
+    return status;
+  }
+  return {
+    ...status,
+    models: status.models.map((item) =>
+      item.state === "ready" && knownDamaged.has(item.file)
+        ? { ...item, state: "damaged" }
+        : item,
+    ),
+  };
+}
+
+/** After a download or an import that succeeded: every file was checked and replaced. */
+export function forgetDamage(): void {
+  knownDamaged.clear();
+}
+
 export function progressLabel(progress: ModelsProgress): string {
   const share = `${String(percent(progress.done, progress.total))}%`;
   return progress.stage === "verify"

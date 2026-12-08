@@ -3,6 +3,7 @@ import { Button } from "@cv/ui/reference/components/ui/button";
 import { Input } from "@cv/ui/reference/components/ui/input";
 import { Progress } from "@cv/ui/reference/components/ui/progress";
 import {
+  forgetDamage,
   gigabytes,
   modelMessage,
   modelsClient,
@@ -12,6 +13,7 @@ import {
   roleLabel,
   stateLabel,
   verifiedMessage,
+  withKnownDamage,
   type ModelsProgress,
   type ModelsStatus,
 } from "./models";
@@ -37,7 +39,7 @@ export function ModelsPanel() {
     const before = ended.current;
     try {
       const next = await modelsClient.status();
-      setStatus(next);
+      setStatus(withKnownDamage(next, false));
       // A job started on an earlier visit is still running: show its progress and Stop.
       if (next.busy && ended.current === before) setBusy(true);
     } catch (error) {
@@ -58,7 +60,8 @@ export function ModelsPanel() {
             ? "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây)."
             : modelMessage(done.code),
         );
-        if (done.result) setStatus(done.result);
+        if (done.ok) forgetDamage();
+        if (done.result) setStatus(withKnownDamage(done.result, false));
         else void refresh();
       })
       .then((unlisten) => {
@@ -80,7 +83,7 @@ export function ModelsPanel() {
     setMessage("");
     setChecking(true);
     try {
-      const next = await modelsClient.status(true);
+      const next = withKnownDamage(await modelsClient.status(true), true);
       setStatus(next);
       setMessage(verifiedMessage(next));
     } catch (error) {
@@ -103,6 +106,8 @@ export function ModelsPanel() {
     }
   }
 
+  // The quick status compares sizes only, so it never locks "Tải về" or "Nhập": the runtime
+  // checks every file's digest itself and fetches or copies only what is missing or damaged.
   const allReady = !!status && status.models.every((m) => m.state === "ready");
   return (
     <section
@@ -149,7 +154,7 @@ export function ModelsPanel() {
       <div className="models-actions">
         <Button
           type="button"
-          disabled={busy || checking || allReady || !status}
+          disabled={busy || checking || !status}
           onClick={() => {
             void begin(() => modelsClient.download());
           }}
@@ -218,7 +223,7 @@ export function ModelsPanel() {
         <Button
           type="button"
           variant="outline"
-          disabled={busy || checking || allReady || folder.trim() === ""}
+          disabled={busy || checking || folder.trim() === ""}
           onClick={() => {
             void begin(() => modelsClient.importFrom(folder.trim()));
           }}
