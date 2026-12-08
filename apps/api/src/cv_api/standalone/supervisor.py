@@ -69,6 +69,9 @@ class _Api:
             self.process = subprocess.Popen(  # noqa: S603 - this interpreter and package
                 [
                     sys.executable,
+                    # Isolated like `run` itself: no PYTHON* variables, no user site-packages
+                    # ahead of the pinned ones, no current folder on sys.path.
+                    "-I",
                     "-m",
                     "cv_api.standalone",
                     "serve",
@@ -82,6 +85,7 @@ class _Api:
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=log,
+                cwd=layout.payload,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
         finally:
@@ -107,9 +111,15 @@ class _Api:
                 self.process.wait(timeout=10)
 
 
+# Never route a loopback call through a proxy taken from the environment or the Windows
+# registry: Python's bypass for "<local>" does not cover 127.0.0.1, and a proxy cannot reach
+# this machine's loopback, so the API would never look ready.
+_LOOPBACK = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _ready(origin: str) -> tuple[bool, str | None]:
     try:
-        with urllib.request.urlopen(origin + "/ready", timeout=5) as response:  # noqa: S310
+        with _LOOPBACK.open(origin + "/ready", timeout=5) as response:
             return response.status == 200, None
     except urllib.error.HTTPError as error:
         try:
@@ -190,6 +200,8 @@ class Run:
                 startup = installation.proof(self.layout, port, owner, settings_of(self.layout))
             except StandaloneError as error:
                 self.out.event("refused", code=error.code)
+            except Exception:  # noqa: BLE001 - a failed proof must not end the running copy
+                self.out.event("refused", code="PROOF_UNAVAILABLE")
             else:
                 self.out.event("proof", startup=startup)
         return False

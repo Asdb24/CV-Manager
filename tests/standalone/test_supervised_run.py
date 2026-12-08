@@ -24,11 +24,18 @@ def installation() -> Iterator[Installation]:
 
 
 class Supervised:
-    def __init__(self, installation: Installation) -> None:
+    def __init__(
+        self, installation: Installation, environment: dict[str, str] | None = None
+    ) -> None:
         self.installation = installation
         self.events: queue.Queue[dict[str, Any] | None] = queue.Queue()
+        arguments = installation.arguments("run")
+        if environment is not None:
+            # Started the way the desktop shell starts it.
+            arguments.insert(1, "-I")
         self.process = subprocess.Popen(  # noqa: S603 - this interpreter and module
-            installation.arguments("run"),
+            arguments,
+            env=environment,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=(installation.data.parent / "run.err").open("ab"),
@@ -146,3 +153,31 @@ def test_the_owner_going_away_stops_everything(installation: Installation) -> No
         if run.process.poll() is None:
             run.process.kill()
     assert not (installation.data / "pg" / "postmaster.pid").exists()
+
+
+def test_a_proxy_and_foreign_python_settings_do_not_reach_the_runtime(
+    installation: Installation,
+) -> None:
+    # A school PC with a proxy, and an account whose Python settings point at other packages.
+    foreign = installation.data.parent / "foreign"
+    (foreign / "pydantic").mkdir(parents=True)
+    (foreign / "pydantic" / "__init__.py").write_text(
+        "raise ImportError('foreign pydantic')\n", encoding="utf-8"
+    )
+    environment = {key: value for key, value in os.environ.items() if key.upper() != "NO_PROXY"}
+    environment.update(
+        HTTP_PROXY="http://127.0.0.1:9",
+        HTTPS_PROXY="http://127.0.0.1:9",
+        http_proxy="http://127.0.0.1:9",
+        PYTHONPATH=str(foreign),
+    )
+    run = Supervised(installation, environment)
+    try:
+        run.expect("prepared")
+        run.expect("ready")
+        run.send("STOP")
+        run.expect("stopped")
+        assert run.process.wait(timeout=60) == 0
+    finally:
+        if run.process.poll() is None:
+            run.process.kill()

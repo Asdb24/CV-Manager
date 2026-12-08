@@ -207,3 +207,9 @@
   align-items: flex-start;
   line-height: 1.45;
 }
+
+.setup-missing {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted-foreground, #52606d);
+}

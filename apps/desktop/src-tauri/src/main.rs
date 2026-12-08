@@ -26,18 +26,23 @@ struct Shell {
 /// The one-time authority for the first-run screen. Only the application window may ask,
 /// and only an installed copy without an administrator gets one.
 #[tauri::command]
-fn bootstrap_proof(
+async fn bootstrap_proof(
     window: WebviewWindow,
     shell: tauri::State<'_, Shell>,
 ) -> Result<String, String> {
     if window.label() != APP_WINDOW {
         return Err("BOOTSTRAP_PROOF_FORBIDDEN".into());
     }
-    shell
-        .runtime
-        .get()
-        .ok_or_else(|| "BOOTSTRAP_PROOF_UNAVAILABLE".to_string())?
-        .proof()
+    let runtime = Arc::clone(
+        shell
+            .runtime
+            .get()
+            .ok_or_else(|| "BOOTSTRAP_PROOF_UNAVAILABLE".to_string())?,
+    );
+    // Waiting for `run` must not hold the window's event loop.
+    tauri::async_runtime::spawn_blocking(move || runtime.proof())
+        .await
+        .map_err(|_| "BOOTSTRAP_PROOF_UNAVAILABLE".to_string())?
 }
 
 /// The page learns its API origin only now, so it is injected before any page script runs,
@@ -72,7 +77,12 @@ fn open_application(app: &tauri::AppHandle, client: &str, origin: &str) -> tauri
         .center()
         .visible(false)
         .initialization_script(configuration_script(client))
-        .on_navigation(|url| url.as_str().starts_with(PAGE_ORIGIN))
+        // Exactly the page's own origin: a prefix test would also admit other hosts.
+        .on_navigation(|url| {
+            url.scheme() == "http"
+                && url.host_str() == Some("tauri.localhost")
+                && url.port().is_none()
+        })
         .on_web_resource_request(move |_request, response| {
             let headers = response.headers_mut();
             let current = headers
@@ -99,8 +109,13 @@ fn fail(app: &tauri::AppHandle, paths_logs: &std::path::Path, code: &str) {
 
 /// An installed copy: start the runtime, show the splash, then the application.
 fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::Error>> {
-    if native::another_instance("Local\\org.coursework.agencycv", TITLE) {
-        std::process::exit(0);
+    match native::single_instance("Local\\org.coursework.agencycv", TITLE) {
+        native::Instance::Alone => {}
+        native::Instance::Shown => std::process::exit(0),
+        native::Instance::StillClosing => {
+            native::error_box(TITLE, &failure_text("STILL_CLOSING", &paths.logs()));
+            std::process::exit(1);
+        }
     }
     if !native::kill_children_with_me() {
         native::error_box(
@@ -170,9 +185,14 @@ fn main() {
                 return supervise(app, paths);
             }
             // Development: the API runs on its own (scripts/dev_stack.py).
-            let window = app
-                .get_webview_window("main")
-                .ok_or("SHELL_WINDOW_MISSING")?;
+            let Some(window) = app.get_webview_window("main") else {
+                // A release build declares no window of its own: its payload is missing.
+                native::error_box(
+                    TITLE,
+                    &failure_text("PAYLOAD_INCOMPLETE", std::path::Path::new("-")),
+                );
+                std::process::exit(1);
+            };
 
             // Debug-only inspection fixture uses the required Phase 02 acceptance viewport.
             #[cfg(debug_assertions)]

@@ -6,13 +6,17 @@ use std::os::windows::ffi::OsStrExt;
 use std::ptr::{null, null_mut};
 
 use windows_sys::core::BOOL;
-use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM};
+use windows_sys::Win32::Foundation::{
+    GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0,
+};
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
     SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
-use windows_sys::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, GetCurrentProcessId};
+use windows_sys::Win32::System::Threading::{
+    CreateMutexW, GetCurrentProcess, GetCurrentProcessId, WaitForSingleObject,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextW, GetWindowThreadProcessId, MessageBoxW, SetForegroundWindow,
     ShowWindow, MB_ICONERROR, MB_OK, SW_RESTORE,
@@ -22,24 +26,46 @@ fn wide(text: &str) -> Vec<u16> {
     OsStr::new(text).encode_wide().chain(once(0)).collect()
 }
 
-/// True when another copy of the shell already runs for this Windows session; that copy's
-/// window is brought to the front. The mutex lives as long as this process.
-pub fn another_instance(name: &str, title: &str) -> bool {
+/// What a new copy of the shell does about the copy that may already run.
+pub enum Instance {
+    /// This copy owns the installation for this Windows session: go on.
+    Alone,
+    /// Another copy runs and its window was brought forward: this copy ends.
+    Shown,
+    /// Another copy is still closing (no window left) and did not finish in time.
+    StillClosing,
+}
+
+/// How long a new copy waits for a closing one: its API and database stop first.
+const CLOSING_WAIT_MS: u32 = 120_000;
+
+/// The mutex is owned by the first copy until that process ends, which is after it has
+/// stopped its database. A later copy brings the running window forward, or, when the first
+/// copy has no window left because it is closing, waits for it and then starts normally.
+pub fn single_instance(name: &str, title: &str) -> Instance {
     let name = wide(name);
     // SAFETY: a valid NUL-terminated name; the handle is deliberately kept until exit.
-    let mutex = unsafe { CreateMutexW(null(), 0, name.as_ptr()) };
-    // SAFETY: reads this thread's last error right after the call above.
-    let exists = mutex.is_null() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
-    if exists {
-        if let Some(window) = window_of_another_process(title) {
-            // SAFETY: a window handle just returned by EnumWindows.
-            unsafe {
-                ShowWindow(window, SW_RESTORE);
-                SetForegroundWindow(window);
-            }
-        }
+    let mutex = unsafe { CreateMutexW(null(), 1, name.as_ptr()) };
+    if mutex.is_null() {
+        return Instance::Alone;
     }
-    exists
+    // SAFETY: reads this thread's last error right after the call above.
+    if unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
+        return Instance::Alone;
+    }
+    if let Some(window) = window_of_another_process(title) {
+        // SAFETY: a window handle just returned by EnumWindows.
+        unsafe {
+            ShowWindow(window, SW_RESTORE);
+            SetForegroundWindow(window);
+        }
+        return Instance::Shown;
+    }
+    // SAFETY: a valid mutex handle; an abandoned mutex (the other copy ended) is owned too.
+    match unsafe { WaitForSingleObject(mutex, CLOSING_WAIT_MS) } {
+        WAIT_OBJECT_0 | WAIT_ABANDONED => Instance::Alone,
+        _ => Instance::StillClosing,
+    }
 }
 
 struct Search {

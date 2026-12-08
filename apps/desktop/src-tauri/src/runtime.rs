@@ -73,10 +73,17 @@ pub enum Startup {
     Failed(String),
 }
 
+/// The request waiting for `run`'s answer, and how many timed-out requests are still owed one.
+#[derive(Default)]
+struct ProofSlot {
+    waiting: Option<Sender<Result<String, String>>>,
+    late: u32,
+}
+
 pub struct Runtime {
     stdin: Mutex<Option<ChildStdin>>,
     child: Mutex<Child>,
-    proof: Mutex<Option<Sender<Result<String, String>>>>,
+    proof: Mutex<ProofSlot>,
     asking: Mutex<()>,
     /// Set by `stop`: the end of `run` that follows is the shutdown, not a failure.
     stopping: AtomicBool,
@@ -117,7 +124,7 @@ impl Runtime {
         let runtime = Arc::new(Runtime {
             stdin: Mutex::new(child.stdin.take()),
             child: Mutex::new(child),
-            proof: Mutex::new(None),
+            proof: Mutex::new(ProofSlot::default()),
             asking: Mutex::new(()),
             stopping: AtomicBool::new(false),
         });
@@ -159,7 +166,7 @@ impl Runtime {
         }
         // End of output: `run` has finished; its last stderr line is the reason.
         let reason = code.join().unwrap_or_default();
-        self.answer(Err("RUNTIME_STOPPED".into()));
+        self.answer_stopped();
         if self.stopping.load(Ordering::SeqCst) {
             return;
         }
@@ -170,10 +177,25 @@ impl Runtime {
         }));
     }
 
+    /// An answer of `run` to a PROOF line. `run` answers in order, so an answer that arrives
+    /// after its request timed out belongs to that request, not to the one waiting now.
     fn answer(&self, value: Result<String, String>) {
         if let Ok(mut slot) = self.proof.lock() {
-            if let Some(sender) = slot.take() {
+            if slot.late > 0 {
+                slot.late -= 1;
+                return;
+            }
+            if let Some(sender) = slot.waiting.take() {
                 let _ = sender.send(value);
+            }
+        }
+    }
+
+    /// `run` has ended: whoever waits gets that, whatever is still owed.
+    fn answer_stopped(&self) {
+        if let Ok(mut slot) = self.proof.lock() {
+            if let Some(sender) = slot.waiting.take() {
+                let _ = sender.send(Err("RUNTIME_STOPPED".into()));
             }
         }
     }
@@ -192,13 +214,22 @@ impl Runtime {
     pub fn proof(&self) -> Result<String, String> {
         let _one = self.asking.lock().map_err(|_| "PROOF_UNAVAILABLE")?;
         let (sender, receiver) = channel();
-        *self.proof.lock().map_err(|_| "PROOF_UNAVAILABLE")? = Some(sender);
+        self.proof.lock().map_err(|_| "PROOF_UNAVAILABLE")?.waiting = Some(sender);
         if !self.command("PROOF\n") {
             return Err("RUNTIME_STOPPED".into());
         }
-        receiver
-            .recv_timeout(PROOF_WAIT)
-            .map_err(|_| "PROOF_UNAVAILABLE".to_string())?
+        match receiver.recv_timeout(PROOF_WAIT) {
+            Ok(answer) => answer,
+            Err(_) => {
+                if let Ok(mut slot) = self.proof.lock() {
+                    // Still unanswered: its answer, if it comes, must be dropped.
+                    if slot.waiting.take().is_some() {
+                        slot.late += 1;
+                    }
+                }
+                Err("PROOF_UNAVAILABLE".into())
+            }
+        }
     }
 
     /// Stops `run` in order (API, then database) and waits for it, killing it only when it
@@ -238,6 +269,9 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         }
         "DATABASE_NEWER_THAN_APPLICATION" => {
             "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới đó."
+        }
+        "STILL_CLOSING" => {
+            "Ứng dụng vẫn đang đóng lại sau lần dùng trước. Chờ một lát rồi mở lại."
         }
         "PAYLOAD_INCOMPLETE" | "RUNTIME_START_FAILED" => {
             "Bản cài thiếu tệp. Hãy cài lại ứng dụng."

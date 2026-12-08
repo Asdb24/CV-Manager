@@ -106,6 +106,7 @@ export class DesktopAccess {
   session: MemorySessionState | undefined;
   /** Default policies could not be made after setup; the admin retries from Settings. */
   policiesPending = false;
+  #policiesFor: string | undefined;
   #instanceId: string | undefined;
   #snapshot: AccessSnapshot = { state: "idle", message: "", pending: false };
   #listeners = new Set<() => void>();
@@ -228,6 +229,17 @@ export class DesktopAccess {
           pending: false,
         });
         this.#schedule();
+        // An installed copy has no seed: whichever way an administrator's session starts
+        // (setup, a later sign-in, a reload), the policies a candidate needs are made or
+        // renewed once for it. The server reuses live ones.
+        if (
+          this.configuration.profile === "standalone" &&
+          identity.role === "admin" &&
+          this.#policiesFor !== identity.session_id
+        ) {
+          this.#policiesFor = identity.session_id;
+          void this.ensureDefaultPolicies();
+        }
       }
     });
     // A reload keeps the signed-in session when the server still accepts it.
@@ -283,7 +295,8 @@ export class DesktopAccess {
       }
     } catch {
       if (
-        (code === undefined || code === "BOOTSTRAP_CLOSED") &&
+        code !== "PASSWORD_POLICY" &&
+        code !== "INPUT_INVALID" &&
         (await this.#initializedNow(instanceId))
       ) {
         // The administrator exists (this attempt's reply was lost, or another one won):
@@ -309,9 +322,7 @@ export class DesktopAccess {
     this.#instanceId = undefined;
     await this.#open(instanceId);
     await this.login(login, password);
-    if (!this.session?.identity()) return false;
-    await this.ensureDefaultPolicies();
-    return true;
+    return !!this.session?.identity();
   }
   /** Whether the workspace has its administrator now, read again from the server. */
   async #initializedNow(instanceId: string): Promise<boolean> {

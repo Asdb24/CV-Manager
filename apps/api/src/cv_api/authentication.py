@@ -169,13 +169,21 @@ class Authentication:
             self.configuration(tx)
             if self.descriptor(tx).instance_id != body.instance_id:
                 raise AuthenticationError("BOOTSTRAP_DENIED")
-            tx.execute("SELECT cv.auth_bootstrap_admit(%s,%s)", (body.instance_id, proof))
-            self.passwords.validate(body.password.get_secret_value())
-            credential = self.passwords.hash(body.password.get_secret_value())
-            tx.execute(
-                "SELECT cv.auth_bootstrap(%s,%s,%s,%s,%s)",
-                (body.instance_id, proof, body.agency_name, body.login_name, credential),
-            )
+            try:
+                tx.execute("SELECT cv.auth_bootstrap_admit(%s,%s)", (body.instance_id, proof))
+                self.passwords.validate(body.password.get_secret_value())
+                credential = self.passwords.hash(body.password.get_secret_value())
+                tx.execute(
+                    "SELECT cv.auth_bootstrap(%s,%s,%s,%s,%s)",
+                    (body.instance_id, proof, body.agency_name, body.login_name, credential),
+                )
+            except PersistenceError as error:
+                # A wrong, expired or used proof, or a workspace that already has its
+                # administrator: say so, so the setup screen can ask for a fresh proof or
+                # move on to sign-in, instead of a bare ACCESS_DENIED.
+                if error.detail in {"BOOTSTRAP_DENIED", "BOOTSTRAP_CLOSED"}:
+                    raise AuthenticationError("BOOTSTRAP_DENIED") from None
+                raise
 
     def login(self, body: LoginRequest) -> LoginResult:
         result = None
