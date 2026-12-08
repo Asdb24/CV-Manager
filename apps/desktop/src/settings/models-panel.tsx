@@ -31,17 +31,19 @@ export function ModelsPanel() {
   const [message, setMessage] = useState("");
   const [folder, setFolder] = useState("");
   const [checking, setChecking] = useState(false);
-  // How many jobs have ended since this screen opened: a status asked before an end must not
-  // mark the screen busy again after it.
+  // How many jobs have ended since this screen opened: a status asked before an end is older
+  // than what that end brought, so it neither replaces the models shown nor marks the screen
+  // busy again.
   const ended = useRef(0);
 
   const refresh = useCallback(async () => {
     const before = ended.current;
     try {
       const next = await modelsClient.status();
+      if (ended.current !== before) return;
       setStatus(withKnownDamage(next, false));
       // A job started on an earlier visit is still running: show its progress and Stop.
-      if (next.busy && ended.current === before) setBusy(true);
+      if (next.busy) setBusy(true);
     } catch (error) {
       setMessage(modelMessage((error as Error).message));
     }

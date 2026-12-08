@@ -10,6 +10,7 @@ use std::os::windows::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter};
@@ -18,7 +19,9 @@ use crate::runtime::Paths;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// The one import or download that may run at a time.
+/// The one import or download that may run at a time. The slot stays taken until the job's
+/// worker has read its end and told the window: only that worker empties it, so a job that
+/// starts next can never be taken for the one before.
 #[derive(Default)]
 pub struct Models {
     job: Mutex<Option<Child>>,
@@ -78,10 +81,8 @@ impl Models {
             .job
             .lock()
             .map_err(|_| "MODELS_UNAVAILABLE".to_string())?;
-        if let Some(running) = slot.as_mut() {
-            if matches!(running.try_wait(), Ok(None)) {
-                return Err("MODELS_BUSY".into());
-            }
+        if slot.is_some() {
+            return Err("MODELS_BUSY".into());
         }
         let mut child = command(paths, arguments)
             .spawn()
@@ -109,12 +110,19 @@ impl Models {
                 }
             }
             let code = errors.join().unwrap_or_default();
-            let finished = models
-                .job
-                .lock()
-                .ok()
-                .and_then(|mut slot| slot.take())
-                .and_then(|mut child| child.wait().ok());
+            // Asked without holding the slot while it runs on, so Stop is never kept waiting.
+            let finished = loop {
+                let Ok(mut slot) = models.job.lock() else {
+                    break None;
+                };
+                match slot.as_mut().map(Child::try_wait) {
+                    Some(Ok(None)) => {}
+                    Some(Ok(Some(status))) => break Some(status),
+                    _ => break None,
+                }
+                drop(slot);
+                thread::sleep(Duration::from_millis(50));
+            };
             let ok = finished.is_some_and(|status| status.success());
             let code = if ok {
                 Value::Null
@@ -124,10 +132,16 @@ impl Models {
             } else {
                 Value::String(code)
             };
+            // The slot is freed with the end told, under one lock: a start that waits on it
+            // comes after this end, and one refused as busy always has an end still to come.
+            let mut slot = models.job.lock().ok();
             let _ = app.emit(
                 "models-done",
                 json!({ "ok": ok, "code": code, "result": result }),
             );
+            if let Some(slot) = slot.as_mut() {
+                **slot = None;
+            }
         });
         Ok(())
     }
@@ -135,10 +149,7 @@ impl Models {
     /// Whether an import or a download is still running: the settings screen asks on every
     /// visit, since the job outlives the screen that started it.
     pub fn running(&self) -> bool {
-        self.job.lock().ok().is_some_and(|mut slot| {
-            slot.as_mut()
-                .is_some_and(|child| matches!(child.try_wait(), Ok(None)))
-        })
+        self.job.lock().ok().is_some_and(|slot| slot.is_some())
     }
 
     /// Stops the running import or download; a download resumes from its partial file later.
