@@ -270,6 +270,9 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         "DATABASE_NEWER_THAN_APPLICATION" => {
             "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới đó."
         }
+        "WEBVIEW2_MISSING" => {
+            "Máy chưa có Microsoft Edge WebView2 Runtime, thành phần Windows mà ứng dụng dùng để hiển thị. Cài bản Evergreen từ trang WebView2 của Microsoft rồi mở lại ứng dụng."
+        }
         "STILL_CLOSING" => {
             "Ứng dụng vẫn đang đóng lại sau lần dùng trước. Chờ một lát rồi mở lại."
         }

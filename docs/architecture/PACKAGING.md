@@ -224,7 +224,7 @@ Công thức `scripts/release_payload.py` tải, kiểm băm, chỉ lấy đúng
 | PostgreSQL 18.6-1    | zip EDB, URL và SHA đã ghim trong `ci.yml`                                   | Giữ `bin`, `lib`, `share` (cả `pg_trgm`); bỏ pgAdmin, StackBuilder, tài liệu, header                                                                                                           |
 | llama.cpp b11681 CPU | zip chính thức                                                               | Đúng 23 tệp có băm trong `contracts/model-manifest.json`                                                                                                                                       |
 | VC++ runtime         | Thư mục redist của Visual Studio                                             | Danh sách DLL cho từng thư mục lấy từ bước quét bảng import, chỉ chép DLL thư mục đó còn thiếu, không đè DLL có sẵn của Python; vỏ Tauri đã link tĩnh CRT                                      |
-| WebView2             | Trình cài Evergreen Standalone x64 ghim URL và SHA-256                       | Xem mục 9                                                                                                                                                                                      |
+| WebView2             | Không đóng kèm; dùng bản Evergreen có sẵn của Windows 11                     | Xem mục 9                                                                                                                                                                                      |
 
 Khi khởi động, vỏ kiểm `payload-manifest.json`: số byte ở mọi lần, băm đầy đủ ở lần đầu sau cài
 hoặc nâng cấp; sai thì báo `PAYLOAD_INVALID`.
@@ -243,10 +243,12 @@ xuất văn bản giấy phép.
   mã). Không đặt `mainBinaryName` vì nhiều script ghi cứng `agency-cv-shell.exe`. Giữ
   `productName` tiếng Việt (tên lối tắt và mục gỡ cài đặt), vì đường dẫn có dấu đã được xử lý lúc
   chạy (mục 3).
-- WebView2: `NSIS_HOOK_POSTINSTALL` chạy trình cài Evergreen đã ghim với `/silent /install` chỉ khi
-  máy thiếu WebView2 (khóa `pv` ở HKLM và HKCU); chạy không nâng quyền thì cài theo người dùng.
-  Không dùng `offlineInstaller` vì Tauri tải trình cài mới nhất lúc build qua liên kết không ghim;
-  không dùng Fixed Version vì bản đó không được vá.
+- WebView2 (đã làm, 08/12/2026): bộ cài không mang WebView2 (`webviewInstallMode: skip`), vì
+  Windows 11 có sẵn bản Evergreen và Microsoft không có liên kết tải theo phiên bản để ghim SHA-256.
+  Khi khởi động, vỏ đọc khóa `pv` của WebView2 ở HKLM và HKCU; thiếu thì hiện hộp thoại gốc
+  `WEBVIEW2_MISSING` kèm hướng dẫn cài bản Evergreen, thay vì một cửa sổ trắng. Không dùng
+  `offlineInstaller` vì Tauri tải trình cài mới nhất lúc build qua liên kết không ghim; không dùng
+  Fixed Version vì bản đó không được vá.
 - Hook dừng ứng dụng trước khi cài đè hoặc gỡ: gọi `payload\python\python.exe -m cv_api.standalone
 stop` theo thư mục dữ liệu; không bao giờ giết theo tên ảnh (máy có thể có Python hay PostgreSQL
   khác). Cài đè xóa `$INSTDIR\payload` cũ trước khi chép, để tệp thừa của bản cũ (một `ggml*.dll`
