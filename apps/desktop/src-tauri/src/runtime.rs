@@ -33,14 +33,22 @@ pub struct Paths {
 
 impl Paths {
     pub fn find(resources: Option<PathBuf>, data: Option<PathBuf>) -> Option<Paths> {
+        let resources = resources.map(plain);
         let data = std::env::var_os("CV_STANDALONE_DATA")
             .map(PathBuf::from)
-            .or(data)?;
-        if let Some(payload) = std::env::var_os("CV_STANDALONE_PAYLOAD").map(PathBuf::from) {
+            .or(data)
+            .map(plain)?;
+        if let Some(payload) = std::env::var_os("CV_STANDALONE_PAYLOAD")
+            .map(PathBuf::from)
+            .map(plain)
+        {
             let python = std::env::var_os("CV_STANDALONE_PYTHON")
                 .map(PathBuf::from)
+                .map(plain)
                 .unwrap_or_else(|| payload.join("python").join("python.exe"));
-            let postgres_bin = std::env::var_os("CV_STANDALONE_POSTGRES_BIN").map(PathBuf::from);
+            let postgres_bin = std::env::var_os("CV_STANDALONE_POSTGRES_BIN")
+                .map(PathBuf::from)
+                .map(plain);
             return Some(Paths {
                 python,
                 payload,
@@ -62,6 +70,23 @@ impl Paths {
 
     pub fn logs(&self) -> PathBuf {
         self.data.join("logs")
+    }
+}
+
+/// A drive path without the verbatim prefix Tauri's path resolver returns (`\\?\C:\...`).
+/// PostgreSQL's programs cannot run from such a path: initdb fails to start `postgres -V`
+/// from it. A UNC path (`\\?\UNC\...`) is left alone; the document store refuses it anyway.
+pub fn plain(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest)
+            if rest.len() >= 3
+                && rest.as_bytes()[0].is_ascii_alphabetic()
+                && rest[1..].starts_with(r":\") =>
+        {
+            PathBuf::from(rest)
+        }
+        _ => path,
     }
 }
 
