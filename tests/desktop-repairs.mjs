@@ -162,15 +162,25 @@ const configuration = {
   company_ui: { session_recheck_ms: 60_000 },
 };
 try {
-  // Release profile: accurate message, no request.
-  const release = new DesktopAccess({
+  // The connected realm is out of scope: accurate message, no request.
+  const connected = new DesktopAccess({
+    ...configuration,
+    profile: "connected",
+    execution_mode: "connected",
+  });
+  await connected.initialize();
+  assert.equal(connected.snapshot().state, "error");
+  assert.match(connected.snapshot().message, /chưa hỗ trợ đăng nhập/u);
+  connected.dispose();
+
+  // The installed copy signs in like the developer build once it has an administrator.
+  const installed = new DesktopAccess({
     ...configuration,
     profile: "standalone",
   });
-  await release.initialize();
-  assert.equal(release.snapshot().state, "error");
-  assert.match(release.snapshot().message, /chưa hỗ trợ đăng nhập/u);
-  release.dispose();
+  await installed.initialize();
+  assert.equal(installed.snapshot().state, "login");
+  installed.dispose();
 
   const access = new DesktopAccess(configuration);
   try {

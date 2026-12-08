@@ -54,7 +54,8 @@ export function windowSessionStorage(key: string): SessionPersistence {
 }
 
 export type AccessSnapshot = Readonly<{
-  state: "idle" | "connecting" | "login" | "active" | "error";
+  /** `setup`: an installed copy with no administrator yet shows the first-run screen. */
+  state: "idle" | "connecting" | "setup" | "login" | "active" | "error";
   message: string;
   pending: boolean;
   identity?: SessionIdentity;
@@ -62,10 +63,51 @@ export type AccessSnapshot = Readonly<{
   sessionLimit?: boolean;
 }>;
 
-/** Developer identity UI. Release device/native transport remains owned by36–37. */
+/**
+ * Asks the desktop shell for the one-time authority to create the first administrator. The
+ * shell gets it from its supervised runtime (docs/architecture/PACKAGING.md, section 7);
+ * nothing else can issue it.
+ */
+export type BootstrapProof = () => Promise<string>;
+
+type TauriGlobal = {
+  core?: { invoke?: (command: string) => Promise<unknown> };
+};
+
+export const shellBootstrapProof: BootstrapProof = async () => {
+  const tauri = (globalThis as { __TAURI__?: TauriGlobal }).__TAURI__;
+  const invoke = tauri?.core?.invoke;
+  if (!invoke) throw new Error("BOOTSTRAP_PROOF_UNAVAILABLE");
+  const proof = await invoke("bootstrap_proof");
+  if (typeof proof !== "string" || !proof)
+    throw new Error("BOOTSTRAP_PROOF_UNAVAILABLE");
+  return proof;
+};
+
+/** Profiles whose desktop signs staff in directly against the configured local API. */
+const SIGN_IN_PROFILES = ["development", "test", "standalone"];
+
+export const SETUP_MESSAGES: Readonly<Record<string, string>> = {
+  PASSWORD_POLICY:
+    "Mật khẩu chưa đạt yêu cầu: dài từ 15 đến 128 ký tự và không chứa ký tự điều khiển.",
+  INPUT_INVALID:
+    "Thông tin chưa hợp lệ. Tên đăng nhập chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang; tên cơ quan từ 1 đến 200 ký tự.",
+  BOOTSTRAP_DENIED:
+    "Không tạo được quản trị viên: mã thiết lập đã hết hạn hoặc không còn hiệu lực. Bấm tạo lại để thử với mã mới.",
+  BOOTSTRAP_CLOSED: "Bản cài này đã có quản trị viên. Hãy đăng nhập.",
+  BOOTSTRAP_PROOF_UNAVAILABLE:
+    "Không lấy được mã thiết lập từ ứng dụng. Đóng và mở lại ứng dụng rồi thử lại.",
+};
+
+/** Developer and installed-copy identity UI; the connected realm is out of scope. */
 export class DesktopAccess {
   readonly configuration: ClientConfiguration;
+  readonly bootstrapProof: BootstrapProof;
   session: MemorySessionState | undefined;
+  /** Default policies could not be made after setup; the admin retries from Settings. */
+  policiesPending = false;
+  #policiesFor: string | undefined;
+  #instanceId: string | undefined;
   #snapshot: AccessSnapshot = { state: "idle", message: "", pending: false };
   #listeners = new Set<() => void>();
   #request: AbortController | undefined;
@@ -74,8 +116,12 @@ export class DesktopAccess {
   #loggingOut = false;
   #unsub: (() => void) | undefined;
 
-  constructor(configuration: ClientConfiguration) {
+  constructor(
+    configuration: ClientConfiguration,
+    bootstrapProof: BootstrapProof = shellBootstrapProof,
+  ) {
     this.configuration = configuration;
+    this.bootstrapProof = bootstrapProof;
   }
   snapshot = (): AccessSnapshot => this.#snapshot;
   subscribe = (listener: () => void): (() => void) => {
@@ -92,12 +138,11 @@ export class DesktopAccess {
   }
   async initialize(): Promise<void> {
     if (this.session || this.#request) return;
-    if (!["development", "test"].includes(this.configuration.profile)) {
+    if (!SIGN_IN_PROFILES.includes(this.configuration.profile)) {
       this.#publish({
         state: "error",
-        // The native session transport for release builds is milestone M3.
         message:
-          "Bản cài đặt này chưa hỗ trợ đăng nhập. Hiện chỉ bản phát triển và bản kiểm thử đăng nhập được; đăng nhập trên bản phát hành sẽ có trong bản cập nhật sau.",
+          "Bản cài đặt này chưa hỗ trợ đăng nhập. Chỉ bản chạy trên máy này đăng nhập được.",
         pending: false,
       });
       return;
@@ -118,52 +163,22 @@ export class DesktopAccess {
       if (
         !result.data ||
         !result.response.ok ||
-        result.data.realm_key !== this.configuration.realm_key ||
-        result.data.state !== "initialized"
+        result.data.realm_key !== this.configuration.realm_key
       ) {
         throw new Error("WORKSPACE_UNAVAILABLE");
       }
-      const session = new MemorySessionState(
-        {
-          instanceId: result.data.instance_id,
-          realmKey: this.configuration.realm_key,
-          mode: this.configuration.execution_mode,
-          origin: this.configuration.api_origin,
-          timeoutMs: this.configuration.request_timeout_ms,
-        },
-        windowSessionStorage(
-          `cv.session.${this.configuration.realm_key}.${result.data.instance_id}`,
-        ),
-      );
-      this.session = session;
-      this.#unsub = session.subscribe(() => {
-        const identity = session.identity();
-        if (!identity) {
-          if (this.#timer) clearTimeout(this.#timer);
-          const wasActive = this.#snapshot.state === "active";
-          this.#publish({
-            state: "login",
-            // A deliberate logout is not an error; only an unexpected end of
-            // an active session explains itself.
-            message:
-              wasActive && !this.#loggingOut
-                ? "Phiên đã đóng hoặc quyền không còn hợp lệ. Đăng nhập lại để tiếp tục."
-                : "",
-            pending: false,
-          });
-        } else {
-          this.#publish({
-            state: "active",
-            identity,
-            message: "",
-            pending: false,
-          });
-          this.#schedule();
-        }
-      });
-      // A reload keeps the signed-in session when the server still accepts it.
-      if (!(await session.restore()))
-        this.#publish({ state: "login", message: "", pending: false });
+      if (
+        result.data.state === "new" &&
+        this.configuration.profile === "standalone"
+      ) {
+        // A fresh installed copy: its first administrator is created on this screen.
+        this.#instanceId = result.data.instance_id;
+        this.#publish({ state: "setup", message: "", pending: false });
+        return;
+      }
+      if (result.data.state !== "initialized")
+        throw new Error("WORKSPACE_UNAVAILABLE");
+      await this.#open(result.data.instance_id);
     } catch {
       if (!operation.signal.aborted)
         this.#publish({
@@ -175,6 +190,173 @@ export class DesktopAccess {
     } finally {
       if (this.#request === operation) this.#request = undefined;
     }
+  }
+  /** The workspace exists: keep a session for it and resume one kept for this window. */
+  async #open(instanceId: string): Promise<void> {
+    const session = new MemorySessionState(
+      {
+        instanceId,
+        realmKey: this.configuration.realm_key,
+        mode: this.configuration.execution_mode,
+        origin: this.configuration.api_origin,
+        timeoutMs: this.configuration.request_timeout_ms,
+      },
+      windowSessionStorage(
+        `cv.session.${this.configuration.realm_key}.${instanceId}`,
+      ),
+    );
+    this.session = session;
+    this.#unsub = session.subscribe(() => {
+      const identity = session.identity();
+      if (!identity) {
+        if (this.#timer) clearTimeout(this.#timer);
+        const wasActive = this.#snapshot.state === "active";
+        this.#publish({
+          state: "login",
+          // A deliberate logout is not an error; only an unexpected end of
+          // an active session explains itself.
+          message:
+            wasActive && !this.#loggingOut
+              ? "Phiên đã đóng hoặc quyền không còn hợp lệ. Đăng nhập lại để tiếp tục."
+              : "",
+          pending: false,
+        });
+      } else {
+        this.#publish({
+          state: "active",
+          identity,
+          message: "",
+          pending: false,
+        });
+        this.#schedule();
+        // An installed copy has no seed: whichever way an administrator's session starts
+        // (setup, a later sign-in, a reload), the policies a candidate needs are made or
+        // renewed once for it. The server reuses live ones.
+        if (
+          this.configuration.profile === "standalone" &&
+          identity.role === "admin" &&
+          this.#policiesFor !== identity.session_id
+        ) {
+          this.#policiesFor = identity.session_id;
+          void this.ensureDefaultPolicies();
+        }
+      }
+    });
+    // A reload keeps the signed-in session when the server still accepts it.
+    if (!(await session.restore()))
+      this.#publish({ state: "login", message: "", pending: false });
+  }
+  /**
+   * First run of an installed copy: create the agency and its administrator, sign in, and
+   * make the default privacy policies a candidate needs. Resolves true once signed in.
+   */
+  async setup(
+    agency: string,
+    login: string,
+    password: string,
+  ): Promise<boolean> {
+    const instanceId = this.#instanceId;
+    if (
+      this.#snapshot.state !== "setup" ||
+      this.#snapshot.pending ||
+      !instanceId
+    )
+      return false;
+    this.#publish({ state: "setup", message: "", pending: true });
+    // Set only when the server answered with a refusal; anything else (a lost reply, a time
+    // out, an unexpected status) may have created the administrator anyway.
+    let code: string | undefined;
+    try {
+      let proof: string;
+      try {
+        proof = await this.bootstrapProof();
+      } catch {
+        code = "BOOTSTRAP_PROOF_UNAVAILABLE";
+        throw new Error(code);
+      }
+      const result = await staffClient(
+        this.configuration.api_origin,
+        this.configuration.request_timeout_ms,
+      ).POST("/auth/v1/bootstrap", {
+        params: { header: { "X-Bootstrap-Authority": proof } },
+        body: {
+          instance_id: instanceId,
+          login_name: login,
+          password,
+          agency_name: agency,
+        },
+      });
+      if (!result.response.ok) {
+        const reply = result.error as { code?: unknown } | undefined;
+        if (typeof reply?.code === "string" && reply.code in SETUP_MESSAGES)
+          code = reply.code;
+        else if (result.response.status === 422) code = "INPUT_INVALID";
+        throw new Error(code ?? "BOOTSTRAP_UNCERTAIN");
+      }
+    } catch {
+      if (
+        code !== "PASSWORD_POLICY" &&
+        code !== "INPUT_INVALID" &&
+        (await this.#initializedNow(instanceId))
+      ) {
+        // The administrator exists (this attempt's reply was lost, or another one won):
+        // signing in is all that is left.
+        this.#instanceId = undefined;
+        await this.#open(instanceId);
+        this.#publish({
+          state: "login",
+          message: SETUP_MESSAGES.BOOTSTRAP_CLOSED ?? "",
+          pending: false,
+        });
+        return false;
+      }
+      this.#publish({
+        state: "setup",
+        message:
+          (code === undefined ? undefined : SETUP_MESSAGES[code]) ??
+          "Không kết nối được dịch vụ để thiết lập. Thử lại.",
+        pending: false,
+      });
+      return false;
+    }
+    this.#instanceId = undefined;
+    await this.#open(instanceId);
+    await this.login(login, password);
+    return !!this.session?.identity();
+  }
+  /** Whether the workspace has its administrator now, read again from the server. */
+  async #initializedNow(instanceId: string): Promise<boolean> {
+    try {
+      const result = await staffClient(
+        this.configuration.api_origin,
+        this.configuration.request_timeout_ms,
+      ).GET("/auth/v1/instance");
+      return (
+        result.data?.instance_id === instanceId &&
+        result.data.realm_key === this.configuration.realm_key &&
+        result.data.state === "initialized"
+      );
+    } catch {
+      return false;
+    }
+  }
+  /**
+   * The five privacy policies a candidate pins (admins only). The server reuses live ones
+   * and creates the missing kinds, so this also renews them before they end.
+   */
+  async ensureDefaultPolicies(): Promise<boolean> {
+    const session = this.session;
+    if (!session?.identity()) return false;
+    try {
+      const result = await session
+        .client()
+        .POST("/staff/v1/policies/defaults", {});
+      this.policiesPending = !result.response.ok;
+    } catch {
+      this.policiesPending = true;
+    }
+    this.#publish({ ...this.#snapshot });
+    return !this.policiesPending;
   }
   /**
    * Sign in. `replaceOldest` closes the account's oldest live session when the

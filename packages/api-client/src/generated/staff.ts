@@ -1119,6 +1119,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/policies/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Default Policies */
+        post: operations["ensureDefaultPolicies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/reports/applications": {
         parameters: {
             query?: never;
@@ -2656,6 +2673,36 @@ export interface components {
              * @constant
              */
             rating_contract: "ordinal-1-5-unknown-v1";
+        };
+        /** DefaultPolicies */
+        DefaultPolicies: {
+            /**
+             * Consent
+             * Format: uuid
+             */
+            consent: string;
+            /** Created */
+            created: ("source" | "consent" | "retention" | "erasure" | "resource")[];
+            /**
+             * Erasure
+             * Format: uuid
+             */
+            erasure: string;
+            /**
+             * Resource
+             * Format: uuid
+             */
+            resource: string;
+            /**
+             * Retention
+             * Format: uuid
+             */
+            retention: string;
+            /**
+             * Source
+             * Format: uuid
+             */
+            source: string;
         };
         /** DefinitionPage */
         DefinitionPage: {
@@ -10760,6 +10807,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ensureDefaultPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultPolicies"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
                 };
             };
         };

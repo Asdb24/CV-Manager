@@ -3744,6 +3744,60 @@
         "title": "DeclaredEngine",
         "type": "object"
       },
+      "DefaultPolicies": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "format": "uuid",
+            "title": "Consent",
+            "type": "string"
+          },
+          "created": {
+            "items": {
+              "enum": [
+                "source",
+                "consent",
+                "retention",
+                "erasure",
+                "resource"
+              ],
+              "type": "string"
+            },
+            "title": "Created",
+            "type": "array"
+          },
+          "erasure": {
+            "format": "uuid",
+            "title": "Erasure",
+            "type": "string"
+          },
+          "resource": {
+            "format": "uuid",
+            "title": "Resource",
+            "type": "string"
+          },
+          "retention": {
+            "format": "uuid",
+            "title": "Retention",
+            "type": "string"
+          },
+          "source": {
+            "format": "uuid",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "consent",
+          "retention",
+          "erasure",
+          "resource",
+          "created"
+        ],
+        "title": "DefaultPolicies",
+        "type": "object"
+      },
       "DefinitionPage": {
         "additionalProperties": false,
         "properties": {
@@ -18466,6 +18520,62 @@
           }
         ],
         "summary": "Activate",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/policies/defaults": {
+      "post": {
+        "operationId": "ensureDefaultPolicies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultPolicies"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Default Policies",
         "tags": [
           "staff"
         ]

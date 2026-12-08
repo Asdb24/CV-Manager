@@ -39,7 +39,7 @@ import { CandidatePdfs } from "../documents/workspace";
 import {
   authorityLost,
   dataRefreshMs,
-  developmentProfile,
+  SYNTHETIC_ONLY,
   staleRefreshNotice,
 } from "../refresh";
 
@@ -90,7 +90,7 @@ export function CandidateWorkspace({
   const [failure, setFailure] = useState<CandidateFailure | null>(null);
   const [success, setSuccess] = useState("");
   const [stale, setStale] = useState(false);
-  const syntheticAttestation = developmentProfile(access.configuration);
+  const syntheticAttestation = SYNTHETIC_ONLY;
   const [editor, setEditor] = useState<Editor | null>(null);
   const [draft, setDraft] = useState<CandidateDraft>(() =>
     candidateDraft(null),

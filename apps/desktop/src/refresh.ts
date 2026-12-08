@@ -19,7 +19,15 @@ export function dataRefreshMs(configuration: ClientConfiguration): number {
     : DEFAULT_DATA_REFRESH_MS;
 }
 
-/** Synthetic-data attestation exists only for development and test builds. */
+/**
+ * Every configuration is synthetic-only: settings.py refuses any other data class
+ * (REAL_ONBOARDING_NOT_APPROVED_IN_FOUNDATION). So every build, the installed copy included,
+ * asks staff to attest that a record is synthetic.
+ */
+// Widened: the attestation code stays in place for a later configuration that allows real data.
+export const SYNTHETIC_ONLY = true as boolean;
+
+/** Developer-only surfaces (the design preview, the trial label) of development and test. */
 export function developmentProfile(
   configuration: Pick<ClientConfiguration, "profile">,
 ): boolean {
