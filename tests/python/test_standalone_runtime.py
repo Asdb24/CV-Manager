@@ -15,7 +15,7 @@ from cv_api.standalone.layout import Layout
 from cv_foundation.settings import Profile, client_projection
 
 from scripts.standalone_payload import write_app
-from scripts.windows_access import allowed, inherit_again
+from scripts.windows_access import allowed, icacls, inherit_again
 
 VIETNAMESE = "Người dùng thử"
 
@@ -49,10 +49,20 @@ def test_a_data_folder_made_before_the_runtime_is_closed_with_what_it_holds(
     table = layout.cluster / "base" / "1"
     table.parent.mkdir(parents=True)
     table.write_bytes(b"row")
+    # A file copied back with its own list, and one that blocks what its folder hands down.
+    copied, sealed_off = layout.documents / "a" / "copied.pdf", layout.models / "m.gguf"
+    for path in [copied, sealed_off]:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x")
+    icacls(str(copied), "/grant", "*S-1-5-32-544:R")
+    icacls(str(sealed_off), "/inheritance:r", "/grant:r", "*S-1-5-32-544:F", "*S-1-5-18:F")
+    library = layout.gpu_runtime("cuda") / "ggml-cuda.dll"
+    library.parent.mkdir()
+    library.write_bytes(b"MZ")
     page = data / "EBWebView" / "Local State"
     page.parent.mkdir()
     page.write_text("{}", encoding="utf-8")
-    opened = [data, layout.documents, scanned, layout.cluster, table]
+    opened = [data, layout.documents, scanned, layout.cluster, table, copied, sealed_off, library]
     assert all(len(allowed(path)) > 1 for path in opened)
     shell = allowed(page)
 
@@ -62,8 +72,7 @@ def test_a_data_folder_made_before_the_runtime_is_closed_with_what_it_holds(
     layout.state.write_text("{}", encoding="utf-8")
     for path in [*opened, *made, layout.state]:
         assert len(allowed(path)) == 1, path
-    # The shell's own folder is left as the shell made it: its files are in use while the
-    # application starts.
+    # The web view's folder keeps its lists: WebView2 adds entries of its own in there.
     assert allowed(page) == shell
 
     # A second start finds nothing to change and nothing in its way.

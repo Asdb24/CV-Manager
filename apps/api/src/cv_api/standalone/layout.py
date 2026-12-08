@@ -111,8 +111,8 @@ class Layout:
         try:
             self.data.mkdir(parents=True, exist_ok=True)
             if not private(self.data):
-                # The root alone. The web view's folder beside ours stays as the shell made
-                # it: its files are in use while the application starts.
+                # The root alone. The web view's folder beside ours keeps its lists: WebView2
+                # gives its sandboxed processes entries of their own in there.
                 protect_directory(self.data)
             made = [
                 self.documents,
@@ -124,7 +124,8 @@ class Layout:
             ]
             for folder in made:
                 folder.mkdir(parents=True, exist_ok=True)
-            for folder in [*made, self.cluster]:
+            # Also the GPU runtimes copied in by hand (gpu_runtime) before this version.
+            for folder in [*made, self.cluster, *self.data.glob("runtime-*")]:
                 if folder.is_dir() and not private(folder):
                     protect_directory(folder, contents=True)
         except OSError:

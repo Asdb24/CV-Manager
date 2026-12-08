@@ -17,6 +17,7 @@ _ACL_SIZE_INFORMATION = 2
 _ACCESS_ALLOWED = 0
 # An entry starts with its type, flags and size, then the rights; the account follows.
 _ENTRY_ACCOUNT_OFFSET = 8
+_PROGRESS_NEVER = 1
 
 
 class SidAndAttributes(ctypes.Structure):
@@ -59,14 +60,18 @@ def _libraries() -> tuple[Any, Any]:
         ctypes.POINTER(ctypes.c_void_p),
         ctypes.POINTER(wintypes.BOOL),
     ]
-    advapi.SetNamedSecurityInfoW.restype = wintypes.DWORD
-    advapi.SetNamedSecurityInfoW.argtypes = [
+    advapi.TreeResetNamedSecurityInfoW.restype = wintypes.DWORD
+    advapi.TreeResetNamedSecurityInfoW.argtypes = [
         wintypes.LPCWSTR,
         ctypes.c_uint,
         wintypes.DWORD,
         ctypes.c_void_p,
         ctypes.c_void_p,
         ctypes.c_void_p,
+        ctypes.c_void_p,
+        wintypes.BOOL,
+        ctypes.c_void_p,
+        ctypes.c_uint,
         ctypes.c_void_p,
     ]
     advapi.GetNamedSecurityInfoW.restype = wintypes.DWORD
@@ -115,7 +120,7 @@ def _sid(account: ctypes.Array[ctypes.c_char]) -> int | None:
 def protect_directory(directory: Path, *, contents: bool = False) -> None:
     """Give the directory an access list that names this Windows account and no other, and
     that nothing above it adds to. What is made inside afterwards inherits it. With `contents`,
-    what is already inside inherits it too, in place of what it had inherited before."""
+    what is already inside gets it too: entries of their own and a blocked inheritance go."""
     advapi, kernel = _libraries()
     account = _account(advapi, kernel)
     sid_text = ctypes.c_wchar_p()
@@ -133,7 +138,9 @@ def protect_directory(directory: Path, *, contents: bool = False) -> None:
             raise OSError("WINDOWS_SECURITY_DESCRIPTOR_INVALID")
         if contents:
             present, defaulted, entries = wintypes.BOOL(), wintypes.BOOL(), ctypes.c_void_p()
-            # Unlike SetFileSecurityW, this call also rewrites what the contents inherited.
+            # An object inside that this account may not change keeps its list and the reset
+            # goes on: an error would stop every start, and the next one would not retry, the
+            # folder itself being private by then.
             if (
                 not advapi.GetSecurityDescriptorDacl(
                     descriptor,
@@ -142,8 +149,18 @@ def protect_directory(directory: Path, *, contents: bool = False) -> None:
                     ctypes.byref(defaulted),
                 )
                 or not entries
-                or advapi.SetNamedSecurityInfoW(
-                    str(directory), _FILE_OBJECT, _DACL | _PROTECTED_DACL, None, None, entries, None
+                or advapi.TreeResetNamedSecurityInfoW(
+                    str(directory),
+                    _FILE_OBJECT,
+                    _DACL | _PROTECTED_DACL,
+                    None,
+                    None,
+                    entries,
+                    None,
+                    False,  # Entries of their own do not stay.
+                    None,
+                    _PROGRESS_NEVER,
+                    None,
                 )
             ):
                 raise OSError("OWNED_TEMPORARY_STORAGE_PROTECTION_FAILED")

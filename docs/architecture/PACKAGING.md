@@ -178,10 +178,15 @@ thấy cửa sổ (bản đầu đang tắt) thì chờ khóa nhả có hạn r�
   trước khi runtime chạy lần đầu, nên mỗi lần khởi động `Layout.ensure` đọc danh sách quyền đang có
   trên đĩa và đặt lại khi nó còn ghi tên ai khác (SYSTEM, Administrators hay một nhóm mà hồ sơ
   người dùng truyền xuống). Các thư mục của runtime (`secrets`, `pg`, `documents`, `models`,
-  `config`, `tmp`, `logs`) được kiểm riêng; thư mục nào còn danh sách cũ thì được đặt lại cùng mọi
-  thứ đang nằm trong nó, kể cả khi PostgreSQL đang chạy. Hai giới hạn: thư mục `EBWebView` của vỏ
-  giữ nguyên danh sách nó có lúc được tạo (tệp của WebView đang mở khi ứng dụng khởi động), và tệp
-  khóa rỗng `serve.lock`, `run.lock` do một bản cũ tạo ra cũng giữ danh sách cũ.
+  `config`, `tmp`, `logs` và các `runtime-*` chép vào bằng tay) được kiểm riêng; thư mục nào còn
+  danh sách cũ thì được đặt lại cùng mọi thứ đang nằm trong nó (`TreeResetNamedSecurityInfoW`: quyền
+  riêng của từng tệp và việc chặn thừa kế cũng bị bỏ), kể cả khi PostgreSQL đang chạy. Đo trên một
+  cụm đang chạy: 1892 trên 1893 mục được đóng, lần khởi động không có gì để đổi mất khoảng 2 giây.
+  Giới hạn: thư mục `EBWebView` giữ danh sách của nó, vì WebView2 tự thêm quyền riêng cho các tiến
+  trình hộp cát của nó trong đó (đã thấy SID `S-1-15-3-…` ở `Default\Cache`, `Default\Network`) và
+  đặt lại sẽ làm hỏng cửa sổ ứng dụng; tệp khóa rỗng `serve.lock`, `run.lock` do bản cũ tạo giữ danh
+  sách cũ; một tệp mà chính tài khoản này không được đổi danh sách quyền thì giữ nguyên, phần còn lại
+  vẫn được đặt lại.
 - Mọi kết nối của các lệnh standalone đặt `require_auth=scram-sha-256`. PostgreSQL chỉ nghe
   `127.0.0.1`.
 - Không mật khẩu nào nằm trong tệp cấu hình, dòng lệnh, log, sự kiện của `run` hay phép chiếu
