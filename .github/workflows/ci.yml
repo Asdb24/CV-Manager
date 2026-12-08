@@ -102,6 +102,8 @@ jobs:
           if ($actual -ne $env:POSTGRES_ZIP_SHA256) { throw "POSTGRES_ZIP_SHA256_MISMATCH: $actual" }
           Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP
           "$env:RUNNER_TEMP\pgsql\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Standalone runtime tests
+        run: uv run --frozen python -m pytest tests/standalone -q
       - name: Start test database
         run: |
           uv run --frozen python scripts/test_postgres.py start --port $env:POSTGRES_PORT

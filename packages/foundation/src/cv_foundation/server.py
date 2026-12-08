@@ -4,6 +4,7 @@ import argparse
 import socket
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 import uvicorn
@@ -12,7 +13,16 @@ from fastapi import FastAPI
 from cv_foundation.settings import Component, Profile, Settings, load_settings
 
 
-def serve(app: FastAPI, settings: Settings, component: Component, owned_stdio: bool) -> None:
+def serve(
+    app: FastAPI,
+    settings: Settings,
+    component: Component,
+    owned_stdio: bool,
+    bound: Callable[[], None] | None = None,
+) -> None:
+    """Serve on the configured loopback address. `bound` is called once this process holds
+    the port, before the first request: an owner that waits for it knows the listener on that
+    port is this process and not another program that took the port first."""
     binding = (
         settings.network.api_binding
         if component == Component.API
@@ -22,7 +32,12 @@ def serve(app: FastAPI, settings: Settings, component: Component, owned_stdio: b
     sock = socket.socket(family, socket.SOCK_STREAM)
     try:
         # Bind once without reuse or a replacement port. The same owned socket reaches uvicorn.
+        if sys.platform == "win32":
+            # Nobody else may bind this address while it is held, also not with SO_REUSEADDR.
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         sock.bind((binding.host, binding.port))
+        if bound is not None:
+            bound()
         server = uvicorn.Server(
             uvicorn.Config(
                 app,

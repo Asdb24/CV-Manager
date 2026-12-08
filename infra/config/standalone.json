@@ -1,0 +1,153 @@
+{
+  "realm": "local",
+  "realm_key": "local-workspace",
+  "execution_mode": "standalone",
+  "release_manifest": "release.json",
+  "network": {
+    "approved_server_origin": null,
+    "cors_origins": ["http://tauri.localhost"],
+    "request_timeout_ms": 10000,
+    "shutdown_timeout_ms": 5000,
+    "keep_alive_seconds": 5,
+    "tls_verify": true,
+    "redirect_policy": "deny",
+    "csp_script_policy": "nonce-self",
+    "csp_frame_ancestors": "none",
+    "api_origin": "http://127.0.0.1:8127",
+    "desktop_origin": "http://tauri.localhost",
+    "native_desktop_origin": "http://tauri.localhost",
+    "web_origin": "http://tauri.localhost",
+    "worker_origin": "http://127.0.0.1:8137",
+    "ai_origin": "http://127.0.0.1:8147",
+    "api_binding": {
+      "host": "127.0.0.1",
+      "port": 8127
+    },
+    "worker_binding": {
+      "host": "127.0.0.1",
+      "port": 8137
+    }
+  },
+  "resources": {
+    "policy_version": "synthetic-resource-v1",
+    "max_pdf_bytes": 10485760,
+    "max_pdf_pages": 100,
+    "max_text_characters": 500000,
+    "worker_queue_size": 16,
+    "worker_concurrency": 1,
+    "worker_task_timeout_ms": 60000,
+    "temp_expiry_seconds": 900,
+    "temp_capacity_bytes": 268435456,
+    "public_page_size": 20,
+    "public_submission_quota": 10,
+    "company_name_characters": 200,
+    "company_location_characters": 300,
+    "company_email_characters": 254,
+    "company_phone_characters": 64,
+    "company_page_size": 20,
+    "company_max_page_size": 200,
+    "company_search_characters": 120,
+    "company_duplicate_limit": 5,
+    "position_title_characters": 200,
+    "jd_content_characters": 20000,
+    "jd_source_characters": 500,
+    "position_page_size": 20,
+    "position_max_page_size": 200,
+    "position_search_characters": 120,
+    "validation_error_limit": 16,
+    "rubric_criteria_limit": 20,
+    "rubric_source_limit": 32,
+    "rubric_interval_limit": 12,
+    "rubric_text_characters": 4000,
+    "rubric_decimal_characters": 64,
+    "candidate_name_characters": 200,
+    "candidate_email_characters": 254,
+    "candidate_phone_characters": 64,
+    "candidate_source_characters": 2000,
+    "candidate_reason_characters": 1000,
+    "candidate_page_size": 20,
+    "candidate_max_page_size": 200,
+    "candidate_search_characters": 120,
+    "candidate_duplicate_limit": 5,
+    "application_page_size": 20,
+    "application_max_page_size": 200,
+    "application_reason_characters": 1000,
+    "assessment_skill_only_max_level": 2,
+    "assessment_levels_by_citations": [3, 4, 5]
+  },
+  "local_ai": {
+    "enabled": true,
+    "peak_working_set_bytes": 5368709120,
+    "memory_headroom_bytes": 536870912,
+    "threads": 8,
+    "threads_batch": 16,
+    "flash_attention": "on",
+    "batch_max_jobs": 5,
+    "ai1_context_tokens": 16384,
+    "ai2_context_tokens": 8192,
+    "ai1_max_tokens": 2400,
+    "startup_timeout_ms": 60000,
+    "request_timeout_ms": 180000,
+    "task_base_ms": 120000,
+    "task_per_request_ms": 5000,
+    "task_per_criterion_ms": 55000,
+    "ai2_min_probability": "0.5",
+    "ai2_min_margin": "0.10",
+    "quotes_per_criterion": 3,
+    "device": "auto"
+  },
+  "rubric_assistant": {
+    "enabled": true,
+    "manifest": "contracts/rubric-assistant-manifest.json",
+    "max_turns": 6,
+    "max_requirement_chars": 1500,
+    "result_ttl_s": 1800
+  },
+  "dependencies": {
+    "database_secret_env": null,
+    "document_root": null,
+    "document_storage": {
+      "staging_capacity_bytes": 268435456,
+      "free_reserve_bytes": 536870912,
+      "intent_ttl_seconds": 900,
+      "cleanup_batch_size": 20,
+      "scanner_required": false
+    },
+    "temporary_root": "tmp/ai-inputs",
+    "model_manifest": "contracts/model-manifest.json",
+    "model_root": "models",
+    "runtime_root": "llama-cpu",
+    "gpu_backends": {
+      "cuda": {
+        "model_manifest": "contracts/model-manifest-cuda.json",
+        "runtime_root": "runtime-cuda"
+      },
+      "vulkan": {
+        "model_manifest": "contracts/model-manifest-vulkan.json",
+        "runtime_root": "runtime-vulkan"
+      }
+    },
+    "authentication_policy_file": "config/authentication-standalone.json"
+  },
+  "privacy": {
+    "version": "synthetic-only-v1",
+    "owner_role": "workspace-admin",
+    "data_class": "synthetic-only",
+    "real_onboarding_approved": false,
+    "source_policy_version": "synthetic-source-v1",
+    "consent_policy_version": "synthetic-consent-v1",
+    "purpose_policy_version": "synthetic-recruitment-v1",
+    "retention_policy_version": "synthetic-task-only-v1",
+    "erasure_policy_version": "synthetic-erasure-v1"
+  },
+  "profile": "standalone",
+  "company_ui": {
+    "policy_version": "synthetic-company-ui-v1",
+    "owner_role": "workspace-admin",
+    "session_recheck_ms": 1000
+  },
+  "screening": {
+    "max_files_per_batch": 50,
+    "board_poll_ms": 5000
+  }
+}
