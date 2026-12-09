@@ -11,6 +11,27 @@ Dữ liệu không rời khỏi máy, và người quyết định điểm luôn
 
 Đây là đồ án tốt nghiệp. Mã nguồn phát hành theo giấy phép MIT.
 
+## Nói ngắn gọn: dùng như thế nào
+
+CV Manager là một phần mềm Windows bình thường, giống các phần mềm văn phòng khác:
+
+1. Chạy bộ cài một lần. Bộ cài tạo lối tắt để mở phần mềm.
+2. Bấm vào lối tắt. Một cửa sổ phần mềm mở ra; không cần mở trình duyệt, không cần Internet.
+3. Lần đầu mở, phần mềm hỏi tên cơ quan và tạo tài khoản quản trị viên. Từ lần sau chỉ cần đăng
+   nhập.
+4. Muốn có AI đề xuất điểm thì quản trị viên thêm gói mô hình AI (tải trong phần mềm hoặc chép từ
+   USB). Chưa có gói này thì vẫn chấm tay bình thường.
+
+Mọi thứ, từ cơ sở dữ liệu tới AI, chạy ngay trên máy đó và tự tắt khi đóng cửa sổ.
+
+**Về WebView2.** Phần giao diện bên trong cửa sổ (nút, bảng, biểu mẫu) được hiển thị bằng
+WebView2, một thành phần có sẵn trong Windows 11 do Microsoft cung cấp. Nhiều phần mềm desktop quen
+thuộc cũng dùng cách này để vẽ giao diện. Người dùng không thấy trình duyệt, thanh địa chỉ hay trang
+web nào; họ chỉ thấy cửa sổ của CV Manager. Nếu một máy hiếm hoi thiếu WebView2, phần mềm báo rõ và
+hướng dẫn cài, thay vì mở ra một cửa sổ trắng.
+
+Hướng dẫn từng bước cho người dùng: [docs/guide/HUONG_DAN_SU_DUNG.md](docs/guide/HUONG_DAN_SU_DUNG.md).
+
 ## Bài toán
 
 Một vị trí tuyển dụng có thể nhận vài chục đến vài trăm CV. Nhân viên phải đọc từng CV, so với JD và
@@ -120,6 +141,14 @@ ngoài, và điểm số là một con số khó kiểm chứng.
 
 ## Cách hệ thống hoạt động
 
+Phần này dành cho người muốn biết bên trong. Tóm tắt bằng lời thường: khi bấm mở phần mềm, cửa sổ
+CV Manager khởi động một cơ sở dữ liệu riêng (nơi lưu ứng viên, điểm, lịch sử) và một chương trình
+phục vụ (API) nằm ngay trên máy. Giao diện trong cửa sổ nói chuyện với chương trình phục vụ qua một
+địa chỉ nội bộ mà máy khác không với tới được. Khi cần AI, chương trình phục vụ bật mô hình AI lên,
+dùng xong thì tắt. Đóng cửa sổ thì tất cả dừng theo.
+
+Sơ đồ dưới đây vẽ đúng các phần đó, kèm tên công nghệ:
+
 ```mermaid
 flowchart LR
     UI["Giao diện React<br/>(WebView2)"] -- "HTTP 127.0.0.1" --> API["API FastAPI"]
@@ -131,18 +160,21 @@ flowchart LR
     API --> LLM["llama.cpp<br/>một mô hình mỗi lúc"]
 ```
 
-- **Vỏ ứng dụng (Rust, Tauri 2)** mở cửa sổ, chỉ cho chạy một bản, và khởi động đúng một tiến trình
-  con: trình giám sát. Đóng cửa sổ thì mọi tiến trình con dừng theo.
-- **Trình giám sát (Python)** dựng cơ sở dữ liệu riêng của người dùng ở lần chạy đầu, chạy
-  migration, khởi động PostgreSQL và API, khởi động lại API nếu nó dừng bất thường, và tắt mọi thứ
-  theo đúng thứ tự khi đóng ứng dụng.
-- **API (FastAPI)** phục vụ giao diện qua địa chỉ nội bộ 127.0.0.1, đọc PDF, và chạy hàng đợi AI
-  trong một luồng riêng.
-- **PostgreSQL 18** giữ toàn bộ nghiệp vụ quan trọng: quyền truy cập, cách ly dữ liệu, giai đoạn hồ
-  sơ, lịch sử. Khoảng 14.700 dòng SQL (tính cả migration lùi) trong 58 migration, với khoảng 240 hàm
-  `SECURITY DEFINER`.
-- **llama.cpp** chạy mô hình AI. API bật mô hình khi cần và tắt ngay sau đó, mỗi lúc chỉ một mô
-  hình.
+- **Vỏ ứng dụng (Rust, Tauri 2)** là cửa sổ phần mềm. Nó chỉ cho chạy một bản mỗi lúc và khởi
+  động trình giám sát. Đóng cửa sổ thì mọi thứ nó khởi động đều dừng theo.
+- **Trình giám sát (Python)** ở lần chạy đầu dựng cơ sở dữ liệu riêng cho tài khoản Windows đó. Mỗi
+  lần mở, nó cập nhật cấu trúc cơ sở dữ liệu nếu phần mềm vừa được nâng cấp (gọi là migration), khởi
+  động cơ sở dữ liệu và API, khởi động lại API nếu API dừng bất thường, và tắt mọi thứ theo đúng thứ
+  tự khi đóng phần mềm.
+- **API (FastAPI)** là chương trình phục vụ giao diện. Nó chỉ nghe ở địa chỉ nội bộ 127.0.0.1 (chính
+  máy này), đọc PDF và xếp hàng các lượt AI.
+- **PostgreSQL 18** là cơ sở dữ liệu. Các quy tắc quan trọng (ai được xem gì, hồ sơ chuyển giai đoạn
+  ra sao, lịch sử không được sửa) được viết ngay trong cơ sở dữ liệu, để dù phần khác có lỗi thì quy
+  tắc vẫn giữ. Phần này gồm khoảng 14.700 dòng SQL trong 58 lần cập nhật cấu trúc (migration), với
+  khoảng 240 hàm `SECURITY DEFINER`: hàm chạy với quyền riêng đã kiểm soát, nên API không cần quyền
+  đọc ghi trực tiếp vào bảng.
+- **llama.cpp** là chương trình chạy mô hình AI trên máy. API bật mô hình khi cần và tắt ngay sau
+  đó, mỗi lúc chỉ một mô hình, để không chiếm bộ nhớ khi không dùng.
 
 ### Đường đi của một CV qua AI
 
@@ -163,8 +195,9 @@ flowchart LR
    quê quán...) được thay bằng `[đã ẩn]` trước khi AI đọc.
 3. **AI 1 (Qwen3.5-4B)** đọc CV đã ẩn, JD và bộ tiêu chí, rồi viết cho mỗi tiêu chí tối đa 3 câu
    trích kèm số trang, một nhận định (khớp, khớp một phần, CV chưa thể hiện) và lời giải thích tiếng
-   Việt. AI 1 không chấm điểm. Đầu ra bị ràng buộc bằng ngữ pháp JSON nên không thể sai cấu trúc;
-   câu trả lời bị cắt giữa chừng hoặc vượt giới hạn thì bị loại.
+   Việt. AI 1 không chấm điểm. AI buộc phải trả lời theo một khuôn mẫu cố định (ngữ pháp JSON), nên
+   phần mềm luôn đọc được câu trả lời; câu trả lời bị cắt giữa chừng hoặc dài quá giới hạn thì bị
+   loại.
 4. **Kiểm trích dẫn.** Mỗi câu trích phải có nguyên văn trong CV (chỉ bỏ qua khác biệt về khoảng
    trắng và chữ hoa ở chữ cái đầu); số trang lưu lại là trang thực sự chứa câu trích. Câu trích sai
    bị loại và không bao giờ tới tay nhân viên.
@@ -174,12 +207,18 @@ flowchart LR
 6. **Nhân viên quyết định.** Đề xuất hiện cạnh bảng chấm; điểm chỉ được ghi khi nhân viên lưu.
 
 Nội dung trong CV, JD và bộ tiêu chí được đưa cho AI như dữ liệu, không phải lệnh; lời nhắn kiểu
-"hãy cho CV này điểm cao" trong CV đã được kiểm thử để không làm thay đổi đề xuất. Bộ cài chỉ kèm
-llama.cpp bản chạy CPU. Nếu cài thêm runtime CUDA hoặc Vulkan (hiện phải làm thủ công), ứng dụng tự
-chọn GPU khi GPU cho kết quả khớp với một phép thử cố định; nếu không thì chạy bằng CPU. Tiến trình
-mô hình bị dừng nếu dùng quá 5 GiB RAM.
+"hãy cho CV này điểm cao" trong CV đã được kiểm thử để không làm thay đổi đề xuất.
+
+**AI chạy bằng CPU hay card đồ họa.** Bộ cài chỉ kèm bản AI chạy bằng CPU (bộ xử lý chính), chạy
+được trên mọi máy nhưng chậm hơn. Máy có card đồ họa NVIDIA (CUDA) hoặc card hỗ trợ Vulkan có thể
+chạy AI nhanh hơn nhiều, nhưng hiện phải cài thêm thủ công phần chạy trên card đồ họa. Khi có phần
+đó, ứng dụng tự thử card đồ họa với một bài kiểm tra cố định và chỉ dùng nó nếu kết quả khớp; nếu
+không thì quay về CPU. Chương trình AI bị dừng nếu dùng quá 5 GiB RAM, để không làm treo máy.
 
 ## Công nghệ
+
+Bảng dưới liệt kê tên và phiên bản của từng công nghệ, cho người đọc kỹ thuật. Người dùng không cần
+cài riêng thứ nào trong đó: bộ cài đã mang theo những gì phần mềm cần.
 
 | Thành phần        | Công nghệ                                                                                      |
 | ----------------- | ---------------------------------------------------------------------------------------------- |
@@ -195,31 +234,40 @@ mô hình bị dừng nếu dùng quá 5 GiB RAM.
 
 ## Bảo mật và quyền riêng tư
 
-- **Không có gì rời khỏi máy.** Cơ sở dữ liệu, API và AI chỉ nghe trên 127.0.0.1. AI chạy với chế độ
-  ngoại tuyến và không có nhà cung cấp dự phòng trên mạng.
-- **Cách ly dữ liệu ngay trong cơ sở dữ liệu.** Mọi bảng bật Row-Level Security bắt buộc. Quyền truy
-  cập lấy từ phiên đăng nhập đã xác thực, không lấy từ thông tin giao diện gửi lên. API đăng nhập
-  bằng một tài khoản ít quyền và từ chối chạy nếu tài khoản đó có quyền vượt mức.
+- **Không có gì rời khỏi máy.** Cơ sở dữ liệu, API và AI chỉ nghe trên 127.0.0.1, tức là chỉ chính
+  máy này với tới được. AI không gửi CV đi đâu và không có dịch vụ AI dự phòng trên mạng. Phần mềm
+  chỉ dùng tới mạng khi quản trị viên chủ động bấm tải gói mô hình AI.
+- **Cách ly dữ liệu ngay trong cơ sở dữ liệu.** Mọi bảng bật Row-Level Security bắt buộc: chính cơ
+  sở dữ liệu kiểm từng dòng dữ liệu xem người đang đăng nhập có được đọc hay không. Quyền truy cập
+  lấy từ phiên đăng nhập đã xác thực, không lấy từ thông tin giao diện gửi lên. API đăng nhập vào cơ
+  sở dữ liệu bằng một tài khoản ít quyền và từ chối chạy nếu tài khoản đó có quyền vượt mức.
 - **Sự đồng ý có hạn được kiểm ở cơ sở dữ liệu.** Khi sự đồng ý hết hạn hoặc bị rút, hồ sơ không còn
   đọc được nữa, kể cả với một thao tác đang chạy dở.
 - **Lịch sử không sửa được.** Lịch sử giai đoạn, phiên bản JD, bộ tiêu chí và nhật ký thao tác chỉ
   được ghi thêm, không sửa được. Phiên bản JD và bộ tiêu chí không bao giờ bị xóa; lịch sử và nhật
   ký gắn với một ứng viên chỉ mất đi khi quản trị viên xóa ứng viên đó.
-- **Mật khẩu và khóa.** Mật khẩu nhân viên băm bằng Argon2id, có giới hạn số lần thử. Mật khẩu cơ sở
-  dữ liệu sinh ngẫu nhiên, niêm phong bằng Windows DPAPI theo tài khoản Windows, không ghi vào tệp
-  cấu hình hay nhật ký. Thư mục dữ liệu chỉ tài khoản Windows của người dùng đọc được.
+- **Mật khẩu và khóa.** Mật khẩu nhân viên không được lưu nguyên văn mà lưu dưới dạng băm Argon2id
+  (không đảo ngược được), và số lần đăng nhập sai bị giới hạn. Mật khẩu của cơ sở dữ liệu do
+  phần mềm tự sinh ngẫu nhiên, rồi được Windows khóa lại theo tài khoản Windows đang dùng (DPAPI):
+  tài khoản Windows khác trên cùng máy không mở được. Các mật khẩu này không nằm trong tệp cấu hình
+  hay nhật ký. Thư mục dữ liệu chỉ tài khoản Windows của người dùng mở được; mỗi lần khởi động phần
+  mềm đều kiểm lại điều này.
 
 Các lớp bảo vệ này chống người dùng Windows khác trên cùng máy, không chống quản trị viên của máy
 hay người đã đăng nhập vào chính tài khoản Windows đó. Dữ liệu trên đĩa không được mã hóa riêng.
 
 ## Chất lượng
 
-CI trên Windows chạy cho pull request và cho nhánh main, trừ các thay đổi nhỏ đã kiểm ở máy và được
-đẩy kèm `[skip ci]`. CI kiểm định dạng, lint, kiểu (TypeScript và mypy strict), chuỗi migration, rồi
-chạy hơn 840 hàm test trong `tests/python`, các test client `.mjs` chính, `tests/standalone`, và
-`tests/database`, `tests/auth` trên PostgreSQL 18.6 thật. Test giao diện Playwright (`tests/ui`)
-chạy ở máy. Một workflow riêng dựng bộ cài, cài thử vào thư mục có tên tiếng Việt, đi qua màn thiết
-lập lần đầu bằng UI Automation, đóng ứng dụng và gỡ cài đặt.
+Mỗi thay đổi mã nguồn đều được máy kiểm tra tự động (CI) trên Windows trước khi gộp vào nhánh
+chính. Máy kiểm tra định dạng mã, lỗi lập trình thường gặp (lint), kiểu dữ liệu (TypeScript và mypy
+strict) và chuỗi cập nhật cơ sở dữ liệu, rồi chạy khoảng 2.000 trường hợp kiểm thử Python (hơn 850
+hàm kiểm thử, nhiều hàm chạy với nhiều bộ dữ liệu) trong `tests/python`, các bài kiểm thử giao diện ở mức mã (`.mjs`), bài kiểm thử bản cài (`tests/standalone`)
+và các bài kiểm thử trên PostgreSQL 18.6 thật (`tests/database`, `tests/auth`). Bài kiểm thử bấm
+giao diện bằng Playwright (`tests/ui`) chạy ở máy phát triển. Một quy trình riêng dựng bộ cài, cài
+thử vào thư mục có tên tiếng Việt, đi qua màn thiết lập lần đầu, đóng ứng dụng và gỡ cài đặt.
+
+Từ tháng 12/2026, mỗi pull request còn được Codex (công cụ rà soát mã tự động) đọc lại, và chỉ được
+gộp khi Codex không còn góp ý nào trên lần sửa cuối.
 
 ## Cấu trúc mã nguồn
 
@@ -242,13 +290,23 @@ docs/         Đặc tả sản phẩm, kiến trúc, thiết kế, quy trình
 
 ## Cài đặt
 
-**Yêu cầu:** Windows 11 64 bit (có sẵn WebView2), khoảng 6 GB trống cho mô hình AI, từ 16 GB RAM nếu
-dùng AI. Không cần quyền quản trị, không cần Internet, không cần cài Python, PostgreSQL hay Node.
+**Yêu cầu:**
 
-- **Bộ cài** (khoảng 70 MB) được dựng bởi workflow [Release](.github/workflows/release.yml). Bộ cài
-  chưa phát hành công khai và chưa ký số, nên Windows SmartScreen sẽ cảnh báo khi chạy.
-- **Mô hình AI** (khoảng 5,6 GB) là gói riêng, không nằm trong bộ cài: tải trong ứng dụng từ đúng
-  phiên bản đã khóa mã kiểm tra, hoặc nhập từ USB. Chưa có mô hình thì vẫn chấm tay bình thường.
+- Windows 11 64 bit. WebView2 có sẵn trong Windows 11 nên không phải cài thêm.
+- Khoảng 6 GB ổ đĩa trống cho mô hình AI.
+- Từ 16 GB RAM nếu dùng AI.
+- Không cần quyền quản trị máy, không cần Internet, không cần cài riêng Python, PostgreSQL hay Node:
+  bộ cài đã mang theo những gì cần.
+
+Các bước:
+
+- **Bộ cài** (khoảng 70 MB) được dựng bởi quy trình [Release](.github/workflows/release.yml). Bộ cài
+  chưa phát hành công khai và chưa có chữ ký số của nhà phát hành, nên khi chạy, Windows SmartScreen
+  sẽ hiện cảnh báo "Windows protected your PC". Bấm **More info** rồi **Run anyway** để cài.
+- **Mô hình AI** (khoảng 5,6 GB) là gói riêng, không nằm trong bộ cài. Quản trị viên vào **Cài đặt**,
+  mục **Mô hình AI**, rồi tải về (phần mềm kiểm mã băm từng tệp để chắc chắn tệp đúng bản đã chọn)
+  hoặc nhập từ USB có thư mục `CV-Manager-models` chép từ một máy khác. Chưa có mô hình thì vẫn
+  chấm tay bình thường.
 - **Gỡ cài đặt** mặc định giữ lại thư mục dữ liệu trong `%LOCALAPPDATA%\org.coursework.agencycv`.
   Nếu chọn ô xóa dữ liệu ứng dụng trong trình gỡ, thư mục này (cơ sở dữ liệu, CV, mô hình) bị xóa
   vĩnh viễn.
@@ -264,12 +322,17 @@ Chạy từ mã nguồn để phát triển: xem [docs/process/DEVELOPMENT.md](d
   quyết định.
 - **Tốc độ AI** phụ thuộc máy. Trên 24 CV phát triển với một laptop RTX 4060, trung bình khoảng 307
   giây mỗi CV khi chạy CPU và 70 giây khi chạy CUDA.
-- **Chưa có:** nâng cấp bản đã cài kèm sao lưu trước khi đổi cơ sở dữ liệu, sao lưu và khôi phục cho
-  quản trị viên, bản portable, đo tài nguyên với lô 100 CV, hướng dẫn sử dụng, và kiểm thử trên một
-  máy Windows sạch. Chi tiết ở [docs/process/STATUS.md](docs/process/STATUS.md).
+- **Đã có khi nâng cấp:** trước khi một bản mới đổi cấu trúc cơ sở dữ liệu, phần mềm tự sao một
+  bản dữ liệu cũ. Bản này được xóa sau 7 ngày, hoặc sớm hơn nếu có ứng viên bị xóa sau đó, để không
+  còn bản nào làm sống lại dữ liệu đã xóa.
+- **Chưa có:** sao lưu và khôi phục do quản trị viên chủ động làm, đổi hoặc đặt lại mật khẩu, bản
+  portable (chạy không cần cài), đo tài nguyên với lô 100 CV, hướng dẫn vận hành, và kiểm thử trên
+  một máy Windows sạch. Chi tiết ở [docs/process/STATUS.md](docs/process/STATUS.md).
 
 ## Tài liệu
 
+- Hướng dẫn sử dụng cho nhân viên và quản trị viên:
+  [docs/guide/HUONG_DAN_SU_DUNG.md](docs/guide/HUONG_DAN_SU_DUNG.md)
 - Đặc tả sản phẩm: [docs/product/PRODUCT_SPEC.md](docs/product/PRODUCT_SPEC.md)
 - Đóng gói và bản cài: [docs/architecture/PACKAGING.md](docs/architecture/PACKAGING.md)
 - Thiết kế AI chạy trên máy: [docs/design/M2_LOCAL_AI.md](docs/design/M2_LOCAL_AI.md),
