@@ -30,7 +30,7 @@ from cv_foundation.settings import Component, Profile, Settings, client_projecti
 
 from cv_api.authentication import AuthenticationError
 from cv_api.documents import DocumentStorageUnavailable
-from cv_api.standalone import cluster, installation, ports, runtime, secrets, upgrade
+from cv_api.standalone import cluster, installation, journal, ports, runtime, secrets, upgrade
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 
@@ -119,7 +119,11 @@ def prepare(layout: Layout) -> dict[str, Any]:
         schema = installation.migrate(layout, port, owner.migrator)
         api = ports.choose(saved.api, frozenset({port}))
         settings = runtime.write(layout, api)
-        runtime.check_documents(settings)
+        store = runtime.check_documents(settings)
+        # Before the API opens: what the journal holds and this database lacks (it was
+        # restored, or lost its last rows) is erased, withdrawn or revoked here again.
+        fence = journal.reconcile(layout, port, owner.cluster_admin, full=True)
+        journal.remove_files(store, fence.removed)
         state = installation.configure(layout, port, owner, settings)
         upgrade.retire(layout, port, owner)
         write_ports(layout, Ports(port, api))
@@ -128,6 +132,7 @@ def prepare(layout: Layout) -> dict[str, Any]:
         "schema": schema,
         "api_origin": settings.network.api_origin,
         "client": client_projection(settings).model_dump(mode="json"),
+        "warnings": [journal.REPAIRED] if fence.repaired else [],
     }
 
 
@@ -245,8 +250,15 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--verify", action="store_true")
     # A local test mirror of the model hub (tests only; the shell never passes it).
     parser.add_argument("--mirror", help=argparse.SUPPRESS)
+    # How often `run` makes its periodic passes (tests only; the shell never passes it).
+    parser.add_argument("--retire-seconds", type=float, help=argparse.SUPPRESS)
     args = parser.parse_args(arguments)
-    OPTIONS.update(source_folder=args.source_folder, verify=args.verify, mirror=args.mirror)
+    OPTIONS.update(
+        source_folder=args.source_folder,
+        verify=args.verify,
+        mirror=args.mirror,
+        retire_seconds=args.retire_seconds,
+    )
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")

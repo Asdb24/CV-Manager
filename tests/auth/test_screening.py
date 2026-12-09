@@ -46,7 +46,7 @@ PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
 # The database's head: the ACL snapshot below is taken there (0055 to 0057 came after 0054).
-HEAD = "0058_candidate_erasure"
+HEAD = "0059_privacy_fence"
 
 
 @pytest.fixture

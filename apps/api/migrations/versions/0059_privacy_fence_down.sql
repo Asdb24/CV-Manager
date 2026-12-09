@@ -1,0 +1,13 @@
+DROP TRIGGER privacy_fence_policy ON cv.policy_revocation;
+DROP TRIGGER privacy_fence_withdrawal ON cv.privacy_scope;
+DROP TRIGGER privacy_fence_erasure ON cv.erasure_request;
+GRANT CREATE ON SCHEMA cv TO cv_guard;
+SET ROLE cv_guard;
+DROP FUNCTION cv.privacy_fence_replay_v1(text,uuid,uuid,timestamptz);
+DROP FUNCTION cv.privacy_fence_policy_v1();
+DROP FUNCTION cv.privacy_fence_withdrawal_v1();
+DROP FUNCTION cv.privacy_fence_erasure_v1();
+RESET ROLE;
+REVOKE CREATE ON SCHEMA cv FROM cv_guard;
+DROP TABLE cv.privacy_fence;
+ALTER TABLE cv.erasure_request DROP COLUMN replayed_at;

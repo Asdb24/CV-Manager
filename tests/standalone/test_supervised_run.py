@@ -25,11 +25,14 @@ def installation() -> Iterator[Installation]:
 
 class Supervised:
     def __init__(
-        self, installation: Installation, environment: dict[str, str] | None = None
+        self,
+        installation: Installation,
+        environment: dict[str, str] | None = None,
+        options: tuple[str, ...] = (),
     ) -> None:
         self.installation = installation
         self.events: queue.Queue[dict[str, Any] | None] = queue.Queue()
-        arguments = installation.arguments("run")
+        arguments = [*installation.arguments("run"), *options]
         if environment is not None:
             # Started the way the desktop shell starts it.
             arguments.insert(1, "-I")

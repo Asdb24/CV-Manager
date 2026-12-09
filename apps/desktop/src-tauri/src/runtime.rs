@@ -305,6 +305,18 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         "UPGRADE_BACKUP_NOT_REMOVED" => {
             "Không xóa được bản sao lưu cũ trong thư mục dữ liệu (thư mục backups). Hãy đóng chương trình đang mở tệp đó rồi mở lại ứng dụng."
         }
+        "ERASURE_JOURNAL_BUSY" => {
+            "Nhật ký xóa dữ liệu đang được ghi bởi một tiến trình khác. Hãy thử lại."
+        }
+        "ERASURE_JOURNAL_DAMAGED" => {
+            "Nhật ký xóa dữ liệu (erasure-journal.jsonl) bị hỏng và không dựng lại được, nên ứng dụng dừng để không làm sống lại dữ liệu đã xóa. Đừng chép đè tệp này; hãy liên hệ người hỗ trợ."
+        }
+        "ERASURE_JOURNAL_UNWRITABLE" => {
+            "Không ghi được nhật ký xóa dữ liệu trong thư mục dữ liệu. Hãy kiểm tra dung lượng ổ đĩa và quyền ghi rồi mở lại ứng dụng."
+        }
+        "ERASURE_REPLAY_FAILED" => {
+            "Không áp lại được các lần xóa hay rút đồng ý đã ghi trong nhật ký, nên ứng dụng không mở dữ liệu. Chi tiết trong nhật ký."
+        }
         "WEBVIEW2_MISSING" => {
             "Máy chưa có Microsoft Edge WebView2 Runtime, thành phần Windows mà ứng dụng dùng để hiển thị. Cài bản Evergreen từ trang WebView2 của Microsoft rồi mở lại ứng dụng."
         }
@@ -317,4 +329,30 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         _ => "Không khởi động được các dịch vụ của ứng dụng.",
     };
     format!("{reason}\n\nMã lỗi: {code}\nNhật ký: {}", logs.display())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::failure_text;
+    use std::path::Path;
+
+    #[test]
+    fn privacy_fence_codes_have_their_own_text() {
+        let logs = Path::new("logs");
+        let fallback = failure_text("SOMETHING_ELSE", logs);
+        let fallback = fallback.split("\n\n").next().unwrap_or_default();
+        for code in [
+            "ERASURE_JOURNAL_BUSY",
+            "ERASURE_JOURNAL_DAMAGED",
+            "ERASURE_JOURNAL_UNWRITABLE",
+            "ERASURE_REPLAY_FAILED",
+        ] {
+            let text = failure_text(code, logs);
+            assert!(
+                !text.starts_with(fallback),
+                "{code} falls back to the generic text"
+            );
+            assert!(text.contains(&format!("Mã lỗi: {code}")));
+        }
+    }
 }

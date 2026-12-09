@@ -168,6 +168,9 @@ def test_first_run_bootstrap_shutdown_and_second_run(installation: Installation)
         [
             "config",
             "documents",
+            # Taken by every start around the privacy fence journal, which itself is written
+            # only once there is something to fence.
+            "erasure-journal.lock",
             "logs",
             "models",
             "pg",

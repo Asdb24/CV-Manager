@@ -1,0 +1,369 @@
+"""The privacy fence journal: the second copy of cv.privacy_fence, kept outside the database.
+
+A backup of the database made before an erasure still holds the erased person. Restoring it
+must not bring that person back (DAT-007), so every erasure, consent withdrawal and policy
+revocation is kept twice:
+
+    cv.privacy_fence             rows written by triggers in the same transaction (0059)
+    data/erasure-journal.jsonl   one line per row, written by this module
+
+One line, UTF-8, ending in a newline, with exactly these fields:
+
+    {"v":1,"kind":"erasure","tenant":"<uuid>","subject":"<uuid>","at":"<ISO time>"}
+
+`kind` is erasure (subject: the erased privacy scope), withdrawal (the scope whose consent
+ended) or policy_revocation (the revoked policy version). A record is identified by
+(kind, tenant, subject); `at` is when it happened. No name, contact, file key or content: the
+ids are still pseudonymous personal data, kept only to carry erasures out against older copies.
+
+The two copies are merged both ways under `erasure-journal.lock`:
+  - rows the file lacks are appended to it (the running application, at each notification on
+    channel cv_privacy_fence and once a minute; every start; shutdown);
+  - at a start, records the database lacks are replayed onto it through
+    cv.privacy_fence_replay_v1, which erases, withdraws or revokes what this database still
+    holds and writes the missing row;
+  - a damaged file (a line that is not exactly a record, or a last line cut short) is copied
+    aside and written again from both copies: the database holds every record the file had
+    once the merge has run. The file is never truncated in place.
+"""
+
+from __future__ import annotations
+
+import json
+import msvcrt
+import os
+import shutil
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import IO, Protocol
+from uuid import UUID
+
+import psycopg
+
+from cv_api.standalone import cluster
+from cv_api.standalone.errors import StandaloneError
+from cv_api.standalone.layout import Layout
+
+KINDS = ("erasure", "withdrawal", "policy_revocation")
+# A withdrawal is replayed before a revocation of the policies its scope pins, an erasure
+# before a revocation of the erasure policy it needs.
+REPLAY_ORDER = {"withdrawal": 0, "erasure": 1, "policy_revocation": 2}
+FIELDS = frozenset({"v", "kind", "tenant", "subject", "at"})
+CHANNEL = "cv_privacy_fence"
+# Reported, not raised: a damaged file was set aside and written again from both copies.
+REPAIRED = "ERASURE_JOURNAL_REPAIRED"
+DAMAGED_KEPT = 3
+REPLAY = "SELECT cv.privacy_fence_replay_v1(%s,%s,%s,%s)"
+
+Key = tuple[str, UUID, UUID]
+
+
+@dataclass(frozen=True)
+class Record:
+    kind: str
+    tenant: UUID
+    subject: UUID
+    at: datetime
+
+    @property
+    def key(self) -> Key:
+        return (self.kind, self.tenant, self.subject)
+
+    def line(self) -> bytes:
+        value = {
+            "v": 1,
+            "kind": self.kind,
+            "tenant": str(self.tenant),
+            "subject": str(self.subject),
+            "at": self.at.astimezone(UTC).isoformat(),
+        }
+        return (json.dumps(value, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def _uuid(value: object) -> UUID | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = UUID(value)
+    except ValueError:
+        return None
+    # Only the form this module writes, so that one record has one spelling.
+    return parsed if str(parsed) == value else None
+
+
+def parse(line: bytes) -> Record | None:
+    """The record on one line (without its newline), or None when it is not exactly one."""
+    try:
+        value = json.loads(line.decode("utf-8"))
+    except ValueError:
+        return None
+    if not isinstance(value, dict) or set(value) != FIELDS:
+        return None
+    version, kind, at = value["v"], value["kind"], value["at"]
+    tenant, subject = _uuid(value["tenant"]), _uuid(value["subject"])
+    if type(version) is not int or version != 1 or kind not in KINDS or not isinstance(at, str):
+        return None
+    if tenant is None or subject is None:
+        return None
+    try:
+        instant = datetime.fromisoformat(at)
+    except ValueError:
+        return None
+    if instant.tzinfo is None:
+        return None
+    return Record(kind, tenant, subject, instant.astimezone(UTC))
+
+
+def union(*groups: Iterable[Record]) -> tuple[Record, ...]:
+    """Every key once, the first record seen for it kept, in the order seen."""
+    seen: dict[Key, Record] = {}
+    for group in groups:
+        for record in group:
+            seen.setdefault(record.key, record)
+    return tuple(seen.values())
+
+
+def for_tenants(records: Iterable[Record], tenants: Iterable[UUID]) -> tuple[Record, ...]:
+    """Only the records of these tenants: a backup's copy is merged into this installation
+    only for the agencies it holds."""
+    allowed = frozenset(tenants)
+    return tuple(record for record in records if record.tenant in allowed)
+
+
+@dataclass(frozen=True)
+class Journal:
+    records: tuple[Record, ...]
+    damaged: bool
+    present: bool
+
+
+@contextmanager
+def locked(layout: Layout) -> Iterator[None]:
+    """Held around every read-then-write of the journal, by any process of this installation.
+    Windows retries a taken lock for about ten seconds before giving up."""
+    try:
+        handle = layout.journal_lock.open("a+b")
+    except OSError:
+        raise StandaloneError("ERASURE_JOURNAL_UNWRITABLE") from None
+    try:
+        handle.seek(0)
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+        except OSError:
+            raise StandaloneError("ERASURE_JOURNAL_BUSY") from None
+        try:
+            yield
+        finally:
+            try:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass  # closing the handle below releases it as well
+    finally:
+        handle.close()
+
+
+def read(layout: Layout) -> Journal:
+    """The valid records of the file. Any other line, or a last line without its newline,
+    marks the file damaged; the valid lines are still returned."""
+    try:
+        data = layout.erasure_journal.read_bytes()
+    except FileNotFoundError:
+        return Journal((), damaged=False, present=False)
+    except OSError:
+        raise StandaloneError("ERASURE_JOURNAL_UNWRITABLE") from None
+    lines = data.split(b"\n")
+    damaged = lines.pop() != b""
+    records: list[Record] = []
+    for line in lines:
+        record = parse(line)
+        if record is None:
+            damaged = True
+        else:
+            records.append(record)
+    return Journal(union(records), damaged=damaged, present=True)
+
+
+def _sync(stream: IO[bytes]) -> None:
+    stream.flush()
+    os.fsync(stream.fileno())
+
+
+def append(layout: Layout, records: Iterable[Record]) -> int:
+    """Add lines at the end and flush them to the disk. Never rewrites what is there."""
+    data = b"".join(record.line() for record in records)
+    if not data:
+        return 0
+    try:
+        with layout.erasure_journal.open("ab") as stream:
+            stream.write(data)
+            _sync(stream)
+    except OSError:
+        raise StandaloneError("ERASURE_JOURNAL_UNWRITABLE") from None
+    return data.count(b"\n")
+
+
+def rewrite(layout: Layout, records: Iterable[Record]) -> None:
+    """Replace the file whole: written under another name, flushed, then renamed over it."""
+    pending = layout.erasure_journal.with_name(layout.erasure_journal.name + ".new")
+    try:
+        with pending.open("wb") as stream:
+            stream.write(b"".join(record.line() for record in records))
+            _sync(stream)
+        os.replace(pending, layout.erasure_journal)
+    except OSError:
+        raise StandaloneError("ERASURE_JOURNAL_UNWRITABLE") from None
+
+
+def damaged_copies(layout: Layout) -> list[Path]:
+    """Damaged files set aside, oldest first."""
+    return sorted(layout.data.glob("erasure-journal.damaged-*.jsonl"))
+
+
+def repair(layout: Layout, records: Iterable[Record], now: datetime | None = None) -> Path:
+    """Copy the damaged file aside (the latest three are kept), then write `records` in its
+    place. The original bytes stay in the copy; the file is replaced by a rename, never cut."""
+    stamp = (now or datetime.now(UTC)).astimezone(UTC).strftime("%Y%m%d-%H%M%S-%f")
+    aside = layout.data / f"erasure-journal.damaged-{stamp}.jsonl"
+    try:
+        shutil.copyfile(layout.erasure_journal, aside)
+        with aside.open("rb+") as stream:
+            _sync(stream)
+    except OSError:
+        raise StandaloneError("ERASURE_JOURNAL_UNWRITABLE") from None
+    rewrite(layout, records)
+    for old in damaged_copies(layout)[:-DAMAGED_KEPT]:
+        old.unlink(missing_ok=True)
+    return aside
+
+
+@dataclass
+class Outcome:
+    appended: int = 0
+    replayed: dict[str, int] = field(default_factory=lambda: dict.fromkeys(KINDS, 0))
+    repaired: bool = False
+    # Files of scopes erased by the replay, for the caller to remove from the document store.
+    removed: list[UUID] = field(default_factory=list)
+
+
+def fenced(connection: psycopg.Connection[tuple[object, ...]]) -> bool:
+    """Whether this database has the fence (0059). Only a test payload made older than this
+    code lacks it."""
+    row = connection.execute(
+        "SELECT to_regprocedure('cv.privacy_fence_replay_v1(text,uuid,uuid,timestamptz)')"
+        " IS NOT NULL"
+    ).fetchone()
+    return bool(row and row[0])
+
+
+def stored(connection: psycopg.Connection[tuple[object, ...]]) -> tuple[Record, ...]:
+    """Every fence row. Read as the cluster superuser, which row-level security lets through."""
+    rows = connection.execute(
+        "SELECT kind,tenant_id,subject_id,at FROM cv.privacy_fence "
+        "ORDER BY recorded_at,kind,tenant_id,subject_id"
+    ).fetchall()
+    records = []
+    for kind, tenant, subject, at in rows:
+        if not (
+            isinstance(kind, str)
+            and isinstance(tenant, UUID)
+            and isinstance(subject, UUID)
+            and isinstance(at, datetime)
+        ):
+            raise StandaloneError("ERASURE_REPLAY_FAILED")
+        records.append(Record(kind, tenant, subject, at.astimezone(UTC)))
+    return tuple(records)
+
+
+def _log(layout: Layout, record: Record, error: psycopg.Error) -> None:
+    """What failed, for the log the user may be asked to send: the kind and PostgreSQL's code
+    and message (a project code), never the ids or a row's values."""
+    diagnostic = error.diag
+    line = json.dumps(
+        {
+            "at": datetime.now(UTC).isoformat(),
+            "kind": record.kind,
+            "sqlstate": diagnostic.sqlstate,
+            "message": diagnostic.message_primary,
+        }
+    )
+    try:
+        with (layout.logs / "erasure-journal.log").open("a", encoding="utf-8") as log:
+            log.write(line + "\n")
+    except OSError:
+        pass
+
+
+def replay(
+    layout: Layout, connection: psycopg.Connection[tuple[object, ...]], record: Record
+) -> list[UUID]:
+    """Apply one record to this database in a transaction of its own."""
+    try:
+        with connection.transaction():
+            row = connection.execute(
+                REPLAY, (record.kind, record.tenant, record.subject, record.at)
+            ).fetchone()
+    except psycopg.Error as error:
+        _log(layout, record, error)
+        raise StandaloneError("ERASURE_REPLAY_FAILED") from None
+    keys = row[0] if row else None
+    if not isinstance(keys, list) or not all(isinstance(key, str) for key in keys):
+        raise StandaloneError("ERASURE_REPLAY_FAILED")
+    return [UUID(hex=key) for key in keys]
+
+
+def reconcile(layout: Layout, port: int, password: str, *, full: bool) -> Outcome:
+    """Merge the file and the database. `full` (at a start) also replays the file's records
+    that the database lacks; otherwise (while running) only the file is completed."""
+    outcome = Outcome()
+    with locked(layout):
+        journal = read(layout)
+        with cluster.connect(port, cluster.SUPERUSER, password) as connection:
+            if not fenced(connection):
+                return outcome
+            try:
+                rows = stored(connection)
+                if full:
+                    known = {row.key for row in rows}
+                    missing = [record for record in journal.records if record.key not in known]
+                    missing.sort(key=lambda record: (REPLAY_ORDER[record.kind], record.at))
+                    for record in missing:
+                        outcome.removed.extend(replay(layout, connection, record))
+                        outcome.replayed[record.kind] += 1
+                    if missing:
+                        rows = stored(connection)
+            except psycopg.Error:
+                raise StandaloneError("ERASURE_REPLAY_FAILED") from None
+        if journal.damaged:
+            repair(layout, union(journal.records, rows))
+            outcome.repaired = True
+        elif not journal.present:
+            if rows:
+                rewrite(layout, rows)
+                outcome.appended = len(rows)
+        else:
+            written = {record.key for record in journal.records}
+            outcome.appended = append(layout, [row for row in rows if row.key not in written])
+    return outcome
+
+
+class Cleanup(Protocol):
+    def cleanup_stage(self, key: UUID) -> bool: ...
+    def cleanup_object(self, key: UUID) -> bool: ...
+    def assert_absent(self, key: UUID) -> None: ...
+
+
+def remove_files(store: Cleanup, keys: Iterable[UUID]) -> None:
+    """Delete the files of scopes the replay erased. One already gone is fine; the erasure
+    requests stay files_pending until the API's maintenance finds nothing left and verifies
+    them."""
+    try:
+        for key in keys:
+            store.cleanup_stage(key)
+            store.cleanup_object(key)
+            store.assert_absent(key)
+    except Exception:  # noqa: BLE001 - any store failure stops the start with one code
+        raise StandaloneError("ERASURE_REPLAY_FAILED") from None

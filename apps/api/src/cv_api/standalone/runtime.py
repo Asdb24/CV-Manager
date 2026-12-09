@@ -53,7 +53,7 @@ def write(layout: Layout, api_port: int) -> Settings:
         raise StandaloneError("CONFIGURATION_INVALID") from None
 
 
-def check_documents(settings: Settings) -> None:
+def check_documents(settings: Settings) -> LocalFileStorage:
     """Open the document store the way the API will. A data folder it cannot accept (not a
     fixed NTFS drive, reached through a junction, writable by another account) is reported
     here, as its own code, instead of by an API that fails to start."""
@@ -61,7 +61,7 @@ def check_documents(settings: Settings) -> None:
     if policy is None or root is None:
         raise StandaloneError("CONFIGURATION_INVALID")
     try:
-        LocalFileStorage(
+        return LocalFileStorage(
             Path(root),
             settings.realm_key,
             max_bytes=settings.resources.max_pdf_bytes,
