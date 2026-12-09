@@ -269,6 +269,13 @@ stop` theo thư mục dữ liệu; không bao giờ giết theo tên ảnh (máy
 
 ## 10. Gói mô hình AI
 
+Đã làm (08/12/2026): `cv_api.standalone` có các lệnh `models-status`, `models-find`,
+`models-import`, `models-download` (`apps/api/src/cv_api/standalone/models.py`, kiểm thử ở
+`tests/python/test_standalone_models.py`: tải tiếp sau khi đứt, từ chối chuyển hướng lạ, sai băm,
+403); vỏ có các lệnh `models_*` chỉ cửa sổ ứng dụng gọi được, việc dài chạy nền và báo tiến độ bằng
+sự kiện (`src-tauri/src/models.rs`, quyền nghe sự kiện cấp riêng cho cửa sổ `app` trong
+`capabilities/app.json`); Cài đặt có mục "Mô hình AI" cho quản trị viên của bản cài.
+
 - **Gói mô hình** là một thư mục gồm hai tệp `.gguf` đúng tên cùng tệp kê SHA-256. Máy có mạng tạo
   gói bằng nút tải trong ứng dụng hoặc tải tay đúng `repo@revision/file` trong
   `contracts/model-manifest.json`, rồi chép qua USB sang máy không mạng.

@@ -188,12 +188,46 @@ def run(layout: Layout) -> None:
     supervise(layout)
 
 
+def models_status(layout: Layout) -> dict[str, Any]:
+    from cv_api.standalone import models
+
+    return models.state(layout, verify=bool(OPTIONS.get("verify")))
+
+
+def models_import(layout: Layout) -> dict[str, Any]:
+    from cv_api.standalone import models
+
+    folder = OPTIONS.get("source_folder")
+    if not isinstance(folder, Path):
+        raise StandaloneError("MODEL_SOURCE_NOT_FOUND")
+    return models.import_from(layout, folder)
+
+
+def models_download(layout: Layout) -> dict[str, Any]:
+    from cv_api.standalone import models
+
+    mirror = OPTIONS.get("mirror")
+    return models.download(layout, mirror if isinstance(mirror, str) else models.HUB)
+
+
+def models_find(layout: Layout) -> dict[str, Any]:
+    from cv_api.standalone import models
+
+    return models.find_packs(layout)
+
+
+OPTIONS: dict[str, object] = {}
+
 COMMANDS: dict[str, Callable[[Layout], dict[str, Any] | None]] = {
     "prepare": prepare,
     "serve": serve,
     "proof": proof,
     "stop": stop,
     "run": run,
+    "models-status": models_status,
+    "models-import": models_import,
+    "models-download": models_download,
+    "models-find": models_find,
 }
 
 
@@ -203,7 +237,12 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--payload", type=Path, required=True)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--postgres-bin", type=Path)
+    parser.add_argument("--from", dest="source_folder", type=Path)
+    parser.add_argument("--verify", action="store_true")
+    # A local test mirror of the model hub (tests only; the shell never passes it).
+    parser.add_argument("--mirror", help=argparse.SUPPRESS)
     args = parser.parse_args(arguments)
+    OPTIONS.update(source_folder=args.source_folder, verify=args.verify, mirror=args.mirror)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")

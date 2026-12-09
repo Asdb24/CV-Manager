@@ -204,8 +204,9 @@ sẽ làm; mỗi mục một PR.
     kiểm WebView2.
   - #43 bộ cài NSIS cho từng người dùng: `release.yml` build bộ cài, cài im lặng vào thư mục tên
     tiếng Việt, chạy thiết lập lần đầu qua UI Automation, đóng ứng dụng, gỡ cài đặt.
+- Gói mô hình AI: tải trong ứng dụng hoặc nhập từ USB (mục "Mô hình AI" trong Cài đặt).
 - Còn lại theo thứ tự: danh mục văn bản giấy phép (bắt buộc trước khi tải bộ cài lên làm
-  artifact); gói mô hình AI (tải trong ứng dụng hoặc nhập từ USB); nâng cấp; sao lưu và khôi phục
+  artifact); nâng cấp; sao lưu và khôi phục
   (kèm lệnh `recover-secrets`); bản portable nếu chủ dự án giữ; kiểm định trên máy Windows sạch.
 - Không dùng Docker. Không ký số; hướng dẫn cài ghi rõ cảnh báo SmartScreen.
 

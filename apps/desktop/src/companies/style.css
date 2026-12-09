@@ -213,3 +213,27 @@
   font-size: 0.875rem;
   color: var(--muted-foreground, #52606d);
 }
+
+.models-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.models-list li {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.models-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.models-progress {
+  display: grid;
+  gap: 0.25rem;
+}

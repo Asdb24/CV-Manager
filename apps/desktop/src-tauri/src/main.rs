@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod models;
 mod native;
 mod runtime;
 
@@ -21,6 +22,87 @@ const PAGE_ORIGIN: &str = "http://tauri.localhost";
 #[derive(Default)]
 struct Shell {
     runtime: OnceLock<Arc<Runtime>>,
+    paths: OnceLock<Paths>,
+    models: Arc<models::Models>,
+}
+
+impl Shell {
+    /// The installed copy's paths, for a request from the application window only.
+    fn paths_for(&self, window: &WebviewWindow) -> Result<Paths, String> {
+        if window.label() != APP_WINDOW {
+            return Err("MODELS_FORBIDDEN".into());
+        }
+        self.paths
+            .get()
+            .cloned()
+            .ok_or_else(|| "MODELS_UNAVAILABLE".to_string())
+    }
+}
+
+/// Which model files are installed (`verify` hashes them, which takes a while).
+#[tauri::command]
+async fn models_status(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+    verify: bool,
+) -> Result<serde_json::Value, String> {
+    let paths = shell.paths_for(&window)?;
+    let mut arguments = vec!["models-status".to_string()];
+    if verify {
+        arguments.push("--verify".into());
+    }
+    let mut status = tauri::async_runtime::spawn_blocking(move || models::ask(&paths, &arguments))
+        .await
+        .map_err(|_| "MODELS_UNAVAILABLE".to_string())??;
+    // Read last, so a job that ends after this answer still sends its `models-done`.
+    status["busy"] = serde_json::Value::Bool(shell.models.running());
+    Ok(status)
+}
+
+/// Model packs found at the root of a drive (a USB stick), offered for import.
+#[tauri::command]
+async fn models_find(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+) -> Result<serde_json::Value, String> {
+    let paths = shell.paths_for(&window)?;
+    tauri::async_runtime::spawn_blocking(move || models::ask(&paths, &["models-find".to_string()]))
+        .await
+        .map_err(|_| "MODELS_UNAVAILABLE".to_string())?
+}
+
+/// Imports the model files from a folder, in the background.
+#[tauri::command]
+fn models_import(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+    app: tauri::AppHandle,
+    folder: String,
+) -> Result<(), String> {
+    let paths = shell.paths_for(&window)?;
+    let arguments = ["models-import".to_string(), "--from".to_string(), folder];
+    shell.models.start(&paths, &arguments, app)
+}
+
+/// Downloads the missing model files from the pinned revisions, in the background.
+#[tauri::command]
+fn models_download(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
+    let paths = shell.paths_for(&window)?;
+    shell
+        .models
+        .start(&paths, &["models-download".to_string()], app)
+}
+
+/// Stops the running import or download.
+#[tauri::command]
+fn models_cancel(window: WebviewWindow, shell: tauri::State<'_, Shell>) -> Result<(), String> {
+    shell.paths_for(&window)?;
+    shell.models.cancel();
+    Ok(())
 }
 
 /// The one-time authority for the first-run screen. Only the application window may ask,
@@ -150,6 +232,7 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
     };
     let shell = app.state::<Shell>();
     let _ = shell.runtime.set(Arc::clone(&runtime));
+    let _ = shell.paths.set(paths.clone());
     let handle = app.handle().clone();
     std::thread::spawn(move || match outcome.recv_timeout(START_WAIT) {
         Ok(Startup::Ready { client, origin }) => {
@@ -181,7 +264,14 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
 fn main() {
     let app = tauri::Builder::default()
         .manage(Shell::default())
-        .invoke_handler(tauri::generate_handler![bootstrap_proof])
+        .invoke_handler(tauri::generate_handler![
+            bootstrap_proof,
+            models_status,
+            models_find,
+            models_import,
+            models_download,
+            models_cancel
+        ])
         .setup(|app| {
             let paths = Paths::find(
                 app.path().resource_dir().ok(),

@@ -24,6 +24,7 @@ const STOP_WAIT: Duration = Duration::from_secs(90);
 /// Where the installed copy's parts are. Development runs of the shell point at a payload
 /// built from the repository through environment variables; an installed copy finds its
 /// payload next to the executable.
+#[derive(Clone)]
 pub struct Paths {
     pub python: PathBuf,
     pub payload: PathBuf,
