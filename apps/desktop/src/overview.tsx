@@ -241,7 +241,7 @@ export function OverviewDesk({
         <p>
           Nhân viên chấm hồ sơ theo bộ tiêu chí đã duyệt; đề xuất AI chỉ để tham
           khảo và không được tính là điểm. Mức “Chưa rõ” không được tính là 0.
-          Đối chiếu nhiều hồ sơ và phân công hồ sơ chưa có trong phiên bản này.
+          Phân công hồ sơ cho từng nhân viên chưa có trong phiên bản này.
         </p>
       </div>
     </div>
