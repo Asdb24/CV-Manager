@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from cv_foundation.windows_privacy import protect_directory
+from cv_foundation.windows_privacy import private, protect_directory
 
 from cv_api.standalone.errors import StandaloneError
 
@@ -107,23 +107,31 @@ class Layout:
         return found
 
     def ensure(self) -> None:
-        """Create the data folders. Only this Windows user may open them: the root gets a
-        protected access list when it is made, and everything below inherits it."""
+        """Create the data folders. Only this Windows user may open them: the root has a
+        protected access list, and everything made below inherits it.
+
+        Read from what is on disk at every start, not done once when the root is made: the
+        shell makes the root for its web view before this runs, and an earlier version left
+        such a root and its own folders with the list they inherited from the profile."""
         try:
-            if not self.data.is_dir():
-                self.data.mkdir(parents=True)
+            self.data.mkdir(parents=True, exist_ok=True)
+            if not private(self.data):
+                # The root alone. The web view's folder beside ours keeps its lists: WebView2
+                # gives its sandboxed processes entries of their own in there.
                 protect_directory(self.data)
-            for folder in [
+            made = [
                 self.documents,
                 self.models,
                 self.temporary,
                 self.logs,
                 self.api_configuration.parent,
-            ]:
+                self.secrets,
+            ]
+            for folder in made:
                 folder.mkdir(parents=True, exist_ok=True)
-            if not self.secrets.is_dir():
-                self.secrets.mkdir()
-                # Also when the root was made by an older version or by hand.
-                protect_directory(self.secrets)
+            # Also the GPU runtimes copied in by hand (gpu_runtime) before this version.
+            for folder in [*made, self.cluster, *self.data.glob("runtime-*")]:
+                if folder.is_dir() and not private(folder):
+                    protect_directory(folder, contents=True)
         except OSError:
             raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None

@@ -12,6 +12,8 @@ from cv_api.standalone import cluster
 from cv_api.standalone import secrets as sealed
 from standalone_fixture import Installation, call, installed, stop_api, wait_ready
 
+from scripts.windows_access import allowed, inherit_again
+
 DEVELOPMENT_ORIGIN = "http://127.0.0.1:1427"
 
 
@@ -120,10 +122,20 @@ def test_first_run_bootstrap_shutdown_and_second_run(installation: Installation)
     template = json.loads(template_file.read_text(encoding="utf-8"))
     template["resources"]["candidate_name_characters"] -= 1
     template_file.write_text(json.dumps(template), encoding="utf-8")
+    # And an earlier version left the data folder as the shell made it for its web view, with
+    # the list of the folder above, and everything in it inherited that.
+    data = installation.data
+    kept = [data, data / "pg" / "PG_VERSION", data / "config" / "api.json", data / "logs"]
+    kept += [data / "documents", *(data / "secrets").iterdir()]
+    inherit_again(data)
+    assert all(len(allowed(path)) > 1 for path in kept)
 
     # Second run: the same ports while they are free, the workspace as it was left.
     prepared_again = installation.done("prepare")
     assert prepared_again["state"] == "initialized"
+    # The folder and what the earlier version wrote are this Windows account's alone again.
+    for path in kept:
+        assert len(allowed(path)) == 1, path
     port = json.loads((installation.data / "state.json").read_text(encoding="utf-8"))["postgres"]
     with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as db:
         stored = db.execute(
