@@ -76,6 +76,11 @@ class Layout:
         return self.data / "models"
 
     @property
+    def backups(self) -> Path:
+        """The archive made before an upgrade (cv_api.standalone.upgrade)."""
+        return self.data / "backups"
+
+    @property
     def temporary(self) -> Path:
         return self.data / "tmp"
 

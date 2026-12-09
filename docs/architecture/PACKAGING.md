@@ -80,6 +80,7 @@ ngoài đó:
 %LOCALAPPDATA%\org.coursework.agencycv\      (app_local_data_dir của Tauri; ACL chỉ người dùng này)
   state.json  serve.lock  secrets\  pg\  documents\  models\  runtime-cuda\  runtime-vulkan\
   config\api.json  tmp\  logs\
+  backups\before-upgrade.dump, before-upgrade.json   (chỉ có sau một lần nâng cấp; mục 11)
 ```
 
 `scripts/standalone_payload.py` dựng phần `app\` và `release.json` từ repo; kiểm thử dùng nó.
@@ -300,12 +301,24 @@ Hai PR riêng.
 
 **Nâng cấp** (STATUS mục 7):
 
-- Trước migration đổi schema, `pg_dump -Fc` bằng `cv_cluster_admin` (mật khẩu qua `PGPASSWORD` của
-  tiến trình con; `cv_migrator` không đọc được bảng bật FORCE RLS) vào một tên tạm rồi đổi tên, kiểm
-  dung lượng trống trước. Chỉ giữ một bản trước nâng cấp, ghi kèm revision; xóa khi bản mới đã chạy
-  ổn. Bản này chỉ để khôi phục tại chỗ.
-- Hiện tại (PR runtime) `prepare` đã migrate khi bản mới hơn, chưa dump. PR nâng cấp phải xong trước
-  khi phát hành bản thứ hai.
+- Đã làm (`cv_api/standalone/upgrade.py`, gọi trong `prepare`). Khi cơ sở dữ liệu đã có và đang ở
+  một revision cũ hơn bản đang cài, `prepare` chạy `pg_dump --format=custom` bằng `cv_cluster_admin`
+  trước khi migrate. Mật khẩu đi qua `PGPASSWORD` của tiến trình con; `cv_migrator` không đọc được
+  bảng bật FORCE RLS nên không dùng được. Bản sao được ghi vào tên tạm, kiểm bằng lệnh liệt kê của
+  `pg_restore`, rồi mới đổi tên thành `backups\before-upgrade.dump`, kèm `before-upgrade.json`
+  (revision trước và sau, thời điểm, số byte, SHA-256).
+- Trước khi dump, `prepare` kiểm dung lượng trống so với kích thước cơ sở dữ liệu cộng 64 MiB. Thiếu
+  chỗ thì báo `UPGRADE_BACKUP_NO_ROOM`; dump hỏng thì báo `UPGRADE_BACKUP_FAILED`. Cả hai trường hợp
+  đều không migrate, nên dữ liệu còn nguyên như bản cũ ghi.
+- Chỉ giữ một bản; lần nâng cấp sau thay bản trước. Bản sao chứa dữ liệu cá nhân nên không được nằm
+  lâu: nó bị xóa khi đã đủ 7 ngày, hoặc khi có một lần xóa ứng viên xảy ra sau lúc tạo bản sao (để
+  không còn tệp nào có thể làm sống lại người đã bị xóa). Việc kiểm này chạy ở mỗi lần khởi động,
+  mỗi phút khi ứng dụng đang mở (trình giám sát `run`), và lúc đóng ứng dụng. Thư mục `backups` có
+  danh sách quyền riêng, chỉ cho tài khoản Windows này.
+- Bản này chỉ để khôi phục tại chỗ. Lệnh khôi phục chưa có; nó thuộc PR sao lưu và khôi phục bên
+  dưới, vì phải xử lý cả kho tài liệu và nhật ký xóa.
+- Cơ sở dữ liệu mới tạo, cơ sở dữ liệu đã đúng revision, và cơ sở dữ liệu do bản mới hơn ghi
+  (`DATABASE_NEWER_THAN_APPLICATION`) thì không dump.
 - Major PostgreSQL cố định trong suốt vòng đời định dạng dữ liệu; nếu phải đổi thì bộ cài giữ
   `pgsql` của major cũ bên cạnh cho tới khi chuyển xong.
 
