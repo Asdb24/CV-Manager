@@ -31,13 +31,13 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
 đâu. Cập nhật lần cuối: 10/12/2026.
 
 - **PR A – hàng rào quyền riêng tư (migration `0059_privacy_fence`)**, nhánh
-  `claude/backup-restore`, chưa mở PR:
-  - mã xong ở commit `e33bd43f`;
-  - lượt rà soát độc lập tìm ra 11 lỗi, trong đó một lỗi nặng: rút đồng ý sau khi sửa thông tin
-    liên hệ thì khôi phục bản cũ làm ứng viên có lại đồng ý;
-  - đang sửa và chạy lại `tests/auth`, `tests/database`. Hai bộ này phải chạy bằng hai lệnh
+  `claude/backup-restore`, **PR #54** đã mở:
+  - mã ở commit `e33bd43f`; 11 lỗi rà soát (một lỗi nặng: rút đồng ý sau khi sửa thông tin liên
+    hệ thì khôi phục bản cũ làm ứng viên có lại đồng ý) đã sửa ở `9c82ea27`;
+  - ở máy: `tests/auth` 738 đạt, `tests/database` 94 đạt, `tests/python` 2061 đạt,
+    `tests/standalone` 9 đạt. Hai bộ `tests/auth` và `tests/database` phải chạy bằng hai lệnh
     riêng, vì cùng khai báo `--database-config`;
-  - xong thì mở PR. CI chạy trên GitHub, rồi chờ Codex rà.
+  - đang chờ CI trên GitHub, Codex, và một lượt rà soát độc lập kiểm lại các bản sửa.
 - **PR #53 – hướng dẫn vận hành:** đã mở, chờ CI và Codex.
 - **Tiếp theo:**
   - PR B: lệnh `backup`, `restore` và `recover-secrets`;
