@@ -1373,5 +1373,5 @@ Tests as built:
   skips other names, and answers `STORAGE_BUSY` while a writer holds the namespace lock.
 
 Not in PR B: the Settings panel, `BACKUP_MESSAGES`, the shell's restore-on-next-open and the
-native offers (PR C); the operator guide `docs/guide/HUONG_DAN_VAN_HANH.md` is on another branch
-(PR #53), so the command-line procedure is in PACKAGING section 11 for now.
+native offers (PR C). The command-line procedure for an administrator is in section 8 of the
+operator guide (`docs/guide/HUONG_DAN_VAN_HANH.md`), the technical one in PACKAGING section 11.

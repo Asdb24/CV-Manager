@@ -395,8 +395,9 @@ Hai PR riêng.
   `restore --request` kiểm nhanh rồi ghi `restore-request.json` để lần mở sau chạy
   `restore --pending`.
 
-**Thủ tục bằng dòng lệnh** (khi ứng dụng đã đóng; `<P>` là thư mục `payload` của bản cài, `<D>` là
-thư mục dữ liệu, ví dụ `%LOCALAPPDATA%\org.coursework.agencycv`):
+**Thủ tục bằng dòng lệnh** (bản cho quản trị viên: hướng dẫn vận hành mục 8). Khi ứng dụng đã
+đóng; `<P>` là thư mục `payload` của bản cài, `<D>` là thư mục dữ liệu, ví dụ
+`%LOCALAPPDATA%\org.coursework.agencycv`:
 
 ```text
 <P>\python\python.exe -I -m cv_api.standalone backup  --payload <P> --data <D> --to E:\SaoLuu

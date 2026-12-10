@@ -287,8 +287,8 @@ Trong thực tế, điều này có nghĩa:
   thông thường). Đừng chuyển thư mục dữ liệu sang ổ USB, ổ mạng hay ổ khác, và đừng dùng công cụ
   để "trỏ" thư mục sang chỗ khác. Ứng dụng sẽ từ chối mở.
 - Nếu một quản trị viên Windows **đặt lại** mật khẩu Windows của tài khoản này (thay vì chính người
-  dùng đổi mật khẩu), khóa DPAPI có thể mất và ứng dụng báo lỗi như trên. Phiên bản này chưa có
-  lệnh lấy lại khóa.
+  dùng đổi mật khẩu), khóa DPAPI có thể mất và ứng dụng báo lỗi như trên. Lệnh `recover-secrets`
+  tạo khóa mới mà không đụng tới dữ liệu ([mục 8](#8-sao-lưu-và-khôi-phục)).
 - Lớp bảo vệ này không chống quản trị viên của máy, hay chương trình chạy dưới chính tài khoản đó.
   Dữ liệu trên đĩa không được mã hóa riêng.
 
@@ -559,8 +559,8 @@ trúc trước và sau, thời điểm, số byte và mã SHA-256. Bản sao đ�
   bản sao chứa dữ liệu cá nhân vẫn nằm trên đĩa suốt 30 ngày đó.
 - Bản sao chứa dữ liệu cá nhân và không được mã hóa riêng. Thư mục `backups\` chỉ tài khoản Windows
   này mở được.
-- **Phiên bản này chưa có lệnh khôi phục từ bản sao này.** Bản sao chỉ dành cho việc khôi phục tại
-  chỗ, trên đúng máy này, khi có lệnh khôi phục ở phiên bản sau.
+- Bản sao chỉ dùng để khôi phục tại chỗ, trên đúng máy này, bằng lệnh `restore --pre-upgrade`
+  sau khi đã cài lại phiên bản cũ ([mục 8](#8-sao-lưu-và-khôi-phục)).
 
 ### Kiểm tra chỗ trống và khi nâng cấp thất bại
 
@@ -656,33 +656,182 @@ mở tệp đó rồi mở lại ứng dụng."
 
 ## 8. Sao lưu và khôi phục
 
-**Phiên bản này chưa có chức năng sao lưu và khôi phục cho quản trị viên.** Chức năng này đang được
-làm. Khi có, nó sẽ sao lưu cơ sở dữ liệu cùng tệp CV ra một thư mục bạn chọn.
+Phiên bản này sao lưu và khôi phục bằng **lệnh gõ trong PowerShell**. Màn hình sao lưu trong
+**Cài đặt** sẽ có ở phiên bản sau. Ba lệnh:
 
-Cho tới lúc đó:
+- **backup**: chép cơ sở dữ liệu, tệp CV và nhật ký xóa ra một thư mục bạn chọn;
+- **restore**: đưa dữ liệu về đúng như lúc sao lưu, trên chính máy này;
+- **recover-secrets**: đặt lại khóa của dữ liệu khi khóa bị mất hay hỏng (mục 3).
 
-- **Bản sao duy nhất** là bản sao tự động trước nâng cấp ([mục 6](#6-nâng-cấp-lên-phiên-bản-mới)).
-  Bản này chỉ có sau một lần nâng cấp, không chứa tệp CV, và chưa có lệnh khôi phục. Nó bị xóa ở
-  lần mở, lần kiểm mỗi phút hoặc lần đóng ứng dụng đầu tiên sau khi bản sao đủ 7 ngày (hoặc sau một
-  lần xóa ứng viên); nếu không mở ứng dụng thì bản sao còn nằm trên đĩa.
-- **Chép thư mục dữ liệu không phải cách sao lưu được hỗ trợ.** Tài liệu đóng gói của dự án không
-  mô tả cách này, và bản chép không mở được trên máy hay tài khoản Windows khác (mục 3).
-- Phiên bản này chưa có lệnh lấy lại khóa khi mất tệp trong `secrets\` hoặc khi mật khẩu Windows
-  bị quản trị viên đặt lại.
+> **Bản sao lưu KHÔNG được mã hóa.** Nó chứa dữ liệu cá nhân thật: hồ sơ, CV, tài khoản. Ai có thư
+> mục sao lưu là đọc được dữ liệu. Cất nó ở nơi chỉ người có trách nhiệm mở được, và tự xóa khi
+> không còn cần.
 
-> **Hiện không có cách nào lấy lại dữ liệu nếu máy gặp sự cố.** Hỏng ổ đĩa, mất hoặc hỏng máy, cài
-> lại Windows, xóa tài khoản Windows hay quản trị viên đặt lại mật khẩu Windows đều có thể làm mất
-> toàn bộ dữ liệu: ứng viên, điểm chấm, CV.
+### Chuẩn bị PowerShell
 
-Việc bạn làm được hôm nay để giảm rủi ro mất dữ liệu:
+Mở PowerShell (gõ "PowerShell" vào ô tìm kiếm của Start). Không cần chạy với quyền quản trị. Dán
+hai dòng sau rồi nhấn Enter. Nếu khi cài bạn đã đổi thư mục cài (mục 2), sửa dòng đầu cho khớp.
 
-- Chỉ nhập dữ liệu tổng hợp (giả định), đúng quy định của phiên bản này
-  ([mục 10](#10-giới-hạn-của-phiên-bản-này)). Không nhập dữ liệu nào mà đơn vị không chấp nhận mất.
-- Giữ nguyên máy và tài khoản Windows đã cài. Không để quản trị viên Windows đặt lại mật khẩu của
-  tài khoản này; người dùng nên tự đổi mật khẩu của mình.
-- Không xóa hay sửa tệp trong thư mục dữ liệu bằng tay.
-- Khi gỡ cài đặt, không chọn ô xóa dữ liệu ứng dụng nếu còn cần dữ liệu.
-- Giữ đủ chỗ trống trên ổ để lần nâng cấp sau tạo được bản sao trước nâng cấp.
+```powershell
+$cai = "$env:LOCALAPPDATA\Quản lý hồ sơ tuyển dụng\payload"
+$dulieu = "$env:LOCALAPPDATA\org.coursework.agencycv"
+```
+
+Hai dòng này chỉ đặt tên tắt cho thư mục cài và thư mục dữ liệu trong cửa sổ PowerShell đang mở.
+Đóng cửa sổ thì phải dán lại.
+
+Mỗi lệnh in vài dòng tiến độ, rồi một dòng kết quả. Nếu lệnh không làm được, nó in một mã lỗi
+(ví dụ `BACKUP_NO_ROOM`) và không thay đổi gì; bảng mã ở cuối mục này.
+
+### Sao lưu
+
+1. Chọn nơi cất: tốt nhất là **ổ đĩa khác** với ổ chứa dữ liệu, ví dụ ổ USB hay ổ ngoài. Tạo sẵn
+   một thư mục ở đó, ví dụ `E:\Sao lưu CV Manager`. Không chọn thư mục nằm trong thư mục dữ liệu
+   hay thư mục cài.
+2. Gõ lệnh (thay đường dẫn sau `--to` bằng thư mục của bạn):
+
+   ```powershell
+   & "$cai\python\python.exe" -I -m cv_api.standalone backup --payload $cai --data $dulieu --to "E:\Sao lưu CV Manager"
+   ```
+
+3. Chờ tới dòng kết quả. Dòng đó có `"folder"`: thư mục sao lưu vừa tạo, tên dạng
+   `cv-backup-20261209-153012` (ngày và giờ lúc sao lưu). Dòng kết quả cũng ghi
+   `"encrypted": false` và nhắc rằng bản sao lưu chưa mã hóa.
+
+Ứng dụng có thể đang mở hoặc đã đóng khi sao lưu. Nếu đang mở, nhân viên vẫn làm việc bình
+thường; bản sao lưu là dữ liệu đúng tại một thời điểm.
+
+Trong thư mục sao lưu có:
+
+| Tệp                     | Chứa gì                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| `database.dump`         | Toàn bộ cơ sở dữ liệu.                                                                |
+| `documents\`            | Các tệp CV mà cơ sở dữ liệu còn cần.                                                  |
+| `erasure-journal.jsonl` | Nhật ký xóa: những lần xóa ứng viên, rút đồng ý, thu hồi chính sách (chỉ mã số).      |
+| `manifest.json`         | Danh sách các tệp trên, kèm số byte và mã SHA-256 để kiểm khi khôi phục.              |
+| `README.txt`            | Lời nhắc bằng tiếng Việt: bản này chứa dữ liệu cá nhân chưa mã hóa, khôi phục ra sao. |
+
+Mọi tệp được kiểm lại bằng cách **đọc lại từ ổ đích** trước khi thư mục mang tên thật. Đang ghi
+dở thì thư mục có đuôi `.partial`; một lần sao lưu bị ngắt (mất điện, rút ổ) để lại thư mục
+`.partial`, và lần sao lưu sau vào cùng chỗ sẽ xóa nó. Đừng sửa hay xóa tệp nào trong một bản sao
+lưu đã xong: khôi phục sẽ từ chối một bản bị sửa.
+
+Trên ổ NTFS, thư mục sao lưu chỉ tài khoản Windows này mở được (`"protected": true` trong dòng kết
+quả). Ổ USB định dạng FAT32 hay exFAT không có danh sách quyền, nên ai cầm ổ cũng đọc được
+(`"protected": false`).
+
+### Bản sao lưu cũ: bạn tự xóa
+
+**Ứng dụng không bao giờ tự xóa bản sao lưu.** Mỗi bản giữ dữ liệu của mọi người có trong máy lúc
+sao lưu, kể cả người sau đó đã yêu cầu xóa. Hãy xóa thư mục sao lưu cũ khi không còn cần, ít nhất
+là những bản cũ hơn 30 ngày. Màn hình sao lưu ở phiên bản sau sẽ nhắc việc này; phiên bản này chưa
+nhắc.
+
+### Khôi phục
+
+Khôi phục **thay toàn bộ dữ liệu hiện tại** bằng dữ liệu lúc sao lưu: hồ sơ, CV, tài khoản. Những
+gì làm sau thời điểm sao lưu sẽ mất, kể cả tài khoản mới, mật khẩu đã đổi hay tài khoản đã khóa;
+hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập lại.
+
+Những lần **xóa ứng viên, rút đồng ý và thu hồi chính sách** xảy ra sau thời điểm sao lưu thì
+**không** mất: ứng dụng làm lại chúng trước khi mở dữ liệu, nên người đã bị xóa không quay lại, kể
+cả tệp CV của họ.
+
+1. **Đóng ứng dụng.** Khôi phục không chạy khi ứng dụng đang mở (mã `ALREADY_RUNNING`).
+2. Gõ lệnh (thay đường dẫn sau `--from` bằng thư mục sao lưu, thư mục có tên `cv-backup-…`):
+
+   ```powershell
+   & "$cai\python\python.exe" -I -m cv_api.standalone restore --payload $cai --data $dulieu --from "E:\Sao lưu CV Manager\cv-backup-20261209-153012"
+   ```
+
+3. Chờ tới dòng kết quả `"restored"`, rồi mở ứng dụng như thường.
+
+Lệnh kiểm mã SHA-256 của mọi tệp trong bản sao lưu **trước khi** đụng vào dữ liệu. Bản sao lưu bị
+hỏng, do phiên bản mới hơn tạo, hay của máy khác thì bị từ chối và dữ liệu hiện tại giữ nguyên.
+Ổ dữ liệu cần đủ chỗ cho cả dữ liệu cũ và dữ liệu khôi phục cùng lúc.
+
+**Chỉ khôi phục tại chỗ**: trên đúng máy, đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra
+bản sao lưu. Không chuyển được dữ liệu sang máy khác hay tài khoản Windows khác.
+
+**Nếu khôi phục bị ngắt** (mất điện, tắt máy): lần mở ứng dụng sau tự làm tiếp hoặc tự đưa dữ liệu
+cũ về. Đừng xóa tệp `restore-state.json` hay thư mục `restore\` trong thư mục dữ liệu.
+
+**Không khôi phục bằng công cụ khác.** Nếu ai đó tự nạp `database.dump` vào PostgreSQL bằng
+chương trình khác, bước làm lại các lần xóa không xảy ra và người đã bị xóa có thể quay lại.
+
+### Khôi phục bản sao trước nâng cấp
+
+Sau một lần nâng cấp hỏng, nếu bạn đã cài lại phiên bản cũ (mục 6) và ứng dụng báo "Dữ liệu đã được
+một phiên bản mới hơn của ứng dụng ghi", bản sao trước nâng cấp đưa dữ liệu về lúc trước khi nâng
+cấp. Đóng ứng dụng rồi gõ:
+
+```powershell
+& "$cai\python\python.exe" -I -m cv_api.standalone restore --payload $cai --data $dulieu --pre-upgrade
+```
+
+Những gì làm sau khi nâng cấp sẽ mất. Bản sao này không chứa tệp CV, nên mọi CV mà dữ liệu cũ cần
+phải còn trong máy. Lệnh chỉ chạy với đúng phiên bản đã dùng trước lần nâng cấp, và chỉ khi bản sao
+chưa tự xóa (7 ngày, hoặc sau một lần xóa ứng viên).
+
+### Khi khóa của dữ liệu bị mất hay hỏng
+
+Khi ứng dụng báo `SECRETS_UNREADABLE`, `SECRETS_MISSING` hay `SECRETS_REJECTED` (ví dụ sau khi một
+quản trị viên Windows đặt lại mật khẩu Windows của tài khoản này), đóng hộp báo lỗi rồi gõ:
+
+```powershell
+& "$cai\python\python.exe" -I -m cv_api.standalone recover-secrets --payload $cai --data $dulieu
+```
+
+Lệnh tạo khóa mới cho tài khoản Windows này. **Dữ liệu không bị xóa hay thay đổi.** Xong thì mở lại
+ứng dụng. Nếu khóa vẫn dùng được, lệnh báo `SECRETS_READABLE` và không làm gì. Lệnh chỉ chạy được
+bằng đúng tài khoản Windows đã cài, trên đúng máy đó; nó không giúp mở dữ liệu chép từ máy khác.
+
+### Khi cơ sở dữ liệu hỏng hẳn
+
+Khi ứng dụng không mở được với mã `CLUSTER_START_FAILED` hay `CLUSTER_DAMAGED`, và mở lại vẫn lỗi
+(mục 9), có thể khôi phục từ một bản sao lưu ngay trên máy này. Lệnh khôi phục thường sẽ báo
+`RESTORE_JOURNAL_NOT_SYNCED`: cơ sở dữ liệu hỏng nên ứng dụng không đối chiếu được nhật ký xóa với
+nó. Những lần xóa hay rút đồng ý làm **ngay lúc sự cố xảy ra** có thể chưa kịp ghi vào nhật ký. Nếu
+bạn chấp nhận điều đó, chạy lại lệnh khôi phục với thêm `--accept-unsynced-journal`:
+
+```powershell
+& "$cai\python\python.exe" -I -m cv_api.standalone restore --payload $cai --data $dulieu --from "E:\Sao lưu CV Manager\cv-backup-20261209-153012" --accept-unsynced-journal
+```
+
+- Lệnh cần tệp `erasure-journal.jsonl` trong thư mục dữ liệu còn nguyên. Nếu tệp mất hay hỏng, lệnh
+  báo `RESTORE_JOURNAL_UNAVAILABLE` và không khôi phục, để không làm sống lại người đã bị xóa. Khi
+  đó liên hệ người phụ trách dự án.
+- Nếu khóa của dữ liệu cũng hỏng, chạy `recover-secrets` trước.
+- Cơ sở dữ liệu hỏng được đổi tên thành `pg.damaged-{thời điểm}` trong thư mục dữ liệu, một cơ sở
+  dữ liệu mới được tạo và bản sao lưu được nạp vào. Bị ngắt giữa chừng thì lần sau cơ sở dữ liệu
+  hỏng được đặt lại đúng chỗ cũ. Khôi phục xong thì `pg.damaged-…` bị xóa.
+- Hộp báo lỗi khi mở ứng dụng không có nút cho việc này; chỉ làm bằng lệnh.
+
+### Mã lỗi của các lệnh
+
+| Mã                                                             | Nghĩa và việc nên làm                                                                                    |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `BACKUP_DESTINATION_INVALID`                                   | Thư mục đích không có hoặc không ghi được. Tạo thư mục trước, kiểm lại đường dẫn.                        |
+| `BACKUP_DESTINATION_INSIDE_DATA`                               | Đã chọn thư mục nằm trong thư mục dữ liệu hay thư mục cài. Chọn thư mục khác, tốt nhất trên ổ khác.      |
+| `BACKUP_NO_ROOM`                                               | Ổ đích không đủ chỗ. Giải phóng chỗ hoặc chọn ổ khác.                                                    |
+| `BACKUP_BUSY`                                                  | Đang có một lần sao lưu hay khôi phục khác. Chờ nó xong.                                                 |
+| `BACKUP_WRITE_VERIFY_FAILED`                                   | Đọc lại không khớp với cái vừa ghi; ổ đích có thể hỏng. Bản dở đã bị xóa; thử ổ khác.                    |
+| `BACKUP_DOCUMENT_MISSING`, `BACKUP_DOCUMENT_DAMAGED`           | Một tệp CV trong máy bị mất hay hỏng. Gửi nhật ký cho người phụ trách dự án.                             |
+| `BACKUP_DUMP_FAILED`, `BACKUP_STORAGE_BUSY`                    | Không chép được cơ sở dữ liệu, hoặc kho CV đang bận. Thử lại sau ít phút.                                |
+| `NOT_PREPARED`                                                 | Ứng dụng chưa từng mở, hoặc vừa cài phiên bản mới mà chưa mở. Mở ứng dụng một lần rồi sao lưu.           |
+| `RESTORE_PENDING`                                              | Một lần khôi phục chưa xong. Mở ứng dụng để nó làm xong, rồi sao lưu.                                    |
+| `BACKUP_NOT_FOUND`                                             | Không thấy bản sao lưu ở đường dẫn đã gõ. Chọn đúng thư mục `cv-backup-…`.                               |
+| `BACKUP_DAMAGED`, `BACKUP_UNSUPPORTED_FORMAT`                  | Bản sao lưu hỏng, bị sửa hoặc thiếu tệp. Dữ liệu hiện tại giữ nguyên; dùng bản sao lưu khác.             |
+| `BACKUP_NEWER_THAN_APPLICATION`                                | Bản sao lưu do phiên bản mới hơn tạo. Cài phiên bản đó rồi khôi phục.                                    |
+| `BACKUP_FROM_OTHER_INSTALLATION`                               | Bản sao lưu của máy, tài khoản Windows hay thư mục dữ liệu khác. Phiên bản này chỉ khôi phục tại chỗ.    |
+| `RESTORE_NO_ROOM`                                              | Ổ dữ liệu không đủ chỗ cho cả dữ liệu cũ và dữ liệu khôi phục. Giải phóng chỗ.                           |
+| `RESTORE_DOCUMENTS_INCOMPLETE`                                 | Bản sao lưu thiếu tệp CV mà dữ liệu của nó cần. Dữ liệu hiện tại giữ nguyên.                             |
+| `RESTORE_FAILED`                                               | Không khôi phục được; dữ liệu hiện tại giữ nguyên. Gửi `restore.log` cho người phụ trách dự án.          |
+| `RESTORE_ROLLBACK_FAILED`, `RESTORE_UNFINISHED`                | Khôi phục dừng giữa chừng. Đừng xóa `restore-state.json` hay `restore\`; mở lại ứng dụng để nó làm tiếp. |
+| `RESTORE_JOURNAL_NOT_SYNCED`, `RESTORE_JOURNAL_UNAVAILABLE`    | Cơ sở dữ liệu hỏng; xem phần "Khi cơ sở dữ liệu hỏng hẳn" ở trên.                                        |
+| `PRE_UPGRADE_COPY_MISSING`, `PRE_UPGRADE_NOT_FOR_THIS_VERSION` | Không còn bản sao trước nâng cấp, hoặc phiên bản đang cài không phải phiên bản trước lần nâng cấp.       |
+| `SECRETS_READABLE`                                             | Khóa vẫn dùng được; không cần `recover-secrets`.                                                         |
+| `SECRETS_RECOVERY_FAILED`                                      | Không đặt lại được khóa; dữ liệu không đổi. Gửi `postgres-single.log` cho người phụ trách dự án.         |
 
 ---
 
@@ -698,7 +847,9 @@ Thư mục `%LOCALAPPDATA%\org.coursework.agencycv\logs\` gồm:
 | `postgresql.log`, `postgresql.log.1` | Nhật ký của cơ sở dữ liệu. Khi quá 5 MiB, tệp cũ được đổi tên thành `.1` lúc mở ứng dụng. |
 | `initdb.log`                         | Lần tạo cơ sở dữ liệu gần nhất.                                                           |
 | `pg_ctl.log`                         | Kết quả của lệnh khởi động hoặc dừng cơ sở dữ liệu gần nhất (lệnh sau ghi đè lệnh trước). |
-| `pg_dump.log`, `pg_restore.log`      | Lần tạo và kiểm bản sao trước nâng cấp gần nhất.                                          |
+| `pg_dump.log`, `pg_restore.log`      | Lần sao lưu, khôi phục hay tạo bản sao trước nâng cấp gần nhất.                           |
+| `restore.log`                        | Các bước của những lần khôi phục, và mã lỗi nếu có.                                       |
+| `postgres-single.log`                | Lần chạy `recover-secrets` gần nhất.                                                      |
 | `standalone-error.log`               | Chi tiết của lỗi không lường trước (mã `INTERNAL_ERROR`).                                 |
 
 Nhật ký các lần chạy mô hình AI nằm ở `tmp\ai-inputs\local-ai\` ([mục 5](#5-chạy-ai-bằng-gpu)).
@@ -714,20 +865,23 @@ Ctrl+C: Windows chép toàn bộ chữ trong hộp, rồi bạn dán (Ctrl+V) v�
 dẫn. Bấm **OK** thì ứng dụng đóng. Để mở thư mục nhật ký, dán đường dẫn đó vào thanh địa chỉ của
 File Explorer, hoặc gõ `%LOCALAPPDATA%\org.coursework.agencycv\logs`. Mở tệp `.log` bằng Notepad.
 
-| Câu trong hộp báo lỗi                                                                                                                                                  | Mã lỗi                                       | Việc nên làm                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Ứng dụng đang chạy trong một cửa sổ khác của tài khoản này."                                                                                                          | `ALREADY_RUNNING`, `API_ALREADY_RUNNING`     | Dùng cửa sổ đang mở. Nếu không thấy cửa sổ nào, chờ một lát rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                         |
-| "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản Windows khác."                                                              | `SECRETS_UNREADABLE`, `SECRETS_MISSING`      | Mở ứng dụng bằng đúng tài khoản Windows, trên đúng máy đã cài. Phiên bản này chưa có cách lấy lại khóa (mục 3, mục 8).                                                                                                                                                                                                                                                                                                                                                          |
-| "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."                                                                                     | `PATH_NOT_SUPPORTED_BY_POSTGRESQL`           | Thư mục cài (tên mặc định có dấu) hoặc thư mục dữ liệu (khi tên tài khoản Windows có dấu) có chữ có dấu mà máy này không đọc được (mục 1). Câu lỗi ghi "thư mục dữ liệu" dù nguyên nhân có thể là thư mục cài. Gỡ bản đã cài (không chọn ô xóa dữ liệu) rồi cài lại vào thư mục không dấu, ví dụ `%LOCALAPPDATA%\CVManager`. Nếu chính thư mục dữ liệu có dấu thì phiên bản này chưa sửa được: cài dưới một tài khoản Windows có tên không dấu, hoặc báo người phụ trách dự án. |
-| "Thư mục dữ liệu phải nằm trên ổ NTFS cố định của máy, không qua liên kết thư mục."                                                                                    | `DOCUMENT_STORAGE_ROOT_UNAVAILABLE`          | Thư mục dữ liệu không nằm trên ổ đĩa gắn trong máy (ổ NTFS cố định, ví dụ ổ C: thông thường), bị "trỏ" sang chỗ khác bằng liên kết thư mục (junction), hoặc tài khoản khác ghi được vào (mục 3). Báo người phụ trách dự án.                                                                                                                                                                                                                                                     |
-| "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới đó."                                                                                | `DATABASE_NEWER_THAN_APPLICATION`            | Cài lại phiên bản mới hơn (mục 6).                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| "Ổ đĩa không đủ chỗ để sao lưu dữ liệu trước khi nâng cấp. Hãy giải phóng thêm dung lượng rồi mở lại ứng dụng. Dữ liệu chưa bị thay đổi."                              | `UPGRADE_BACKUP_NO_ROOM`                     | Giải phóng chỗ trên ổ rồi mở lại (mục 6).                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| "Không sao lưu được dữ liệu trước khi nâng cấp nên ứng dụng chưa nâng cấp. Dữ liệu chưa bị thay đổi; hãy mở lại ứng dụng, hoặc cài lại phiên bản trước để dùng tiếp."  | `UPGRADE_BACKUP_FAILED`                      | Mở lại. Vẫn lỗi thì xem `pg_dump.log`, `pg_restore.log`, hoặc cài lại bản trước.                                                                                                                                                                                                                                                                                                                                                                                                |
-| "Không xóa được bản sao lưu cũ trong thư mục dữ liệu (thư mục backups). Hãy đóng chương trình đang mở tệp đó rồi mở lại ứng dụng."                                     | `UPGRADE_BACKUP_NOT_REMOVED`                 | Đóng chương trình đang mở tệp trong `backups\` rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| "Máy chưa có Microsoft Edge WebView2 Runtime, thành phần Windows mà ứng dụng dùng để hiển thị. Cài bản Evergreen từ trang WebView2 của Microsoft rồi mở lại ứng dụng." | `WEBVIEW2_MISSING`                           | Cài WebView2 Runtime bản Evergreen từ trang của Microsoft rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                           |
-| "Ứng dụng vẫn đang đóng lại sau lần dùng trước. Chờ một lát rồi mở lại."                                                                                               | `STILL_CLOSING`                              | Lần dùng trước chưa đóng xong sau 2 phút chờ. Chờ thêm một lát rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                      |
-| "Bản cài thiếu tệp. Hãy cài lại ứng dụng."                                                                                                                             | `PAYLOAD_INCOMPLETE`, `RUNTIME_START_FAILED` | Cài lại bằng bộ cài đã so mã SHA-256. Cài lại không xóa thư mục dữ liệu.                                                                                                                                                                                                                                                                                                                                                                                                        |
-| "Không khởi động được các dịch vụ của ứng dụng."                                                                                                                       | Mọi mã khác                                  | Xem phần dưới.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Câu trong hộp báo lỗi                                                                                                                                                                                     | Mã lỗi                                       | Việc nên làm                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Ứng dụng đang chạy trong một cửa sổ khác của tài khoản này."                                                                                                                                             | `ALREADY_RUNNING`, `API_ALREADY_RUNNING`     | Dùng cửa sổ đang mở. Nếu không thấy cửa sổ nào, chờ một lát rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản Windows khác. Có thể đặt lại khóa cho tài khoản Windows này bằng lệnh recover-secrets; dữ liệu không bị xóa."  | `SECRETS_UNREADABLE`, `SECRETS_MISSING`      | Mở ứng dụng bằng đúng tài khoản Windows, trên đúng máy đã cài. Nếu đúng mà vẫn lỗi, chạy `recover-secrets` (mục 8).                                                                                                                                                                                                                                                                                                                                                             |
+| "Khóa của dữ liệu đọc được nhưng cơ sở dữ liệu không chấp nhận. Có thể đặt lại khóa cho tài khoản Windows này bằng lệnh recover-secrets; dữ liệu không bị xóa."                                           | `SECRETS_REJECTED`                           | Chạy `recover-secrets` (mục 8), rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| "Khôi phục bị dừng giữa chừng và chưa đưa được dữ liệu cũ về. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để thử hoàn tác, hoặc liên hệ người hỗ trợ." | `RESTORE_ROLLBACK_FAILED`                    | Mở lại ứng dụng. Vẫn lỗi thì gửi `restore.log` cho người phụ trách dự án (mục 8).                                                                                                                                                                                                                                                                                                                                                                                               |
+| "Đã khôi phục dữ liệu nhưng chưa dọn xong kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để hoàn tất."                                      | `RESTORE_UNFINISHED`                         | Mở lại ứng dụng (mục 8).                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."                                                                                                                        | `PATH_NOT_SUPPORTED_BY_POSTGRESQL`           | Thư mục cài (tên mặc định có dấu) hoặc thư mục dữ liệu (khi tên tài khoản Windows có dấu) có chữ có dấu mà máy này không đọc được (mục 1). Câu lỗi ghi "thư mục dữ liệu" dù nguyên nhân có thể là thư mục cài. Gỡ bản đã cài (không chọn ô xóa dữ liệu) rồi cài lại vào thư mục không dấu, ví dụ `%LOCALAPPDATA%\CVManager`. Nếu chính thư mục dữ liệu có dấu thì phiên bản này chưa sửa được: cài dưới một tài khoản Windows có tên không dấu, hoặc báo người phụ trách dự án. |
+| "Thư mục dữ liệu phải nằm trên ổ NTFS cố định của máy, không qua liên kết thư mục."                                                                                                                       | `DOCUMENT_STORAGE_ROOT_UNAVAILABLE`          | Thư mục dữ liệu không nằm trên ổ đĩa gắn trong máy (ổ NTFS cố định, ví dụ ổ C: thông thường), bị "trỏ" sang chỗ khác bằng liên kết thư mục (junction), hoặc tài khoản khác ghi được vào (mục 3). Báo người phụ trách dự án.                                                                                                                                                                                                                                                     |
+| "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới đó."                                                                                                                   | `DATABASE_NEWER_THAN_APPLICATION`            | Cài lại phiên bản mới hơn (mục 6).                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| "Ổ đĩa không đủ chỗ để sao lưu dữ liệu trước khi nâng cấp. Hãy giải phóng thêm dung lượng rồi mở lại ứng dụng. Dữ liệu chưa bị thay đổi."                                                                 | `UPGRADE_BACKUP_NO_ROOM`                     | Giải phóng chỗ trên ổ rồi mở lại (mục 6).                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| "Không sao lưu được dữ liệu trước khi nâng cấp nên ứng dụng chưa nâng cấp. Dữ liệu chưa bị thay đổi; hãy mở lại ứng dụng, hoặc cài lại phiên bản trước để dùng tiếp."                                     | `UPGRADE_BACKUP_FAILED`                      | Mở lại. Vẫn lỗi thì xem `pg_dump.log`, `pg_restore.log`, hoặc cài lại bản trước.                                                                                                                                                                                                                                                                                                                                                                                                |
+| "Không xóa được bản sao lưu cũ trong thư mục dữ liệu (thư mục backups). Hãy đóng chương trình đang mở tệp đó rồi mở lại ứng dụng."                                                                        | `UPGRADE_BACKUP_NOT_REMOVED`                 | Đóng chương trình đang mở tệp trong `backups\` rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| "Máy chưa có Microsoft Edge WebView2 Runtime, thành phần Windows mà ứng dụng dùng để hiển thị. Cài bản Evergreen từ trang WebView2 của Microsoft rồi mở lại ứng dụng."                                    | `WEBVIEW2_MISSING`                           | Cài WebView2 Runtime bản Evergreen từ trang của Microsoft rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                           |
+| "Ứng dụng vẫn đang đóng lại sau lần dùng trước. Chờ một lát rồi mở lại."                                                                                                                                  | `STILL_CLOSING`                              | Lần dùng trước chưa đóng xong sau 2 phút chờ. Chờ thêm một lát rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| "Bản cài thiếu tệp. Hãy cài lại ứng dụng."                                                                                                                                                                | `PAYLOAD_INCOMPLETE`, `RUNTIME_START_FAILED` | Cài lại bằng bộ cài đã so mã SHA-256. Cài lại không xóa thư mục dữ liệu.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| "Không khởi động được các dịch vụ của ứng dụng."                                                                                                                                                          | Mọi mã khác                                  | Xem phần dưới.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 Khi thư mục cài thiếu hẳn `payload\release.json`, hộp báo lỗi ghi "Nhật ký: -": ứng dụng dừng
 trước khi chạy phần nào, nên không có nhật ký. Cài lại ứng dụng.
@@ -784,11 +938,18 @@ cũng hiện như trên.
 - **AI chưa qua kiểm định độc lập.** Dự án không công bố độ chính xác của AI. AI chỉ đề xuất; nhân
   viên quyết định.
 - **Không đặt lại hay đổi được mật khẩu**, kể cả của quản trị viên duy nhất (mục 2).
-- **Chưa có sao lưu và khôi phục cho quản trị viên**, và chưa có lệnh khôi phục từ bản sao trước
-  nâng cấp (mục 6, mục 8).
-- **Không khôi phục hay chuyển dữ liệu sang máy khác**, kể cả sang tài khoản Windows khác trên cùng
-  máy (mục 3).
-- **Chưa có lệnh lấy lại khóa** khi mất tệp trong `secrets\` hay khi mật khẩu Windows bị đặt lại.
+- **Sao lưu và khôi phục chỉ có bằng lệnh PowerShell** (mục 8). Màn hình trong **Cài đặt** và lời
+  nhắc xóa bản sao lưu cũ hơn 30 ngày sẽ có ở phiên bản sau.
+- **Bản sao lưu không được mã hóa.** Nó chứa dữ liệu cá nhân dạng rõ; ai có thư mục sao lưu là đọc
+  được. Ứng dụng không tự xóa bản sao lưu; bạn tự xóa bản cũ.
+- **Chỉ khôi phục tại chỗ.** Không khôi phục hay chuyển dữ liệu sang máy khác, kể cả sang tài khoản
+  Windows khác trên cùng máy (mục 3).
+- **Bản sao lưu cũ vẫn chứa người đã bị xóa sau thời điểm sao lưu.** Khôi phục bằng ứng dụng thì
+  những người đó bị xóa lại; nạp bản sao lưu bằng công cụ khác thì không. Phần dữ liệu đã xóa có
+  thể vẫn còn trên vùng trống của ổ đĩa.
+- **Đưa cả thư mục dữ liệu về trạng thái cũ** bằng System Restore, Previous Versions hay chép đè
+  thư mục thì ứng dụng không phát hiện được, và người đã bị xóa có thể quay lại. Chỉ khôi phục bằng
+  lệnh `restore`.
 - **Không có chữ ký số.** Windows SmartScreen cảnh báo khi cài (mục 2).
 - **Chưa có bản portable** (bản chạy không cần cài). Chỉ có bộ cài.
 - **Runtime GPU phải đặt tay**; chưa có nút cài trong ứng dụng, và màn hình chưa cho biết AI chạy
