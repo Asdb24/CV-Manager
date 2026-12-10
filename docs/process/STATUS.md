@@ -34,11 +34,16 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   `claude/backup-restore`, **PR #54** đã mở:
   - mã ở commit `e33bd43f`; 11 lỗi rà soát (một lỗi nặng: rút đồng ý sau khi sửa thông tin liên
     hệ thì khôi phục bản cũ làm ứng viên có lại đồng ý) đã sửa ở `9c82ea27`;
-  - ở máy: `tests/auth` 738 đạt, `tests/database` 94 đạt, `tests/python` 2061 đạt,
-    `tests/standalone` 9 đạt. Hai bộ `tests/auth` và `tests/database` phải chạy bằng hai lệnh
-    riêng, vì cùng khai báo `--database-config`;
-  - đang chờ CI trên GitHub, Codex, và một lượt rà soát độc lập kiểm lại các bản sửa.
-- **PR #53 – hướng dẫn vận hành:** đã mở, chờ CI và Codex.
+  - lượt rà soát độc lập kiểm lại các bản sửa thêm hai lỗi nhỏ, đã sửa ở `92dfa236`;
+  - Codex góp ý một lỗi P2, đã sửa ở `10e01ddb`: tệp CV của người đã xóa phải được dọn lại ở lần
+    khởi động sau, nếu lần trước dừng giữa chừng;
+  - ở máy, trên `10e01ddb`: `tests/auth` 739 đạt, `tests/python` 2061 đạt, `tests/standalone`
+    9 đạt; `tests/database` 94 đạt trên `9c82ea27`, các commit sau không đổi migration. Hai bộ
+    `tests/auth` và `tests/database` phải chạy bằng hai lệnh riêng, vì cùng khai báo
+    `--database-config`;
+  - đang chờ CI trên GitHub và Codex rà commit cuối, sau đó hỏi chủ dự án trước khi merge.
+- **PR #53 – hướng dẫn vận hành:** CI đạt. Codex mới rà commit đầu; chờ Codex rà commit cuối rồi
+  hỏi chủ dự án trước khi merge.
 - **Tiếp theo:**
   - PR B: lệnh `backup`, `restore` và `recover-secrets`;
   - PR C: màn sao lưu và khôi phục trong Cài đặt, kèm lời nhắc 30 ngày;
