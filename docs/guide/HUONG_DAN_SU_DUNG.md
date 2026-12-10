@@ -72,7 +72,9 @@ trở thành quản trị viên.
 
 Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng, không gửi lên mạng.
 
-1. Mở ứng dụng. Trong lúc chờ, màn hình hiện "Đang mở không gian làm việc…".
+1. Mở ứng dụng. Trước hết một cửa sổ nhỏ hiện "Đang mở ứng dụng…". Lần đầu mở có thể mất vài
+   phút để chuẩn bị cơ sở dữ liệu. Sau đó cửa sổ chính mở và có thể hiện "Đang mở không gian làm
+   việc…" trong vài giây.
 2. Ở biểu mẫu **Thiết lập lần đầu**, điền đủ các ô (ô nào cũng bắt buộc):
    - **Tên cơ quan**: từ 1 đến 200 ký tự.
    - **Tên đăng nhập của quản trị viên**: chữ thường không dấu, số, dấu chấm, gạch dưới hoặc
@@ -1010,8 +1012,9 @@ Mở **Cài đặt** ở thanh bên, bằng nút tài khoản góc phải, hoặ
 
 ### Mô hình AI (chỉ quản trị viên, bản đã cài)
 
-Phần này chỉ có ở bản cài trên máy, và chỉ quản trị viên thấy. Chấm tay dùng được khi chưa có
-mô hình. Có đủ hai tệp mô hình thì mới có đề xuất AI. Hai tệp nặng tổng khoảng 5,6 GB:
+Phần này chỉ có ở bản cài trên máy, và chỉ quản trị viên thấy. Cách chuẩn bị USB, giấy phép và
+chạy AI bằng GPU nằm trong [Hướng dẫn vận hành](HUONG_DAN_VAN_HANH.md#4-mô-hình-ai). Chấm tay dùng
+được khi chưa có mô hình. Có đủ hai tệp mô hình thì mới có đề xuất AI. Hai tệp nặng tổng khoảng 5,6 GB:
 
 - **AI 1 · đọc CV và đề xuất mức (Qwen3.5 4B)**
 - **AI 2 · kiểm tra căn cứ trích dẫn (LiquidAI d1 3B)**

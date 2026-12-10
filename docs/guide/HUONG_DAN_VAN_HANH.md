@@ -1,0 +1,799 @@
+# Hướng dẫn vận hành CV Manager
+
+Tài liệu dành cho người cài đặt và trông coi CV Manager trên một máy Windows, thường là quản trị
+viên của đơn vị. Bạn không cần biết lập trình. Tài liệu nói cách cài, dữ liệu nằm ở đâu, cách
+đưa mô hình AI vào máy, cách nâng cấp, xóa dữ liệu và xử lý khi ứng dụng không mở được. Cách dùng
+hằng ngày (ứng viên, CV, chấm điểm) nằm trong [Hướng dẫn sử dụng](HUONG_DAN_SU_DUNG.md).
+
+Tài liệu viết cho phiên bản 0.1.0. Cách đọc giống hướng dẫn sử dụng: tên nút, mục menu và ô nhập
+được in **đậm**. Câu ứng dụng hiện ra được đặt trong ngoặc kép "...". Phần trong ngoặc nhọn, ví
+dụ {mã}, là chỗ ứng dụng điền nội dung cụ thể, hoặc chỗ bạn thay bằng giá trị của máy mình, ví dụ
+{tên tài khoản}. Khi gõ, không gõ dấu ngoặc nhọn.
+
+## Mục lục
+
+1. [Yêu cầu máy](#1-yêu-cầu-máy)
+2. [Cài đặt](#2-cài-đặt)
+3. [Dữ liệu nằm ở đâu](#3-dữ-liệu-nằm-ở-đâu)
+4. [Mô hình AI](#4-mô-hình-ai)
+5. [Chạy AI bằng GPU](#5-chạy-ai-bằng-gpu)
+6. [Nâng cấp lên phiên bản mới](#6-nâng-cấp-lên-phiên-bản-mới)
+7. [Xóa dữ liệu theo yêu cầu](#7-xóa-dữ-liệu-theo-yêu-cầu)
+8. [Sao lưu và khôi phục](#8-sao-lưu-và-khôi-phục)
+9. [Nhật ký và khi gặp sự cố](#9-nhật-ký-và-khi-gặp-sự-cố)
+10. [Giới hạn của phiên bản này](#10-giới-hạn-của-phiên-bản-này)
+
+---
+
+## 1. Yêu cầu máy
+
+Về đơn vị: MiB và GiB gần bằng MB và GB (1 GiB ≈ 1,07 GB). Trình quản lý tác vụ và File Explorer
+của Windows tính theo kiểu MiB, GiB nhưng ghi chữ MB, GB.
+
+- **Hệ điều hành**: Windows 11 bản 64 bit.
+- **Quyền**: không cần quyền quản trị Windows. Bộ cài chỉ cài cho tài khoản Windows đang dùng.
+- **Mạng**: không cần Internet để cài và dùng. Chỉ cần mạng nếu bạn muốn tải mô hình AI ngay trong
+  ứng dụng (xem [mục 4](#4-mô-hình-ai)).
+- **Phần mềm khác**: không cần cài Python, PostgreSQL, Node hay Docker. Bộ cài đã mang theo những
+  gì ứng dụng cần, trừ WebView2.
+- **WebView2**: tên đầy đủ là Microsoft Edge WebView2 Runtime. Đây là thành phần của Windows dùng
+  để hiển thị giao diện ứng dụng. Windows 11 có sẵn thành phần này, nên bộ cài không mang theo.
+  Mỗi lần mở, ứng dụng kiểm tra WebView2 có trên máy không. Nếu thiếu, ứng dụng báo lỗi và hướng
+  dẫn cài (xem [mục 9](#9-nhật-ký-và-khi-gặp-sự-cố)).
+- **RAM**: nên có từ 16 GB nếu dùng AI. Mỗi lúc chỉ chạy một mô hình AI, và mô hình bị dừng nếu
+  dùng quá 5 GiB RAM. Khi AI chạy, máy cần còn trống khoảng 3,5 GB RAM (cỡ tệp mô hình lớn hơn,
+  2,87 GB, cộng 512 MiB). Để xem RAM trống, nhấn Ctrl+Shift+Esc để mở **Trình quản lý tác vụ**
+  (**Task Manager**), chọn thẻ **Hiệu suất** (**Performance**), chọn **Bộ nhớ** (**Memory**) rồi
+  xem số **Khả dụng** (**Available**). Thiếu RAM thì AI báo lỗi; đóng bớt chương trình rồi chạy
+  lại. Không dùng AI thì chấm tay vẫn chạy bình thường.
+- **Ổ đĩa**:
+  - bộ cài khoảng 70 MB;
+  - hai tệp mô hình AI tổng khoảng 5,6 GB; khi tải hay nhập lần đầu, ổ chứa thư mục dữ liệu
+    (thường là ổ C:) cần còn trống khoảng 6,2 GB (cỡ hai tệp cộng 512 MiB dự phòng);
+  - dữ liệu (cơ sở dữ liệu, CV) tăng dần theo lượng dùng. Mỗi CV PDF tối đa 10 MB. Kho CV luôn
+    giữ lại 512 MiB trống trên ổ: khi ổ gần đầy, ứng dụng từ chối tải CV mới với câu "Kho tài
+    liệu không đủ chỗ trống.";
+  - mỗi lần nâng cấp, ổ phải còn trống ít nhất bằng cỡ cơ sở dữ liệu cộng 64 MiB (xem
+    [mục 6](#6-nâng-cấp-lên-phiên-bản-mới)).
+- **GPU (card đồ họa)**: không bắt buộc. Bộ cài chỉ mang theo bản chạy AI bằng bộ xử lý chính của
+  máy (CPU). Muốn AI chạy nhanh hơn bằng card đồ họa, phải đặt thêm một thành phần bằng tay
+  ([mục 5](#5-chạy-ai-bằng-gpu)).
+- **Đường dẫn không dấu**: trên một số máy (ổ đĩa đã tắt "tên ngắn" của Windows), cơ sở dữ liệu
+  không mở được nếu đường dẫn có chữ tiếng Việt có dấu, và ứng dụng báo lỗi
+  `PATH_NOT_SUPPORTED_BY_POSTGRESQL` ([mục 9](#9-nhật-ký-và-khi-gặp-sự-cố)). Hai đường dẫn bị ảnh
+  hưởng:
+  - **thư mục cài**: tên mặc định "Quản lý hồ sơ tuyển dụng" có dấu. Nếu gặp lỗi này, gỡ bản
+    đã cài (không chọn ô xóa dữ liệu) rồi cài lại vào một thư mục chỉ có chữ không dấu, ví dụ
+    `%LOCALAPPDATA%\CVManager` (mục 2);
+  - **thư mục dữ liệu**: nằm trong thư mục của tài khoản Windows (mục 3), nên có dấu khi tên tài
+    khoản Windows có dấu (ví dụ `Nhân sự`). Thư mục này không đổi được, nên nếu được, hãy cài dưới
+    một tài khoản Windows có tên không dấu (ví dụ `nhansu`).
+
+  Trên máy còn bật tên ngắn, đường dẫn có dấu vẫn chạy được: mỗi bộ cài được thử cài vào một thư
+  mục có dấu trước khi gửi đi.
+
+Dự án chưa chốt cấu hình tối thiểu chính thức về CPU, RAM và ổ đĩa. Các con số trên lấy từ tài
+liệu và mã của phiên bản này.
+
+---
+
+## 2. Cài đặt
+
+### Nhận bộ cài
+
+Bộ cài là một tệp có tên kết thúc bằng `-setup.exe`. Dự án chưa có bản phát hành chính thức
+(GitHub Release): người phụ trách dự án dựng bộ cài và gửi trực tiếp cho bạn một gói, thường là
+tệp `.zip` tên `cv-manager-installer`. Giải nén gói ra một thư mục; bên trong có tệp `-setup.exe`
+và tệp `SHA256SUMS.txt`. Hãy lưu cả hai tệp ở nơi an toàn, vì bạn sẽ cần chúng khi cài lại. Nơi
+người phụ trách lấy gói chỉ giữ gói 14 ngày, nên nếu mất tệp, bạn phải nhờ họ dựng lại.
+
+SHA-256 là một chuỗi kiểm tra 64 ký tự: tệp bị đổi dù một byte thì chuỗi cũng khác. Tệp
+`SHA256SUMS.txt` ghi mã SHA-256 của bộ cài, nhưng nó nằm chung gói với bộ cài. Vì vậy so với tệp này chỉ phát hiện
+được tệp hỏng khi tải hay chép; nếu ai đó thay cả gói thì hai tệp vẫn khớp nhau. Muốn chắc bộ cài
+đúng là bản người phụ trách đã dựng, hãy xin họ đọc hoặc gửi mã SHA-256 qua một kênh khác với kênh
+gửi gói (ví dụ đọc qua điện thoại, hay tin nhắn riêng). Người phụ trách lấy mã này trong nhật ký
+bước "Build installer" của đúng lần dựng.
+
+Trước khi cài, hãy so mã:
+
+1. Mở thư mục chứa bộ cài trong File Explorer. Bấm vào thanh địa chỉ ở trên cùng, xóa chữ đang có,
+   gõ `powershell` rồi nhấn Enter. Một cửa sổ nền xanh hoặc đen mở ra, đã đứng sẵn ở thư mục đó.
+2. Gõ `Get-FileHash -Algorithm SHA256 ` (có dấu cách ở cuối), gõ vài chữ đầu của tên bộ cài rồi
+   nhấn Tab để PowerShell tự điền đủ tên tệp, rồi nhấn Enter.
+3. PowerShell in ra một bảng có cột **Hash**, là một chuỗi 64 ký tự chữ và số. Mở `SHA256SUMS.txt`
+   bằng Notepad (bấm chuột phải vào tệp, chọn **Mở bằng** rồi chọn **Notepad**). Tìm dòng có tên
+   bộ cài; chuỗi ở đầu dòng phải giống hệt cột **Hash** (không phân biệt chữ hoa, chữ thường). So
+   thêm với mã người phụ trách gửi qua kênh riêng.
+4. Khác dù một ký tự thì không cài tệp đó và báo người phụ trách dự án.
+
+### Cảnh báo SmartScreen
+
+Bộ cài không có chữ ký số. Vì vậy khi chạy, Windows SmartScreen hiện một hộp cảnh báo màu xanh
+rằng Windows đã chặn một ứng dụng lạ. Nếu mã SHA-256 đã khớp cả với `SHA256SUMS.txt` lẫn với mã
+người phụ trách gửi qua kênh riêng:
+
+1. Trong hộp cảnh báo, bấm vào dòng chữ gạch chân nằm ngay dưới đoạn cảnh báo (Windows tiếng Anh
+   ghi **More info**; Windows tiếng Việt ghi chữ tương tự "Thông tin thêm"). Hộp mở rộng, hiện tên
+   tệp và dòng "Publisher: Unknown publisher" (nhà phát hành: không rõ).
+2. Lúc này mới có thêm một nút ở góc dưới bên phải (tiếng Anh: **Run anyway**; tiếng Việt: chữ
+   tương tự "Vẫn chạy"). Bấm nút đó.
+
+Không làm bước này với tệp mà bạn chưa so mã.
+
+### Cài
+
+1. Bấm đúp vào tệp `-setup.exe`. Bộ cài không hỏi quyền quản trị. Các trang của bộ cài viết bằng
+   tiếng Anh; bấm **Next** để sang trang kế tiếp.
+2. Trang chọn thư mục (**Choose Install Location**) điền sẵn
+   `%LOCALAPPDATA%\Quản lý hồ sơ tuyển dụng\`. `%LOCALAPPDATA%` là thư mục riêng của tài khoản
+   Windows, thường là `C:\Users\{tên tài khoản}\AppData\Local`. Nên giữ nguyên, trừ khi đã gặp lỗi
+   `PATH_NOT_SUPPORTED_BY_POSTGRESQL` (mục 1): khi đó đổi thành một thư mục không dấu, ví dụ
+   `%LOCALAPPDATA%\CVManager`. Bấm **Install** và chờ thanh tiến độ chạy hết.
+3. Ở trang cuối, bấm **Finish**. Mở ứng dụng bằng mục "Quản lý hồ sơ tuyển dụng" trong menu Start
+   (gõ "Quản lý hồ sơ" vào ô tìm kiếm của Start). Nếu trang cuối có ô tạo lối tắt trên màn hình nền
+   (**desktop shortcut**) và bạn chọn ô đó, lối tắt cũng có trên màn hình nền. Mục gỡ cài đặt cũng
+   mang tên "Quản lý hồ sơ tuyển dụng".
+
+Mỗi tài khoản Windows cài riêng và có dữ liệu riêng. Người dùng một tài khoản Windows khác trên
+cùng máy không thấy bản cài hay dữ liệu của bạn.
+
+**Chọn đúng máy và tài khoản Windows trước khi cài.** Dữ liệu chỉ nằm trên máy này và chỉ mở được
+bằng tài khoản Windows đã cài (mục 3). Vì vậy mọi nhân viên muốn dùng chung dữ liệu phải làm việc
+trên chính máy này, đăng nhập Windows bằng chính tài khoản đã cài, rồi đăng nhập ứng dụng bằng tài
+khoản ứng dụng riêng của mình. Mỗi lúc chỉ một người dùng được ứng dụng: người sau đăng nhập sau
+khi người trước đã đăng xuất. Nếu một nhân viên tự cài ứng dụng trên tài khoản Windows của họ, họ
+có một bản riêng, trống, không thấy dữ liệu của đơn vị. Không có cách chuyển dữ liệu từ bản này
+sang bản khác.
+
+### Bộ cài có gì và không có gì
+
+Thư mục cài gồm `agency-cv-shell.exe` (chương trình mở cửa sổ) và thư mục `payload\`:
+
+- `python\`: Python 3.13 riêng của ứng dụng, cài kèm mã của phần xử lý và các thư viện nó cần;
+- `pgsql\`: PostgreSQL 18 riêng, là hệ quản trị cơ sở dữ liệu;
+- `llama-cpu\`: llama.cpp bản chạy CPU, là chương trình chạy mô hình AI;
+- `app\`: các bước chuyển cấu trúc cơ sở dữ liệu (migration), cấu hình mẫu và các tệp kê
+  (manifest) của mô hình AI trong `app\contracts\`;
+- `licenses\`: giấy phép của mọi thành phần bên thứ ba, có danh mục ở `licenses\README.txt`;
+- `release.json`: số phiên bản;
+- `payload-manifest.json`: danh sách mọi tệp trong `payload\`, kèm số byte và mã SHA-256.
+
+Bộ cài **không** có:
+
+- **Hai tệp mô hình AI** (khoảng 5,6 GB). Bạn tải hoặc nhập riêng, xem [mục 4](#4-mô-hình-ai).
+- **Runtime GPU** (bản llama.cpp cho CUDA hay Vulkan), xem [mục 5](#5-chạy-ai-bằng-gpu).
+- **WebView2**, vì Windows 11 có sẵn.
+
+Không sửa tệp nào trong thư mục cài. Mỗi lần nâng cấp, bộ cài xóa và chép lại cả thư mục
+`payload\`.
+
+### Lần mở đầu tiên
+
+1. Mở ứng dụng. Trước hết, một cửa sổ nhỏ hiện "Đang mở ứng dụng…" và "Lần đầu mở có thể mất vài
+   phút để chuẩn bị cơ sở dữ liệu trên máy này." Lần đầu, ứng dụng tạo cơ sở dữ liệu riêng trong
+   thư mục dữ liệu (xem [mục 3](#3-dữ-liệu-nằm-ở-đâu)). Ứng dụng chờ tối đa 10 phút; quá thời gian
+   đó thì báo lỗi. Sau đó cửa sổ chính mở ra và có thể hiện thêm "Đang mở không gian làm việc…"
+   trong vài giây.
+2. Màn **Thiết lập lần đầu** hiện ra. Người cài máy điền tên cơ quan, tên đăng nhập và mật khẩu
+   của quản trị viên. Các bước chi tiết ở
+   [Hướng dẫn sử dụng, mục 2](HUONG_DAN_SU_DUNG.md#2-thiết-lập-lần-đầu).
+3. Bấm **Tạo và đăng nhập**. Màn này chỉ hiện một lần cho mỗi thư mục dữ liệu.
+
+> **Cảnh báo: mật khẩu quản trị viên không đặt lại được.** Màn hình ghi: "Hãy ghi nhớ mật khẩu:
+> hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Ứng dụng không có chức năng đổi hay
+> đặt lại mật khẩu cho bất kỳ tài khoản nào. Màn **Thiết lập lần đầu** không hiện lại khi đã có
+> quản trị viên. Nếu quên mật khẩu của quản trị viên duy nhất, phiên bản này không có cách nào lấy
+> lại quyền quản trị: không thêm được tài khoản, không gia hạn được chính sách riêng tư, không xóa
+> được dữ liệu ứng viên.
+>
+> Hãy làm cả hai việc sau ngay khi thiết lập xong:
+>
+> - Cất mật khẩu ở nơi an toàn, ví dụ trình quản lý mật khẩu của đơn vị.
+> - Tạo thêm một tài khoản có vai trò **Quản trị viên** cho người thứ hai (xem
+>   [Hướng dẫn sử dụng, mục 5](HUONG_DAN_SU_DUNG.md#5-tài-khoản-nhân-viên-quản-trị-viên)), để
+>   còn người quản trị khi một mật khẩu bị quên.
+>
+> Nếu đã quên mật khẩu và không còn quản trị viên nào khác, cách duy nhất có trong phiên bản này để
+> có lại màn **Thiết lập lần đầu** là gỡ cài đặt có chọn ô xóa dữ liệu ứng dụng, rồi cài lại. Làm
+> vậy là **mất vĩnh viễn toàn bộ dữ liệu** (xem phần Gỡ cài đặt bên dưới).
+>
+> Nếu mật khẩu của một quản trị viên bị lộ: vì không đổi được mật khẩu, quản trị viên thứ hai vô
+> hiệu hóa tài khoản đó
+> ([Hướng dẫn sử dụng, mục 5](HUONG_DAN_SU_DUNG.md#5-tài-khoản-nhân-viên-quản-trị-viên)) rồi tạo
+> một tài khoản quản trị viên mới. Một quản trị viên không tự sửa hay vô hiệu hóa được tài khoản
+> của chính mình.
+
+Không có tài khoản hay mật khẩu mặc định nào.
+
+### Mở và đóng ứng dụng
+
+- Mỗi tài khoản Windows chỉ chạy được một bản ứng dụng. Mở lần hai thì cửa sổ đang chạy được đưa
+  lên trước, không có cửa sổ mới.
+- Đóng cửa sổ là đóng hẳn: ứng dụng dừng phần xử lý (API) rồi dừng cơ sở dữ liệu theo thứ tự. Nếu
+  chương trình chính bị tắt đột ngột, Windows tự dừng mọi tiến trình con của nó; PostgreSQL tự phục
+  hồi ở lần mở sau.
+- Ngay sau khi đóng, nếu mở lại sớm, ứng dụng chờ lần trước đóng xong (tối đa 2 phút).
+
+### Gỡ cài đặt
+
+Gỡ ở ứng dụng **Cài đặt** của Windows (không phải màn Cài đặt của CV Manager): mở **Cài đặt**,
+chọn **Ứng dụng**, rồi **Ứng dụng đã cài đặt**; tìm "Quản lý hồ sơ tuyển dụng", bấm dấu ba chấm
+rồi **Gỡ cài đặt**. Cũng có thể chạy `uninstall.exe` trong thư mục cài. Trình gỡ viết bằng tiếng
+Anh. Trước khi gỡ, trình gỡ dừng cơ sở dữ liệu của bản cài này. Nó chỉ dừng đúng cơ sở dữ liệu của
+thư mục dữ liệu này, không đụng tới Python hay PostgreSQL khác trên máy.
+
+- **Mặc định**, gỡ cài đặt xóa thư mục cài nhưng **giữ** thư mục dữ liệu
+  `%LOCALAPPDATA%\org.coursework.agencycv`, kể cả dữ liệu ứng viên và CV. Cài lại sau đó, ứng dụng
+  mở lại đúng dữ liệu cũ. Nếu bạn gỡ để thôi dùng hoặc trả máy, dữ liệu cá nhân của ứng viên vẫn
+  còn trên máy.
+- Trình gỡ có một ô chọn xóa dữ liệu ứng dụng, chữ tiếng Anh (thường là **Delete the application
+  data**). **Nếu chọn ô này, cả thư mục dữ liệu bị xóa vĩnh viễn**: cơ sở dữ liệu, CV, mô hình AI,
+  runtime GPU, bản sao trước nâng cấp. Không lấy lại được. Chữ trên ô là chữ mặc định của trình gỡ,
+  không cảnh báo hậu quả này. Hãy đọc kỹ trước khi bấm.
+
+---
+
+## 3. Dữ liệu nằm ở đâu
+
+Ứng dụng có hai nơi, không bao giờ trộn lẫn:
+
+- **Thư mục cài** (mục 2): chương trình. Bị thay khi nâng cấp.
+- **Thư mục dữ liệu**: `%LOCALAPPDATA%\org.coursework.agencycv\`. Mọi thứ thay đổi khi dùng đều
+  nằm ở đây. Giữ lại qua nâng cấp và qua gỡ cài đặt thông thường.
+
+Để mở thư mục dữ liệu, gõ `%LOCALAPPDATA%\org.coursework.agencycv` vào thanh địa chỉ của File
+Explorer. Bộ cài và ứng dụng không có tùy chọn đổi nơi đặt thư mục này.
+
+### Bên trong thư mục dữ liệu
+
+| Thư mục hoặc tệp                   | Chứa gì                                                                                                                                                                                                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pg\`                              | Cụm cơ sở dữ liệu PostgreSQL riêng của bạn. "Cụm" là toàn bộ tệp của một máy chủ cơ sở dữ liệu. Mọi công ty, vị trí, ứng viên, điểm chấm và đề xuất AI nằm ở đây.                                                                                                    |
+| `documents\`                       | Tệp CV PDF đã tải lên.                                                                                                                                                                                                                                               |
+| `models\`                          | Hai tệp mô hình AI. Khi đang tải hay nhập, có thêm tệp tạm đuôi `.part` hoặc `.import`.                                                                                                                                                                              |
+| `runtime-cuda\`, `runtime-vulkan\` | Chỉ có nếu đã chép runtime GPU vào (mục 5).                                                                                                                                                                                                                          |
+| `logs\`                            | Nhật ký (mục 9).                                                                                                                                                                                                                                                     |
+| `config\api.json`                  | Cấu hình của phần xử lý, ghi lại mỗi lần mở. Không chứa mật khẩu.                                                                                                                                                                                                    |
+| `secrets\`                         | Hai tệp `owner.secret` và `runtime.secret`: mật khẩu ngẫu nhiên của cơ sở dữ liệu, đã niêm phong bằng DPAPI (xem dưới).                                                                                                                                              |
+| `backups\`                         | `before-upgrade.dump` và `before-upgrade.json`. Chỉ có sau một lần nâng cấp. Bị xóa khi ứng dụng kiểm (lúc mở, mỗi phút khi đang mở, lúc đóng) và thấy bản sao đã đủ 7 ngày hoặc đã có một lần xóa ứng viên; không mở ứng dụng thì bản sao còn nằm trên đĩa (mục 6). |
+| `tmp\`                             | Tệp tạm. `tmp\ai-inputs\local-ai\` chứa nhật ký các lần chạy mô hình AI.                                                                                                                                                                                             |
+| `state.json`                       | Cổng mạng nội bộ của lần mở trước.                                                                                                                                                                                                                                   |
+| `serve.lock`, `run.lock`           | Tệp khóa, giữ cho chỉ một bản ứng dụng dùng thư mục này.                                                                                                                                                                                                             |
+| `EBWebView\`                       | Dữ liệu của WebView2.                                                                                                                                                                                                                                                |
+
+Không sửa, xóa hay đổi tên gì trong thư mục này bằng tay. Ví dụ: mất thư mục `secrets\` thì cơ sở
+dữ liệu không mở được nữa, và ứng dụng không tạo mật khẩu mới cho cụm cũ.
+
+### Khóa theo tài khoản Windows
+
+Thư mục dữ liệu có danh sách quyền truy cập (ACL) chỉ ghi tên tài khoản Windows đã cài. ACL là danh
+sách Windows dùng để quyết định ai được mở một thư mục. Mỗi lần mở, ứng dụng kiểm tra lại danh sách
+này và bỏ mọi tên khác, kể cả nhóm quản trị Windows (Administrators) và tài khoản hệ thống
+(SYSTEM). Riêng thư mục `EBWebView\` giữ quyền riêng vì WebView2 cần. Lưu ý: quản trị viên của máy
+vẫn có quyền tự cấp lại quyền vào thư mục này. Danh sách quyền chỉ ngăn người dùng Windows thường
+khác, không ngăn quản trị viên của máy (xem dưới).
+
+Mật khẩu của cơ sở dữ liệu được niêm phong bằng DPAPI. DPAPI (Data Protection API) là cơ chế của
+Windows mã hóa dữ liệu bằng khóa gắn với tài khoản Windows và máy. Chỉ đúng tài khoản đó, trên đúng
+máy đó, mở được.
+
+Trong thực tế, điều này có nghĩa:
+
+- Một tài khoản Windows khác trên cùng máy không đọc được dữ liệu.
+- **Chép thư mục dữ liệu sang máy khác hay tài khoản khác thì không dùng được.** Ứng dụng báo
+  "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản
+  Windows khác."
+- Thư mục CV (`documents\`) cũng chỉ dùng được ở đúng chỗ ban đầu, trên ổ đĩa gắn trong máy (ổ C:
+  thông thường). Đừng chuyển thư mục dữ liệu sang ổ USB, ổ mạng hay ổ khác, và đừng dùng công cụ
+  để "trỏ" thư mục sang chỗ khác. Ứng dụng sẽ từ chối mở.
+- Nếu một quản trị viên Windows **đặt lại** mật khẩu Windows của tài khoản này (thay vì chính người
+  dùng đổi mật khẩu), khóa DPAPI có thể mất và ứng dụng báo lỗi như trên. Phiên bản này chưa có
+  lệnh lấy lại khóa.
+- Lớp bảo vệ này không chống quản trị viên của máy, hay chương trình chạy dưới chính tài khoản đó.
+  Dữ liệu trên đĩa không được mã hóa riêng.
+
+Cơ sở dữ liệu và phần xử lý chỉ nhận kết nối từ chính máy này (địa chỉ 127.0.0.1). Máy khác trong
+mạng không kết nối vào được.
+
+---
+
+## 4. Mô hình AI
+
+AI của ứng dụng dùng hai tệp mô hình. Thiếu chúng, AI không chạy nhưng chấm tay vẫn dùng bình
+thường. Hai tệp được ghim cố định: đúng kho, đúng phiên bản (revision), đúng tên, đúng số byte và
+đúng mã SHA-256 trong tệp kê `{thư mục cài}\payload\app\contracts\model-manifest.json` (trong mã
+nguồn: `contracts/model-manifest.json`).
+
+| Vai trò | Tệp                      | Số byte       | Kho trên Hugging Face     | Revision                                   | Giấy phép                        |
+| ------- | ------------------------ | ------------- | ------------------------- | ------------------------------------------ | -------------------------------- |
+| AI 1    | `Qwen3.5-4B-Q4_K_M.gguf` | 2 740 937 888 | `unsloth/Qwen3.5-4B-GGUF` | `e87f176479d0855a907a41277aca2f8ee7a09523` | Apache-2.0                       |
+| AI 2    | `d1-3B-Q8_0.gguf`        | 2 874 781 280 | `LiquidAI/d1-3B-GGUF`     | `bb1e436ea78eb96a3f1acb6da865f70c2fbeb563` | LFM Open License v1.0 (`lfm1.0`) |
+
+AI 1 đọc CV, viết trích dẫn và giải thích; AI 1 không chấm điểm. AI 2 đọc các câu trích đã kiểm
+và đề xuất mức cho từng tiêu chí. Mỗi lúc chỉ một mô hình được nạp.
+
+Lưu ý: ở phiên bản này, dòng mô tả vai trò trên màn hình chưa khớp với cách AI thật sự chạy. Màn
+hình ghi AI 1 "đọc CV và đề xuất mức", AI 2 "kiểm tra căn cứ trích dẫn". Cách chạy đúng là như
+đoạn trên.
+
+### Mục "Mô hình AI" trong Cài đặt
+
+Bấm **Cài đặt** ở cuối thanh bên trái (hoặc **Xem cài đặt** ở màn **Tổng quan**). Kéo xuống khối
+**Mô hình AI**, nằm dưới khối **Chính sách riêng tư mặc định**. Khối này chỉ hiện khi bạn đăng
+nhập bằng tài khoản **Quản trị viên** trên bản đã cài; nhân viên tuyển dụng không thấy khối này.
+Khối ghi: "Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng khoảng 5,6 GB: tải từ
+Hugging Face đúng phiên bản đã kiểm, hoặc nhập từ USB có thư mục CV-Manager-models chép từ một máy
+khác."
+
+Mỗi tệp có một dòng ghi vai trò, dung lượng ("2,74 GB", "2,87 GB"), trạng thái, giấy phép và kho
+gốc. Trạng thái là một trong:
+
+- "Đã có": tệp có đủ số byte;
+- "Chưa có";
+- "Tải dở {n}%": lần tải trước dừng giữa chừng, phần đã tải còn giữ;
+- "Tệp hỏng, cần tải hoặc nhập lại": một lần **Kiểm tra tệp** từ lúc mở ứng dụng thấy mã SHA-256
+  không khớp.
+
+Trạng thái thường ngày chỉ so số byte, nên "Đã có" không bảo đảm tệp nguyên vẹn. Trạng thái "Tệp
+hỏng, cần tải hoặc nhập lại" chỉ giữ tới khi đóng ứng dụng; mở lại, tệp hỏng mà đủ số byte lại hiện
+"Đã có". Khi đã thấy tệp hỏng, hãy tải hoặc nhập lại ngay. Mở lại ứng dụng thì bấm **Kiểm tra tệp**
+lần nữa để biết tệp còn hỏng không; nếu AI báo lỗi về tệp mô hình, cũng bấm **Kiểm tra tệp** (xem
+dưới).
+
+Mỗi lúc chỉ chạy một việc tải hoặc nhập. Việc đó vẫn chạy khi bạn rời màn Cài đặt; quay lại sẽ
+thấy tiến độ và nút **Dừng**.
+
+### Cách 1: tải trong ứng dụng
+
+Cần mạng Internet.
+
+1. Bấm **Tải về**. Nút ghi kèm dung lượng còn phải tải, ví dụ **Tải về (5,62 GB)**.
+2. Màn hình hiện "Đang chuẩn bị tải hoặc nhập mô hình…", rồi tên tệp và phần trăm.
+3. Xong, màn hình hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây)."
+
+Cách ứng dụng tải:
+
+- Trước khi tải, ứng dụng kiểm tra ổ còn đủ chỗ: phần còn phải tải cộng 512 MiB. Tải mới từ đầu
+  cần khoảng 6,2 GB trống.
+- Chỉ tải qua HTTPS từ `huggingface.co`, theo địa chỉ `https://huggingface.co/{kho}/resolve/{revision}/{tệp}`.
+  Chỉ đi theo chuyển hướng tới `huggingface.co`, `hf.co` và các máy chủ con của chúng. Không gửi
+  tài khoản hay token nào.
+- Tệp tải về được ghi dưới tên tạm `.part`, kiểm SHA-256 toàn tệp, khớp thì mới đổi sang tên thật.
+  Không khớp thì bỏ tệp.
+- Bấm **Dừng** hoặc mất mạng giữa chừng: phần đã tải được giữ. Bấm **Tải về** lần sau để tải tiếp
+  từ chỗ đã dừng.
+- Tệp đã có và nguyên vẹn thì không tải lại. Vì vậy trước khi tải, ứng dụng kiểm mã từng tệp đang
+  có; lúc này màn hình hiện "Đang kiểm tra {tệp}: {n}%".
+
+### Cách 2: nhập từ USB
+
+Dùng cách này khi máy không có mạng, hoặc khi Hugging Face không cho tải.
+
+1. Cắm USB đã chuẩn bị (xem phần sau).
+2. Bấm **Tìm trên USB**. Ứng dụng tìm thư mục `CV-Manager-models` nằm ngay ở ngoài cùng của mỗi ổ
+   từ D: đến Z: (ví dụ `E:\CV-Manager-models`; không tìm trong thư mục con như
+   `E:\Tai lieu\CV-Manager-models`). Thư mục phải có đủ hai tệp đúng tên và đúng số byte.
+   - Tìm thấy: "Tìm thấy gói mô hình ở {thư mục}." Đường dẫn được điền sẵn vào ô **Nhập từ thư
+     mục**.
+   - Không thấy: "Không thấy thư mục CV-Manager-models ở gốc ổ USB nào." Khi đó gõ đường dẫn thư
+     mục chứa hai tệp vào ô **Nhập từ thư mục**, ví dụ `E:\CV-Manager-models`.
+3. Bấm **Nhập**.
+4. Ứng dụng chép từng tệp vào `models\` dưới tên tạm `.import`, kiểm SHA-256, khớp thì mới đổi
+   sang tên thật. Xong thì hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng
+   (vài giây)."
+
+Lưu ý khi nhập:
+
+- Ổ đích phải còn trống bằng cỡ các tệp cần chép cộng 512 MiB. Nếu thiếu chỗ chỉ vì một lần tải
+  dở của chính các tệp đó, ứng dụng bỏ phần tải dở để lấy chỗ.
+- Ứng dụng không đi theo liên kết thư mục (symbolic link, junction). Ổ mạng đã gán chữ cái thì
+  được.
+
+### Chuẩn bị USB trên một máy có mô hình
+
+1. Mở ổ USB trong File Explorer. Ngay ở ngoài cùng (không vào thư mục con nào), tạo thư mục tên
+   đúng `CV-Manager-models`.
+2. Chép vào đó hai tệp, giữ nguyên tên: `Qwen3.5-4B-Q4_K_M.gguf` và `d1-3B-Q8_0.gguf`. Lấy tệp từ
+   một trong hai nguồn:
+   - một máy đã cài CV Manager và đã tải mô hình: tệp nằm trong
+     `%LOCALAPPDATA%\org.coursework.agencycv\models\`. Thư mục này chỉ mở được bằng tài khoản
+     Windows đã cài ứng dụng trên máy đó;
+   - tải tay từ Hugging Face đúng địa chỉ
+     `https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf`
+     và
+     `https://huggingface.co/LiquidAI/d1-3B-GGUF/resolve/bb1e436ea78eb96a3f1acb6da865f70c2fbeb563/d1-3B-Q8_0.gguf`.
+     Tệp của revision khác sẽ bị từ chối khi nhập (sai kích thước hoặc sai mã).
+3. Chờ chép xong hẳn rồi mới rút USB. Tệp chép dở sẽ bị báo sai kích thước.
+
+Không cần tệp nào khác trong thư mục. Máy nhận tự kiểm SHA-256 của từng tệp khi nhập.
+
+### Kiểm tra tệp
+
+Bấm **Kiểm tra tệp** để tính lại mã SHA-256 của cả hai tệp. Việc này mất một đến vài phút, màn hình
+hiện "Đang kiểm tra mã của từng tệp, có thể mất một đến vài phút…". Kết quả là một trong:
+
+- "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra."
+- "Có {n} tệp hỏng. Hãy bấm “Tải về” hoặc nhập lại từ USB để thay."
+- "Còn thiếu tệp mô hình."
+
+Ngoài nút này, ứng dụng tự kiểm SHA-256 của mô hình và chương trình chạy mô hình trước mỗi lần
+khởi động mô hình.
+
+### Thông báo của mục Mô hình AI
+
+- "Ổ đĩa không đủ chỗ cho mô hình. Hãy giải phóng thêm dung lượng rồi thử lại." — mở File
+  Explorer, chọn **This PC** (Máy tính này) và xem ổ chứa thư mục dữ liệu (thường là ổ C:) còn
+  trống bao nhiêu. Tải mới từ đầu cần khoảng 6,2 GB trống. Xóa bớt tệp không cần trên ổ đó (không
+  xóa gì trong thư mục dữ liệu của ứng dụng), rồi bấm lại.
+- "Hugging Face không cho tải tệp này. Hãy nhập gói mô hình từ USB chuẩn bị trên một máy khác." —
+  dùng cách 2.
+- "Mất kết nối khi tải. Bấm “Tải về” để tải tiếp từ chỗ đã dừng." — kiểm tra mạng rồi bấm lại.
+- "Tệp nhận được không khớp mã kiểm tra nên đã bị bỏ. Hãy thử lại." — thử lại. Khi nhập từ USB,
+  chép lại tệp vào USB.
+- "Máy chủ chuyển hướng tới một nơi không phải Hugging Face nên ứng dụng dừng tải." — mạng của đơn
+  vị có thể đang chuyển hướng. Dùng cách 2.
+- "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp)." — kiểm tra đường dẫn và tên tệp.
+- "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong." — chép lại tệp.
+- "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút." — chờ AI chạy
+  xong rồi thử lại.
+- "Đang có một lần tải hoặc nhập khác chạy." — chờ việc đang chạy xong.
+- "Đã dừng. Phần đã tải được giữ lại để lần sau tải tiếp." — bạn đã bấm **Dừng**.
+- "Không hoàn tất được (mã {mã})." — lỗi khác. Ghi lại mã và xem [mục 9](#9-nhật-ký-và-khi-gặp-sự-cố).
+
+### Giấy phép của mô hình
+
+Dự án không phân phối hai tệp mô hình. Bạn tải chúng từ kho gốc trên Hugging Face, theo giấy phép
+của từng kho: Qwen3.5-4B theo Apache-2.0, LiquidAI d1-3B theo LFM Open License v1.0. Hãy đọc giấy
+phép LFM Open License v1.0 trước khi dùng vào mục đích thương mại.
+
+---
+
+## 5. Chạy AI bằng GPU
+
+> **Có thể bỏ qua mục này.** Không làm gì thêm thì AI vẫn chạy bằng CPU, chỉ chậm hơn (khoảng 5
+> phút mỗi CV trên máy đã đo). Muốn dùng card đồ họa, quản trị viên cần nhờ người phụ trách dự án
+> chuẩn bị một thư mục "runtime GPU" (bộ chương trình để AI chạy trên card đồ họa), rồi làm theo
+> phần **Quản trị viên cần cài gì** bên dưới. CUDA dùng cho card NVIDIA; Vulkan dùng cho nhiều loại
+> card khác. VRAM là bộ nhớ riêng của card đồ họa.
+
+### Ứng dụng chọn CPU hay GPU thế nào
+
+Bản cài đặt sẵn chế độ tự chọn. Khi cần chạy một lô AI, ứng dụng thử lần lượt CUDA (card NVIDIA),
+rồi Vulkan, cuối cùng là CPU. Một GPU chỉ được dùng khi đủ các điều kiện sau:
+
+1. Thư mục dữ liệu có runtime của loại GPU đó (`runtime-cuda\` hoặc `runtime-vulkan\`), và mọi tệp
+   trong đó khớp số byte và SHA-256 đã ghim trong tệp kê
+   `{thư mục cài}\payload\app\contracts\model-manifest-cuda.json` hoặc
+   `model-manifest-vulkan.json` trong cùng thư mục (trong mã nguồn: `contracts/`).
+2. Card còn VRAM trống ít nhất bằng cỡ tệp AI 2 cộng 1 GiB.
+3. Card qua một phép thử: chạy AI 2 với một câu hỏi cố định ba lần. Hai lần trả lời cuối phải
+   giống hệt nhau, lần cuối xong trong 2 giây và khớp gần như tuyệt đối với đáp án đã đo trước.
+
+Trong các card qua phép thử, ứng dụng chọn card trả lời nhanh nhất. Không card nào qua thì dùng
+CPU. GPU lỗi trước khi lô chạy thì ứng dụng chuyển ngay sang lựa chọn kế tiếp; GPU lỗi bị bỏ qua
+10 phút rồi mới thử lại. Mỗi lô chạy trọn trên một thiết bị. Trợ lý soạn bộ tiêu chí luôn chạy
+bằng CPU.
+
+Kết quả trên GPU có thể khác CPU chút ít. Đo trên 24 CV phát triển với một laptop RTX 4060: 130/142
+tiêu chí (91,5%) cho cùng mức; thời gian trung bình mỗi CV khoảng 307 giây trên CPU và 70 giây trên
+CUDA.
+
+### Quản trị viên cần cài gì
+
+Bộ cài chỉ có bản chạy CPU. **Phiên bản này chưa có nút cài runtime GPU trong ứng dụng.** Muốn
+dùng GPU, cần đặt tay một thư mục runtime vào thư mục dữ liệu:
+
+- `%LOCALAPPDATA%\org.coursework.agencycv\runtime-cuda\` cho card NVIDIA, hoặc
+- `%LOCALAPPDATA%\org.coursework.agencycv\runtime-vulkan\` cho Vulkan.
+
+Thư mục phải chứa **đúng** các tệp mà tệp kê tương ứng ghim, lấy từ gói chính thức của llama.cpp
+bản b11681: `llama-b11681-bin-win-cuda-13.4-x64.zip` cùng `cudart-llama-bin-win-cuda-13.4-x64.zip`
+cho CUDA, hoặc `llama-b11681-bin-win-vulkan-x64.zip` cho Vulkan. Thiếu tệp, sai mã, hay có thêm
+một tệp `ggml*.dll` không nằm trong tệp kê thì ứng dụng bỏ qua GPU đó và chạy CPU.
+
+Việc dựng thư mục này hiện cần người có mã nguồn dự án: lệnh `uv run python -m scripts.gpu_backend
+install cuda --zip {gói llama} --zip {gói cudart} --runtime-root {thư mục runtime-cuda}` (hoặc
+`install vulkan --zip {gói llama} --runtime-root {thư mục runtime-vulkan}`) kiểm SHA-256 của gói
+tải về và chỉ chép các tệp cần. Sau đó chép thư mục vào thư mục dữ liệu, đóng rồi mở lại ứng dụng.
+Ứng dụng tự đặt lại quyền của thư mục đó cho riêng tài khoản này.
+
+Máy cũng cần driver của card đồ họa. Tài liệu dự án chưa ghi phiên bản driver tối thiểu.
+
+Các DLL CUDA của NVIDIA không do dự án phân phối. Người dùng tự lấy từ nguồn chính thức và theo
+điều khoản của NVIDIA.
+
+### Biết AI đang chạy bằng gì
+
+Màn hình chưa hiện AI đang chạy bằng CPU hay GPU. Bạn xem được ở thư mục
+`%LOCALAPPDATA%\org.coursework.agencycv\tmp\ai-inputs\local-ai\`:
+
+- `ai1.log`, `ai2.log`: lần chạy bằng CPU;
+- `ai1-cuda.log`, `ai2-cuda.log`: lần chạy bằng CUDA;
+- `ai1-vulkan.log`, `ai2-vulkan.log`: lần chạy bằng Vulkan.
+
+Mỗi tệp bị ghi đè ở lần chạy sau trên cùng thiết bị. Lưu ý: `ai2-cuda.log` và `ai2-vulkan.log` cũng
+được ghi bởi phép thử card (điều kiện 3 ở trên), kể cả khi card bị loại và lô chạy bằng CPU. Vì vậy
+có tệp `ai2-{gpu}.log`, hay tệp đó mới sửa, không chứng tỏ lô đã chạy trên card đó. Hãy dựa vào
+`ai1-cuda.log` hay `ai1-vulkan.log` mới sửa (AI 1 chỉ chạy khi lô đã chọn thiết bị), hoặc so giờ
+sửa của cả bộ tệp `ai1*.log`: tệp mới nhất cho biết thiết bị vừa dùng.
+
+Mỗi đề xuất AI cũng lưu bản chạy (ví dụ `b11681` cho CPU, `b11681-cuda` cho CUDA) trong cơ sở dữ
+liệu, nhưng giao diện chưa hiện thông tin này.
+
+---
+
+## 6. Nâng cấp lên phiên bản mới
+
+> **Trước khi nâng cấp, hãy biết:** phiên bản này chưa có sao lưu cho quản trị viên. Bản sao tự
+> động trước nâng cấp chỉ chứa cơ sở dữ liệu (không có CV) và chưa có lệnh khôi phục. Sau khi bản
+> mới đã chuyển cơ sở dữ liệu, bản cũ không mở được nữa. Chỉ nâng cấp khi người phụ trách dự án yêu
+> cầu, và kiểm tra ổ chứa thư mục dữ liệu còn trống ít nhất bằng cỡ thư mục `pg\` cộng 64 MiB.
+
+### Các bước
+
+1. Nhận bộ cài mới và so mã SHA-256 như ở [mục 2](#2-cài-đặt).
+2. Đóng cửa sổ ứng dụng và chờ khoảng một phút để ứng dụng tắt hẳn.
+3. Chạy bộ cài mới (tiếng Anh). Trang chọn thư mục phải là thư mục cài cũ; giữ nguyên hoặc chọn
+   lại đúng thư mục đó, rồi bấm **Install**. Nếu ứng dụng vẫn đang chạy, bộ cài báo (bằng tiếng
+   Anh) và yêu cầu đóng; làm theo rồi cài tiếp. Trước khi chép tệp, bộ cài dừng cơ sở dữ liệu của
+   bản cài này, rồi xóa cả thư mục `payload\` cũ để không sót tệp nào của bản trước.
+4. Mở ứng dụng. Lần mở đầu sau nâng cấp, ứng dụng tự chuyển cơ sở dữ liệu sang cấu trúc mới
+   (migration). Thư mục dữ liệu được giữ nguyên.
+
+Đến nay việc nâng cấp mới được kiểm thử bằng mã, chưa thử giữa hai bộ cài phát hành thật, vì chưa
+có bộ cài thứ hai.
+
+### Bản sao trước nâng cấp
+
+Ngay trước khi đổi cấu trúc cơ sở dữ liệu, ứng dụng chép toàn bộ cơ sở dữ liệu ra
+`backups\before-upgrade.dump` trong thư mục dữ liệu, kèm `before-upgrade.json` ghi phiên bản cấu
+trúc trước và sau, thời điểm, số byte và mã SHA-256. Bản sao được ghi dưới tên tạm và được kiểm đọc
+được rồi mới đổi sang tên thật.
+
+- **Chỉ có khi cần**: cơ sở dữ liệu mới tạo, hoặc đã đúng phiên bản, thì không chép.
+- **Chỉ chứa cơ sở dữ liệu**, không chứa tệp CV trong `documents\`.
+- **Chỉ giữ một bản**: lần nâng cấp sau thay bản trước.
+- **Tự xóa** khi đủ 7 ngày, hoặc khi có một lần xóa ứng viên sau lúc tạo bản sao (để không còn tệp
+  nào làm sống lại người đã bị xóa). Ứng dụng kiểm việc này mỗi lần mở, mỗi phút khi đang mở, và
+  lúc đóng. Khi ứng dụng không mở, không có gì xóa bản sao: nếu không mở ứng dụng trong 30 ngày,
+  bản sao chứa dữ liệu cá nhân vẫn nằm trên đĩa suốt 30 ngày đó.
+- Bản sao chứa dữ liệu cá nhân và không được mã hóa riêng. Thư mục `backups\` chỉ tài khoản Windows
+  này mở được.
+- **Phiên bản này chưa có lệnh khôi phục từ bản sao này.** Bản sao chỉ dành cho việc khôi phục tại
+  chỗ, trên đúng máy này, khi có lệnh khôi phục ở phiên bản sau.
+
+### Kiểm tra chỗ trống và khi nâng cấp thất bại
+
+Trước khi chép, ứng dụng kiểm ổ đĩa còn trống ít nhất bằng cỡ cơ sở dữ liệu cộng 64 MiB.
+
+- Thiếu chỗ: "Ổ đĩa không đủ chỗ để sao lưu dữ liệu trước khi nâng cấp. Hãy giải phóng thêm dung
+  lượng rồi mở lại ứng dụng. Dữ liệu chưa bị thay đổi."
+- Chép hỏng: "Không sao lưu được dữ liệu trước khi nâng cấp nên ứng dụng chưa nâng cấp. Dữ liệu
+  chưa bị thay đổi; hãy mở lại ứng dụng, hoặc cài lại phiên bản trước để dùng tiếp."
+
+Trong cả hai trường hợp, ứng dụng **không** đổi cấu trúc cơ sở dữ liệu. Dữ liệu còn nguyên như bản
+cũ để lại. Bạn giải phóng chỗ rồi mở lại, hoặc cài lại bản cũ để dùng tiếp.
+
+Việc chuyển cơ sở dữ liệu sang cấu trúc mới (migration) được làm trọn một lần: hoặc xong hết, hoặc
+không thay đổi gì. Nếu lỗi, dữ liệu vẫn như bản cũ để lại, và ứng dụng báo "Không khởi động được
+các dịch vụ của ứng dụng." kèm mã `DATABASE_MIGRATION_FAILED`. Khi đó, gửi mã lỗi và các tệp trong
+thư mục nhật ký ([mục 9](#9-nhật-ký-và-khi-gặp-sự-cố)) cho người phụ trách dự án. Cài lại bản cũ thì
+dùng tiếp được.
+
+### Không quay về bản cũ sau khi đã nâng cấp
+
+Khi bản mới đã chuyển cơ sở dữ liệu xong, bản cũ không mở được nữa. Cài lại bản cũ lên thì ứng
+dụng báo "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới đó." và
+không đụng vào dữ liệu.
+
+---
+
+## 7. Xóa dữ liệu theo yêu cầu
+
+Khi một ứng viên yêu cầu xóa dữ liệu, hoặc hồ sơ đã hết hạn đồng ý, quản trị viên xóa vĩnh viễn
+dữ liệu của ứng viên đó trong ứng dụng. Ứng dụng không tự xóa.
+
+### Ở đâu trong ứng dụng
+
+- Nút **Xóa vĩnh viễn dữ liệu** trên hồ sơ ứng viên, hoặc
+- nút **Xóa vĩnh viễn** trong danh sách **Hồ sơ hết hạn đồng ý** ở màn **Ứng viên**.
+
+Chỉ quản trị viên thấy các nút này. Với chính sách xóa mặc định do ứng dụng tạo, việc xóa luôn
+được cho phép, nên bình thường nút luôn hiện. Nếu một dòng ghi "Chính sách xóa của hồ sơ không cho
+phép xóa", hồ sơ đó gắn với một chính sách không cho xóa. Phiên bản này không đổi được chính sách
+đã gắn; ghi lại số hồ sơ và báo người phụ trách dự án. Các bước chi tiết
+ở [Hướng dẫn sử dụng, mục 17](HUONG_DAN_SU_DUNG.md#17-xóa-dữ-liệu-theo-yêu-cầu-và-hồ-sơ-hết-hạn-đồng-ý).
+Tóm tắt: hộp thoại **Xóa vĩnh viễn dữ liệu ứng viên** mở ra, gõ XÓA vào ô **Nhập XÓA để xác nhận**,
+rồi bấm **Xóa vĩnh viễn**.
+
+### Bị xóa những gì
+
+Hộp thoại ghi: "Xóa vĩnh viễn mọi dữ liệu của ứng viên này: thông tin liên hệ, nguồn và đồng ý,
+mọi hồ sơ ứng tuyển, tệp CV, dữ kiện, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm tra công
+bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa."
+
+- Các dòng dữ liệu của ứng viên trong cơ sở dữ liệu bị xóa ngay, cùng một lần, không có chuyện xóa
+  dở.
+- Tệp CV PDF trong `documents\` bị xóa khỏi đĩa. Khi xong hết, ứng dụng báo "Đã xóa vĩnh viễn dữ
+  liệu của ứng viên, kể cả tệp CV trên máy."
+- Nếu có tệp chưa xóa được, ứng dụng báo "Đã xóa dữ liệu trong cơ sở dữ liệu. Một số tệp CV trên
+  máy chưa xóa xong; ứng dụng sẽ xóa tiếp khi quản trị viên mở lại danh sách hết hạn đồng ý." Hãy
+  mở lại danh sách **Hồ sơ hết hạn đồng ý** cho tới khi dòng "Còn {n} lần xóa đang chờ xóa tệp CV
+  trên máy." biến mất.
+- Công ty, vị trí, JD và bộ tiêu chí không bị xóa; chúng không phải dữ liệu của ứng viên.
+- Ứng dụng giữ một bản ghi rằng đã có một lần xóa, không kèm dữ liệu của người đó.
+
+### Không bị xóa
+
+- Tệp CSV đã xuất ra máy. Bạn phải tự xóa chúng.
+- Bản in hay tệp PDF mà nhân viên đã tự lưu từ hộp thoại in.
+
+Thiết kế cơ sở dữ liệu ghi rõ: xóa trong cơ sở dữ liệu không tự xóa các dấu vết còn trên đĩa hay
+trong bản sao lưu. Riêng bản sao trước nâng cấp thì được xử lý tự động, xem dưới.
+
+### Bản sao trước nâng cấp sau một lần xóa
+
+Nếu thư mục dữ liệu đang có `backups\before-upgrade.dump`, bản sao đó bị xóa sau một lần xóa ứng
+viên: trong vòng khoảng một phút nếu ứng dụng đang mở, chậm nhất là lúc đóng ứng dụng hoặc lần mở
+sau. Nếu lúc mở ứng dụng mà không xóa được bản sao (ví dụ một chương trình khác đang mở tệp),
+ứng dụng không mở và báo
+"Không xóa được bản sao lưu cũ trong thư mục dữ liệu (thư mục backups). Hãy đóng chương trình đang
+mở tệp đó rồi mở lại ứng dụng."
+
+### Việc quản trị viên nên làm đều đặn
+
+- **Mỗi tuần**: đăng nhập bằng tài khoản quản trị viên, mở màn **Ứng viên**, xem danh sách **Hồ sơ
+  hết hạn đồng ý** và xóa các hồ sơ không còn được phép giữ. Đồng ý của ứng viên chỉ có hạn tối đa
+  7 ngày, nên danh sách này đầy lên nhanh.
+- **Ít nhất mỗi tháng**: đăng nhập bằng tài khoản quản trị viên. Chính sách riêng tư mặc định có
+  hiệu lực một năm và chỉ tự gia hạn khi một quản trị viên bắt đầu phiên trong 30 ngày cuối. Nếu
+  không, chính sách hết hiệu lực và nhân viên không thêm được ứng viên. Muốn chắc chắn, mở **Cài
+  đặt** và bấm **Tạo hoặc gia hạn chính sách**.
+- **Mỗi tháng**: xem ổ chứa thư mục dữ liệu (thường là ổ C:) còn trống bao nhiêu (mục 1). Khi ổ
+  gần đầy, ứng dụng từ chối nhận CV mới.
+
+---
+
+## 8. Sao lưu và khôi phục
+
+**Phiên bản này chưa có chức năng sao lưu và khôi phục cho quản trị viên.** Chức năng này đang được
+làm. Khi có, nó sẽ sao lưu cơ sở dữ liệu cùng tệp CV ra một thư mục bạn chọn.
+
+Cho tới lúc đó:
+
+- **Bản sao duy nhất** là bản sao tự động trước nâng cấp ([mục 6](#6-nâng-cấp-lên-phiên-bản-mới)).
+  Bản này chỉ có sau một lần nâng cấp, không chứa tệp CV, và chưa có lệnh khôi phục. Nó bị xóa ở
+  lần mở, lần kiểm mỗi phút hoặc lần đóng ứng dụng đầu tiên sau khi bản sao đủ 7 ngày (hoặc sau một
+  lần xóa ứng viên); nếu không mở ứng dụng thì bản sao còn nằm trên đĩa.
+- **Chép thư mục dữ liệu không phải cách sao lưu được hỗ trợ.** Tài liệu đóng gói của dự án không
+  mô tả cách này, và bản chép không mở được trên máy hay tài khoản Windows khác (mục 3).
+- Phiên bản này chưa có lệnh lấy lại khóa khi mất tệp trong `secrets\` hoặc khi mật khẩu Windows
+  bị quản trị viên đặt lại.
+
+> **Hiện không có cách nào lấy lại dữ liệu nếu máy gặp sự cố.** Hỏng ổ đĩa, mất hoặc hỏng máy, cài
+> lại Windows, xóa tài khoản Windows hay quản trị viên đặt lại mật khẩu Windows đều có thể làm mất
+> toàn bộ dữ liệu: ứng viên, điểm chấm, CV.
+
+Việc bạn làm được hôm nay để giảm rủi ro mất dữ liệu:
+
+- Chỉ nhập dữ liệu tổng hợp (giả định), đúng quy định của phiên bản này
+  ([mục 10](#10-giới-hạn-của-phiên-bản-này)). Không nhập dữ liệu nào mà đơn vị không chấp nhận mất.
+- Giữ nguyên máy và tài khoản Windows đã cài. Không để quản trị viên Windows đặt lại mật khẩu của
+  tài khoản này; người dùng nên tự đổi mật khẩu của mình.
+- Không xóa hay sửa tệp trong thư mục dữ liệu bằng tay.
+- Khi gỡ cài đặt, không chọn ô xóa dữ liệu ứng dụng nếu còn cần dữ liệu.
+- Giữ đủ chỗ trống trên ổ để lần nâng cấp sau tạo được bản sao trước nâng cấp.
+
+---
+
+## 9. Nhật ký và khi gặp sự cố
+
+### Nhật ký nằm ở đâu
+
+Thư mục `%LOCALAPPDATA%\org.coursework.agencycv\logs\` gồm:
+
+| Tệp                                  | Ghi gì                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `api.log`                            | Lỗi và cảnh báo của phần xử lý (API). Ghi nối tiếp qua các lần mở.                        |
+| `postgresql.log`, `postgresql.log.1` | Nhật ký của cơ sở dữ liệu. Khi quá 5 MiB, tệp cũ được đổi tên thành `.1` lúc mở ứng dụng. |
+| `initdb.log`                         | Lần tạo cơ sở dữ liệu gần nhất.                                                           |
+| `pg_ctl.log`                         | Kết quả của lệnh khởi động hoặc dừng cơ sở dữ liệu gần nhất (lệnh sau ghi đè lệnh trước). |
+| `pg_dump.log`, `pg_restore.log`      | Lần tạo và kiểm bản sao trước nâng cấp gần nhất.                                          |
+| `standalone-error.log`               | Chi tiết của lỗi không lường trước (mã `INTERNAL_ERROR`).                                 |
+
+Nhật ký các lần chạy mô hình AI nằm ở `tmp\ai-inputs\local-ai\` ([mục 5](#5-chạy-ai-bằng-gpu)).
+
+Nhật ký không ghi mật khẩu hay câu lệnh SQL. Dự án chưa kiểm chứng rằng nhật ký không bao giờ chứa
+chữ trích từ CV, nên hãy xem qua trước khi gửi nhật ký cho người khác.
+
+### Hộp báo lỗi khi mở ứng dụng
+
+Khi ứng dụng không mở được, Windows hiện một hộp báo lỗi có tiêu đề "Quản lý hồ sơ tuyển dụng".
+Hộp ghi lý do, rồi dòng "Mã lỗi: {mã}" và "Nhật ký: {thư mục log}". Trước khi bấm **OK**, nhấn
+Ctrl+C: Windows chép toàn bộ chữ trong hộp, rồi bạn dán (Ctrl+V) vào Notepad để giữ mã lỗi và đường
+dẫn. Bấm **OK** thì ứng dụng đóng. Để mở thư mục nhật ký, dán đường dẫn đó vào thanh địa chỉ của
+File Explorer, hoặc gõ `%LOCALAPPDATA%\org.coursework.agencycv\logs`. Mở tệp `.log` bằng Notepad.
+
+| Câu trong hộp báo lỗi                                                                                                                                                  | Mã lỗi                                       | Việc nên làm                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Ứng dụng đang chạy trong một cửa sổ khác của tài khoản này."                                                                                                          | `ALREADY_RUNNING`, `API_ALREADY_RUNNING`     | Dùng cửa sổ đang mở. Nếu không thấy cửa sổ nào, chờ một lát rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản Windows khác."                                                              | `SECRETS_UNREADABLE`, `SECRETS_MISSING`      | Mở ứng dụng bằng đúng tài khoản Windows, trên đúng máy đã cài. Phiên bản này chưa có cách lấy lại khóa (mục 3, mục 8).                                                                                                                                                                                                                                                                                                                                                          |
+| "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."                                                                                     | `PATH_NOT_SUPPORTED_BY_POSTGRESQL`           | Thư mục cài (tên mặc định có dấu) hoặc thư mục dữ liệu (khi tên tài khoản Windows có dấu) có chữ có dấu mà máy này không đọc được (mục 1). Câu lỗi ghi "thư mục dữ liệu" dù nguyên nhân có thể là thư mục cài. Gỡ bản đã cài (không chọn ô xóa dữ liệu) rồi cài lại vào thư mục không dấu, ví dụ `%LOCALAPPDATA%\CVManager`. Nếu chính thư mục dữ liệu có dấu thì phiên bản này chưa sửa được: cài dưới một tài khoản Windows có tên không dấu, hoặc báo người phụ trách dự án. |
+| "Thư mục dữ liệu phải nằm trên ổ NTFS cố định của máy, không qua liên kết thư mục."                                                                                    | `DOCUMENT_STORAGE_ROOT_UNAVAILABLE`          | Thư mục dữ liệu không nằm trên ổ đĩa gắn trong máy (ổ NTFS cố định, ví dụ ổ C: thông thường), bị "trỏ" sang chỗ khác bằng liên kết thư mục (junction), hoặc tài khoản khác ghi được vào (mục 3). Báo người phụ trách dự án.                                                                                                                                                                                                                                                     |
+| "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới đó."                                                                                | `DATABASE_NEWER_THAN_APPLICATION`            | Cài lại phiên bản mới hơn (mục 6).                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| "Ổ đĩa không đủ chỗ để sao lưu dữ liệu trước khi nâng cấp. Hãy giải phóng thêm dung lượng rồi mở lại ứng dụng. Dữ liệu chưa bị thay đổi."                              | `UPGRADE_BACKUP_NO_ROOM`                     | Giải phóng chỗ trên ổ rồi mở lại (mục 6).                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| "Không sao lưu được dữ liệu trước khi nâng cấp nên ứng dụng chưa nâng cấp. Dữ liệu chưa bị thay đổi; hãy mở lại ứng dụng, hoặc cài lại phiên bản trước để dùng tiếp."  | `UPGRADE_BACKUP_FAILED`                      | Mở lại. Vẫn lỗi thì xem `pg_dump.log`, `pg_restore.log`, hoặc cài lại bản trước.                                                                                                                                                                                                                                                                                                                                                                                                |
+| "Không xóa được bản sao lưu cũ trong thư mục dữ liệu (thư mục backups). Hãy đóng chương trình đang mở tệp đó rồi mở lại ứng dụng."                                     | `UPGRADE_BACKUP_NOT_REMOVED`                 | Đóng chương trình đang mở tệp trong `backups\` rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| "Máy chưa có Microsoft Edge WebView2 Runtime, thành phần Windows mà ứng dụng dùng để hiển thị. Cài bản Evergreen từ trang WebView2 của Microsoft rồi mở lại ứng dụng." | `WEBVIEW2_MISSING`                           | Cài WebView2 Runtime bản Evergreen từ trang của Microsoft rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                           |
+| "Ứng dụng vẫn đang đóng lại sau lần dùng trước. Chờ một lát rồi mở lại."                                                                                               | `STILL_CLOSING`                              | Lần dùng trước chưa đóng xong sau 2 phút chờ. Chờ thêm một lát rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| "Bản cài thiếu tệp. Hãy cài lại ứng dụng."                                                                                                                             | `PAYLOAD_INCOMPLETE`, `RUNTIME_START_FAILED` | Cài lại bằng bộ cài đã so mã SHA-256. Cài lại không xóa thư mục dữ liệu.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| "Không khởi động được các dịch vụ của ứng dụng."                                                                                                                       | Mọi mã khác                                  | Xem phần dưới.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+Khi thư mục cài thiếu hẳn `payload\release.json`, hộp báo lỗi ghi "Nhật ký: -": ứng dụng dừng
+trước khi chạy phần nào, nên không có nhật ký. Cài lại ứng dụng.
+
+### Với câu "Không khởi động được các dịch vụ của ứng dụng."
+
+Câu này đi kèm nhiều mã khác nhau. Một số mã hay gặp:
+
+- `START_TIMEOUT`: lần mở quá 10 phút mà chưa xong.
+- `API_EXITED`, `API_FAILED`, `API_START_TIMEOUT`, `API_NOT_READY`: phần xử lý không chạy được hoặc
+  tự dừng quá hai lần. Xem `api.log`.
+- `DATABASE_STOPPED`, `CLUSTER_START_FAILED`, `CLUSTER_DAMAGED`, `CLUSTER_INITIALIZATION_FAILED`:
+  cơ sở dữ liệu không chạy được hoặc tự dừng. Xem `postgresql.log`, `pg_ctl.log` và `initdb.log`.
+- `CLUSTER_VERSION_UNSUPPORTED`: cơ sở dữ liệu trong `pg\` không phải của PostgreSQL 18.
+- `RUNTIME_STOPPED`: phần chạy nền dừng mà không để lại mã. Xem `api.log` và `postgresql.log`.
+- `JOB_OBJECT_UNAVAILABLE`, `WINDOW_UNAVAILABLE`: Windows không cho ứng dụng tạo nhóm tiến trình
+  hoặc cửa sổ chính. Mở lại ứng dụng; vẫn lỗi thì gửi mã lỗi cho người phụ trách dự án.
+- `DATABASE_MIGRATION_FAILED`: chuyển cơ sở dữ liệu sang cấu trúc mới thất bại (mục 6).
+- `DATA_DIRECTORY_UNAVAILABLE`: không ghi được vào thư mục dữ liệu.
+- `LOOPBACK_PORT_UNAVAILABLE`: không tìm được cổng mạng nội bộ còn trống.
+- `INTERNAL_ERROR`: lỗi không lường trước. Chi tiết ở `standalone-error.log`.
+
+Cách làm chung:
+
+1. Ghi lại mã lỗi.
+2. Đóng hộp báo lỗi, chờ khoảng một đến hai phút rồi mở lại ứng dụng. Ứng dụng được thiết kế để lần mở sau làm tiếp
+   từ chỗ dở, không để lại gì ghi dở.
+3. Vẫn lỗi thì mở thư mục log theo đường dẫn trong hộp báo lỗi, xem tệp liên quan, rồi gửi mã lỗi
+   cùng tệp log cho người phụ trách dự án.
+
+Nếu ứng dụng đang mở mà phần xử lý hay cơ sở dữ liệu dừng hẳn, cửa sổ đóng lại và hộp báo lỗi
+cũng hiện như trên.
+
+### Cổng mạng nội bộ và chạy một bản
+
+- Cơ sở dữ liệu và phần xử lý mỗi thứ dùng một cổng trên địa chỉ 127.0.0.1, chọn trong khoảng
+  20000–48999. Ứng dụng dùng lại cổng của lần trước nếu còn trống, nếu không thì chọn cổng trống
+  khác và lưu vào `state.json`. Bạn không cần cấu hình gì.
+- Cổng của phần xử lý được giữ độc quyền, nên chương trình khác không giả làm ứng dụng được. Nếu
+  chương trình khác chiếm đúng cổng đó trước, ứng dụng không khởi động (hộp báo lỗi ghi mã
+  `API_EXITED`, còn `api.log` ghi `OWNED_PORT_UNAVAILABLE`). Mở lại thì ứng dụng chọn cổng trống
+  khác.
+- Chỉ một bản ứng dụng chạy cho một thư mục dữ liệu. Mở lần hai thì cửa sổ cũ được đưa lên trước.
+  Nếu bản cũ đang đóng, bản mới chờ tối đa 2 phút; quá thời gian thì báo `STILL_CLOSING`.
+
+---
+
+## 10. Giới hạn của phiên bản này
+
+- **Chỉ chạy offline trên một máy.** Không có bản web, không có máy chủ trung tâm, không chia sẻ dữ
+  liệu giữa các máy.
+- **Chỉ dùng dữ liệu tổng hợp.** Cấu hình chỉ chấp nhận dữ liệu tổng hợp (giả định). Không đưa hồ
+  sơ ứng viên thật vào ứng dụng.
+- **AI chưa qua kiểm định độc lập.** Dự án không công bố độ chính xác của AI. AI chỉ đề xuất; nhân
+  viên quyết định.
+- **Không đặt lại hay đổi được mật khẩu**, kể cả của quản trị viên duy nhất (mục 2).
+- **Chưa có sao lưu và khôi phục cho quản trị viên**, và chưa có lệnh khôi phục từ bản sao trước
+  nâng cấp (mục 6, mục 8).
+- **Không khôi phục hay chuyển dữ liệu sang máy khác**, kể cả sang tài khoản Windows khác trên cùng
+  máy (mục 3).
+- **Chưa có lệnh lấy lại khóa** khi mất tệp trong `secrets\` hay khi mật khẩu Windows bị đặt lại.
+- **Không có chữ ký số.** Windows SmartScreen cảnh báo khi cài (mục 2).
+- **Chưa có bản portable** (bản chạy không cần cài). Chỉ có bộ cài.
+- **Runtime GPU phải đặt tay**; chưa có nút cài trong ứng dụng, và màn hình chưa cho biết AI chạy
+  bằng CPU hay GPU (mục 5).
+- **Chưa kiểm định trên máy Windows sạch, ngắt mạng**, và chưa thử nâng cấp giữa hai bộ cài phát
+  hành thật.
+- **Ô xóa dữ liệu khi gỡ cài đặt** dùng chữ mặc định, không cảnh báo rằng nó xóa vĩnh viễn toàn bộ
+  dữ liệu (mục 2).

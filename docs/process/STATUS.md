@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật 08/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 10/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -17,6 +17,39 @@ Quyết định của chủ dự án còn hiệu lực:
   xác nhận; ứng dụng không tự xóa.
 - Giấy phép mã nguồn: MIT (08/12/2026).
 - Mô hình AI giao bằng gói riêng, không nằm trong bộ cài (08/12/2026); xem mục 6 phần "Còn lại".
+- Sao lưu và khôi phục (09/12/2026):
+  - bản sao lưu của quản trị viên chưa mã hóa trong đợt này, và ứng dụng cùng tài liệu phải ghi rõ
+    điều đó; mã hóa kèm khóa khôi phục in ra giấy để PR sau;
+  - Cài đặt nhắc xóa bản sao lưu cũ hơn 30 ngày, ứng dụng không tự xóa;
+  - khôi phục khi cụm cơ sở dữ liệu hỏng là một lệnh trong hướng dẫn vận hành, không phải nút trên
+    hộp báo lỗi;
+  - chỉ khôi phục tại chỗ, không khôi phục sang máy hay tài khoản Windows khác.
+
+## Đang làm
+
+Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
+đâu. Cập nhật lần cuối: 10/12/2026.
+
+- **PR A – hàng rào quyền riêng tư (migration `0059_privacy_fence`)**, nhánh
+  `claude/backup-restore`, **PR #54** đã mở:
+  - mã ở commit `e33bd43f`; 11 lỗi rà soát (một lỗi nặng: rút đồng ý sau khi sửa thông tin liên
+    hệ thì khôi phục bản cũ làm ứng viên có lại đồng ý) đã sửa ở `9c82ea27`;
+  - lượt rà soát độc lập kiểm lại các bản sửa thêm hai lỗi nhỏ, đã sửa ở `92dfa236`;
+  - Codex góp ý một lỗi P2, đã sửa ở `10e01ddb`: tệp CV của người đã xóa phải được dọn lại ở lần
+    khởi động sau, nếu lần trước dừng giữa chừng;
+  - ở máy, trên `10e01ddb`: `tests/auth` 739 đạt, `tests/python` 2061 đạt, `tests/standalone`
+    9 đạt; `tests/database` 94 đạt trên `9c82ea27`, các commit sau không đổi migration. Hai bộ
+    `tests/auth` và `tests/database` phải chạy bằng hai lệnh riêng, vì cùng khai báo
+    `--database-config`;
+  - đang chờ CI trên GitHub và Codex rà commit cuối, sau đó hỏi chủ dự án trước khi merge.
+- **PR #53 – hướng dẫn vận hành:** CI đạt. Codex mới rà commit đầu; chờ Codex rà commit cuối rồi
+  hỏi chủ dự án trước khi merge.
+- **Tiếp theo:**
+  - PR B: lệnh `backup`, `restore` và `recover-secrets`;
+  - PR C: màn sao lưu và khôi phục trong Cài đặt, kèm lời nhắc 30 ngày;
+  - bổ sung mục 8 của hướng dẫn vận hành.
+- **Bản thiết kế sao lưu và khôi phục** (revision 3) chưa nằm trong repository. Nó sẽ vào
+  `docs/design/` cùng PR B.
 
 ## Đã xong
 
@@ -168,10 +201,14 @@ sẽ làm; mỗi mục một PR.
 ### 3. Sao lưu và khôi phục (phase 38)
 
 - Hiện chỉ có `scripts/demo_snapshot.py` cho dữ liệu demo.
-- Còn thiếu: lệnh hoặc màn hình sao lưu cho quản trị viên (dump cơ sở dữ liệu, PDF, manifest,
-  phiên bản schema) ra thư mục tự chọn; khôi phục được trên máy mới (gắn lại thư mục tài liệu);
-  nhật ký xóa ngoài cơ sở dữ liệu để bản sao lưu cũ hơn một lần xóa không làm sống lại dữ liệu
-  đã xóa (DAT-007); test sao lưu, xóa, khôi phục trên PostgreSQL thật.
+- Còn thiếu (đang làm, xem phần "Đang làm"):
+  - nhật ký xóa ngoài cơ sở dữ liệu, để bản sao lưu cũ hơn một lần xóa không làm sống lại dữ liệu
+    đã xóa (DAT-007): PR A;
+  - lệnh sao lưu cho quản trị viên (dump cơ sở dữ liệu, PDF, manifest, phiên bản schema) ra thư
+    mục tự chọn, và lệnh khôi phục tại chỗ: PR B;
+  - màn hình sao lưu và khôi phục trong Cài đặt: PR C;
+  - test sao lưu, xóa, khôi phục trên PostgreSQL thật.
+- Theo quyết định ngày 09/12/2026, không khôi phục sang máy hay tài khoản Windows khác.
 
 ### 4. Xuất PDF (REP-002) (xong, PR #38)
 
@@ -225,8 +262,10 @@ sẽ làm; mỗi mục một PR.
 - Test đầu-cuối trên dev stack thật (không giả lập API) cho cả luồng chấm điểm.
 - Quét lỗ hổng phụ thuộc (pip-audit, npm audit, cargo audit); rà log không chứa chữ CV hay bí mật;
   rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768).
-- Hướng dẫn sử dụng tiếng Việt cho nhân viên; hướng dẫn vận hành (cài, dữ liệu nằm đâu, GPU,
-  sao lưu/khôi phục, nâng cấp, xóa dữ liệu); bảng truy vết yêu cầu → mã/test/bằng chứng.
+- Đã có: hướng dẫn sử dụng (`docs/guide/HUONG_DAN_SU_DUNG.md`) và hướng dẫn vận hành
+  (`docs/guide/HUONG_DAN_VAN_HANH.md`: cài, dữ liệu nằm đâu, mô hình AI, GPU, nâng cấp, xóa dữ
+  liệu, sự cố). Còn lại: thêm phần sao lưu/khôi phục vào hướng dẫn vận hành khi chức năng đó xong;
+  bảng truy vết yêu cầu → mã/test/bằng chứng.
 - Kiểm định trên máy Windows sạch, ngắt mạng, cho cả bộ cài và bản portable (cần máy hoặc VM
   sạch).
 
