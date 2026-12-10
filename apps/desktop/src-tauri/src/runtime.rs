@@ -322,6 +322,9 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         "RESTORE_ROLLBACK_FAILED" => {
             "Khôi phục bị dừng giữa chừng và chưa đưa được dữ liệu cũ về. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để thử hoàn tác, hoặc liên hệ người hỗ trợ."
         }
+        "BACKUP_IN_PROGRESS" => {
+            "Đang sao lưu hoặc khôi phục dữ liệu bằng lệnh. Chờ lệnh chạy xong rồi mở lại ứng dụng."
+        }
         "RESTORE_UNFINISHED" => {
             "Đã khôi phục dữ liệu nhưng chưa dọn xong kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để hoàn tất."
         }
@@ -401,6 +404,7 @@ mod tests {
             "SECRETS_REJECTED",
             "RESTORE_ROLLBACK_FAILED",
             "RESTORE_UNFINISHED",
+            "BACKUP_IN_PROGRESS",
         ] {
             let text = failure_text(code, logs);
             assert!(

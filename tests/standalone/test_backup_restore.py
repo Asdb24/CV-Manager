@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -31,6 +32,7 @@ from backup_workspace import (
 )
 from cv_api.standalone import backup, cluster, journal, restore, startup, upgrade
 from cv_api.standalone import secrets as sealed
+from cv_api.standalone.ansi import ansi_safe
 from standalone_fixture import Installation, call, installed
 from test_supervised_run import Supervised
 from test_upgrade_backup import allowed
@@ -57,6 +59,24 @@ def make_backup(installation: Installation, *options: str) -> Path:
     result = installation.run("backup", "--to", str(backup_root(installation)), *options)
     assert result.code == 0, (result.error, installation.logs())
     return Path(result.value["backup"]["folder"])
+
+
+def pg_restore(installation: Installation, *arguments: str) -> str:
+    return subprocess.run(  # noqa: S603 - PostgreSQL's own program
+        [str(installation.postgres_bin / "pg_restore.exe"), *arguments],
+        capture_output=True,
+        check=True,
+        timeout=300,
+    ).stdout.decode("utf-8", "replace")
+
+
+def listing(installation: Installation, dump: Path) -> str:
+    return pg_restore(installation, "--list", ansi_safe(dump))
+
+
+def dump_script(installation: Installation, dump: Path) -> str:
+    """The archive as the SQL script pg_restore would run: the data in clear text."""
+    return pg_restore(installation, "--file=-", ansi_safe(dump))
 
 
 def counts(installation: Installation, candidate: UUID) -> tuple[int, int]:
@@ -101,6 +121,17 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
                 "SELECT instance_id,tenant_id,'local',%s FROM cv.auth_installation",
                 (store.root_binding(),),
             )
+        # A staff account made through the API leaves a retry receipt keyed by command_secret.
+        admin.post(
+            "/staff/v1/users",
+            {"login_name": "tuyendung", "role": "recruiter", "password": "synthetic-password-1"},
+        )
+        with superuser(installation) as db:
+            command_secret = db.execute(
+                "SELECT command_secret FROM cv.auth_installation"
+            ).fetchone()
+            digests = [row[0] for row in db.execute("SELECT payload_digest FROM cv.auth_command")]
+        assert command_secret is not None and digests
         before = fingerprint(installation)
         old_token = admin.token
 
@@ -124,7 +155,14 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
         }
         assert manifest["documents"]["quarantined"] == 1
         assert manifest["installation"]["storage_binding"] == store.root_binding()
-        assert "không được mã hóa" in (folder / backup.README).read_text("utf-8").lower()
+        readme = (folder / backup.README).read_text("utf-8")
+        assert "không được mã hóa" in readme.lower()
+        assert "argon2" in made["notice"] and "argon2" in readme
+        # No retry receipt of a staff command: their digests are quick to guess passwords
+        # against. The key travels, but the restored data gets a new one (below).
+        script = dump_script(installation, folder / backup.DUMP)
+        assert "TABLE DATA cv auth_command" not in listing(installation, folder / backup.DUMP)
+        assert all(digest not in script for digest in digests)
         # Only this Windows account may open the backup folder and what is in it.
         assert len(allowed(folder)) == len(allowed(folder / backup.DUMP)) == 1
         # Neither the journal copy nor the manifest names anyone.
@@ -212,6 +250,14 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
         )
         assert status == 401
         admin.token = admin.login(prepared["api_origin"])
+        # Staff commands work with the restored data's new key.
+        admin.post(
+            "/staff/v1/users",
+            {"login_name": "tuyendung2", "role": "recruiter", "password": "synthetic-password-2"},
+        )
+        with superuser(installation) as db:
+            rotated = db.execute("SELECT command_secret FROM cv.auth_installation").fetchone()
+        assert rotated is not None and rotated != command_secret and len(rotated[0]) >= 43
         stop(run)
     finally:
         if run.process.poll() is None:
@@ -228,8 +274,8 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
 
 def test_lost_journal_after_an_older_restore_keeps_the_erasure(installation: Installation) -> None:
     """Back up before A exists and after; erase A; restore the older backup and lose the
-    journal file: the database keeps the fence, and restoring the newer backup keeps A
-    erased."""
+    journal file: the database keeps the fence, and restoring the newer backup right away
+    keeps A erased."""
     layout = layout_of(installation)
     run = Supervised(installation)
     try:
@@ -250,6 +296,12 @@ def test_lost_journal_after_an_older_restore_keeps_the_erasure(installation: Ins
         assert layout.restore_request.is_file()
         refused = installation.run("backup", "--to", str(backup_root(installation)))
         assert (refused.code, refused.error) == (3, "RESTORE_PENDING")
+        # What the Settings panel lists: both backups were made before the erasure, so
+        # restoring either would apply it again.
+        listed = installation.done("backup-inspect", "--from", str(backup_root(installation)))
+        changes = {item["folder"]: item["changes_after"] for item in listed["backups"]}
+        assert changes[str(older)]["erasure"] == changes[str(newer)]["erasure"] == 1
+        assert {item["compatible"] for item in listed["backups"]} == {"same"}
         stop(run)
     finally:
         if run.process.poll() is None:
@@ -258,10 +310,13 @@ def test_lost_journal_after_an_older_restore_keeps_the_erasure(installation: Ins
     assert installation.done("restore", "--pending")["restored"]["created"]
     assert not layout.restore_request.exists()
     assert installation.done("restore", "--pending") == {"restored": None}
+
+    # The journal file is lost and nothing starts before the next restore: the restore itself
+    # writes the current database's fence into the file before it replaces that database.
     layout.erasure_journal.unlink()
-    installation.done("prepare")
+    restored = installation.done("restore", "--from", str(newer))["restored"]
+    assert restored["replayed"]["erasure"] == 1
     assert [record.kind for record in journal.read(layout).records] == ["erasure"]
-    installation.done("restore", "--from", str(newer))
     installation.done("prepare")
     assert counts(installation, erased) == (0, 0)
 
@@ -361,6 +416,25 @@ def test_interrupted_backups_and_restores_leave_the_old_data_or_the_new(
     assert not databases(installation) & {restore.RESTORING, restore.PREVIOUS}
     assert store_files(installation) == files
 
+    # The new data fails its checks after the swap: the old data is put back.
+    failed = installation.run("restore", "--from", str(folder), "--fail-at", "raise:swapped")
+    assert (failed.code, failed.error) == (3, "RESTORE_FAILED")
+    assert not layout.restore_state.exists() and not layout.restore_work.exists()
+    installation.done("prepare")
+    assert has(installation, after)
+    assert not databases(installation) & {restore.RESTORING, restore.PREVIOUS, restore.FAILED}
+    # The same, stopped between putting the old data back and dropping the failed copy: the
+    # next start finishes the rollback and drops it.
+    stopped = installation.run(
+        "restore", "--from", str(folder), "--fail-at", "raise:swapped,rolled-back"
+    )
+    assert stopped.code == 9, stopped.error
+    assert restore.FAILED in databases(installation)
+    assert installation.done("prepare")["restore"] == "rolled_back"
+    assert has(installation, after)
+    assert not databases(installation) & {restore.RESTORING, restore.PREVIOUS, restore.FAILED}
+    assert store_files(installation) == files
+
     # Stopped once the new data is proven: the next start completes it. The store lost a
     # document the backup has; only that one is gathered, never the erased person's.
     (objects_folder(installation) / kept_file.hex).unlink()
@@ -432,6 +506,8 @@ def test_a_newer_backup_is_refused_and_the_copy_before_an_upgrade_restores(
     # A backup the newer version made is refused before anything is touched.
     refused = installation.run("restore", "--from", str(newer))
     assert (refused.code, refused.error) == (3, "BACKUP_NEWER_THAN_APPLICATION")
+    [listed] = installation.done("backup-inspect", "--from", str(newer))["backups"]
+    assert listed["compatible"] == "newer"
     assert not layout.restore_state.exists() and not layout.restore_work.exists()
     installation.run("prepare")  # refused again, but the database server runs
     assert has(installation, after)
@@ -482,6 +558,10 @@ def test_damaged_busy_and_foreign_backups_are_refused(installation: Installation
         if run.process.poll() is None:
             run.process.kill()
         run.process.wait(timeout=60)
+    # Opening the application while a command holds the cluster says so.
+    with startup.owning(layout), startup.backing_up(layout):
+        refused = installation.run("run")
+    assert (refused.code, refused.error) == (3, "BACKUP_IN_PROGRESS")
     installation.done("prepare")
     after = sentinel(installation)
     written = layout.erasure_journal.read_bytes()
@@ -502,6 +582,9 @@ def test_damaged_busy_and_foreign_backups_are_refused(installation: Installation
     with installed() as other:
         other.done("prepare")
         foreign = make_backup(other)
+        installation.done("prepare")
+        [listed] = installation.done("backup-inspect", "--from", str(foreign))["backups"]
+        assert listed["compatible"] == "other_installation"
         refused = installation.run("restore", "--from", str(foreign))
         assert (refused.code, refused.error) == (3, "BACKUP_FROM_OTHER_INSTALLATION")
     assert layout.erasure_journal.read_bytes() == written
@@ -525,6 +608,8 @@ def test_damaged_busy_and_foreign_backups_are_refused(installation: Installation
 
 
 def test_a_damaged_cluster_is_restored_only_on_request(installation: Installation) -> None:
+    """The cluster does not start and the owner's secret is lost as well: recover-secrets
+    cannot help, and the restore with --accept-unsynced-journal replaces both."""
     layout = layout_of(installation)
     run = Supervised(installation)
     try:
@@ -541,7 +626,13 @@ def test_a_damaged_cluster_is_restored_only_on_request(installation: Installatio
         if run.process.poll() is None:
             run.process.kill()
         run.process.wait(timeout=60)
-    (installation.data / "pg" / "global" / "pg_control").unlink()
+    control = installation.data / "pg" / "global" / "pg_control"
+    control.unlink()
+    secrets_folder = installation.data / "secrets"
+    (secrets_folder / sealed.OWNER).unlink()
+    runtime_secret = (secrets_folder / sealed.RUNTIME).read_bytes()
+    refused = installation.run("recover-secrets")
+    assert (refused.code, refused.error) == (3, "CLUSTER_START_FAILED")
 
     # The current fence cannot be read: only on request, and only with a whole journal.
     refused = installation.run("restore", "--from", str(folder))
@@ -553,18 +644,48 @@ def test_a_damaged_cluster_is_restored_only_on_request(installation: Installatio
     assert (refused.code, refused.error) == (3, "RESTORE_JOURNAL_UNAVAILABLE")
     layout.erasure_journal.write_bytes(kept_journal)
 
-    # Stopped half-way: the damaged cluster is put back as it was, not the empty new one.
+    # In place only, also here: another installation's backup is refused before anything moves.
+    with installed() as other:
+        other.done("prepare")
+        foreign = make_backup(other)
+        refused = installation.run("restore", "--from", str(foreign), "--accept-unsynced-journal")
+    assert (refused.code, refused.error) == (3, "BACKUP_FROM_OTHER_INSTALLATION")
+    assert not list(installation.data.glob("pg.damaged-*")) and not layout.restore_state.exists()
+    assert not control.exists()
+
+    # Stopped half-way: the damaged cluster and the secrets are put back as they were, not
+    # the empty new cluster and the new secrets.
     stopped = installation.run("restore", *accept, "--fail-at", "swapped")
     assert stopped.code == 9, stopped.error
     assert list(installation.data.glob("pg.damaged-*"))
     refused = installation.run("prepare")
-    assert (refused.code, refused.error) == (3, "CLUSTER_START_FAILED")
+    assert (refused.code, refused.error) == (3, "SECRETS_MISSING")
     assert not list(installation.data.glob("pg.damaged-*"))
-    assert not (installation.data / "pg" / "global" / "pg_control").exists()
+    assert not control.exists()
+    assert not (secrets_folder / sealed.OWNER).exists()
+    assert (secrets_folder / sealed.RUNTIME).read_bytes() == runtime_secret
 
-    restored = installation.done("restore", *accept)["restored"]
-    assert restored["replayed"]["erasure"] == 1
-    assert "restore" not in installation.done("prepare")
+    # Stopped after the old cluster was removed and before the phase file was: the next
+    # start completes it.
+    stopped = installation.run("restore", *accept, "--fail-at", "finishing")
+    assert stopped.code == 9, stopped.error
+    assert not list(installation.data.glob("pg.damaged-*")) and layout.restore_state.exists()
+    assert installation.done("prepare")["restore"] == "completed"
+    assert not layout.restore_state.exists()
+    assert not list(secrets_folder.glob("*.before-restore"))
     assert counts(installation, erased) == (0, 0)
     assert counts(installation, kept) == (1, 1)
-    assert not list(installation.data.glob("pg.damaged-*"))
+
+    # The application opens on the restored data with the new secrets.
+    run = Supervised(installation)
+    try:
+        prepared = run.expect("prepared")
+        run.expect("ready")
+        admin.login(prepared["api_origin"])
+        stop(run)
+    finally:
+        if run.process.poll() is None:
+            run.process.kill()
+        run.process.wait(timeout=60)
+    restored = installation.done("restore", "--from", str(folder))["restored"]
+    assert restored["replayed"]["erasure"] == 1

@@ -11,9 +11,14 @@ import json
 import os
 import sys
 
-# Set by the command line from --fail-at (tests only): the process ends at once, with code 9,
-# when it reaches this point, as a power cut would end it.
+# Set by the command line from --fail-at (tests only), a comma-separated list of points. At a
+# point named as it is, the process ends at once with code 9, as a power cut would end it; at
+# one named "raise:<point>", the step fails there with an unexpected error.
 FAIL_AT: str | None = None
+
+
+class InjectedFailure(RuntimeError):
+    """The failure --fail-at raise:<point> asks for (tests only)."""
 
 
 def report(stage: str, done: int | None = None, total: int | None = None) -> None:
@@ -25,7 +30,10 @@ def report(stage: str, done: int | None = None, total: int | None = None) -> Non
 
 
 def checkpoint(point: str) -> None:
-    if FAIL_AT == point:
+    points = (FAIL_AT or "").split(",")
+    if point in points:
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(9)
+    if "raise:" + point in points:
+        raise InjectedFailure(point)

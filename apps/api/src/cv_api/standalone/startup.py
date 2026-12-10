@@ -9,7 +9,7 @@ import json
 import msvcrt
 import os
 from collections.abc import Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import asdict, dataclass
 
 from cv_foundation.document_storage import LocalFileStorage
@@ -79,6 +79,29 @@ def owning(layout: Layout) -> AbstractContextManager[None]:
 def backing_up(layout: Layout) -> AbstractContextManager[None]:
     """Held by `backup` and `restore`: one of them at a time."""
     return exclusive(layout, layout.backup_lock.name, "BACKUP_BUSY")
+
+
+def _backup_running(layout: Layout) -> bool:
+    try:
+        with backing_up(layout):
+            return False
+    except StandaloneError as error:
+        return error.code == "BACKUP_BUSY"
+
+
+@contextmanager
+def owning_to_run(layout: Layout) -> Iterator[None]:
+    """`owning`, for `run`. A backup made while the application was closed, or a restore,
+    holds run.lock for minutes; the application opened meanwhile says that, not that it is
+    already open in another window."""
+    with ExitStack() as stack:
+        try:
+            stack.enter_context(owning(layout))
+        except StandaloneError as error:
+            if error.code == "ALREADY_RUNNING" and _backup_running(layout):
+                raise StandaloneError("BACKUP_IN_PROGRESS") from None
+            raise
+        yield
 
 
 def cluster_up(layout: Layout) -> tuple[int, OwnerPasswords]:

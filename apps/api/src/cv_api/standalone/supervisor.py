@@ -35,7 +35,7 @@ from cv_api.standalone import cluster, installation, journal, secrets, upgrade
 from cv_api.standalone.cli import OPTIONS, prepare, settings_of
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
-from cv_api.standalone.startup import owning
+from cv_api.standalone.startup import owning_to_run
 
 BOUND_SECONDS = 120
 READY_SECONDS = 120
@@ -271,7 +271,7 @@ class Run:
     def run(self) -> None:
         self.layout.ensure()
         # Refused here, nothing has been touched: the cleanup below belongs to the owner only.
-        with owning(self.layout):
+        with owning_to_run(self.layout):
             self._own()
 
     def _own(self) -> None:

@@ -22,6 +22,7 @@ and README.txt say so. The application never deletes a finished backup.
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
@@ -30,6 +31,7 @@ import subprocess
 import time
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
+from ctypes import wintypes
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,19 +59,24 @@ MANIFEST, DUMP, DOCUMENTS = "manifest.json", "database.dump", "documents"
 JOURNAL_COPY, README = "erasure-journal.jsonl", "README.txt"
 ABSENT_REASONS = ("erased", "cleaned", "invalidated")
 CHUNK = 1024 * 1024
+COMMAND_RECEIPTS = "cv.auth_command"
+DRIVE_REMOTE = 4
 # Room kept free at the destination besides the backup itself.
 FREE_MARGIN = 64 * 1024 * 1024
 # How long a document store held by the running application's maintenance is waited for.
 STORE_WAIT_SECONDS = 30.0
 NOTICE = (
-    "Bản sao lưu chứa dữ liệu cá nhân thật, không được mã hóa. Hãy cất ở nơi an toàn và tự "
-    "xóa khi không còn cần; chỉ khôi phục bằng ứng dụng này, trên đúng máy và tài khoản này."
+    "Bản sao lưu chứa dữ liệu cá nhân thật, không được mã hóa, kèm mã băm mật khẩu (argon2) "
+    "của các tài khoản ứng dụng. Hãy cất ở nơi an toàn và tự xóa khi không còn cần; chỉ khôi "
+    "phục bằng ứng dụng này, trên đúng máy và tài khoản này."
 )
 README_TEXT = """Bản sao lưu dữ liệu của CV Manager, tạo lúc {created} (giờ UTC).
 
 Thư mục này chứa dữ liệu cá nhân thật của ứng viên và của người dùng ứng dụng: hồ sơ, tệp
-PDF, tài khoản. Dữ liệu KHÔNG được mã hóa. Hãy cất nó ở nơi chỉ người có trách nhiệm mở được,
-và tự xóa thư mục khi không còn cần; ứng dụng không tự xóa bản sao lưu.
+PDF, tài khoản. Dữ liệu KHÔNG được mã hóa. Nó cũng chứa mã băm mật khẩu (argon2) của mọi tài
+khoản ứng dụng: ai có thư mục này có thể thử đoán mật khẩu, nên mật khẩu yếu dễ lộ. Hãy cất nó
+ở nơi chỉ người có trách nhiệm mở được, và tự xóa thư mục khi không còn cần; ứng dụng không tự
+xóa bản sao lưu.
 
 Chỉ khôi phục bằng chính ứng dụng CV Manager. Khi khôi phục, ứng dụng xóa lại những người đã bị
 xóa và áp lại những lần rút đồng ý, thu hồi chính sách xảy ra sau thời điểm sao lưu. Nếu ai đó
@@ -523,6 +530,10 @@ def _dump(layout: Layout, port: int, password: str, snapshot: str, target: Path)
             [
                 ansi_safe(layout.tool("pg_dump")),
                 "--format=custom",
+                # Retry receipts of staff commands: their digests are keyed hashes of the
+                # passwords staff accounts were created with, far quicker to guess against
+                # than the argon2 hashes. Nothing needs them after a restore.
+                f"--exclude-table-data={COMMAND_RECEIPTS}",
                 f"--snapshot={snapshot}",
                 "--host=127.0.0.1",
                 f"--port={port}",
@@ -727,6 +738,63 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
                 raise
 
 
+def remote(path: Path) -> bool:
+    """Whether the folder is on a network share. Its server keeps an access list written
+    here but checks it against its own accounts, so a list naming only this account can shut
+    the very session that wrote it out."""
+    text = str(path)
+    if text.startswith("\\\\"):
+        return True
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetVolumePathNameW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    kernel.GetVolumePathNameW.restype = wintypes.BOOL
+    kernel.GetDriveTypeW.argtypes = [wintypes.LPCWSTR]
+    kernel.GetDriveTypeW.restype = wintypes.UINT
+    volume = ctypes.create_unicode_buffer(32768)
+    if not kernel.GetVolumePathNameW(text, volume, len(volume)):
+        # Cannot tell: treated as remote, so no list is written that could lock us out.
+        return True
+    return bool(kernel.GetDriveTypeW(volume.value) == DRIVE_REMOTE)
+
+
+def _open_up(folder: Path) -> None:
+    """Give the folder back an access list everyone may use, so that it can be removed."""
+    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    advapi.SetNamedSecurityInfoW.argtypes = [
+        wintypes.LPWSTR,
+        ctypes.c_int,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+    advapi.SetNamedSecurityInfoW.restype = wintypes.DWORD
+    dacl, unprotected = 0x4, 0x20000000
+    advapi.SetNamedSecurityInfoW(str(folder), 1, dacl | unprotected, None, None, None, None)
+
+
+def _protect(partial: Path) -> bool:
+    """Restrict the folder to this account where the volume allows it, and prove this
+    account can still write in it before any personal data goes there. False on a network
+    share (left as it is) and on FAT or exFAT (no access list)."""
+    if remote(partial):
+        return False
+    try:
+        protect_directory(partial)
+        protected = private(partial)
+    except OSError:
+        return False
+    probe = partial / ".cv-backup-probe"
+    try:
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError:
+        _open_up(partial)
+        raise StandaloneError("BACKUP_DESTINATION_ACL_UNSUPPORTED") from None
+    return protected
+
+
 def _fill(
     layout: Layout,
     port: int,
@@ -739,12 +807,7 @@ def _fill(
     final: Path,
     damage: bool,
 ) -> dict[str, Any]:
-    try:
-        protect_directory(partial)
-        protected = private(partial)
-    except OSError:
-        # FAT and exFAT have no access list: the backup is still made, and says so.
-        protected = False
+    protected = _protect(partial)
     report("database")
     dump_bytes, dump_sha256 = _dump(
         layout, port, owner.cluster_admin, snapshot.identifier, partial / DUMP
@@ -758,6 +821,8 @@ def _fill(
     absent = _explain(layout, port, owner, failed)
     gone = {key for key, _ in absent}
     copied = tuple(document for document in snapshot.documents if document.key not in gone)
+    # What committed since the snapshot reaches the journal before it is copied.
+    journal.reconcile(layout, port, owner.cluster_admin, full=False)
     records, journal_bytes, journal_sha256 = _copy_journal(layout, partial / JOURNAL_COPY)
     readme = README_TEXT.format(created=created.isoformat(timespec="seconds")).encode("utf-8")
     _write(partial / README, readme)

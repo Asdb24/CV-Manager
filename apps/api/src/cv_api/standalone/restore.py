@@ -41,6 +41,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from secrets import token_urlsafe
 from typing import Any, Literal
 from uuid import UUID
 
@@ -82,6 +83,7 @@ DAMAGE = frozenset(
         "CLUSTER_CONNECTION_FAILED",
     }
 )
+SECRETS_LOST = frozenset({"SECRETS_MISSING", "SECRETS_UNREADABLE"})
 # Codes kept as they are when a restore is undone; any other failure is RESTORE_FAILED.
 EXPLAINED = frozenset(
     {
@@ -116,7 +118,14 @@ class State:
     started: str
     source: str
     schema: str
+    # Only on a damaged cluster: the name the old cluster folder was set aside under.
     damaged: str | None = None
+    # Only on a damaged cluster: there was no cluster folder to set aside, so undoing the
+    # restore removes the new one.
+    fresh: bool = False
+    # Only on a damaged cluster whose secrets were lost too: new ones were sealed, and these
+    # files did not exist before (the others were kept aside as <name>.before-restore).
+    absent_secrets: list[str] | None = None
 
 
 def read_state(layout: Layout) -> State | None:
@@ -130,7 +139,7 @@ def read_state(layout: Layout) -> State | None:
         state = State(**raw)
     except TypeError:
         raise StandaloneError("RESTORE_ROLLBACK_FAILED") from None
-    damaged = state.damaged
+    damaged, absent = state.damaged, state.absent_secrets
     if (
         state.phase not in PHASES
         or not all(isinstance(value, str) for value in (state.started, state.source, state.schema))
@@ -138,6 +147,15 @@ def read_state(layout: Layout) -> State | None:
             damaged is None
             or (isinstance(damaged, str) and re.fullmatch(DAMAGED_NAME, damaged) is not None)
         )
+        or not isinstance(state.fresh, bool)
+        or not (
+            absent is None
+            or (
+                isinstance(absent, list)
+                and all(name in (secrets.OWNER, secrets.RUNTIME) for name in absent)
+            )
+        )
+        or ((state.fresh or absent is not None) and damaged is None)
     ):
         raise StandaloneError("RESTORE_ROLLBACK_FAILED")
     return state
@@ -216,13 +234,18 @@ def _admin(port: int, owner: OwnerPasswords) -> Iterator[Connection]:
 
 
 def _roll_back_databases(port: int, owner: OwnerPasswords) -> None:
+    """Put cv_manager_previous back as cv_manager. Every step can run again after a stop:
+    a database that is not there any more was already dealt with."""
     with _admin(port, owner) as connection:
-        _terminate(connection, cluster.DATABASE, PREVIOUS, RESTORING)
+        _terminate(connection, cluster.DATABASE, PREVIOUS, RESTORING, FAILED)
+        # Left by a rollback stopped between its rename and its drop.
+        _drop(connection, FAILED)
         if _exists(connection, PREVIOUS):
             pairs = [(PREVIOUS, cluster.DATABASE)]
             if _exists(connection, cluster.DATABASE):
                 pairs.insert(0, (cluster.DATABASE, FAILED))
             _rename(connection, *pairs)
+            checkpoint("rolled-back")
             _drop(connection, FAILED)
         _drop(connection, RESTORING)
 
@@ -237,7 +260,7 @@ def recover_files(layout: Layout) -> Recovered | None:
     if state is None or state.damaged is None or state.phase == "confirmed":
         return None
     try:
-        _undo_reinitialization(layout, state.damaged)
+        _undo_reinitialization(layout, state)
     except (OSError, StandaloneError):
         raise StandaloneError("RESTORE_ROLLBACK_FAILED") from None
     _clear(layout)
@@ -245,14 +268,40 @@ def recover_files(layout: Layout) -> Recovered | None:
     return "rolled_back"
 
 
-def _undo_reinitialization(layout: Layout, damaged: str) -> None:
-    aside = layout.data / damaged
-    if cluster.initialized(layout):
-        cluster.stop(layout)
-    if aside.exists():
+def _stop_quietly(layout: Layout) -> None:
+    """Stop this installation's server if it can be stopped. One that cannot is reported by
+    the step that needs it gone (removing or moving its folder fails)."""
+    try:
+        if cluster.initialized(layout):
+            cluster.stop(layout)
+    except StandaloneError:
+        pass
+
+
+def _secret_aside(layout: Layout, name: str) -> Path:
+    return layout.secrets / (name + ".before-restore")
+
+
+def _undo_reinitialization(layout: Layout, state: State) -> None:
+    """Put the damaged cluster, and the secrets it was used with, back as they were. Every step
+    can run again: when the cluster was never set aside, data\\pg is still the original and is
+    left alone."""
+    if state.damaged is None:
+        return
+    aside = layout.data / state.damaged
+    if aside.exists() or state.fresh:
+        _stop_quietly(layout)
         if layout.cluster.exists():
             shutil.rmtree(layout.cluster)
-        os.replace(aside, layout.cluster)
+        if aside.exists():
+            os.replace(aside, layout.cluster)
+    if state.absent_secrets is not None:
+        for name in (secrets.OWNER, secrets.RUNTIME):
+            kept = _secret_aside(layout, name)
+            if kept.exists():
+                os.replace(kept, layout.secrets / name)
+            elif name in state.absent_secrets:
+                (layout.secrets / name).unlink(missing_ok=True)
 
 
 def recover_database(layout: Layout, port: int, owner: OwnerPasswords) -> Recovered | None:
@@ -286,8 +335,9 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
         # The restored data's fence rows (the backup's and the replayed ones) reach the file.
         journal.reconcile(layout, port, owner.cluster_admin, full=False)
         with _admin(port, owner) as connection:
-            _terminate(connection, PREVIOUS)
+            _terminate(connection, PREVIOUS, FAILED)
             _drop(connection, PREVIOUS)
+            _drop(connection, FAILED)
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
             rows = connection.execute(
                 "SELECT object_key,byte_count,content_digest FROM cv.file_intent"
@@ -301,14 +351,23 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
             store.cleanup_object(key)
             store.assert_absent(key)
         if state.damaged is not None:
-            # The old cluster holds personal data, some of it possibly erased since.
-            shutil.rmtree(layout.data / state.damaged)
-    except (OSError, StorageError, psycopg.Error) as error:
+            # The old cluster holds personal data, some of it possibly erased since. Gone
+            # already when an earlier run of this step stopped later on.
+            aside = layout.data / state.damaged
+            shutil.rmtree(aside, ignore_errors=True)
+            if aside.exists():
+                raise OSError("damaged cluster not removed")
+            for name in (secrets.OWNER, secrets.RUNTIME):
+                _secret_aside(layout, name).unlink(missing_ok=True)
+        checkpoint("finishing")
+        _clear(layout)
+    except (OSError, StorageError, psycopg.Error, StandaloneError) as error:
         # The restored data is in place and proven; what is left is tried again at the
         # next start.
+        if isinstance(error, StandaloneError) and error.code.startswith("SECRETS_"):
+            raise
         note(layout, event="failed", stage="finish", error=type(error).__name__)
         raise StandaloneError("RESTORE_UNFINISHED") from None
-    _clear(layout)
     note(layout, event="completed")
 
 
@@ -537,9 +596,22 @@ def _recover_earlier(layout: Layout) -> None:
         finish(layout, port, owner, opened.store)
 
 
+def _starts(layout: Layout) -> bool:
+    """Whether the cluster's server runs or can be started; no password is needed for that."""
+    try:
+        cluster.require_supported(layout)
+        if cluster.running_port(layout) is None:
+            cluster.start(layout, ports.choose(startup.read_ports(layout).postgres))
+    except StandaloneError:
+        return False
+    return True
+
+
 def _readable(layout: Layout) -> tuple[int, OwnerPasswords] | None:
     """The current cluster started and its database read, or None when it is damaged. A
-    secret that cannot be read or is refused is not damage: recover-secrets is for that."""
+    secret that cannot be read or is refused is not damage while the cluster itself starts:
+    recover-secrets is for that. Lost secrets on a cluster that does not start either are
+    part of the damage: the damaged-cluster path seals new ones."""
     if not cluster.initialized(layout):
         return None
     try:
@@ -550,6 +622,9 @@ def _readable(layout: Layout) -> tuple[int, OwnerPasswords] | None:
                 connection.execute("SELECT count(*) FROM cv.privacy_fence").fetchone()
     except StandaloneError as error:
         if error.code in DAMAGE:
+            note(layout, event="damaged", code=error.code)
+            return None
+        if error.code in SECRETS_LOST and not _starts(layout):
             note(layout, event="damaged", code=error.code)
             return None
         raise
@@ -634,20 +709,39 @@ def _restore_damaged(
     found = journal.read(layout)
     if not found.present or found.damaged:
         raise StandaloneError("RESTORE_JOURNAL_UNAVAILABLE")
-    owner = secrets.owner(layout.secrets)
-    runtime_password = secrets.runtime(layout.secrets)
     if not source.pre_upgrade:
         _check_damaged_installation(layout, source)
+    absent: list[str] | None = None
+    try:
+        owner = secrets.owner(layout.secrets)
+        runtime_password = secrets.runtime(layout.secrets)
+    except StandaloneError as error:
+        if error.code not in SECRETS_LOST:
+            raise
+        # The damaged cluster is replaced, so its passwords are not needed: new ones are
+        # sealed for the new cluster, and the old files are kept aside until confirmation.
+        owner = secrets.OwnerPasswords(token_urlsafe(32), token_urlsafe(32))
+        runtime_password = token_urlsafe(32)
+        names = (secrets.OWNER, secrets.RUNTIME)
+        absent = [name for name in names if not (layout.secrets / name).exists()]
     damaged = "pg.damaged-" + datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    state = replace(state, phase="reinitializing", damaged=damaged)
+    state = replace(
+        state,
+        phase="reinitializing",
+        damaged=damaged,
+        fresh=not layout.cluster.exists(),
+        absent_secrets=absent,
+    )
     write_state(layout, state)
     try:
-        try:
-            cluster.stop(layout)
-        except StandaloneError:
-            pass  # a cluster that cannot even be stopped is not running
+        _stop_quietly(layout)
         if layout.cluster.exists():
             os.replace(layout.cluster, layout.data / damaged)
+        if absent is not None:
+            for name in (secrets.OWNER, secrets.RUNTIME):
+                if (layout.secrets / name).exists():
+                    os.replace(layout.secrets / name, _secret_aside(layout, name))
+            secrets.replace(layout.secrets, owner, runtime_password)
         cluster.discard_leftovers(layout)
         cluster.initialize(layout, owner.cluster_admin)
         port = ports.choose(startup.read_ports(layout).postgres)
@@ -662,7 +756,7 @@ def _restore_damaged(
         journal.reconcile(layout, port, owner.cluster_admin, full=True)
         _check_room(work, _store(layout, port))
     except BaseException as error:
-        _fail_damaged(layout, damaged, error)
+        _fail_damaged(layout, state, error)
         raise AssertionError("unreachable") from None
     return _stage_and_swap(work)
 
@@ -683,9 +777,9 @@ def _check_damaged_installation(layout: Layout, source: Source) -> None:
         raise StandaloneError("BACKUP_FROM_OTHER_INSTALLATION")
 
 
-def _fail_damaged(layout: Layout, damaged: str, error: BaseException) -> None:
+def _fail_damaged(layout: Layout, state: State, error: BaseException) -> None:
     try:
-        _undo_reinitialization(layout, damaged)
+        _undo_reinitialization(layout, state)
         _clear(layout)
     except (OSError, StandaloneError):
         raise StandaloneError("RESTORE_ROLLBACK_FAILED") from None
@@ -707,7 +801,7 @@ def _undo(work: _Run, error: BaseException) -> None:
     """Put the old data back (step 15) and report why the restore stopped."""
     try:
         if work.state.damaged is not None:
-            _undo_reinitialization(work.layout, work.state.damaged)
+            _undo_reinitialization(work.layout, work.state)
         else:
             _roll_back_databases(work.port, work.owner)
         _clear(work.layout)
@@ -879,6 +973,14 @@ def _prove(work: _Run) -> None:
         # A session signed out after the backup must not become valid again.
         connection.execute(
             "UPDATE cv.staff_session SET revoked_at=clock_timestamp() WHERE revoked_at IS NULL"
+        )
+        # The key of staff command receipts travels in the backup, which leaves the locked data
+        # folder; the receipts themselves do not (backup.COMMAND_RECEIPTS). The restored data
+        # gets a key of its own, so the one in the backup keys nothing that exists.
+        connection.execute(
+            "UPDATE cv.auth_installation SET command_secret=%s "
+            "WHERE singleton AND command_secret IS NOT NULL",
+            (token_urlsafe(32),),
         )
         required = [
             backup.Document(UUID(str(key)), int(str(size)), str(sha256))

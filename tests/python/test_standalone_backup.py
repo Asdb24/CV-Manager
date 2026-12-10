@@ -305,3 +305,58 @@ def test_a_refused_password_is_told_apart_from_other_failures() -> None:
     )
     assert cluster.login_refused(refused)
     assert not cluster.login_refused(psycopg.OperationalError("connection refused"))
+
+
+def test_changes_after_counts_only_records_later_than_the_backup() -> None:
+    created = datetime(2026, 12, 9, 8, 30, tzinfo=UTC)
+    records = (
+        journal.Record("erasure", uuid4(), uuid4(), created.replace(minute=29)),
+        journal.Record("erasure", uuid4(), uuid4(), created.replace(minute=31)),
+        journal.Record("withdrawal", uuid4(), uuid4(), created.replace(hour=9)),
+        journal.Record("policy_revocation", uuid4(), uuid4(), created),
+    )
+    assert backup._changes_after(records, created) == {
+        "erasure": 1,
+        "withdrawal": 1,
+        "policy_revocation": 0,
+    }
+
+
+def test_a_network_share_gets_no_access_list(tmp_path: Path) -> None:
+    assert backup.remote(Path("\\\\server\\share\\Sao lưu"))
+    assert not backup.remote(tmp_path)
+
+
+def test_the_restore_phase_names_its_damaged_cluster_and_secrets(tmp_path: Path) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    state = restore.State(
+        "reinitializing",
+        "2026-12-09T08:00:00+00:00",
+        "D:\\x",
+        "0059",
+        "pg.damaged-20261209-080000",
+        fresh=True,
+        absent_secrets=["owner.secret"],
+    )
+    restore.write_state(place, state)
+    assert restore.read_state(place) == state
+    for damaged in (
+        {"fresh": True},
+        {"absent_secrets": ["../x"]},
+        {"fresh": "yes", "damaged": "pg.damaged-20261209-080000"},
+    ):
+        raw = {"phase": "staging", "started": "", "source": "", "schema": "", **damaged}
+        place.restore_state.write_text(json.dumps(raw), encoding="utf-8")
+        with pytest.raises(StandaloneError) as caught:
+            restore.read_state(place)
+        assert code(caught) == "RESTORE_ROLLBACK_FAILED"
+
+
+def test_a_failure_can_be_injected_at_a_named_point(monkeypatch: pytest.MonkeyPatch) -> None:
+    from cv_api.standalone import events
+
+    monkeypatch.setattr(events, "FAIL_AT", "raise:swapped,other")
+    with pytest.raises(events.InjectedFailure):
+        events.checkpoint("swapped")
+    events.checkpoint("staged")

@@ -43,6 +43,7 @@ class Installation:
     data: Path
     postgres_bin: Path
     python: Path
+    calls: int = 0
 
     def arguments(self, command: str) -> list[str]:
         return [
@@ -63,7 +64,10 @@ class Installation:
         before it are progress events."""
         # Output goes to files: the database server started by `prepare` inherits the
         # handles, and a pipe would keep this reader waiting for it.
-        out, err = self.data.parent / f"{command}.out", self.data.parent / f"{command}.err"
+        # One pair of files per call, kept, so that a test can scan every output.
+        self.calls += 1
+        name = f"{command}-{self.calls}"
+        out, err = self.data.parent / f"{name}.out", self.data.parent / f"{name}.err"
         with out.open("wb") as stdout, err.open("wb") as stderr:
             code = subprocess.run(  # noqa: S603 - this interpreter and module
                 [*self.arguments(command), *options],
@@ -179,7 +183,8 @@ def installed() -> Iterator[Installation]:
     fails with "could not create directory ...: File exists"). The data folder of a real
     installation grants the user by name, which initdb keeps.
     """
-    root = Path(tempfile.gettempdir()) / f"cv-standalone-{uuid4().hex}"
+    # Resolved: on a runner whose TEMP is an 8.3 short name, the commands report long names.
+    root = Path(tempfile.gettempdir()).resolve() / f"cv-standalone-{uuid4().hex}"
     root.mkdir()
     result = make_installation(root)
     try:

@@ -47,7 +47,8 @@ SINGLE_SETTINGS = (
     "log_min_error_statement=panic",
     "log_error_verbosity=terse",
 )
-SINGLE_SECONDS = 120
+# Generous: the log was already replayed by the ordinary server (recover).
+SINGLE_SECONDS = 3600
 VERIFIER = re.compile(r"SCRAM-SHA-256\$[0-9]+:[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+")
 
 
@@ -351,6 +352,13 @@ def recover(layout: Layout) -> dict[str, Any]:
             raise StandaloneError("NOT_PREPARED")
         if _logins_accepted(layout):
             raise StandaloneError("SECRETS_READABLE")
+        # Started once by the ordinary server, which needs no password: a cluster stopped
+        # uncleanly replays its log there and keeps the progress, where single-user mode would
+        # start the replay again at every attempt. A cluster that does not start is damaged:
+        # CLUSTER_START_FAILED, and the way back is a restore (--accept-unsynced-journal).
+        if cluster.running_port(layout) is None:
+            cluster.require_supported(layout)
+            cluster.start(layout, ports.choose(startup.read_ports(layout).postgres))
         cluster.stop(layout)
         if cluster.running_port(layout) is not None:
             raise StandaloneError("CLUSTER_STOP_FAILED")
