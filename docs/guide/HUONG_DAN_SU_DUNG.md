@@ -91,6 +91,9 @@ Nếu quản trị viên thực ra đã được tạo (ví dụ mất phản h�
 Sau khi thiết lập, ứng dụng tự tạo năm chính sách riêng tư mặc định (xem
 [mục 18](#18-cài-đặt)). Không có chúng thì chưa thêm được ứng viên.
 
+Bộ cài không kèm mô hình AI. Chấm tay dùng được ngay. Muốn có đề xuất AI, quản trị viên mở
+**Cài đặt** → **Mô hình AI** để tải hoặc nhập hai tệp mô hình (xem [mục 18](#18-cài-đặt)).
+
 ---
 
 ## 3. Đăng nhập, phiên làm việc, đăng xuất
@@ -801,8 +804,9 @@ trích dẫn, ứng dụng chỉ mở đúng bản CV mà AI đã đọc.
 Nếu hồ sơ đang được AI đọc cho một lượt sàng lọc, ứng dụng báo điều đó. Ước tính của lượt sàng lọc
 chỉ hiện trên bảng sàng lọc, không hiện ở đây.
 
-Mô hình AI do quản trị viên cài đặt và kiểm tra trên máy, theo hướng dẫn vận hành (sẽ có sau). Khi
-AI chưa dùng được, tab hiện "AI chưa khả dụng" kèm lý do. Bạn vẫn chấm tay được theo bộ tiêu chí.
+Mô hình AI do quản trị viên tải hoặc nhập ở **Cài đặt** → **Mô hình AI** (xem
+[mục 18](#18-cài-đặt)). Khi AI chưa dùng được, tab hiện "AI chưa khả dụng" kèm lý do. Bạn vẫn
+chấm tay được theo bộ tiêu chí.
 
 ### Tab Dữ kiện
 
@@ -1004,8 +1008,34 @@ Mở **Cài đặt** ở thanh bên, bằng nút tài khoản góc phải, hoặ
   hạn chính sách**. Hồ sơ cũ giữ phiên bản chính sách đã gắn.
 - **Tài khoản nhân viên** (chỉ quản trị viên): xem [mục 5](#5-tài-khoản-nhân-viên-quản-trị-viên).
 
-Màn Cài đặt chưa có thiết lập AI. Mô hình AI do quản trị viên cài đặt trên máy theo hướng dẫn vận
-hành (sẽ có sau).
+### Mô hình AI (chỉ quản trị viên, bản đã cài)
+
+Phần này chỉ có ở bản cài trên máy, và chỉ quản trị viên thấy. Chấm tay dùng được khi chưa có
+mô hình. Có đủ hai tệp mô hình thì mới có đề xuất AI. Hai tệp nặng tổng khoảng 5,6 GB:
+
+- **AI 1 · đọc CV và đề xuất mức (Qwen3.5 4B)**
+- **AI 2 · kiểm tra căn cứ trích dẫn (LiquidAI d1 3B)**
+
+Mỗi dòng ghi dung lượng, trạng thái và giấy phép của tệp. Trạng thái là một trong: **Đã có**,
+**Chưa có**, **Tải dở n%** hoặc **Tệp hỏng, cần tải hoặc nhập lại**.
+
+Có hai cách lấy mô hình:
+
+1. **Tải về** (cần mạng): ứng dụng tải từ Hugging Face đúng phiên bản đã kiểm, hiện tiến độ từng
+   tệp. Bấm **Dừng** để tạm dừng. Phần đã tải được giữ lại, lần sau bấm **Tải về** sẽ tải tiếp.
+2. **Nhập từ thư mục** (không cần mạng): chép thư mục `CV-Manager-models` từ một máy đã có mô
+   hình vào USB. Cắm USB, bấm **Tìm trên USB**. Nếu tìm thấy, ứng dụng hiện "Tìm thấy gói mô hình
+   ở …" và điền sẵn đường dẫn. Cũng có thể gõ đường dẫn, ví dụ `E:\CV-Manager-models`. Sau đó bấm
+   **Nhập**.
+
+Xong, màn hình hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây)."
+
+Bấm **Kiểm tra tệp** để kiểm tra mã của từng tệp. Việc này có thể mất một đến vài phút. Kết quả
+là "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra.", "Còn thiếu tệp mô hình." hoặc "Có n tệp
+hỏng…". Tệp hỏng thì tải hoặc nhập lại để thay.
+
+Trong lúc đang tải hoặc nhập, bạn có thể rời màn Cài đặt. Khi quay lại, tiến độ và nút **Dừng**
+vẫn hiện.
 
 ---
 
@@ -1110,6 +1140,14 @@ việc bạn nên làm.
 - "Chạy đề xuất AI không thành công" — đọc lý do. Thiếu RAM thì đóng bớt chương trình rồi bấm
   **Chạy lại**. CV quá dài thì chấm tay. Chưa có chữ CV thì bấm **Trích xuất dữ kiện** ở mục
   **Dữ kiện trong CV** rồi bấm **Chạy lại**.
+- "Ổ đĩa không đủ chỗ cho mô hình…" (**Mô hình AI**) — giải phóng dung lượng rồi bấm lại.
+- "Hugging Face không cho tải tệp này…" — nhập gói mô hình từ USB chuẩn bị trên máy khác.
+- "Mất kết nối khi tải…" — bấm **Tải về** để tải tiếp từ chỗ đã dừng.
+- "Tệp nhận được không khớp mã kiểm tra nên đã bị bỏ…" — bấm lại **Tải về**.
+- "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp)." hoặc "…không đúng kích thước, có thể
+  chưa chép xong." — chép lại cả thư mục `CV-Manager-models` rồi bấm **Nhập**.
+- "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được…" — đợi vài phút rồi thử lại.
+- "Đang có một lần tải hoặc nhập khác chạy." — đợi lần đó xong, hoặc bấm **Dừng**.
 - "Chưa có bản chữ của CV" khi chấm ẩn danh — tắt chấm ẩn danh để xem PDF.
 - "Kết quả kiểm tra đã quá hạn giữ trong bộ nhớ; chạy lại kiểm tra." — chạy lại kiểm tra công
   bằng.
@@ -1130,8 +1168,8 @@ việc bạn nên làm.
 - AI chưa qua kiểm định độc lập. Mọi đề xuất phải được nhân viên kiểm tra.
 - Chỉ đăng nhập được trên bản chạy trên máy này. Dữ liệu nằm trên máy và tài khoản Windows đã
   cài.
-- Mô hình AI do quản trị viên cài đặt theo hướng dẫn vận hành (sẽ có sau). Màn Cài đặt chưa có
-  thiết lập AI.
+- Bộ cài không kèm mô hình AI. Quản trị viên tải hoặc nhập mô hình ở **Cài đặt** → **Mô hình
+  AI**.
 - Không đặt lại hay đổi được mật khẩu, kể cả mật khẩu quản trị viên.
 - Không xóa được tài khoản, công ty, vị trí, JD hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo
   phiên bản mới.
