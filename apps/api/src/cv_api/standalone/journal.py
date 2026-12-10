@@ -329,17 +329,41 @@ def replay(
         raise _failed(layout, "replay-result", error) from None
 
 
-def reconcile(layout: Layout, port: int, password: str, *, full: bool) -> Outcome:
+# Files of erased scopes not yet recorded as deleted: what storage maintenance (0043) claims,
+# never the key of a document that is still live. Object keys are random and unique per
+# agency; the store names a file by its key alone, so a live intent of any agency excludes it.
+PENDING_FILES = (
+    "SELECT DISTINCT f.object_key FROM cv.erasure_file f JOIN cv.erasure_request r "
+    "ON (r.tenant_id,r.id)=(f.tenant_id,f.request_id) "
+    "WHERE r.status='files_pending' AND f.deleted_at IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM cv.file_intent i WHERE i.object_key=f.object_key) "
+    "ORDER BY f.object_key"
+)
+
+
+def pending_files(connection: psycopg.Connection[tuple[object, ...]]) -> list[UUID]:
+    rows = connection.execute(PENDING_FILES).fetchall()
+    return [row[0] for row in rows if isinstance(row[0], UUID)]
+
+
+def reconcile(
+    layout: Layout, port: int, password: str, *, full: bool, database: str = cluster.DATABASE
+) -> Outcome:
     """Merge the file and the database. `full` (at a start) also replays the file's records
-    that the database lacks; otherwise (while running) only the file is completed.
+    that the database lacks, and returns the files still to delete: those of the scopes it
+    erased, and those an earlier start replayed but stopped before deleting (the replay had
+    committed, so this start has nothing to replay for them). Otherwise (while running) only
+    the file is completed.
 
     A missing file is always written, empty when there is nothing to fence, so that from the
     first start on a missing file means a lost one."""
     outcome = Outcome()
     with locked(layout):
         journal = read(layout)
-        with cluster.connect(port, cluster.SUPERUSER, password) as connection:
+        with cluster.connect(port, cluster.SUPERUSER, password, database) as connection:
             if not fenced(connection):
+                # A database below 0059 (only a test payload older than this code): no replay
+                # can have run on it, and its outbox belongs to the API's maintenance.
                 return outcome
             try:
                 rows = stored(connection, layout)
@@ -354,6 +378,12 @@ def reconcile(layout: Layout, port: int, password: str, *, full: bool) -> Outcom
                         rows = stored(connection, layout)
             except psycopg.Error as error:
                 raise _failed(layout, "read-fence", error) from None
+            if full:
+                try:
+                    pending = pending_files(connection)
+                except psycopg.Error as error:
+                    raise _failed(layout, "read-outbox", error) from None
+                outcome.removed = list(dict.fromkeys([*outcome.removed, *pending]))
         if journal.damaged:
             aside = repair(layout, union(journal.records, rows))
             note(layout, event="repaired", set_aside=aside.name)

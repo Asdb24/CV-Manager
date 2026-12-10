@@ -419,6 +419,22 @@ def test_a_start_replays_what_only_the_journal_holds_and_removes_the_files(
     stored_file.write_bytes(content)
     assert {record.key for record in records.values()}.isdisjoint(stored(installation))
 
+    # The first start replays and commits, but cannot delete the file (another program holds
+    # it open): the start stops, and says why in the log.
+    with stored_file.open("rb"):
+        refused = installation.run("prepare")
+    assert (refused.code, refused.error) == (3, "ERASURE_REPLAY_FAILED")
+    assert stored_file.exists()
+    failures = [
+        json.loads(line)
+        for line in (layout.logs / "erasure-journal.log").read_text(encoding="utf-8").splitlines()
+    ]
+    assert failures[-1]["stage"] == "remove-files"
+    assert key.hex not in (layout.logs / "erasure-journal.log").read_text(encoding="utf-8")
+    # The journal and the database now agree, so nothing is left to replay; the next start
+    # still finds the erased person's file in the erasure outbox and deletes it.
+    assert stored(installation) == {record.key for record in journal.read(layout).records}
+
     assert installation.done("prepare")["warnings"] == []
     with superuser(installation) as db:
         left = db.execute(

@@ -23,7 +23,8 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 from cv_api.app import create_app
-from cv_api.standalone import upgrade
+from cv_api.standalone import journal, upgrade
+from cv_api.standalone.layout import Layout
 from fastapi.testclient import TestClient
 from phase12_fixture import network_workspace
 from psycopg import sql
@@ -44,6 +45,8 @@ from test_integrity_signals import recruitment
 from test_phase12_backend import Recruitment, checked, setup_recruitment
 from test_phase12_migration import migrate, migration_revision
 from test_screening import acl_snapshot, apply
+
+from scripts.standalone_payload import write_app
 
 __all__ = ["recruitment"]
 
@@ -509,6 +512,59 @@ def test_a_replayed_erasure_counts_as_erased_when_it_was_replayed(
         replayed = db.execute("SELECT replayed_at FROM cv.erasure_request").fetchone()
         assert replayed is not None and replayed[0] > now[0]
         assert upgrade.last_erasure(db) == replayed[0]
+
+
+def test_a_start_finds_the_files_an_earlier_replay_left_on_disk(
+    recruitment: Recruitment, tmp_path: Path
+) -> None:
+    """A replay committed, then the start stopped before the files were deleted. The next
+    start has nothing to replay but still returns those files' keys, and never a key of a
+    document that is still live."""
+    r = recruitment
+    erased = apply(r, "Kiều Văn Sót (hư cấu)")
+    intent = store_upload(r, erased, "a1" * 32)
+    live = store_upload(r, apply(r, "Tô Thị Còn (hư cấu)"), "b2" * 32)
+    [scope] = scopes_of(r, candidate_of(erased))
+    with r.workspace.connect() as db:
+        keys = db.execute(
+            "SELECT id,object_key FROM cv.file_intent WHERE id=ANY(%s)", ([intent, live],)
+        ).fetchall()
+    key_of = {row[0]: row[1] for row in keys}
+    record = Fence("erasure", UUID(r.admin.tenant), scope, datetime.now().astimezone())
+    assert replay(r, record) == [key_of[intent].hex]
+    with r.workspace.connect() as db:
+        # An outbox row naming a live document's key (it cannot happen through the
+        # functions) must still never lead to deleting that document.
+        db.execute(
+            "INSERT INTO cv.erasure_file(tenant_id,request_id,object_key) "
+            "SELECT tenant_id,id,%s FROM cv.erasure_request",
+            (key_of[live],),
+        )
+    layout = Layout.of(write_app(tmp_path / "payload"), tmp_path / "data")
+    layout.data.mkdir(parents=True)
+    layout.logs.mkdir()
+    config = r.workspace.configuration
+
+    def start() -> journal.Outcome:
+        return journal.reconcile(
+            layout,
+            config.port,
+            r.workspace.credentials["cv_cluster_admin"],
+            full=True,
+            database=config.database,
+        )
+
+    outcome = start()
+    assert outcome.replayed == dict.fromkeys(FENCE_KINDS, 0)
+    assert outcome.removed == [key_of[intent]]
+    # Still pending, so asked again at the next start...
+    assert start().removed == [key_of[intent]]
+    # ...until storage maintenance records the file as deleted.
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.erasure_file SET deleted_at=now() WHERE object_key=%s", (key_of[intent],)
+        )
+    assert start().removed == []
 
 
 def test_the_migration_fences_what_the_database_already_knows(
