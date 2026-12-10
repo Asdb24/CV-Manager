@@ -235,7 +235,7 @@ sẽ làm; mỗi mục một PR.
 Làm lần lượt các mục ở phần "Còn lại", từ mục 1. Mỗi mục là một nhánh và một PR:
 
 1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
-2. Viết mã kèm test. Migration mới đánh số tiếp từ `0058`; mỗi migration cần file
+2. Viết mã kèm test. Migration mới đánh số tiếp từ `0059`; mỗi migration cần file
    `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước trong
    `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
    `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không

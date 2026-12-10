@@ -26,6 +26,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import psycopg
 from alembic.script import ScriptDirectory
 from cv_foundation.windows_privacy import protect_directory
 
@@ -182,6 +183,33 @@ def outdated(facts: dict[str, Any] | None, now: datetime, last_erasure: datetime
     return now - created >= KEEP or (last_erasure is not None and last_erasure >= created)
 
 
+def last_erasure(connection: psycopg.Connection[tuple[object, ...]]) -> datetime | None:
+    """When the last candidate was erased. The erasure requests alone can go back in time
+    after an older backup is restored; the privacy fence (0059) keeps every erasure the
+    journal knows. A replayed erasure keeps the original requested_at but erased the person
+    from this database only when it was replayed (replayed_at): a copy made earlier in the
+    same start still held them. A database not yet migrated to 0059 (this runs before the
+    migration too) has only the requests."""
+    times = [connection.execute("SELECT max(requested_at) FROM cv.erasure_request").fetchone()]
+    fence = connection.execute(
+        "SELECT to_regclass('cv.privacy_fence') IS NOT NULL,"
+        "EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='cv.erasure_request'::regclass "
+        "AND attname='replayed_at' AND NOT attisdropped)"
+    ).fetchone()
+    if fence and fence[0]:
+        times.append(
+            connection.execute(
+                "SELECT max(at) FROM cv.privacy_fence WHERE kind='erasure'"
+            ).fetchone()
+        )
+    if fence and fence[1]:
+        times.append(
+            connection.execute("SELECT max(replayed_at) FROM cv.erasure_request").fetchone()
+        )
+    found = [row[0] for row in times if row and isinstance(row[0], datetime)]
+    return max(found) if found else None
+
+
 def retire(layout: Layout, port: int, owner: OwnerPasswords, now: datetime | None = None) -> bool:
     """Remove an archive that must no longer exist. True when one was removed. Run at every
     start, every minute while the application is open, and when it closes."""
@@ -194,8 +222,7 @@ def retire(layout: Layout, port: int, owner: OwnerPasswords, now: datetime | Non
         if not (folder / ARCHIVE).exists() and not (folder / RECORD).exists():
             return False
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
-            row = connection.execute("SELECT max(requested_at) FROM cv.erasure_request").fetchone()
-        last = row[0] if row and isinstance(row[0], datetime) else None
+            last = last_erasure(connection)
         if not outdated(read(layout), now or datetime.now(UTC), last):
             return False
         (folder / RECORD).unlink(missing_ok=True)

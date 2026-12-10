@@ -113,6 +113,8 @@ pub struct Runtime {
     asking: Mutex<()>,
     /// Set by `stop`: the end of `run` that follows is the shutdown, not a failure.
     stopping: AtomicBool,
+    /// The installation's log folder, for the warnings `run` reports while it runs.
+    logs: PathBuf,
 }
 
 fn arguments(paths: &Paths) -> Vec<std::ffi::OsString> {
@@ -153,6 +155,7 @@ impl Runtime {
             proof: Mutex::new(ProofSlot::default()),
             asking: Mutex::new(()),
             stopping: AtomicBool::new(false),
+            logs: paths.logs(),
         });
         let (startup, outcome) = channel();
         // `run` prints the code of a failure on stderr; that pipe ends when the process does.
@@ -187,6 +190,8 @@ impl Runtime {
                 }
                 Some("proof") => self.answer(Ok(event["startup"].as_str().unwrap_or("").into())),
                 Some("refused") => self.answer(Err(event["code"].as_str().unwrap_or("").into())),
+                // Nothing in the window shows these yet; the log keeps them for support.
+                Some("warning") => record_warning(&self.logs, event["code"].as_str().unwrap_or("")),
                 _ => {}
             }
         }
@@ -278,6 +283,30 @@ impl Runtime {
     }
 }
 
+/// A warning of `run` (the privacy fence journal repaired, or not written), one line in
+/// `logs/desktop-shell.log` with the time in seconds since 1970. Only a code is written.
+fn record_warning(logs: &Path, code: &str) {
+    let valid = (3..=64).contains(&code.len())
+        && code.starts_with(|c: char| c.is_ascii_uppercase())
+        && code
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+    if !valid {
+        return;
+    }
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or_default();
+    if let Ok(mut log) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(logs.join("desktop-shell.log"))
+    {
+        let _ = writeln!(log, "{seconds} warning {code}");
+    }
+}
+
 /// The text shown when the installed copy cannot start.
 pub fn failure_text(code: &str, logs: &Path) -> String {
     let reason = match code {
@@ -305,6 +334,18 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         "UPGRADE_BACKUP_NOT_REMOVED" => {
             "Không xóa được bản sao lưu cũ trong thư mục dữ liệu (thư mục backups). Hãy đóng chương trình đang mở tệp đó rồi mở lại ứng dụng."
         }
+        "ERASURE_JOURNAL_BUSY" => {
+            "Nhật ký xóa dữ liệu đang được ghi bởi một tiến trình khác. Hãy thử lại."
+        }
+        "ERASURE_JOURNAL_DAMAGED" => {
+            "Nhật ký xóa dữ liệu (erasure-journal.jsonl) bị hỏng và không dựng lại được, nên ứng dụng dừng để không làm sống lại dữ liệu đã xóa. Đừng chép đè tệp này; hãy liên hệ người hỗ trợ."
+        }
+        "ERASURE_JOURNAL_UNWRITABLE" => {
+            "Không ghi được nhật ký xóa dữ liệu trong thư mục dữ liệu. Hãy kiểm tra dung lượng ổ đĩa và quyền ghi rồi mở lại ứng dụng."
+        }
+        "ERASURE_REPLAY_FAILED" => {
+            "Không áp lại được các lần xóa hay rút đồng ý đã ghi trong nhật ký, nên ứng dụng không mở dữ liệu. Chi tiết trong nhật ký."
+        }
         "WEBVIEW2_MISSING" => {
             "Máy chưa có Microsoft Edge WebView2 Runtime, thành phần Windows mà ứng dụng dùng để hiển thị. Cài bản Evergreen từ trang WebView2 của Microsoft rồi mở lại ứng dụng."
         }
@@ -317,4 +358,44 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         _ => "Không khởi động được các dịch vụ của ứng dụng.",
     };
     format!("{reason}\n\nMã lỗi: {code}\nNhật ký: {}", logs.display())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{failure_text, record_warning};
+    use std::path::Path;
+
+    #[test]
+    fn warnings_are_logged_as_codes_only() {
+        let logs = std::env::temp_dir().join(format!("cv-shell-warning-{}", std::process::id()));
+        std::fs::create_dir_all(&logs).unwrap();
+        record_warning(&logs, "ERASURE_JOURNAL_REPAIRED");
+        record_warning(&logs, "not a code: C:/Users/someone");
+        record_warning(&logs, "");
+        let text = std::fs::read_to_string(logs.join("desktop-shell.log")).unwrap();
+        let _ = std::fs::remove_dir_all(&logs);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].ends_with(" warning ERASURE_JOURNAL_REPAIRED"));
+    }
+
+    #[test]
+    fn privacy_fence_codes_have_their_own_text() {
+        let logs = Path::new("logs");
+        let fallback = failure_text("SOMETHING_ELSE", logs);
+        let fallback = fallback.split("\n\n").next().unwrap_or_default();
+        for code in [
+            "ERASURE_JOURNAL_BUSY",
+            "ERASURE_JOURNAL_DAMAGED",
+            "ERASURE_JOURNAL_UNWRITABLE",
+            "ERASURE_REPLAY_FAILED",
+        ] {
+            let text = failure_text(code, logs);
+            assert!(
+                !text.starts_with(fallback),
+                "{code} falls back to the generic text"
+            );
+            assert!(text.contains(&format!("Mã lỗi: {code}")));
+        }
+    }
 }

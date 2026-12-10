@@ -93,6 +93,16 @@ class Layout:
         return self.data / "state.json"
 
     @property
+    def erasure_journal(self) -> Path:
+        """The privacy fence journal (cv_api.standalone.journal)."""
+        return self.data / "erasure-journal.jsonl"
+
+    @property
+    def journal_lock(self) -> Path:
+        """Taken around every read-then-write of the journal, by any process."""
+        return self.data / "erasure-journal.lock"
+
+    @property
     def api_configuration(self) -> Path:
         return self.data / "config" / "api.json"
 
