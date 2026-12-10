@@ -308,10 +308,18 @@ def test_the_running_application_writes_each_erasure_into_the_journal(
         run.expect("ready")
         wait_for(lambda: len(listeners(installation)) == 1, 30)
         [listener] = listeners(installation)
+        # A notified row in the file means the listener has synced since it connected; any
+        # sync after that needs a new request.
+        heard = fence_row(installation, "policy_revocation", uuid4())
+        with superuser(installation) as db:
+            db.execute("SELECT pg_notify('cv_privacy_fence','')")
+        wait_for(lambda: heard.key in keys(installation), 30)
+        # Written without a notification while the listener is connected: nothing syncs it.
+        missed = fence_row(installation, "withdrawal", uuid4())
+        time.sleep(2)
+        assert missed.key not in keys(installation)
         with superuser(installation) as db:
             db.execute("SELECT pg_terminate_backend(%s)", (listener,))
-        # Right away: the listener waits a second before it connects again.
-        missed = fence_row(installation, "withdrawal", uuid4())
         wait_for(lambda: listeners(installation) not in ([], [listener]), 30)
         assert wait_for(lambda: missed.key in keys(installation), 30) < 5
         stop(run)

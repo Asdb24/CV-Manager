@@ -283,7 +283,6 @@ impl Runtime {
     }
 }
 
-/// The text shown when the installed copy cannot start.
 /// A warning of `run` (the privacy fence journal repaired, or not written), one line in
 /// `logs/desktop-shell.log` with the time in seconds since 1970. Only a code is written.
 fn record_warning(logs: &Path, code: &str) {
@@ -308,6 +307,7 @@ fn record_warning(logs: &Path, code: &str) {
     }
 }
 
+/// The text shown when the installed copy cannot start.
 pub fn failure_text(code: &str, logs: &Path) -> String {
     let reason = match code {
         "ALREADY_RUNNING" | "API_ALREADY_RUNNING" => {
