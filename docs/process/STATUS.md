@@ -225,8 +225,10 @@ sẽ làm; mỗi mục một PR.
 - Test đầu-cuối trên dev stack thật (không giả lập API) cho cả luồng chấm điểm.
 - Quét lỗ hổng phụ thuộc (pip-audit, npm audit, cargo audit); rà log không chứa chữ CV hay bí mật;
   rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768).
-- Hướng dẫn sử dụng tiếng Việt cho nhân viên; hướng dẫn vận hành (cài, dữ liệu nằm đâu, GPU,
-  sao lưu/khôi phục, nâng cấp, xóa dữ liệu); bảng truy vết yêu cầu → mã/test/bằng chứng.
+- Đã có: hướng dẫn sử dụng (`docs/guide/HUONG_DAN_SU_DUNG.md`) và hướng dẫn vận hành
+  (`docs/guide/HUONG_DAN_VAN_HANH.md`: cài, dữ liệu nằm đâu, mô hình AI, GPU, nâng cấp, xóa dữ
+  liệu, sự cố). Còn lại: thêm phần sao lưu/khôi phục vào hướng dẫn vận hành khi chức năng đó xong;
+  bảng truy vết yêu cầu → mã/test/bằng chứng.
 - Kiểm định trên máy Windows sạch, ngắt mạng, cho cả bộ cài và bản portable (cần máy hoặc VM
   sạch).
 

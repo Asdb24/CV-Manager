@@ -31,6 +31,7 @@ web nào; họ chỉ thấy cửa sổ của CV Manager. Nếu một máy hiếm
 hướng dẫn cài, thay vì mở ra một cửa sổ trắng.
 
 Hướng dẫn từng bước cho người dùng: [docs/guide/HUONG_DAN_SU_DUNG.md](docs/guide/HUONG_DAN_SU_DUNG.md).
+Hướng dẫn cho người cài và trông coi máy: [docs/guide/HUONG_DAN_VAN_HANH.md](docs/guide/HUONG_DAN_VAN_HANH.md).
 
 ## Bài toán
 
@@ -293,7 +294,7 @@ docs/         Đặc tả sản phẩm, kiến trúc, thiết kế, quy trình
 **Yêu cầu:**
 
 - Windows 11 64 bit. WebView2 có sẵn trong Windows 11 nên không phải cài thêm.
-- Khoảng 6 GB ổ đĩa trống cho mô hình AI.
+- Khoảng 6,2 GB ổ đĩa trống để tải mô hình AI (hai tệp 5,6 GB cộng phần dự phòng).
 - Từ 16 GB RAM nếu dùng AI.
 - Không cần quyền quản trị máy, không cần Internet, không cần cài riêng Python, PostgreSQL hay Node:
   bộ cài đã mang theo những gì cần.
@@ -326,13 +327,15 @@ Chạy từ mã nguồn để phát triển: xem [docs/process/DEVELOPMENT.md](d
   bản dữ liệu cũ. Bản này được xóa sau 7 ngày, hoặc sớm hơn nếu có ứng viên bị xóa sau đó, để không
   còn bản nào làm sống lại dữ liệu đã xóa.
 - **Chưa có:** sao lưu và khôi phục do quản trị viên chủ động làm, đổi hoặc đặt lại mật khẩu, bản
-  portable (chạy không cần cài), đo tài nguyên với lô 100 CV, hướng dẫn vận hành, và kiểm thử trên
-  một máy Windows sạch. Chi tiết ở [docs/process/STATUS.md](docs/process/STATUS.md).
+  portable (chạy không cần cài), đo tài nguyên với lô 100 CV, và kiểm thử trên một máy Windows
+  sạch. Chi tiết ở [docs/process/STATUS.md](docs/process/STATUS.md).
 
 ## Tài liệu
 
 - Hướng dẫn sử dụng cho nhân viên và quản trị viên:
   [docs/guide/HUONG_DAN_SU_DUNG.md](docs/guide/HUONG_DAN_SU_DUNG.md)
+- Hướng dẫn vận hành cho người cài và trông coi máy (cài đặt, dữ liệu nằm đâu, mô hình AI, GPU,
+  nâng cấp, xử lý sự cố): [docs/guide/HUONG_DAN_VAN_HANH.md](docs/guide/HUONG_DAN_VAN_HANH.md)
 - Đặc tả sản phẩm: [docs/product/PRODUCT_SPEC.md](docs/product/PRODUCT_SPEC.md)
 - Đóng gói và bản cài: [docs/architecture/PACKAGING.md](docs/architecture/PACKAGING.md)
 - Thiết kế AI chạy trên máy: [docs/design/M2_LOCAL_AI.md](docs/design/M2_LOCAL_AI.md),
