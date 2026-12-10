@@ -285,7 +285,7 @@ class Run:
             )
             self.out.event("prepared", **prepared)
             for code in prepared["warnings"]:
-                self.out.event("warning", code=code)
+                self._warn(code)
             self.owner = secrets.owner(self.layout.secrets)
             self.listener = _Listener(self.layout, self.owner.cluster_admin, self.events)
             api = self._start_api()
@@ -331,6 +331,11 @@ class Run:
         except Exception:  # noqa: BLE001, S110 - tried again at the next pass and the next start
             pass
 
+    def _warn(self, code: str) -> None:
+        """A warning goes to the journal's log first: the shell may not show it."""
+        journal.note(self.layout, event="warning", code=code)
+        self.out.event("warning", code=code)
+
     def _sync_journal(self) -> None:
         """Append the fence rows the journal lacks. A failure is reported and tried again at
         the next notification or pass; the next start tries too, and stops if it fails."""
@@ -348,12 +353,12 @@ class Run:
             code = error.code
             if not code.startswith("ERASURE_JOURNAL_"):
                 code = "ERASURE_JOURNAL_UNWRITABLE"
-            self.out.event("warning", code=code)
+            self._warn(code)
         except Exception:  # noqa: BLE001 - reported, and tried again
-            self.out.event("warning", code="ERASURE_JOURNAL_UNWRITABLE")
+            self._warn("ERASURE_JOURNAL_UNWRITABLE")
         else:
             if outcome.repaired:
-                self.out.event("warning", code=journal.REPAIRED)
+                self._warn(journal.REPAIRED)
 
     def _shutdown(self) -> None:
         if self.listener is not None:

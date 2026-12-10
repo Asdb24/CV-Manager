@@ -123,7 +123,7 @@ def prepare(layout: Layout) -> dict[str, Any]:
         # Before the API opens: what the journal holds and this database lacks (it was
         # restored, or lost its last rows) is erased, withdrawn or revoked here again.
         fence = journal.reconcile(layout, port, owner.cluster_admin, full=True)
-        journal.remove_files(store, fence.removed)
+        journal.remove_files(layout, store, fence.removed)
         state = installation.configure(layout, port, owner, settings)
         upgrade.retire(layout, port, owner)
         write_ports(layout, Ports(port, api))

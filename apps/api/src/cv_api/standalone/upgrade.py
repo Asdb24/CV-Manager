@@ -186,15 +186,25 @@ def outdated(facts: dict[str, Any] | None, now: datetime, last_erasure: datetime
 def last_erasure(connection: psycopg.Connection[tuple[object, ...]]) -> datetime | None:
     """When the last candidate was erased. The erasure requests alone can go back in time
     after an older backup is restored; the privacy fence (0059) keeps every erasure the
-    journal knows. A database not yet migrated to 0059 (this runs before the migration too)
-    has only the requests."""
+    journal knows. A replayed erasure keeps the original requested_at but erased the person
+    from this database only when it was replayed (replayed_at): a copy made earlier in the
+    same start still held them. A database not yet migrated to 0059 (this runs before the
+    migration too) has only the requests."""
     times = [connection.execute("SELECT max(requested_at) FROM cv.erasure_request").fetchone()]
-    fence = connection.execute("SELECT to_regclass('cv.privacy_fence') IS NOT NULL").fetchone()
+    fence = connection.execute(
+        "SELECT to_regclass('cv.privacy_fence') IS NOT NULL,"
+        "EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='cv.erasure_request'::regclass "
+        "AND attname='replayed_at' AND NOT attisdropped)"
+    ).fetchone()
     if fence and fence[0]:
         times.append(
             connection.execute(
                 "SELECT max(at) FROM cv.privacy_fence WHERE kind='erasure'"
             ).fetchone()
+        )
+    if fence and fence[1]:
+        times.append(
+            connection.execute("SELECT max(replayed_at) FROM cv.erasure_request").fetchone()
         )
     found = [row[0] for row in times if row and isinstance(row[0], datetime)]
     return max(found) if found else None

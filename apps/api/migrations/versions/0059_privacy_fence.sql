@@ -12,7 +12,9 @@
 -- * withdrawal: written at commit when a candidate's current scope loses its consent. A
 --   contact correction also sets revoked_at, on the old scope, but moves current_scope_id to a
 --   new one in the same transaction; only a scope that is still some profile's current scope
---   at commit was withdrawn. Revoking an intake scope that no candidate holds is not fenced.
+--   at commit was withdrawn. The withdrawal is then fenced for every scope of the person, so
+--   a copy made before a correction, whose current scope is the old one, loses it as well.
+--   Revoking an intake scope that no candidate holds is not fenced.
 -- * policy_revocation: written when a policy version is revoked.
 --
 -- Each trigger also sends a notification on channel cv_privacy_fence, delivered at commit, so
@@ -42,10 +44,14 @@ SET ROLE cv_guard;
 -- What the database still knows. Erasures made before this revision left no scope id behind,
 -- so they cannot be fenced; no backup made with the fence can hold those scopes, and the copy
 -- made before this upgrade is newer than them too.
+-- A withdrawn current scope, and with it every other scope of the same person (as the trigger
+-- below does).
 INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at)
- SELECT 'withdrawal',s.tenant_id,s.id,s.revoked_at FROM cv.privacy_scope s
- WHERE s.revoked_at IS NOT NULL AND EXISTS (SELECT 1 FROM cv.candidate_profile_v2 p
-  WHERE (p.tenant_id,p.current_scope_id)=(s.tenant_id,s.id));
+ SELECT 'withdrawal',o.tenant_id,o.id,s.revoked_at FROM cv.privacy_scope s
+ JOIN cv.candidate_profile_v2 p ON (p.tenant_id,p.current_scope_id)=(s.tenant_id,s.id)
+ JOIN cv.privacy_scope o ON o.tenant_id=s.tenant_id AND o.candidate_id=p.candidate_id
+ WHERE s.revoked_at IS NOT NULL
+ ON CONFLICT DO NOTHING;
 INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at)
  SELECT 'policy_revocation',r.tenant_id,r.policy_id,r.revoked_at FROM cv.policy_revocation r;
 
@@ -69,6 +75,12 @@ BEGIN
    WHERE (s.tenant_id,s.id)=(NEW.tenant_id,NEW.id) AND s.revoked_at IS NOT NULL) THEN
   INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at)
   VALUES('withdrawal',NEW.tenant_id,NEW.id,NEW.revoked_at) ON CONFLICT DO NOTHING;
+  -- The person withdrew, not one scope: an older copy may still have an earlier scope as
+  -- current (before a contact correction), and it must lose its consent too.
+  INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at)
+  SELECT 'withdrawal',o.tenant_id,o.id,NEW.revoked_at FROM cv.privacy_scope o
+  WHERE o.tenant_id=NEW.tenant_id AND o.candidate_id=NEW.candidate_id AND o.id<>NEW.id
+  ON CONFLICT DO NOTHING;
   PERFORM pg_notify('cv_privacy_fence','');
  END IF;
  RETURN NULL;

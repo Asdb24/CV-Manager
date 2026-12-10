@@ -113,6 +113,8 @@ pub struct Runtime {
     asking: Mutex<()>,
     /// Set by `stop`: the end of `run` that follows is the shutdown, not a failure.
     stopping: AtomicBool,
+    /// The installation's log folder, for the warnings `run` reports while it runs.
+    logs: PathBuf,
 }
 
 fn arguments(paths: &Paths) -> Vec<std::ffi::OsString> {
@@ -153,6 +155,7 @@ impl Runtime {
             proof: Mutex::new(ProofSlot::default()),
             asking: Mutex::new(()),
             stopping: AtomicBool::new(false),
+            logs: paths.logs(),
         });
         let (startup, outcome) = channel();
         // `run` prints the code of a failure on stderr; that pipe ends when the process does.
@@ -187,6 +190,8 @@ impl Runtime {
                 }
                 Some("proof") => self.answer(Ok(event["startup"].as_str().unwrap_or("").into())),
                 Some("refused") => self.answer(Err(event["code"].as_str().unwrap_or("").into())),
+                // Nothing in the window shows these yet; the log keeps them for support.
+                Some("warning") => record_warning(&self.logs, event["code"].as_str().unwrap_or("")),
                 _ => {}
             }
         }
@@ -279,6 +284,30 @@ impl Runtime {
 }
 
 /// The text shown when the installed copy cannot start.
+/// A warning of `run` (the privacy fence journal repaired, or not written), one line in
+/// `logs/desktop-shell.log` with the time in seconds since 1970. Only a code is written.
+fn record_warning(logs: &Path, code: &str) {
+    let valid = (3..=64).contains(&code.len())
+        && code.starts_with(|c: char| c.is_ascii_uppercase())
+        && code
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+    if !valid {
+        return;
+    }
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or_default();
+    if let Ok(mut log) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(logs.join("desktop-shell.log"))
+    {
+        let _ = writeln!(log, "{seconds} warning {code}");
+    }
+}
+
 pub fn failure_text(code: &str, logs: &Path) -> String {
     let reason = match code {
         "ALREADY_RUNNING" | "API_ALREADY_RUNNING" => {
@@ -333,8 +362,22 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::failure_text;
+    use super::{failure_text, record_warning};
     use std::path::Path;
+
+    #[test]
+    fn warnings_are_logged_as_codes_only() {
+        let logs = std::env::temp_dir().join(format!("cv-shell-warning-{}", std::process::id()));
+        std::fs::create_dir_all(&logs).unwrap();
+        record_warning(&logs, "ERASURE_JOURNAL_REPAIRED");
+        record_warning(&logs, "not a code: C:/Users/someone");
+        record_warning(&logs, "");
+        let text = std::fs::read_to_string(logs.join("desktop-shell.log")).unwrap();
+        let _ = std::fs::remove_dir_all(&logs);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].ends_with(" warning ERASURE_JOURNAL_REPAIRED"));
+    }
 
     #[test]
     fn privacy_fence_codes_have_their_own_text() {

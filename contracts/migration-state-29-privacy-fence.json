@@ -231,7 +231,7 @@
     "apps/api/migrations/versions/0058_candidate_erasure.sql": "1f734722a437c6f809d5bbb94964dcf1abaefad4fed9fc243f12fc4a6719fe9b",
     "apps/api/migrations/versions/0058_candidate_erasure_down.sql": "ce5217fc4dad8cff9339f6d28f52e7e51517c45d85b4a2c804c51a58fdca224b",
     "apps/api/migrations/versions/0059_privacy_fence.py": "7582257b54c5792745fbe008cf2b17c6bb4bd367df291572c93dd8a6fa98a95a",
-    "apps/api/migrations/versions/0059_privacy_fence.sql": "15e4231b8d8440e859af1f4e497f5310b5699c6e0dcd9784eb597b755e230b93",
+    "apps/api/migrations/versions/0059_privacy_fence.sql": "c4a301448c1112043ddc82742daeb3b7a17c68943a174bea6269b4ed3d20d66b",
     "apps/api/migrations/versions/0059_privacy_fence_down.sql": "e5ef73c6de77694df4ee9731f7fe90be2d02b94a915aebe15c0a07a169da1a60"
   },
   "head": "0059_privacy_fence",

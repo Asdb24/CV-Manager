@@ -118,6 +118,26 @@ def correct(r: Recruitment, candidate: str) -> None:
     )
 
 
+def withdraw_from(r: Recruitment, candidate: str, revision: int) -> None:
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{candidate}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": revision, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+
+
+def unrevoked(r: Recruitment, candidate: str) -> int:
+    with r.workspace.connect() as db:
+        row = db.execute(
+            "SELECT count(*) FROM cv.privacy_scope WHERE candidate_id=%s AND revoked_at IS NULL",
+            (candidate,),
+        ).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
 def tool(name: str, arguments: list[str], r: Recruitment) -> None:
     found = shutil.which(name)
     assert found is not None, f"{name} of PostgreSQL 18 must be on PATH"
@@ -366,6 +386,42 @@ def test_a_withdrawal_is_fenced_and_replayed_with_its_time(
         assert fence(copy) == [record]
 
 
+def test_a_withdrawal_after_a_contact_edit_fences_every_scope_of_the_person(
+    recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Backup, edit the contact (the first scope ends, a second becomes current), withdraw:
+    the copy's current scope is the first one, and it must lose its consent too."""
+    r = recruitment
+    application = apply(r, "Trịnh Văn Đổi (hư cấu)")
+    candidate = candidate_of(application)
+    [first] = scopes_of(r, candidate)
+    archive = dump_of(r, tmp_path)
+    correct(r, candidate)
+    withdraw_from(r, candidate, 2)
+    scopes = set(scopes_of(r, candidate))
+    assert first in scopes and len(scopes) == 2
+    records = fence(r, "withdrawal")
+    with r.workspace.connect() as db:
+        current = db.execute(
+            "SELECT s.revoked_at FROM cv.candidate_profile_v2 p JOIN cv.privacy_scope s "
+            "ON (s.tenant_id,s.id)=(p.tenant_id,p.current_scope_id) WHERE p.candidate_id=%s",
+            (candidate,),
+        ).fetchone()
+    assert current is not None
+    # One record per scope of the person, all at the time consent was withdrawn.
+    assert {record.subject for record in records} == scopes
+    assert {record.at for record in records} == {current[0]}
+
+    with restored(r, monkeypatch, archive) as copy:
+        assert unrevoked(copy, candidate) == 1
+        for record in records:
+            assert replay(copy, record) == []
+        assert unrevoked(copy, candidate) == 0
+        [item] = [item for item in due(copy)["items"] if item["candidate_id"] == candidate]
+        assert item["consent_status"] == "withdrawn"
+        assert datetime.fromisoformat(item["consent_ended_at"]) == current[0]
+
+
 def test_a_policy_revocation_is_fenced_and_replayed_with_an_admin(
     recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -436,6 +492,25 @@ def test_the_last_erasure_counts_the_fence(recruitment: Recruitment) -> None:
         assert upgrade.last_erasure(db) == later
 
 
+def test_a_replayed_erasure_counts_as_erased_when_it_was_replayed(
+    recruitment: Recruitment,
+) -> None:
+    """A replay keeps the original requested_at; the copy made before an upgrade earlier in
+    the same start still held the person, so the replay's own time must count."""
+    r = recruitment
+    candidate = candidate_of(apply(r, "Đào Thị Cũ (hư cấu)"))
+    [scope] = scopes_of(r, candidate)
+    with r.workspace.connect() as db:
+        now = db.execute("SELECT clock_timestamp()").fetchone()
+    assert now is not None
+    long_ago = now[0] - timedelta(days=30)
+    replay(r, Fence("erasure", UUID(r.admin.tenant), scope, long_ago))
+    with r.workspace.connect() as db:
+        replayed = db.execute("SELECT replayed_at FROM cv.erasure_request").fetchone()
+        assert replayed is not None and replayed[0] > now[0]
+        assert upgrade.last_erasure(db) == replayed[0]
+
+
 def test_the_migration_fences_what_the_database_already_knows(
     pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -469,6 +544,27 @@ def test_the_migration_fences_what_the_database_already_knows(
             ).fetchone()
         assert old is not None
         correct(r, corrected)
+        # Edited, then withdrawn: every scope of the person is fenced.
+        twice = str(
+            create_candidate(
+                w,
+                r.business,
+                display_name="Lý Thị Hai (hư cấu)",
+                email=f"hai-{uuid4().hex[:8]}@example.invalid",
+            )["id"]
+        )
+        correct(r, twice)
+        withdraw_from(r, twice, 2)
+        twice_scopes = scopes_of(r, twice)
+        assert len(twice_scopes) == 2
+        with w.connect() as db:
+            db.execute("SET LOCAL ROLE cv_guard")
+            twice_at = db.execute(
+                "SELECT s.revoked_at FROM cv.candidate_profile_v2 p JOIN cv.privacy_scope s "
+                "ON (s.tenant_id,s.id)=(p.tenant_id,p.current_scope_id) WHERE p.candidate_id=%s",
+                (twice,),
+            ).fetchone()
+        assert twice_at is not None
         revoke_policy(w, r.business, "resource")
         with w.connect() as db:
             db.execute("SET LOCAL ROLE cv_guard")
@@ -483,11 +579,11 @@ def test_the_migration_fences_what_the_database_already_knows(
         assert migration_revision(w) == HEAD
         tenant = UUID(r.admin.tenant)
         policy = UUID(r.business.body["resource_policy_id"])
-        # Withdrawals are filled in first, then revocations.
-        assert fence(r) == [
+        assert set(fence(r)) == {
             Fence("withdrawal", tenant, withdrawn_scope, times[0]),
+            *(Fence("withdrawal", tenant, scope, twice_at[0]) for scope in twice_scopes),
             Fence("policy_revocation", tenant, policy, times[1]),
-        ]
+        }
         # The corrected candidate's old scope lost its consent without a withdrawal.
         assert old[0] not in {row.subject for row in fence(r)}
 

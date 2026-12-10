@@ -98,7 +98,8 @@ def parse(line: bytes) -> Record | None:
     """The record on one line (without its newline), or None when it is not exactly one."""
     try:
         value = json.loads(line.decode("utf-8"))
-    except ValueError:
+    except (ValueError, RecursionError):
+        # Not JSON, or nested deeper than the parser recurses.
         return None
     if not isinstance(value, dict) or set(value) != FIELDS:
         return None
@@ -110,11 +111,13 @@ def parse(line: bytes) -> Record | None:
         return None
     try:
         instant = datetime.fromisoformat(at)
-    except ValueError:
+        if instant.tzinfo is None:
+            return None
+        # A valid time whose UTC value lies outside what datetime holds overflows here.
+        instant = instant.astimezone(UTC)
+    except (ValueError, OverflowError):
         return None
-    if instant.tzinfo is None:
-        return None
-    return Record(kind, tenant, subject, instant.astimezone(UTC))
+    return Record(kind, tenant, subject, instant)
 
 
 def union(*groups: Iterable[Record]) -> tuple[Record, ...]:
@@ -259,7 +262,33 @@ def fenced(connection: psycopg.Connection[tuple[object, ...]]) -> bool:
     return bool(row and row[0])
 
 
-def stored(connection: psycopg.Connection[tuple[object, ...]]) -> tuple[Record, ...]:
+def note(layout: Layout, **fields: object) -> None:
+    """One line in logs/erasure-journal.log, the log the user may be asked to send: what
+    happened and PostgreSQL's code and message where there is one (a project code or a C-locale
+    sentence), never an id, a file key or a row's values."""
+    line = json.dumps({"at": datetime.now(UTC).isoformat(), **fields}, ensure_ascii=False)
+    try:
+        with (layout.logs / "erasure-journal.log").open("a", encoding="utf-8") as log:
+            log.write(line + "\n")
+    except OSError:
+        pass
+
+
+def _failed(layout: Layout, stage: str, error: BaseException | None = None) -> StandaloneError:
+    """Log why the fence could not be applied, then return the error to raise."""
+    fields: dict[str, object] = {"event": "failed", "stage": stage}
+    if error is not None:
+        fields["error"] = type(error).__name__
+    if isinstance(error, psycopg.Error):
+        fields["sqlstate"] = error.diag.sqlstate
+        fields["message"] = error.diag.message_primary
+    note(layout, **fields)
+    return StandaloneError("ERASURE_REPLAY_FAILED")
+
+
+def stored(
+    connection: psycopg.Connection[tuple[object, ...]], layout: Layout | None = None
+) -> tuple[Record, ...]:
     """Every fence row. Read as the cluster superuser, which row-level security lets through."""
     rows = connection.execute(
         "SELECT kind,tenant_id,subject_id,at FROM cv.privacy_fence "
@@ -268,33 +297,16 @@ def stored(connection: psycopg.Connection[tuple[object, ...]]) -> tuple[Record, 
     records = []
     for kind, tenant, subject, at in rows:
         if not (
-            isinstance(kind, str)
+            kind in KINDS
             and isinstance(tenant, UUID)
             and isinstance(subject, UUID)
             and isinstance(at, datetime)
         ):
+            if layout is not None:
+                raise _failed(layout, "read-fence-row")
             raise StandaloneError("ERASURE_REPLAY_FAILED")
-        records.append(Record(kind, tenant, subject, at.astimezone(UTC)))
+        records.append(Record(str(kind), tenant, subject, at.astimezone(UTC)))
     return tuple(records)
-
-
-def _log(layout: Layout, record: Record, error: psycopg.Error) -> None:
-    """What failed, for the log the user may be asked to send: the kind and PostgreSQL's code
-    and message (a project code), never the ids or a row's values."""
-    diagnostic = error.diag
-    line = json.dumps(
-        {
-            "at": datetime.now(UTC).isoformat(),
-            "kind": record.kind,
-            "sqlstate": diagnostic.sqlstate,
-            "message": diagnostic.message_primary,
-        }
-    )
-    try:
-        with (layout.logs / "erasure-journal.log").open("a", encoding="utf-8") as log:
-            log.write(line + "\n")
-    except OSError:
-        pass
 
 
 def replay(
@@ -307,17 +319,22 @@ def replay(
                 REPLAY, (record.kind, record.tenant, record.subject, record.at)
             ).fetchone()
     except psycopg.Error as error:
-        _log(layout, record, error)
-        raise StandaloneError("ERASURE_REPLAY_FAILED") from None
+        raise _failed(layout, "replay-" + record.kind, error) from None
     keys = row[0] if row else None
     if not isinstance(keys, list) or not all(isinstance(key, str) for key in keys):
-        raise StandaloneError("ERASURE_REPLAY_FAILED")
-    return [UUID(hex=key) for key in keys]
+        raise _failed(layout, "replay-result")
+    try:
+        return [UUID(hex=key) for key in keys]
+    except ValueError as error:
+        raise _failed(layout, "replay-result", error) from None
 
 
 def reconcile(layout: Layout, port: int, password: str, *, full: bool) -> Outcome:
     """Merge the file and the database. `full` (at a start) also replays the file's records
-    that the database lacks; otherwise (while running) only the file is completed."""
+    that the database lacks; otherwise (while running) only the file is completed.
+
+    A missing file is always written, empty when there is nothing to fence, so that from the
+    first start on a missing file means a lost one."""
     outcome = Outcome()
     with locked(layout):
         journal = read(layout)
@@ -325,7 +342,7 @@ def reconcile(layout: Layout, port: int, password: str, *, full: bool) -> Outcom
             if not fenced(connection):
                 return outcome
             try:
-                rows = stored(connection)
+                rows = stored(connection, layout)
                 if full:
                     known = {row.key for row in rows}
                     missing = [record for record in journal.records if record.key not in known]
@@ -334,16 +351,16 @@ def reconcile(layout: Layout, port: int, password: str, *, full: bool) -> Outcom
                         outcome.removed.extend(replay(layout, connection, record))
                         outcome.replayed[record.kind] += 1
                     if missing:
-                        rows = stored(connection)
-            except psycopg.Error:
-                raise StandaloneError("ERASURE_REPLAY_FAILED") from None
+                        rows = stored(connection, layout)
+            except psycopg.Error as error:
+                raise _failed(layout, "read-fence", error) from None
         if journal.damaged:
-            repair(layout, union(journal.records, rows))
+            aside = repair(layout, union(journal.records, rows))
+            note(layout, event="repaired", set_aside=aside.name)
             outcome.repaired = True
         elif not journal.present:
-            if rows:
-                rewrite(layout, rows)
-                outcome.appended = len(rows)
+            rewrite(layout, rows)
+            outcome.appended = len(rows)
         else:
             written = {record.key for record in journal.records}
             outcome.appended = append(layout, [row for row in rows if row.key not in written])
@@ -356,7 +373,7 @@ class Cleanup(Protocol):
     def assert_absent(self, key: UUID) -> None: ...
 
 
-def remove_files(store: Cleanup, keys: Iterable[UUID]) -> None:
+def remove_files(layout: Layout, store: Cleanup, keys: Iterable[UUID]) -> None:
     """Delete the files of scopes the replay erased. One already gone is fine; the erasure
     requests stay files_pending until the API's maintenance finds nothing left and verifies
     them."""
@@ -365,5 +382,5 @@ def remove_files(store: Cleanup, keys: Iterable[UUID]) -> None:
             store.cleanup_stage(key)
             store.cleanup_object(key)
             store.assert_absent(key)
-    except Exception:  # noqa: BLE001 - any store failure stops the start with one code
-        raise StandaloneError("ERASURE_REPLAY_FAILED") from None
+    except Exception as error:  # noqa: BLE001 - any store failure stops the start with one code
+        raise _failed(layout, "remove-files", error) from None

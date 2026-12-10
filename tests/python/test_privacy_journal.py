@@ -89,6 +89,26 @@ def test_a_line_that_is_not_exactly_a_record_marks_the_file_damaged(
     assert found.damaged and found.records == tuple(good)
 
 
+@pytest.mark.parametrize(
+    "bad",
+    [
+        # Valid ISO times whose UTC value falls outside what Python's datetime holds.
+        b'{"v":1,"kind":"erasure","tenant":"%(u)s","subject":"%(u)s","at":"0001-01-01T00:00:00+01:00"}',
+        b'{"v":1,"kind":"erasure","tenant":"%(u)s","subject":"%(u)s","at":"9999-12-31T23:59:59-01:00"}',
+        # Nested deeper than the JSON parser recurses.
+        b"[" * 200_000,
+    ],
+    ids=["before-year-1", "after-year-9999", "deep-nesting"],
+)
+def test_a_line_that_breaks_the_parser_is_damage_not_a_crash(layout: Layout, bad: bytes) -> None:
+    bad = bad.replace(b"%(u)s", str(uuid4()).encode())
+    assert journal.parse(bad) is None
+    good = record()
+    layout.erasure_journal.write_bytes(good.line() + bad + b"\n")
+    found = journal.read(layout)
+    assert found.damaged and found.records == (good,)
+
+
 def test_a_last_line_cut_short_marks_the_file_damaged(layout: Layout) -> None:
     good, torn = record(), record()
     layout.erasure_journal.write_bytes(good.line() + torn.line()[:-1])
@@ -201,3 +221,27 @@ def test_a_lock_held_elsewhere_is_waited_for_then_refused(layout: Layout) -> Non
         holder.wait(timeout=30)
     with journal.locked(layout):
         pass
+
+
+class FailingStore:
+    def cleanup_stage(self, key: UUID) -> bool:
+        return False
+
+    def cleanup_object(self, key: UUID) -> bool:
+        raise PermissionError(5, "Access is denied")
+
+    def assert_absent(self, key: UUID) -> None:
+        return None
+
+
+def test_a_failed_file_removal_is_logged_without_the_key(layout: Layout) -> None:
+    layout.logs.mkdir()
+    key = uuid4()
+    with pytest.raises(StandaloneError) as failed:
+        journal.remove_files(layout, FailingStore(), [key])
+    assert failed.value.code == "ERASURE_REPLAY_FAILED"
+    text = (layout.logs / "erasure-journal.log").read_text(encoding="utf-8")
+    [line] = [json.loads(entry) for entry in text.splitlines()]
+    assert line["event"] == "failed" and line["stage"] == "remove-files"
+    assert line["error"] == "PermissionError"
+    assert key.hex not in text and str(key) not in text
