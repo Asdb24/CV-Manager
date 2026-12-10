@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật 10/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 11/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -28,28 +28,27 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 10/12/2026.
+đâu. Cập nhật lần cuối: 11/12/2026.
 
-- **PR A – hàng rào quyền riêng tư (migration `0059_privacy_fence`)**, nhánh
-  `claude/backup-restore`, **PR #54** đã mở:
-  - mã ở commit `e33bd43f`; 11 lỗi rà soát (một lỗi nặng: rút đồng ý sau khi sửa thông tin liên
-    hệ thì khôi phục bản cũ làm ứng viên có lại đồng ý) đã sửa ở `9c82ea27`;
-  - lượt rà soát độc lập kiểm lại các bản sửa thêm hai lỗi nhỏ, đã sửa ở `92dfa236`;
-  - Codex góp ý một lỗi P2, đã sửa ở `10e01ddb`: tệp CV của người đã xóa phải được dọn lại ở lần
-    khởi động sau, nếu lần trước dừng giữa chừng;
-  - ở máy, trên `10e01ddb`: `tests/auth` 739 đạt, `tests/python` 2061 đạt, `tests/standalone`
-    9 đạt; `tests/database` 94 đạt trên `9c82ea27`, các commit sau không đổi migration. Hai bộ
-    `tests/auth` và `tests/database` phải chạy bằng hai lệnh riêng, vì cùng khai báo
-    `--database-config`;
-  - đang chờ CI trên GitHub và Codex rà commit cuối, sau đó hỏi chủ dự án trước khi merge.
-- **PR #53 – hướng dẫn vận hành:** CI đạt. Codex mới rà commit đầu; chờ Codex rà commit cuối rồi
-  hỏi chủ dự án trước khi merge.
-- **Tiếp theo:**
-  - PR B: lệnh `backup`, `restore` và `recover-secrets`;
-  - PR C: màn sao lưu và khôi phục trong Cài đặt, kèm lời nhắc 30 ngày;
-  - bổ sung mục 8 của hướng dẫn vận hành.
-- **Bản thiết kế sao lưu và khôi phục** (revision 3) chưa nằm trong repository. Nó sẽ vào
-  `docs/design/` cùng PR B.
+- **Vừa merge vào `main` (10/12/2026):**
+  - PR #54: hàng rào quyền riêng tư, migration `0059_privacy_fence`. Mọi lần xóa, rút đồng ý và
+    thu hồi chính sách được ghi vào bảng `cv.privacy_fence` và vào tệp `erasure-journal.jsonl`
+    ngoài cơ sở dữ liệu, để một bản khôi phục cũ hơn được xóa lại;
+  - PR #53: hướng dẫn vận hành `docs/guide/HUONG_DAN_VAN_HANH.md`.
+- **Đang làm – PR B: lệnh sao lưu và khôi phục.** Nhánh `claude/backup-commands`, chưa đẩy lên
+  GitHub, chưa mở PR:
+  - `python -m cv_api.standalone backup`, `restore`, `restore --pre-upgrade` và
+    `recover-secrets`, theo bản thiết kế revision 3 và quyết định ngày 09/12/2026;
+  - kèm test trên PostgreSQL thật: sao lưu → xóa → khôi phục mà người đã xóa vẫn bị xóa, các
+    điểm dừng giữa chừng, `recover-secrets`;
+  - kèm bản thiết kế `docs/design/BACKUP_RESTORE.md`, mục 8 của hướng dẫn vận hành viết theo
+    lệnh thật, và cập nhật phần này;
+  - xong thì rà soát độc lập, mở PR (CI trên GitHub), chờ Codex, rồi hỏi chủ dự án trước khi
+    merge.
+- **Tiếp theo – PR C:** màn sao lưu và khôi phục trong Cài đặt, kèm lời nhắc xóa bản sao lưu cũ
+  hơn 30 ngày.
+- **Sau đó:** các việc còn lại ở phần "Còn lại" (lô 100 CV, test đầu-cuối, rà log, rà trợ năng,
+  bảng truy vết, kiểm định trên máy Windows sạch).
 
 ## Đã xong
 
@@ -201,9 +200,9 @@ sẽ làm; mỗi mục một PR.
 ### 3. Sao lưu và khôi phục (phase 38)
 
 - Hiện chỉ có `scripts/demo_snapshot.py` cho dữ liệu demo.
+- Đã có (PR #54, migration `0059`): nhật ký xóa ngoài cơ sở dữ liệu, để bản sao lưu cũ hơn một
+  lần xóa không làm sống lại dữ liệu đã xóa (DAT-007).
 - Còn thiếu (đang làm, xem phần "Đang làm"):
-  - nhật ký xóa ngoài cơ sở dữ liệu, để bản sao lưu cũ hơn một lần xóa không làm sống lại dữ liệu
-    đã xóa (DAT-007): PR A;
   - lệnh sao lưu cho quản trị viên (dump cơ sở dữ liệu, PDF, manifest, phiên bản schema) ra thư
     mục tự chọn, và lệnh khôi phục tại chỗ: PR B;
   - màn hình sao lưu và khôi phục trong Cài đặt: PR C;
