@@ -314,7 +314,16 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
             "Ứng dụng đang chạy trong một cửa sổ khác của tài khoản này."
         }
         "SECRETS_UNREADABLE" | "SECRETS_MISSING" => {
-            "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản Windows khác."
+            "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản Windows khác. Có thể đặt lại khóa cho tài khoản Windows này bằng lệnh recover-secrets; dữ liệu không bị xóa."
+        }
+        "SECRETS_REJECTED" => {
+            "Khóa của dữ liệu đọc được nhưng cơ sở dữ liệu không chấp nhận. Có thể đặt lại khóa cho tài khoản Windows này bằng lệnh recover-secrets; dữ liệu không bị xóa."
+        }
+        "RESTORE_ROLLBACK_FAILED" => {
+            "Khôi phục bị dừng giữa chừng và chưa đưa được dữ liệu cũ về. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để thử hoàn tác, hoặc liên hệ người hỗ trợ."
+        }
+        "RESTORE_UNFINISHED" => {
+            "Đã khôi phục dữ liệu nhưng chưa dọn xong kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để hoàn tất."
         }
         "PATH_NOT_SUPPORTED_BY_POSTGRESQL" => {
             "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."
@@ -380,7 +389,7 @@ mod tests {
     }
 
     #[test]
-    fn privacy_fence_codes_have_their_own_text() {
+    fn privacy_fence_and_restore_codes_have_their_own_text() {
         let logs = Path::new("logs");
         let fallback = failure_text("SOMETHING_ELSE", logs);
         let fallback = fallback.split("\n\n").next().unwrap_or_default();
@@ -389,6 +398,9 @@ mod tests {
             "ERASURE_JOURNAL_DAMAGED",
             "ERASURE_JOURNAL_UNWRITABLE",
             "ERASURE_REPLAY_FAILED",
+            "SECRETS_REJECTED",
+            "RESTORE_ROLLBACK_FAILED",
+            "RESTORE_UNFINISHED",
         ] {
             let text = failure_text(code, logs);
             assert!(

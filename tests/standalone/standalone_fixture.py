@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -32,6 +32,9 @@ class Completed:
     code: int
     value: dict[str, Any]
     error: str
+    # The progress lines printed before the result.
+    events: list[dict[str, Any]] = field(default_factory=list)
+    output: str = ""
 
 
 @dataclass
@@ -55,26 +58,31 @@ class Installation:
             str(self.postgres_bin),
         ]
 
-    def run(self, command: str) -> Completed:
+    def run(self, command: str, *options: str, stdin: bytes | None = None) -> Completed:
+        """Run one command to its end. The last line of its output is the result; the lines
+        before it are progress events."""
         # Output goes to files: the database server started by `prepare` inherits the
         # handles, and a pipe would keep this reader waiting for it.
         out, err = self.data.parent / f"{command}.out", self.data.parent / f"{command}.err"
         with out.open("wb") as stdout, err.open("wb") as stderr:
             code = subprocess.run(  # noqa: S603 - this interpreter and module
-                self.arguments(command),
-                stdin=subprocess.DEVNULL,
+                [*self.arguments(command), *options],
+                input=stdin,
+                stdin=subprocess.DEVNULL if stdin is None else None,
                 stdout=stdout,
                 stderr=stderr,
                 timeout=900,
                 check=False,
             ).returncode
-        text = out.read_text(encoding="utf-8").strip()
+        text = out.read_text(encoding="utf-8")
+        lines = [json.loads(line) for line in text.splitlines() if line.strip()]
+        value = lines.pop() if code == 0 and lines else {}
         return Completed(
-            code, json.loads(text) if code == 0 else {}, err.read_text(encoding="utf-8").strip()
+            code, value, err.read_text(encoding="utf-8").strip(), events=lines, output=text
         )
 
-    def done(self, command: str) -> dict[str, Any]:
-        result = self.run(command)
+    def done(self, command: str, *options: str) -> dict[str, Any]:
+        result = self.run(command, *options)
         assert result.code == 0, (command, result.error, self.logs())
         return result.value
 

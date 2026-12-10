@@ -511,6 +511,18 @@ class _ProtectedFileStorage:
         with self._operation(mutate=True) as dirs:
             return self._cleanup(dirs.objects, (name,))
 
+    def keys(self) -> frozenset[UUID]:
+        """Every key with an entry here, staged, partial or published, read under the
+        namespace lock. Names that are not a key are skipped: they are not this store's."""
+        with self._operation(mutate=True) as dirs:
+            names = [*self._fs.names(dirs.stage), *self._fs.names(dirs.objects)]
+        found = set()
+        for name in names:
+            match = re.fullmatch(r"([0-9a-f]{32})(?:\.part)?", name)
+            if match is not None:
+                found.add(UUID(hex=match[1]))
+        return frozenset(found)
+
     def assert_absent(self, key: UUID) -> None:
         """Verify exact-key absence after cleanup under the owning DB lock."""
         name = self._key(key)

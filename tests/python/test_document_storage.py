@@ -812,3 +812,41 @@ def test_process_death_releases_lock_and_leaves_only_owned_partial(disk: Fixture
     assert disk.store.cleanup_stage(key)
     disk.store.assert_absent(key)
     assert disk.store.probe_stage(other, _SIZE, _DIGEST) == FileProbe.VALID
+
+
+def test_keys_lists_staged_and_published_entries_under_the_lock(disk: Fixture) -> None:
+    assert disk.store.keys() == frozenset()
+    staged, published, partial = uuid4(), uuid4(), uuid4()
+    disk.stage_payload(staged)
+    disk.stage_payload(published)
+    disk.store.publish(published, _SIZE, _DIGEST)
+    (disk.stage / f"{partial.hex}.part").write_bytes(b"cut")
+    # Names that are not a key are not this store's to list.
+    (disk.objects / "notes.txt").write_bytes(b"x")
+    (disk.stage / ("A" * 32)).write_bytes(b"x")
+    assert disk.store.keys() == frozenset({staged, published, partial})
+
+    # Listing takes the namespace lock: a writer holding it makes the listing wait its turn.
+    process = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-c", _CHILD, disk.cls.__name__, str(disk.root), _REALM, str(uuid4())],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+    readers = ThreadPoolExecutor(max_workers=1)
+    try:
+        assert process.stdout is not None and process.stdin is not None
+        assert readers.submit(process.stdout.readline).result(timeout=10).strip() == "staging"
+        with pytest.raises(StorageError) as caught:
+            disk.store.keys()
+        _check(caught, "STORAGE_BUSY")
+        process.stdin.write("x")
+        process.stdin.flush()
+        assert process.wait(timeout=10) == 23
+    finally:
+        if process.poll() is None:
+            process.kill()
+        readers.shutdown(wait=True)
+        process.communicate(timeout=10)

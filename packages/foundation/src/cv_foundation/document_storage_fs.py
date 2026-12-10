@@ -211,6 +211,11 @@ class StorageFS:
         with os.scandir(target) as entries:
             return next(entries, None) is None
 
+    def names(self, directory: Directory) -> list[str]:
+        target = directory.path if self.windows else directory.handle
+        with os.scandir(target) as entries:
+            return [entry.name for entry in entries]
+
     def staging_bytes(self, directory: Directory, capacity: int) -> int:
         target = directory.path if self.windows else directory.handle
         total = 0

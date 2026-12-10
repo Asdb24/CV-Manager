@@ -121,6 +121,17 @@ def establish(directory: Path, *, cluster_exists: bool) -> None:
         raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None
 
 
+def replace(directory: Path, passwords: OwnerPasswords, runtime_password: str) -> None:
+    """Seal new passwords after `recover-secrets` set them in the cluster. The two files are
+    replaced one after the other: a stop between them leaves a runtime.secret the server
+    refuses (SECRETS_REJECTED), which running the recovery again repairs."""
+    _write(
+        directory / OWNER,
+        {"cluster_admin": passwords.cluster_admin, "migrator": passwords.migrator},
+    )
+    _write(directory / RUNTIME, {"runtime": runtime_password})
+
+
 def owner(directory: Path) -> OwnerPasswords:
     value = _read(directory / OWNER, ("cluster_admin", "migrator"))
     return OwnerPasswords(value["cluster_admin"], value["migrator"])

@@ -32,9 +32,10 @@ from dataclasses import dataclass, field
 from typing import IO, Any
 
 from cv_api.standalone import cluster, installation, journal, secrets, upgrade
-from cv_api.standalone.cli import OPTIONS, owning, prepare, settings_of
+from cv_api.standalone.cli import OPTIONS, prepare, settings_of
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
+from cv_api.standalone.startup import owning
 
 BOUND_SECONDS = 120
 READY_SECONDS = 120

@@ -5,22 +5,26 @@
     python -m cv_api.standalone proof   --payload P --data D
     python -m cv_api.standalone stop    --payload P --data D
 
-A command that succeeds prints one line of JSON and exits 0. One that cannot finish prints a
-stable code on stderr and exits 3; the shell shows a message for that code. Nothing printed
-contains a password. `serve` runs until its owner writes STOP to its stdin or closes it.
+    python -m cv_api.standalone backup          --to FOLDER          (also while the app runs)
+    python -m cv_api.standalone backup-inspect  --from FOLDER [--verify] [--pre-upgrade]
+    python -m cv_api.standalone restore         --from BACKUP | --pre-upgrade | --pending
+                                                [--request] [--accept-unsynced-journal]
+    python -m cv_api.standalone recover-secrets
+
+A command that succeeds prints one line of JSON and exits 0; `backup` and `restore` print
+progress lines before it. One that cannot finish prints a stable code on stderr and exits 3;
+the shell shows a message for that code. Nothing printed contains a password. `serve` runs
+until its owner writes STOP to its stdin or closes it.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import msvcrt
 import os
 import sys
 import traceback
-from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager, contextmanager
-from dataclasses import asdict, dataclass
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -30,110 +34,59 @@ from cv_foundation.settings import Component, Profile, Settings, client_projecti
 
 from cv_api.authentication import AuthenticationError
 from cv_api.documents import DocumentStorageUnavailable
-from cv_api.standalone import cluster, installation, journal, ports, runtime, secrets, upgrade
+from cv_api.standalone import (
+    cluster,
+    events,
+    installation,
+    journal,
+    restore,
+    runtime,
+    secrets,
+    startup,
+    upgrade,
+)
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
+from cv_api.standalone.startup import Ports, serving, write_ports
 
 REFUSED, FAILED = 3, 4
-
-
-@dataclass(frozen=True)
-class Ports:
-    """The ports of the last run, tried again first."""
-
-    postgres: int | None = None
-    api: int | None = None
-
-
-def read_ports(layout: Layout) -> Ports:
-    try:
-        raw = json.loads(layout.state.read_text(encoding="utf-8"))
-        return Ports(
-            raw["postgres"] if isinstance(raw.get("postgres"), int) else None,
-            raw["api"] if isinstance(raw.get("api"), int) else None,
-        )
-    except (OSError, ValueError, AttributeError):
-        # A missing or damaged file only loses the preference.
-        return Ports()
-
-
-def write_ports(layout: Layout, value: Ports) -> None:
-    pending = layout.state.with_name("state.json.new")
-    pending.write_text(json.dumps(asdict(value)) + "\n", encoding="utf-8")
-    os.replace(pending, layout.state)
-
-
-@contextmanager
-def exclusive(layout: Layout, name: str, taken: str) -> Iterator[None]:
-    """A lock file in the data folder, held until the block ends or the process dies."""
-    try:
-        handle = (layout.data / name).open("a+b")
-    except OSError:
-        raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None
-    try:
-        handle.seek(0)
-        try:
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        except OSError:
-            raise StandaloneError(taken) from None
-        yield
-    finally:
-        handle.close()
-
-
-def serving(layout: Layout) -> AbstractContextManager[None]:
-    """Held by the API of this installation for as long as it runs: one API per data folder."""
-    return exclusive(layout, "serve.lock", "API_ALREADY_RUNNING")
-
-
-def owning(layout: Layout) -> AbstractContextManager[None]:
-    """Held by `run` for its whole life. Only its holder may stop this installation's
-    database: a second launch that is refused must leave the first one running."""
-    return exclusive(layout, "run.lock", "ALREADY_RUNNING")
 
 
 def prepare(layout: Layout) -> dict[str, Any]:
     layout.ensure()
     with serving(layout):
-        # No API of this installation runs, so stored configuration may be brought up to date.
-        cluster.discard_leftovers(layout)
-        exists = cluster.initialized(layout)
-        secrets.establish(layout.secrets, cluster_exists=exists)
-        owner = secrets.owner(layout.secrets)
-        if not exists:
-            cluster.initialize(layout, owner.cluster_admin)
-        cluster.require_supported(layout)
-        saved = read_ports(layout)
-        port = cluster.running_port(layout)
-        if port is None:
-            port = ports.choose(saved.postgres)
-            cluster.start(layout, port)
-        cluster.ensure_roles(
-            port,
-            owner.cluster_admin,
-            {"cv_migrator": owner.migrator, "cv_runtime": secrets.runtime(layout.secrets)},
-        )
-        # An existing database about to get a newer schema is copied first; without the copy
-        # the upgrade does not start.
-        upgrade.before_migration(layout, port, owner)
-        schema = installation.migrate(layout, port, owner.migrator)
-        api = ports.choose(saved.api, frozenset({port}))
-        settings = runtime.write(layout, api)
-        store = runtime.check_documents(settings)
-        # Before the API opens: what the journal holds and this database lacks (it was
-        # restored, or lost its last rows) is erased, withdrawn or revoked here again.
-        fence = journal.reconcile(layout, port, owner.cluster_admin, full=True)
-        journal.remove_files(layout, store, fence.removed)
-        state = installation.configure(layout, port, owner, settings)
-        upgrade.retire(layout, port, owner)
-        write_ports(layout, Ports(port, api))
-    return {
+        return prepare_locked(layout)
+
+
+def prepare_locked(layout: Layout) -> dict[str, Any]:
+    """Everything `prepare` does once no API of this installation runs, so that stored
+    configuration may be brought up to date."""
+    # A restore that stopped half-way is finished or undone before anything else reads the
+    # data: a damaged cluster it replaced is put back before the cluster starts, and an
+    # unconfirmed swap is undone before `ensure_roles` could make an empty database.
+    recovered = restore.recover_files(layout)
+    port, owner = startup.cluster_up(layout)
+    recovered = restore.recover_database(layout, port, owner) or recovered
+    opened = startup.open_database(layout, port, owner, copy_before_upgrade=True)
+    if recovered == "confirmed":
+        restore.finish(layout, port, owner, opened.store)
+    # Before the API opens: what the journal holds and this database lacks (it was
+    # restored, or lost its last rows) is erased, withdrawn or revoked here again.
+    fence = journal.reconcile(layout, port, owner.cluster_admin, full=True)
+    journal.remove_files(layout, opened.store, fence.removed)
+    state = installation.configure(layout, port, owner, opened.settings)
+    upgrade.retire(layout, port, owner)
+    write_ports(layout, Ports(port, opened.api_port))
+    result: dict[str, Any] = {
         "state": state,
-        "schema": schema,
-        "api_origin": settings.network.api_origin,
-        "client": client_projection(settings).model_dump(mode="json"),
+        "schema": opened.schema,
+        "api_origin": opened.settings.network.api_origin,
+        "client": client_projection(opened.settings).model_dump(mode="json"),
         "warnings": [journal.REPAIRED] if fence.repaired else [],
     }
+    if recovered is not None:
+        result["restore"] = "completed" if recovered == "confirmed" else "rolled_back"
+    return result
 
 
 def settings_of(layout: Layout) -> Settings:
@@ -225,6 +178,51 @@ def models_find(layout: Layout) -> dict[str, Any]:
     return models.find_packs(layout)
 
 
+def backup_create(layout: Layout) -> dict[str, Any]:
+    from cv_api.standalone import backup
+
+    destination = OPTIONS.get("destination")
+    return backup.create(
+        layout,
+        destination if isinstance(destination, Path) else None,
+        damage=bool(OPTIONS.get("damage_after_write")),
+    )
+
+
+def backup_inspect(layout: Layout) -> dict[str, Any]:
+    from cv_api.standalone import backup
+
+    folder = OPTIONS.get("source_folder")
+    return backup.inspect(
+        layout,
+        folder if isinstance(folder, Path) else None,
+        check=bool(OPTIONS.get("verify")),
+        pre_upgrade=bool(OPTIONS.get("pre_upgrade")),
+    )
+
+
+def restore_command(layout: Layout) -> dict[str, Any]:
+    folder = OPTIONS.get("source_folder")
+    source = folder if isinstance(folder, Path) else None
+    pre_upgrade = bool(OPTIONS.get("pre_upgrade"))
+    accept = bool(OPTIONS.get("accept_unsynced_journal"))
+    if OPTIONS.get("request"):
+        return restore.request(layout, source, pre_upgrade=pre_upgrade, accept_unsynced=accept)
+    return restore.run(
+        layout,
+        source,
+        pre_upgrade=pre_upgrade,
+        accept_unsynced=accept,
+        pending=bool(OPTIONS.get("pending")),
+    )
+
+
+def recover_secrets(layout: Layout) -> dict[str, Any]:
+    from cv_api.standalone import recovery
+
+    return recovery.recover(layout)
+
+
 OPTIONS: dict[str, object] = {}
 
 COMMANDS: dict[str, Callable[[Layout], dict[str, Any] | None]] = {
@@ -237,6 +235,10 @@ COMMANDS: dict[str, Callable[[Layout], dict[str, Any] | None]] = {
     "models-import": models_import,
     "models-download": models_download,
     "models-find": models_find,
+    "backup": backup_create,
+    "backup-inspect": backup_inspect,
+    "restore": restore_command,
+    "recover-secrets": recover_secrets,
 }
 
 
@@ -248,6 +250,15 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--postgres-bin", type=Path)
     parser.add_argument("--from", dest="source_folder", type=Path)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--to", dest="destination", type=Path)
+    parser.add_argument("--pre-upgrade", action="store_true")
+    parser.add_argument("--request", action="store_true")
+    parser.add_argument("--pending", action="store_true")
+    parser.add_argument("--accept-unsynced-journal", action="store_true")
+    # Where a backup, a restore or recover-secrets stops at once, as a power cut would stop
+    # it, and a backup whose dump is damaged after it was written (tests only).
+    parser.add_argument("--fail-at", help=argparse.SUPPRESS)
+    parser.add_argument("--damage-after-write", action="store_true", help=argparse.SUPPRESS)
     # A local test mirror of the model hub (tests only; the shell never passes it).
     parser.add_argument("--mirror", help=argparse.SUPPRESS)
     # How often `run` makes its periodic passes (tests only; the shell never passes it).
@@ -258,7 +269,14 @@ def main(arguments: list[str] | None = None) -> int:
         verify=args.verify,
         mirror=args.mirror,
         retire_seconds=args.retire_seconds,
+        destination=args.destination,
+        pre_upgrade=args.pre_upgrade,
+        request=args.request,
+        pending=args.pending,
+        accept_unsynced_journal=args.accept_unsynced_journal,
+        damage_after_write=args.damage_after_write,
     )
+    events.FAIL_AT = args.fail_at
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")

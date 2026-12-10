@@ -204,12 +204,30 @@ def connect(
             require_auth="scram-sha-256",
             autocommit=True,
         )
-    except psycopg.OperationalError:
+    except psycopg.OperationalError as error:
+        if login_refused(error):
+            # The sealed password is readable but no longer the role's: recover-secrets.
+            raise StandaloneError("SECRETS_REJECTED") from None
         raise StandaloneError("CLUSTER_CONNECTION_FAILED") from None
     try:
         yield connection
     finally:
         connection.close()
+
+
+def login_refused(error: psycopg.Error) -> bool:
+    """Whether the server refused the password. psycopg may give no SQLSTATE for a failure
+    while connecting; the server's own sentence is stable, its messages being in the C
+    locale (`initialize`). A role that does not exist is refused the same way."""
+    return error.sqlstate == "28P01" or "password authentication failed" in str(error)
+
+
+def verify_logins(port: int, passwords: dict[str, str]) -> None:
+    """Sign in once as each role: a crash between changing a password and sealing it, or
+    between the two secret files, leaves a readable password the server refuses."""
+    for user, password in passwords.items():
+        with connect(port, user, password, "postgres"):
+            pass
 
 
 def ensure_roles(port: int, admin_password: str, passwords: dict[str, str]) -> None:

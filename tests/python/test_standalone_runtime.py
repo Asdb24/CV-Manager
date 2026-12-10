@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from cv_api.standalone import ports, runtime, secrets
 from cv_api.standalone.ansi import ansi_safe
-from cv_api.standalone.cli import Ports, read_ports, serving, write_ports
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
+from cv_api.standalone.startup import Ports, read_ports, serving, write_ports
 from cv_foundation.settings import Profile, client_projection
 
 from scripts.standalone_payload import write_app
