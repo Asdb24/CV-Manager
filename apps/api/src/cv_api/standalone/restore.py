@@ -31,6 +31,7 @@ folder) is refused before anything is written.
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
@@ -38,6 +39,7 @@ import re
 import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
+from ctypes import wintypes
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -107,6 +109,11 @@ REQUIRED_NOW = (
     "AND i.storage_invalidated_at IS NULL AND NOT EXISTS (SELECT 1 FROM cv.storage_cleanup c "
     "WHERE (c.tenant_id,c.scope_id,c.intent_id)=(i.tenant_id,i.scope_id,i.id)) "
     "AND NOT cv.storage_cleanup_eligible_v1(i,s,clock_timestamp()) ORDER BY i.object_key"
+)
+QUARANTINE = (
+    "UPDATE cv.file_intent SET revision=revision+1,storage_invalidated_at=clock_timestamp() "
+    "WHERE object_key=%s AND state='finalized' AND storage_invalidated_at IS NULL "
+    "AND storage_copy_source_id IS NULL"
 )
 Connection = psycopg.Connection[tuple[object, ...]]
 Recovered = Literal["rolled_back", "confirmed"]
@@ -334,22 +341,25 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
     try:
         # The restored data's fence rows (the backup's and the replayed ones) reach the file.
         journal.reconcile(layout, port, owner.cluster_admin, full=False)
-        with _admin(port, owner) as connection:
-            _terminate(connection, PREVIOUS, FAILED)
-            _drop(connection, PREVIOUS)
-            _drop(connection, FAILED)
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
             rows = connection.execute(
                 "SELECT object_key,byte_count,content_digest FROM cv.file_intent"
             ).fetchall()
         named = {UUID(str(key)): (int(str(size)), str(sha256)) for key, size, sha256 in rows}
-        _publish(layout, store, named)
+        # The old data stays as cv_manager_previous until every copy is in the store: a copy
+        # that did not survive a power cut is fetched again from the backup, and while that
+        # cannot be done the restore stays unfinished with nothing dropped.
+        _publish(layout, store, named, state)
         # Whatever the restored data does not name: uploads made after the backup and the
         # files of every erased person.
         for key in store.keys() - named.keys():
             store.cleanup_stage(key)
             store.cleanup_object(key)
             store.assert_absent(key)
+        with _admin(port, owner) as connection:
+            _terminate(connection, PREVIOUS, FAILED)
+            _drop(connection, PREVIOUS)
+            _drop(connection, FAILED)
         if state.damaged is not None:
             # The old cluster holds personal data, some of it possibly erased since. Gone
             # already when an earlier run of this step stopped later on.
@@ -371,7 +381,51 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
     note(layout, event="completed")
 
 
-def _publish(layout: Layout, store: LocalFileStorage, named: dict[UUID, tuple[int, str]]) -> None:
+def _sync_directory(folder: Path) -> None:
+    """Flush a folder's entries where Windows allows it (NTFS does, through a handle opened
+    for backup semantics); elsewhere the file system's own journal has to do."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.FlushFileBuffers.argtypes = [wintypes.HANDLE]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    generic_write, share_all, open_existing, backup_semantics = 0x40000000, 0x7, 3, 0x02000000
+    handle = kernel.CreateFileW(
+        str(folder), generic_write, share_all, None, open_existing, backup_semantics, None
+    )
+    if handle in (None, wintypes.HANDLE(-1).value):
+        return
+    try:
+        kernel.FlushFileBuffers(handle)
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def _copy_verified(source: Path, target: Path, size: int, sha256: str) -> bool:
+    """Copy a document and flush it to the disk, then read it back: True when the copy on the
+    disk is the document."""
+    try:
+        with source.open("rb") as stream, target.open("wb") as output:
+            for block in iter(lambda: stream.read(backup.CHUNK), b""):
+                output.write(block)
+            output.flush()
+            os.fsync(output.fileno())
+        return backup.digest(target) == (size, sha256)
+    except OSError:
+        return False
+
+
+def _publish(
+    layout: Layout, store: LocalFileStorage, named: dict[UUID, tuple[int, str]], state: State
+) -> None:
     folder = layout.restore_work / "documents"
     if not folder.is_dir():
         return
@@ -388,6 +442,17 @@ def _publish(layout: Layout, store: LocalFileStorage, named: dict[UUID, tuple[in
                 continue
         except StorageError:
             store.cleanup_object(key)
+        try:
+            whole = backup.digest(path) == (size, sha256)
+        except OSError:
+            whole = False
+        if not whole:
+            # Lost in a power cut after the confirmation: fetched again from the backup.
+            if state.source == PRE_UPGRADE or not _copy_verified(
+                Path(state.source) / backup.DOCUMENTS / key.hex, path, size, sha256
+            ):
+                note(layout, event="document-copy-damaged")
+                raise OSError("document copy damaged and the backup is not reachable")
         # A stage left by an earlier attempt is not trusted: written again.
         store.cleanup_stage(key)
         with path.open("rb") as source:
@@ -410,7 +475,8 @@ class Source:
     database_bytes: int
     documents: dict[UUID, backup.Document] = field(default_factory=dict)
     documents_folder: Path | None = None
-    absent: frozenset[UUID] = frozenset()
+    # Documents the backup left out, and why (backup.ABSENT_REASONS).
+    absent: dict[UUID, str] = field(default_factory=dict)
     records: tuple[journal.Record, ...] = ()
     instance_id: UUID | None = None
     storage_binding: str | None = None
@@ -441,7 +507,7 @@ def from_folder(folder: Path | None, *, full: bool) -> Source:
         database_bytes=manifest.database_bytes,
         documents={document.key: document for document in manifest.documents},
         documents_folder=manifest.folder / backup.DOCUMENTS,
-        absent=frozenset(key for key, _ in manifest.absent),
+        absent=dict(manifest.absent),
         records=records,
         instance_id=manifest.instance_id,
         storage_binding=manifest.storage_binding,
@@ -987,19 +1053,33 @@ def _prove(work: _Run) -> None:
             for key, size, sha256 in connection.execute(REQUIRED_NOW).fetchall()
         ]
     report("documents", 0, len(required))
-    _gather(work, store, required)
-    work.documents = len(required)
+    quarantine = _gather(work, store, required)
+    if quarantine:
+        # As storage_invalidate_v1 (0043) does when a document fails its check on reading: the
+        # restored data stops offering a document whose bytes the backup does not have.
+        with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
+            for document in quarantine:
+                connection.execute(QUARANTINE, (document.key,))
+    work.documents = len(required) - len(quarantine)
     installation.configure(layout, port, owner, opened.settings)
 
 
-def _gather(work: _Run, store: LocalFileStorage, required: list[backup.Document]) -> None:
-    """Copy from the backup what the restored data needs and the live store lacks. The files
-    of people erased by the replay are no longer needed, so they are never copied."""
+def _gather(
+    work: _Run, store: LocalFileStorage, required: list[backup.Document]
+) -> list[backup.Document]:
+    """Copy from the backup what the restored data needs and the live store lacks, each copy
+    flushed to the disk before the restore can be confirmed. The files of people erased by the
+    replay are no longer needed, so they are never copied. Returns the documents to quarantine:
+    those the backup could not copy because they had been quarantined after its snapshot."""
     source = work.source
     folder = work.layout.restore_work / "documents"
     folder.mkdir(exist_ok=True)
+    quarantine: list[backup.Document] = []
     for done, document in enumerate(required, start=1):
-        if document.key in source.absent:
+        reason = source.absent.get(document.key)
+        if reason == "invalidated":
+            quarantine.append(document)
+            report("documents", done, len(required))
             continue
         try:
             if store.probe_final(document.key, document.bytes, document.sha256) == FileProbe.VALID:
@@ -1008,14 +1088,18 @@ def _gather(work: _Run, store: LocalFileStorage, required: list[backup.Document]
         except StorageError:
             pass
         listed = source.documents.get(document.key)
-        if listed is None or source.documents_folder is None or listed != document:
+        if reason is not None or listed is None or source.documents_folder is None:
+            # Erased or cleaned after the snapshot, yet the restored data still needs it.
+            raise StandaloneError("RESTORE_DOCUMENTS_INCOMPLETE")
+        if listed != document:
             raise StandaloneError("RESTORE_DOCUMENTS_INCOMPLETE")
         target = folder / document.key.hex
-        try:
-            shutil.copyfile(source.documents_folder / document.key.hex, target)
-            copied = backup.digest(target)
-        except OSError:
-            raise StandaloneError("RESTORE_DOCUMENTS_INCOMPLETE") from None
-        if copied != (document.bytes, document.sha256):
+        if not (source.documents_folder / document.key.hex).is_file():
+            raise StandaloneError("RESTORE_DOCUMENTS_INCOMPLETE")
+        if not _copy_verified(
+            source.documents_folder / document.key.hex, target, document.bytes, document.sha256
+        ):
             raise StandaloneError("BACKUP_DAMAGED")
         report("documents", done, len(required))
+    _sync_directory(folder)
+    return quarantine

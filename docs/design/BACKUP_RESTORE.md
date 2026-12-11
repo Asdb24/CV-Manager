@@ -465,7 +465,7 @@ UI map `BACKUP_MESSAGES` (`apps/desktop/src/settings/backup.ts`).
 | `RESTORE_DOCUMENTS_INCOMPLETE` | the restored database needs an object that is in neither the backup nor the store | Bản sao lưu thiếu tệp hồ sơ mà cơ sở dữ liệu của nó cần. Dữ liệu hiện tại được giữ nguyên. |
 | `RESTORE_FAILED` | any failure before confirmation, with the old data back in place | Không khôi phục được. Dữ liệu hiện tại được giữ nguyên. Chi tiết trong nhật ký. |
 | `RESTORE_ROLLBACK_FAILED` | the new data failed and the old data could not be put back | Khôi phục bị dừng giữa chừng và chưa đưa được dữ liệu cũ về. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để thử hoàn tác, hoặc liên hệ người hỗ trợ. |
-| `RESTORE_UNFINISHED` (added in PR B) | step 17 failed after confirmation; the new data is in place and the next start completes it | Đã khôi phục dữ liệu nhưng chưa dọn xong kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để hoàn tất. |
+| `RESTORE_UNFINISHED` (added in PR B) | step 17 failed after confirmation; the new data is in place and the next start completes it | Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; cắm lại ổ chứa bản sao lưu nếu đã rút ra, rồi mở lại ứng dụng để hoàn tất. |
 | `PRE_UPGRADE_COPY_MISSING` | `--pre-upgrade` with no usable copy | Không còn bản sao trước khi nâng cấp (bản này tự xóa sau 7 ngày hoặc sau một lần xóa ứng viên). |
 | `PRE_UPGRADE_NOT_FOR_THIS_VERSION` | the copy's `from` is not this payload's head | Bản sao trước khi nâng cấp không dành cho phiên bản này. Chỉ phiên bản đã dùng trước lần nâng cấp mới khôi phục được nó. |
 | `ERASURE_JOURNAL_BUSY` | the journal lock stayed taken for 10 s | Nhật ký xóa dữ liệu đang được ghi bởi một tiến trình khác. Hãy thử lại. |
@@ -1372,6 +1372,19 @@ Changed after the review of PR B (21 findings):
 19. **Test faults.** `--fail-at` takes a comma-separated list; `raise:<point>` fails the step
     there with an unexpected error instead of ending the process. New points: `rolled-back`
     (between the rollback's rename and its drop) and `finishing` (before the phase is cleared).
+20. **Gathered copies are flushed, and `finish` keeps the old data until they are in the
+    store** (Codex on PR #56). Each copy in `data\restore\documents` is written, `fsync`ed and
+    read back before the phase becomes `confirmed`, and the folder is flushed where Windows
+    allows it. `finish` publishes first and drops `cv_manager_previous` only after every copy is
+    in the store; a copy that is not whole is fetched again from the backup named in
+    `restore-state.json`, and while the backup cannot be reached the restore stays
+    `RESTORE_UNFINISHED` with the old data kept.
+21. **Documents the backup left out** (Codex on PR #56). The restore keeps the manifest's
+    reasons. A required document left out as `invalidated` (quarantined after the snapshot) is
+    quarantined in the restored data as `storage_invalidate_v1` does (revision + 1,
+    `storage_invalidated_at`), without its audit row, which needs a staff session. One left out
+    as `erased` or `cleaned` that the restored data still needs, after the replay, refuses the
+    restore with `RESTORE_DOCUMENTS_INCOMPLETE`.
 
 The `[UNVERIFIED]` items of section 7, as the PR B tests settled them on this machine (Windows 11,
 PostgreSQL 18, not elevated):

@@ -360,3 +360,10 @@ def test_a_failure_can_be_injected_at_a_named_point(monkeypatch: pytest.MonkeyPa
     with pytest.raises(events.InjectedFailure):
         events.checkpoint("swapped")
     events.checkpoint("staged")
+
+
+def test_a_restore_source_keeps_why_each_document_was_left_out(tmp_path: Path) -> None:
+    folder = make_backup(tmp_path / "cv-backup-1", {uuid4().hex: b"%PDF"})
+    [(key, reason)] = backup.read_manifest(folder).absent
+    source = restore.from_folder(folder, full=False)
+    assert source.absent == {key: reason} and reason == "erased"

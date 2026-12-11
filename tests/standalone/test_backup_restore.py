@@ -442,6 +442,17 @@ def test_interrupted_backups_and_restores_leave_the_old_data_or_the_new(
     assert stopped.code == 9, stopped.error
     gathered = {path.name for path in (layout.restore_work / "documents").iterdir()}
     assert gathered == {kept_file.hex}
+    # The copy did not survive the power cut and the backup drive is not there: nothing is
+    # dropped and the restore stays unfinished...
+    (layout.restore_work / "documents" / kept_file.hex).write_bytes(b"cut")
+    away = folder.with_name(folder.name + "-rut-ra")
+    folder.rename(away)
+    refused = installation.run("prepare")
+    assert (refused.code, refused.error) == (3, "RESTORE_UNFINISHED")
+    assert restore.PREVIOUS in databases(installation)
+    assert layout.restore_state.exists()
+    # ...until the drive is back: the copy is fetched again and the restore completes.
+    away.rename(folder)
     assert installation.done("prepare")["restore"] == "completed"
     assert not has(installation, after)
     assert not databases(installation) & {restore.RESTORING, restore.PREVIOUS}
@@ -605,6 +616,39 @@ def test_damaged_busy_and_foreign_backups_are_refused(installation: Installation
     [item] = listed["backups"]
     assert (item["compatible"], item["documents"], item["protected"]) == ("same", 1, True)
     assert item["changes_after"] == {"erasure": 0, "withdrawal": 0, "policy_revocation": 0}
+
+    # A document the backup left out because it went missing after the snapshot, as the
+    # manifest says. Cleaned or erased, yet still needed by the restored data: refused...
+    left_out = Path(shutil.copytree(folder, root / "bản thiếu tệp"))
+    (left_out / backup.DOCUMENTS / kept_file.hex).unlink()
+    stored.unlink()
+
+    def leave_out(reason: str) -> None:
+        path = left_out / backup.MANIFEST
+        value = json.loads(path.read_text(encoding="utf-8"))
+        value["documents"].update(
+            files=[], count=0, bytes=0, absent=[{"key": kept_file.hex, "reason": reason}]
+        )
+        path.write_text(json.dumps(value), encoding="utf-8")
+
+    leave_out("cleaned")
+    refused = installation.run("restore", "--from", str(left_out))
+    assert (refused.code, refused.error) == (3, "RESTORE_DOCUMENTS_INCOMPLETE")
+    installation.done("prepare")
+    assert has(installation, after)
+    # ...quarantined after the snapshot: the restored data quarantines it as well, as the
+    # application does with a document that fails its check, instead of offering it.
+    leave_out("invalidated")
+    restored = installation.done("restore", "--from", str(left_out))["restored"]
+    assert restored["documents"] == 0
+    installation.done("prepare")
+    with superuser(installation) as db:
+        row = db.execute(
+            "SELECT storage_invalidated_at IS NOT NULL,revision FROM cv.file_intent "
+            "WHERE object_key=%s",
+            (kept_file,),
+        ).fetchone()
+    assert row == (True, 2)
 
 
 def test_a_damaged_cluster_is_restored_only_on_request(installation: Installation) -> None:

@@ -326,7 +326,7 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
             "Đang sao lưu hoặc khôi phục dữ liệu bằng lệnh. Chờ lệnh chạy xong rồi mở lại ứng dụng."
         }
         "RESTORE_UNFINISHED" => {
-            "Đã khôi phục dữ liệu nhưng chưa dọn xong kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để hoàn tất."
+            "Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; cắm lại ổ chứa bản sao lưu nếu đã rút ra, rồi mở lại ứng dụng để hoàn tất."
         }
         "PATH_NOT_SUPPORTED_BY_POSTGRESQL" => {
             "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."
