@@ -367,3 +367,14 @@ def test_a_restore_source_keeps_why_each_document_was_left_out(tmp_path: Path) -
     [(key, reason)] = backup.read_manifest(folder).absent
     source = restore.from_folder(folder, full=False)
     assert source.absent == {key: reason} and reason == "erased"
+
+
+def test_a_document_copy_tells_a_bad_drive_from_bad_bytes(tmp_path: Path) -> None:
+    content = b"%PDF synthetic"
+    source, target = tmp_path / "source", tmp_path / "copy"
+    source.write_bytes(content)
+    digest = hashlib.sha256(content).hexdigest()
+    assert restore._copy_verified(source, target, len(content), digest)
+    assert not restore._copy_verified(source, target, len(content), "0" * 64)
+    with pytest.raises(OSError):
+        restore._copy_verified(tmp_path / "unplugged", target, len(content), digest)

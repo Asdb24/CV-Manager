@@ -385,6 +385,8 @@ def test_interrupted_backups_and_restores_leave_the_old_data_or_the_new(
     damaged = installation.run("backup", "--to", str(root), "--damage-after-write")
     assert (damaged.code, damaged.error) == (3, "BACKUP_WRITE_VERIFY_FAILED")
     assert [path.name for path in root.iterdir()] == [folder.name]
+    # Another backup of this installation, for later.
+    second = make_backup(installation)
 
     installation.done("prepare")
     after = sentinel(installation)
@@ -442,18 +444,25 @@ def test_interrupted_backups_and_restores_leave_the_old_data_or_the_new(
     assert stopped.code == 9, stopped.error
     gathered = {path.name for path in (layout.restore_work / "documents").iterdir()}
     assert gathered == {kept_file.hex}
-    # The copy did not survive the power cut and the backup drive is not there: nothing is
-    # dropped and the restore stays unfinished...
-    (layout.restore_work / "documents" / kept_file.hex).write_bytes(b"cut")
-    away = folder.with_name(folder.name + "-rut-ra")
+    # The copy did not survive the power cut (gone from the folder) and the backup drive is not
+    # there: nothing is dropped and the restore stays unfinished...
+    (layout.restore_work / "documents" / kept_file.hex).unlink()
+    away = folder.with_name(folder.name + "-o-khac")
     folder.rename(away)
     refused = installation.run("prepare")
     assert (refused.code, refused.error) == (3, "RESTORE_UNFINISHED")
     assert restore.PREVIOUS in databases(installation)
     assert layout.restore_state.exists()
-    # ...until the drive is back: the copy is fetched again and the restore completes.
+    # ...a backup that is not this one changes nothing...
+    other = installation.run("restore", "--from", str(second))
+    assert (other.code, other.error) == (3, "RESTORE_UNFINISHED")
+    # ...and the same backup at another path (another drive letter) completes it.
+    resumed = installation.done("restore", "--from", str(away))
+    assert resumed == {"restored": {"completed": "earlier restore"}}
+    assert not layout.restore_state.exists() and not layout.restore_work.exists()
+    assert "restore" not in installation.done("prepare")
+    assert restore.PREVIOUS not in databases(installation)
     away.rename(folder)
-    assert installation.done("prepare")["restore"] == "completed"
     assert not has(installation, after)
     assert not databases(installation) & {restore.RESTORING, restore.PREVIOUS}
     assert not layout.restore_work.exists() and not layout.restore_state.exists()

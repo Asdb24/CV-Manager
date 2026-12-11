@@ -322,11 +322,14 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         "RESTORE_ROLLBACK_FAILED" => {
             "Khôi phục bị dừng giữa chừng và chưa đưa được dữ liệu cũ về. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để thử hoàn tác, hoặc liên hệ người hỗ trợ."
         }
+        "RESTORE_COPY_FAILED" => {
+            "Không chép được tệp từ bản sao lưu: ổ chứa bản sao lưu bị rút ra hoặc đọc lỗi, hoặc ổ dữ liệu đầy hay không ghi được. Bản sao lưu không bị coi là hỏng và dữ liệu hiện tại được giữ nguyên; hãy kiểm tra hai ổ đĩa rồi thử lại."
+        }
         "BACKUP_IN_PROGRESS" => {
             "Đang sao lưu hoặc khôi phục dữ liệu bằng lệnh. Chờ lệnh chạy xong rồi mở lại ứng dụng."
         }
         "RESTORE_UNFINISHED" => {
-            "Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; cắm lại ổ chứa bản sao lưu nếu đã rút ra, rồi mở lại ứng dụng để hoàn tất."
+            "Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; cắm lại ổ chứa bản sao lưu rồi mở lại ứng dụng. Nếu ổ mang tên khác lần trước, chạy lệnh restore --from với thư mục bản sao lưu đó (hướng dẫn vận hành mục 8)."
         }
         "PATH_NOT_SUPPORTED_BY_POSTGRESQL" => {
             "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."
@@ -405,6 +408,7 @@ mod tests {
             "RESTORE_ROLLBACK_FAILED",
             "RESTORE_UNFINISHED",
             "BACKUP_IN_PROGRESS",
+            "RESTORE_COPY_FAILED",
         ] {
             let text = failure_text(code, logs);
             assert!(

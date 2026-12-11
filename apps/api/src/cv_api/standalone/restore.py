@@ -93,6 +93,7 @@ EXPLAINED = frozenset(
         "BACKUP_FROM_OTHER_INSTALLATION",
         "RESTORE_DOCUMENTS_INCOMPLETE",
         "RESTORE_NO_ROOM",
+        "RESTORE_COPY_FAILED",
     }
 )
 # The schema of pg_trgm is made by the migration owner before the data is loaded (as 0046
@@ -133,6 +134,8 @@ class State:
     # Only on a damaged cluster whose secrets were lost too: new ones were sealed, and these
     # files did not exist before (the others were kept aside as <name>.before-restore).
     absent_secrets: list[str] | None = None
+    # SHA-256 of the backup's manifest.json: the same backup is recognised at another path.
+    manifest_sha256: str | None = None
 
 
 def read_state(layout: Layout) -> State | None:
@@ -163,6 +166,7 @@ def read_state(layout: Layout) -> State | None:
             )
         )
         or ((state.fresh or absent is not None) and damaged is None)
+        or not (state.manifest_sha256 is None or isinstance(state.manifest_sha256, str))
     ):
         raise StandaloneError("RESTORE_ROLLBACK_FAILED")
     return state
@@ -345,11 +349,16 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
             rows = connection.execute(
                 "SELECT object_key,byte_count,content_digest FROM cv.file_intent"
             ).fetchall()
+            required = [
+                backup.Document(UUID(str(key)), int(str(size)), str(sha256))
+                for key, size, sha256 in connection.execute(REQUIRED_NOW).fetchall()
+            ]
         named = {UUID(str(key)): (int(str(size)), str(sha256)) for key, size, sha256 in rows}
-        # The old data stays as cv_manager_previous until every copy is in the store: a copy
-        # that did not survive a power cut is fetched again from the backup, and while that
-        # cannot be done the restore stays unfinished with nothing dropped.
-        _publish(layout, store, named, state)
+        # cv_manager_previous is dropped only once every required document is in the store: a
+        # copy lost after the confirmation is fetched again from the backup, and while that
+        # cannot be done the restore stays unfinished (`restore --from` with the backup at
+        # any path completes it).
+        _publish(layout, store, required, state)
         # Whatever the restored data does not name: uploads made after the backup and the
         # files of every erased person.
         for key in store.keys() - named.keys():
@@ -384,8 +393,8 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
 
 
 def _sync_directory(folder: Path) -> None:
-    """Flush a folder's entries where Windows allows it (NTFS does, through a handle opened
-    for backup semantics); elsewhere the file system's own journal has to do."""
+    """Flush a folder's entries, through a handle opened for backup semantics. The data
+    folder is on NTFS (`runtime.check_documents`), which allows it; a failure is an OSError."""
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateFileW.argtypes = [
         wintypes.LPCWSTR,
@@ -404,57 +413,61 @@ def _sync_directory(folder: Path) -> None:
         str(folder), generic_write, share_all, None, open_existing, backup_semantics, None
     )
     if handle in (None, wintypes.HANDLE(-1).value):
-        return
+        raise OSError(ctypes.get_last_error(), "folder not flushed")
     try:
-        kernel.FlushFileBuffers(handle)
+        if not kernel.FlushFileBuffers(handle):
+            raise OSError(ctypes.get_last_error(), "folder not flushed")
     finally:
         kernel.CloseHandle(handle)
 
 
 def _copy_verified(source: Path, target: Path, size: int, sha256: str) -> bool:
     """Copy a document and flush it to the disk, then read it back: True when the copy on the
-    disk is the document."""
+    disk is the document, False when its bytes are not. A drive that cannot be read or written
+    raises OSError: that says nothing about the backup."""
+    with source.open("rb") as stream, target.open("wb") as output:
+        for block in iter(lambda: stream.read(backup.CHUNK), b""):
+            output.write(block)
+        output.flush()
+        os.fsync(output.fileno())
+    return backup.digest(target) == (size, sha256)
+
+
+def _whole(path: Path, size: int, sha256: str) -> bool:
     try:
-        with source.open("rb") as stream, target.open("wb") as output:
-            for block in iter(lambda: stream.read(backup.CHUNK), b""):
-                output.write(block)
-            output.flush()
-            os.fsync(output.fileno())
-        return backup.digest(target) == (size, sha256)
+        return path.is_file() and backup.digest(path) == (size, sha256)
     except OSError:
         return False
 
 
 def _publish(
-    layout: Layout, store: LocalFileStorage, named: dict[UUID, tuple[int, str]], state: State
+    layout: Layout, store: LocalFileStorage, required: list[backup.Document], state: State
 ) -> None:
+    """Put into the store every document the restored data requires and the store lacks,
+    from its gathered copy. A copy that is missing or not whole (lost after the confirmation)
+    is fetched again from the backup; while that cannot be done, OSError."""
     folder = layout.restore_work / "documents"
-    if not folder.is_dir():
-        return
-    for path in sorted(folder.iterdir()):
-        try:
-            key = UUID(hex=path.name)
-        except ValueError:
-            continue
-        if path.name != key.hex or key not in named:
-            continue
-        size, sha256 = named[key]
+    for document in required:
+        key, size, sha256 = document.key, document.bytes, document.sha256
         try:
             if store.probe_final(key, size, sha256) == FileProbe.VALID:
                 continue
         except StorageError:
             store.cleanup_object(key)
-        try:
-            whole = backup.digest(path) == (size, sha256)
-        except OSError:
-            whole = False
-        if not whole:
-            # Lost in a power cut after the confirmation: fetched again from the backup.
-            if state.source == PRE_UPGRADE or not _copy_verified(
-                Path(state.source) / backup.DOCUMENTS / key.hex, path, size, sha256
-            ):
-                note(layout, event="document-copy-damaged")
-                raise OSError("document copy damaged and the backup is not reachable")
+        path = folder / key.hex
+        if not _whole(path, size, sha256):
+            fetched = False
+            if state.source != PRE_UPGRADE:
+                folder.mkdir(parents=True, exist_ok=True)
+                try:
+                    fetched = _copy_verified(
+                        Path(state.source) / backup.DOCUMENTS / key.hex, path, size, sha256
+                    )
+                except OSError:
+                    fetched = False
+            if not fetched:
+                note(layout, event="document-copy-lost")
+                raise OSError("document copy lost and the backup is not reachable")
         # A stage left by an earlier attempt is not trusted: written again.
         store.cleanup_stage(key)
         with path.open("rb") as source:
@@ -482,6 +495,7 @@ class Source:
     records: tuple[journal.Record, ...] = ()
     instance_id: UUID | None = None
     storage_binding: str | None = None
+    manifest_sha256: str | None = None
 
     @property
     def pre_upgrade(self) -> bool:
@@ -513,7 +527,33 @@ def from_folder(folder: Path | None, *, full: bool) -> Source:
         records=records,
         instance_id=manifest.instance_id,
         storage_binding=manifest.storage_binding,
+        manifest_sha256=manifest_digest(manifest.folder),
     )
+
+
+def manifest_digest(folder: Path) -> str:
+    try:
+        return hashlib.sha256((folder / backup.MANIFEST).read_bytes()).hexdigest()
+    except OSError:
+        raise StandaloneError("BACKUP_NOT_FOUND") from None
+
+
+def _resume_with(layout: Layout, folder: Path) -> bool:
+    """A confirmed restore whose finishing needs the backup again (a copy was lost) learns
+    where the same backup is now: True when `folder` is that backup (the same manifest, so the
+    same installation, store and files), wherever the drive was mounted this time."""
+    state = read_state(layout)
+    if state is None or state.phase != "confirmed" or state.manifest_sha256 is None:
+        return False
+    try:
+        manifest = backup.read_manifest(folder.resolve())
+        if manifest_digest(manifest.folder) != state.manifest_sha256:
+            return False
+    except StandaloneError:
+        return False
+    write_state(layout, replace(state, source=str(manifest.folder)))
+    note(layout, event="source-moved")
+    return True
 
 
 def from_pre_upgrade(layout: Layout, *, full: bool) -> Source:
@@ -640,7 +680,12 @@ def run(
             folder, pre_upgrade, accept_unsynced = asked
         try:
             if layout.restore_state.exists():
+                # The backup of a confirmed restore, supplied again at a new path, completes it.
+                resumed = folder is not None and not pre_upgrade and _resume_with(layout, folder)
                 _recover_earlier(layout)
+                if resumed:
+                    layout.restore_request.unlink(missing_ok=True)
+                    return {"restored": {"completed": "earlier restore"}}
             # One attempt per request: a failure does not come back at every start.
             layout.restore_request.unlink(missing_ok=True)
             report("verify")
@@ -708,7 +753,9 @@ def _readable(layout: Layout) -> tuple[int, OwnerPasswords] | None:
 
 def _restore(layout: Layout, source: Source, accept_unsynced: bool) -> dict[str, Any]:
     started = datetime.now(UTC).isoformat()
-    state = State("staging", started, source.label, source.schema)
+    state = State(
+        "staging", started, source.label, source.schema, manifest_sha256=source.manifest_sha256
+    )
     current = _readable(layout)
     if current is None:
         return _restore_damaged(layout, source, state, accept_unsynced)
@@ -941,7 +988,7 @@ def _copy_dump(work: _Run) -> Path:
             output.flush()
             os.fsync(output.fileno())
     except OSError:
-        raise StandaloneError("RESTORE_FAILED") from None
+        raise StandaloneError("RESTORE_COPY_FAILED") from None
     if (size, hashed.hexdigest()) != (work.source.dump_bytes, work.source.dump_sha256):
         # Changed since it was checked a moment ago.
         raise StandaloneError("BACKUP_DAMAGED")
@@ -1102,10 +1149,17 @@ def _gather(
         target = folder / document.key.hex
         if not (source.documents_folder / document.key.hex).is_file():
             raise StandaloneError("RESTORE_DOCUMENTS_INCOMPLETE")
-        if not _copy_verified(
-            source.documents_folder / document.key.hex, target, document.bytes, document.sha256
-        ):
+        try:
+            whole = _copy_verified(
+                source.documents_folder / document.key.hex, target, document.bytes, document.sha256
+            )
+        except OSError:
+            raise StandaloneError("RESTORE_COPY_FAILED") from None
+        if not whole:
             raise StandaloneError("BACKUP_DAMAGED")
         report("documents", done, len(required))
-    _sync_directory(folder)
+    try:
+        _sync_directory(folder)
+    except OSError:
+        raise StandaloneError("RESTORE_COPY_FAILED") from None
     return quarantine
