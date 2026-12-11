@@ -645,6 +645,21 @@ def test_damaged_busy_and_foreign_backups_are_refused(installation: Installation
     assert (refused.code, refused.error) == (3, "RESTORE_DOCUMENTS_INCOMPLETE")
     installation.done("prepare")
     assert has(installation, after)
+    # The same document while the live store still had it: nothing to copy. Its file is then
+    # lost after the confirmation, and the backup cannot supply it: the restore completes and
+    # quarantines it instead of waiting for ever.
+    stored.write_bytes(content)
+    stopped = installation.run("restore", "--from", str(left_out), "--fail-at", "confirmed")
+    assert stopped.code == 9, stopped.error
+    stored.unlink()
+    assert installation.done("prepare")["restore"] == "completed"
+    with superuser(installation) as db:
+        row = db.execute(
+            "SELECT storage_invalidated_at IS NOT NULL FROM cv.file_intent WHERE object_key=%s",
+            (kept_file,),
+        ).fetchone()
+    assert row == (True,)
+    assert "document-quarantined" in (layout.logs / "restore.log").read_text("utf-8")
     # ...quarantined after the snapshot: the restored data quarantines it as well, as the
     # application does with a document that fails its check, instead of offering it.
     leave_out("invalidated")

@@ -18,6 +18,8 @@ from cv_api.standalone import backup, cluster, journal, restore
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.recovery import statement, verifier
+from cv_api.standalone.secrets import OwnerPasswords
+from cv_foundation.document_storage import FileProbe
 from psycopg import pq
 
 from scripts.standalone_payload import write_app
@@ -378,3 +380,36 @@ def test_a_document_copy_tells_a_bad_drive_from_bad_bytes(tmp_path: Path) -> Non
     assert not restore._copy_verified(source, target, len(content), "0" * 64)
     with pytest.raises(OSError):
         restore._copy_verified(tmp_path / "unplugged", target, len(content), digest)
+
+
+class _EmptyStore:
+    def probe_final(self, key: object, size: int, digest: str) -> FileProbe:
+        return FileProbe.MISSING
+
+
+def test_a_backup_drive_gone_while_documents_are_gathered_is_a_copy_failure(
+    tmp_path: Path,
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    place.restore_work.mkdir()
+    content = b"%PDF synthetic"
+    document = backup.Document(uuid4(), len(content), hashlib.sha256(content).hexdigest())
+    source = restore.Source(
+        label="E:\\cv-backup-1",
+        created="2026-12-09T08:30:12+00:00",
+        schema="0059_privacy_fence",
+        postgresql_major="18",
+        dump=tmp_path / "unplugged" / "database.dump",
+        dump_bytes=1,
+        dump_sha256="0" * 64,
+        database_bytes=1,
+        documents={document.key: document},
+        # Checked whole a moment ago, now gone with its drive.
+        documents_folder=tmp_path / "unplugged" / backup.DOCUMENTS,
+    )
+    state = restore.State("staging", "", source.label, source.schema)
+    work = restore._Run(place, source, 1, OwnerPasswords("a" * 43, "b" * 43), state)
+    with pytest.raises(StandaloneError) as caught:
+        restore._gather(work, _EmptyStore(), [document])  # type: ignore[arg-type]
+    assert code(caught) == "RESTORE_COPY_FAILED"

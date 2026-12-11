@@ -37,7 +37,7 @@ import json
 import os
 import re
 import shutil
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from ctypes import wintypes
 from dataclasses import asdict, dataclass, field, replace
@@ -354,11 +354,16 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
                 for key, size, sha256 in connection.execute(REQUIRED_NOW).fetchall()
             ]
         named = {UUID(str(key)): (int(str(size)), str(sha256)) for key, size, sha256 in rows}
+
         # cv_manager_previous is dropped only once every required document is in the store: a
         # copy lost after the confirmation is fetched again from the backup, and while that
         # cannot be done the restore stays unfinished (`restore --from` with the backup at
         # any path completes it).
-        _publish(layout, store, required, state)
+        def quarantine(key: UUID) -> None:
+            with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
+                connection.execute(QUARANTINE, (key,))
+
+        _publish(layout, store, required, state, quarantine)
         # Whatever the restored data does not name: uploads made after the backup and the
         # files of every erased person.
         for key in store.keys() - named.keys():
@@ -440,12 +445,32 @@ def _whole(path: Path, size: int, sha256: str) -> bool:
         return False
 
 
+def _supplies(state: State, key: UUID) -> bool:
+    """Whether the backup of this restore holds the document. OSError while its drive cannot
+    be read: then nobody can tell, and the restore waits for it."""
+    if state.source == PRE_UPGRADE:
+        return False
+    folder = Path(state.source)
+    if not (folder / backup.MANIFEST).exists():
+        raise OSError("backup not reachable")
+    try:
+        return key in {document.key for document in backup.read_manifest(folder).documents}
+    except StandaloneError:
+        raise OSError("backup manifest not readable") from None
+
+
 def _publish(
-    layout: Layout, store: LocalFileStorage, required: list[backup.Document], state: State
+    layout: Layout,
+    store: LocalFileStorage,
+    required: list[backup.Document],
+    state: State,
+    quarantine: Callable[[UUID], None],
 ) -> None:
     """Put into the store every document the restored data requires and the store lacks,
     from its gathered copy. A copy that is missing or not whole (lost after the confirmation)
-    is fetched again from the backup; while that cannot be done, OSError."""
+    is fetched again from the backup; while the backup cannot be reached, OSError. A document
+    the backup does not hold (one the live store had, or any document of the copy made before
+    an upgrade) and whose file is lost is quarantined, as storage_invalidate_v1 does."""
     folder = layout.restore_work / "documents"
     for document in required:
         key, size, sha256 = document.key, document.bytes, document.sha256
@@ -456,15 +481,17 @@ def _publish(
             store.cleanup_object(key)
         path = folder / key.hex
         if not _whole(path, size, sha256):
-            fetched = False
-            if state.source != PRE_UPGRADE:
-                folder.mkdir(parents=True, exist_ok=True)
-                try:
-                    fetched = _copy_verified(
-                        Path(state.source) / backup.DOCUMENTS / key.hex, path, size, sha256
-                    )
-                except OSError:
-                    fetched = False
+            if not _supplies(state, key):
+                note(layout, event="document-quarantined", reason="lost-not-in-backup")
+                quarantine(key)
+                continue
+            folder.mkdir(parents=True, exist_ok=True)
+            try:
+                fetched = _copy_verified(
+                    Path(state.source) / backup.DOCUMENTS / key.hex, path, size, sha256
+                )
+            except OSError:
+                fetched = False
             if not fetched:
                 note(layout, event="document-copy-lost")
                 raise OSError("document copy lost and the backup is not reachable")
@@ -1147,8 +1174,7 @@ def _gather(
         if listed != document:
             raise StandaloneError("RESTORE_DOCUMENTS_INCOMPLETE")
         target = folder / document.key.hex
-        if not (source.documents_folder / document.key.hex).is_file():
-            raise StandaloneError("RESTORE_DOCUMENTS_INCOMPLETE")
+        # The backup was checked whole moments ago: a file gone now is a drive gone.
         try:
             whole = _copy_verified(
                 source.documents_folder / document.key.hex, target, document.bytes, document.sha256
