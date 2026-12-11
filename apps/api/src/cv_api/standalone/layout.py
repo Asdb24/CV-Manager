@@ -103,6 +103,27 @@ class Layout:
         return self.data / "erasure-journal.lock"
 
     @property
+    def backup_lock(self) -> Path:
+        """Held by `backup` and `restore`: one of them at a time (cv_api.standalone.backup)."""
+        return self.data / "backup.lock"
+
+    @property
+    def restore_request(self) -> Path:
+        """Written by `restore --request`, consumed by `restore --pending` at the next open."""
+        return self.data / "restore-request.json"
+
+    @property
+    def restore_state(self) -> Path:
+        """The phase of a restore under way (cv_api.standalone.restore). Outside
+        `restore_work` on purpose: removing that folder must never lose the phase."""
+        return self.data / "restore-state.json"
+
+    @property
+    def restore_work(self) -> Path:
+        """Verified copies a restore works from; only while one runs or is recovered."""
+        return self.data / "restore"
+
+    @property
     def api_configuration(self) -> Path:
         return self.data / "config" / "api.json"
 

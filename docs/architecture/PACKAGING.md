@@ -78,9 +78,13 @@ ngoài đó:
     app\  alembic.ini, migrations\, contracts\, config\standalone.json, config\authentication-standalone.json
 
 %LOCALAPPDATA%\org.coursework.agencycv\      (app_local_data_dir của Tauri; ACL chỉ người dùng này)
-  state.json  serve.lock  secrets\  pg\  documents\  models\  runtime-cuda\  runtime-vulkan\
+  state.json  serve.lock  run.lock  secrets\  pg\  documents\  models\  runtime-cuda\  runtime-vulkan\
   config\api.json  tmp\  logs\
+  erasure-journal.jsonl  erasure-journal.lock         (nhật ký hàng rào riêng tư; mục 11)
   backups\before-upgrade.dump, before-upgrade.json   (chỉ có sau một lần nâng cấp; mục 11)
+  backup.lock                                        (giữ khi sao lưu hay khôi phục)
+  restore-request.json  restore-state.json  restore\  (chỉ có khi đang khôi phục; mục 11)
+  pg.damaged-<thời điểm>\                             (chỉ khi khôi phục lên cụm hỏng; mục 11)
 ```
 
 `scripts/standalone_payload.py` dựng phần `app\` và `release.json` từ repo; kiểm thử dùng nó.
@@ -195,9 +199,17 @@ thấy cửa sổ (bản đầu đang tắt) thì chờ khóa nhả có hạn r�
 - DPAPI chống người dùng Windows khác; không chống quản trị viên máy hay phần mềm chạy dưới chính
   tài khoản đó.
 - **Mất bí mật** (quản trị viên đặt lại mật khẩu Windows, thư mục dữ liệu chép sang máy hay tài
-  khoản khác): `prepare` báo `SECRETS_UNREADABLE` hoặc `SECRETS_MISSING`, không đụng tệp cũ. Kế
-  hoạch (PR sao lưu): lệnh `recover-secrets` chạy khi cụm dừng, dùng `postgres --single` đặt lại
-  mật khẩu ba role rồi niêm phong lại.
+  khoản khác): `prepare` báo `SECRETS_UNREADABLE` hoặc `SECRETS_MISSING`, không đụng tệp cũ. Khi
+  tệp đọc được nhưng máy chủ không nhận mật khẩu (một lần đặt lại bị ngắt giữa chừng), `prepare`
+  thử đăng nhập cả ba role và báo `SECRETS_REJECTED`. Cả ba trường hợp sửa bằng lệnh
+  `recover-secrets` (`cv_api/standalone/recovery.py`, khi ứng dụng đóng): dừng cụm, sinh ba mật khẩu
+  mới, tính verifier SCRAM-SHA-256 trong Python (đã đối chiếu với libpq), đặt bằng
+  `postgres --single` qua stdin rồi niêm phong lại. `postgres` từ chối chạy khi token còn bật nhóm
+  Administrators (console nâng quyền, máy CI), nên lệnh chạy nó bằng một bản token đã tắt
+  Administrators và Power Users (`CreateRestrictedToken` rồi `CreateProcessAsUserW`), giống
+  `pg_ctl` và `initdb`. Không mật khẩu hay verifier nào được in hay ghi log. Dừng giữa chừng thì lần
+  mở sau báo lại mã lỗi và chạy lệnh thêm lần nữa là xong. Khi khóa còn dùng được, lệnh báo
+  `SECRETS_READABLE` và không đổi gì.
 
 ## 7. Thiết lập lần đầu
 
@@ -328,22 +340,110 @@ Hai PR riêng.
   không còn tệp nào có thể làm sống lại người đã bị xóa). Việc kiểm này chạy ở mỗi lần khởi động,
   mỗi phút khi ứng dụng đang mở (trình giám sát `run`), và lúc đóng ứng dụng. Thư mục `backups` có
   danh sách quyền riêng, chỉ cho tài khoản Windows này.
-- Bản này chỉ để khôi phục tại chỗ. Lệnh khôi phục chưa có; nó thuộc PR sao lưu và khôi phục bên
-  dưới, vì phải xử lý cả kho tài liệu và nhật ký xóa.
+- Bản này chỉ để khôi phục tại chỗ, bằng `restore --pre-upgrade` (bên dưới), và chỉ khi phiên bản
+  đang cài là phiên bản trước lần nâng cấp (`from` của bản sao bằng revision đầu của payload);
+  ngược lại báo `PRE_UPGRADE_NOT_FOR_THIS_VERSION`, không còn bản sao thì `PRE_UPGRADE_COPY_MISSING`.
+  Sau khi khôi phục, bản sao vẫn được giữ và tự xóa theo quy tắc trên.
 - Cơ sở dữ liệu mới tạo, cơ sở dữ liệu đã đúng revision, và cơ sở dữ liệu do bản mới hơn ghi
   (`DATABASE_NEWER_THAN_APPLICATION`) thì không dump.
 - Major PostgreSQL cố định trong suốt vòng đời định dạng dữ liệu; nếu phải đổi thì bộ cài giữ
   `pgsql` của major cũ bên cạnh cho tới khi chuyển xong.
 
-**Sao lưu và khôi phục cho quản trị viên** (STATUS mục 3):
+**Sao lưu và khôi phục cho quản trị viên** (STATUS mục 3; thiết kế đầy đủ:
+`docs/design/BACKUP_RESTORE.md`). Phần lệnh đã có (`cv_api/standalone/backup.py`, `restore.py`,
+`recovery.py`); màn hình Cài đặt và việc vỏ Tauri chạy khôi phục ở lần mở sau thuộc PR sau.
 
-- Phạm vi: cơ sở dữ liệu, thư mục `documents`, revision schema, phiên bản ứng dụng; ghi ra thư mục
-  người dùng chọn.
-- Nhật ký xóa ngoài cơ sở dữ liệu (DAT-007): mỗi lần xóa vĩnh viễn ghi vào nhật ký; khôi phục áp
-  lại nhật ký trước khi mở API, nên bản sao lưu cũ không làm sống lại dữ liệu đã xóa.
-- Kho tài liệu bị ghim theo danh tính thư mục, nên khôi phục sang máy khác cần một thủ tục gắn lại
-  kho có kiểm băm từng tệp (migration mới). Cho tới khi có, hướng dẫn ghi rõ chỉ khôi phục tại chỗ.
-- Lệnh `recover-secrets` (mục 6).
+- **Sao lưu** (`backup --to <thư mục>`), chạy được cả khi ứng dụng đang mở. Một giao dịch
+  REPEATABLE READ xuất snapshot; `pg_dump --snapshot` dump đúng snapshot đó ra stdout, Python băm và
+  ghi thẳng vào thư mục đích (đường dẫn đích không bao giờ đến tay chương trình PostgreSQL). Danh
+  sách tài liệu đọc từ cùng snapshot, chỉ gồm tệp còn phải có trên đĩa (bỏ bản đã được dọn và tài
+  liệu bị cách ly). Mỗi tệp được kiểm SHA-256 lúc chép, và mọi tệp được **đọc lại từ đích** trước
+  khi thư mục `cv-backup-….partial` được đổi thành tên thật `cv-backup-YYYYMMDD-HHMMSS`. Bên trong:
+  `manifest.json`, `database.dump`, `documents\<khóa>`, bản chép nhật ký xóa và `README.txt`. Thư
+  mục được khóa ACL cho tài khoản này khi ổ đĩa hỗ trợ (`protected` trong kết quả; ổ FAT/exFAT
+  không có ACL; thư mục chia sẻ trên mạng không được đặt ACL, vì máy chủ kiểm quyền theo tài khoản
+  của nó). Bản dump không chứa biên nhận lệnh nhân viên (`cv.auth_command`, có mã HMAC của mật
+  khẩu lúc tạo tài khoản); khôi phục đặt `command_secret` mới.
+- **Bản sao lưu không mã hóa** (quyết định của chủ dự án ngày 09/12/2026). Nó chứa dữ liệu cá nhân
+  thật dạng rõ, kèm mã băm mật khẩu argon2 của tài khoản ứng dụng; dòng kết quả của lệnh
+  (`"encrypted": false` và một câu cảnh báo) và `README.txt`
+  trong thư mục nói rõ điều đó. Ai tự nạp `database.dump` vào PostgreSQL bằng công cụ khác thì
+  bỏ qua hàng rào riêng tư. Mã hóa kèm khóa khôi phục in ra giấy là việc của một PR sau.
+- **Ứng dụng không bao giờ tự xóa bản sao lưu.** Việc nhắc xóa bản cũ hơn 30 ngày thuộc PR màn hình
+  Cài đặt.
+- **Khôi phục chỉ tại chỗ**: cùng máy, cùng tài khoản Windows, cùng thư mục dữ liệu. Bản sao lưu
+  của bản cài khác (khác `instance_id`, khác danh tính kho tài liệu, hay nhật ký nhắc tới một cơ quan
+  không có ở đây) bị từ chối bằng `BACKUP_FROM_OTHER_INSTALLATION` trước khi ghi gì. Khôi phục sang
+  máy hay tài khoản khác không được hỗ trợ.
+- **Khôi phục** (`restore --from <bản sao lưu>`, khi ứng dụng đóng): kiểm toàn bộ SHA-256 trước khi
+  đụng vào dữ liệu; bản của schema mới hơn bị từ chối (`BACKUP_NEWER_THAN_APPLICATION`). Không dựng
+  cụm thứ hai: `pg_restore` vào cơ sở dữ liệu tạm `cv_manager_restore` của cụm đang có rồi đổi tên
+  hai cơ sở dữ liệu trong một giao dịch; dữ liệu cũ nằm ở `cv_manager_previous` cho tới khi dữ liệu
+  mới được xác nhận. Xác nhận gồm: migrate lên revision của bản đang cài, kiểm kho tài liệu là của
+  bản cài này, **áp lại mọi lần xóa, rút đồng ý và thu hồi chính sách** của nhật ký sống và của bản
+  chép nhật ký trong bản sao lưu, chấm dứt mọi phiên đăng nhập, rồi mới chép từ bản sao lưu những
+  tài liệu dữ liệu mới còn cần mà kho đang thiếu. Kho tài liệu sống không bị ghi gì trước khi xác
+  nhận; sau đó các tệp được đưa vào kho và mọi tệp dữ liệu mới không nhắc tới (tải lên sau thời
+  điểm sao lưu, tệp của người đã bị xóa) bị xóa khỏi kho. Lỗi trước khi xác nhận thì dữ liệu cũ được
+  đặt lại (`RESTORE_FAILED`, hoặc mã cụ thể như `RESTORE_DOCUMENTS_INCOMPLETE`).
+- **Bị ngắt giữa chừng**: pha nằm ở `restore-state.json`; `prepare` đọc nó trước khi làm gì khác.
+  Chưa xác nhận thì đặt lại dữ liệu cũ (kết quả `prepare` có `"restore": "rolled_back"`); đã xác
+  nhận thì làm nốt (`"restore": "completed"`). Đừng xóa `restore-state.json` hay thư mục `restore\`
+  bằng tay (`RESTORE_ROLLBACK_FAILED`, `RESTORE_UNFINISHED` nói vậy). Trong lúc đó `backup` từ chối
+  (`RESTORE_PENDING`); `recover-secrets` vẫn chạy được vì làm nốt hay hoàn tác đều cần khóa.
+- **Bản sao trước nâng cấp**: `restore --pre-upgrade`, cùng các bước trên; bản sao không có tài liệu
+  nên mọi tài liệu cơ sở dữ liệu cũ cần phải còn trong kho.
+- Cho màn hình Cài đặt (PR sau): `backup-inspect --from <thư mục> [--verify] [--pre-upgrade]` liệt kê
+  bản sao lưu, mức tương thích và số lần xóa/rút đồng ý sau thời điểm sao lưu sẽ được áp lại;
+  `restore --request` kiểm nhanh rồi ghi `restore-request.json` để lần mở sau chạy
+  `restore --pending`.
+
+**Thủ tục bằng dòng lệnh** (bản cho quản trị viên: hướng dẫn vận hành mục 8). Khi ứng dụng đã
+đóng; `<P>` là thư mục `payload` của bản cài, `<D>` là thư mục dữ liệu, ví dụ
+`%LOCALAPPDATA%\org.coursework.agencycv`:
+
+```text
+<P>\python\python.exe -I -m cv_api.standalone backup  --payload <P> --data <D> --to E:\SaoLuu
+<P>\python\python.exe -I -m cv_api.standalone restore --payload <P> --data <D> --from E:\SaoLuu\cv-backup-20261209-153012
+<P>\python\python.exe -I -m cv_api.standalone recover-secrets --payload <P> --data <D>
+```
+
+Lệnh in các dòng tiến độ rồi một dòng JSON kết quả; từ chối thì in mã lỗi ra stderr và thoát 3.
+
+- **Khóa không mở được** (`SECRETS_UNREADABLE`, `SECRETS_MISSING`, `SECRETS_REJECTED`): chạy
+  `recover-secrets`, rồi mở lại ứng dụng. Dữ liệu không đổi.
+- **Cụm hỏng** (ứng dụng không khởi động được với `CLUSTER_START_FAILED` hay `CLUSTER_DAMAGED`, hoặc
+  cơ sở dữ liệu không đọc được): khôi phục thường báo `RESTORE_JOURNAL_NOT_SYNCED` vì không đọc được
+  hàng rào hiện tại để đối chiếu. Nếu chấp nhận rằng những lần xóa hay rút đồng ý xảy ra ngay lúc
+  sự cố có thể chưa được ghi vào nhật ký, chạy lại với `--accept-unsynced-journal`. Lệnh chỉ chạy
+  khi `erasure-journal.jsonl` còn và nguyên vẹn (nếu không: `RESTORE_JOURNAL_UNAVAILABLE`, không cờ
+  nào vượt qua được, hãy liên hệ người hỗ trợ) và bản sao lưu đúng là của kho tài liệu này. Khóa
+  mất hay hỏng cùng lúc thì lệnh niêm phong khóa mới cho cụm mới (khóa cũ giữ tới khi xác nhận);
+  `recover-secrets` không chạy được trên cụm không khởi động (`CLUSTER_START_FAILED`). Cụm hỏng được đổi tên thành
+  `pg.damaged-<thời điểm>`, một cụm mới được tạo, bản sao lưu được nạp và nhật ký được áp lại như
+  thường. Bị ngắt trước khi xác nhận thì cụm hỏng được đặt lại đúng chỗ cũ; xong thì
+  `pg.damaged-…` bị xóa (nó chứa dữ liệu cá nhân, có thể của người đã bị xóa). Màn hình lỗi khởi
+  động không có nút cho việc này (quyết định của chủ dự án ngày 09/12/2026).
+
+**Giới hạn còn lại** (DAT-007 yêu cầu nói rõ):
+
+- Bản sao lưu cũ vẫn chứa dữ liệu của người bị xóa sau thời điểm sao lưu cho tới khi quản trị viên
+  tự xóa thư mục đó. Khôi phục bằng ứng dụng thì những người đó bị xóa lại; khôi phục bằng công cụ
+  khác thì không.
+- Nhật ký hàng rào (`erasure-journal.jsonl`) chỉ chứa loại, mã cơ quan, mã đối tượng và thời điểm;
+  không có tên, liên hệ, khóa tệp hay nội dung. Đó vẫn là dữ liệu cá nhân đã bí danh hóa (ghép với
+  một bản sao lưu cũ thì chỉ ra một người), và nó cho biết có bao nhiêu lần xóa, rút đồng ý, thu
+  hồi và vào lúc nào. Nó được giữ chỉ để áp lại lên các bản sao cũ hơn.
+- Đưa cả thư mục dữ liệu về trạng thái cũ bằng công cụ ngoài ứng dụng (System Restore, Previous
+  Versions, chép đè thư mục) thì cơ sở dữ liệu và nhật ký cùng quay lại; ứng dụng không phát hiện
+  được.
+- Nhật ký đi sau cơ sở dữ liệu một khoảng bằng một lần ghi (thông báo `LISTEN` sau khi commit). Mất
+  hẳn một lần xóa cần cơ sở dữ liệu hỏng đúng trong khoảng đó **và** một lần khôi phục với
+  `--accept-unsynced-journal`, mà người dùng phải xác nhận.
+- Phần dữ liệu đã xóa có thể còn trên vùng trống của ổ đĩa.
+- Đọc lại ngay sau khi ghi có thể đến từ bộ nhớ đệm của Windows thay vì từ ổ đĩa;
+  `backup-inspect --verify` sau khi cắm lại ổ là phép kiểm đầy đủ.
+- Phiên bản cũ hơn tính năng này không áp lại được nhật ký; quay về dưới nó không được hỗ trợ.
 
 ## 12. Kiểm thử và CI
 

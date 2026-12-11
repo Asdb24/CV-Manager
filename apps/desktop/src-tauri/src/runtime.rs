@@ -314,7 +314,22 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
             "Ứng dụng đang chạy trong một cửa sổ khác của tài khoản này."
         }
         "SECRETS_UNREADABLE" | "SECRETS_MISSING" => {
-            "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản Windows khác."
+            "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản Windows khác. Có thể đặt lại khóa cho tài khoản Windows này bằng lệnh recover-secrets; dữ liệu không bị xóa."
+        }
+        "SECRETS_REJECTED" => {
+            "Khóa của dữ liệu đọc được nhưng cơ sở dữ liệu không chấp nhận. Có thể đặt lại khóa cho tài khoản Windows này bằng lệnh recover-secrets; dữ liệu không bị xóa."
+        }
+        "RESTORE_ROLLBACK_FAILED" => {
+            "Khôi phục bị dừng giữa chừng và chưa đưa được dữ liệu cũ về. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để thử hoàn tác, hoặc liên hệ người hỗ trợ."
+        }
+        "RESTORE_COPY_FAILED" => {
+            "Không chép được tệp từ bản sao lưu: ổ chứa bản sao lưu bị rút ra hoặc đọc lỗi, hoặc ổ dữ liệu đầy hay không ghi được. Bản sao lưu không bị coi là hỏng và dữ liệu hiện tại được giữ nguyên; hãy kiểm tra hai ổ đĩa rồi thử lại."
+        }
+        "BACKUP_IN_PROGRESS" => {
+            "Đang sao lưu hoặc khôi phục dữ liệu bằng lệnh. Chờ lệnh chạy xong rồi mở lại ứng dụng."
+        }
+        "RESTORE_UNFINISHED" => {
+            "Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; cắm lại ổ chứa bản sao lưu rồi mở lại ứng dụng. Nếu ổ mang tên khác lần trước, chạy lệnh restore --from với thư mục bản sao lưu đó (hướng dẫn vận hành mục 8)."
         }
         "PATH_NOT_SUPPORTED_BY_POSTGRESQL" => {
             "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."
@@ -380,7 +395,7 @@ mod tests {
     }
 
     #[test]
-    fn privacy_fence_codes_have_their_own_text() {
+    fn privacy_fence_and_restore_codes_have_their_own_text() {
         let logs = Path::new("logs");
         let fallback = failure_text("SOMETHING_ELSE", logs);
         let fallback = fallback.split("\n\n").next().unwrap_or_default();
@@ -389,6 +404,11 @@ mod tests {
             "ERASURE_JOURNAL_DAMAGED",
             "ERASURE_JOURNAL_UNWRITABLE",
             "ERASURE_REPLAY_FAILED",
+            "SECRETS_REJECTED",
+            "RESTORE_ROLLBACK_FAILED",
+            "RESTORE_UNFINISHED",
+            "BACKUP_IN_PROGRESS",
+            "RESTORE_COPY_FAILED",
         ] {
             let text = failure_text(code, logs);
             assert!(
