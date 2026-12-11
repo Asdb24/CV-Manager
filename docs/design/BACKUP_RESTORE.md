@@ -1467,3 +1467,25 @@ Tests as built:
 Not in PR B: the Settings panel, `BACKUP_MESSAGES`, the shell's restore-on-next-open and the
 native offers (PR C). The command-line procedure for an administrator is in section 8 of the
 operator guide (`docs/guide/HUONG_DAN_VAN_HANH.md`), the technical one in PACKAGING section 11.
+
+PR C (`claude/backup-settings`) built sections 1.8 and 1.9. Where it differs:
+
+1. **`jobs.rs`** holds the one-job slot, the worker and the command line shared by the model
+   pack and backups; `models.rs` keeps only its event names and codes. `Job::start` takes the
+   command, an event sender and a callback for a successful result, so the slot is unit-tested
+   without a window. Every runtime command now gets `--postgres-bin` when the shell has one
+   (development runs); the model commands ignore it.
+2. **One restore command, `backup_restore(folder)`.** No `RestoreSource` enum and no
+   `accept_unsynced_journal`: the panel never offers the pre-upgrade copy (1.9) and never the
+   damaged-cluster flag (section 9, Q5). The irreversible confirmation is a native Yes/No box
+   (`native::confirm_box`, No by default) naming the backup folder and what is replaced, shown
+   before `restore --request`; the panel has no checkbox dialog.
+3. **No native offers for `recover-secrets` or the pre-upgrade copy** on a start failure. Both
+   stay command-line procedures of the operator guide, section 8, as the damaged cluster does.
+4. **The 30-day reminder** reads `data\backup-history.json`, which the shell writes after each
+   backup made from the panel (folder and time only); folders that are gone are dropped. Backups
+   made with the command line are not reminded of.
+5. **Restore at the next open:** the splash `splash-restore.html` is its own window (`restore`);
+   when `restore --pending` ends, the ordinary splash opens, the restore window closes, the
+   runtime starts, and a native box says whether the restore happened. A failed restore opens the
+   application on the data it kept, with the code's text from `failure_text`.

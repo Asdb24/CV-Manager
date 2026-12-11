@@ -331,6 +331,48 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         "RESTORE_UNFINISHED" => {
             "Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; cắm lại ổ chứa bản sao lưu rồi mở lại ứng dụng. Nếu ổ mang tên khác lần trước, chạy lệnh restore --from với thư mục bản sao lưu đó (hướng dẫn vận hành mục 8)."
         }
+        "RESTORE_FAILED" => {
+            "Không khôi phục được. Dữ liệu hiện tại được giữ nguyên. Chi tiết trong nhật ký (restore.log)."
+        }
+        "RESTORE_NO_ROOM" => {
+            "Ổ chứa dữ liệu không đủ chỗ để khôi phục (cần giữ cả bản hiện tại cho tới khi khôi phục xong). Hãy giải phóng thêm dung lượng rồi yêu cầu khôi phục lại trong Cài đặt. Dữ liệu hiện tại được giữ nguyên."
+        }
+        "RESTORE_DOCUMENTS_INCOMPLETE" => {
+            "Bản sao lưu thiếu tệp hồ sơ mà cơ sở dữ liệu của nó cần. Dữ liệu hiện tại được giữ nguyên."
+        }
+        "RESTORE_JOURNAL_NOT_SYNCED" => {
+            "Không đọc được cơ sở dữ liệu hiện tại nên chưa đối chiếu được nhật ký xóa, và ứng dụng chưa khôi phục. Nếu ứng dụng cũng không mở được, làm theo hướng dẫn vận hành mục 8, phần khi cơ sở dữ liệu hỏng hẳn."
+        }
+        "RESTORE_JOURNAL_UNAVAILABLE" => {
+            "Không đọc được cơ sở dữ liệu hiện tại và nhật ký xóa cũng mất hoặc hỏng, nên ứng dụng không khôi phục để tránh làm sống lại dữ liệu đã xóa. Hãy liên hệ người hỗ trợ."
+        }
+        "BACKUP_NOT_FOUND" => {
+            "Không tìm thấy bản sao lưu ở thư mục đã chọn. Nếu bản sao lưu nằm trên ổ rời, hãy cắm lại ổ rồi yêu cầu khôi phục lại trong Cài đặt. Dữ liệu hiện tại được giữ nguyên."
+        }
+        "BACKUP_UNSUPPORTED_FORMAT" => {
+            "Bản sao lưu có định dạng mà phiên bản này không đọc được. Dữ liệu hiện tại được giữ nguyên."
+        }
+        "BACKUP_DAMAGED" => {
+            "Bản sao lưu bị hỏng hoặc thiếu tệp (không khớp mã kiểm tra). Dữ liệu hiện tại được giữ nguyên."
+        }
+        "BACKUP_NEWER_THAN_APPLICATION" => {
+            "Bản sao lưu do một phiên bản mới hơn của ứng dụng tạo. Hãy cài phiên bản đó rồi khôi phục. Dữ liệu hiện tại được giữ nguyên."
+        }
+        "BACKUP_FROM_OTHER_INSTALLATION" => {
+            "Bản sao lưu thuộc một bản cài khác (máy, tài khoản Windows hay thư mục dữ liệu khác). Phiên bản này chỉ khôi phục tại chỗ. Dữ liệu hiện tại được giữ nguyên."
+        }
+        "BACKUP_BUSY" => {
+            "Đang có một lần sao lưu hoặc khôi phục khác chạy bằng lệnh. Hãy chờ nó xong."
+        }
+        "PRE_UPGRADE_COPY_MISSING" => {
+            "Không còn bản sao trước khi nâng cấp (bản này tự xóa sau 7 ngày hoặc sau một lần xóa ứng viên)."
+        }
+        "PRE_UPGRADE_NOT_FOR_THIS_VERSION" => {
+            "Bản sao trước khi nâng cấp không dành cho phiên bản này. Chỉ phiên bản đã dùng trước lần nâng cấp mới khôi phục được nó."
+        }
+        "CLUSTER_VERSION_UNSUPPORTED" => {
+            "Bản sao lưu hoặc dữ liệu dùng một phiên bản PostgreSQL mà bản cài này không chạy được."
+        }
         "PATH_NOT_SUPPORTED_BY_POSTGRESQL" => {
             "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."
         }
@@ -409,6 +451,20 @@ mod tests {
             "RESTORE_UNFINISHED",
             "BACKUP_IN_PROGRESS",
             "RESTORE_COPY_FAILED",
+            "RESTORE_FAILED",
+            "RESTORE_NO_ROOM",
+            "RESTORE_DOCUMENTS_INCOMPLETE",
+            "RESTORE_JOURNAL_NOT_SYNCED",
+            "RESTORE_JOURNAL_UNAVAILABLE",
+            "BACKUP_NOT_FOUND",
+            "BACKUP_UNSUPPORTED_FORMAT",
+            "BACKUP_DAMAGED",
+            "BACKUP_NEWER_THAN_APPLICATION",
+            "BACKUP_FROM_OTHER_INSTALLATION",
+            "BACKUP_BUSY",
+            "PRE_UPGRADE_COPY_MISSING",
+            "PRE_UPGRADE_NOT_FOR_THIS_VERSION",
+            "CLUSTER_VERSION_UNSUPPORTED",
         ] {
             let text = failure_text(code, logs);
             assert!(

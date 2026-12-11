@@ -1,0 +1,235 @@
+// Backup and restore as the settings screen words them, and the calls it makes to the desktop
+// shell (a fake window.__TAURI__ stands in for it).
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  backupAvailable,
+  backupClient,
+  backupMessage,
+  byteSize,
+  changesAfterText,
+  compatibilityLabel,
+  formatCount,
+  parentFolder,
+  progressLabel,
+  progressPercent,
+  reminderText,
+  restorable,
+  staleBackups,
+  BACKUP_MESSAGES,
+} from "../apps/desktop/src/settings/backup.ts";
+
+test("each stage of a backup reads as what it is doing", () => {
+  assert.equal(
+    progressLabel({ stage: "journal" }),
+    "Đang đối chiếu nhật ký xóa…",
+  );
+  assert.equal(
+    progressLabel({ stage: "database" }),
+    "Đang sao lưu cơ sở dữ liệu…",
+  );
+  assert.equal(
+    progressLabel({ stage: "documents", done: 12, total: 340 }),
+    "Đang chép tài liệu 12/340…",
+  );
+  assert.equal(
+    progressLabel({ stage: "verify", done: 3, total: 1343 }),
+    "Đang đọc lại để kiểm tra 3/1.343…",
+  );
+  assert.equal(progressLabel({ stage: "documents" }), "Đang chép tài liệu…");
+  assert.equal(progressLabel({ stage: "later" }), "Đang sao lưu…");
+  assert.equal(progressPercent({ stage: "database" }), null);
+  assert.equal(progressPercent({ stage: "verify", done: 1, total: 3 }), 33);
+  assert.equal(progressPercent({ stage: "documents", done: 0, total: 0 }), 100);
+});
+
+test("sizes use a Vietnamese decimal comma", () => {
+  assert.equal(byteSize(2_740_937_888), "2,74 GB");
+  assert.equal(byteSize(91_234_567), "91,2 MB");
+  assert.equal(byteSize(2_100), "3 KB");
+  assert.equal(byteSize(0), "1 KB");
+  assert.equal(formatCount(1343), "1.343");
+});
+
+test("the next backup goes where the last one went", () => {
+  assert.equal(
+    parentFolder("E:\\Sao lưu CV Manager\\cv-backup-20261209-153012"),
+    "E:\\Sao lưu CV Manager",
+  );
+  assert.equal(parentFolder("E:\\cv-backup-1"), "E:\\");
+  assert.equal(parentFolder("E:/Sao lưu/cv-backup-1/"), "E:/Sao lưu");
+  assert.equal(
+    parentFolder("\\\\máy\\chia sẻ\\cv-backup-1"),
+    "\\\\máy\\chia sẻ",
+  );
+});
+
+test("only a backup of this installation, not newer, can be restored", () => {
+  for (const [compatible, can] of [
+    ["same", true],
+    ["older", true],
+    ["newer", false],
+    ["other_installation", false],
+    ["damaged", false],
+    ["unsupported", false],
+  ]) {
+    assert.equal(restorable({ folder: "E:\\B", compatible }), can);
+    assert.ok(compatibilityLabel(compatible).length > 0);
+  }
+  assert.match(compatibilityLabel("other_installation"), /đúng máy/u);
+});
+
+test("what a restore does again is counted in words", () => {
+  assert.equal(changesAfterText(undefined), "");
+  assert.equal(
+    changesAfterText({ erasure: 0, withdrawal: 0, policy_revocation: 0 }),
+    "Sau thời điểm này chưa có lần xóa ứng viên, rút đồng ý hay thu hồi chính sách nào.",
+  );
+  assert.equal(
+    changesAfterText({ erasure: 4, withdrawal: 0, policy_revocation: 0 }),
+    "4 lần xóa ứng viên sau thời điểm này sẽ được làm lại khi khôi phục.",
+  );
+  assert.equal(
+    changesAfterText({ erasure: 4, withdrawal: 1, policy_revocation: 0 }),
+    "4 lần xóa ứng viên và 1 lần rút đồng ý sau thời điểm này sẽ được làm lại khi khôi phục.",
+  );
+  assert.equal(
+    changesAfterText({ erasure: 2, withdrawal: 1, policy_revocation: 3 }),
+    "2 lần xóa ứng viên, 1 lần rút đồng ý và 3 lần thu hồi chính sách sau thời điểm này sẽ được làm lại khi khôi phục.",
+  );
+});
+
+test("backups older than 30 days are named for deletion, oldest first", () => {
+  const now = new Date("2026-12-11T09:00:00+07:00");
+  const known = [
+    { folder: "E:\\B\\cv-backup-3", created: "2026-11-30T08:00:00+00:00" },
+    { folder: "E:\\B\\cv-backup-1", created: "2026-09-01T08:00:00+00:00" },
+    { folder: "E:\\B\\cv-backup-2", created: "2026-11-10T08:00:00+00:00" },
+    // Exactly 30 days is not older than 30 days.
+    { folder: "E:\\B\\cv-backup-30", created: "2026-11-11T02:00:00+00:00" },
+    { folder: "E:\\B\\cv-backup-x", created: "not a date" },
+  ];
+  const stale = staleBackups(known, now);
+  assert.deepEqual(
+    stale.map((item) => item.folder),
+    ["E:\\B\\cv-backup-1", "E:\\B\\cv-backup-2"],
+  );
+  assert.deepEqual(staleBackups([], now), []);
+  assert.equal(reminderText([]), "");
+  assert.match(reminderText(stale), /^Có 2 bản sao lưu/u);
+  assert.match(reminderText(stale.slice(0, 1)), /^Có 1 bản sao lưu/u);
+  assert.match(reminderText(stale), /chưa mã hóa/u);
+  assert.match(reminderText(stale), /không tự xóa/u);
+});
+
+test("every code a backup or a restore request can report has a Vietnamese explanation", () => {
+  for (const code of [
+    "BACKUP_BUSY",
+    "BACKUP_DESTINATION_INVALID",
+    "BACKUP_DESTINATION_INSIDE_DATA",
+    "BACKUP_DESTINATION_ACL_UNSUPPORTED",
+    "BACKUP_NO_ROOM",
+    "BACKUP_DUMP_FAILED",
+    "BACKUP_STORAGE_BUSY",
+    "BACKUP_DOCUMENT_MISSING",
+    "BACKUP_DOCUMENT_DAMAGED",
+    "BACKUP_WRITE_VERIFY_FAILED",
+    "BACKUP_NOT_FOUND",
+    "BACKUP_UNSUPPORTED_FORMAT",
+    "BACKUP_DAMAGED",
+    "BACKUP_NEWER_THAN_APPLICATION",
+    "BACKUP_FROM_OTHER_INSTALLATION",
+    "BACKUP_CANCELLED",
+    "BACKUP_UNAVAILABLE",
+    "BACKUP_FAILED",
+    "BACKUP_FORBIDDEN",
+    "NOT_PREPARED",
+    "DATABASE_STOPPED",
+    "RESTORE_PENDING",
+    "RESTORE_CANCELLED",
+    "RESTORE_NO_ROOM",
+    "RESTORE_COPY_FAILED",
+    "RESTORE_DOCUMENTS_INCOMPLETE",
+    "RESTORE_FAILED",
+    "CLUSTER_VERSION_UNSUPPORTED",
+    "MODELS_BUSY",
+    "ERASURE_JOURNAL_BUSY",
+    "ERASURE_JOURNAL_DAMAGED",
+    "ERASURE_JOURNAL_UNWRITABLE",
+    "DATA_DIRECTORY_UNAVAILABLE",
+  ]) {
+    assert.equal(backupMessage(code), BACKUP_MESSAGES[code], code);
+    // Sentence case and no shouting.
+    assert.match(backupMessage(code), /^\p{Lu}/u, code);
+    assert.doesNotMatch(backupMessage(code), /!/u, code);
+  }
+  assert.match(backupMessage("SOMETHING_NEW"), /SOMETHING_NEW/u);
+  assert.match(backupMessage(null), /không rõ/u);
+});
+
+test("without the desktop shell there is no backup panel", async () => {
+  delete globalThis.__TAURI__;
+  assert.equal(backupAvailable(), false);
+  await assert.rejects(backupClient.status(), /BACKUP_UNAVAILABLE/u);
+});
+
+test("the calls and events go through the shell", async () => {
+  const calls = [];
+  const handlers = {};
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command, args) => {
+        calls.push([command, args]);
+        if (command === "backup_restore") throw "RESTORE_CANCELLED";
+        if (command === "backup_inspect") return { backups: [] };
+        if (command === "backup_status") return { backups: [], busy: true };
+        return null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        handlers[name] = handler;
+        return () => {
+          delete handlers[name];
+        };
+      },
+    },
+  };
+  try {
+    assert.equal(backupAvailable(), true);
+    assert.deepEqual(await backupClient.status(), { backups: [], busy: true });
+    await backupClient.create("E:\\Sao lưu");
+    assert.deepEqual(await backupClient.inspect("E:\\Sao lưu", true), {
+      backups: [],
+    });
+    await backupClient.cancel();
+    await assert.rejects(
+      backupClient.restore("E:\\Sao lưu\\cv-backup-1"),
+      /RESTORE_CANCELLED/u,
+    );
+    assert.deepEqual(calls, [
+      ["backup_status", undefined],
+      ["backup_create", { folder: "E:\\Sao lưu" }],
+      ["backup_inspect", { folder: "E:\\Sao lưu", verify: true }],
+      ["backup_cancel", undefined],
+      ["backup_restore", { folder: "E:\\Sao lưu\\cv-backup-1" }],
+    ]);
+    const seen = [];
+    const stop = await backupClient.listen(
+      (progress) => seen.push(["progress", progress.stage]),
+      (done) => seen.push(["done", done.ok, done.code]),
+    );
+    handlers["backup-progress"]({ payload: { stage: "database" } });
+    handlers["backup-done"]({
+      payload: { ok: false, code: "BACKUP_NO_ROOM", result: null },
+    });
+    assert.deepEqual(seen, [
+      ["progress", "database"],
+      ["done", false, "BACKUP_NO_ROOM"],
+    ]);
+    stop();
+    assert.deepEqual(Object.keys(handlers), []);
+  } finally {
+    delete globalThis.__TAURI__;
+  }
+});

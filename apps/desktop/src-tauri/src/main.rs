@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backups;
+mod jobs;
 mod models;
 mod native;
 mod runtime;
@@ -14,28 +16,42 @@ use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 const TITLE: &str = "Quản lý hồ sơ tuyển dụng";
 const APP_WINDOW: &str = "app";
 const SPLASH_WINDOW: &str = "splash";
+/// The splash while a requested restore runs, before the runtime starts.
+const RESTORE_WINDOW: &str = "restore";
 /// The first start creates the database and runs every migration.
 const START_WAIT: Duration = Duration::from_secs(600);
 /// The page's own origin; no other page may run in the application window.
 const PAGE_ORIGIN: &str = "http://tauri.localhost";
 
-#[derive(Default)]
 struct Shell {
     runtime: OnceLock<Arc<Runtime>>,
     paths: OnceLock<Paths>,
-    models: Arc<models::Models>,
+    models: Arc<jobs::Job>,
+    backups: Arc<jobs::Job>,
+}
+
+impl Default for Shell {
+    fn default() -> Shell {
+        Shell {
+            runtime: OnceLock::new(),
+            paths: OnceLock::new(),
+            models: Arc::new(jobs::Job::new(models::KIND)),
+            backups: Arc::new(jobs::Job::new(backups::KIND)),
+        }
+    }
 }
 
 impl Shell {
-    /// The installed copy's paths, for a request from the application window only.
-    fn paths_for(&self, window: &WebviewWindow) -> Result<Paths, String> {
+    /// The installed copy's paths, for a request from the application window only. `area`
+    /// prefixes the refusal codes (`MODELS_FORBIDDEN`, `BACKUP_UNAVAILABLE`).
+    fn paths_for(&self, window: &WebviewWindow, area: &str) -> Result<Paths, String> {
         if window.label() != APP_WINDOW {
-            return Err("MODELS_FORBIDDEN".into());
+            return Err(format!("{area}_FORBIDDEN"));
         }
         self.paths
             .get()
             .cloned()
-            .ok_or_else(|| "MODELS_UNAVAILABLE".to_string())
+            .ok_or_else(|| format!("{area}_UNAVAILABLE"))
     }
 }
 
@@ -46,7 +62,7 @@ async fn models_status(
     shell: tauri::State<'_, Shell>,
     verify: bool,
 ) -> Result<serde_json::Value, String> {
-    let paths = shell.paths_for(&window)?;
+    let paths = shell.paths_for(&window, "MODELS")?;
     let mut arguments = vec!["models-status".to_string()];
     if verify {
         arguments.push("--verify".into());
@@ -65,7 +81,7 @@ async fn models_find(
     window: WebviewWindow,
     shell: tauri::State<'_, Shell>,
 ) -> Result<serde_json::Value, String> {
-    let paths = shell.paths_for(&window)?;
+    let paths = shell.paths_for(&window, "MODELS")?;
     tauri::async_runtime::spawn_blocking(move || models::ask(&paths, &["models-find".to_string()]))
         .await
         .map_err(|_| "MODELS_UNAVAILABLE".to_string())?
@@ -79,9 +95,9 @@ fn models_import(
     app: tauri::AppHandle,
     folder: String,
 ) -> Result<(), String> {
-    let paths = shell.paths_for(&window)?;
+    let paths = shell.paths_for(&window, "MODELS")?;
     let arguments = ["models-import".to_string(), "--from".to_string(), folder];
-    shell.models.start(&paths, &arguments, app)
+    models::start(&shell.models, &paths, &arguments, app)
 }
 
 /// Downloads the missing model files from the pinned revisions, in the background.
@@ -91,16 +107,14 @@ fn models_download(
     shell: tauri::State<'_, Shell>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
-    let paths = shell.paths_for(&window)?;
-    shell
-        .models
-        .start(&paths, &["models-download".to_string()], app)
+    let paths = shell.paths_for(&window, "MODELS")?;
+    models::start(&shell.models, &paths, &["models-download".to_string()], app)
 }
 
 /// Stops the running import or download.
 #[tauri::command]
 fn models_cancel(window: WebviewWindow, shell: tauri::State<'_, Shell>) -> Result<(), String> {
-    shell.paths_for(&window)?;
+    shell.paths_for(&window, "MODELS")?;
     shell.models.cancel();
     Ok(())
 }
@@ -216,12 +230,70 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
     if let Some(window) = app.get_webview_window("main") {
         window.destroy()?;
     }
-    WebviewWindowBuilder::new(app, SPLASH_WINDOW, WebviewUrl::App("splash.html".into()))
+    if backups::restore_requested(&paths) {
+        // A restore asked for in Settings runs now, before the runtime, on a worker thread:
+        // this hook runs on the main thread, and the splash must paint while it works.
+        // Closing this window ends the shell, and its job ends the restore; the next start
+        // finishes or undoes it by its recorded phase.
+        open_splash(app.handle(), RESTORE_WINDOW, "splash-restore.html")?;
+        let handle = app.handle().clone();
+        std::thread::spawn(move || {
+            let outcome = backups::run_pending(&paths);
+            let main = handle.clone();
+            let _ = handle.run_on_main_thread(move || after_restore(&main, paths, &outcome));
+        });
+        return Ok(());
+    }
+    open_splash(app.handle(), SPLASH_WINDOW, "splash.html")?;
+    start_runtime(app.handle(), paths);
+    Ok(())
+}
+
+fn open_splash(app: &tauri::AppHandle, label: &str, page: &str) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
         .title(TITLE)
         .inner_size(460.0, 280.0)
         .resizable(false)
         .center()
         .build()?;
+    Ok(())
+}
+
+/// After the restore of this open: the ordinary splash, the runtime on the restored data or
+/// on the data that was kept, then what happened.
+fn after_restore(
+    app: &tauri::AppHandle,
+    paths: Paths,
+    outcome: &Result<serde_json::Value, String>,
+) {
+    let logs = paths.logs();
+    // The new splash first: with no window left the application would end.
+    if open_splash(app, SPLASH_WINDOW, "splash.html").is_err() {
+        fail(app, &logs, "WINDOW_UNAVAILABLE");
+        return;
+    }
+    if let Some(window) = app.get_webview_window(RESTORE_WINDOW) {
+        let _ = window.close();
+    }
+    start_runtime(app, paths);
+    match outcome {
+        // Nothing was asked after all (the request went before this open read it).
+        Ok(result) if result["restored"].is_null() => {}
+        Ok(_) => native::info_box(0, TITLE, backups::restored_text()),
+        Err(code) => native::error_box(TITLE, &restore_failure_text(code, &logs)),
+    }
+}
+
+/// A restore that did not happen at this open; the application opens on the data it kept.
+fn restore_failure_text(code: &str, logs: &std::path::Path) -> String {
+    format!(
+        "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở tiếp.\n\n{}",
+        failure_text(code, logs)
+    )
+}
+
+/// Starts the runtime, then shows the application when it is ready.
+fn start_runtime(app: &tauri::AppHandle, paths: Paths) {
     let logs = paths.logs();
     let (runtime, outcome) = match Runtime::start(&paths) {
         Ok(started) => started,
@@ -233,7 +305,7 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
     let shell = app.state::<Shell>();
     let _ = shell.runtime.set(Arc::clone(&runtime));
     let _ = shell.paths.set(paths.clone());
-    let handle = app.handle().clone();
+    let handle = app.clone();
     std::thread::spawn(move || match outcome.recv_timeout(START_WAIT) {
         Ok(Startup::Ready { client, origin }) => {
             let opened = handle.clone();
@@ -258,7 +330,6 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
             let _ = handle.run_on_main_thread(move || fail(&ended, &logs, "START_TIMEOUT"));
         }
     });
-    Ok(())
 }
 
 fn main() {
@@ -270,7 +341,12 @@ fn main() {
             models_find,
             models_import,
             models_download,
-            models_cancel
+            models_cancel,
+            backups::backup_status,
+            backups::backup_inspect,
+            backups::backup_create,
+            backups::backup_cancel,
+            backups::backup_restore
         ])
         .setup(|app| {
             let paths = Paths::find(
