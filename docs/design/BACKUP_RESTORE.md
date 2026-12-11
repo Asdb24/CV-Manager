@@ -465,7 +465,7 @@ UI map `BACKUP_MESSAGES` (`apps/desktop/src/settings/backup.ts`).
 | `RESTORE_DOCUMENTS_INCOMPLETE` | the restored database needs an object that is in neither the backup nor the store | Bản sao lưu thiếu tệp hồ sơ mà cơ sở dữ liệu của nó cần. Dữ liệu hiện tại được giữ nguyên. |
 | `RESTORE_FAILED` | any failure before confirmation, with the old data back in place | Không khôi phục được. Dữ liệu hiện tại được giữ nguyên. Chi tiết trong nhật ký. |
 | `RESTORE_ROLLBACK_FAILED` | the new data failed and the old data could not be put back | Khôi phục bị dừng giữa chừng và chưa đưa được dữ liệu cũ về. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để thử hoàn tác, hoặc liên hệ người hỗ trợ. |
-| `RESTORE_UNFINISHED` (added in PR B) | step 17 failed after confirmation; the new data is in place and the next start completes it | Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; cắm lại ổ chứa bản sao lưu nếu đã rút ra, rồi mở lại ứng dụng để hoàn tất. |
+| `RESTORE_UNFINISHED` (added in PR B) | step 17 failed after confirmation; the new data is in place and the next start completes it | Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; cắm lại ổ chứa bản sao lưu rồi mở lại ứng dụng. Nếu ổ mang tên khác lần trước, chạy lệnh restore --from với thư mục bản sao lưu đó (hướng dẫn vận hành mục 8). |
 | `PRE_UPGRADE_COPY_MISSING` | `--pre-upgrade` with no usable copy | Không còn bản sao trước khi nâng cấp (bản này tự xóa sau 7 ngày hoặc sau một lần xóa ứng viên). |
 | `PRE_UPGRADE_NOT_FOR_THIS_VERSION` | the copy's `from` is not this payload's head | Bản sao trước khi nâng cấp không dành cho phiên bản này. Chỉ phiên bản đã dùng trước lần nâng cấp mới khôi phục được nó. |
 | `ERASURE_JOURNAL_BUSY` | the journal lock stayed taken for 10 s | Nhật ký xóa dữ liệu đang được ghi bởi một tiến trình khác. Hãy thử lại. |
@@ -1378,7 +1378,8 @@ Changed after the review of PR B (21 findings):
     allows it. `finish` publishes first and drops `cv_manager_previous` only after every copy is
     in the store; a copy that is not whole is fetched again from the backup named in
     `restore-state.json`, and while the backup cannot be reached the restore stays
-    `RESTORE_UNFINISHED` with the old data kept.
+    `RESTORE_UNFINISHED`. (Round 3 corrected this: `cv_manager_previous` is kept only so that
+    nothing is dropped early; no command rolls a confirmed restore back to it. See item 25.)
 21. **Documents the backup left out** (Codex on PR #56). The restore keeps the manifest's
     reasons. A required document left out as `invalidated` (quarantined after the snapshot) is
     quarantined in the restored data as `storage_invalidate_v1` does (revision + 1,
@@ -1403,6 +1404,16 @@ Changed after the review of PR B (21 findings):
     call or exit code is logged with the step in `logs\recover-secrets.log`. A unit test puts an
     elevated token's default list on the restricted token and shows both the failure and the
     fix on an ordinary account.
+25. **Finishing a confirmed restore** (round 3, W1 to W3). `finish` publishes every document
+    the restored data requires (`REQUIRED_NOW`) that the store lacks, not only the copies the
+    folder happens to hold: a copy that is missing or not whole is fetched again from the
+    backup. `restore-state.json` records the SHA-256 of the backup's manifest, so
+    `restore --from <folder>` on a confirmed restore recognises the same backup at a new path
+    (another drive letter), records it, and completes the restore; `cv_manager_previous` is
+    kept until then only so that nothing is dropped early, not as a way back. The folder flush
+    reports failure. A drive that cannot be read or written while a document or the dump is
+    copied gives the new, retryable `RESTORE_COPY_FAILED`; `BACKUP_DAMAGED` stays for bytes
+    whose digest does not match.
 
 The `[UNVERIFIED]` items of section 7, as the PR B tests settled them on this machine (Windows 11,
 PostgreSQL 18, not elevated):
