@@ -361,9 +361,12 @@ Hai PR riêng.
   khi thư mục `cv-backup-….partial` được đổi thành tên thật `cv-backup-YYYYMMDD-HHMMSS`. Bên trong:
   `manifest.json`, `database.dump`, `documents\<khóa>`, bản chép nhật ký xóa và `README.txt`. Thư
   mục được khóa ACL cho tài khoản này khi ổ đĩa hỗ trợ (`protected` trong kết quả; ổ FAT/exFAT
-  không có ACL).
+  không có ACL; thư mục chia sẻ trên mạng không được đặt ACL, vì máy chủ kiểm quyền theo tài khoản
+  của nó). Bản dump không chứa biên nhận lệnh nhân viên (`cv.auth_command`, có mã HMAC của mật
+  khẩu lúc tạo tài khoản); khôi phục đặt `command_secret` mới.
 - **Bản sao lưu không mã hóa** (quyết định của chủ dự án ngày 09/12/2026). Nó chứa dữ liệu cá nhân
-  thật dạng rõ; dòng kết quả của lệnh (`"encrypted": false` và một câu cảnh báo) và `README.txt`
+  thật dạng rõ, kèm mã băm mật khẩu argon2 của tài khoản ứng dụng; dòng kết quả của lệnh
+  (`"encrypted": false` và một câu cảnh báo) và `README.txt`
   trong thư mục nói rõ điều đó. Ai tự nạp `database.dump` vào PostgreSQL bằng công cụ khác thì
   bỏ qua hàng rào riêng tư. Mã hóa kèm khóa khôi phục in ra giấy là việc của một PR sau.
 - **Ứng dụng không bao giờ tự xóa bản sao lưu.** Việc nhắc xóa bản cũ hơn 30 ngày thuộc PR màn hình
@@ -414,8 +417,9 @@ Lệnh in các dòng tiến độ rồi một dòng JSON kết quả; từ chố
   hàng rào hiện tại để đối chiếu. Nếu chấp nhận rằng những lần xóa hay rút đồng ý xảy ra ngay lúc
   sự cố có thể chưa được ghi vào nhật ký, chạy lại với `--accept-unsynced-journal`. Lệnh chỉ chạy
   khi `erasure-journal.jsonl` còn và nguyên vẹn (nếu không: `RESTORE_JOURNAL_UNAVAILABLE`, không cờ
-  nào vượt qua được, hãy liên hệ người hỗ trợ), khóa đọc được (chạy `recover-secrets` trước nếu
-  cần), và bản sao lưu đúng là của kho tài liệu này. Cụm hỏng được đổi tên thành
+  nào vượt qua được, hãy liên hệ người hỗ trợ) và bản sao lưu đúng là của kho tài liệu này. Khóa
+  mất hay hỏng cùng lúc thì lệnh niêm phong khóa mới cho cụm mới (khóa cũ giữ tới khi xác nhận);
+  `recover-secrets` không chạy được trên cụm không khởi động (`CLUSTER_START_FAILED`). Cụm hỏng được đổi tên thành
   `pg.damaged-<thời điểm>`, một cụm mới được tạo, bản sao lưu được nạp và nhật ký được áp lại như
   thường. Bị ngắt trước khi xác nhận thì cụm hỏng được đặt lại đúng chỗ cũ; xong thì
   `pg.damaged-…` bị xóa (nó chứa dữ liệu cá nhân, có thể của người đã bị xóa). Màn hình lỗi khởi

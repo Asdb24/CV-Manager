@@ -524,10 +524,11 @@ liệu, nhưng giao diện chưa hiện thông tin này.
 
 ## 6. Nâng cấp lên phiên bản mới
 
-> **Trước khi nâng cấp, hãy biết:** phiên bản này chưa có sao lưu cho quản trị viên. Bản sao tự
-> động trước nâng cấp chỉ chứa cơ sở dữ liệu (không có CV) và chưa có lệnh khôi phục. Sau khi bản
-> mới đã chuyển cơ sở dữ liệu, bản cũ không mở được nữa. Chỉ nâng cấp khi người phụ trách dự án yêu
-> cầu, và kiểm tra ổ chứa thư mục dữ liệu còn trống ít nhất bằng cỡ thư mục `pg\` cộng 64 MiB.
+> **Trước mỗi lần nâng cấp, hãy sao lưu** bằng lệnh `backup` ra một ổ khác
+> ([mục 8](#8-sao-lưu-và-khôi-phục)). Bản sao tự động trước nâng cấp không thay được việc này: nó
+> chỉ chứa cơ sở dữ liệu (không có CV) và tự xóa sau 7 ngày hoặc sau một lần xóa ứng viên. Sau khi
+> bản mới đã chuyển cơ sở dữ liệu, bản cũ không mở được nữa. Chỉ nâng cấp khi người phụ trách dự án
+> yêu cầu, và kiểm tra ổ chứa thư mục dữ liệu còn trống ít nhất bằng cỡ thư mục `pg\` cộng 64 MiB.
 
 ### Các bước
 
@@ -582,9 +583,17 @@ dùng tiếp được.
 
 ### Không quay về bản cũ sau khi đã nâng cấp
 
-Khi bản mới đã chuyển cơ sở dữ liệu xong, bản cũ không mở được nữa. Cài lại bản cũ lên thì ứng
-dụng báo "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới đó." và
-không đụng vào dữ liệu.
+Khi bản mới đã chuyển cơ sở dữ liệu xong, bản cũ không mở được dữ liệu đó nữa. Cài lại bản cũ lên
+thì ứng dụng báo "Dữ liệu đã được một phiên bản mới hơn của ứng dụng ghi. Hãy cài lại phiên bản mới
+đó." và không đụng vào dữ liệu.
+
+Muốn quay về bản cũ thật sự thì có hai cách, cả hai đều làm mất những gì đã làm sau lần nâng cấp:
+
+- Khôi phục bản sao lưu bạn đã làm trước khi nâng cấp (mục 8), bằng chính bản cũ đã cài lại.
+- Dùng bản sao tự động trước nâng cấp: lệnh `restore --pre-upgrade` (mục 8), gõ bằng chính bản
+  cũ đã cài lại. Bản cũ phải là bản đã có lệnh `restore`. Bản cài ra đời trước khi có lệnh này
+  báo `invalid choice: 'restore'`; khi đó không có cách quay về bằng bản sao này: hãy cài lại
+  phiên bản mới, dữ liệu vẫn còn nguyên.
 
 ---
 
@@ -663,9 +672,10 @@ Phiên bản này sao lưu và khôi phục bằng **lệnh gõ trong PowerShell
 - **restore**: đưa dữ liệu về đúng như lúc sao lưu, trên chính máy này;
 - **recover-secrets**: đặt lại khóa của dữ liệu khi khóa bị mất hay hỏng (mục 3).
 
-> **Bản sao lưu KHÔNG được mã hóa.** Nó chứa dữ liệu cá nhân thật: hồ sơ, CV, tài khoản. Ai có thư
-> mục sao lưu là đọc được dữ liệu. Cất nó ở nơi chỉ người có trách nhiệm mở được, và tự xóa khi
-> không còn cần.
+> **Bản sao lưu KHÔNG được mã hóa.** Nó chứa dữ liệu cá nhân thật: hồ sơ, CV, tài khoản, và mã
+> băm mật khẩu (argon2) của mọi tài khoản ứng dụng. Ai có thư mục sao lưu là đọc được dữ liệu và có
+> thể thử đoán mật khẩu, nên mật khẩu yếu dễ lộ. Cất nó ở nơi chỉ người có trách nhiệm mở được, và
+> tự xóa khi không còn cần.
 
 ### Chuẩn bị PowerShell
 
@@ -681,7 +691,7 @@ Hai dòng này chỉ đặt tên tắt cho thư mục cài và thư mục dữ l
 Đóng cửa sổ thì phải dán lại.
 
 Mỗi lệnh in vài dòng tiến độ, rồi một dòng kết quả. Nếu lệnh không làm được, nó in một mã lỗi
-(ví dụ `BACKUP_NO_ROOM`) và không thay đổi gì; bảng mã ở cuối mục này.
+(ví dụ `BACKUP_NO_ROOM`); bảng mã ở cuối mục này nói mỗi mã nghĩa là gì và dữ liệu có bị đổi không.
 
 ### Sao lưu
 
@@ -716,9 +726,11 @@ dở thì thư mục có đuôi `.partial`; một lần sao lưu bị ngắt (m�
 `.partial`, và lần sao lưu sau vào cùng chỗ sẽ xóa nó. Đừng sửa hay xóa tệp nào trong một bản sao
 lưu đã xong: khôi phục sẽ từ chối một bản bị sửa.
 
-Trên ổ NTFS, thư mục sao lưu chỉ tài khoản Windows này mở được (`"protected": true` trong dòng kết
-quả). Ổ USB định dạng FAT32 hay exFAT không có danh sách quyền, nên ai cầm ổ cũng đọc được
-(`"protected": false`).
+Trên ổ NTFS gắn vào máy, thư mục sao lưu chỉ tài khoản Windows này mở được (`"protected": true`
+trong dòng kết quả). Ổ USB định dạng FAT32 hay exFAT không có danh sách quyền, nên ai cầm ổ cũng
+đọc được (`"protected": false`). Thư mục chia sẻ trên mạng (ổ mạng, đường dẫn `\\máy\thư mục`)
+cũng được ghi với `"protected": false`: ứng dụng không đặt danh sách quyền ở đó, vì máy chủ chia sẻ
+kiểm quyền theo tài khoản của chính nó. Ai vào được thư mục chia sẻ là đọc được bản sao lưu.
 
 ### Bản sao lưu cũ: bạn tự xóa
 
@@ -771,7 +783,9 @@ cấp. Đóng ứng dụng rồi gõ:
 
 Những gì làm sau khi nâng cấp sẽ mất. Bản sao này không chứa tệp CV, nên mọi CV mà dữ liệu cũ cần
 phải còn trong máy. Lệnh chỉ chạy với đúng phiên bản đã dùng trước lần nâng cấp, và chỉ khi bản sao
-chưa tự xóa (7 ngày, hoặc sau một lần xóa ứng viên).
+chưa tự xóa (7 ngày, hoặc sau một lần xóa ứng viên). Phiên bản cũ đó cũng phải là bản đã có lệnh
+`restore`: bản cài ra đời trước khi có lệnh này báo `invalid choice: 'restore'`. Khi đó hãy cài lại
+phiên bản mới, dữ liệu vẫn còn nguyên.
 
 ### Khi khóa của dữ liệu bị mất hay hỏng
 
@@ -785,6 +799,9 @@ quản trị viên Windows đặt lại mật khẩu Windows của tài khoản 
 Lệnh tạo khóa mới cho tài khoản Windows này. **Dữ liệu không bị xóa hay thay đổi.** Xong thì mở lại
 ứng dụng. Nếu khóa vẫn dùng được, lệnh báo `SECRETS_READABLE` và không làm gì. Lệnh chỉ chạy được
 bằng đúng tài khoản Windows đã cài, trên đúng máy đó; nó không giúp mở dữ liệu chép từ máy khác.
+
+Lệnh cần cơ sở dữ liệu còn khởi động được. Nếu nó báo `CLUSTER_START_FAILED` hay `CLUSTER_DAMAGED`
+thì cơ sở dữ liệu cũng hỏng: xem phần dưới.
 
 ### Khi cơ sở dữ liệu hỏng hẳn
 
@@ -801,7 +818,10 @@ bạn chấp nhận điều đó, chạy lại lệnh khôi phục với thêm `
 - Lệnh cần tệp `erasure-journal.jsonl` trong thư mục dữ liệu còn nguyên. Nếu tệp mất hay hỏng, lệnh
   báo `RESTORE_JOURNAL_UNAVAILABLE` và không khôi phục, để không làm sống lại người đã bị xóa. Khi
   đó liên hệ người phụ trách dự án.
-- Nếu khóa của dữ liệu cũng hỏng, chạy `recover-secrets` trước.
+- Nếu khóa của dữ liệu cũng mất hay hỏng, không cần làm gì thêm: cơ sở dữ liệu hỏng được thay
+  bằng cơ sở dữ liệu mới, và lệnh tạo khóa mới cho nó. Khóa cũ được giữ lại tới khi khôi phục xong,
+  để nếu bị ngắt thì mọi thứ trở về như trước. (`recover-secrets` không chạy được trên cơ sở dữ liệu
+  không khởi động được.)
 - Cơ sở dữ liệu hỏng được đổi tên thành `pg.damaged-{thời điểm}` trong thư mục dữ liệu, một cơ sở
   dữ liệu mới được tạo và bản sao lưu được nạp vào. Bị ngắt giữa chừng thì lần sau cơ sở dữ liệu
   hỏng được đặt lại đúng chỗ cũ. Khôi phục xong thì `pg.damaged-…` bị xóa.
@@ -809,29 +829,37 @@ bạn chấp nhận điều đó, chạy lại lệnh khôi phục với thêm `
 
 ### Mã lỗi của các lệnh
 
-| Mã                                                             | Nghĩa và việc nên làm                                                                                    |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `BACKUP_DESTINATION_INVALID`                                   | Thư mục đích không có hoặc không ghi được. Tạo thư mục trước, kiểm lại đường dẫn.                        |
-| `BACKUP_DESTINATION_INSIDE_DATA`                               | Đã chọn thư mục nằm trong thư mục dữ liệu hay thư mục cài. Chọn thư mục khác, tốt nhất trên ổ khác.      |
-| `BACKUP_NO_ROOM`                                               | Ổ đích không đủ chỗ. Giải phóng chỗ hoặc chọn ổ khác.                                                    |
-| `BACKUP_BUSY`                                                  | Đang có một lần sao lưu hay khôi phục khác. Chờ nó xong.                                                 |
-| `BACKUP_WRITE_VERIFY_FAILED`                                   | Đọc lại không khớp với cái vừa ghi; ổ đích có thể hỏng. Bản dở đã bị xóa; thử ổ khác.                    |
-| `BACKUP_DOCUMENT_MISSING`, `BACKUP_DOCUMENT_DAMAGED`           | Một tệp CV trong máy bị mất hay hỏng. Gửi nhật ký cho người phụ trách dự án.                             |
-| `BACKUP_DUMP_FAILED`, `BACKUP_STORAGE_BUSY`                    | Không chép được cơ sở dữ liệu, hoặc kho CV đang bận. Thử lại sau ít phút.                                |
-| `NOT_PREPARED`                                                 | Ứng dụng chưa từng mở, hoặc vừa cài phiên bản mới mà chưa mở. Mở ứng dụng một lần rồi sao lưu.           |
-| `RESTORE_PENDING`                                              | Một lần khôi phục chưa xong. Mở ứng dụng để nó làm xong, rồi sao lưu.                                    |
-| `BACKUP_NOT_FOUND`                                             | Không thấy bản sao lưu ở đường dẫn đã gõ. Chọn đúng thư mục `cv-backup-…`.                               |
-| `BACKUP_DAMAGED`, `BACKUP_UNSUPPORTED_FORMAT`                  | Bản sao lưu hỏng, bị sửa hoặc thiếu tệp. Dữ liệu hiện tại giữ nguyên; dùng bản sao lưu khác.             |
-| `BACKUP_NEWER_THAN_APPLICATION`                                | Bản sao lưu do phiên bản mới hơn tạo. Cài phiên bản đó rồi khôi phục.                                    |
-| `BACKUP_FROM_OTHER_INSTALLATION`                               | Bản sao lưu của máy, tài khoản Windows hay thư mục dữ liệu khác. Phiên bản này chỉ khôi phục tại chỗ.    |
-| `RESTORE_NO_ROOM`                                              | Ổ dữ liệu không đủ chỗ cho cả dữ liệu cũ và dữ liệu khôi phục. Giải phóng chỗ.                           |
-| `RESTORE_DOCUMENTS_INCOMPLETE`                                 | Bản sao lưu thiếu tệp CV mà dữ liệu của nó cần. Dữ liệu hiện tại giữ nguyên.                             |
-| `RESTORE_FAILED`                                               | Không khôi phục được; dữ liệu hiện tại giữ nguyên. Gửi `restore.log` cho người phụ trách dự án.          |
-| `RESTORE_ROLLBACK_FAILED`, `RESTORE_UNFINISHED`                | Khôi phục dừng giữa chừng. Đừng xóa `restore-state.json` hay `restore\`; mở lại ứng dụng để nó làm tiếp. |
-| `RESTORE_JOURNAL_NOT_SYNCED`, `RESTORE_JOURNAL_UNAVAILABLE`    | Cơ sở dữ liệu hỏng; xem phần "Khi cơ sở dữ liệu hỏng hẳn" ở trên.                                        |
-| `PRE_UPGRADE_COPY_MISSING`, `PRE_UPGRADE_NOT_FOR_THIS_VERSION` | Không còn bản sao trước nâng cấp, hoặc phiên bản đang cài không phải phiên bản trước lần nâng cấp.       |
-| `SECRETS_READABLE`                                             | Khóa vẫn dùng được; không cần `recover-secrets`.                                                         |
-| `SECRETS_RECOVERY_FAILED`                                      | Không đặt lại được khóa; dữ liệu không đổi. Gửi `postgres-single.log` cho người phụ trách dự án.         |
+| Mã                                                             | Nghĩa và việc nên làm                                                                                                                                                                                                                                                                         |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BACKUP_DESTINATION_INVALID`                                   | Thư mục đích không có hoặc không ghi được. Tạo thư mục trước, kiểm lại đường dẫn.                                                                                                                                                                                                             |
+| `BACKUP_DESTINATION_INSIDE_DATA`                               | Đã chọn thư mục nằm trong thư mục dữ liệu hay thư mục cài. Chọn thư mục khác, tốt nhất trên ổ khác.                                                                                                                                                                                           |
+| `BACKUP_NO_ROOM`                                               | Ổ đích không đủ chỗ. Giải phóng chỗ hoặc chọn ổ khác.                                                                                                                                                                                                                                         |
+| `BACKUP_BUSY`                                                  | Đang có một lần sao lưu hay khôi phục khác. Chờ nó xong.                                                                                                                                                                                                                                      |
+| `BACKUP_WRITE_VERIFY_FAILED`                                   | Đọc lại không khớp với cái vừa ghi; ổ đích có thể hỏng. Bản dở đã bị xóa; thử ổ khác.                                                                                                                                                                                                         |
+| `BACKUP_DOCUMENT_MISSING`, `BACKUP_DOCUMENT_DAMAGED`           | Một tệp CV trong máy bị mất hay hỏng. Gửi nhật ký cho người phụ trách dự án.                                                                                                                                                                                                                  |
+| `BACKUP_DUMP_FAILED`, `BACKUP_STORAGE_BUSY`                    | Không chép được cơ sở dữ liệu, hoặc kho CV đang bận. Thử lại sau ít phút.                                                                                                                                                                                                                     |
+| `NOT_PREPARED`                                                 | Ứng dụng chưa từng mở, hoặc vừa cài phiên bản mới mà chưa mở. Mở ứng dụng một lần rồi sao lưu.                                                                                                                                                                                                |
+| `RESTORE_PENDING`                                              | Một lần khôi phục chưa xong. Nếu thư mục dữ liệu có `restore-state.json`, mở ứng dụng để nó làm xong hoặc hoàn tác, rồi sao lưu. Nếu chỉ có `restore-request.json` (một yêu cầu khôi phục chưa chạy), chạy `restore --payload $cai --data $dulieu --pending`: lệnh làm yêu cầu đó rồi xóa nó. |
+| `BACKUP_DESTINATION_ACL_UNSUPPORTED`                           | Ổ đích không giữ được quyền chỉ cho tài khoản này mà vẫn cho chính nó ghi. Bản dở đã bị xóa; chọn ổ khác.                                                                                                                                                                                     |
+| `BACKUP_NOT_FOUND`                                             | Không thấy bản sao lưu ở đường dẫn đã gõ. Chọn đúng thư mục `cv-backup-…`.                                                                                                                                                                                                                    |
+| `BACKUP_DAMAGED`, `BACKUP_UNSUPPORTED_FORMAT`                  | Bản sao lưu hỏng, bị sửa hoặc thiếu tệp. Dữ liệu hiện tại giữ nguyên; dùng bản sao lưu khác.                                                                                                                                                                                                  |
+| `BACKUP_NEWER_THAN_APPLICATION`                                | Bản sao lưu do phiên bản mới hơn tạo. Cài phiên bản đó rồi khôi phục.                                                                                                                                                                                                                         |
+| `BACKUP_FROM_OTHER_INSTALLATION`                               | Bản sao lưu của máy, tài khoản Windows hay thư mục dữ liệu khác. Phiên bản này chỉ khôi phục tại chỗ.                                                                                                                                                                                         |
+| `RESTORE_NO_ROOM`                                              | Ổ dữ liệu không đủ chỗ cho cả dữ liệu cũ và dữ liệu khôi phục. Giải phóng chỗ.                                                                                                                                                                                                                |
+| `RESTORE_DOCUMENTS_INCOMPLETE`                                 | Bản sao lưu thiếu tệp CV mà dữ liệu của nó cần. Dữ liệu hiện tại giữ nguyên.                                                                                                                                                                                                                  |
+| `RESTORE_FAILED`                                               | Không khôi phục được; dữ liệu hiện tại giữ nguyên. Gửi `restore.log` cho người phụ trách dự án.                                                                                                                                                                                               |
+| `RESTORE_ROLLBACK_FAILED`, `RESTORE_UNFINISHED`                | Khôi phục dừng giữa chừng. Đừng xóa `restore-state.json` hay `restore\`; mở lại ứng dụng để nó làm tiếp.                                                                                                                                                                                      |
+| `RESTORE_JOURNAL_NOT_SYNCED`, `RESTORE_JOURNAL_UNAVAILABLE`    | Cơ sở dữ liệu hỏng; xem phần "Khi cơ sở dữ liệu hỏng hẳn" ở trên.                                                                                                                                                                                                                             |
+| `PRE_UPGRADE_COPY_MISSING`, `PRE_UPGRADE_NOT_FOR_THIS_VERSION` | Không còn bản sao trước nâng cấp, hoặc phiên bản đang cài không phải phiên bản trước lần nâng cấp.                                                                                                                                                                                            |
+| `SECRETS_READABLE`                                             | Khóa vẫn dùng được; không cần `recover-secrets`.                                                                                                                                                                                                                                              |
+| `SECRETS_RECOVERY_FAILED`                                      | Không đặt lại được khóa; dữ liệu không đổi. Gửi `postgres-single.log` cho người phụ trách dự án.                                                                                                                                                                                              |
+| `CLUSTER_START_FAILED`, `CLUSTER_DAMAGED`                      | Cơ sở dữ liệu không khởi động được. Xem phần "Khi cơ sở dữ liệu hỏng hẳn" ở trên.                                                                                                                                                                                                             |
+| `CLUSTER_STOP_FAILED`                                          | Không dừng được cơ sở dữ liệu. Khởi động lại máy rồi chạy lại lệnh.                                                                                                                                                                                                                           |
+| `ALREADY_RUNNING`, `API_ALREADY_RUNNING`                       | Ứng dụng đang mở. Đóng ứng dụng rồi chạy lại lệnh (`restore` và `recover-secrets` chỉ chạy khi ứng dụng đóng).                                                                                                                                                                                |
+| `DATABASE_STOPPED`                                             | Ứng dụng đang mở nhưng cơ sở dữ liệu của nó đã dừng. Đóng ứng dụng, mở lại, rồi sao lưu.                                                                                                                                                                                                      |
+| `ERASURE_JOURNAL_BUSY`                                         | Nhật ký xóa đang được một tiến trình khác ghi. Thử lại sau ít phút.                                                                                                                                                                                                                           |
+| `ERASURE_JOURNAL_DAMAGED`, `ERASURE_JOURNAL_UNWRITABLE`        | Không đọc hay ghi được nhật ký xóa. Dừng lại, **không** xóa hay sửa `erasure-journal.jsonl`, và gửi thư mục `logs\` cho người phụ trách dự án.                                                                                                                                                |
+| Mã khác                                                        | Xem bảng và danh sách mã ở [mục 9](#9-nhật-ký-và-khi-gặp-sự-cố), rồi gửi mã cùng thư mục `logs\` cho người phụ trách dự án.                                                                                                                                                                   |
 
 ---
 
@@ -868,6 +896,7 @@ File Explorer, hoặc gõ `%LOCALAPPDATA%\org.coursework.agencycv\logs`. Mở t�
 | Câu trong hộp báo lỗi                                                                                                                                                                                     | Mã lỗi                                       | Việc nên làm                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Ứng dụng đang chạy trong một cửa sổ khác của tài khoản này."                                                                                                                                             | `ALREADY_RUNNING`, `API_ALREADY_RUNNING`     | Dùng cửa sổ đang mở. Nếu không thấy cửa sổ nào, chờ một lát rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| "Đang sao lưu hoặc khôi phục dữ liệu bằng lệnh. Chờ lệnh chạy xong rồi mở lại ứng dụng."                                                                                                                  | `BACKUP_IN_PROGRESS`                         | Một lệnh `backup` hay `restore` (mục 8) đang chạy khi ứng dụng đóng. Chờ nó in dòng kết quả rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                         |
 | "Không mở được khóa của dữ liệu. Thư mục dữ liệu có thể đã được chép từ máy hoặc tài khoản Windows khác. Có thể đặt lại khóa cho tài khoản Windows này bằng lệnh recover-secrets; dữ liệu không bị xóa."  | `SECRETS_UNREADABLE`, `SECRETS_MISSING`      | Mở ứng dụng bằng đúng tài khoản Windows, trên đúng máy đã cài. Nếu đúng mà vẫn lỗi, chạy `recover-secrets` (mục 8).                                                                                                                                                                                                                                                                                                                                                             |
 | "Khóa của dữ liệu đọc được nhưng cơ sở dữ liệu không chấp nhận. Có thể đặt lại khóa cho tài khoản Windows này bằng lệnh recover-secrets; dữ liệu không bị xóa."                                           | `SECRETS_REJECTED`                           | Chạy `recover-secrets` (mục 8), rồi mở lại.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | "Khôi phục bị dừng giữa chừng và chưa đưa được dữ liệu cũ về. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; hãy mở lại ứng dụng để thử hoàn tác, hoặc liên hệ người hỗ trợ." | `RESTORE_ROLLBACK_FAILED`                    | Mở lại ứng dụng. Vẫn lỗi thì gửi `restore.log` cho người phụ trách dự án (mục 8).                                                                                                                                                                                                                                                                                                                                                                                               |

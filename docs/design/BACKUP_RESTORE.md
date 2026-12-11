@@ -837,7 +837,9 @@ out of reach.
 - Without `--accept-unsynced-journal`: `RESTORE_JOURNAL_NOT_SYNCED`.
 - With the flag, only if `erasure-journal.jsonl` exists and every line is a valid record;
   otherwise `RESTORE_JOURNAL_UNAVAILABLE`, which no flag overrides (DAT-007: "explicitly stops").
-  Secrets must be readable (run `recover-secrets` first when they are not).
+  Secrets must be readable (run `recover-secrets` first when they are not). As built
+  (section 10, item 15) lost secrets on a cluster that does not start are part of the
+  damage, and new ones are sealed.
 - The installation check uses the storage binding only: the manifest's binding must equal the live
   store's `root_binding()`; a null binding is accepted only when the live store has no marker
   either. As built (section 10, item 1) the manifest's binding is never null, and the live store
@@ -852,7 +854,8 @@ out of reach.
   rename pair would leave the empty initdb database in place of the user's data. At `confirmed`,
   step 17 also deletes `pg.damaged-<time>` (it holds personal data, some of it possibly erased
   since).
-- The shell does not offer this path; it is a command-line procedure in PACKAGING section 14 (Q5).
+- The shell does not offer this path; it is a command-line procedure in PACKAGING section 11
+  and in section 8 of the operator guide (Q5).
 
 ---
 
@@ -1333,6 +1336,42 @@ Where the build differs from sections 1 to 5:
     read-only); `changes_after` counts live journal records later than the backup.
 11. **The restore result's `documents`** is the size of the restored data's required set
     (step 14.4), not the number of files copied.
+
+Changed after the review of PR B (21 findings):
+
+12. **No staff command receipts in a backup.** `cv.auth_command` holds, per staff command, an
+    HMAC keyed by `cv.auth_installation.command_secret` over a payload that contains the new
+    account's plaintext password: guessing against it is far quicker than against the argon2
+    hashes. `pg_dump` runs with `--exclude-table-data=cv.auth_command`, and step 14 gives the
+    restored data a new `command_secret`, so the key in the backup keys nothing that exists.
+    README.txt and the notice say the dump holds the staff password hashes (argon2). The
+    pre-upgrade copy keeps both: it never leaves the locked data folder.
+13. **Network shares.** On a UNC path or a drive whose type is `DRIVE_REMOTE`, the backup writes
+    no access list and reports `protected: false`: the server would check a list naming this
+    machine's account against its own accounts. Elsewhere, after `protect_directory`, a probe
+    file proves this account can still write in the folder; if not, the folder's list is opened
+    up so it can be removed, and the backup stops with `BACKUP_DESTINATION_ACL_UNSUPPORTED`.
+14. **Journal before its copy.** Step 10's `journal.reconcile` always runs, just before the copy.
+15. **Damaged cluster with lost secrets.** When the secrets cannot be read and the cluster does
+    not start either (`pg_ctl start` needs no password), `restore` takes the damaged-cluster path
+    and seals new passwords for the new cluster. The old secret files are kept as
+    `<name>.before-restore` until confirmation; undoing puts them back. When there was no cluster
+    folder at all, the state records `fresh` and undoing removes the new cluster.
+16. **Every rollback and completion step can run again.** A rollback drops a
+    `cv_manager_failed` left by an earlier stop before it renames anything; `finish` drops it
+    too. `finish` treats an already removed `pg.damaged-*` as done and reports any failure,
+    including one while clearing the phase, as `RESTORE_UNFINISHED`. Undoing a damaged-cluster
+    restore that never moved the old folder leaves `data\pg` alone and tolerates a server that
+    cannot be stopped.
+17. **recover-secrets** starts the cluster once with the ordinary server before single-user
+    mode, so an unclean shutdown is replayed there and keeps its progress; a cluster that does not
+    start gives `CLUSTER_START_FAILED`, pointing to the restore. Single-user mode may take up to
+    an hour.
+18. **`BACKUP_IN_PROGRESS`.** `run` refused because `run.lock` is held by a backup of the closed
+    application, or a restore, says so instead of `ALREADY_RUNNING`.
+19. **Test faults.** `--fail-at` takes a comma-separated list; `raise:<point>` fails the step
+    there with an unexpected error instead of ending the process. New points: `rolled-back`
+    (between the rollback's rename and its drop) and `finishing` (before the phase is cleared).
 
 The `[UNVERIFIED]` items of section 7, as the PR B tests settled them on this machine (Windows 11,
 PostgreSQL 18, not elevated):
