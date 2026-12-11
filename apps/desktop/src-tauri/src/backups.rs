@@ -8,9 +8,13 @@
 //! starts (main.rs). The application never deletes a backup: it only remembers the folders it
 //! made, so that Settings can remind the administrator to delete old ones.
 
+use std::collections::HashSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path};
 use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, State, WebviewWindow};
@@ -34,6 +38,10 @@ const REQUEST: &str = "restore-request.json";
 const HISTORY: &str = "backup-history.json";
 /// More than anyone keeps; the oldest are forgotten first.
 const HISTORY_LIMIT: usize = 500;
+/// How long a drive or a network share may take to answer before it counts as unplugged.
+const ROOT_WAIT: Duration = Duration::from_secs(2);
+/// One reader-then-writer of the history at a time (the end of a backup, a status).
+static HISTORY_LOCK: Mutex<()> = Mutex::new(());
 
 const RESTORE_CONFIRM: &str = "Khôi phục dữ liệu từ bản sao lưu này?\n\n{folder}\n\n\
 Toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) sẽ bị thay bằng dữ liệu lúc \
@@ -103,28 +111,7 @@ fn read_history(data: &Path) -> Vec<Value> {
         .collect()
 }
 
-fn still_there(item: &Value) -> bool {
-    item["folder"]
-        .as_str()
-        .is_some_and(|folder| Path::new(folder).join("manifest.json").is_file())
-}
-
-/// Adds the backup a `backup` result line names to the history. Folders deleted since are
-/// forgotten; the write goes through a `.new` file and a rename.
-pub fn remember(data: &Path, result: &Value) {
-    let (Some(folder), Some(created)) = (
-        result["backup"]["folder"].as_str(),
-        result["backup"]["created"].as_str(),
-    ) else {
-        return;
-    };
-    let mut items: Vec<Value> = read_history(data)
-        .into_iter()
-        .filter(|item| item["folder"] != folder && still_there(item))
-        .collect();
-    items.push(json!({ "folder": folder, "created": created }));
-    let skip = items.len().saturating_sub(HISTORY_LIMIT);
-    let items: Vec<Value> = items.into_iter().skip(skip).collect();
+fn write_history(data: &Path, items: &[Value]) {
     let target = data.join(HISTORY);
     let pending = data.join(format!("{HISTORY}.new"));
     if let Ok(bytes) = serde_json::to_vec_pretty(&json!({ "backups": items })) {
@@ -134,9 +121,104 @@ pub fn remember(data: &Path, result: &Value) {
     }
 }
 
-/// The backups this application made that are still where it put them.
+/// The drive (`E:\`) or the network share (`\\server\share\`) a folder is on.
+pub fn volume_root(folder: &str) -> Option<String> {
+    match Path::new(folder).components().next()? {
+        Component::Prefix(prefix) => {
+            let text = prefix.as_os_str().to_string_lossy();
+            Some(format!("{}\\", text.trim_end_matches(['\\', '/'])))
+        }
+        _ => None,
+    }
+}
+
+/// The roots among `roots` that answer within `wait`, all asked at once. A drive that is
+/// unplugged, or a share whose server is down, does not hold the caller past `wait`.
+fn reachable(roots: HashSet<String>, wait: Duration) -> HashSet<String> {
+    let (sender, receiver) = channel();
+    for root in roots {
+        let sender = sender.clone();
+        thread::spawn(move || {
+            if Path::new(&root).is_dir() {
+                let _ = sender.send(root);
+            }
+        });
+    }
+    drop(sender);
+    let deadline = Instant::now() + wait;
+    let mut found = HashSet::new();
+    while let Ok(root) = receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        found.insert(root);
+    }
+    found
+}
+
+/// Adds the backup a `backup` result line names to the history: an append, with no look at
+/// any drive, so the end of a backup is never held up and a backup on a drive unplugged now
+/// is not forgotten. The write goes through a `.new` file and a rename.
+pub fn remember(data: &Path, result: &Value) {
+    let (Some(folder), Some(created)) = (
+        result["backup"]["folder"].as_str(),
+        result["backup"]["created"].as_str(),
+    ) else {
+        return;
+    };
+    let _one = HISTORY_LOCK.lock();
+    let mut items: Vec<Value> = read_history(data)
+        .into_iter()
+        .filter(|item| item["folder"] != folder)
+        .collect();
+    items.push(json!({ "folder": folder, "created": created }));
+    let skip = items.len().saturating_sub(HISTORY_LIMIT);
+    write_history(data, &items[skip..]);
+}
+
+/// The backups this application made, each with `reachable` and `root`. One whose drive or
+/// share does not answer within `wait` is listed as not reachable, never dropped: only a
+/// folder whose drive answers and whose manifest is gone was deleted, and is forgotten.
+pub fn known_within(data: &Path, wait: Duration) -> Vec<Value> {
+    let items = {
+        let _one = HISTORY_LOCK.lock();
+        read_history(data)
+    };
+    let roots = items
+        .iter()
+        .filter_map(|item| item["folder"].as_str().and_then(volume_root))
+        .collect();
+    let up = reachable(roots, wait);
+    let mut listed = Vec::new();
+    let mut gone = HashSet::new();
+    for item in items {
+        let folder = item["folder"].as_str().unwrap_or_default().to_string();
+        let Some(root) = volume_root(&folder) else {
+            gone.insert(folder);
+            continue;
+        };
+        let reachable = up.contains(&root);
+        if reachable && !Path::new(&folder).join("manifest.json").is_file() {
+            gone.insert(folder);
+            continue;
+        }
+        listed.push(json!({
+            "folder": folder,
+            "created": item["created"],
+            "reachable": reachable,
+            "root": root,
+        }));
+    }
+    if !gone.is_empty() {
+        let _one = HISTORY_LOCK.lock();
+        let kept: Vec<Value> = read_history(data)
+            .into_iter()
+            .filter(|item| !item["folder"].as_str().is_some_and(|f| gone.contains(f)))
+            .collect();
+        write_history(data, &kept);
+    }
+    listed
+}
+
 pub fn known(data: &Path) -> Vec<Value> {
-    read_history(data).into_iter().filter(still_there).collect()
+    known_within(data, ROOT_WAIT)
 }
 
 pub fn restore_requested(paths: &Paths) -> bool {
@@ -153,9 +235,117 @@ pub fn run_pending(paths: &Paths) -> Result<Value, String> {
     )
 }
 
+/// The first sentence of the box after a restore at this open that did not complete, by what
+/// state it left: the data replaced but not finished, a stop half-way that the start undoes, a
+/// request not run yet (kept for the next open), or a refusal or an undo that left the data
+/// as it was.
+pub fn restore_failure_lead(code: &str) -> &'static str {
+    match code {
+        "RESTORE_UNFINISHED" => {
+            "Dữ liệu đã được thay bằng bản sao lưu nhưng khôi phục chưa hoàn tất."
+        }
+        "RESTORE_ROLLBACK_FAILED" => {
+            "Khôi phục dừng giữa chừng. Ứng dụng sẽ thử đưa dữ liệu cũ về khi mở."
+        }
+        "ALREADY_RUNNING"
+        | "API_ALREADY_RUNNING"
+        | "BACKUP_BUSY"
+        | "BACKUP_IN_PROGRESS"
+        | "RUNTIME_START_FAILED" => {
+            "Chưa chạy khôi phục. Yêu cầu khôi phục được giữ lại và sẽ chạy ở lần mở sau."
+        }
+        _ => "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở tiếp với dữ liệu hiện tại.",
+    }
+}
+
 /// What the person is told after the restore that ran at this open.
 pub fn restored_text() -> &'static str {
     RESTORED
+}
+
+/// The check of a backup folder (`backup-inspect --verify`, minutes on a large backup): one at
+/// a time, and kept with its answer, so that a screen opened again shows it instead of
+/// hashing the same drive twice.
+#[derive(Default)]
+pub struct Inspections {
+    state: Mutex<Inspected>,
+}
+
+#[derive(Default)]
+struct Inspected {
+    /// The folder being checked now.
+    running: Option<String>,
+    /// The last check: {folder, result} or {folder, code}.
+    last: Option<Value>,
+}
+
+/// Clears the running check however the check ends.
+struct Checking<'a>(&'a Inspections);
+
+impl Drop for Checking<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut state) = self.0.state.lock() {
+            state.running = None;
+        }
+    }
+}
+
+impl Inspections {
+    /// Runs `check` for `folder` unless another check runs, and keeps its answer.
+    pub fn run(
+        &self,
+        folder: &str,
+        check: impl FnOnce() -> Result<Value, String>,
+    ) -> Result<Value, String> {
+        {
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|_| "BACKUP_UNAVAILABLE".to_string())?;
+            if state.running.is_some() {
+                return Err("BACKUP_CHECK_BUSY".into());
+            }
+            state.running = Some(folder.to_string());
+        }
+        let _checking = Checking(self);
+        let answer = check();
+        if let Ok(mut state) = self.state.lock() {
+            state.last = Some(match &answer {
+                Ok(result) => json!({ "folder": folder, "result": result }),
+                Err(code) => json!({ "folder": folder, "code": code }),
+            });
+        }
+        answer
+    }
+
+    /// The folder being checked now, and the last check.
+    pub fn snapshot(&self) -> (Option<String>, Option<Value>) {
+        self.state
+            .lock()
+            .map(|state| (state.running.clone(), state.last.clone()))
+            .unwrap_or_default()
+    }
+}
+
+/// The gate before an in-place restore, in order: nothing else may be cut off by the close,
+/// the person must say Yes, and only then is the request written. A box that cannot be shown
+/// is a refusal, never a Yes.
+pub fn request_restore(
+    backup_busy: bool,
+    models_busy: bool,
+    confirm: impl FnOnce() -> Result<bool, String>,
+    request: impl FnOnce() -> Result<Value, String>,
+) -> Result<Value, String> {
+    if backup_busy {
+        return Err("BACKUP_BUSY".into());
+    }
+    if models_busy {
+        return Err("MODELS_BUSY".into());
+    }
+    if !confirm()? {
+        return Err("RESTORE_CANCELLED".into());
+    }
+    request()
 }
 
 /// Runs `action` on the main thread (where the shell's message boxes belong) and waits.
@@ -173,7 +363,8 @@ fn on_main<T: Send + 'static>(
         .map_err(|_| "BACKUP_UNAVAILABLE".to_string())
 }
 
-/// Whether a backup runs, and the backups made here (for the reminder to delete old ones).
+/// Whether a backup runs and how far it is, how the last one ended, the backups made here
+/// (for the reminder to delete old ones), and the check of a backup folder.
 #[tauri::command]
 pub async fn backup_status(
     window: WebviewWindow,
@@ -184,8 +375,17 @@ pub async fn backup_status(
     let backups = tauri::async_runtime::spawn_blocking(move || known(&data))
         .await
         .map_err(|_| "BACKUP_UNAVAILABLE".to_string())?;
+    let (checking, inspection) = shell.inspections.snapshot();
     // Read last, so a backup that ends after this answer still sends its `backup-done`.
-    Ok(json!({ "backups": backups, "busy": shell.backups.running() }))
+    let job = shell.backups.snapshot();
+    Ok(json!({
+        "backups": backups,
+        "busy": job.running,
+        "progress": job.progress,
+        "last": job.last,
+        "checking": checking,
+        "inspection": inspection,
+    }))
 }
 
 /// The backups in a folder (one backup, or a folder holding several); `verify` hashes every
@@ -198,13 +398,16 @@ pub async fn backup_inspect(
     verify: bool,
 ) -> Result<Value, String> {
     let paths = shell.paths_for(&window, "BACKUP")?;
-    let folder = checked_folder(&folder, "BACKUP_NOT_FOUND")?;
+    let folder = checked_folder(&folder, "BACKUP_SOURCE_INVALID")?;
+    let inspections = Arc::clone(&shell.inspections);
     tauri::async_runtime::spawn_blocking(move || {
-        jobs::ask(
-            jobs::command(&paths, &inspect_arguments(&folder, verify)),
-            "BACKUP_UNAVAILABLE",
-            "BACKUP_FAILED",
-        )
+        inspections.run(&folder, || {
+            jobs::ask(
+                jobs::command(&paths, &inspect_arguments(&folder, verify)),
+                "BACKUP_UNAVAILABLE",
+                "BACKUP_FAILED",
+            )
+        })
     })
     .await
     .map_err(|_| "BACKUP_UNAVAILABLE".to_string())?
@@ -249,31 +452,26 @@ pub async fn backup_restore(
     folder: String,
 ) -> Result<Value, String> {
     let paths = shell.paths_for(&window, "BACKUP")?;
-    let folder = checked_folder(&folder, "BACKUP_NOT_FOUND")?;
-    // Closing the application would stop either of them half-way.
-    if shell.backups.running() {
-        return Err("BACKUP_BUSY".into());
-    }
-    if shell.models.running() {
-        return Err("MODELS_BUSY".into());
-    }
+    let folder = checked_folder(&folder, "BACKUP_SOURCE_INVALID")?;
+    // Closing the application would stop either job half-way.
+    let backup_busy = shell.backups.running();
+    let models_busy = shell.models.running();
     let owner = window.hwnd().map(|handle| handle.0 as isize).unwrap_or(0);
     let text = RESTORE_CONFIRM.replace("{folder}", &folder);
     let asking = app.clone();
-    // The answer is waited for off the async runtime's threads.
-    let confirmed = tauri::async_runtime::spawn_blocking(move || {
-        on_main(&asking, move || native::confirm_box(owner, TITLE, &text))
-    })
-    .await
-    .map_err(|_| "BACKUP_UNAVAILABLE".to_string())??;
-    if !confirmed {
-        return Err("RESTORE_CANCELLED".into());
-    }
+    // Off the async runtime's threads: the box waits for the person.
     let answer = tauri::async_runtime::spawn_blocking(move || {
-        jobs::ask(
-            jobs::command(&paths, &request_arguments(&folder)),
-            "BACKUP_UNAVAILABLE",
-            "BACKUP_FAILED",
+        request_restore(
+            backup_busy,
+            models_busy,
+            || on_main(&asking, move || native::confirm_box(owner, TITLE, &text)),
+            || {
+                jobs::ask(
+                    jobs::command(&paths, &request_arguments(&folder)),
+                    "BACKUP_UNAVAILABLE",
+                    "BACKUP_FAILED",
+                )
+            },
         )
     })
     .await
@@ -291,11 +489,16 @@ pub async fn backup_restore(
 #[cfg(test)]
 mod tests {
     use super::{
-        backup_arguments, checked_folder, inspect_arguments, known, remember, request_arguments,
-        HISTORY,
+        backup_arguments, checked_folder, inspect_arguments, known_within, remember,
+        request_arguments, request_restore, volume_root, Inspections, HISTORY,
     };
     use serde_json::json;
+    use std::cell::Cell;
     use std::fs;
+    use std::path::Path;
+    use std::time::Duration;
+
+    const WAIT: Duration = Duration::from_secs(2);
 
     #[test]
     fn folders_must_be_full_paths() {
@@ -354,7 +557,30 @@ mod tests {
     }
 
     #[test]
-    fn the_history_keeps_the_backups_that_are_still_there() {
+    fn a_folder_is_on_a_drive_or_a_share() {
+        assert_eq!(
+            volume_root(r"E:\Sao lưu\cv-backup-1").as_deref(),
+            Some(r"E:\")
+        );
+        assert_eq!(volume_root("E:/Sao lưu").as_deref(), Some(r"E:\"));
+        assert_eq!(
+            volume_root(r"\\máy\chia sẻ\Sao lưu").as_deref(),
+            Some(r"\\máy\chia sẻ\")
+        );
+        assert_eq!(volume_root("Sao lưu"), None);
+    }
+
+    /// A drive letter with nothing behind it, as an unplugged USB drive.
+    fn absent_drive() -> String {
+        ('D'..='Z')
+            .rev()
+            .map(|letter| format!("{letter}:\\"))
+            .find(|root| !Path::new(root).exists())
+            .expect("a free drive letter")
+    }
+
+    #[test]
+    fn the_history_keeps_every_backup_until_its_folder_is_seen_gone() {
         let root = std::env::temp_dir().join(format!("cv-backup-history-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let data = root.join("dữ liệu");
@@ -365,30 +591,116 @@ mod tests {
             fs::write(path.join("manifest.json"), b"{}").unwrap();
             path.to_string_lossy().into_owned()
         };
-        let (first, second) = (folder("cv-backup-1"), folder("cv-backup-2"));
-        assert!(known(&data).is_empty());
         let result = |folder: &str, created: &str| json!({ "backup": { "folder": folder, "created": created, "documents": 1 } });
+        let (first, second) = (folder("cv-backup-1"), folder("cv-backup-2"));
+        let unplugged = format!("{}Sao lưu\\cv-backup-0", absent_drive());
+        assert!(known_within(&data, WAIT).is_empty());
+        remember(&data, &result(&unplugged, "2026-09-01T08:00:00+00:00"));
         remember(&data, &result(&first, "2026-10-01T08:00:00+00:00"));
         remember(&data, &result(&second, "2026-12-01T08:00:00+00:00"));
         // The same folder twice is one entry; a result without a folder changes nothing.
         remember(&data, &result(&second, "2026-12-01T08:00:00+00:00"));
         remember(&data, &json!({ "backup": null }));
-        let listed = known(&data);
-        assert_eq!(listed.len(), 2);
-        assert_eq!(listed[0]["folder"], first.as_str());
-        assert_eq!(listed[0]["created"], "2026-10-01T08:00:00+00:00");
-        // A folder the administrator deleted is no longer listed, and is forgotten at the next
-        // write.
+        let listed = known_within(&data, WAIT);
+        assert_eq!(listed.len(), 3);
+        assert_eq!(listed[0]["folder"], unplugged.as_str());
+        assert_eq!(listed[0]["reachable"], false);
+        assert_eq!(listed[0]["root"], absent_drive().as_str());
+        assert_eq!(listed[1]["folder"], first.as_str());
+        assert_eq!(listed[1]["reachable"], true);
+        assert_eq!(listed[1]["created"], "2026-10-01T08:00:00+00:00");
+        // Deleted by the administrator, on a drive that answers: forgotten. Unplugged: kept,
+        // through the reading above and through later backups.
         fs::remove_dir_all(&first).unwrap();
-        assert_eq!(known(&data).len(), 1);
         let third = folder("cv-backup-3");
         remember(&data, &result(&third, "2026-12-10T08:00:00+00:00"));
+        let listed = known_within(&data, WAIT);
+        let folders: Vec<&str> = listed.iter().filter_map(|i| i["folder"].as_str()).collect();
+        assert_eq!(
+            folders,
+            [unplugged.as_str(), second.as_str(), third.as_str()]
+        );
         let text = fs::read_to_string(data.join(HISTORY)).unwrap();
         assert!(!text.contains("cv-backup-1"));
-        assert_eq!(known(&data).len(), 2);
+        assert!(text.contains("cv-backup-0"));
         // A damaged history is read as empty, not as an error.
         fs::write(data.join(HISTORY), b"{not json").unwrap();
-        assert!(known(&data).is_empty());
+        assert!(known_within(&data, WAIT).is_empty());
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn one_check_of_a_backup_folder_at_a_time_and_its_answer_is_kept() {
+        let checks = Inspections::default();
+        let answer = checks.run(r"E:\B", || {
+            assert_eq!(checks.snapshot().0.as_deref(), Some(r"E:\B"));
+            assert_eq!(
+                checks.run(r"F:\C", || Ok(json!({}))),
+                Err("BACKUP_CHECK_BUSY".to_string())
+            );
+            Ok(json!({ "backups": [] }))
+        });
+        assert_eq!(answer, Ok(json!({ "backups": [] })));
+        let (running, last) = checks.snapshot();
+        assert!(running.is_none());
+        assert_eq!(
+            last.unwrap(),
+            json!({ "folder": r"E:\B", "result": { "backups": [] } })
+        );
+        assert!(checks
+            .run(r"E:\B", || Err("BACKUP_DAMAGED".to_string()))
+            .is_err());
+        assert_eq!(
+            checks.snapshot().1.unwrap(),
+            json!({ "folder": r"E:\B", "code": "BACKUP_DAMAGED" })
+        );
+    }
+
+    #[test]
+    fn a_restore_is_requested_only_after_a_yes() {
+        let asked = Cell::new(0);
+        let requested = Cell::new(0);
+        let confirm = |answer: Result<bool, String>| {
+            let asked = &asked;
+            move || {
+                asked.set(asked.get() + 1);
+                answer
+            }
+        };
+        let request = || {
+            requested.set(requested.get() + 1);
+            Ok(json!({ "requested": {} }))
+        };
+        // Busy: nothing is asked.
+        assert_eq!(
+            request_restore(true, false, confirm(Ok(true)), request),
+            Err("BACKUP_BUSY".to_string())
+        );
+        assert_eq!(
+            request_restore(false, true, confirm(Ok(true)), request),
+            Err("MODELS_BUSY".to_string())
+        );
+        assert_eq!((asked.get(), requested.get()), (0, 0));
+        // No, or a box that could not be shown: asked, never requested.
+        assert_eq!(
+            request_restore(false, false, confirm(Ok(false)), request),
+            Err("RESTORE_CANCELLED".to_string())
+        );
+        assert_eq!(
+            request_restore(
+                false,
+                false,
+                confirm(Err("BACKUP_UNAVAILABLE".into())),
+                request
+            ),
+            Err("BACKUP_UNAVAILABLE".to_string())
+        );
+        assert_eq!((asked.get(), requested.get()), (2, 0));
+        // Yes: requested once.
+        assert_eq!(
+            request_restore(false, false, confirm(Ok(true)), request),
+            Ok(json!({ "requested": {} }))
+        );
+        assert_eq!((asked.get(), requested.get()), (3, 1));
     }
 }

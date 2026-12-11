@@ -78,12 +78,29 @@ pub struct Kind {
     pub cancelled: &'static str,
 }
 
+/// What a screen that opens while a job runs, or after it ended, needs to show.
+#[derive(Default)]
+struct Seen {
+    /// The last progress line of the running job.
+    progress: Option<Value>,
+    /// The end of the last job, as its `done` event told it: {ok, code, result}.
+    last: Option<Value>,
+}
+
+/// Whether a job runs, how far it is, and how the one before ended.
+pub struct Snapshot {
+    pub running: bool,
+    pub progress: Option<Value>,
+    pub last: Option<Value>,
+}
+
 /// The one job of a kind that may run at a time. The slot stays taken until the job's
 /// worker has read its end and told the window: only that worker empties it, so a job that
 /// starts next can never be taken for the one before.
 pub struct Job {
     kind: Kind,
     slot: Mutex<Option<Child>>,
+    seen: Mutex<Seen>,
 }
 
 impl Job {
@@ -91,6 +108,16 @@ impl Job {
         Job {
             kind,
             slot: Mutex::new(None),
+            seen: Mutex::new(Seen {
+                progress: None,
+                last: None,
+            }),
+        }
+    }
+
+    fn see(&self, change: impl FnOnce(&mut Seen)) {
+        if let Ok(mut seen) = self.seen.lock() {
+            change(&mut seen);
         }
     }
 
@@ -111,6 +138,7 @@ impl Job {
         let stdout = child.stdout.take().ok_or(unavailable)?;
         let mut stderr = child.stderr.take().ok_or(unavailable)?;
         *slot = Some(child);
+        self.see(|seen| *seen = Seen::default());
         drop(slot);
         let job = Arc::clone(self);
         thread::spawn(move || {
@@ -125,6 +153,7 @@ impl Job {
                     continue;
                 };
                 if event["event"] == "progress" {
+                    job.see(|seen| seen.progress = Some(event.clone()));
                     emit(job.kind.progress, event);
                 } else {
                     result = event;
@@ -157,11 +186,13 @@ impl Job {
             }
             // The slot is freed with the end told, under one lock: a start that waits on it
             // comes after this end, and one refused as busy always has an end still to come.
+            let end = json!({ "ok": ok, "code": code, "result": result });
             let mut slot = job.slot.lock().ok();
-            emit(
-                job.kind.done,
-                json!({ "ok": ok, "code": code, "result": result }),
-            );
+            job.see(|seen| {
+                seen.progress = None;
+                seen.last = Some(end.clone());
+            });
+            emit(job.kind.done, end);
             if let Some(slot) = slot.as_mut() {
                 **slot = None;
             }
@@ -173,6 +204,24 @@ impl Job {
     /// outlives the screen that started it.
     pub fn running(&self) -> bool {
         self.slot.lock().ok().is_some_and(|slot| slot.is_some())
+    }
+
+    /// Whether a job runs, its last progress line, and the end of the job before, read
+    /// together: a screen opened after the window was away shows what it missed.
+    pub fn snapshot(&self) -> Snapshot {
+        let slot = self.slot.lock().ok();
+        let running = slot.as_ref().is_some_and(|slot| slot.is_some());
+        let (progress, last) = self
+            .seen
+            .lock()
+            .map(|seen| (seen.progress.clone(), seen.last.clone()))
+            .unwrap_or_default();
+        drop(slot);
+        Snapshot {
+            running,
+            progress: if running { progress } else { None },
+            last: if running { None } else { last },
+        }
     }
 
     /// Stops the running job; its end is still told, with the `cancelled` code.
@@ -294,8 +343,28 @@ mod tests {
         assert_eq!(end["ok"], true);
         assert!(end["code"].is_null());
         assert_eq!(end["result"]["backup"]["documents"], 2);
-        assert_eq!(finished.recv().unwrap()["backup"]["documents"], 2);
+        assert_eq!(finished.try_recv().unwrap()["backup"]["documents"], 2);
         assert!(!job.running());
+    }
+
+    #[test]
+    fn a_result_is_kept_before_its_end_is_told() {
+        let job = Arc::new(Job::new(KIND));
+        let (order, heard) = channel();
+        let finishing = order.clone();
+        job.start(
+            shell(r#"echo {"backup":{"documents":1}}"#),
+            move |name, _| {
+                let _ = order.send(name.to_string());
+            },
+            move |_| {
+                let _ = finishing.send("finished".to_string());
+            },
+        )
+        .unwrap();
+        let first = heard.recv_timeout(Duration::from_secs(30)).unwrap();
+        let second = heard.recv_timeout(Duration::from_secs(30)).unwrap();
+        assert_eq!([first, second], ["finished", "test-done"]);
     }
 
     #[test]
@@ -309,29 +378,74 @@ mod tests {
         assert!(finished.try_recv().is_err());
     }
 
-    #[test]
-    fn one_job_at_a_time_and_the_slot_frees_only_after_the_end_is_told() {
-        let job = Arc::new(Job::new(KIND));
-        // One process, so that stopping it closes its output.
+    /// One process, so that stopping it closes its output.
+    fn long() -> Command {
         let mut long = Command::new("ping");
         long.args(["-n", "30", "127.0.0.1"])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let (started, heard, _) = start(&job, long);
-        started.unwrap();
+        long
+    }
+
+    #[test]
+    fn one_job_at_a_time_and_the_slot_frees_only_after_the_end_is_told() {
+        let job = Arc::new(Job::new(KIND));
+        let watcher = Arc::clone(&job);
+        let (told, heard) = channel();
+        // When the end is told, whether the slot could already be taken by another start.
+        job.start(
+            long(),
+            move |name, value| {
+                if name == "test-done" {
+                    let free = matches!(watcher.slot.try_lock(), Ok(slot) if slot.is_none());
+                    let _ = told.send((free, value));
+                }
+            },
+            |_| {},
+        )
+        .unwrap();
         assert!(job.running());
         let (second, _, _) = start(&job, shell("echo {}"));
         assert_eq!(second, Err("TEST_BUSY".to_string()));
         job.cancel();
-        let end = done(&heard);
+        let (free_when_told, end) = heard.recv_timeout(Duration::from_secs(30)).unwrap();
+        assert!(!free_when_told, "the slot was free before the end was told");
         assert_eq!(end["ok"], false);
         assert_eq!(end["code"], "TEST_CANCELLED");
-        // The end was told under the slot's lock, so the slot is free by the time it is heard.
-        assert!(!job.running());
         let (third, heard, _) = start(&job, shell("echo {}"));
         third.unwrap();
         assert_eq!(done(&heard)["ok"], true);
+    }
+
+    #[test]
+    fn a_screen_opened_later_sees_the_progress_then_the_end() {
+        let job = Arc::new(Job::new(KIND));
+        let (started, heard, _) = start(
+            &job,
+            shell(
+                r#"echo {"event":"progress","stage":"database"}& ping -n 30 127.0.0.1 >nul 2>nul"#,
+            ),
+        );
+        started.unwrap();
+        let (name, _) = heard.recv_timeout(Duration::from_secs(30)).unwrap();
+        assert_eq!(name, "test-progress");
+        let running = job.snapshot();
+        assert!(running.running);
+        assert_eq!(running.progress.unwrap()["stage"], "database");
+        assert!(running.last.is_none());
+        job.cancel();
+        done(&heard);
+        let ended = job.snapshot();
+        assert!(!ended.running);
+        assert!(ended.progress.is_none());
+        assert_eq!(ended.last.unwrap()["code"], "TEST_CANCELLED");
+        // A new job forgets how the one before ended.
+        let (again, heard, _) = start(&job, long());
+        again.unwrap();
+        assert!(job.snapshot().last.is_none());
+        job.cancel();
+        done(&heard);
     }
 
     #[test]

@@ -28,6 +28,7 @@ struct Shell {
     paths: OnceLock<Paths>,
     models: Arc<jobs::Job>,
     backups: Arc<jobs::Job>,
+    inspections: Arc<backups::Inspections>,
 }
 
 impl Default for Shell {
@@ -37,6 +38,7 @@ impl Default for Shell {
             paths: OnceLock::new(),
             models: Arc::new(jobs::Job::new(models::KIND)),
             backups: Arc::new(jobs::Job::new(backups::KIND)),
+            inspections: Arc::default(),
         }
     }
 }
@@ -284,10 +286,11 @@ fn after_restore(
     }
 }
 
-/// A restore that did not happen at this open; the application opens on the data it kept.
+/// A restore at this open that did not complete: what state it left, then the code's text.
 fn restore_failure_text(code: &str, logs: &std::path::Path) -> String {
     format!(
-        "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở tiếp.\n\n{}",
+        "{}\n\n{}",
+        backups::restore_failure_lead(code),
         failure_text(code, logs)
     )
 }
@@ -398,7 +401,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::runtime::plain;
-    use super::{configuration_script, exact_connect_source};
+    use super::{configuration_script, exact_connect_source, restore_failure_text};
     use std::path::PathBuf;
 
     #[test]
@@ -412,6 +415,53 @@ mod tests {
         assert_eq!(plain(unc.clone()), unc);
         let ordinary = PathBuf::from(r"D:\data");
         assert_eq!(plain(ordinary.clone()), ordinary);
+    }
+
+    #[test]
+    fn a_failed_restore_at_open_says_what_state_it_left() {
+        let logs = std::path::Path::new("logs");
+        let lead = |code: &str| {
+            restore_failure_text(code, logs)
+                .split("\n\n")
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        };
+        // The data was replaced: never "not restored", never "opens on the current data".
+        let unfinished = restore_failure_text("RESTORE_UNFINISHED", logs);
+        assert!(lead("RESTORE_UNFINISHED").starts_with("Dữ liệu đã được thay"));
+        assert!(!unfinished.contains("Chưa khôi phục được"));
+        assert!(!unfinished.contains("mở tiếp"));
+        assert!(unfinished.contains("Mã lỗi: RESTORE_UNFINISHED"));
+        // Stopped half-way: the start undoes it; nothing says it opens as it was.
+        assert!(lead("RESTORE_ROLLBACK_FAILED").contains("dữ liệu cũ về"));
+        assert!(!restore_failure_text("RESTORE_ROLLBACK_FAILED", logs).contains("mở tiếp"));
+        // Not run: the request waits for the next open.
+        for code in [
+            "ALREADY_RUNNING",
+            "API_ALREADY_RUNNING",
+            "BACKUP_BUSY",
+            "BACKUP_IN_PROGRESS",
+            "RUNTIME_START_FAILED",
+        ] {
+            assert!(lead(code).contains("được giữ lại"), "{code}");
+        }
+        // Refused before the swap, or undone: the current data stays.
+        for code in [
+            "RESTORE_FAILED",
+            "BACKUP_NOT_FOUND",
+            "BACKUP_DAMAGED",
+            "RESTORE_NO_ROOM",
+            "RESTORE_COPY_FAILED",
+            "RESTORE_DOCUMENTS_INCOMPLETE",
+            "BACKUP_FROM_OTHER_INSTALLATION",
+        ] {
+            assert_eq!(
+                lead(code),
+                "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở tiếp với dữ liệu hiện tại.",
+                "{code}"
+            );
+        }
     }
 
     #[test]

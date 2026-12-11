@@ -1,6 +1,7 @@
 // Backup and restore as the settings screen words them, and the calls it makes to the desktop
 // shell (a fake window.__TAURI__ stands in for it).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   backupAvailable,
@@ -9,6 +10,9 @@ import {
   byteSize,
   changesAfterText,
   compatibilityLabel,
+  doneOutcome,
+  inspectionOutcome,
+  staleNote,
   formatCount,
   parentFolder,
   progressLabel,
@@ -122,49 +126,135 @@ test("backups older than 30 days are named for deletion, oldest first", () => {
   assert.match(reminderText(stale), /không tự xóa/u);
 });
 
-test("every code a backup or a restore request can report has a Vietnamese explanation", () => {
-  for (const code of [
-    "BACKUP_BUSY",
-    "BACKUP_DESTINATION_INVALID",
-    "BACKUP_DESTINATION_INSIDE_DATA",
-    "BACKUP_DESTINATION_ACL_UNSUPPORTED",
-    "BACKUP_NO_ROOM",
-    "BACKUP_DUMP_FAILED",
-    "BACKUP_STORAGE_BUSY",
-    "BACKUP_DOCUMENT_MISSING",
-    "BACKUP_DOCUMENT_DAMAGED",
-    "BACKUP_WRITE_VERIFY_FAILED",
-    "BACKUP_NOT_FOUND",
-    "BACKUP_UNSUPPORTED_FORMAT",
-    "BACKUP_DAMAGED",
-    "BACKUP_NEWER_THAN_APPLICATION",
-    "BACKUP_FROM_OTHER_INSTALLATION",
-    "BACKUP_CANCELLED",
-    "BACKUP_UNAVAILABLE",
-    "BACKUP_FAILED",
-    "BACKUP_FORBIDDEN",
-    "NOT_PREPARED",
-    "DATABASE_STOPPED",
-    "RESTORE_PENDING",
-    "RESTORE_CANCELLED",
-    "RESTORE_NO_ROOM",
-    "RESTORE_COPY_FAILED",
-    "RESTORE_DOCUMENTS_INCOMPLETE",
-    "RESTORE_FAILED",
-    "CLUSTER_VERSION_UNSUPPORTED",
-    "MODELS_BUSY",
-    "ERASURE_JOURNAL_BUSY",
-    "ERASURE_JOURNAL_DAMAGED",
-    "ERASURE_JOURNAL_UNWRITABLE",
-    "DATA_DIRECTORY_UNAVAILABLE",
-  ]) {
+// The runtime modules a backup, a check or a restore request goes through.
+const RUNTIME = [
+  "backup",
+  "startup",
+  "cluster",
+  "journal",
+  "secrets",
+  "ports",
+  "runtime",
+  "layout",
+  "ansi",
+  "restore",
+];
+// Codes those modules can raise that never reach the panel, with the generic text as the
+// fallback: they come only from a restore at an open, the copy before an upgrade (not offered
+// in the panel), a first start, or with the application closed.
+const NOT_FROM_THE_PANEL = new Set([
+  "RESTORE_ROLLBACK_FAILED",
+  "RESTORE_UNFINISHED",
+  "RESTORE_JOURNAL_NOT_SYNCED",
+  "RESTORE_JOURNAL_UNAVAILABLE",
+  "PRE_UPGRADE_COPY_MISSING",
+  "PRE_UPGRADE_NOT_FOR_THIS_VERSION",
+  "CLUSTER_INITIALIZATION_FAILED",
+  "SECRET_PROTECTION_FAILED",
+  "LOOPBACK_PORT_UNAVAILABLE",
+  "BACKUP_IN_PROGRESS",
+]);
+// Codes of the shell itself (src-tauri/src/backups.rs and jobs.rs) and of the runtime's
+// command line.
+const SHELL = [
+  "BACKUP_BUSY",
+  "BACKUP_CANCELLED",
+  "BACKUP_UNAVAILABLE",
+  "BACKUP_FAILED",
+  "BACKUP_FORBIDDEN",
+  "BACKUP_SOURCE_INVALID",
+  "BACKUP_CHECK_BUSY",
+  "BACKUP_DOCUMENT_MISSING",
+  "BACKUP_DOCUMENT_DAMAGED",
+  "RESTORE_CANCELLED",
+  "MODELS_BUSY",
+  "INTERNAL_ERROR",
+];
+
+function runtimeCodes() {
+  const codes = new Set();
+  for (const name of RUNTIME) {
+    const source = readFileSync(
+      new URL(`../apps/api/src/cv_api/standalone/${name}.py`, import.meta.url),
+      "utf8",
+    );
+    for (const match of source.matchAll(/StandaloneError\("([A-Z0-9_]+)"\)/gu))
+      codes.add(match[1]);
+  }
+  return codes;
+}
+
+test("every code a backup, a check or a restore request can report has a Vietnamese explanation", () => {
+  const raised = runtimeCodes();
+  assert.ok(raised.has("BACKUP_NO_ROOM") && raised.has("RESTORE_NO_ROOM"));
+  for (const code of NOT_FROM_THE_PANEL)
+    assert.ok(raised.has(code), `${code} is no longer raised`);
+  for (const code of [...raised, ...SHELL]) {
+    if (NOT_FROM_THE_PANEL.has(code)) continue;
+    assert.ok(Object.hasOwn(BACKUP_MESSAGES, code), `${code} has no text`);
     assert.equal(backupMessage(code), BACKUP_MESSAGES[code], code);
     // Sentence case and no shouting.
     assert.match(backupMessage(code), /^\p{Lu}/u, code);
     assert.doesNotMatch(backupMessage(code), /!/u, code);
   }
+  assert.match(backupMessage("BACKUP_SOURCE_INVALID"), /đủ đường dẫn/u);
+  assert.match(backupMessage("INTERNAL_ERROR"), /standalone-error\.log/u);
   assert.match(backupMessage("SOMETHING_NEW"), /SOMETHING_NEW/u);
   assert.match(backupMessage(null), /không rõ/u);
+});
+
+test("a screen opened after a backup or a check ended shows how it ended", () => {
+  const made = {
+    folder: "E:\\B\\cv-backup-1",
+    created: "2026-12-11T08:00:00+00:00",
+    schema: "0059_privacy_fence",
+    documents: 3,
+    bytes: 1000,
+    protected: false,
+    encrypted: false,
+    notice: "…",
+  };
+  assert.deepEqual(
+    doneOutcome({ ok: true, code: null, result: { backup: made } }),
+    { made, message: "" },
+  );
+  assert.deepEqual(
+    doneOutcome({ ok: false, code: "BACKUP_NO_ROOM", result: null }),
+    { made: null, message: BACKUP_MESSAGES.BACKUP_NO_ROOM },
+  );
+  const found = [{ folder: "E:\\B\\cv-backup-1", compatible: "same" }];
+  assert.deepEqual(
+    inspectionOutcome({ folder: "E:\\B", result: { backups: found } }),
+    { found, message: "" },
+  );
+  assert.deepEqual(
+    inspectionOutcome({ folder: "E:\\B", result: { backups: [] } }),
+    { found: [], message: "Không tìm thấy bản sao lưu trong thư mục này." },
+  );
+  assert.deepEqual(
+    inspectionOutcome({ folder: "E:\\B", code: "BACKUP_DAMAGED" }),
+    { found: null, message: BACKUP_MESSAGES.BACKUP_DAMAGED },
+  );
+});
+
+test("an old backup on a drive that is not plugged in is still named, with what to do", () => {
+  const item = {
+    folder: "E:\\B\\cv-backup-1",
+    created: "2026-09-01T08:00:00+00:00",
+    reachable: true,
+    root: "E:\\",
+  };
+  assert.equal(staleNote(item, "01/09/2026 15:00"), "Tạo lúc 01/09/2026 15:00");
+  const away = staleNote({ ...item, reachable: false }, "01/09/2026 15:00");
+  assert.match(away, /^Tạo lúc 01\/09\/2026 15:00\. Chưa truy cập được E:\\/u);
+  assert.match(away, /cắm ổ/u);
+  assert.match(away, /kiểm tra hoặc xóa/u);
+  // Unplugged backups count for the 30-day reminder like the others.
+  assert.equal(
+    staleBackups([{ ...item, reachable: false }], new Date("2026-12-11"))
+      .length,
+    1,
+  );
 });
 
 test("without the desktop shell there is no backup panel", async () => {

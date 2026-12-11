@@ -28,11 +28,37 @@ export type BackupDone = {
   result: { backup?: BackupResult } | null;
 };
 
-/** A backup folder this application made and that is still there. */
-export type KnownBackup = { folder: string; created: string };
+/**
+ * A backup folder this application made and has not seen deleted. `reachable` is false while
+ * its drive or network share (`root`) does not answer, for example an unplugged USB drive.
+ */
+export type KnownBackup = {
+  folder: string;
+  created: string;
+  reachable: boolean;
+  root: string;
+};
 
-/** `busy`: a backup started earlier is still running in the shell. */
-export type BackupStatus = { backups: KnownBackup[]; busy: boolean };
+/** The last check of a backup folder: its answer, or its error code. */
+export type InspectionRecord = {
+  folder: string;
+  result?: Inspection;
+  code?: string;
+};
+
+/**
+ * `busy`: a backup started earlier is still running in the shell, `progress` its last stage.
+ * `last`: how the last backup ended, for a screen that was away when it did. `checking`: the
+ * folder being checked now; `inspection`: the last check.
+ */
+export type BackupStatus = {
+  backups: KnownBackup[];
+  busy: boolean;
+  progress: BackupProgress | null;
+  last: BackupDone | null;
+  checking: string | null;
+  inspection: InspectionRecord | null;
+};
 
 export type Compatibility =
   "same" | "older" | "newer" | "other_installation" | "damaged" | "unsupported";
@@ -216,6 +242,33 @@ export function parentFolder(folder: string): string {
   return /^[A-Za-z]:$/u.test(parent) ? `${parent}\\` : parent;
 }
 
+/** What a backup's end leaves on the screen: the backup made, or the reason it was not. */
+export function doneOutcome(done: BackupDone): {
+  made: BackupResult | null;
+  message: string;
+} {
+  const made = done.ok ? (done.result?.backup ?? null) : null;
+  return { made, message: made ? "" : backupMessage(done.code) };
+}
+
+/** What a check of a backup folder leaves on the screen. */
+export function inspectionOutcome(record: InspectionRecord): {
+  found: FoundBackup[] | null;
+  message: string;
+} {
+  if (record.result) {
+    const found = record.result.backups;
+    return {
+      found,
+      message:
+        found.length === 0
+          ? "Không tìm thấy bản sao lưu trong thư mục này."
+          : "",
+    };
+  }
+  return { found: null, message: backupMessage(record.code ?? null) };
+}
+
 export const REMINDER_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -242,6 +295,13 @@ export function reminderText(stale: readonly KnownBackup[]): string {
   return `${which} Bản sao lưu chứa dữ liệu cá nhân chưa mã hóa, kể cả của người đã yêu cầu xóa sau đó. Nếu không còn cần, hãy tự xóa các thư mục dưới đây; ứng dụng không tự xóa bản sao lưu.`;
 }
 
+/** The line under an old backup in the reminder. */
+export function staleNote(item: KnownBackup, created: string): string {
+  return item.reachable
+    ? `Tạo lúc ${created}`
+    : `Tạo lúc ${created}. Chưa truy cập được ${item.root}: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ đó để kiểm tra hoặc xóa bản này.`;
+}
+
 export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
   BACKUP_BUSY:
     "Đang có một lần sao lưu hoặc khôi phục khác chạy. Hãy chờ nó xong.",
@@ -264,6 +324,10 @@ export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
   BACKUP_WRITE_VERIFY_FAILED:
     "Bản sao lưu vừa ghi đọc lại không khớp (ổ đĩa đích có thể lỗi). Bản này đã bị bỏ; hãy thử ổ đĩa khác.",
   BACKUP_NOT_FOUND: "Không tìm thấy bản sao lưu trong thư mục này.",
+  BACKUP_SOURCE_INVALID:
+    "Hãy gõ đủ đường dẫn thư mục chứa bản sao lưu, ví dụ E:\\Sao lưu CV Manager.",
+  BACKUP_CHECK_BUSY:
+    "Đang kiểm tra một bản sao lưu khác. Hãy chờ lần kiểm tra đó xong.",
   BACKUP_UNSUPPORTED_FORMAT:
     "Bản sao lưu có định dạng mà phiên bản này không đọc được.",
   BACKUP_DAMAGED:
@@ -302,6 +366,33 @@ export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
     "Nhật ký xóa dữ liệu (erasure-journal.jsonl) bị hỏng và không dựng lại được. Đừng chép đè tệp này; hãy liên hệ người hỗ trợ.",
   ERASURE_JOURNAL_UNWRITABLE:
     "Không ghi được nhật ký xóa dữ liệu trong thư mục dữ liệu. Hãy kiểm tra dung lượng ổ đĩa và quyền ghi.",
+  PAYLOAD_INCOMPLETE: "Bản cài thiếu tệp. Hãy cài lại ứng dụng.",
+  POSTGRESQL_TOOL_MISSING:
+    "Bản cài thiếu công cụ sao lưu của PostgreSQL. Hãy cài lại ứng dụng.",
+  PATH_NOT_SUPPORTED_BY_POSTGRESQL:
+    "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này.",
+  CONFIGURATION_INVALID:
+    "Cấu hình của ứng dụng không đọc được. Hãy đóng và mở lại ứng dụng.",
+  DOCUMENT_STORAGE_ROOT_UNAVAILABLE:
+    "Không mở được kho tài liệu trong thư mục dữ liệu. Hãy đóng và mở lại ứng dụng.",
+  ERASURE_REPLAY_FAILED:
+    "Không áp lại được các lần xóa hay rút đồng ý đã ghi trong nhật ký. Chi tiết trong nhật ký.",
+  SECRETS_REJECTED:
+    "Cơ sở dữ liệu không chấp nhận khóa của dữ liệu. Hãy đóng và mở lại ứng dụng; nếu vẫn lỗi, xem hướng dẫn vận hành mục 8.",
+  SECRETS_MISSING:
+    "Không mở được khóa của dữ liệu. Hãy đóng và mở lại ứng dụng; nếu vẫn lỗi, xem hướng dẫn vận hành mục 8.",
+  SECRETS_UNREADABLE:
+    "Không mở được khóa của dữ liệu. Hãy đóng và mở lại ứng dụng; nếu vẫn lỗi, xem hướng dẫn vận hành mục 8.",
+  CLUSTER_CONNECTION_FAILED:
+    "Không kết nối được cơ sở dữ liệu của ứng dụng. Hãy đóng và mở lại ứng dụng rồi thử lại.",
+  CLUSTER_START_FAILED:
+    "Cơ sở dữ liệu của ứng dụng không khởi động được. Hãy đóng và mở lại ứng dụng.",
+  CLUSTER_DAMAGED:
+    "Cơ sở dữ liệu của ứng dụng có thể đã hỏng. Xem hướng dẫn vận hành mục 8, phần khi cơ sở dữ liệu hỏng hẳn.",
+  CLUSTER_STATE_UNREADABLE:
+    "Không đọc được trạng thái cơ sở dữ liệu của ứng dụng. Hãy đóng và mở lại ứng dụng.",
+  INTERNAL_ERROR:
+    "Có lỗi không lường trước. Chi tiết trong tệp logs\\standalone-error.log của thư mục dữ liệu.",
   DATA_DIRECTORY_UNAVAILABLE:
     "Không ghi được vào thư mục dữ liệu của ứng dụng. Hãy kiểm tra dung lượng ổ đĩa và quyền ghi.",
 };

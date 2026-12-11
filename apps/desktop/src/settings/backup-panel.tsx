@@ -9,14 +9,18 @@ import {
   byteSize,
   changesAfterText,
   compatibilityLabel,
+  doneOutcome,
   formatCount,
+  inspectionOutcome,
   parentFolder,
   progressLabel,
   progressPercent,
   reminderText,
   restorable,
   staleBackups,
+  staleNote,
   type BackupProgress,
+  type BackupStatus,
   type BackupResult,
   type FoundBackup,
   type KnownBackup,
@@ -42,26 +46,58 @@ export function BackupPanel() {
   const [checking, setChecking] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState("");
+  // A check started before this screen opened: asked again until it ends.
+  const [waitingCheck, setWaitingCheck] = useState(false);
+  const backupStatus = useRef<HTMLDivElement>(null);
+  const restoreStatus = useRef<HTMLDivElement>(null);
   // How many backups have ended since this screen opened: a status asked before an end is
   // older than what that end brought, so it neither replaces the list nor marks the screen
   // busy again.
   const ended = useRef(0);
+  // Whether the first status has been read; only it brings back what this screen missed.
+  const opened = useRef(false);
+
+  const apply = useCallback((next: BackupStatus, first: boolean) => {
+    setKnown(next.backups);
+    // The newest backup's place is offered again.
+    const newest = next.backups[next.backups.length - 1];
+    if (newest) setFolder((typed) => typed || parentFolder(newest.folder));
+    if (next.busy) {
+      // A backup started on an earlier visit is still running: its stage, and Stop.
+      setBusy(true);
+      if (next.progress) setProgress((seen) => seen ?? next.progress);
+    } else if (first && next.last) {
+      // It ended while this screen was closed: say how.
+      const outcome = doneOutcome(next.last);
+      setMade(outcome.made);
+      setMessage(outcome.message);
+    }
+    if (next.checking) {
+      const folder = next.checking;
+      setChecking(true);
+      setWaitingCheck(true);
+      setSource((typed) => typed || folder);
+    } else if (next.inspection && first) {
+      const record = next.inspection;
+      const outcome = inspectionOutcome(record);
+      setSource((typed) => typed || record.folder);
+      setFound(outcome.found);
+      setRestoreMessage(outcome.message);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     const before = ended.current;
+    const first = !opened.current;
+    opened.current = true;
     try {
       const next = await backupClient.status();
       if (ended.current !== before) return;
-      setKnown(next.backups);
-      // The newest backup's place is offered again.
-      const newest = next.backups[next.backups.length - 1];
-      if (newest) setFolder((typed) => typed || parentFolder(newest.folder));
-      // A backup started on an earlier visit is still running: show its progress and Stop.
-      if (next.busy) setBusy(true);
+      apply(next, first);
     } catch (error) {
       setMessage(backupMessage((error as Error).message));
     }
-  }, []);
+  }, [apply]);
 
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -71,9 +107,9 @@ export function BackupPanel() {
         ended.current += 1;
         setBusy(false);
         setProgress(null);
-        const result = done.ok ? (done.result?.backup ?? null) : null;
-        setMade(result);
-        setMessage(result ? "" : backupMessage(done.code));
+        const outcome = doneOutcome(done);
+        setMade(outcome.made);
+        setMessage(outcome.message);
         void refresh();
       })
       .then((unlisten) => {
@@ -91,10 +127,35 @@ export function BackupPanel() {
     };
   }, [refresh]);
 
+  // A check started on an earlier visit has no answer for this screen: ask until it ends.
+  useEffect(() => {
+    if (!waitingCheck) return;
+    const timer = setInterval(() => {
+      void backupClient
+        .status()
+        .then((next) => {
+          if (next.checking) return;
+          setWaitingCheck(false);
+          setChecking(false);
+          if (next.inspection) {
+            const outcome = inspectionOutcome(next.inspection);
+            setFound(outcome.found);
+            setRestoreMessage(outcome.message);
+          }
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [waitingCheck]);
+
   async function begin() {
     setMessage("");
     setMade(null);
     setBusy(true);
+    // The button just pressed is now disabled: focus goes where the progress is told.
+    backupStatus.current?.focus();
     try {
       await backupClient.create(folder.trim());
     } catch (error) {
@@ -109,6 +170,7 @@ export function BackupPanel() {
     setRestoreMessage("");
     setFound(null);
     setChecking(true);
+    restoreStatus.current?.focus();
     try {
       const inspection = await backupClient.inspect(source.trim(), true);
       setFound(inspection.backups);
@@ -156,12 +218,12 @@ export function BackupPanel() {
       </p>
       {stale.length > 0 && (
         <div className="models-progress">
-          <p role="status">{reminderText(stale)}</p>
+          <p>{reminderText(stale)}</p>
           <ul className="models-list">
             {stale.map((item) => (
               <li key={item.folder}>
                 <strong>{item.folder}</strong>
-                <span>Tạo lúc {formatTimestamp(item.created)}</span>
+                <span>{staleNote(item, formatTimestamp(item.created))}</span>
               </li>
             ))}
           </ul>
@@ -209,32 +271,33 @@ export function BackupPanel() {
           </Button>
         )}
       </div>
-      {busy && progress && (
-        <div className="models-progress">
-          <p role="status">{progressLabel(progress)}</p>
-          {percent !== null && (
-            <Progress value={percent} aria-label="Tiến độ sao lưu" />
-          )}
-        </div>
-      )}
-      {busy && !progress && <p role="status">Đang chuẩn bị sao lưu…</p>}
-      {made && (
-        <div className="models-progress">
-          <p role="status">
+      <div
+        ref={backupStatus}
+        role="status"
+        aria-live="polite"
+        tabIndex={-1}
+        className="models-progress"
+      >
+        {busy && <p>{progress ? progressLabel(progress) : "Đang sao lưu…"}</p>}
+        {!busy && made && (
+          <p>
             Đã sao lưu lúc {formatTimestamp(made.created)} vào{" "}
             <code>{made.folder}</code>: {byteSize(made.bytes)},{" "}
             {formatCount(made.documents)} tệp CV.
           </p>
-          {!made.protected && (
-            <p>
-              Thư mục này không giới hạn quyền đọc (ổ USB định dạng FAT hay
-              exFAT, hoặc thư mục chia sẻ trên mạng): ai mở được ổ hay thư mục
-              chia sẻ là đọc được bản sao lưu. Hãy cất ở nơi an toàn.
-            </p>
-          )}
-        </div>
+        )}
+        {!busy && message && <p>{message}</p>}
+      </div>
+      {busy && percent !== null && (
+        <Progress value={percent} aria-label="Tiến độ sao lưu" />
       )}
-      {message && <p role="status">{message}</p>}
+      {!busy && made && !made.protected && (
+        <p>
+          Thư mục này không giới hạn quyền đọc (ổ USB định dạng FAT hay exFAT,
+          hoặc thư mục chia sẻ trên mạng): ai mở được ổ hay thư mục chia sẻ là
+          đọc được bản sao lưu. Hãy cất ở nơi an toàn.
+        </p>
+      )}
 
       <h3>Khôi phục</h3>
       <p>
@@ -269,11 +332,21 @@ export function BackupPanel() {
           Kiểm tra
         </Button>
       </div>
-      {checking && (
-        <p role="status">
-          Đang kiểm tra mã của từng tệp trong bản sao lưu, có thể mất vài phút…
-        </p>
-      )}
+      <div
+        ref={restoreStatus}
+        role="status"
+        aria-live="polite"
+        tabIndex={-1}
+        className="models-progress"
+      >
+        {checking && (
+          <p>
+            Đang kiểm tra mã của từng tệp trong bản sao lưu, có thể mất vài
+            phút…
+          </p>
+        )}
+        {!checking && restoreMessage && <p>{restoreMessage}</p>}
+      </div>
       {found && found.length > 0 && (
         <ul className="models-list">
           {found.map((item) => (
@@ -302,6 +375,11 @@ export function BackupPanel() {
                   <Button
                     type="button"
                     variant="outline"
+                    aria-label={
+                      item.created
+                        ? `Khôi phục bản sao lưu lúc ${formatTimestamp(item.created)}`
+                        : `Khôi phục bản sao lưu ${item.folder}`
+                    }
                     disabled={busy || checking || restoring}
                     onClick={() => {
                       void restore(item);
@@ -315,7 +393,6 @@ export function BackupPanel() {
           ))}
         </ul>
       )}
-      {restoreMessage && <p role="status">{restoreMessage}</p>}
       <p>
         Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa sau thời điểm sao
         lưu cho tới khi bạn tự xóa thư mục đó. Khi khôi phục bằng ứng dụng này,
