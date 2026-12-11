@@ -370,13 +370,15 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
             for name in (secrets.OWNER, secrets.RUNTIME):
                 _secret_aside(layout, name).unlink(missing_ok=True)
         checkpoint("finishing")
-        _clear(layout)
-    except (OSError, StorageError, psycopg.Error, StandaloneError) as error:
+        try:
+            _clear(layout)
+        except StandaloneError:
+            raise OSError("restore folder not removed") from None
+    except (OSError, StorageError, psycopg.Error) as error:
         # The restored data is in place and proven; what is left is tried again at the
-        # next start.
-        if isinstance(error, StandaloneError) and error.code.startswith("SECRETS_"):
-            raise
-        note(layout, event="failed", stage="finish", error=type(error).__name__)
+        # next start. A code of the journal or the cluster reaches the user as it is.
+        code = error.code if isinstance(error, StorageError) else type(error).__name__
+        note(layout, event="failed", stage="finish", error=code)
         raise StandaloneError("RESTORE_UNFINISHED") from None
     note(layout, event="completed")
 
@@ -663,13 +665,18 @@ def _recover_earlier(layout: Layout) -> None:
 
 
 def _starts(layout: Layout) -> bool:
-    """Whether the cluster's server runs or can be started; no password is needed for that."""
+    """Whether the cluster's server runs or can be started; no password is needed for that.
+    A server still replaying its log is waited for. False only for a code of DAMAGE: another
+    PostgreSQL version or no free port is a refusal, as with readable secrets."""
     try:
         cluster.require_supported(layout)
         if cluster.running_port(layout) is None:
-            cluster.start(layout, ports.choose(startup.read_ports(layout).postgres))
-    except StandaloneError:
-        return False
+            cluster.start_patiently(layout, ports.choose(startup.read_ports(layout).postgres))
+    except StandaloneError as error:
+        if error.code in DAMAGE:
+            note(layout, event="damaged", code=error.code)
+            return False
+        raise
     return True
 
 
@@ -677,8 +684,9 @@ def _readable(layout: Layout) -> tuple[int, OwnerPasswords] | None:
     """The current cluster started and its database read, or None when it is damaged. A
     secret that cannot be read or is refused is not damage while the cluster itself starts:
     recover-secrets is for that. Lost secrets on a cluster that does not start either are
-    part of the damage: the damaged-cluster path seals new ones."""
-    if not cluster.initialized(layout):
+    part of the damage: the damaged-cluster path seals new ones. The server is started first,
+    without any password, and waited for while it replays its log."""
+    if not cluster.initialized(layout) or not _starts(layout):
         return None
     try:
         port, owner = startup.cluster_up(layout)
@@ -690,9 +698,7 @@ def _readable(layout: Layout) -> tuple[int, OwnerPasswords] | None:
         if error.code in DAMAGE:
             note(layout, event="damaged", code=error.code)
             return None
-        if error.code in SECRETS_LOST and not _starts(layout):
-            note(layout, event="damaged", code=error.code)
-            return None
+        # Lost secrets on a cluster that starts (checked above): recover-secrets is for that.
         raise
     except psycopg.Error as error:
         note(layout, event="damaged", sqlstate=error.diag.sqlstate)

@@ -58,7 +58,15 @@ def test_recover_secrets_replaces_lost_damaged_and_refused_passwords(
     # The owner's file is lost.
     (folder / sealed.OWNER).unlink()
     assert refused(installation, "prepare") == "SECRETS_MISSING"
+    # The application is closed and its server stopped, as on a real machine: the server is
+    # started once without a password, stopped, and only then is single-user mode used.
+    installation.done("stop")
+    assert cluster.running_port(layout_of(installation)) is None
+    server_log = installation.data / "logs" / "postgresql.log"
+    started = server_log.read_text("utf-8", "replace").count("ready to accept connections")
     assert installation.done("recover-secrets") == {"recovered": True}
+    after = server_log.read_text("utf-8", "replace").count("ready to accept connections")
+    assert after == started + 1
     assert cluster.running_port(layout_of(installation)) is None
     assert seen.isdisjoint(passwords(installation))
     seen |= set(passwords(installation))

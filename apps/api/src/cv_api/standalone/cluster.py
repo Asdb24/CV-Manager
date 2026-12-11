@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -46,6 +47,9 @@ SERVER_SETTINGS = {
     "log_error_verbosity": "terse",
 }
 START_SECONDS, STOP_SECONDS = 120, 60
+# How long a server still replaying its log after an unclean stop is waited for when a start
+# must tell recovery apart from damage (recover-secrets, restore).
+RECOVERY_SECONDS = 3600
 LOG_BYTES = 5 * 1024 * 1024
 # pg_ctl status: 0 running, 3 not running, 4 no usable data directory.
 RUNNING = 0
@@ -173,6 +177,36 @@ def start(layout: Layout, port: int) -> None:
         ],
         "CLUSTER_START_FAILED",
     )
+
+
+def _ready(layout: Layout) -> bool:
+    """Whether the running server accepts connections: the status line of postmaster.pid
+    says "ready" (it says "starting" while the log is replayed)."""
+    try:
+        lines = (layout.cluster / "postmaster.pid").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    return len(lines) > 7 and lines[7].strip() == "ready"
+
+
+def start_patiently(layout: Layout, port: int, seconds: float = RECOVERY_SECONDS) -> None:
+    """Start the server, and when `pg_ctl` gives up waiting while the server is still alive
+    (a long replay after an unclean stop), keep waiting for it. CLUSTER_START_FAILED only once
+    the server has exited: that cluster is damaged, not slow."""
+    try:
+        start(layout, port)
+        return
+    except StandaloneError as error:
+        if error.code != "CLUSTER_START_FAILED":
+            raise
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if running_port(layout) is None:
+            raise StandaloneError("CLUSTER_START_FAILED")
+        if _ready(layout):
+            return
+        time.sleep(2)
+    raise StandaloneError("CLUSTER_START_FAILED")
 
 
 def stop(layout: Layout) -> bool:
