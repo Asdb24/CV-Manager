@@ -1063,16 +1063,19 @@ thư mục đó.
    mục tên dạng `cv-backup-20261209-153012` bên trong thư mục bạn chọn.
 
 Mọi người vẫn làm việc bình thường trong lúc sao lưu. Bạn có thể rời màn Cài đặt; khi quay lại,
-tiến độ và nút **Dừng** vẫn hiện. Lần sau, ô thư mục điền sẵn nơi đã lưu lần trước.
+tiến độ và nút **Dừng** vẫn hiện, và nếu sao lưu đã xong thì màn hình cho biết kết quả (xong hay
+lỗi gì) của lần gần nhất. Lần sau, ô thư mục điền sẵn nơi đã lưu lần trước.
 
 Nếu thư mục nằm trên ổ USB định dạng FAT hay exFAT, hoặc là thư mục chia sẻ trên mạng, màn hình
 nhắc rằng thư mục không giới hạn quyền đọc: ai mở được ổ hay thư mục chia sẻ là đọc được bản sao
 lưu.
 
-**Nhắc xóa bản cũ:** khi có bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày mà thư mục vẫn còn,
-đầu phần này hiện "Có n bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày…" và đường dẫn từng thư
-mục. Nếu không còn cần, xóa các thư mục đó bằng File Explorer. Lời nhắc tự hết khi thư mục không
-còn. Bản sao lưu làm bằng lệnh không được nhắc.
+**Nhắc xóa bản cũ:** khi có bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày, đầu phần này hiện
+"Có n bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày…" và đường dẫn từng thư mục. Nếu không còn
+cần, xóa các thư mục đó bằng File Explorer. Bản nằm trên ổ USB đang rút ra hay thư mục chia sẻ đang
+không kết nối vẫn được nhắc, kèm "Chưa truy cập được …: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ
+đó để kiểm tra hoặc xóa bản này." Lời nhắc cho một bản chỉ hết khi ổ của nó cắm vào và thư mục đã
+bị xóa. Bản sao lưu làm bằng lệnh không được nhắc.
 
 **Khôi phục** thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) bằng dữ liệu
 lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đổi mật khẩu, thêm người
@@ -1085,7 +1088,7 @@ sách sau thời điểm đó thì không mất: ứng dụng làm lại chúng 
    phút.
 2. Mỗi bản sao lưu tìm thấy hiện thời điểm sao lưu, số tệp CV, dung lượng và một trong: **Khôi phục
    được**; **Khôi phục được; dữ liệu được nâng lên phiên bản này khi khôi phục**; **Do phiên bản mới
-   hơn tạo…**; **Của một bản cài khác…**; **Hỏng hoặc thiếu tệp…**. Bản khôi phục được còn ghi số
+   hơn tạo…**; **Của một bản cài khác…**; **Hỏng hoặc thiếu tệp…**; **Định dạng mà phiên bản này không đọc được**. Bản khôi phục được còn ghi số
    lần xóa ứng viên, rút đồng ý, thu hồi chính sách sau thời điểm đó sẽ được làm lại.
 3. Bấm **Khôi phục…** ở bản cần dùng. Một hộp hỏi của Windows ghi đường dẫn bản sao lưu và những gì
    sẽ bị thay. Chọn **No** (**Không** trên Windows tiếng Việt) để thôi; chọn **Yes** (**Có**) để
@@ -1096,9 +1099,20 @@ sách sau thời điểm đó thì không mất: ứng dụng làm lại chúng 
    máy hay đóng cửa sổ đó. Xong, ứng dụng báo "Đã khôi phục dữ liệu như lúc sao lưu. Mọi người cần
    đăng nhập lại." rồi mở như thường.
 
-Nếu không khôi phục được, ứng dụng báo lý do rồi mở với dữ liệu hiện tại, không đổi gì. Một lần
-yêu cầu chỉ được thử một lần: muốn thử lại thì làm lại từ bước 1. Bản sao lưu nằm trên ổ rời thì cắm
-ổ trước khi mở lại ứng dụng ở bước 5.
+Nếu không khôi phục được, hộp báo cho biết dữ liệu đang ở trạng thái nào:
+
+- "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở tiếp với dữ liệu hiện tại." — bản sao lưu bị
+  từ chối trước khi đụng tới dữ liệu, hoặc khôi phục đã được hoàn tác. Dữ liệu hiện tại không đổi.
+  Một lần yêu cầu chỉ được thử một lần: muốn thử lại thì làm lại từ bước 1.
+- "Chưa chạy khôi phục. Yêu cầu khôi phục được giữ lại…" — lúc đó một chương trình khác đang dùng
+  dữ liệu. Đóng nó rồi mở lại ứng dụng; lần mở đó khôi phục.
+- "Dữ liệu đã được thay bằng bản sao lưu nhưng khôi phục chưa hoàn tất." — dữ liệu đã là dữ liệu lúc
+  sao lưu, chỉ còn thiếu tệp CV phải lấy từ bản sao lưu. Cắm lại ổ chứa bản sao lưu rồi mở lại ứng
+  dụng; ứng dụng có thể không mở được cho tới khi việc này xong.
+- "Khôi phục dừng giữa chừng. Ứng dụng sẽ thử đưa dữ liệu cũ về khi mở." — nếu ứng dụng vẫn báo lỗi,
+  mở lại ứng dụng; vẫn lỗi thì gửi thư mục `logs` cho người phụ trách dự án.
+
+Bản sao lưu nằm trên ổ rời thì cắm ổ trước khi mở lại ứng dụng ở bước 5.
 
 Màn hình cũng luôn ghi giới hạn này: bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa sau thời
 điểm sao lưu cho tới khi bạn tự xóa thư mục đó; nếu ai đó tự đưa bản sao lưu vào PostgreSQL bằng
@@ -1215,6 +1229,9 @@ việc bạn nên làm.
   chưa chép xong." — chép lại cả thư mục `CV-Manager-models` rồi bấm **Nhập**.
 - "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được…" — đợi vài phút rồi thử lại.
 - "Đang có một lần tải hoặc nhập khác chạy." — đợi lần đó xong, hoặc bấm **Dừng**.
+- "Chưa có bản chữ của CV" khi chấm ẩn danh — tắt chấm ẩn danh để xem PDF.
+- "Kết quả kiểm tra đã quá hạn giữ trong bộ nhớ; chạy lại kiểm tra." — chạy lại kiểm tra công
+  bằng.
 
 ### Sao lưu và khôi phục
 
@@ -1246,14 +1263,14 @@ việc bạn nên làm.
   phục.
 - "Ổ chứa dữ liệu không đủ chỗ để khôi phục…" — giải phóng thêm dung lượng trên ổ chứa dữ liệu.
 - Khi mở lại ứng dụng để khôi phục, hộp báo "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở
-  tiếp." kèm lý do — dữ liệu hiện tại được giữ nguyên. Nếu lý do là không tìm thấy bản sao lưu, cắm
-  lại ổ chứa nó rồi yêu cầu khôi phục lại. Lý do khác: gửi thư mục `logs` cho người phụ trách dự
-  án.
+  tiếp với dữ liệu hiện tại." kèm lý do — dữ liệu hiện tại được giữ nguyên. Nếu lý do là không tìm
+  thấy bản sao lưu, cắm lại ổ chứa nó rồi yêu cầu khôi phục lại. Lý do khác: gửi thư mục `logs` cho
+  người phụ trách dự án. Các câu mở đầu khác của hộp này: xem các bước khôi phục ở
+  [mục 18](#18-cài-đặt).
+- "Đang kiểm tra một bản sao lưu khác…" — chờ lần **Kiểm tra** trước xong.
+- "Hãy gõ đủ đường dẫn thư mục chứa bản sao lưu…" — gõ cả ổ đĩa, ví dụ `E:\Sao lưu CV Manager`.
 - "Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu…" — cắm lại ổ chứa bản sao
   lưu rồi mở lại ứng dụng; xem [Hướng dẫn vận hành mục 8](HUONG_DAN_VAN_HANH.md#8-sao-lưu-và-khôi-phục).
-- "Chưa có bản chữ của CV" khi chấm ẩn danh — tắt chấm ẩn danh để xem PDF.
-- "Kết quả kiểm tra đã quá hạn giữ trong bộ nhớ; chạy lại kiểm tra." — chạy lại kiểm tra công
-  bằng.
 
 ### Báo cáo và xóa dữ liệu
 

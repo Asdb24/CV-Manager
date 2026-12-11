@@ -525,7 +525,7 @@ liệu, nhưng giao diện chưa hiện thông tin này.
 
 ## 6. Nâng cấp lên phiên bản mới
 
-> **Trước mỗi lần nâng cấp, hãy sao lưu** bằng lệnh `backup` ra một ổ khác
+> **Trước mỗi lần nâng cấp, hãy sao lưu** (trong Cài đặt hoặc bằng lệnh `backup`) ra một ổ khác
 > ([mục 8](#8-sao-lưu-và-khôi-phục)). Bản sao tự động trước nâng cấp không thay được việc này: nó
 > chỉ chứa cơ sở dữ liệu (không có CV) và tự xóa sau 7 ngày hoặc sau một lần xóa ứng viên. Sau khi
 > bản mới đã chuyển cơ sở dữ liệu, bản cũ không mở được nữa. Chỉ nâng cấp khi người phụ trách dự án
@@ -670,7 +670,8 @@ Quản trị viên sao lưu và khôi phục ngay trong ứng dụng: **Cài đ�
 ([Hướng dẫn sử dụng mục 18](HUONG_DAN_SU_DUNG.md#18-cài-đặt)). Màn hình đó chạy đúng các lệnh dưới
 đây: sao lưu chạy trong lúc ứng dụng mở; khôi phục được ghi thành yêu cầu, ứng dụng đóng, và lần mở
 sau ứng dụng khôi phục trước khi mở dữ liệu. Các lệnh gõ trong PowerShell vẫn dùng được, và là cách
-duy nhất cho hai việc: **khôi phục khi cơ sở dữ liệu hỏng hẳn** và **recover-secrets**. Ba lệnh:
+duy nhất cho ba việc: **khôi phục khi cơ sở dữ liệu hỏng hẳn**, **khôi phục bản sao trước nâng
+cấp** và **recover-secrets**. Ba lệnh:
 
 - **backup**: chép cơ sở dữ liệu, tệp CV và nhật ký xóa ra một thư mục bạn chọn;
 - **restore**: đưa dữ liệu về đúng như lúc sao lưu, trên chính máy này;
@@ -741,8 +742,9 @@ kiểm quyền theo tài khoản của chính nó. Ai vào được thư mục c
 **Ứng dụng không bao giờ tự xóa bản sao lưu.** Mỗi bản giữ dữ liệu của mọi người có trong máy lúc
 sao lưu, kể cả người sau đó đã yêu cầu xóa. Hãy xóa thư mục sao lưu cũ khi không còn cần, ít nhất
 là những bản cũ hơn 30 ngày. Màn hình **Sao lưu và khôi phục** nhắc những bản do nó tạo đã cũ hơn
-30 ngày mà thư mục vẫn còn; nó nhớ các thư mục đó trong tệp `backup-history.json` của thư mục dữ
-liệu (chỉ đường dẫn và thời điểm). Bản làm bằng lệnh không được nhắc.
+30 ngày, kể cả bản nằm trên ổ USB đang rút ra hay thư mục chia sẻ đang không kết nối; nó nhớ các
+thư mục đó trong tệp `backup-history.json` của thư mục dữ liệu (chỉ đường dẫn và thời điểm), và chỉ
+quên một bản khi ổ của nó đang cắm mà thư mục đã bị xóa. Bản làm bằng lệnh không được nhắc.
 
 ### Khôi phục
 
@@ -983,10 +985,12 @@ cũng hiện như trên.
 - **AI chưa qua kiểm định độc lập.** Dự án không công bố độ chính xác của AI. AI chỉ đề xuất; nhân
   viên quyết định.
 - **Không đặt lại hay đổi được mật khẩu**, kể cả của quản trị viên duy nhất (mục 2).
-- **Sao lưu và khôi phục chỉ có bằng lệnh PowerShell** (mục 8). Màn hình trong **Cài đặt** và lời
-  nhắc xóa bản sao lưu cũ hơn 30 ngày sẽ có ở phiên bản sau.
+- Quản trị viên sao lưu và khôi phục trong **Cài đặt** → **Sao lưu và khôi phục**; khôi phục khi
+  cơ sở dữ liệu hỏng hẳn, khôi phục bản sao trước nâng cấp và `recover-secrets` chỉ có bằng lệnh
+  (mục 8).
 - **Bản sao lưu không được mã hóa.** Nó chứa dữ liệu cá nhân dạng rõ; ai có thư mục sao lưu là đọc
-  được. Ứng dụng không tự xóa bản sao lưu; bạn tự xóa bản cũ.
+  được. Ứng dụng nhắc những bản do nó tạo đã cũ hơn 30 ngày nhưng không tự xóa bản sao lưu; bạn tự
+  xóa bản cũ.
 - **Chỉ khôi phục tại chỗ.** Không khôi phục hay chuyển dữ liệu sang máy khác, kể cả sang tài khoản
   Windows khác trên cùng máy (mục 3).
 - **Bản sao lưu cũ vẫn chứa người đã bị xóa sau thời điểm sao lưu.** Khôi phục bằng ứng dụng thì

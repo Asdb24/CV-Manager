@@ -1482,10 +1482,27 @@ PR C (`claude/backup-settings`) built sections 1.8 and 1.9. Where it differs:
    before `restore --request`; the panel has no checkbox dialog.
 3. **No native offers for `recover-secrets` or the pre-upgrade copy** on a start failure. Both
    stay command-line procedures of the operator guide, section 8, as the damaged cluster does.
-4. **The 30-day reminder** reads `data\backup-history.json`, which the shell writes after each
-   backup made from the panel (folder and time only); folders that are gone are dropped. Backups
-   made with the command line are not reminded of.
+4. **The 30-day reminder** reads `data\backup-history.json`, to which the shell appends each
+   backup made from the panel (folder and time only), with no look at any drive, so the end of a
+   backup is never held up. When Settings asks, each drive or share is asked once, all at once,
+   for at most 2 s. An entry is forgotten only when its drive answers and its `manifest.json` is
+   gone (the admin deleted it); one whose drive does not answer (an unplugged USB drive, a share
+   that is down) is listed with `reachable: false` and still reminded of, with a line asking to
+   plug the drive in. Backups made with the command line are not reminded of.
 5. **Restore at the next open:** the splash `splash-restore.html` is its own window (`restore`);
    when `restore --pending` ends, the ordinary splash opens, the restore window closes, the
-   runtime starts, and a native box says whether the restore happened. A failed restore opens the
-   application on the data it kept, with the code's text from `failure_text`.
+   runtime starts, and a native box says what happened. A failed restore's box starts with the
+   state it left (`backups::restore_failure_lead`, tested over the codes): `RESTORE_UNFINISHED`
+   says the data was already replaced and the restore is not finished (the start finishes it, or
+   stops until the backup drive is back); `RESTORE_ROLLBACK_FAILED` says the start will try to
+   put the old data back; a lock code (`ALREADY_RUNNING`, `API_ALREADY_RUNNING`, `BACKUP_BUSY`,
+   `BACKUP_IN_PROGRESS`) or `RUNTIME_START_FAILED` says the request was kept for the next open.
+   Only a refusal before the swap, or an undone restore, says the application opens on the
+   current data. The code's own text from `failure_text` follows.
+6. **A screen opened later sees what it missed.** The job keeps its last progress line and how
+   the last job ended; `backup_status` returns them (`progress`, `last`), so the panel shows the
+   stage of a running backup and the result or error of one that ended while Settings was
+   closed. The check of a backup folder (`backup-inspect --verify`) runs one at a time
+   (`BACKUP_CHECK_BUSY`) and its answer is kept (`checking`, `inspection`); a screen opened during
+   it waits for it instead of hashing the drive again. A path that is not a full path gives
+   `BACKUP_SOURCE_INVALID` for a check or a restore.

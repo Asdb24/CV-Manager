@@ -62,8 +62,8 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   - Cài đặt: `settings/backup-panel.tsx`, `settings/backup.ts`; ghi rõ bản sao lưu không mã hóa
     (kèm mã băm mật khẩu); nhắc xóa bản do ứng dụng tạo cũ hơn 30 ngày (nhớ trong
     `backup-history.json`), không tự xóa; không có nút cho cụm hỏng hay `recover-secrets`;
-  - test: Rust 13 đạt (khe việc, tham số lệnh, kiểm đường dẫn, lịch sử, mã lỗi), node
-    `tests/backup-view.mjs` (thêm vào CI);
+  - test: Rust 19 đạt (khe việc, tham số lệnh, kiểm đường dẫn, lịch sử, cổng khôi phục, mã lỗi),
+    node `tests/backup-view.mjs` 11 đạt (thêm vào CI); đã sửa 23 góp ý của lượt rà soát độc lập;
   - chưa thử trên bản cài thật: sao lưu, xóa, khôi phục qua giao diện, mở lại, đăng nhập lại (cần
     chủ dự án đăng nhập).
 - **Sau đó:** các việc còn lại ở phần "Còn lại" (lô 100 CV, test đầu-cuối, rà log, rà trợ năng,
@@ -216,10 +216,12 @@ sẽ làm; mỗi mục một PR.
   xóa); danh sách hồ sơ hết hạn đồng ý để quản trị viên chọn xóa; test chứng minh xóa xong không
   còn dấu vết trong bảng và thư mục tài liệu.
 
-### 3. Sao lưu và khôi phục (phase 38) (xong, PR #56 và PR C)
+### 3. Sao lưu và khôi phục (phase 38)
 
 - PR #54, migration `0059`: nhật ký xóa ngoài cơ sở dữ liệu, để bản sao lưu cũ hơn một lần xóa
   không làm sống lại dữ liệu đã xóa (DAT-007).
+- Chưa xong: PR #56 đang chờ merge; PR C đã làm xong ở máy và còn phải thử trực tiếp trên bản cài
+  thật khi chủ dự án đăng nhập.
 - PR #56: lệnh sao lưu cho quản trị viên ra thư mục tự chọn, lệnh khôi phục tại chỗ (cả lên cụm
   hỏng), `recover-secrets`, test sao lưu, xóa, khôi phục trên PostgreSQL thật. Thủ tục ở hướng dẫn
   vận hành mục 8.
