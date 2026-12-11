@@ -1385,6 +1385,24 @@ Changed after the review of PR B (21 findings):
     `storage_invalidated_at`), without its audit row, which needs a staff session. One left out
     as `erased` or `cleaned` that the restored data still needs, after the replay, refuses the
     restore with `RESTORE_DOCUMENTS_INCOMPLETE`.
+22. **A slow replay is not damage** (second verification, V1 and V2). `recover-secrets` and the
+    restore start a stopped cluster with `cluster.start_patiently`: when `pg_ctl` stops waiting
+    after 120 s while the server is still replaying its log, the server is waited for (up to an
+    hour, until postmaster.pid says `ready`), and only a server that has exited counts as
+    `CLUSTER_START_FAILED`. The restore starts the cluster this way before it reads any secret,
+    and only a code of `DAMAGE` sends it down the damaged-cluster path; another PostgreSQL
+    version or no free port is a refusal, as with readable secrets.
+23. **`finish` lets journal and cluster codes through** (V3). Only a failure to remove the
+    restore folder, a storage error or a database error becomes `RESTORE_UNFINISHED`; the
+    storage code is logged.
+24. **Single-user mode on an elevated account** (CI on PR #56). An elevated administrator's
+    token gives its default access list to Administrators and SYSTEM only; with Administrators
+    disabled, `postgres --single` could not open its own objects and died with 0xC0000142
+    before writing anything. The restricted token now gets the user added to its default access
+    list, as PostgreSQL's `AddUserToTokenDacl` does for `pg_ctl` and `initdb`. A failed Windows
+    call or exit code is logged with the step in `logs\recover-secrets.log`. A unit test puts an
+    elevated token's default list on the restricted token and shows both the failure and the
+    fix on an ordinary account.
 
 The `[UNVERIFIED]` items of section 7, as the PR B tests settled them on this machine (Windows 11,
 PostgreSQL 18, not elevated):
