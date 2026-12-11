@@ -35,16 +35,20 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     thu hồi chính sách được ghi vào bảng `cv.privacy_fence` và vào tệp `erasure-journal.jsonl`
     ngoài cơ sở dữ liệu, để một bản khôi phục cũ hơn được xóa lại;
   - PR #53: hướng dẫn vận hành `docs/guide/HUONG_DAN_VAN_HANH.md`.
-- **Đang làm – PR B: lệnh sao lưu và khôi phục.** Nhánh `claude/backup-commands`, chưa đẩy lên
-  GitHub, chưa mở PR:
-  - `python -m cv_api.standalone backup`, `restore`, `restore --pre-upgrade` và
-    `recover-secrets`, theo bản thiết kế revision 3 và quyết định ngày 09/12/2026;
-  - kèm test trên PostgreSQL thật: sao lưu → xóa → khôi phục mà người đã xóa vẫn bị xóa, các
-    điểm dừng giữa chừng, `recover-secrets`;
-  - kèm bản thiết kế `docs/design/BACKUP_RESTORE.md`, mục 8 của hướng dẫn vận hành viết theo
-    lệnh thật, và cập nhật phần này;
-  - xong thì rà soát độc lập, mở PR (CI trên GitHub), chờ Codex, rồi hỏi chủ dự án trước khi
-    merge.
+- **Đang làm – PR B: lệnh sao lưu và khôi phục.** Nhánh `claude/backup-commands`, đã làm xong ở
+  máy, chưa đẩy lên GitHub, chưa mở PR:
+  - `python -m cv_api.standalone backup`, `backup-inspect`, `restore` (`--from`,
+    `--pre-upgrade`, `--request`, `--pending`, `--accept-unsynced-journal` cho cụm hỏng) và
+    `recover-secrets`; `restore-state.json` để lần mở sau làm tiếp hoặc hoàn tác; không có
+    migration mới;
+  - bản thiết kế `docs/design/BACKUP_RESTORE.md` (revision 4, mục 10 ghi chỗ làm khác thiết kế);
+    mục 6, 8, 9 và 10 của hướng dẫn vận hành viết theo lệnh thật;
+  - rà soát độc lập tìm 21 lỗi, đã sửa hết; nặng nhất là bản sao lưu mang theo biên nhận lệnh
+    nhân viên (mã HMAC của mật khẩu), nay bị loại khỏi bản dump;
+  - ở máy: `tests/python` 2092 đạt, `tests/standalone` 16 đạt, `tests/auth` 739 đạt;
+    `tests/database` 94 đạt trước các bản sửa (chúng không đổi SQL hay API);
+  - tiếp: mở PR (CI trên GitHub, lần đầu chạy `recover-secrets` khi nâng quyền), chờ Codex, rồi
+    hỏi chủ dự án trước khi merge.
 - **Tiếp theo – PR C:** màn sao lưu và khôi phục trong Cài đặt, kèm lời nhắc xóa bản sao lưu cũ
   hơn 30 ngày.
 - **Sau đó:** các việc còn lại ở phần "Còn lại" (lô 100 CV, test đầu-cuối, rà log, rà trợ năng,
@@ -202,11 +206,10 @@ sẽ làm; mỗi mục một PR.
 - Hiện chỉ có `scripts/demo_snapshot.py` cho dữ liệu demo.
 - Đã có (PR #54, migration `0059`): nhật ký xóa ngoài cơ sở dữ liệu, để bản sao lưu cũ hơn một
   lần xóa không làm sống lại dữ liệu đã xóa (DAT-007).
-- Còn thiếu (đang làm, xem phần "Đang làm"):
-  - lệnh sao lưu cho quản trị viên (dump cơ sở dữ liệu, PDF, manifest, phiên bản schema) ra thư
-    mục tự chọn, và lệnh khôi phục tại chỗ: PR B;
-  - màn hình sao lưu và khôi phục trong Cài đặt: PR C;
-  - test sao lưu, xóa, khôi phục trên PostgreSQL thật.
+- Đã làm ở máy (PR B, xem phần "Đang làm"): lệnh sao lưu cho quản trị viên ra thư mục tự chọn,
+  lệnh khôi phục tại chỗ (cả lên cụm hỏng), `recover-secrets`, test sao lưu, xóa, khôi phục trên
+  PostgreSQL thật. Thủ tục ở hướng dẫn vận hành mục 8.
+- Còn thiếu: màn hình sao lưu và khôi phục trong Cài đặt (PR C).
 - Theo quyết định ngày 09/12/2026, không khôi phục sang máy hay tài khoản Windows khác.
 
 ### 4. Xuất PDF (REP-002) (xong, PR #38)
