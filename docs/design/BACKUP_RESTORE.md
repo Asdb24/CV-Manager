@@ -1414,6 +1414,14 @@ Changed after the review of PR B (21 findings):
     reports failure. A drive that cannot be read or written while a document or the dump is
     copied gives the new, retryable `RESTORE_COPY_FAILED`; `BACKUP_DAMAGED` stays for bytes
     whose digest does not match.
+26. **Round 4 (X1, X2).** A backup file gone between the check and its copy is a drive gone:
+    `RESTORE_COPY_FAILED`, not `RESTORE_DOCUMENTS_INCOMPLETE`. When `finish` finds a required
+    document neither in the store nor whole in `data\restore\documents`, and the backup does
+    not hold it (the copy made before an upgrade holds no documents; a backup's manifest may
+    list it as left out), the document is quarantined as `storage_invalidate_v1` does and noted
+    in `logs\restore.log`, instead of keeping the restore unfinished for ever. A document the
+    backup holds is still fetched again, and `RESTORE_UNFINISHED` still waits for a backup that
+    cannot be read.
 
 The `[UNVERIFIED]` items of section 7, as the PR B tests settled them on this machine (Windows 11,
 PostgreSQL 18, not elevated):

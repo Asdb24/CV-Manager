@@ -766,7 +766,9 @@ hỏng, do phiên bản mới hơn tạo, hay của máy khác thì bị từ ch
 bản sao lưu. Không chuyển được dữ liệu sang máy khác hay tài khoản Windows khác.
 
 **Nếu khôi phục bị ngắt** (mất điện, tắt máy): lần mở ứng dụng sau tự làm tiếp hoặc tự đưa dữ liệu
-cũ về. Đừng xóa tệp `restore-state.json` hay thư mục `restore\` trong thư mục dữ liệu.
+cũ về. Đừng xóa tệp `restore-state.json` hay thư mục `restore\` trong thư mục dữ liệu. Nếu
+lúc đó một tệp CV mà bản sao lưu không có (ví dụ khi khôi phục bản sao trước nâng cấp) đã bị mất
+khỏi máy, hồ sơ đó được đánh dấu là tệp không dùng được, như ứng dụng vẫn làm với tệp hỏng.
 
 **Không khôi phục bằng công cụ khác.** Nếu ai đó tự nạp `database.dump` vào PostgreSQL bằng
 chương trình khác, bước làm lại các lần xóa không xảy ra và người đã bị xóa có thể quay lại.
