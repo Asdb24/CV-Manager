@@ -413,3 +413,47 @@ def test_a_backup_drive_gone_while_documents_are_gathered_is_a_copy_failure(
     with pytest.raises(StandaloneError) as caught:
         restore._gather(work, _EmptyStore(), [document])  # type: ignore[arg-type]
     assert code(caught) == "RESTORE_COPY_FAILED"
+
+
+class _ReservingStore(_EmptyStore):
+    free_reserve_bytes = 512
+
+
+@pytest.mark.parametrize(
+    ("free", "refused"),
+    [(3812 + restore.FREE_MARGIN - 1, True), (3812 + restore.FREE_MARGIN, False)],
+)
+def test_the_room_check_counts_both_copies_of_a_missing_document_and_the_store_reserve(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, free: int, refused: bool
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    document = backup.Document(uuid4(), 1000, "0" * 64)
+    source = restore.Source(
+        label="E:\\cv-backup-1",
+        created="2026-12-09T08:30:12+00:00",
+        schema="0059_privacy_fence",
+        postgresql_major="18",
+        dump=tmp_path / "database.dump",
+        dump_bytes=100,
+        dump_sha256="0" * 64,
+        database_bytes=1000,
+        documents={document.key: document},
+    )
+    state = restore.State("staging", "", source.label, source.schema)
+    work = restore._Run(place, source, 1, OwnerPasswords("a" * 43, "b" * 43), state)
+
+    class Usage:
+        def __init__(self, free: int) -> None:
+            self.free = free
+
+    monkeypatch.setattr("shutil.disk_usage", lambda path: Usage(free))
+    # The database at 1.2 times its size, plus the dump, plus the gathered copy and its
+    # published twin, plus what the store keeps free.
+    assert int(1000 * restore.DATABASE_GROWTH) + 100 + 2 * 1000 + 512 == 3812
+    if refused:
+        with pytest.raises(StandaloneError) as caught:
+            restore._check_room(work, _ReservingStore())  # type: ignore[arg-type]
+        assert code(caught) == "RESTORE_NO_ROOM"
+    else:
+        restore._check_room(work, _ReservingStore())  # type: ignore[arg-type]

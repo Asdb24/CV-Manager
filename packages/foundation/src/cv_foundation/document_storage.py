@@ -252,6 +252,11 @@ class _ProtectedFileStorage:
     def _verified_binding(self, dirs: _Directories, *, initialize: bool = False) -> str:
         return hashlib.sha256(self._root_material(dirs, initialize=initialize)).hexdigest()
 
+    @property
+    def free_reserve_bytes(self) -> int:
+        """The free space this store leaves on its volume after every write."""
+        return self._reserve
+
     def root_binding(self) -> str:
         """Return the verified namespace identity for comparison with its database binding."""
         with self._operation():

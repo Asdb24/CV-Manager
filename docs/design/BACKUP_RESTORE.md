@@ -683,9 +683,12 @@ through `.new` and a rename. `restore --pending` and `restore --from` run every 
    a tenant of this installation. Otherwise `BACKUP_FROM_OTHER_INSTALLATION`, with the live journal
    unchanged. The backup's records are now held **in memory** only; they are written to the live
    journal at confirmation (step 17), never earlier.
-8. Free space on the data volume: ≥ `database_bytes × 1.2 + dump bytes + bytes of the manifest's
-   documents whose probe in the live store is not VALID + 64 MiB` (an upper bound: step 14 copies
-   only those the restored database still needs), or `RESTORE_NO_ROOM`.
+8. Free space on the data volume: ≥ `database_bytes × 1.2 + dump bytes + 2 × bytes of the
+   manifest's documents whose probe in the live store is not VALID + the document store's free
+   reserve + 64 MiB`, or `RESTORE_NO_ROOM`. Each such document is on disk twice at the peak: its
+   gathered copy stays in `restore\documents` until the restore is cleared while publication
+   writes it into the store, and the store refuses a write that would eat into its reserve. This
+   is an upper bound: step 14 copies only those the restored database still needs.
 
 ### 3.3 Stage (stages `copy`, `database`)
 

@@ -839,7 +839,15 @@ def _check_room(work: _Run, store: LocalFileStorage) -> None:
             valid = FileProbe.MISSING
         if valid != FileProbe.VALID:
             missing += document.bytes
-    needed = int(source.database_bytes * DATABASE_GROWTH) + source.dump_bytes + missing
+    # The store lives in the data folder. Each missing document is there twice at the peak: its
+    # gathered copy stays in restore\documents until the restore is cleared, while publication
+    # writes it into the store, which refuses a write that would eat into its reserve.
+    needed = (
+        int(source.database_bytes * DATABASE_GROWTH)
+        + source.dump_bytes
+        + 2 * missing
+        + store.free_reserve_bytes
+    )
     if shutil.disk_usage(work.layout.data).free < needed + FREE_MARGIN:
         raise StandaloneError("RESTORE_NO_ROOM")
 
