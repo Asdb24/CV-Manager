@@ -531,26 +531,31 @@ LEAD: Final[tuple[Family, ...]] = (
     ("Xây dựng lộ trình phát triển cho kỹ sư backend; {promoted} thành viên lên senior sau "
      "một năm.",),
 )  # fmt: skip
-# Depth on SQL, API design and testing that only the most senior CVs show.
-DEPTH: Final[tuple[Family, ...]] = (
+# Depth on SQL, API design and testing that only the most senior CVs show: an outstanding
+# CV prints one of each, so it stands above a strong one on every technical criterion.
+DEPTH_SQL: Final[tuple[Family, ...]] = (
     ("Thiết kế schema {db} cho {things} chạy trên nhiều vùng, tách dữ liệu nóng và lạnh, viết "
      "quy trình migration không downtime cho toàn công ty.",
      "Thiết kế lại mô hình dữ liệu {things} trên {db}: phân vùng theo thời gian, tách dữ liệu "
      "lưu trữ và chuẩn hóa migration không downtime."),
-    ("Viết chuẩn thiết kế API cho toàn công ty: quy ước REST, phân trang theo cursor, "
-     "idempotency key và mã lỗi thống nhất; {squads} nhóm áp dụng.",
-     "Soạn và duy trì hướng dẫn thiết kế API (OpenAPI, versioning, mã lỗi, phân trang) mà "
-     "{squads} nhóm sản phẩm dùng chung."),
-    ("Xây dựng chiến lược test nhiều tầng (unit, contract, end-to-end) và test tải trước mùa "
-     "cao điểm; lỗi lọt lên production giảm khoảng {pct}%.",
-     "Đưa contract test, test tải định kỳ và kiểm tra migration tự động vào pipeline {ci} cho "
-     "{svc} dịch vụ."),
     ("Review mọi thay đổi schema và truy vấn nặng trên {db}; viết hướng dẫn về index, khóa và "
      "isolation level cho các nhóm.",
      "Lập buổi rà soát truy vấn chậm hằng tuần trên {db}, kèm hướng dẫn index, khóa và "
      "isolation level cho kỹ sư mới."),
+)  # fmt: skip
+DEPTH_API: Final[tuple[Family, ...]] = (
+    ("Viết chuẩn thiết kế API cho toàn công ty: quy ước REST, phân trang theo cursor, "
+     "idempotency key và mã lỗi thống nhất; {squads} nhóm áp dụng.",
+     "Soạn và duy trì hướng dẫn thiết kế API (OpenAPI, versioning, mã lỗi, phân trang) mà "
+     "{squads} nhóm sản phẩm dùng chung."),
     ("Thiết kế cơ chế versioning và ngừng hỗ trợ API cho {partner}, chuyển đổi trong {months} "
      "tháng mà không làm gãy tích hợp nào.",),
+)  # fmt: skip
+DEPTH_TEST: Final[tuple[Family, ...]] = (
+    ("Xây dựng chiến lược test nhiều tầng (unit, contract, end-to-end) và test tải trước mùa "
+     "cao điểm; lỗi lọt lên production giảm khoảng {pct}%.",
+     "Đưa contract test, test tải định kỳ và kiểm tra migration tự động vào pipeline {ci} cho "
+     "{svc} dịch vụ."),
     ("Dựng môi trường test tích hợp chạy {db}, {broker} và các dịch vụ phụ thuộc bằng "
      "container cho từng pull request.",),
 )  # fmt: skip
@@ -1513,7 +1518,7 @@ def round_rough(value: int) -> int:
         return value
     if value < 100:
         return 5 * round(value / 5)
-    step = 10 ** (len(str(value)) - 2)
+    step = int(10 ** (len(str(value)) - 2))
     return round(value / step) * step
 
 
@@ -1685,7 +1690,10 @@ class Generator:
         if key == "gb":
             size = self.draw.between(*({"outstanding": (500, 4000)}.get(tier, (80, 800))))
             size = round_rough(size)
-            return f"{size} GB" if size < 1000 else f"{size // 1000},{size % 1000 // 100} TB"
+            if size < 1000:
+                return f"{size} GB"
+            whole, tenth = divmod(size // 100, 10)
+            return f"{whole},{tenth} TB" if tenth else f"{whole} TB"
         spec = NUMBERS[key]
         low, high = spec.get(tier, spec["default"])
         value = self.draw.between(low, high)
@@ -2037,8 +2045,8 @@ class Generator:
         used: set[str] = set()
         mixes: dict[Tier, tuple[tuple[tuple[Sequence[Family], int, int], ...], ...]] = {
             "outstanding": (
-                ((LEAD, 2, 2), (DEPTH, 2, 2), (SENIOR, 1, 2)),
-                ((LEAD, 1, 1), (DEPTH, 1, 1), (SENIOR, 2, 3)),
+                ((LEAD, 2, 2), (DEPTH_SQL, 1, 1), (DEPTH_API, 1, 1), (SENIOR, 1, 2)),
+                ((LEAD, 1, 1), (DEPTH_TEST, 1, 1), (SENIOR, 2, 3)),
                 ((SENIOR, 2, 3), (MID, 1, 2)),
                 ((MID, 3, 4),),
                 ((MID, 2, 2), (JUNIOR, 1, 2)),
@@ -2361,7 +2369,8 @@ class Generator:
             languages.append("JavaScript")
         libraries = found_in(all_texts, (*FRAMEWORKS, "Bootstrap", "React", "BeautifulSoup"))
         tools = ["Git", *(["Docker"] if found_in(all_texts, ("Docker",)) else [])]
-        tools += [name for name in [*databases, stack.database] if name not in tools]
+        # Each database once, even when the stack's database is also one of the projects'.
+        tools = list(dict.fromkeys([*tools, *databases, stack.database]))
         groups: list[tuple[str, Sequence[str], bool]] = [
             ("Ngôn ngữ lập trình" if vi else "Languages", languages, True),
             ("Framework" if vi else "Frameworks", libraries or [stack.framework], True),
