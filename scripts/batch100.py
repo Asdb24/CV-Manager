@@ -487,6 +487,7 @@ TIERS: tuple[str, ...] = ("outstanding", "strong", "average", "weak", "poor")
 # A tier's place for the rank correlation: a better tier is a larger number.
 TIER_RANK: dict[str, int] = {tier: len(TIERS) - index for index, tier in enumerate(TIERS)}
 ESTIMATE = "ước tính AI"
+KNOWN_MEAN = "mức AI trung bình trên tiêu chí đã rõ"
 
 
 def cast_file_for(fixture_path: Path) -> Path:
@@ -656,6 +657,38 @@ def suspicious_summary(rows: Sequence[dict[str, Any]], integrity_read: bool) -> 
     }
 
 
+def _criteria(row: dict[str, Any]) -> list[dict[str, Any]]:
+    return list((((row.get("job") or {}).get("quality") or {}).get("criteria")) or [])
+
+
+def known_level_mean(row: dict[str, Any]) -> float | None:
+    """The plain mean of the proposal's levels on the criteria the AI could judge, for this
+    report only. The app shows no estimate when a weighted criterion is Chưa rõ (Chưa rõ is
+    never 0), so this lets the tiers be compared on what the AI did judge. Never a score."""
+    levels = [c["level"] for c in _criteria(row) if isinstance(c.get("level"), int)]
+    return statistics.fmean(levels) if levels else None
+
+
+def criteria_by_tier(members: Sequence[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Per rubric criterion: the mean known level and how many proposals left it Chưa rõ."""
+    found: dict[str, list[int | None]] = {}
+    for row in members:
+        for criterion in _criteria(row):
+            level = criterion.get("level")
+            found.setdefault(str(criterion.get("key")), []).append(
+                level if isinstance(level, int) else None
+            )
+    result: dict[str, dict[str, Any]] = {}
+    for key, levels in found.items():
+        known = [level for level in levels if level is not None]
+        result[key] = {
+            "mean_known": statistics.fmean(known) if known else None,
+            "unknown": len(levels) - len(known),
+            "count": len(levels),
+        }
+    return result
+
+
 def calibration(rows: Sequence[dict[str, Any]], integrity_read: bool) -> dict[str, Any]:
     """How the ước tính AI follows the tiers the generator gave the CVs: per tier the count,
     the completed AI jobs, the estimate's mean and median and the levels of the proposals;
@@ -666,6 +699,7 @@ def calibration(rows: Sequence[dict[str, Any]], integrity_read: bool) -> dict[st
     tiered = [row for row in rows if row.get("tier") in TIERS]
     known = [row for row in tiered if row.get("suspicious") is not True]
     estimates: dict[str, list[float]] = {tier: [] for tier in TIERS}
+    known_means: dict[str, list[float]] = {tier: [] for tier in TIERS}
     tiers = []
     for tier in TIERS:
         members = [row for row in known if row["tier"] == tier]
@@ -675,6 +709,9 @@ def calibration(rows: Sequence[dict[str, Any]], integrity_read: bool) -> dict[st
             if (value := estimate_value(row.get("ai_estimate"))) is not None
         ]
         estimates[tier] = values
+        means = [value for row in members if (value := known_level_mean(row)) is not None]
+        known_means[tier] = means
+        judged = [c for row in members for c in _criteria(row)]
         levels = Counter(
             "unknown" if criterion.get("level") is None else str(criterion["level"])
             for row in members
@@ -693,9 +730,18 @@ def calibration(rows: Sequence[dict[str, Any]], integrity_read: bool) -> dict[st
                 "estimate_min": min(values) if values else None,
                 "estimate_max": max(values) if values else None,
                 "levels": dict(sorted(levels.items(), key=lambda entry: _level_key(entry[0]))),
+                "known_mean_mean": statistics.fmean(means) if means else None,
+                "known_mean_median": statistics.median(means) if means else None,
+                "unknown_share": (
+                    sum(1 for c in judged if not isinstance(c.get("level"), int)) / len(judged)
+                    if judged
+                    else None
+                ),
+                "criteria": criteria_by_tier(members),
             }
         )
     pairs = [(float(TIER_RANK[tier]), value) for tier in TIERS for value in estimates[tier]]
+    known_pairs = [(float(TIER_RANK[tier]), value) for tier in TIERS for value in known_means[tier]]
     return {
         "label": ESTIMATE,
         "tiers_known": len(known),
@@ -707,6 +753,11 @@ def calibration(rows: Sequence[dict[str, Any]], integrity_read: bool) -> dict[st
             "n": len(pairs),
         },
         "inversions": tier_inversions(estimates),
+        "spearman_known": {
+            "rho": spearman([p[0] for p in known_pairs], [p[1] for p in known_pairs]),
+            "n": len(known_pairs),
+        },
+        "inversions_known": tier_inversions(known_means),
         "suspicious": suspicious_summary(rows, integrity_read),
     }
 
@@ -853,6 +904,10 @@ SUMMARY_ROWS: list[tuple[str, Callable[[dict[str, Any]], Any]]] = [
     ("Error codes", lambda r: _codes(_get(r, "totals", "outcome", "codes"))),
     (f"Spearman rho, tier vs {ESTIMATE} (n)", lambda r: _rho(_calibration(r))),
     (
+        f"Spearman rho, tier vs {KNOWN_MEAN} (n)",
+        lambda r: _rho(_calibration(r), "spearman_known"),
+    ),
+    (
         "Tier inversions (lower tier above the next tier's median)",
         lambda r: _inversions(_calibration(r)),
     ),
@@ -867,14 +922,16 @@ def _calibration(report: dict[str, Any]) -> dict[str, Any]:
     """The report's stored calibration; for a report written before it existed, one worked
     out from its rows (whose integrity hints were then read at the final board)."""
     stored = _get(report, "totals", "calibration")
-    if isinstance(stored, dict):
+    if isinstance(stored, dict) and "spearman_known" in stored:
         return stored
     return calibration(report.get("rows") or [], integrity_read=True)
 
 
-def _rho(data: dict[str, Any]) -> str:
-    rho = data["spearman"]["rho"]
-    return "-" if rho is None else f"{rho:.2f} (n = {data['spearman']['n']})"
+def _rho(data: dict[str, Any], key: str = "spearman") -> str:
+    found = data.get(key)
+    if not isinstance(found, dict) or found.get("rho") is None:
+        return "-"
+    return f"{found['rho']:.2f} (n = {found['n']})"
 
 
 def _inversions(data: dict[str, Any]) -> str:
@@ -1022,6 +1079,36 @@ def calibration_markdown(report: dict[str, Any]) -> str:
                 f"{data['suspicious_left_out']}."
             )
         lines += ["", f"Spearman rho, tier vs {ESTIMATE}: {_rho(data)}."]
+        if any("known_mean_mean" in tier for tier in data["tiers"]):
+            keys = sorted({key for tier in data["tiers"] for key in tier.get("criteria") or {}})
+            lines += [
+                "",
+                f"{KNOWN_MEAN.capitalize()}: the plain mean of the levels on the criteria the "
+                "AI judged (the app shows no estimate when a weighted criterion is Chưa rõ). "
+                "For this report only: the app never shows or keeps it.",
+                "",
+                f"| Tier | {KNOWN_MEAN}, mean | median | Chưa rõ share | "
+                + " | ".join(f"{key} (mean, Chưa rõ)" for key in keys)
+                + " |",
+                "|---|---|---|---|" + "---|" * len(keys),
+            ]
+            for tier in data["tiers"]:
+                per = tier.get("criteria") or {}
+                cells = [
+                    f"{_cell(per[key]['mean_known'])}, {per[key]['unknown']}/{per[key]['count']}"
+                    if key in per
+                    else "-"
+                    for key in keys
+                ]
+                lines.append(
+                    f"| {tier['tier']} | {_cell(tier.get('known_mean_mean'))} "
+                    f"| {_cell(tier.get('known_mean_median'))} "
+                    f"| {_cell(tier.get('unknown_share'))} | " + " | ".join(cells) + " |"
+                )
+            lines += [
+                "",
+                f"Spearman rho, tier vs {KNOWN_MEAN}: {_rho(data, 'spearman_known')}.",
+            ]
         inversions = data["inversions"]
         if inversions["adjacent"]:
             lines += [

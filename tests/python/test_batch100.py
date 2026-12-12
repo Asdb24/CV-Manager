@@ -910,6 +910,13 @@ def test_calibration_per_tier_correlation_and_suspicious_cvs() -> None:
         "estimate_min": 60,
         "estimate_max": 60,
         "levels": {"2": 1, "3": 1},
+        "known_mean_mean": 2.5,
+        "known_mean_median": 2.5,
+        "unknown_share": 0.0,
+        "criteria": {
+            "k0": {"mean_known": 2.0, "unknown": 0, "count": 1},
+            "k1": {"mean_known": 3.0, "unknown": 0, "count": 1},
+        },
     }
     assert by_tier["weak"]["count"] == 0 and by_tier["weak"]["estimate_mean"] is None
     assert by_tier["poor"]["count"] == 1 and by_tier["poor"]["with_estimate"] == 1
@@ -1066,3 +1073,33 @@ def test_report_mode_prints_the_tier_section(
     assert "| Measure | run |" in printed
     assert "### run: tiers and ước tính AI" in printed
     assert "| cv006 | average | yes | INSTRUCTION_LINE | - |" in printed
+
+
+def test_known_level_mean_skips_unknown_criteria_and_feeds_rho() -> None:
+    def row(tier: str, levels: list[int | None]) -> dict[str, Any]:
+        criteria = [{"key": f"c{i}", "level": level} for i, level in enumerate(levels)]
+        return {
+            "tier": tier,
+            "suspicious": False,
+            "ai_estimate": None,
+            "job": {"state": "completed", "quality": {"criteria": criteria}},
+        }
+
+    rows = [
+        row("outstanding", [5, None, 4, 5]),
+        row("strong", [4, 4, None, 3]),
+        row("average", [3, None, None, 3]),
+        row("weak", [2, 1, None, 2]),
+        row("poor", [None, None, None, None]),
+    ]
+    assert batch100.known_level_mean(rows[0]) == pytest.approx(14 / 3)
+    assert batch100.known_level_mean(rows[4]) is None
+    data = batch100.calibration(rows, integrity_read=True)
+    assert data["spearman"]["rho"] is None
+    assert data["spearman_known"]["n"] == 4
+    assert data["spearman_known"]["rho"] == pytest.approx(1.0)
+    outstanding = data["tiers"][0]
+    assert outstanding["unknown_share"] == pytest.approx(0.25)
+    assert outstanding["criteria"]["c1"] == {"mean_known": None, "unknown": 1, "count": 1}
+    text = batch100.calibration_markdown({"label": "t", "rows": rows})
+    assert "mức AI trung bình trên tiêu chí đã rõ" in text
