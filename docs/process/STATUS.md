@@ -311,9 +311,16 @@ Làm lần lượt các mục ở phần "Còn lại", từ mục 1. Mỗi mục
      `pytest tests/database` và `pytest tests/auth` với
      `--database-config .local/phase03/database-test.json` (khoảng 45 phút), rồi `... stop`.
 4. Mở PR, một lượt rà soát độc lập (và Codex nếu còn lượt), sửa hết góp ý, ghi kết quả kiểm tra
-   vào mô tả PR. CI trên GitHub chạy bình thường cho mọi PR và mỗi lần merge (từ 08/12/2026
-   không dùng `[skip ci]` nữa); chờ CI của PR xanh rồi hỏi chủ dự án trước khi merge vào `main`.
-5. Sau khi merge, xem CI của lần đẩy lên `main`; đỏ thì sửa ngay.
+   vào mô tả PR. CI chạy ở đâu (quyết định của chủ dự án ngày 08/12/2026, xác nhận 12/12/2026):
+   - PR lớn chạy CI trên GitHub. PR lớn là PR có migration, SQL hay hàm bảo mật, route API, vỏ
+     desktop, nhiều file, đụng `tests/auth`, hoặc là PR tổng cuối một đợt. Đẩy lên không kèm
+     `[skip ci]`; chờ CI của PR xanh rồi hỏi chủ dự án trước khi merge vào `main`.
+   - PR nhỏ (tài liệu, câu chữ, một thay đổi giao diện hay script gọn) chỉ kiểm ở máy: chạy các
+     kiểm tra liên quan ở bước 3, ghi kết quả vào mô tả PR, và đưa `[skip ci]` vào mọi commit
+     cũng như tiêu đề commit merge để không tốn phút GitHub Actions.
+   - Đừng viết cụm `[skip ci]` trong nội dung commit của PR lớn, kể cả khi chỉ nhắc tới quy tắc:
+     GitHub bỏ qua CI với mọi commit có cụm đó.
+5. Sau khi merge PR lớn, xem CI của lần đẩy lên `main`; đỏ thì sửa ngay.
 6. Cập nhật file này: chuyển mục đã xong sang phần "Đã xong".
 
 Chạy ứng dụng để thử tay: `uv run python -m scripts.dev_stack` (API và cơ sở dữ liệu), rồi mở
