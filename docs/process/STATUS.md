@@ -54,8 +54,13 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     trung bình, 20 yếu, 15 tệ, cộng 5 CV gian lận); cả 100 qua bộ đọc PDF thật;
   - chạy thử 6 CV với CUDA (12/12) đạt: 6/6 xong, AI khoảng 35 giây mỗi CV, bảng xếp hạng p95
     208 ms, RAM ứng dụng đỉnh khoảng 3,8 GB, VRAM 3,4 GB, dọn sạch tiến trình;
-  - đang chạy đủ 100 CV với CUDA (`--label full100-cuda`), sau đó chạy với CPU; rồi ghi kết quả
-    vào tài liệu và mở PR (PR lớn: chạy CI trên GitHub vì đổi `infra/config/standalone.json`).
+  - đủ 100 CV với CUDA (13/12) đạt: 100/100 xong, không lỗi; 65 phút cả lô (nạp 8,8 phút), AI
+    khoảng 38 giây mỗi CV; bảng xếp hạng p95 1,77 giây, chậm nhất 4,96 giây ở 100 dòng (giới hạn
+    10 giây); RAM ứng dụng đỉnh 3,9 GB, VRAM 4,0 GB; chấm lại 100 hồ sơ 366 ms; 5/5 CV gian lận
+    bị gắn cờ, 0/95 CV sạch bị gắn nhầm; tương quan hạng CV với mức AI trên tiêu chí đã rõ 0,75;
+  - đang chạy 100 CV chỉ bằng CPU (`--label full100-cpu`, vài giờ); sau đó ghi kết quả vào tài
+    liệu, cân nhắc đọc bảng xếp hạng một dòng nếu CPU làm bảng chậm, rồi mở PR (PR lớn: chạy CI
+    trên GitHub vì đổi `infra/config/standalone.json`).
 - **Tiếp theo:** mục 8 (test đầu-cuối, quét phụ thuộc, rà
   log, rà trợ năng, bảng truy vết), cuối cùng là kiểm định trên máy Windows sạch.
 
