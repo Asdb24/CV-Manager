@@ -50,7 +50,12 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     desktop, đo thời gian, lỗi, trích dẫn, đỉnh RAM theo tiến trình và VRAM);
   - rủi ro cần đo: bảng xếp hạng đọc đủ 100 dòng hai lần cho mỗi CV (giới hạn 10 giây), chấm lại
     100 hồ sơ trong một giao dịch, đóng ứng dụng giữa chừng làm mất các job AI đang chờ;
-  - tiếp: chạy thử 6 CV, rồi chạy đủ 100 CV với CUDA và với CPU, ghi kết quả vào tài liệu.
+  - 100 CV tổng hợp đã sinh và kết xuất (`.local/batch100-real/`, hạng: 10 rất tốt, 20 tốt, 30
+    trung bình, 20 yếu, 15 tệ, cộng 5 CV gian lận); cả 100 qua bộ đọc PDF thật;
+  - chạy thử 6 CV với CUDA (12/12) đạt: 6/6 xong, AI khoảng 35 giây mỗi CV, bảng xếp hạng p95
+    208 ms, RAM ứng dụng đỉnh khoảng 3,8 GB, VRAM 3,4 GB, dọn sạch tiến trình;
+  - đang chạy đủ 100 CV với CUDA (`--label full100-cuda`), sau đó chạy với CPU; rồi ghi kết quả
+    vào tài liệu và mở PR (PR lớn: chạy CI trên GitHub vì đổi `infra/config/standalone.json`).
 - **Tiếp theo:** mục 8 (test đầu-cuối, quét phụ thuộc, rà
   log, rà trợ năng, bảng truy vết), cuối cùng là kiểm định trên máy Windows sạch.
 
