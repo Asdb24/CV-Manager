@@ -61,6 +61,11 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* An estimate on the known criteria only: its badge and notes say so in words; the
+ * quieter number is a second cue, never the only one. */
+.screening-total-partial {
+  color: var(--readable-muted);
+}
 .screening-estimate,
 .screening-actions {
   display: flex;
@@ -140,4 +145,12 @@
 .screening-table .screening-change {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+/* The heading row of each group of the pending table. */
+.screening-table .screening-group th {
+  border-block-start: 1px solid var(--border);
+  font-weight: 600;
+  text-align: start;
+  text-transform: none;
+  white-space: normal;
 }

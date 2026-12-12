@@ -7,6 +7,7 @@ row; reports and the CSV never see an estimate.
 
 from __future__ import annotations
 
+import copy
 import csv
 import io
 from collections.abc import Iterator
@@ -241,6 +242,124 @@ def test_board_separates_confirmed_scores_from_ai_estimates(recruitment: Recruit
     assert all("total" not in x and "recommendation" not in x for x in result["items"])
 
 
+# The demo rubric's weights; the fixture's one criterion keeps its key and opens the list.
+QUARTERS: tuple[tuple[str, str, str, dict[str, Any] | None], ...] = (
+    ("practice", "Kinh nghiệm thực hành", "30", {"kind": "minimum_level", "level": 3}),
+    ("sql", "SQL", "25", None),
+    ("docker", "Docker", "25", {"kind": "evidence_present"}),
+    ("english", "Tiếng Anh", "20", None),
+)
+
+
+def approve_quarters_rubric(r: Recruitment) -> dict[str, Any]:
+    """Staff approve a four-criterion rubric (30/25/25/20, a minimum level on the first) for
+    the position; runs and applications opened from now on use it."""
+    p = r.position
+    base = f"/staff/v1/companies/{p['company_id']}/positions/{p['position_id']}/rubric-definitions"
+    definition = checked(
+        r.workspace.client.get(f"{base}/{p['rubric_definition_id']}", headers=r.admin.headers())
+    )["definition"]
+    template = definition["criteria"][0]
+    definition["title"] = "SYNTHETIC rubric, four criteria"
+    definition["criteria"] = [
+        copy.deepcopy(template)
+        | {"key": key, "title": title, "weight": weight, "mandatory": mandatory}
+        for key, title, weight, mandatory in QUARTERS
+    ]
+    body: dict[str, Any] = {
+        "expected_revision": p["position_revision"],
+        "previous_id": p["rubric_definition_id"],
+        "status": "draft",
+        "definition": definition,
+        "reviewed_warnings": [],
+    }
+    draft = checked(r.workspace.client.post(base, headers=r.admin.headers(), json=body), 201)
+    body.update(
+        expected_revision=draft["position_revision"],
+        previous_id=draft["rubric"]["id"],
+        status="approved",
+        reviewed_warnings=[f"SEMANTIC_REVIEW:{key}" for key, *_ in QUARTERS],
+    )
+    approved = checked(r.workspace.client.post(base, headers=r.admin.headers(), json=body), 201)
+    r.position = {
+        **p,
+        "position_revision": approved["position_revision"],
+        "rubric_definition_id": approved["rubric"]["id"],
+    }
+    rubric: dict[str, Any] = approved["rubric"]
+    return rubric
+
+
+def quarters_proposal(**levels: int | None) -> dict[str, Any]:
+    """A valid proposal for the four-criterion rubric; a criterion not named is Unknown."""
+    body = proposal(3)
+    known, unknown = proposal(3)["criteria"][0], proposal(None)["criteria"][0]
+    body["criteria"] = [
+        copy.deepcopy(known if levels.get(key) is not None else unknown)
+        | {"criterion_key": key, "level": levels.get(key)}
+        for key, *_ in QUARTERS
+    ]
+    return body
+
+
+def estimate_keys(row: dict[str, Any]) -> tuple[bool, bool, bool]:
+    return (
+        row["ai_estimate"] is not None,
+        row["ai_partial_estimate"] is not None,
+        row["ai_coverage"] is not None,
+    )
+
+
+def test_board_estimates_on_the_criteria_the_ai_knew(recruitment: Recruitment) -> None:
+    r = recruitment
+    approve_quarters_rubric(r)
+    run = checked(open_run(r), 201)["run"]["id"]
+    partly = apply(r, "Lý Thị Một Phần (hư cấu)")
+    thin = apply(r, "Mai Văn Ít Rõ (hư cấu)")
+    blank = apply(r, "Hà Thị Chưa Rõ (hư cấu)")
+    full = apply(r, "Tô Văn Đủ (hư cấu)")
+    for application, levels in (
+        (partly, {"practice": 5, "docker": 4, "english": 4}),  # 75%: 330/75
+        (thin, {"practice": 5}),  # one criterion: no number
+        (blank, {}),
+        (full, {"practice": 2, "sql": 5, "docker": 1, "english": 4}),
+    ):
+        checked(add(r, run, application))
+        job = create_job(r, application)["job"]
+        claim(r, job["id"])
+        complete(r, job["id"], quarters_proposal(**levels))
+    result = board(r, run)
+
+    row = row_of(result, partly)
+    assert estimate_keys(row) == (False, True, True)
+    assert row["ai_partial_estimate"] == {
+        "kind": "ai_partial_estimate",
+        "proposal_id": row["ai_proposal"]["id"],
+        "value": "4.40",
+        "exact_value": "4.4",
+    }
+    coverage = row["ai_coverage"]
+    assert (coverage["known"], coverage["weighted"]) == (3, 4)
+    assert (coverage["known_weight_percent"], coverage["exact_share"]) == (75, "0.75")
+    assert coverage["unknown"] == [{"key": "sql", "title": "SQL"}]
+    row = row_of(result, thin)
+    assert estimate_keys(row) == (False, False, True)
+    assert row["ai_coverage"]["known"] == 1
+    row = row_of(result, blank)
+    assert estimate_keys(row) == (False, False, True)
+    assert row["ai_coverage"]["known"] == 0
+    assert [n["key"] for n in row["ai_coverage"]["mandatory_unknown"]] == ["practice"]
+    row = row_of(result, full)
+    assert estimate_keys(row) == (True, False, True)
+    assert set(row["ai_estimate"]) == {"kind", "proposal_id", "total", "exact_total"}
+    assert row["ai_coverage"]["mandatory_below"] == [
+        {"key": "practice", "title": "Kinh nghiệm thực hành", "level": 2, "minimum": 3}
+    ]
+    for item in result["items"]:
+        assert "recommendation" not in (item["ai_partial_estimate"] or {})
+        assert "total" not in (item["ai_partial_estimate"] or {})
+
+
 def test_a_proposal_from_a_replaced_cv_or_an_older_job_never_estimates(
     recruitment: Recruitment,
 ) -> None:
@@ -419,6 +538,25 @@ def test_reports_and_csv_never_see_a_run_or_an_estimate(recruitment: Recruitment
     assert report_rows(r) == before_rows and report_csv_table(r) == before_csv
     (row,) = before_rows
     assert row["assessment"] is None and row["score_group"] == "insufficient"
+
+
+def test_reports_and_csv_never_see_a_partial_estimate(recruitment: Recruitment) -> None:
+    """The printed report (PDF) is drawn from the same report rows, so it never sees one."""
+    r = recruitment
+    approve_quarters_rubric(r)
+    partly = apply(r, "Lý Văn Báo Cáo (hư cấu)")
+    job = create_job(r, partly)["job"]
+    claim(r, job["id"])
+    complete(r, job["id"], quarters_proposal(practice=5, docker=4, english=4))
+    before_rows, before_csv = report_rows(r), report_csv_table(r)
+    run = checked(open_run(r), 201)["run"]["id"]
+    checked(add(r, run, partly))
+    assert row_of(board(r, run), partly)["ai_partial_estimate"]["value"] == "4.40"
+    rows, table = report_rows(r), report_csv_table(r)
+    assert rows == before_rows and table == before_csv
+    text = repr(rows) + repr(table)
+    for word in ("ai_partial_estimate", "ai_coverage", "4.40", "4.4"):
+        assert word not in text
 
 
 def cv_pdf(*lines: bytes) -> bytes:

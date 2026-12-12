@@ -47,8 +47,10 @@ from test_screening import (
     add,
     app_id,
     apply,
+    approve_quarters_rubric,
     board,
     open_run,
+    quarters_proposal,
     report_csv_table,
     report_rows,
     row_of,
@@ -311,6 +313,29 @@ def test_a_score_on_the_older_rubric_never_ranks_in_the_rescore_run(
     assert row["confirmed_elsewhere"]["rubric_version"] == old["rubric_version"]
     assert row["ai_estimate"]["total"] == "4.00"
     assert set(row["ai_estimate"]) == {"kind", "proposal_id", "total", "exact_total"}
+
+
+def test_a_row_of_the_older_rubric_gets_a_partial_estimate_as_an_estimate_only(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    source = checked(open_run(r), 201)["run"]["id"]
+    application = apply(r, "Viên Văn Một Phần (hư cấu)")
+    checked(add(r, source, application))
+    checked(write(r, application, 2), 201)
+    approve_quarters_rubric(r)
+    run = checked(rescore(r, source), 201)["run"]["id"]
+    job = run_job(r, application, run)["job"]
+    claim(r, job["id"])
+    complete(r, job["id"], quarters_proposal(practice=5, docker=4, english=4))
+
+    row = row_of(board(r, run), application)
+    assert row["rubric_matches_run"] is False and row["confirmed"] is None
+    # The older score stays a note; the row ranks by the estimate on the known criteria.
+    assert row["confirmed_elsewhere"]["total"] == "2.00"
+    assert row["ai_estimate"] is None
+    assert row["ai_partial_estimate"]["value"] == "4.40"
+    assert row["ai_coverage"]["known"] == 3
 
 
 def test_the_ai_is_unavailable_and_a_resent_run_request_still_gets_its_job(

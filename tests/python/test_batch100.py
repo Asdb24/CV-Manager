@@ -1059,6 +1059,97 @@ def test_the_board_estimate_reaches_the_rows_and_the_totals(
     assert result["suspicious"]["count"] == 1 and result["suspicious"]["shown"] is None
 
 
+def test_partial_estimates_and_coverage_are_kept_apart_from_the_calibration(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    run = make_run(monkeypatch, tmp_path)
+    run.rows = [make_row(0, "app-1", "doc-1"), make_row(1, "app-2", "doc-2")]
+    run.rows[0].tier, run.rows[1].tier = "strong", "poor"
+    partial = {
+        "kind": "ai_partial_estimate",
+        "proposal_id": "p1",
+        "value": "4.40",
+        "exact_value": "4.4",
+    }
+    coverage = {
+        "known": 3,
+        "weighted": 4,
+        "known_weight_percent": 70,
+        "exact_share": "0.7",
+        "unknown": [{"key": "sql", "title": "SQL"}],
+        "mandatory_unknown": [],
+        "mandatory_below": [],
+    }
+    board = {
+        "items": [
+            {
+                "application_id": "app-1",
+                "rubric_matches_run": True,
+                "ai_job": {"id": "job-1", "state": "completed", "source_document_id": "doc-1"},
+                "ai_estimate": None,
+                "ai_partial_estimate": partial,
+                "ai_coverage": coverage,
+            },
+            {"application_id": "app-2", "rubric_matches_run": True, "ai_job": None},
+        ]
+    }
+    run.absorb(board)
+    row = run.rows[0].as_json()
+    assert row["ai_estimate"] is None
+    assert row["ai_partial_estimate"] == {
+        "proposal_id": "p1",
+        "value": "4.40",
+        "exact_value": "4.4",
+    }
+    assert row["ai_coverage"] == {
+        "known": 3,
+        "weighted": 4,
+        "known_weight_percent": 70,
+        "exact_share": "0.7",
+        "unknown": ["sql"],
+    }
+    assert batch100.partial_record({"kind": "ai_estimate", "total": "3"}) is None
+    assert batch100.coverage_record(None) is None
+    result = run.totals()["calibration"]
+    # The calibration reads full estimates only: a partial one is not among them.
+    assert all(tier["with_estimate"] == 0 for tier in result["tiers"])
+    assert result["estimate_kinds"] == {"full": 0, "partial": 1, "coverage_only": 0, "none": 1}
+
+
+def test_board_order_follows_the_desktop_and_correlates_with_the_tiers() -> None:
+    def row(
+        index: int,
+        tier: str,
+        full: str | None = None,
+        partial: str | None = None,
+        share: str | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "index": index,
+            "tier": tier,
+            "suspicious": False,
+            "ai_estimate": None if full is None else {"exact_total": full},
+            "ai_partial_estimate": None if partial is None else {"exact_value": partial},
+            "ai_coverage": None if share is None else {"exact_share": share},
+        }
+
+    rows = [
+        row(0, "poor"),
+        row(1, "weak", share="0.3"),
+        row(2, "average", full="3", share="1"),
+        row(3, "strong", partial="3", share="0.75"),
+        row(4, "outstanding", partial="9/2", share="0.55"),
+    ]
+    ordered = [r["index"] for r in sorted(rows, key=batch100.board_order_key)]
+    # A full estimate before a partial one of the same value; no number after every number.
+    assert ordered == [4, 2, 3, 1, 0]
+    found = batch100.board_order_spearman(rows)
+    assert found["n"] == 5 and found["rho"] == pytest.approx(0.9)
+    data = batch100.calibration(rows, integrity_read=True)
+    assert data["board_order_spearman"] == found
+    assert data["estimate_kinds"] == {"full": 1, "partial": 2, "coverage_only": 1, "none": 1}
+
+
 def test_report_mode_prints_the_tier_section(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

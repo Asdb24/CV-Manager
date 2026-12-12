@@ -535,6 +535,81 @@ def estimate_record(value: object) -> dict[str, Any] | None:
     }
 
 
+def partial_record(value: object) -> dict[str, Any] | None:
+    """What a row keeps of the board's ai_partial_estimate: the proposal's levels averaged on
+    the criteria the AI knew (Chưa rõ left out, never 0). An estimate only, never a score, and
+    never mixed into the calibration, which reads the full estimate alone."""
+    if not isinstance(value, dict) or value.get("kind") != "ai_partial_estimate":
+        return None
+    return {
+        "proposal_id": value.get("proposal_id"),
+        "value": value.get("value"),
+        "exact_value": value.get("exact_value"),
+    }
+
+
+def coverage_record(value: object) -> dict[str, Any] | None:
+    """What a row keeps of the board's ai_coverage: how much of the rubric the AI knew."""
+    if not isinstance(value, dict):
+        return None
+    return {
+        "known": value.get("known"),
+        "weighted": value.get("weighted"),
+        "known_weight_percent": value.get("known_weight_percent"),
+        "exact_share": value.get("exact_share"),
+        "unknown": [n.get("key") for n in value.get("unknown") or [] if isinstance(n, dict)],
+    }
+
+
+def _exact(text: object) -> Fraction | None:
+    if not isinstance(text, str):
+        return None
+    try:
+        return Fraction(text)
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def board_order_key(row: dict[str, Any]) -> tuple[int, Fraction, Fraction, int]:
+    """The desktop's pending order (matching.ts compareEstimated) for a report row: rows with
+    a full or partial estimate by its exact value, then the known share; then rows with a
+    coverage only, by the known share; then the rest; each in intake order."""
+    full = row.get("ai_estimate") or {}
+    partial = row.get("ai_partial_estimate") or {}
+    coverage = row.get("ai_coverage") or {}
+    value = _exact(full.get("exact_total")) if full else _exact(partial.get("exact_value"))
+    share = Fraction(1) if full else (_exact(coverage.get("exact_share")) or Fraction(0))
+    band = 0 if value is not None else 1 if coverage else 2
+    return (band, -(value or Fraction(0)), -share, int(row.get("index") or 0))
+
+
+def estimate_kinds(rows: Sequence[dict[str, Any]]) -> dict[str, int]:
+    """How many rows the board gave a full estimate, a partial one, a coverage without a
+    number, or nothing from the AI."""
+    kinds = Counter(
+        "full"
+        if row.get("ai_estimate")
+        else "partial"
+        if row.get("ai_partial_estimate")
+        else "coverage_only"
+        if row.get("ai_coverage")
+        else "none"
+        for row in rows
+    )
+    return {kind: kinds[kind] for kind in ("full", "partial", "coverage_only", "none")}
+
+
+def board_order_spearman(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    """Spearman's rho between the generator's tier and the place the board's pending order
+    gives each CV (the first place is the best). Suspicious CVs are left out, as in the
+    calibration."""
+    known = [r for r in rows if r.get("tier") in TIERS and r.get("suspicious") is not True]
+    ordered = sorted(known, key=board_order_key)
+    tiers = [float(TIER_RANK[row["tier"]]) for row in ordered]
+    places = [float(-place) for place in range(len(ordered))]
+    return {"rho": spearman(tiers, places), "n": len(ordered)}
+
+
 def estimate_value(record: object) -> float | None:
     """The estimate as a number. exact_total is a decimal or, when it does not end, a
     fraction such as "7/3"; total is the same rounded to two places."""
@@ -759,6 +834,9 @@ def calibration(rows: Sequence[dict[str, Any]], integrity_read: bool) -> dict[st
         },
         "inversions_known": tier_inversions(known_means),
         "suspicious": suspicious_summary(rows, integrity_read),
+        # The board's order, partial estimates included; the figures above use full ones only.
+        "estimate_kinds": estimate_kinds(rows),
+        "board_order_spearman": board_order_spearman(rows),
     }
 
 
@@ -906,6 +984,10 @@ SUMMARY_ROWS: list[tuple[str, Callable[[dict[str, Any]], Any]]] = [
     (
         f"Spearman rho, tier vs {KNOWN_MEAN} (n)",
         lambda r: _rho(_calibration(r), "spearman_known"),
+    ),
+    (
+        "Spearman rho, tier vs board order (n)",
+        lambda r: _rho(_calibration(r), "board_order_spearman"),
     ),
     (
         "Tier inversions (lower tier above the next tier's median)",
@@ -1573,6 +1655,9 @@ class Row:
     suspicious: bool | None = None
     # The board's ai_estimate for the row (estimate_record): never a score.
     ai_estimate: dict[str, Any] | None = None
+    # The board's ai_partial_estimate and ai_coverage (partial_record, coverage_record).
+    ai_partial_estimate: dict[str, Any] | None = None
+    ai_coverage: dict[str, Any] | None = None
 
     def waiting(self) -> bool:
         return self.step != "done" and self.failure is None
@@ -1601,6 +1686,8 @@ class Row:
             "tier": self.tier,
             "suspicious": self.suspicious,
             "ai_estimate": self.ai_estimate,
+            "ai_partial_estimate": self.ai_partial_estimate,
+            "ai_coverage": self.ai_coverage,
         }
 
 
@@ -2438,6 +2525,8 @@ class Run:
                 continue
             row.integrity = item.get("integrity")
             row.ai_estimate = estimate_record(item.get("ai_estimate"))
+            row.ai_partial_estimate = partial_record(item.get("ai_partial_estimate"))
+            row.ai_coverage = coverage_record(item.get("ai_coverage"))
             job = intake_job(item)
             if job is None:
                 continue
@@ -2458,6 +2547,8 @@ class Run:
                 item = by_app.get(row.application_id or "")
                 if item is not None:
                     row.ai_estimate = estimate_record(item.get("ai_estimate"))
+                    row.ai_partial_estimate = partial_record(item.get("ai_partial_estimate"))
+                    row.ai_coverage = coverage_record(item.get("ai_coverage"))
                 job = intake_job(item)
                 if job is not None:
                     row.job = job_record(job, row.document_id, None)

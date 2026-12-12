@@ -318,18 +318,51 @@ export function confirmedRows(rows: readonly BoardRow[]): BoardRow[] {
     );
 }
 
-/** Unconfirmed rows by the exact AI estimate; rows without one come last, then
- * in the order they came in. */
+/** The groups of the pending table: 0 has an AI estimate (on every criterion or
+ * on the known ones), 1 an AI reading too thin to estimate, 2 no usable AI
+ * proposal on the run's rubric. Kept here, not in estimate.ts, because node runs
+ * this file without a bundler: it may import types only. */
+export type EstimateBand = 0 | 1 | 2;
+
+type Estimated = Pick<
+  BoardRow,
+  "ai_estimate" | "ai_partial_estimate" | "ai_coverage" | "added_at"
+>;
+
+export function estimateBand(row: Estimated): EstimateBand {
+  if (row.ai_estimate || row.ai_partial_estimate) return 0;
+  return row.ai_coverage ? 1 : 2;
+}
+
+/** The known criteria's exact share of the weight; a full estimate knows all of it. */
+function knownShare(row: Estimated): string | undefined {
+  return row.ai_estimate ? "1" : row.ai_coverage?.exact_share;
+}
+
+/** Group first. In group 0 the higher exact estimate first, then the larger known
+ * share (a full estimate before a partial one of the same value); in group 1 the
+ * larger known share. Then the order the rows came in. Each key is compared
+ * exactly (cross-multiplied fractions), so the order is total and transitive. */
+export function compareEstimated(a: Estimated, b: Estimated): number {
+  const band = estimateBand(a) - estimateBand(b);
+  if (band !== 0) return band;
+  const value =
+    estimateBand(a) === 0
+      ? byExactTotalDesc(
+          a.ai_estimate?.exact_total ?? a.ai_partial_estimate?.exact_value,
+          b.ai_estimate?.exact_total ?? b.ai_partial_estimate?.exact_value,
+        )
+      : 0;
+  return (
+    value ||
+    byExactTotalDesc(knownShare(a), knownShare(b)) ||
+    Date.parse(a.added_at) - Date.parse(b.added_at)
+  );
+}
+
+/** Unconfirmed rows in their groups and order (compareEstimated). */
 export function pendingRows(rows: readonly BoardRow[]): BoardRow[] {
-  return rows
-    .filter((row) => !row.confirmed)
-    .sort(
-      (a, b) =>
-        byExactTotalDesc(
-          a.ai_estimate?.exact_total,
-          b.ai_estimate?.exact_total,
-        ) || Date.parse(a.added_at) - Date.parse(b.added_at),
-    );
+  return rows.filter((row) => !row.confirmed).sort(compareEstimated);
 }
 
 // --- Rescoring ------------------------------------------------------------------------
@@ -388,7 +421,8 @@ export type RankChange = Readonly<{ before: number; after: number }>;
 
 /**
  * How the AI order moved between two runs, for the applications both of them
- * estimate: each run's pending order (the board's), narrowed to those
+ * estimate (fully or on the known criteria): each run's pending order (the
+ * board's), narrowed to those
  * applications and numbered from 1. A row without an estimate in either run, or
  * confirmed in either, has no change: an estimate is never compared with a score.
  */
@@ -398,7 +432,7 @@ export function rankChanges(
 ): Map<string, RankChange> {
   const estimated = (rows: readonly BoardRow[]) =>
     pendingRows(rows)
-      .filter((row) => row.ai_estimate)
+      .filter((row) => row.ai_estimate || row.ai_partial_estimate)
       .map((row) => row.application_id);
   const before = estimated(previous);
   const after = estimated(current);
@@ -457,8 +491,13 @@ export function progressText(row: BoardRow): string {
     return "Đề xuất AI theo CV cũ, không ước tính";
   if (proposal?.source_state === "unavailable")
     return "CV AI đã đọc không còn mở được, không ước tính";
-  if (proposal && !row.ai_estimate)
-    return "Có tiêu chí AI chưa rõ, không ước tính";
+  if (proposal && !row.ai_estimate) {
+    if (row.ai_partial_estimate) return "Có đề xuất AI, còn tiêu chí chưa rõ";
+    const coverage = row.ai_coverage;
+    if (!coverage) return "Đề xuất AI không dùng được để ước tính";
+    if (coverage.known === 0) return "AI chưa rõ tiêu chí nào, cần chấm tay";
+    return `AI mới rõ ${String(coverage.known)} trong ${String(coverage.weighted)} tiêu chí, chưa đủ để ước tính`;
+  }
   return "Có đề xuất AI";
 }
 

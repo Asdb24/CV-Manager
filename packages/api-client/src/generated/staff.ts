@@ -1328,6 +1328,28 @@ export interface components {
             proposal: components["schemas"]["AiProposal"] | null;
         };
         /**
+         * AiCoverage
+         * @description How much of the run's rubric the AI proposal knew: `known` of the `weighted` criteria
+         *     (weight above 0), holding `known_weight_percent` (rounded down) and exactly `exact_share`
+         *     of the weight. Titles are the run's rubric's.
+         */
+        AiCoverage: {
+            /** Exact Share */
+            exact_share: string;
+            /** Known */
+            known: number;
+            /** Known Weight Percent */
+            known_weight_percent: number;
+            /** Mandatory Below */
+            mandatory_below: components["schemas"]["MandatoryBelow"][];
+            /** Mandatory Unknown */
+            mandatory_unknown: components["schemas"]["CriterionNote"][];
+            /** Unknown */
+            unknown: components["schemas"]["CriterionNote"][];
+            /** Weighted */
+            weighted: number;
+        };
+        /**
          * AiCriterionProposal
          * @description One criterion's explanation card (AI_CV_Intelligence_PRD_Chi_Tiet.md, 13.6): the
          *     evidence (quotes), the reason (explanation_vi) and what the criterion names that the CV
@@ -1438,6 +1460,28 @@ export interface components {
             queued: number;
             /** Running */
             running: number;
+        };
+        /**
+         * AiPartialEstimate
+         * @description The AI proposal's levels averaged by weight over the criteria it knew, when some
+         *     weighted criteria are Unknown ("Chưa rõ"). Unknown is in neither sum, never 0. Not a score,
+         *     not a total, not confirmed by staff; no recommendation; never stored or exported.
+         */
+        AiPartialEstimate: {
+            /** Exact Value */
+            exact_value: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "ai_partial_estimate";
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /** Value */
+            value: string;
         };
         /** AiProposal */
         AiProposal: {
@@ -1894,8 +1938,10 @@ export interface components {
              * Format: date-time
              */
             added_at: string;
+            ai_coverage?: components["schemas"]["AiCoverage"] | null;
             ai_estimate: components["schemas"]["AiEstimate"] | null;
             ai_job: components["schemas"]["ScreeningAiJob"] | null;
+            ai_partial_estimate?: components["schemas"]["AiPartialEstimate"] | null;
             ai_proposal: components["schemas"]["AiProposalRef"] | null;
             /**
              * Application Id
@@ -2627,6 +2673,13 @@ export interface components {
             title: string;
             /** Weight */
             weight: string;
+        };
+        /** CriterionNote */
+        CriterionNote: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
         };
         /** CriterionView */
         CriterionView: {
@@ -3455,6 +3508,21 @@ export interface components {
             identity: components["schemas"]["StaffIdentity"];
             /** Token */
             token: string;
+        };
+        /**
+         * MandatoryBelow
+         * @description A mandatory minimum level the AI's proposed level is under. A note for staff only:
+         *     it changes no number and no order.
+         */
+        MandatoryBelow: {
+            /** Key */
+            key: string;
+            /** Level */
+            level: number;
+            /** Minimum */
+            minimum: number;
+            /** Title */
+            title: string;
         };
         /** MandatoryCounts */
         MandatoryCounts: {

@@ -17,13 +17,22 @@ import { IntegrityBadge } from "../applications/integrity-badge";
 import { formatTimestamp, recommendationLabel } from "../format";
 import { getBoard, runAi, type BoardRow, type ScreeningBoard } from "./client";
 import {
+  bandTitle,
+  coverageText,
+  mandatoryNotes,
+  PARTIAL_LABEL,
+  partialLines,
+} from "./estimate";
+import {
   awaitsReading,
   confirmedRows,
+  estimateBand,
   needsRunAi,
   pendingRows,
   progressText,
   rankChanges,
   rankChangeText,
+  type EstimateBand,
   type RankChange,
 } from "./matching";
 import { IntakeError } from "./orchestrator";
@@ -159,6 +168,59 @@ function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
   );
 }
 
+/** The AI estimate cell: the full estimate, the one on the known criteria (told
+ * apart by its words, not only its look), why there is none, or "Chưa có". */
+function EstimateCell({ row }: { row: BoardRow }) {
+  const coverage = row.ai_coverage;
+  const notes = coverage ? mandatoryNotes(coverage) : [];
+  const noteLines = notes.map((note) => <small key={note}>{note}</small>);
+  if (row.ai_estimate)
+    return (
+      <>
+        <span className="screening-estimate">
+          <Badge variant="estimate">{ESTIMATE_LABEL}</Badge>
+          <span className="screening-total">
+            {points.format(Number(row.ai_estimate.total))}
+          </span>
+        </span>
+        {noteLines}
+      </>
+    );
+  if (row.ai_partial_estimate)
+    return (
+      <>
+        <span className="screening-estimate screening-estimate-partial">
+          <Badge variant="estimate">{PARTIAL_LABEL}</Badge>
+          <span className="screening-total screening-total-partial">
+            {points.format(Number(row.ai_partial_estimate.value))}
+          </span>
+        </span>
+        {(coverage ? partialLines(coverage) : []).map((line) => (
+          <small key={line.visible}>
+            <span aria-hidden="true">{line.visible}</span>
+            <span className="sr-only">{line.spoken}</span>
+          </small>
+        ))}
+        {noteLines}
+      </>
+    );
+  if (coverage)
+    return <span className="screening-muted">{coverageText(coverage)}</span>;
+  return <span className="screening-muted">Chưa có</span>;
+}
+
+/** Pending rows split into their groups, in the order they come. */
+function bands(rows: readonly BoardRow[]): [EstimateBand, BoardRow[]][] {
+  const groups: [EstimateBand, BoardRow[]][] = [];
+  for (const row of rows) {
+    const band = estimateBand(row);
+    const last = groups.at(-1);
+    if (last?.[0] === band) last[1].push(row);
+    else groups.push([band, [row]]);
+  }
+  return groups;
+}
+
 /** Notes on a row pinned to another rubric than the run's; the table says once what
  * that means. */
 function RubricNotes({ row }: { row: BoardRow }) {
@@ -209,12 +271,15 @@ function PendingTable({
   return (
     <Table className="screening-table" aria-label="Hồ sơ chờ xác nhận">
       <TableCaption>
-        Thứ tự theo ước tính của AI, chưa phải điểm. Nhân viên mở từng hồ sơ để
-        chấm và xác nhận.
+        Thứ tự theo ước tính của AI, chưa phải điểm. Ước tính chưa đủ chỉ tính
+        các tiêu chí AI đã rõ; “Chưa rõ” không được tính là 0. Chỉ hồ sơ AI đã
+        rõ từ một nửa trọng số và ít nhất 2 tiêu chí mới có ước tính; hồ sơ còn
+        lại xếp sau theo phần đã rõ, và thiếu thông tin không có nghĩa là hồ sơ
+        yếu. Nhân viên mở từng hồ sơ để chấm và xác nhận.
         {rows.some((row) => !row.rubric_matches_run) &&
           ` Hồ sơ gắn bộ tiêu chí phiên bản khác vẫn được chấm theo phiên bản đó: ước tính theo phiên bản ${String(runVersion)} ở đây chỉ để so thứ tự; muốn có đề xuất AI để chấm, mở chấm điểm rồi chạy AI ở đó.`}
         {changes &&
-          ` Cột thứ tự so với lượt “${sourceTitle ?? "trước"}” chỉ xét các hồ sơ có ước tính AI ở cả hai lượt.`}
+          ` Cột thứ tự so với lượt “${sourceTitle ?? "trước"}” chỉ xét các hồ sơ có ước tính AI (đủ hoặc chưa đủ tiêu chí) ở cả hai lượt.`}
       </TableCaption>
       <TableHeader>
         <TableRow>
@@ -235,103 +300,102 @@ function PendingTable({
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {rows.map((row) => {
-          const failure = failures.get(row.application_id);
-          const failed = canWrite && row.ai_job?.state === "failed";
-          // Rows nothing else asks for: one the rescore queue set aside, or (outside a
-          // rescore run) one pinned to an older rubric with no job on the run's.
-          const ask =
-            canWrite &&
-            needsRunAi(row) &&
-            (failure !== undefined || (!autoQueue && !row.rubric_matches_run));
-          // A CV the rescore queue could not read: it tries again when asked.
-          const reread =
-            canWrite &&
-            failure !== undefined &&
-            (awaitsReading(row) || row.document.extraction === "failed");
-          const name = candidateName(row, blindOn, "ứng viên");
-          const change = changes?.get(row.application_id);
-          return (
-            <TableRow key={row.application_id}>
-              <TableCell>
-                <span className="screening-candidate">
-                  {candidateName(row, blindOn, "Chưa xác định")}
-                </span>
-                <IntegrityBadge summary={row.integrity} />
-                <small>{stageLabels[row.stage]}</small>
-                <RubricNotes row={row} />
-              </TableCell>
-              <TableCell>
-                {progressText(row)}
-                {failure && <small>Chưa gửi được cho AI: {failure}</small>}
-              </TableCell>
-              <TableCell>
-                {row.ai_estimate ? (
-                  <span className="screening-estimate">
-                    <Badge variant="estimate">{ESTIMATE_LABEL}</Badge>
-                    <span className="screening-total">
-                      {points.format(Number(row.ai_estimate.total))}
-                    </span>
+      {bands(rows).map(([band, group]) => (
+        <TableBody key={band}>
+          <TableRow className="screening-group">
+            <TableHead scope="rowgroup" colSpan={changes ? 5 : 4}>
+              {bandTitle(band, group.length)}
+            </TableHead>
+          </TableRow>
+          {group.map((row) => {
+            const failure = failures.get(row.application_id);
+            const failed = canWrite && row.ai_job?.state === "failed";
+            // Rows nothing else asks for: one the rescore queue set aside, or (outside a
+            // rescore run) one pinned to an older rubric with no job on the run's.
+            const ask =
+              canWrite &&
+              needsRunAi(row) &&
+              (failure !== undefined ||
+                (!autoQueue && !row.rubric_matches_run));
+            // A CV the rescore queue could not read: it tries again when asked.
+            const reread =
+              canWrite &&
+              failure !== undefined &&
+              (awaitsReading(row) || row.document.extraction === "failed");
+            const name = candidateName(row, blindOn, "ứng viên");
+            const change = changes?.get(row.application_id);
+            return (
+              <TableRow key={row.application_id}>
+                <TableCell>
+                  <span className="screening-candidate">
+                    {candidateName(row, blindOn, "Chưa xác định")}
                   </span>
-                ) : (
-                  <span className="screening-muted">Chưa có</span>
-                )}
-              </TableCell>
-              {changes && (
-                <TableCell
-                  className="screening-change"
-                  title={
-                    change
-                      ? `Lượt trước: thứ ${String(change.before)}; lượt này: thứ ${String(change.after)}`
-                      : "Không có ước tính AI ở cả hai lượt"
-                  }
-                >
-                  {rankChangeText(change)}
+                  <IntegrityBadge summary={row.integrity} />
+                  <small>{stageLabels[row.stage]}</small>
+                  <RubricNotes row={row} />
                 </TableCell>
-              )}
-              <TableCell className="screening-action">
-                <span className="screening-actions">
-                  {(failed || ask) && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={rerunning !== null}
-                      aria-label={
-                        failed
-                          ? `Chạy lại AI cho hồ sơ của ${name}`
-                          : `Chạy AI theo bộ tiêu chí này cho hồ sơ của ${name}`
-                      }
-                      onClick={() => {
-                        onRerun(row);
-                      }}
-                    >
-                      {rerunning === row.application_id
-                        ? "Đang gửi…"
-                        : failed
-                          ? "Chạy lại AI"
-                          : "Chạy AI theo bộ tiêu chí này"}
-                    </Button>
-                  )}
-                  {reread && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Đọc lại CV của ${name}`}
-                      onClick={() => {
-                        onReread(row);
-                      }}
-                    >
-                      Đọc lại CV
-                    </Button>
-                  )}
-                  <OpenReview row={row} />
-                </span>
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
+                <TableCell>
+                  {progressText(row)}
+                  {failure && <small>Chưa gửi được cho AI: {failure}</small>}
+                </TableCell>
+                <TableCell>
+                  <EstimateCell row={row} />
+                </TableCell>
+                {changes && (
+                  <TableCell
+                    className="screening-change"
+                    title={
+                      change
+                        ? `Lượt trước: thứ ${String(change.before)}; lượt này: thứ ${String(change.after)}`
+                        : "Không có ước tính AI ở cả hai lượt"
+                    }
+                  >
+                    {rankChangeText(change)}
+                  </TableCell>
+                )}
+                <TableCell className="screening-action">
+                  <span className="screening-actions">
+                    {(failed || ask) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={rerunning !== null}
+                        aria-label={
+                          failed
+                            ? `Chạy lại AI cho hồ sơ của ${name}`
+                            : `Chạy AI theo bộ tiêu chí này cho hồ sơ của ${name}`
+                        }
+                        onClick={() => {
+                          onRerun(row);
+                        }}
+                      >
+                        {rerunning === row.application_id
+                          ? "Đang gửi…"
+                          : failed
+                            ? "Chạy lại AI"
+                            : "Chạy AI theo bộ tiêu chí này"}
+                      </Button>
+                    )}
+                    {reread && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Đọc lại CV của ${name}`}
+                        onClick={() => {
+                          onReread(row);
+                        }}
+                      >
+                        Đọc lại CV
+                      </Button>
+                    )}
+                    <OpenReview row={row} />
+                  </span>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      ))}
     </Table>
   );
 }

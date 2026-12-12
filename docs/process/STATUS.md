@@ -58,9 +58,20 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     khoảng 38 giây mỗi CV; bảng xếp hạng p95 1,77 giây, chậm nhất 4,96 giây ở 100 dòng (giới hạn
     10 giây); RAM ứng dụng đỉnh 3,9 GB, VRAM 4,0 GB; chấm lại 100 hồ sơ 366 ms; 5/5 CV gian lận
     bị gắn cờ, 0/95 CV sạch bị gắn nhầm; tương quan hạng CV với mức AI trên tiêu chí đã rõ 0,75;
-  - đang chạy 100 CV chỉ bằng CPU (`--label full100-cpu`, vài giờ); sau đó ghi kết quả vào tài
-    liệu, cân nhắc đọc bảng xếp hạng một dòng nếu CPU làm bảng chậm, rồi mở PR (PR lớn: chạy CI
-    trên GitHub vì đổi `infra/config/standalone.json`).
+  - lượt CPU 100 CV (13/12) dừng giữa chừng khi chủ dự án tắt máy: 63 xong, 3 lỗi AI_TIMEOUT,
+    khoảng 5–6 phút mỗi CV; dữ liệu một phần ở `.local/batch100/full100-cpu.json` của worktree;
+  - chủ dự án duyệt (13/12) "ước tính trên các tiêu chí đã rõ (k/n tiêu chí) — chưa đủ" trên bảng
+    sàng lọc, giữ thứ tự mặc định (một danh sách, cần ít nhất 2 tiêu chí và 1/2 trọng số); ngưỡng
+    "AI chưa đủ chắc chắn" chỉ đổi sau khi đo và hỏi chủ dự án;
+  - bản thiết kế: `board-final-spec.json` trong thư mục scratchpad của phiên (bảng làm theo tập
+    `cv.screening_board_v3` trong migration 0060, đọc một dòng cho màn nạp CV, poll thích ứng,
+    ước tính một phần tính bằng phân số chính xác ở API);
+  - đang dở (commit WIP): phần ước tính một phần đã viết một phần (scoring, contracts, client sinh
+    lại, thứ tự và nhãn trên bảng, test); chưa làm 0060, chưa làm ghi xác suất và `--sweep` trong
+    `scripts/batch100.py`; chưa chạy `tests/database`, `tests/auth`;
+  - làm tiếp: chạy lại workflow `board-build` (resume) hoặc làm tay theo bản thiết kế; rồi chạy lại
+    100 CV bằng GPU để đo bảng và thu xác suất; sweep ngưỡng rồi hỏi chủ dự án; chạy lại CPU nếu
+    cần; viết tài liệu kết quả và mở PR (PR lớn, CI trên GitHub).
 - **Tiếp theo:** mục 8 (test đầu-cuối, quét phụ thuộc, rà
   log, rà trợ năng, bảng truy vết), cuối cùng là kiểm định trên máy Windows sạch.
 
