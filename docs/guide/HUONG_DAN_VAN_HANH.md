@@ -257,6 +257,7 @@ Explorer. Bộ cài và ứng dụng không có tùy chọn đổi nơi đặt t
 | `secrets\`                         | Hai tệp `owner.secret` và `runtime.secret`: mật khẩu ngẫu nhiên của cơ sở dữ liệu, đã niêm phong bằng DPAPI (xem dưới).                                                                                                                                              |
 | `backups\`                         | `before-upgrade.dump` và `before-upgrade.json`. Chỉ có sau một lần nâng cấp. Bị xóa khi ứng dụng kiểm (lúc mở, mỗi phút khi đang mở, lúc đóng) và thấy bản sao đã đủ 7 ngày hoặc đã có một lần xóa ứng viên; không mở ứng dụng thì bản sao còn nằm trên đĩa (mục 6). |
 | `tmp\`                             | Tệp tạm. `tmp\ai-inputs\local-ai\` chứa nhật ký các lần chạy mô hình AI.                                                                                                                                                                                             |
+| `backup-history.json`              | Các thư mục sao lưu do màn **Sao lưu và khôi phục** tạo (đường dẫn và thời điểm), để nhắc xóa bản cũ hơn 30 ngày (mục 8).                                                                                                                                            |
 | `state.json`                       | Cổng mạng nội bộ của lần mở trước.                                                                                                                                                                                                                                   |
 | `serve.lock`, `run.lock`           | Tệp khóa, giữ cho chỉ một bản ứng dụng dùng thư mục này.                                                                                                                                                                                                             |
 | `EBWebView\`                       | Dữ liệu của WebView2.                                                                                                                                                                                                                                                |
@@ -524,7 +525,7 @@ liệu, nhưng giao diện chưa hiện thông tin này.
 
 ## 6. Nâng cấp lên phiên bản mới
 
-> **Trước mỗi lần nâng cấp, hãy sao lưu** bằng lệnh `backup` ra một ổ khác
+> **Trước mỗi lần nâng cấp, hãy sao lưu** (trong Cài đặt hoặc bằng lệnh `backup`) ra một ổ khác
 > ([mục 8](#8-sao-lưu-và-khôi-phục)). Bản sao tự động trước nâng cấp không thay được việc này: nó
 > chỉ chứa cơ sở dữ liệu (không có CV) và tự xóa sau 7 ngày hoặc sau một lần xóa ứng viên. Sau khi
 > bản mới đã chuyển cơ sở dữ liệu, bản cũ không mở được nữa. Chỉ nâng cấp khi người phụ trách dự án
@@ -665,8 +666,12 @@ mở tệp đó rồi mở lại ứng dụng."
 
 ## 8. Sao lưu và khôi phục
 
-Phiên bản này sao lưu và khôi phục bằng **lệnh gõ trong PowerShell**. Màn hình sao lưu trong
-**Cài đặt** sẽ có ở phiên bản sau. Ba lệnh:
+Quản trị viên sao lưu và khôi phục ngay trong ứng dụng: **Cài đặt** → **Sao lưu và khôi phục**
+([Hướng dẫn sử dụng mục 18](HUONG_DAN_SU_DUNG.md#18-cài-đặt)). Màn hình đó chạy đúng các lệnh dưới
+đây: sao lưu chạy trong lúc ứng dụng mở; khôi phục được ghi thành yêu cầu, ứng dụng đóng, và lần mở
+sau ứng dụng khôi phục trước khi mở dữ liệu. Các lệnh gõ trong PowerShell vẫn dùng được, và là cách
+duy nhất cho ba việc: **khôi phục khi cơ sở dữ liệu hỏng hẳn**, **khôi phục bản sao trước nâng
+cấp** và **recover-secrets**. Ba lệnh:
 
 - **backup**: chép cơ sở dữ liệu, tệp CV và nhật ký xóa ra một thư mục bạn chọn;
 - **restore**: đưa dữ liệu về đúng như lúc sao lưu, trên chính máy này;
@@ -736,8 +741,10 @@ kiểm quyền theo tài khoản của chính nó. Ai vào được thư mục c
 
 **Ứng dụng không bao giờ tự xóa bản sao lưu.** Mỗi bản giữ dữ liệu của mọi người có trong máy lúc
 sao lưu, kể cả người sau đó đã yêu cầu xóa. Hãy xóa thư mục sao lưu cũ khi không còn cần, ít nhất
-là những bản cũ hơn 30 ngày. Màn hình sao lưu ở phiên bản sau sẽ nhắc việc này; phiên bản này chưa
-nhắc.
+là những bản cũ hơn 30 ngày. Màn hình **Sao lưu và khôi phục** nhắc những bản do nó tạo đã cũ hơn
+30 ngày, kể cả bản nằm trên ổ USB đang rút ra hay thư mục chia sẻ đang không kết nối; nó nhớ các
+thư mục đó trong tệp `backup-history.json` của thư mục dữ liệu (chỉ đường dẫn và thời điểm), và chỉ
+quên một bản khi ổ của nó đang cắm mà thư mục đã bị xóa. Bản làm bằng lệnh không được nhắc.
 
 ### Khôi phục
 
@@ -843,7 +850,7 @@ bạn chấp nhận điều đó, chạy lại lệnh khôi phục với thêm `
 | `BACKUP_DOCUMENT_MISSING`, `BACKUP_DOCUMENT_DAMAGED`           | Một tệp CV trong máy bị mất hay hỏng. Gửi nhật ký cho người phụ trách dự án.                                                                                                                                                                                                                                                                                                                                                                                   |
 | `BACKUP_DUMP_FAILED`, `BACKUP_STORAGE_BUSY`                    | Không chép được cơ sở dữ liệu, hoặc kho CV đang bận. Thử lại sau ít phút.                                                                                                                                                                                                                                                                                                                                                                                      |
 | `NOT_PREPARED`                                                 | Ứng dụng chưa từng mở, hoặc vừa cài phiên bản mới mà chưa mở. Mở ứng dụng một lần rồi sao lưu.                                                                                                                                                                                                                                                                                                                                                                 |
-| `RESTORE_PENDING`                                              | Một lần khôi phục chưa xong. Nếu thư mục dữ liệu có `restore-state.json`, mở ứng dụng để nó làm xong hoặc hoàn tác, rồi sao lưu. Nếu chỉ có `restore-request.json` (một yêu cầu khôi phục chưa chạy), đóng ứng dụng rồi chạy lệnh `--pending` ghi ngay dưới bảng: lệnh làm yêu cầu đó rồi xóa nó.                                                                                                                                                              |
+| `RESTORE_PENDING`                                              | Một lần khôi phục chưa xong. Nếu thư mục dữ liệu có `restore-state.json`, mở ứng dụng để nó làm xong hoặc hoàn tác, rồi sao lưu. Nếu chỉ có `restore-request.json` (một yêu cầu khôi phục từ Cài đặt chưa chạy), đóng rồi mở lại ứng dụng: lần mở đó khôi phục trước, rồi mới mở dữ liệu. Khi ứng dụng đóng, lệnh `--pending` ghi ngay dưới bảng cũng làm yêu cầu đó rồi xóa nó.                                                                               |
 | `BACKUP_DESTINATION_ACL_UNSUPPORTED`                           | Ổ đích không giữ được quyền chỉ cho tài khoản này mà vẫn cho chính nó ghi. Bản dở đã bị xóa; chọn ổ khác.                                                                                                                                                                                                                                                                                                                                                      |
 | `BACKUP_NOT_FOUND`                                             | Không thấy bản sao lưu ở đường dẫn đã gõ. Chọn đúng thư mục `cv-backup-…`.                                                                                                                                                                                                                                                                                                                                                                                     |
 | `BACKUP_DAMAGED`, `BACKUP_UNSUPPORTED_FORMAT`                  | Bản sao lưu hỏng, bị sửa hoặc thiếu tệp. Dữ liệu hiện tại giữ nguyên; dùng bản sao lưu khác.                                                                                                                                                                                                                                                                                                                                                                   |
@@ -978,10 +985,12 @@ cũng hiện như trên.
 - **AI chưa qua kiểm định độc lập.** Dự án không công bố độ chính xác của AI. AI chỉ đề xuất; nhân
   viên quyết định.
 - **Không đặt lại hay đổi được mật khẩu**, kể cả của quản trị viên duy nhất (mục 2).
-- **Sao lưu và khôi phục chỉ có bằng lệnh PowerShell** (mục 8). Màn hình trong **Cài đặt** và lời
-  nhắc xóa bản sao lưu cũ hơn 30 ngày sẽ có ở phiên bản sau.
+- Quản trị viên sao lưu và khôi phục trong **Cài đặt** → **Sao lưu và khôi phục**; khôi phục khi
+  cơ sở dữ liệu hỏng hẳn, khôi phục bản sao trước nâng cấp và `recover-secrets` chỉ có bằng lệnh
+  (mục 8).
 - **Bản sao lưu không được mã hóa.** Nó chứa dữ liệu cá nhân dạng rõ; ai có thư mục sao lưu là đọc
-  được. Ứng dụng không tự xóa bản sao lưu; bạn tự xóa bản cũ.
+  được. Ứng dụng nhắc những bản do nó tạo đã cũ hơn 30 ngày nhưng không tự xóa bản sao lưu; bạn tự
+  xóa bản cũ.
 - **Chỉ khôi phục tại chỗ.** Không khôi phục hay chuyển dữ liệu sang máy khác, kể cả sang tài khoản
   Windows khác trên cùng máy (mục 3).
 - **Bản sao lưu cũ vẫn chứa người đã bị xóa sau thời điểm sao lưu.** Khôi phục bằng ứng dụng thì

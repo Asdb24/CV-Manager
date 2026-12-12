@@ -23,6 +23,8 @@ import { FirstRunSetup } from "./companies/setup";
 import { DefaultPoliciesPanel } from "./companies/default-policies";
 import { ModelsPanel } from "./settings/models-panel";
 import { modelsAvailable } from "./settings/models";
+import { BackupPanel } from "./settings/backup-panel";
+import { backupAvailable } from "./settings/backup";
 import { DesktopAccess } from "./companies/access";
 import { CandidateArea } from "./candidates";
 import { candidateAdapter } from "./candidate-adapter";
@@ -335,6 +337,9 @@ function Shell() {
               {snapshot.identity?.role === "admin" &&
                 configuration.profile === "standalone" &&
                 modelsAvailable() && <ModelsPanel />}
+              {snapshot.identity?.role === "admin" &&
+                configuration.profile === "standalone" &&
+                backupAvailable() && <BackupPanel />}
               {access.session && (
                 <StaffAccounts
                   session={access.session}

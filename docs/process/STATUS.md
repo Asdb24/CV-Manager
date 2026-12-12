@@ -53,8 +53,19 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     `tests/database` 94 đạt trước các bản sửa (chúng không đổi SQL hay API);
   - tiếp: chờ CI trên GitHub (lần đầu `recover-secrets` chạy khi nâng quyền) và Codex rà commit
     cuối trên #56, rồi hỏi chủ dự án trước khi merge.
-- **Tiếp theo – PR C:** màn sao lưu và khôi phục trong Cài đặt, kèm lời nhắc xóa bản sao lưu cũ
-  hơn 30 ngày.
+- **PR C: màn sao lưu và khôi phục trong Cài đặt – xong ở máy, chưa đẩy.** Nhánh
+  `claude/backup-settings`, chồng lên `claude/backup-commands` (PR #56):
+  - vỏ Tauri: `jobs.rs` (khe việc nền chung, tách từ `models.rs`), `backups.rs` (sao lưu nền, kiểm
+    tra bản sao lưu, yêu cầu khôi phục với hộp hỏi Yes/No của Windows rồi đóng ứng dụng); lần mở
+    sau chạy `restore --pending` trên luồng riêng với cửa sổ `splash-restore.html`, rồi mới khởi
+    động runtime; mã lỗi khôi phục mới trong `failure_text`;
+  - Cài đặt: `settings/backup-panel.tsx`, `settings/backup.ts`; ghi rõ bản sao lưu không mã hóa
+    (kèm mã băm mật khẩu); nhắc xóa bản do ứng dụng tạo cũ hơn 30 ngày (nhớ trong
+    `backup-history.json`), không tự xóa; không có nút cho cụm hỏng hay `recover-secrets`;
+  - test: Rust 19 đạt (khe việc, tham số lệnh, kiểm đường dẫn, lịch sử, cổng khôi phục, mã lỗi),
+    node `tests/backup-view.mjs` 11 đạt (thêm vào CI); đã sửa 23 góp ý của lượt rà soát độc lập;
+  - chưa thử trên bản cài thật: sao lưu, xóa, khôi phục qua giao diện, mở lại, đăng nhập lại (cần
+    chủ dự án đăng nhập).
 - **Sau đó:** các việc còn lại ở phần "Còn lại" (lô 100 CV, test đầu-cuối, rà log, rà trợ năng,
   bảng truy vết, kiểm định trên máy Windows sạch).
 
@@ -207,13 +218,15 @@ sẽ làm; mỗi mục một PR.
 
 ### 3. Sao lưu và khôi phục (phase 38)
 
-- Hiện chỉ có `scripts/demo_snapshot.py` cho dữ liệu demo.
-- Đã có (PR #54, migration `0059`): nhật ký xóa ngoài cơ sở dữ liệu, để bản sao lưu cũ hơn một
-  lần xóa không làm sống lại dữ liệu đã xóa (DAT-007).
-- Đã làm ở máy (PR B, xem phần "Đang làm"): lệnh sao lưu cho quản trị viên ra thư mục tự chọn,
-  lệnh khôi phục tại chỗ (cả lên cụm hỏng), `recover-secrets`, test sao lưu, xóa, khôi phục trên
-  PostgreSQL thật. Thủ tục ở hướng dẫn vận hành mục 8.
-- Còn thiếu: màn hình sao lưu và khôi phục trong Cài đặt (PR C).
+- PR #54, migration `0059`: nhật ký xóa ngoài cơ sở dữ liệu, để bản sao lưu cũ hơn một lần xóa
+  không làm sống lại dữ liệu đã xóa (DAT-007).
+- Chưa xong: PR #56 đang chờ merge; PR C đã làm xong ở máy và còn phải thử trực tiếp trên bản cài
+  thật khi chủ dự án đăng nhập.
+- PR #56: lệnh sao lưu cho quản trị viên ra thư mục tự chọn, lệnh khôi phục tại chỗ (cả lên cụm
+  hỏng), `recover-secrets`, test sao lưu, xóa, khôi phục trên PostgreSQL thật. Thủ tục ở hướng dẫn
+  vận hành mục 8.
+- PR C: màn **Sao lưu và khôi phục** trong Cài đặt cho quản trị viên; khôi phục chạy ở lần mở
+  sau; nhắc xóa bản sao lưu cũ hơn 30 ngày. Cụm hỏng và `recover-secrets` vẫn bằng lệnh.
 - Theo quyết định ngày 09/12/2026, không khôi phục sang máy hay tài khoản Windows khác.
 
 ### 4. Xuất PDF (REP-002) (xong, PR #38)

@@ -1040,6 +1040,84 @@ hỏng…". Tệp hỏng thì tải hoặc nhập lại để thay.
 Trong lúc đang tải hoặc nhập, bạn có thể rời màn Cài đặt. Khi quay lại, tiến độ và nút **Dừng**
 vẫn hiện.
 
+### Sao lưu và khôi phục (chỉ quản trị viên, bản đã cài)
+
+Phần này chỉ có ở bản cài trên máy, và chỉ quản trị viên thấy. Bản sao lưu gồm cơ sở dữ liệu, các
+tệp CV và nhật ký xóa dữ liệu, lưu vào một thư mục bạn chọn. Cách làm bằng lệnh, và khi cơ sở dữ
+liệu hỏng hẳn, nằm trong [Hướng dẫn vận hành](HUONG_DAN_VAN_HANH.md#8-sao-lưu-và-khôi-phục).
+
+**Bản sao lưu không được mã hóa.** Thư mục sao lưu chứa dữ liệu cá nhân thật (hồ sơ, CV, tài
+khoản) và mã băm mật khẩu của mọi tài khoản ứng dụng ở dạng đọc được. Cất nó ở nơi chỉ người có
+trách nhiệm mở được. **Ứng dụng không bao giờ tự xóa bản sao lưu**: khi không còn cần, bạn tự xóa
+thư mục đó.
+
+**Sao lưu:**
+
+1. Ở ô **Thư mục lưu bản sao lưu**, gõ đường dẫn đầy đủ của một thư mục có sẵn, ví dụ
+   `E:\Sao lưu CV Manager`. Tốt nhất là trên ổ đĩa khác, không nằm trong thư mục dữ liệu hay thư mục
+   cài.
+2. Bấm **Sao lưu ngay**. Màn hình hiện tiến độ: "Đang đối chiếu nhật ký xóa…", "Đang sao lưu cơ sở
+   dữ liệu…", "Đang chép tài liệu n/m…", "Đang đọc lại để kiểm tra n/m…". Bấm **Dừng** để dừng;
+   khi đó không có bản sao lưu nào được tạo.
+3. Xong, màn hình hiện "Đã sao lưu lúc … vào …", kèm dung lượng và số tệp CV. Bản sao lưu là một thư
+   mục tên dạng `cv-backup-20261209-153012` bên trong thư mục bạn chọn.
+
+Mọi người vẫn làm việc bình thường trong lúc sao lưu. Bạn có thể rời màn Cài đặt; khi quay lại,
+tiến độ và nút **Dừng** vẫn hiện, và nếu sao lưu đã xong thì màn hình cho biết kết quả (xong hay
+lỗi gì) của lần gần nhất. Lần sau, ô thư mục điền sẵn nơi đã lưu lần trước.
+
+Nếu thư mục nằm trên ổ USB định dạng FAT hay exFAT, hoặc là thư mục chia sẻ trên mạng, màn hình
+nhắc rằng thư mục không giới hạn quyền đọc: ai mở được ổ hay thư mục chia sẻ là đọc được bản sao
+lưu.
+
+**Nhắc xóa bản cũ:** khi có bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày, đầu phần này hiện
+"Có n bản sao lưu do ứng dụng này tạo đã cũ hơn 30 ngày…" và đường dẫn từng thư mục. Nếu không còn
+cần, xóa các thư mục đó bằng File Explorer. Bản nằm trên ổ USB đang rút ra hay thư mục chia sẻ đang
+không kết nối vẫn được nhắc, kèm "Chưa truy cập được …: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ
+đó để kiểm tra hoặc xóa bản này." Lời nhắc cho một bản chỉ hết khi ổ của nó cắm vào và thư mục đã
+bị xóa. Bản sao lưu làm bằng lệnh không được nhắc.
+
+**Khôi phục** thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) bằng dữ liệu
+lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đổi mật khẩu, thêm người
+dùng) sẽ mất; hãy làm lại sau khi khôi phục. Những lần xóa ứng viên, rút đồng ý và thu hồi chính
+sách sau thời điểm đó thì không mất: ứng dụng làm lại chúng trước khi mở dữ liệu. Chỉ khôi phục
+được tại chỗ: trên đúng máy, đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra bản sao lưu.
+
+1. Ở ô **Thư mục chứa bản sao lưu**, gõ thư mục có các bản sao lưu (ví dụ `E:\Sao lưu CV Manager`)
+   hoặc một thư mục `cv-backup-…`. Bấm **Kiểm tra**. Ứng dụng kiểm mã của từng tệp, có thể mất vài
+   phút.
+2. Mỗi bản sao lưu tìm thấy hiện thời điểm sao lưu, số tệp CV, dung lượng và một trong: **Khôi phục
+   được**; **Khôi phục được; dữ liệu được nâng lên phiên bản này khi khôi phục**; **Do phiên bản mới
+   hơn tạo…**; **Của một bản cài khác…**; **Hỏng hoặc thiếu tệp…**; **Định dạng mà phiên bản này không đọc được**. Bản khôi phục được còn ghi số
+   lần xóa ứng viên, rút đồng ý, thu hồi chính sách sau thời điểm đó sẽ được làm lại.
+3. Bấm **Khôi phục…** ở bản cần dùng. Một hộp hỏi của Windows ghi đường dẫn bản sao lưu và những gì
+   sẽ bị thay. Chọn **No** (**Không** trên Windows tiếng Việt) để thôi; chọn **Yes** (**Có**) để
+   khôi phục.
+4. Ứng dụng kiểm nhanh bản sao lưu, báo "Đã ghi yêu cầu khôi phục. Ứng dụng sẽ đóng bây giờ." rồi
+   đóng.
+5. Mở lại ứng dụng. Cửa sổ "Đang khôi phục dữ liệu từ bản sao lưu…" hiện trong vài phút; đừng tắt
+   máy hay đóng cửa sổ đó. Xong, ứng dụng báo "Đã khôi phục dữ liệu như lúc sao lưu. Mọi người cần
+   đăng nhập lại." rồi mở như thường.
+
+Nếu không khôi phục được, hộp báo cho biết dữ liệu đang ở trạng thái nào:
+
+- "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở tiếp với dữ liệu hiện tại." — bản sao lưu bị
+  từ chối trước khi đụng tới dữ liệu, hoặc khôi phục đã được hoàn tác. Dữ liệu hiện tại không đổi.
+  Một lần yêu cầu chỉ được thử một lần: muốn thử lại thì làm lại từ bước 1.
+- "Chưa chạy khôi phục. Yêu cầu khôi phục được giữ lại…" — lúc đó một chương trình khác đang dùng
+  dữ liệu. Đóng nó rồi mở lại ứng dụng; lần mở đó khôi phục.
+- "Dữ liệu đã được thay bằng bản sao lưu nhưng khôi phục chưa hoàn tất." — dữ liệu đã là dữ liệu lúc
+  sao lưu, chỉ còn thiếu tệp CV phải lấy từ bản sao lưu. Cắm lại ổ chứa bản sao lưu rồi mở lại ứng
+  dụng; ứng dụng có thể không mở được cho tới khi việc này xong.
+- "Khôi phục dừng giữa chừng. Ứng dụng sẽ thử đưa dữ liệu cũ về khi mở." — nếu ứng dụng vẫn báo lỗi,
+  mở lại ứng dụng; vẫn lỗi thì gửi thư mục `logs` cho người phụ trách dự án.
+
+Bản sao lưu nằm trên ổ rời thì cắm ổ trước khi mở lại ứng dụng ở bước 5.
+
+Màn hình cũng luôn ghi giới hạn này: bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa sau thời
+điểm sao lưu cho tới khi bạn tự xóa thư mục đó; nếu ai đó tự đưa bản sao lưu vào PostgreSQL bằng
+công cụ khác, các lần xóa không được làm lại.
+
 ---
 
 ## 19. Khi gặp sự cố
@@ -1155,6 +1233,45 @@ việc bạn nên làm.
 - "Kết quả kiểm tra đã quá hạn giữ trong bộ nhớ; chạy lại kiểm tra." — chạy lại kiểm tra công
   bằng.
 
+### Sao lưu và khôi phục
+
+- "Không ghi được vào thư mục đã chọn…" — tạo thư mục trước, rồi gõ đủ đường dẫn, ví dụ
+  `E:\Sao lưu CV Manager`.
+- "Không lưu bản sao vào thư mục dữ liệu hay thư mục cài của ứng dụng…" — chọn thư mục khác, tốt
+  nhất trên ổ đĩa khác.
+- "Ổ đĩa đích không đủ chỗ trống để sao lưu…" — giải phóng dung lượng hoặc chọn ổ khác.
+- "Ổ đĩa đích không giữ được quyền chỉ cho tài khoản này…" — chọn ổ đĩa khác.
+- "Bản sao lưu vừa ghi đọc lại không khớp…" — ổ đích có thể lỗi; thử ổ khác.
+- "Không sao lưu được cơ sở dữ liệu…" / "Kho tài liệu đang bận nên chưa sao lưu được…" — thử lại
+  sau ít phút.
+- "Thiếu một tệp hồ sơ trong kho tài liệu…" / "Một tệp hồ sơ trong kho tài liệu không khớp mã kiểm
+  tra…" — gửi thư mục `logs` trong thư mục dữ liệu cho người phụ trách dự án.
+- "Đang có một lần sao lưu hoặc khôi phục khác chạy…" — chờ lần đó xong.
+- "Đã dừng sao lưu. Không có bản sao lưu nào được tạo…" — bấm **Sao lưu ngay** khi muốn làm lại.
+- "Hãy mở ứng dụng một lần cho xong rồi sao lưu." / "Cơ sở dữ liệu của ứng dụng đã dừng…" — đóng
+  và mở lại ứng dụng, rồi sao lưu.
+- "Đang có một lần khôi phục chưa xong…" — đóng rồi mở lại ứng dụng, rồi sao lưu.
+- "Không tìm thấy bản sao lưu trong thư mục này." — chọn thư mục chứa các thư mục `cv-backup-…`,
+  hoặc chính một thư mục `cv-backup-…`.
+- "Bản sao lưu bị hỏng hoặc thiếu tệp…" / "…định dạng mà phiên bản này không đọc được." — dùng bản
+  sao lưu khác. Dữ liệu hiện tại không đổi.
+- "Bản sao lưu do một phiên bản mới hơn của ứng dụng tạo…" — cài phiên bản đó rồi khôi phục.
+- "Bản sao lưu thuộc một bản cài khác…" — chỉ khôi phục được trên đúng máy, tài khoản Windows và
+  thư mục dữ liệu đã tạo ra nó.
+- "Chưa khôi phục. Dữ liệu hiện tại không thay đổi." — bạn đã chọn **No** ở hộp hỏi.
+- "Đang tải hoặc nhập mô hình AI…" — chờ xong, hoặc bấm **Dừng** ở phần **Mô hình AI**, rồi khôi
+  phục.
+- "Ổ chứa dữ liệu không đủ chỗ để khôi phục…" — giải phóng thêm dung lượng trên ổ chứa dữ liệu.
+- Khi mở lại ứng dụng để khôi phục, hộp báo "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở
+  tiếp với dữ liệu hiện tại." kèm lý do — dữ liệu hiện tại được giữ nguyên. Nếu lý do là không tìm
+  thấy bản sao lưu, cắm lại ổ chứa nó rồi yêu cầu khôi phục lại. Lý do khác: gửi thư mục `logs` cho
+  người phụ trách dự án. Các câu mở đầu khác của hộp này: xem các bước khôi phục ở
+  [mục 18](#18-cài-đặt).
+- "Đang kiểm tra một bản sao lưu khác…" — chờ lần **Kiểm tra** trước xong.
+- "Hãy gõ đủ đường dẫn thư mục chứa bản sao lưu…" — gõ cả ổ đĩa, ví dụ `E:\Sao lưu CV Manager`.
+- "Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu…" — cắm lại ổ chứa bản sao
+  lưu rồi mở lại ứng dụng; xem [Hướng dẫn vận hành mục 8](HUONG_DAN_VAN_HANH.md#8-sao-lưu-và-khôi-phục).
+
 ### Báo cáo và xóa dữ liệu
 
 - "Báo cáo vượt 5000 hồ sơ. Chọn công ty hoặc vị trí để thu hẹp." — thu hẹp bộ lọc.
@@ -1173,6 +1290,8 @@ việc bạn nên làm.
   cài.
 - Bộ cài không kèm mô hình AI. Quản trị viên tải hoặc nhập mô hình ở **Cài đặt** → **Mô hình
   AI**.
+- Bản sao lưu không được mã hóa và chỉ khôi phục được trên đúng máy, tài khoản Windows và thư mục
+  dữ liệu đã tạo ra nó. Ứng dụng không tự xóa bản sao lưu.
 - Không đặt lại hay đổi được mật khẩu, kể cả mật khẩu quản trị viên.
 - Không xóa được tài khoản, công ty, vị trí, JD hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo
   phiên bản mới.

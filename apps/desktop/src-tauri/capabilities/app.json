@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "app",
-  "description": "The application window of an installed copy may listen to the shell's events (model pack progress). No other window gets any permission.",
+  "description": "The application window of an installed copy may listen to the shell's events (model pack and backup progress). No other window gets any permission.",
   "windows": ["app"],
   "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }

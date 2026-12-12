@@ -22,7 +22,8 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextW, GetWindowThreadProcessId, MessageBoxW, SetForegroundWindow,
-    ShowWindow, MB_ICONERROR, MB_OK, SW_RESTORE,
+    ShowWindow, IDYES, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
+    MB_YESNO, SW_RESTORE,
 };
 
 fn wide(text: &str) -> Vec<u16> {
@@ -146,6 +147,38 @@ pub fn error_box(caption: &str, text: &str) {
             text.as_ptr(),
             caption.as_ptr(),
             MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
+/// A native question with Yes and No, No by default, for a step that cannot be undone. The
+/// box is modal to `owner` (a window handle as a number; 0 for none). True for Yes only.
+pub fn confirm_box(owner: isize, caption: &str, text: &str) -> bool {
+    let caption = wide(caption);
+    let text = wide(text);
+    // SAFETY: valid NUL-terminated strings; `owner` is a window handle of this process or 0.
+    let answer = unsafe {
+        MessageBoxW(
+            owner as HWND,
+            text.as_ptr(),
+            caption.as_ptr(),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+        )
+    };
+    answer == IDYES
+}
+
+/// A native information box, modal to `owner` (a window handle as a number; 0 for none).
+pub fn info_box(owner: isize, caption: &str, text: &str) {
+    let caption = wide(caption);
+    let text = wide(text);
+    // SAFETY: valid NUL-terminated strings; `owner` is a window handle of this process or 0.
+    unsafe {
+        MessageBoxW(
+            owner as HWND,
+            text.as_ptr(),
+            caption.as_ptr(),
+            MB_OK | MB_ICONINFORMATION,
         );
     }
 }
