@@ -598,7 +598,7 @@ và xếp hàng cho AI đọc từng hồ sơ. Nhân viên vẫn chấm và quy�
 2. Ở phần **Sàng lọc lô**, bấm **Sàng lọc lô**. Vị trí phải có JD và bộ tiêu chí đã duyệt.
 3. Kiểm tra **Tên lượt sàng lọc** (bắt buộc, tối đa 120 ký tự). Ô điền sẵn "Lô {ngày}"; sửa nếu
    muốn.
-4. Thả các tệp PDF vào ô, hoặc bấm **Chọn tệp CV dạng PDF**. Tối đa 50 CV mỗi lô. CV chỉ được
+4. Thả các tệp PDF vào ô, hoặc bấm **Chọn tệp CV dạng PDF**. Tối đa 100 CV mỗi lô. CV chỉ được
    đọc tạm để điền sẵn; chưa lưu gì cho đến khi bạn bấm bắt đầu.
 5. Kiểm tra bảng **Xác nhận ứng viên của lô**: sửa **Họ và tên**, **Email**, **Số điện thoại**
    nếu cần. Bấm **Bỏ** để loại một dòng.
@@ -1302,5 +1302,5 @@ việc bạn nên làm.
 - Đồng ý của ứng viên có hạn tối đa 7 ngày khi ghi nhận. Ứng dụng không tự xóa hồ sơ hết hạn;
   quản trị viên xóa từng hồ sơ.
 - Hệ thống không tự gộp ứng viên trùng.
-- CV phải là PDF có lớp chữ, tối đa 10 MB và 100 trang. Mỗi lô sàng lọc tối đa 50 CV.
+- CV phải là PDF có lớp chữ, tối đa 10 MB và 100 trang. Mỗi lô sàng lọc tối đa 100 CV.
 - Tệp CSV ghi tên thật và không bị xóa khi xóa dữ liệu ứng viên.

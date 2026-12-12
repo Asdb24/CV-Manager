@@ -39,7 +39,19 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   - PR #58: quy tắc CI trong mục "Cách làm tiếp" (PR nhỏ kiểm ở máy, PR lớn chạy trên GitHub).
 - **Chờ chủ dự án:** thử sao lưu, xóa, khôi phục, mở lại và đăng nhập lại trên bản cài thật (cần
   chủ dự án đăng nhập).
-- **Tiếp theo:** mục 5 (lô 100 CV và đo tài nguyên), rồi mục 8 (test đầu-cuối, quét phụ thuộc, rà
+- **Đang làm – mục 5: lô 100 CV.** Nhánh `claude/batch-100` (chưa đẩy, worktree trong thư mục
+  scratchpad của phiên):
+  - trần một lượt sàng lọc đã đổi từ 50 lên 100 ở ba tệp `infra/config/*.json`, README và hướng
+    dẫn sử dụng; không cần migration (SQL nhận trần 1–1000);
+  - đang viết `scripts/batch100_cvs.py` (sinh 100 CV tổng hợp chi tiết như CV thật, chất lượng
+    từ rất tốt đến tệ, ghi hạng dự kiến trong fixture nhưng không in vào PDF),
+    `scripts/demo_pdfs.mjs --fixture`, và `scripts/batch100.py` (dựng bản standalone tạm, tạo
+    quản trị viên bằng mật khẩu ngẫu nhiên chỉ nằm trong bộ nhớ, chạy cả lô qua API thật như
+    desktop, đo thời gian, lỗi, trích dẫn, đỉnh RAM theo tiến trình và VRAM);
+  - rủi ro cần đo: bảng xếp hạng đọc đủ 100 dòng hai lần cho mỗi CV (giới hạn 10 giây), chấm lại
+    100 hồ sơ trong một giao dịch, đóng ứng dụng giữa chừng làm mất các job AI đang chờ;
+  - tiếp: chạy thử 6 CV, rồi chạy đủ 100 CV với CUDA và với CPU, ghi kết quả vào tài liệu.
+- **Tiếp theo:** mục 8 (test đầu-cuối, quét phụ thuộc, rà
   log, rà trợ năng, bảng truy vết), cuối cùng là kiểm định trên máy Windows sạch.
 
 ## Đã xong

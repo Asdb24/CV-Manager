@@ -91,7 +91,7 @@ ngoài, và điểm số là một con số khó kiểm chứng.
   trang. Nhân viên xác nhận, sửa hoặc bỏ từng dữ kiện.
 - **Hồ sơ ứng tuyển:** gắn ứng viên với vị trí, chuyển giai đoạn (Đã nhận, Đang đánh giá, Phỏng vấn,
   Đã tuyển, Không tiếp tục) có lý do và lịch sử.
-- **Sàng lọc lô:** kéo thả tối đa 50 CV vào một vị trí. Ứng dụng đọc sẵn tên và liên hệ để nhân viên
+- **Sàng lọc lô:** kéo thả tối đa 100 CV vào một vị trí. Ứng dụng đọc sẵn tên và liên hệ để nhân viên
   xác nhận, rồi lần lượt tạo ứng viên, hồ sơ, tải CV, trích xuất và gửi AI. Bảng xếp hạng tự cập
   nhật mỗi 5 giây.
 
