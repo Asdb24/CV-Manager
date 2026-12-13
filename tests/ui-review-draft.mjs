@@ -6,6 +6,7 @@ import {
   capText,
   draftChanged,
   draftFrom,
+  factActionLabel,
   factText,
   keepDraft,
   levelCap,
@@ -272,6 +273,22 @@ test("a fact reads as its kind, value and page", () => {
     factText({ ...fact("x", null), value: "3 năm", page: null }),
     "Dữ kiện: 3 năm",
   );
+});
+
+test("a fact's review buttons name the fact they act on", () => {
+  assert.equal(
+    factActionLabel("Xác nhận", "Kỹ năng", "Python"),
+    "Xác nhận: Kỹ năng Python",
+  );
+  const long = factActionLabel(
+    "Loại",
+    "Mô tả công việc",
+    `  Phát triển   API ${"rất dài ".repeat(20)}`,
+  );
+  assert.ok(long.startsWith("Loại: Mô tả công việc Phát triển API rất dài"));
+  assert.ok(long.endsWith("…"));
+  assert.ok(long.length <= "Loại: Mô tả công việc ".length + 60);
+  assert.equal(factActionLabel("Sửa", "Học vấn", "  "), "Sửa: Học vấn");
 });
 
 test("the notice before scoring is numbered only by the CV the screen shows", () => {

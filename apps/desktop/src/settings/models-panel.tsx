@@ -9,6 +9,7 @@ import {
   modelsClient,
   percent,
   progressLabel,
+  progressShare,
   remainingBytes,
   roleLabel,
   stateLabel,
@@ -35,6 +36,7 @@ export function ModelsPanel() {
   // than what that end brought, so it neither replaces the models shown nor marks the screen
   // busy again.
   const ended = useRef(0);
+  const statusRegion = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
     const before = ended.current;
@@ -84,6 +86,7 @@ export function ModelsPanel() {
   async function check() {
     setMessage("");
     setChecking(true);
+    statusRegion.current?.focus();
     try {
       const next = withKnownDamage(await modelsClient.status(true), true);
       setStatus(next);
@@ -98,6 +101,8 @@ export function ModelsPanel() {
   async function begin(action: () => Promise<unknown>) {
     setMessage("");
     setBusy(true);
+    // The button just pressed is now disabled: focus goes where the progress is told.
+    statusRegion.current?.focus();
     try {
       await action();
     } catch (error) {
@@ -135,24 +140,33 @@ export function ModelsPanel() {
           ))}
         </ul>
       )}
-      {busy && progress && (
-        <div className="models-progress">
-          <p role="status">{progressLabel(progress)}</p>
-          <Progress
-            value={percent(progress.done, progress.total)}
-            aria-label={`Tiến độ ${progress.file}`}
-          />
+      {/* Focus lands here when a job or a check starts, as the button just pressed is then
+          disabled. Only the file, the stage and the outcome are live: the share changes
+          about a hundred times per file and is read only when someone looks. */}
+      <div ref={statusRegion} tabIndex={-1} className="models-progress">
+        <div role="status" aria-live="polite">
+          {busy && (
+            <p>
+              {progress
+                ? progressLabel(progress)
+                : "Đang chuẩn bị tải hoặc nhập mô hình…"}
+            </p>
+          )}
+          {checking && (
+            <p>Đang kiểm tra mã của từng tệp, có thể mất một đến vài phút…</p>
+          )}
+          {message && <p>{message}</p>}
         </div>
-      )}
-      {busy && !progress && (
-        <p role="status">Đang chuẩn bị tải hoặc nhập mô hình…</p>
-      )}
-      {checking && (
-        <p role="status">
-          Đang kiểm tra mã của từng tệp, có thể mất một đến vài phút…
-        </p>
-      )}
-      {message && <p role="status">{message}</p>}
+        {busy && progress && (
+          <>
+            <p>{progressShare(progress)}</p>
+            <Progress
+              value={percent(progress.done, progress.total)}
+              aria-label={`Tiến độ ${progress.file}`}
+            />
+          </>
+        )}
+      </div>
       <div className="models-actions">
         <Button
           type="button"

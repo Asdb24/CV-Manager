@@ -15,6 +15,7 @@ import {
   staleNote,
   formatCount,
   parentFolder,
+  progressCount,
   progressLabel,
   progressPercent,
   reminderText,
@@ -32,14 +33,28 @@ test("each stage of a backup reads as what it is doing", () => {
     progressLabel({ stage: "database" }),
     "Đang sao lưu cơ sở dữ liệu…",
   );
+  // The stage is live and said once; the count after every file is shown apart, not read out.
   assert.equal(
     progressLabel({ stage: "documents", done: 12, total: 340 }),
-    "Đang chép tài liệu 12/340…",
+    "Đang chép tài liệu…",
+  );
+  assert.equal(
+    progressLabel({ stage: "documents", done: 13, total: 340 }),
+    progressLabel({ stage: "documents", done: 12, total: 340 }),
   );
   assert.equal(
     progressLabel({ stage: "verify", done: 3, total: 1343 }),
-    "Đang đọc lại để kiểm tra 3/1.343…",
+    "Đang đọc lại để kiểm tra…",
   );
+  assert.equal(
+    progressCount({ stage: "documents", done: 12, total: 340 }),
+    "12/340 tệp",
+  );
+  assert.equal(
+    progressCount({ stage: "verify", done: 3, total: 1343 }),
+    "3/1.343 tệp",
+  );
+  assert.equal(progressCount({ stage: "database" }), null);
   assert.equal(progressLabel({ stage: "documents" }), "Đang chép tài liệu…");
   assert.equal(progressLabel({ stage: "later" }), "Đang sao lưu…");
   assert.equal(progressPercent({ stage: "database" }), null);

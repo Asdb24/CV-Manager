@@ -97,12 +97,18 @@ export function workSummary(report: TimelineReport): string | null {
   return `Thời gian đi làm theo các mốc trong CV: ${durationText(report.work_months)}.`;
 }
 
-/** A bar's accessible name: what it is, when, how long and the CV's words. */
-export function spanLabel(span: TimelineSpan): string {
+/**
+ * A bar's accessible name: what it is, when, how long and the CV's words. `show` hides names
+ * in the quote while scoring blind, as the tooltip does, so a screen reader hears no more.
+ */
+export function spanLabel(
+  span: TimelineSpan,
+  show: (text: string) => string = (text) => text,
+): string {
   const length = span.open_ended
     ? `${durationText(spanMonths(span))} tới nay`
     : durationText(spanMonths(span));
-  return `${SPAN_LABELS[span.kind]}, ${spanRange(span)}, ${length}, trang ${String(span.page)}: ${span.quote}`;
+  return `${SPAN_LABELS[span.kind]}, ${spanRange(span)}, ${length}, trang ${String(span.page)}: ${show(span.quote)}`;
 }
 
 export type Placed<T> = { item: T; left: number; width: number };

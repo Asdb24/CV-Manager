@@ -13,6 +13,7 @@ import {
   formatCount,
   inspectionOutcome,
   parentFolder,
+  progressCount,
   progressLabel,
   progressPercent,
   reminderText,
@@ -197,6 +198,7 @@ export function BackupPanel() {
 
   const stale = staleBackups(known, new Date());
   const percent = progress ? progressPercent(progress) : null;
+  const counted = progress ? progressCount(progress) : null;
   return (
     <section
       className="settings-form paper-panel"
@@ -271,22 +273,23 @@ export function BackupPanel() {
           </Button>
         )}
       </div>
-      <div
-        ref={backupStatus}
-        role="status"
-        aria-live="polite"
-        tabIndex={-1}
-        className="models-progress"
-      >
-        {busy && <p>{progress ? progressLabel(progress) : "Đang sao lưu…"}</p>}
-        {!busy && made && (
-          <p>
-            Đã sao lưu lúc {formatTimestamp(made.created)} vào{" "}
-            <code>{made.folder}</code>: {byteSize(made.bytes)},{" "}
-            {formatCount(made.documents)} tệp CV.
-          </p>
-        )}
-        {!busy && message && <p>{message}</p>}
+      {/* Focus lands here when a backup starts. Only the stage and the outcome are live:
+          the file count changes after every file and is read only when someone looks. */}
+      <div ref={backupStatus} tabIndex={-1} className="models-progress">
+        <div role="status" aria-live="polite">
+          {busy && (
+            <p>{progress ? progressLabel(progress) : "Đang sao lưu…"}</p>
+          )}
+          {!busy && made && (
+            <p>
+              Đã sao lưu lúc {formatTimestamp(made.created)} vào{" "}
+              <code>{made.folder}</code>: {byteSize(made.bytes)},{" "}
+              {formatCount(made.documents)} tệp CV.
+            </p>
+          )}
+          {!busy && message && <p>{message}</p>}
+        </div>
+        {busy && counted !== null && <p>{counted}</p>}
       </div>
       {busy && percent !== null && (
         <Progress value={percent} aria-label="Tiến độ sao lưu" />

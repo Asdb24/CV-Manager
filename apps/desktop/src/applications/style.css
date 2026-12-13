@@ -713,6 +713,17 @@ div.assessment-review-first p {
 .assessment-panel .review-tabs {
   gap: 0;
 }
+/* Five tabs whose labels grow with counts ("Dữ kiện (12)", "AI (đang chạy)") never push the
+   list past the work column at 1024 px: the list keeps to the column, and a label wraps
+   inside its tab between words rather than running out of it. */
+.assessment-panel .review-tabs [role="tablist"] {
+  flex-wrap: wrap;
+  max-width: 100%;
+  height: auto;
+}
+.assessment-panel .review-tabs [role="tab"] {
+  overflow-wrap: break-word;
+}
 .review-tab-panel {
   padding-block-start: 12px;
 }
@@ -1196,6 +1207,7 @@ button.integrity-badge {
   padding: 3px 1px;
 }
 .timeline-bar {
+  position: relative;
   display: block;
   width: 100%;
   min-width: 4px;
@@ -1210,6 +1222,16 @@ button.integrity-badge {
   --timeline-bar: var(--primary);
   background: var(--timeline-bar);
   cursor: pointer;
+}
+/* The target is at least 24 by 24 px (WCAG 2.5.8) while the bar drawn stays as it is: the
+   22px bar takes clicks 1px above and below it, and a short bar beside it. */
+.timeline-bar::after {
+  content: "";
+  position: absolute;
+  inset-block: -2px;
+  inset-inline-start: 50%;
+  inline-size: max(100%, 24px);
+  translate: -50% 0;
 }
 .timeline-bar[data-kind="education"] {
   --timeline-bar: color-mix(in oklab, var(--primary) 45%, var(--background));
@@ -1330,6 +1352,8 @@ button.integrity-badge {
 /* Fairness check: the CV and its twin side by side. Never a score. */
 .fairness-dialog {
   width: min(48rem, calc(100vw - 2rem));
+  /* Overrides the dialog's default 28rem cap, which would squeeze the three columns. */
+  max-width: calc(100vw - 2rem);
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
 }

@@ -117,7 +117,7 @@ function CompareStart({
 }) {
   const { state, retry } = useReportRows(session, positionId);
   const rows = state.kind === "ready" ? state.rows : [];
-  const { chosen, select, clear } = useCompareSelection(rows);
+  const { chosen, select, refused, clear } = useCompareSelection(rows);
   return (
     <section
       className="paper-panel report-rows"
@@ -144,7 +144,7 @@ function CompareStart({
           </p>
         ) : (
           <>
-            <CompareBar chosen={chosen} clear={clear} />
+            <CompareBar chosen={chosen} clear={clear} refused={refused} />
             <ReportTable
               rows={rows}
               showPosition={positionId === null}
@@ -479,10 +479,14 @@ function StaffLevel({ level }: { level: ConfirmedLevel }) {
     );
   if (level === null)
     return <span className="compare-level compare-level-unknown">Chưa rõ</span>;
+  // A span has no name of its own: the words a screen reader says are hidden text, so the
+  // level reads "Mức 4 trên 5" while the eye sees 4/5.
   return (
-    <span className="compare-level" aria-label={`Mức ${String(level)} trên 5`}>
+    <span className="compare-level">
+      <span className="sr-only">Mức </span>
       {level}
       <small aria-hidden="true">/5</small>
+      <span className="sr-only"> trên 5</span>
     </span>
   );
 }

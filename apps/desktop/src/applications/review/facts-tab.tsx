@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconBan, IconCheck, IconPencil } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/reference/components/ui/button";
@@ -22,9 +22,11 @@ import {
 } from "@cv/ui/reference/components/ui/tooltip";
 import type { FactView, PdfTarget } from "../../documents/client";
 import { DECISION, KIND, months, usePdfFacts } from "../../documents/facts";
+import { focusLost, neighbourAfterRemoval } from "../../focus";
 import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
 import { useRedact } from "./blind-pane";
+import { factActionLabel } from "./draft";
 
 type Decision = "confirmed" | "corrected" | "rejected";
 
@@ -71,6 +73,34 @@ export function FactsTab({
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [kind, setKind] = useState(ALL_KINDS);
   const { list, busy, draft } = facts;
+  // Focus is kept on this tab while facts are reviewed: a decision button stays focusable
+  // while it saves, the correction form takes focus and gives it back to its "Sửa", and a
+  // line the filter takes away hands focus to the line after it.
+  const lines = useRef(new Map<number, HTMLLIElement>());
+  const editButtons = useRef(new Map<number, HTMLButtonElement>());
+  const valueInput = useRef<HTMLInputElement>(null);
+  const progressLine = useRef<HTMLParagraphElement>(null);
+  const settle = useRef<{ item: number; next: number | null } | null>(null);
+  useEffect(() => {
+    const wanted = settle.current;
+    if (wanted === null || busy) return;
+    if (!focusLost(document.activeElement, document.body)) {
+      if (draft?.item !== wanted.item) settle.current = null;
+      return;
+    }
+    if (draft?.item === wanted.item) {
+      // A correction that was not saved: back to its value.
+      valueInput.current?.focus();
+      return;
+    }
+    settle.current = null;
+    const target =
+      editButtons.current.get(wanted.item) ??
+      lines.current.get(wanted.item) ??
+      (wanted.next === null ? undefined : lines.current.get(wanted.next)) ??
+      progressLine.current;
+    target?.focus();
+  }, [busy, draft, list]);
 
   const heading = (
     <LevelHeading level={headingLevel} className="pdf-facts-title">
@@ -116,7 +146,7 @@ export function FactsTab({
   return (
     <aside className="pdf-facts facts-tab" aria-label="Dữ kiện trích xuất">
       {heading}
-      <p className="pdf-facts-progress">
+      <p ref={progressLine} tabIndex={-1} className="pdf-facts-progress">
         {list.facts.length > 0 && open.length === 0 ? "✓ " : ""}
         Đã duyệt {reviewed}/{list.facts.length} dữ kiện. Thông tin liên hệ và
         thông tin riêng tư không hiện ở đây và không được dùng để chấm.
@@ -157,6 +187,10 @@ export function FactsTab({
               size="sm"
               disabled={busy}
               onClick={() => {
+                // This button is disabled, then gone once nothing is left to confirm: focus
+                // waits on the count it changes.
+                settle.current = null;
+                progressLine.current?.focus();
                 void facts.confirmAll(open);
               }}
             >
@@ -184,11 +218,23 @@ export function FactsTab({
           const a = fact.assertion;
           const editing = draft?.item === fact.item;
           const state = redact(stateText(fact));
+          const kindText = KIND[a.kind] ?? a.kind;
+          // The line that takes focus if this one leaves the filtered list.
+          const next = () =>
+            neighbourAfterRemoval(
+              shown.map((item) => item.item),
+              fact.item,
+            );
           return (
             <li
               key={fact.item}
               className="fact-line"
               data-reviewed={latest ? latest.decision : "open"}
+              tabIndex={-1}
+              ref={(line) => {
+                if (line) lines.current.set(fact.item, line);
+                else lines.current.delete(fact.item);
+              }}
             >
               <div className="fact-line-main">
                 <span className="fact-line-kind">
@@ -212,21 +258,44 @@ export function FactsTab({
                   <span className="fact-line-actions">
                     {ACTIONS.map(({ decision, label, icon }) => {
                       const chosen = latest?.decision === decision;
+                      // The current decision stays visibly selected and, except a
+                      // correction whose value can still be edited, is done. Unavailable
+                      // is aria-disabled, not disabled: the button pressed keeps focus.
+                      const unavailable =
+                        busy || (chosen && decision !== "corrected");
                       return (
                         <Tooltip key={decision}>
                           <TooltipTrigger asChild>
                             <Button
                               size="icon-xs"
                               variant="outline"
-                              aria-label={label}
-                              // The current decision stays visibly selected and, except a
-                              // correction whose value can still be edited, is done.
+                              aria-label={factActionLabel(
+                                label,
+                                kindText,
+                                redact(a.alias ?? a.quote),
+                              )}
                               aria-pressed={chosen}
                               className={chosen ? "pdf-fact-chosen" : undefined}
-                              disabled={
-                                busy || (chosen && decision !== "corrected")
+                              aria-disabled={unavailable || undefined}
+                              ref={
+                                decision === "corrected"
+                                  ? (button) => {
+                                      if (button)
+                                        editButtons.current.set(
+                                          fact.item,
+                                          button,
+                                        );
+                                      else
+                                        editButtons.current.delete(fact.item);
+                                    }
+                                  : undefined
                               }
                               onClick={() => {
+                                if (unavailable) return;
+                                settle.current = {
+                                  item: fact.item,
+                                  next: next(),
+                                };
                                 // Confirming or rejecting saves at once; only a correction
                                 // needs the corrected value first.
                                 if (decision !== "corrected")
@@ -260,6 +329,9 @@ export function FactsTab({
                   <label>
                     Giá trị đúng
                     <Input
+                      ref={valueInput}
+                      // The form replaces the buttons that opened it: its field takes focus.
+                      autoFocus
                       value={facts.value}
                       maxLength={2000}
                       onChange={(event) => {

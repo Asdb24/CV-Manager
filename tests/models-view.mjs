@@ -10,6 +10,7 @@ import {
   modelsClient,
   percent,
   progressLabel,
+  progressShare,
   remainingBytes,
   roleLabel,
   stateLabel,
@@ -58,13 +59,23 @@ test("what is left to download counts partial files", () => {
 });
 
 test("a check of the files in place reads apart from a transfer", () => {
+  // The live line changes per file and stage only; the share is shown apart, not read out.
   assert.equal(
     progressLabel({ file: "a.gguf", done: 1, total: 4 }),
-    "a.gguf: 25%",
+    "Đang nhận tệp a.gguf…",
+  );
+  assert.equal(
+    progressLabel({ file: "a.gguf", done: 3, total: 4 }),
+    progressLabel({ file: "a.gguf", done: 1, total: 4 }),
   );
   assert.equal(
     progressLabel({ file: "a.gguf", done: 2, total: 4, stage: "verify" }),
-    "Đang kiểm tra a.gguf: 50%",
+    "Đang kiểm tra a.gguf…",
+  );
+  assert.equal(progressShare({ file: "a.gguf", done: 1, total: 4 }), "25%");
+  assert.equal(
+    progressShare({ file: "a.gguf", done: 2, total: 4, stage: "verify" }),
+    "50%",
   );
   const status = (states) => ({
     folder: "C:/data/models",

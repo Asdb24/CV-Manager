@@ -151,6 +151,8 @@ export function AiTab({
   headingLevel: HeadingLevel;
 }) {
   const redact = useRedact();
+  // Focus goes here when a run is asked for: the button pressed is disabled until it ends.
+  const liveRegion = useRef<HTMLDivElement>(null);
   const { proposal, job, state } = ai;
   const readinessText =
     ai.readinessNote === "unavailable"
@@ -186,6 +188,7 @@ export function AiTab({
           variant={state === "failed" ? "outline" : "default"}
           disabled={ai.runDisabled}
           onClick={() => {
+            liveRegion.current?.focus();
             void ai.run();
           }}
         >
@@ -201,7 +204,15 @@ export function AiTab({
         </p>
       )}
 
-      <div aria-live="polite" className="ai-proposal-live">
+      <div
+        ref={liveRegion}
+        aria-live="polite"
+        tabIndex={-1}
+        className="ai-proposal-live"
+      >
+        {ai.requesting && state !== "running" && (
+          <p className="ai-proposal-note">Đang gửi yêu cầu cho AI…</p>
+        )}
         {state === "running" && (
           <div className="ai-proposal-status ai-proposal-status-running">
             <strong>AI đang đánh giá…</strong>
@@ -232,6 +243,21 @@ export function AiTab({
           ai.readinessNote !== null && (
             <p className="ai-proposal-note">{readinessText}</p>
           )}
+        {state !== "running" &&
+          ai.finished === "proposal" &&
+          proposal !== null && (
+            <p className="ai-proposal-note">
+              AI đã đề xuất xong lúc {formatTimestamp(proposal.created_at)}. Tóm
+              tắt ở bên dưới; đề xuất cho từng tiêu chí ở tab Chấm điểm, nơi
+              nhân viên quyết định mức.
+            </p>
+          )}
+        {state !== "running" && ai.finished === "screening" && (
+          <p className="ai-proposal-note">
+            AI đã đọc xong hồ sơ này cho lượt sàng lọc. Bạn có thể chạy đề xuất
+            AI theo bộ tiêu chí của hồ sơ.
+          </p>
+        )}
       </div>
 
       {state === "unavailable" && (
@@ -339,6 +365,9 @@ export function AiTab({
                   Phân bố xác suất các mức 1–5
                 </AccordionTrigger>
                 <AccordionContent>
+                  <p className="application-help">
+                    Dấu ✓ đánh dấu mức AI chọn cho từng tiêu chí.
+                  </p>
                   <table
                     className="ai-prob-table"
                     aria-label="Xác suất các mức theo tiêu chí"
@@ -363,18 +392,20 @@ export function AiTab({
                             {PROBABILITY_LEVELS.map((lvl) => {
                               const raw = item.probabilities?.[lvl] ?? 0;
                               const text = formatPercent(raw);
+                              // Bold alone is not read out: the name and a mark say it too.
+                              const chosen =
+                                item.level !== null &&
+                                String(item.level) === lvl;
                               return (
                                 <td
                                   key={lvl}
-                                  aria-label={`${title}, mức ${lvl}: ${text}`}
+                                  aria-label={`${title}, mức ${lvl}: ${text}${chosen ? " (AI chọn)" : ""}`}
                                   className={
-                                    item.level !== null &&
-                                    String(item.level) === lvl
-                                      ? "ai-prob-chosen"
-                                      : undefined
+                                    chosen ? "ai-prob-chosen" : undefined
                                   }
                                 >
                                   {text}
+                                  {chosen && <span aria-hidden="true"> ✓</span>}
                                 </td>
                               );
                             })}
