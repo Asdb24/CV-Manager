@@ -115,6 +115,7 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   1. PR #60 (log): Codex có một góp ý P2 (giá trị trong ngoặc kép kéo dài nhiều dòng có thể lọt nửa
      đầu vào `pg_restore.log`). Đã sửa và commit ở máy (`21f32d23`, chưa đẩy): che ngoặc kép trên
      cả đoạn trước khi tách dòng, cắt dòng tại dấu ngoặc còn mở; `test_safe_logging.py` 17 đạt.
+     Bản sao lưu: nhánh `wip/log-safety-codex-fix` trên GitHub (đẩy nhánh riêng không chạy CI).
      Nhưng `pytest tests/python` toàn bộ báo 34 lỗi chưa rõ nguyên nhân (lượt trước khi sửa: 2116
      đạt): tìm nguyên nhân, sửa, chạy lại, rồi đẩy lên, trả lời và đóng luồng góp ý của Codex.
   2. PR #61 (trợ năng) và PR #62 (truy vết): chờ Codex rà xong; sửa góp ý nếu có; xem CI của #61.
@@ -125,6 +126,11 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
      0,40/0,10 và các ghi chép STATUS này).
   5. Viết file md yêu cầu cho Gemini (mục còn lại của STATUS, nguyên tắc, cách kiểm tra từng việc,
      cách giao lại để Claude rà soát), rồi báo chủ dự án đường dẫn.
+  Lưu ở đâu (thư mục scratchpad của phiên có thể bị xóa khi khởi động lại máy): mọi nhánh đã đẩy
+  lên GitHub (`claude/batch-100`, `claude/log-safety`, `claude/a11y-new-screens`,
+  `claude/traceability`, `wip/log-safety-codex-fix`); worktree mất thì tạo lại từ các nhánh đó.
+  Báo cáo đo, 100 CV tổng hợp (`batch100-real`), kết quả rà mục 8 (`s8-audit.json`,
+  `s8-build.json`) ở `.local/batch100-keep` của worktree `project-audit-codex-review-535c72`.
   6. Việc cần chủ dự án: chạy `release.yml` bằng tay để có bộ cài (phân phối công khai, phải hỏi
      trước); thử trên máy Windows sạch; quyết giữ hay bỏ bản portable và các câu ở `PACKAGING.md`
      mục 15; test đầu-cuối `tests/ui/m1-evaluation.spec.ts` chạy trên máy chủ dự án; thử trợ năng
