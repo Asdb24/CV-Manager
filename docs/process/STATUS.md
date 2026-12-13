@@ -266,7 +266,8 @@ sẽ làm; mỗi mục một PR.
 
 - Test đầu-cuối trên dev stack thật (không giả lập API): làm một phần. `tests/ui/m1-evaluation.spec.ts`
   chạy trên dev stack thật cho luồng xem dữ kiện, chấm có trích dẫn, sửa và so sánh hai phiên bản;
-  spec này không có trong CI và cần chủ dự án đăng nhập để chạy. Còn lại: mở rộng cho các luồng sau
+  spec đọc tài khoản quản trị dev do `scripts.dev_stack` tạo (`.local/dev/admin.json`), nên chủ dự
+  án chạy trên máy mình; không có trong CI. Còn lại: mở rộng cho các luồng sau
   04/12 (tạo vị trí và bộ tiêu chí, nạp CV, lô sàng lọc và ước tính AI, chấm ẩn danh, kiểm công
   bằng, in PDF, xóa dữ liệu), chạy và ghi bằng chứng.
 - Quét lỗ hổng phụ thuộc: xong ở PR #49 (OSV cho `uv.lock` và `Cargo.lock`, `npm audit`), quét
@@ -343,5 +344,5 @@ cáo; dữ liệu mẫu chỉ là dữ liệu tổng hợp.
   phân phối lại mô hình LiquidAI d1-3B và DLL CUDA không còn chặn bộ cài. Còn cần chủ dự án đọc và
   chấp nhận điều khoản LFM Open License v1.0 và của NVIDIA, và xác nhận căn cứ phân phối các DLL
   VC++ lấy từ Visual Studio trên runner GitHub.
-- Chạy test đầu-cuối `tests/ui/m1-evaluation.spec.ts` trên dev stack thật (cần đăng nhập của chủ dự
-  án).
+- Chạy test đầu-cuối `tests/ui/m1-evaluation.spec.ts` trên dev stack thật trên máy mình: spec đọc tài
+  khoản quản trị dev do `scripts.dev_stack` tạo (`.local/dev/admin.json`); không có trong CI.
