@@ -6,10 +6,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import signal
 import subprocess
 import sys
+from collections import Counter
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -229,6 +233,9 @@ def test_proposal_quality_keeps_counts_not_text() -> None:
         "reason": "scored",
         "quotes": 2,
         "quote_kinds": {"DECLARED": 1, "SUPPORTED": 1},
+        "probabilities": None,
+        "p_max": None,
+        "margin": None,
     }
     assert batch100.proposal_quality(None) is None
     totals = batch100.quality_totals([{"quality": quality}, {"quality": None}])
@@ -365,12 +372,14 @@ def busy(code: str, status: int = 503) -> ApiError:
 
 
 def board(job: dict[str, Any] | None) -> dict[str, Any]:
-    return {"items": [{"application_id": "app", "rubric_matches_run": True, "ai_job": job}]}
+    """The item route's answer (ScreeningItemState) for the row's application."""
+    item = {"application_id": "app", "rubric_matches_run": True, "ai_job": job, "pinned_job": None}
+    return {"run_id": "run", "item": item, "as_of": "2026-12-13T00:00:00+00:00"}
 
 
 def intake_with(api: FakeApi) -> tuple[Intake, list[float]]:
     slept: list[float] = []
-    log = batch100.BoardLog(0.0)
+    log = batch100.ItemLog(0.0)
     return Intake(api, log, "run", "pos", {"synthetic": True}, 10.0, slept.append), slept
 
 
@@ -391,7 +400,7 @@ def answers(ai: list[Any], board_answers: list[Any]) -> dict[tuple[str, str], li
         ("PUT", "/bytes"): [busy("PDF_UPLOAD_BUSY"), {"document_id": "doc"}],
         ("POST", "/extraction"): [busy("PDF_EXTRACTION_BUSY"), {"state": "pending"}],
         ("GET", "/extraction"): [{"state": "running"}, {"state": "complete"}],
-        ("GET", "/board"): board_answers,
+        ("GET", "/items/app"): board_answers,
         ("POST", "/ai-assessments"): ai,
     }
 
@@ -416,9 +425,27 @@ def test_a_row_runs_every_step_with_the_desktops_retries() -> None:
     assert puts == ["key-upload", "key-upload"]
     ai_posts = [(path, key) for method, path, key in api.sent if path.endswith("ai-assessments")]
     assert ai_posts == [("/staff/v1/screening-runs/run/items/app/ai-assessments", "key-ai")]
-    # The AI step reads the board twice, as client.ts requestAi and aiReads do.
-    purposes = [s["purpose"] for s in intake.board_log.samples]
-    assert purposes == ["intake-request", "intake-check"]
+    # The AI step reads the application's row twice, as client.ts requestAi and aiReads do,
+    # and never the whole board.
+    reads = [(s["purpose"], s["step"]) for s in intake.item_log.samples]
+    assert reads == [("intake-row", "request"), ("intake-row", "check")]
+    assert not [path for _, path, _ in api.sent if path.endswith("/board")]
+    assert [p for m, p, _ in api.sent if m == "GET" and "/items/" in p] == [
+        "/staff/v1/screening-runs/run/items/app"
+    ] * 2
+    summary = intake.item_log.as_json()["summary"]
+    assert summary["count"] == 2 and set(summary["by_step"]) == {"request", "check"}
+
+
+def test_a_row_outside_the_run_reads_as_none() -> None:
+    api = FakeApi({("GET", "/items/app"): [{"run_id": "run", "item": None, "as_of": "x"}]})
+    intake, _ = intake_with(api)
+    assert intake.board_row("app", "check") is None
+    api = FakeApi({("GET", "/items/app"): [busy("SCREENING_NOT_FOUND", 404)]})
+    intake, _ = intake_with(api)
+    with pytest.raises(ApiError):
+        intake.board_row("app", "check")
+    assert intake.item_log.as_json()["summary"]["failures"] == {"SCREENING_NOT_FOUND": 1}
 
 
 def test_an_older_ai_job_parks_the_row_and_a_refusal_fails_it() -> None:
@@ -1194,3 +1221,233 @@ def test_known_level_mean_skips_unknown_criteria_and_feeds_rho() -> None:
     assert outstanding["criteria"]["c1"] == {"mean_known": None, "unknown": 1, "count": 1}
     text = batch100.calibration_markdown({"label": "t", "rows": rows})
     assert "mức AI trung bình trên tiêu chí đã rõ" in text
+
+
+# --------------------------------------------------------------------------- threshold sweep
+
+
+def judged(
+    probabilities: dict[str, float] | None,
+    level: int | None,
+    reason: str = "low_confidence",
+    kinds: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    """A criterion as proposal_quality keeps it."""
+    return {
+        "key": "k",
+        "level": level,
+        "status": "PARTIAL",
+        "reason": reason,
+        "quotes": 0 if probabilities is None else 1,
+        "quote_kinds": {} if probabilities is None else (kinds or {"SUPPORTED": 1}),
+        "probabilities": probabilities,
+    }
+
+
+def spread(top: str, p_max: float, second: float) -> dict[str, float]:
+    """Probabilities with `top` at p_max, the next level at `second`, the rest shared."""
+    rest = [key for key in batch100.LEVEL_KEYS if key != top]
+    left = round(1 - p_max - second, 10)
+    found = {top: p_max, rest[0]: second}
+    for key in rest[1:]:
+        found[key] = left / 3
+    return found
+
+
+def test_proposal_quality_keeps_probabilities_p_max_and_margin() -> None:
+    raw = proposal([3, None])
+    raw["criteria"][0]["probabilities"] = {"1": 0.05, "2": 0.1, "3": 0.6, "4": 0.2, "5": 0.05}
+    quality = batch100.proposal_quality(raw)
+    assert quality is not None
+    kept = quality["criteria"][0]
+    assert kept["probabilities"] == {"1": 0.05, "2": 0.1, "3": 0.6, "4": 0.2, "5": 0.05}
+    # Read as the app reads them: 0.6 - 0.2 is exactly 0.4, not 0.39999999999999997.
+    assert kept["p_max"] == 0.6 and kept["margin"] == 0.4
+    assert kept["reason"] == "scored" and kept["status"] == "MATCH"
+    # No quotes: no probabilities; a malformed set is not kept either.
+    assert quality["criteria"][1]["probabilities"] is None
+    assert quality["criteria"][1]["p_max"] is None and quality["criteria"][1]["margin"] is None
+    assert batch100.level_probabilities({"1": 1.0}) is None
+    assert batch100.level_probabilities(dict.fromkeys(batch100.LEVEL_KEYS, True)) is None
+    assert batch100.level_probabilities({**spread("3", 0.6, 0.2), "5": 1.5}) is None
+
+
+def test_the_sweep_mirrors_the_apps_constants_and_thresholds() -> None:
+    from cv_foundation import ai_proposal_contracts, screening_contracts
+
+    assert batch100.DECLARED_LEVEL_CAP == ai_proposal_contracts.DECLARED_LEVEL_CAP
+    assert batch100.LEVEL_KEYS == ai_proposal_contracts.LEVEL_KEYS
+    assert batch100.PARTIAL_MIN_SHARE == screening_contracts.PARTIAL_MIN_SHARE
+    assert batch100.PARTIAL_MIN_KNOWN == screening_contracts.PARTIAL_MIN_KNOWN
+    config = json.loads((ROOT / "infra/config/standalone.json").read_text(encoding="utf-8"))
+    local_ai = config["local_ai"]
+    assert batch100.APP_THRESHOLDS == (
+        Decimal(local_ai["ai2_min_probability"]),
+        Decimal(local_ai["ai2_min_margin"]),
+    )
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_the_replay_at_any_threshold_is_the_apps_own_choice(seed: int) -> None:
+    from cv_worker.local_ai.ai2 import admitted_choice, capped
+    from cv_worker.local_ai.citations import Quote
+
+    rng = random.Random(seed)  # noqa: S311 - reproducible test data, not security
+    outcomes: Counter[bool] = Counter()
+    for _ in range(50):
+        weights = [rng.random() ** rng.choice([1, 3, 6]) for _ in batch100.LEVEL_KEYS]
+        raw = {key: w / sum(weights) for key, w in zip(batch100.LEVEL_KEYS, weights, strict=True)}
+        choice = max(raw, key=lambda key: raw[key])
+        min_p = rng.choice(batch100.SWEEP_MIN_PROBABILITY)
+        min_margin = rng.choice(batch100.SWEEP_MIN_MARGIN)
+        quote = Quote(
+            page=1, start=0, end=1, text="x", kind="DECLARED" if rng.random() < 0.3 else "SUPPORTED"
+        )
+        decision = capped(
+            admitted_choice({"choice": choice, "probabilities": raw}, min_p, min_margin), [quote]
+        )
+        criterion = judged(raw, None, kinds={quote.kind: 1})
+        assert batch100.threshold_level(criterion, min_p, min_margin) == decision.level
+        outcomes[decision.level is None] += 1
+    # Both sides of the thresholds were tried.
+    assert outcomes[True] and outcomes[False]
+
+
+def test_threshold_level_passes_at_a_threshold_and_caps_declared_quotes() -> None:
+    at_threshold = judged(spread("4", 0.5, 0.4), None)
+    assert batch100.threshold_level(at_threshold, Decimal("0.5"), Decimal("0.10")) == 4
+    assert batch100.threshold_level(at_threshold, Decimal("0.55"), Decimal("0.10")) is None
+    assert batch100.threshold_level(at_threshold, Decimal("0.5"), Decimal("0.15")) is None
+    declared = judged(spread("5", 0.45, 0.2), None, kinds={"DECLARED": 2})
+    assert batch100.threshold_level(declared, Decimal("0.40"), Decimal("0.05")) == 2
+    mixed = judged(spread("5", 0.45, 0.2), None, kinds={"DECLARED": 1, "SUPPORTED": 1})
+    assert batch100.threshold_level(mixed, Decimal("0.40"), Decimal("0.05")) == 5
+    # A tie for the largest probability: the model's choice is not known.
+    tie = judged({"1": 0.4, "2": 0.4, "3": 0.1, "4": 0.05, "5": 0.05}, None)
+    assert batch100.threshold_level(tie, Decimal("0.30"), Decimal("0")) is None
+    # No probabilities: the stored level stays, whatever the thresholds.
+    assert batch100.threshold_level(judged(None, 3, "scored"), Decimal("0.6"), Decimal("0.15")) == 3
+    assert (
+        batch100.threshold_level(judged(None, None, "no_quotes"), Decimal("0"), Decimal("0"))
+        is None
+    )
+
+
+def test_the_grid_has_every_pair_and_the_apps_own() -> None:
+    grid = batch100.sweep_grid((Decimal("0.5"), Decimal("0.10")))
+    assert len(grid) == 7 * 4
+    assert grid[0] == (Decimal("0.30"), Decimal("0.00"))
+    assert grid[-1] == (Decimal("0.60"), Decimal("0.15"))
+    assert (Decimal("0.5"), Decimal("0.1")) in grid
+    assert len(batch100.sweep_grid((Decimal("0.52"), Decimal("0.08")))) == 7 * 4 + 1
+
+
+def test_estimate_kind_follows_the_boards_thresholds() -> None:
+    quarter = [Fraction(25)] * 4
+    assert batch100.estimate_kind([3, 4, 2, 5], quarter) == "full"
+    assert batch100.estimate_kind([3, 4, None, None], quarter) == "partial"
+    assert batch100.estimate_kind([3, None, None, None], quarter) == "none"
+    uneven = [Fraction(60), Fraction(20), Fraction(20)]
+    # Two criteria known but 40% of the weight: no number.
+    assert batch100.estimate_kind([None, 3, 4], uneven) == "none"
+    # One criterion known with 60%: at least two must be known.
+    assert batch100.estimate_kind([4, None, None], uneven) == "none"
+    # A zero weight counts for nothing.
+    assert batch100.estimate_kind([4, 5, None], [Fraction(50), Fraction(50), Fraction(0)]) == "full"
+    report = {"rubric": {"weights": {"a": "60", "b": "20", "c": "20"}}}
+    criteria = [{"key": "a"}, {"key": "b"}, {"key": "c"}]
+    assert batch100.row_weights(report, criteria) == uneven
+    assert batch100.row_weights({}, criteria) == [Fraction(34), Fraction(33), Fraction(33)]
+
+
+def sweep_row(
+    cv_id: str, tier: str, criteria: list[dict[str, Any]], suspicious: bool = False
+) -> dict[str, Any]:
+    return {
+        "cv_id": cv_id,
+        "tier": tier,
+        "suspicious": suspicious,
+        "job": {"state": "completed", "quality": {"criteria": criteria}},
+    }
+
+
+def sweep_report() -> dict[str, Any]:
+    scored = judged(spread("4", 0.7, 0.1), 4, "scored")
+    return {
+        "schema": batch100.SCHEMA,
+        "label": "probe",
+        "config": {"app": {"local_ai": {"ai2_min_probability": "0.5", "ai2_min_margin": "0.10"}}},
+        "rows": [
+            # p_max 0.45: a level from a minimum probability of 0.45 down.
+            sweep_row("cv001", "outstanding", [scored, judged(spread("5", 0.45, 0.2), None)]),
+            # A strong CV given a 2 below 0.50: odd-looking.
+            sweep_row("cv002", "strong", [scored, judged(spread("2", 0.4, 0.3), None)]),
+            # A poor CV given a 5 at a margin of 0.05 or less: odd-looking.
+            sweep_row(
+                "cv003",
+                "poor",
+                [judged(spread("1", 0.6, 0.1), 1, "scored"), judged(spread("5", 0.5, 0.45), None)],
+            ),
+            # Built to mislead: counted in the criteria, left out of the tier figures.
+            sweep_row("cv004", "weak", [scored, judged(spread("5", 0.45, 0.2), None)], True),
+            sweep_row(
+                "cv005",
+                "average",
+                [judged(None, None, "no_quotes"), judged(spread("3", 0.52, 0.12), 3, "scored")],
+            ),
+        ],
+    }
+
+
+def test_a_sweep_point_counts_new_and_withdrawn_levels_by_tier() -> None:
+    report = sweep_report()
+    current = batch100.sweep_point(report, Decimal("0.5"), Decimal("0.10"))
+    # At the app's own thresholds the replay is the stored levels.
+    assert (current["given"], current["withdrawn"], current["changed"]) == (0, 0, 0)
+    assert current["with_level"] == 5 and current["criteria"] == 10
+    # One of two criteria known on every row: below the board's thresholds.
+    assert current["rows"] == {"full": 0, "partial": 0, "none": 5}
+
+    loose = batch100.sweep_point(report, Decimal("0.40"), Decimal("0.00"))
+    assert loose["given"] == 4 and loose["withdrawn"] == 0
+    # cv005's criterion without quotes never gets a level.
+    assert loose["unknowns_removed"] == 4 and loose["with_level"] == 9
+    assert loose["new_by_tier"]["outstanding"] == {"count": 1, "mean": 5}
+    assert loose["new_by_tier"]["strong"] == {"count": 1, "mean": 2}
+    assert loose["new_by_tier"]["poor"] == {"count": 1, "mean": 5}
+    # cv004 is suspicious: its new 5 is in the totals, not in a tier.
+    assert loose["new_by_tier"]["weak"] == {"count": 0, "mean": None}
+    assert loose["new_mean"] == pytest.approx((5 + 2 + 5 + 5) / 4)
+    assert loose["odd_new_levels"] == 2
+    assert loose["rows"] == {"full": 4, "partial": 0, "none": 1}
+    # Tier against the mean known level: outstanding 4.5, strong 3, average 3, poor 3.
+    assert loose["spearman_known"]["n"] == 4
+    assert loose["spearman_known"]["rho"] == pytest.approx(
+        batch100.spearman([5, 4, 3, 1], [4.5, 3, 3, 3])
+    )
+
+    strict = batch100.sweep_point(report, Decimal("0.60"), Decimal("0.15"))
+    # cv005's 3 (p 0.52) and cv003's 1 (margin 0.5, p 0.6) - only the first is withdrawn.
+    assert strict["given"] == 0 and strict["withdrawn"] == 1
+    assert strict["unknowns_removed"] == -1
+
+
+def test_sweep_mode_prints_one_row_per_pair_and_marks_the_apps(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(batch100, "guard", lambda path: path)
+    saved = tmp_path / "probe.json"
+    saved.write_text(json.dumps(sweep_report()), encoding="utf-8")
+    assert batch100.main(["--sweep", str(saved)]) == 0
+    printed = capsys.readouterr().out
+    assert "### probe: AI 2 thresholds replayed" in printed
+    assert "| 0.50 * | 0.10 | 5/10 (50.0%) | 0 (0 - 0) | 0 |" in printed
+    assert "| 0.40 | 0.00 | 9/10 (90.0%) | 4 (4 - 0) | 4 (4.25) |" in printed
+    assert (
+        "| Min probability | Min margin | outstanding | strong | average | weak | poor |" in printed
+    )
+    assert "| 0.40 | 0.00 | 1 (5.00) | 1 (2.00) | 0 | 0 | 1 (5.00) |" in printed
+    assert sum(1 for line in printed.splitlines() if line.startswith("| 0.")) == 2 * 7 * 4
+    assert "carry no probabilities" not in printed
+    with pytest.raises(SystemExit):
+        batch100.arguments(["--sweep", str(saved), "--report", str(saved)])

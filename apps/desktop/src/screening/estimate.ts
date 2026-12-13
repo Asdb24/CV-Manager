@@ -6,7 +6,7 @@
  * tests run it directly.
  */
 
-import type { BoardRow } from "./client";
+import type { BoardRow, ScreeningBoard } from "./client";
 import type { EstimateBand } from "./matching";
 
 export type AiCoverage = NonNullable<BoardRow["ai_coverage"]>;
@@ -55,6 +55,13 @@ export function mandatoryNotes(coverage: AiCoverage): string[] {
       `AI đề xuất mức ${String(below.level)} ở tiêu chí bắt buộc “${below.title}” (yêu cầu từ mức ${String(below.minimum)}); nhân viên cần kiểm tra`,
     );
   return notes;
+}
+
+export type PartialRule = ScreeningBoard["partial_rule"];
+
+/** Which rows have a partial estimate, worded from the thresholds the server sent. */
+export function partialRuleText(rule: PartialRule): string {
+  return `Chỉ hồ sơ AI đã rõ từ ${String(rule.min_weight_percent)}% trọng số và ít nhất ${String(rule.min_known)} tiêu chí mới có ước tính`;
 }
 
 /** The heading of each group of the pending table. */

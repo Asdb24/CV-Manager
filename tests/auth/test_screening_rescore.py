@@ -56,7 +56,7 @@ from test_screening import (
     row_of,
 )
 
-HEAD = "0059_privacy_fence"
+HEAD = "0060_screening_board_v3"
 PREDECESSOR = "0055_integrity_signals"
 NEW_TITLE = "Kinh nghiệm thực hành theo bộ tiêu chí mới"
 WAIT_S = 30
@@ -560,10 +560,12 @@ def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> No
 
 
 def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment) -> None:
+    # 0060 replaced the board of 0056 with screening_board_v3 and the intake's item read.
     granted = (
         "screening_run_list_v2(uuid,integer)",
         "screening_run_rescore_v1(uuid,text,uuid,integer)",
-        "screening_board_v2(uuid,cv.digest)",
+        "screening_board_v3(uuid,cv.digest)",
+        "screening_item_state_v1(uuid,uuid)",
         "ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest)",
         "ai_job_replay_v2(uuid,uuid,uuid)",
         "ai_assessment_latest_v2(uuid)",
@@ -573,6 +575,9 @@ def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment
     withheld = (
         "screening_run_list_v1(uuid,integer)",
         "screening_board_v1(uuid,cv.digest)",
+        "screening_board_v2(uuid,cv.digest)",
+        "screening_board_rows_v1(uuid,cv.screening_run,cv.digest)",
+        "screening_document_v2(uuid,uuid,cv.digest,cv.file_intent)",
         "ai_assessment_latest_v1(uuid)",
         "report_summary_v1(uuid,uuid)",
         "report_rows_v1(uuid,uuid,text,text,uuid,integer)",

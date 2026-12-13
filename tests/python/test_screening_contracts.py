@@ -16,8 +16,11 @@ from cv_foundation.screening_contracts import (
     AiEstimate,
     AiPartialEstimate,
     BoardRow,
+    IntegrityKey,
     NewerRubric,
     ScreeningBoardSource,
+    ScreeningItemJobs,
+    ScreeningItemState,
     ScreeningProposalSource,
     ScreeningRunCreate,
     ai_estimate,
@@ -376,6 +379,27 @@ def test_the_thresholds_are_one_half_and_two_criteria() -> None:
     assert (PARTIAL_MIN_SHARE, PARTIAL_MIN_KNOWN) == (Fraction(1, 2), 2)
 
 
+def test_the_board_sends_the_thresholds_it_applies() -> None:
+    # The desktop words the rule from these fields, so a changed threshold changes them too.
+    rule = board(source([], uuid4())).partial_rule
+    assert rule.model_dump() == {
+        "min_known": PARTIAL_MIN_KNOWN,
+        "min_share": str(PARTIAL_MIN_SHARE),
+        "min_weight_percent": 50,
+    }
+    assert Fraction(rule.min_share) == PARTIAL_MIN_SHARE
+    assert rule.min_weight_percent >= PARTIAL_MIN_SHARE * 100
+
+
+def test_the_weight_threshold_in_words_is_rounded_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    from cv_foundation import screening_contracts
+
+    monkeypatch.setattr(screening_contracts, "PARTIAL_MIN_SHARE", Fraction(2, 3))
+    monkeypatch.setattr(screening_contracts, "PARTIAL_MIN_KNOWN", 3)
+    rule = screening_contracts.partial_rule()
+    assert (rule.min_known, rule.min_share, rule.min_weight_percent) == (3, "2/3", 67)
+
+
 def test_three_known_criteria_of_four_give_a_partial_estimate() -> None:
     estimate, partial, coverage = reading(
         QUARTERS, {"python": 5, "sql": None, "docker": 4, "english": 4}
@@ -536,3 +560,78 @@ def test_older_board_rows_still_validate() -> None:
     dumped = row.model_dump(mode="json")
     del dumped["ai_partial_estimate"], dumped["ai_coverage"]
     assert BoardRow.model_validate(dumped).ai_partial_estimate is None
+
+
+def test_the_integrity_key_stays_in_the_source() -> None:
+    """cv.screening_board_v3 adds each row's hint cache key; the API reads it and the board
+    row never carries it. A source without the key (null or absent) reads the same."""
+    rubric_id = uuid4()
+    document = uuid4()
+    keyed = item(rubric_id, levels={"a": 4, "b": 3})
+    keyed["integrity_key"] = {"document_id": str(document), "result_digest": "a" * 64}
+    plain = item(rubric_id, levels=None)
+    plain["integrity_key"] = None
+    absent = item(rubric_id, levels=None)
+    read = source([keyed, plain, absent], rubric_id)
+    assert read.items[0].integrity_key == IntegrityKey(document_id=document, result_digest="a" * 64)
+    assert read.items[1].integrity_key is None and read.items[2].integrity_key is None
+    result = board(read)
+    assert "integrity_key" not in BoardRow.model_fields
+    for row in result.items:
+        assert "integrity_key" not in row.model_dump(mode="json")
+    with pytest.raises(ValidationError):
+        ScreeningBoardSource.model_validate(
+            {
+                **read.model_dump(mode="json"),
+                "items": [{**keyed, "integrity_key": {"document_id": str(document)}}],
+            }
+        )
+
+
+def test_the_item_state_is_the_intakes_part_of_a_row_and_nothing_else() -> None:
+    job = {
+        "id": str(uuid4()),
+        "state": "queued",
+        "error_code": None,
+        "created_at": AT.isoformat(),
+        "source_document_id": str(uuid4()),
+        "started_at": None,
+        "finished_at": None,
+    }
+    application = uuid4()
+    state = ScreeningItemState.model_validate(
+        {
+            "run_id": str(uuid4()),
+            "item": {
+                "application_id": str(application),
+                "rubric_matches_run": False,
+                "ai_job": None,
+                "pinned_job": job,
+            },
+            "as_of": AT.isoformat(),
+        }
+    )
+    assert state.item is not None and state.item.pinned_job is not None
+    assert state.item.application_id == application
+    # No name, no contact, no estimate: exactly what intakeJob reads.
+    assert set(ScreeningItemJobs.model_fields) == {
+        "application_id",
+        "rubric_matches_run",
+        "ai_job",
+        "pinned_job",
+    }
+    empty = ScreeningItemState.model_validate(
+        {"run_id": str(uuid4()), "item": None, "as_of": AT.isoformat()}
+    )
+    assert empty.item is None
+    for wrong in ({"candidate_name": "x"}, {"rubric_matches_run": "true"}):
+        with pytest.raises(ValidationError):
+            ScreeningItemJobs.model_validate(
+                {
+                    "application_id": str(application),
+                    "rubric_matches_run": False,
+                    "ai_job": None,
+                    "pinned_job": None,
+                    **wrong,
+                }
+            )

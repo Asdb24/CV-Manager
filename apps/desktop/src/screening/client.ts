@@ -25,6 +25,8 @@ import {
 export type ScreeningRun = components["schemas"]["ScreeningRun"];
 export type ScreeningBoard = components["schemas"]["ScreeningBoard"];
 export type BoardRow = components["schemas"]["BoardRow"];
+export type ScreeningItemState = components["schemas"]["ScreeningItemState"];
+export type ScreeningItemJobs = components["schemas"]["ScreeningItemJobs"];
 export type IntakePreview = components["schemas"]["IntakePreview"];
 export type ScreeningRescoreResult =
   components["schemas"]["ScreeningRescoreResult"];
@@ -115,6 +117,26 @@ export async function getBoard(
       signal,
     }),
   );
+}
+
+/** One application of the run, for the intake: whether it is pinned to the run's
+ * rubric and its AI jobs, without reading the whole board. Null when it is not in
+ * the run or the staff member may not read it now (a row missing from the board). */
+export async function getItemState(
+  session: MemorySessionState,
+  runId: string,
+  applicationId: string,
+  signal: AbortSignal,
+): Promise<ScreeningItemJobs | null> {
+  const result = await call(() =>
+    session
+      .client()
+      .GET("/staff/v1/screening-runs/{run_id}/items/{application_id}", {
+        params: { path: { run_id: runId, application_id: applicationId } },
+        signal,
+      }),
+  );
+  return result.item;
 }
 
 /** A run on the position's newer rubric with the run's applications; nothing is
@@ -307,10 +329,10 @@ export function intakePorts(
     path: { candidate_id: candidate.id, document_id: documentId },
     query: { revision: candidate.revision },
   });
+  // The intake needs one row's AI jobs only: read that row, not the board.
   const boardRow = async (applicationId: string) =>
-    (await getBoard(session, context.runId, signal())).items.find(
-      (item) => item.application_id === applicationId,
-    );
+    (await getItemState(session, context.runId, applicationId, signal())) ??
+    undefined;
   return {
     newKey: () => crypto.randomUUID(),
     now: () => Date.now(),

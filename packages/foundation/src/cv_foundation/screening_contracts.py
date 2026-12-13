@@ -22,7 +22,7 @@ from fractions import Fraction
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, StrictInt, StrictStr
+from pydantic import AfterValidator, Field, StrictBool, StrictInt, StrictStr
 
 from cv_foundation.ai_proposal_contracts import AiJobState
 from cv_foundation.application_contracts import ApplicationStage
@@ -179,6 +179,14 @@ class ConfirmedSource(ClosedModel):
     ai_assisted: bool
 
 
+class IntegrityKey(ClosedModel):
+    """The review hints' cache key of a row (cv.integrity_board_v1's entry): the current CV
+    and the digest of its ready extraction under the parser definition."""
+
+    document_id: UUID
+    result_digest: str
+
+
 class BoardSourceRow(ClosedModel):
     application_id: UUID
     application_revision: int
@@ -195,6 +203,9 @@ class BoardSourceRow(ClosedModel):
     # The newest job and proposal on the run's rubric, whatever the application is pinned to.
     ai_proposal: ScreeningProposalSource | None
     assessment: ConfirmedSource | None
+    # For the API's review-hint cache only; never copied to a BoardRow. Null without a ready
+    # extraction of the current CV.
+    integrity_key: IntegrityKey | None = None
 
 
 class BoardRubric(ClosedModel):
@@ -213,7 +224,7 @@ class NewerRubric(ClosedModel):
 
 
 class ScreeningBoardSource(ClosedModel):
-    """What `cv.screening_board_v2` returns; the API turns it into `ScreeningBoard`."""
+    """What `cv.screening_board_v3` returns; the API turns it into `ScreeningBoard`."""
 
     run: ScreeningRun
     rubric: BoardRubric
@@ -334,13 +345,57 @@ class BoardRow(ClosedModel):
     pinned_job: ScreeningAiJob | None = None
 
 
+class PartialEstimateRule(ClosedModel):
+    """PARTIAL_MIN_KNOWN and PARTIAL_MIN_SHARE as the board applies them, so the desktop says
+    the rule the server uses: a partial estimate needs at least `min_known` known criteria
+    holding at least `min_share` (exact, as "1/2") of the weight, `min_weight_percent` rounded
+    up."""
+
+    min_known: StrictInt
+    min_share: str
+    min_weight_percent: StrictInt
+
+
+def partial_rule() -> PartialEstimateRule:
+    share = PARTIAL_MIN_SHARE
+    return PartialEstimateRule(
+        min_known=PARTIAL_MIN_KNOWN,
+        min_share=str(share),
+        # Rounded up: the words never promise an estimate below the threshold.
+        min_weight_percent=-(-share.numerator * 100 // share.denominator),
+    )
+
+
 class ScreeningBoard(ClosedModel):
     run: ScreeningRun
     items: list[BoardRow]
     # Median run time of recent finished AI jobs, for the ETA; null before the first one.
     ai_median_ms: StrictInt | None
     as_of: datetime
+    # The thresholds of `BoardRow.ai_partial_estimate`; the same on every board.
+    partial_rule: PartialEstimateRule
     newer_rubric: NewerRubric | None = None
+
+
+class ScreeningItemJobs(ClosedModel):
+    """What the intake needs of one row of the board: whether the application is pinned to
+    the run's rubric, its newest AI job on that rubric and, when pinned to another one, its
+    newest job there. No name, no contact, no estimate."""
+
+    application_id: UUID
+    rubric_matches_run: StrictBool
+    ai_job: ScreeningAiJob | None
+    pinned_job: ScreeningAiJob | None
+
+
+class ScreeningItemState(ClosedModel):
+    """One application of a run (`cv.screening_item_state_v1`). `item` is null when the
+    application is not in the run or the caller may not read it now, as a row missing from
+    the board."""
+
+    run_id: UUID
+    item: ScreeningItemJobs | None
+    as_of: datetime
 
 
 class ScreeningErrorRecord(ClosedModel):
@@ -531,5 +586,6 @@ def board(
         items=rows,
         ai_median_ms=source.ai_median_ms,
         as_of=source.as_of,
+        partial_rule=partial_rule(),
         newer_rubric=source.newer_rubric,
     )

@@ -1239,6 +1239,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/screening-runs/{run_id}/items/{application_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Item State */
+        get: operations["getScreeningItemState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/screening-runs/{run_id}/items/{application_id}/ai-assessments": {
         parameters: {
             query?: never;
@@ -3575,6 +3592,21 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * PartialEstimateRule
+         * @description PARTIAL_MIN_KNOWN and PARTIAL_MIN_SHARE as the board applies them, so the desktop says
+         *     the rule the server uses: a partial estimate needs at least `min_known` known criteria
+         *     holding at least `min_share` (exact, as "1/2") of the weight, `min_weight_percent` rounded
+         *     up.
+         */
+        PartialEstimateRule: {
+            /** Min Known */
+            min_known: number;
+            /** Min Share */
+            min_share: string;
+            /** Min Weight Percent */
+            min_weight_percent: number;
+        };
         /** PdfLifecycle */
         PdfLifecycle: {
             /** Document Revision */
@@ -4457,6 +4489,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["BoardRow"][];
             newer_rubric?: components["schemas"]["NewerRubric"] | null;
+            partial_rule: components["schemas"]["PartialEstimateRule"];
             run: components["schemas"]["ScreeningRun"];
         };
         /**
@@ -4520,6 +4553,23 @@ export interface components {
              */
             application_id: string;
         };
+        /**
+         * ScreeningItemJobs
+         * @description What the intake needs of one row of the board: whether the application is pinned to
+         *     the run's rubric, its newest AI job on that rubric and, when pinned to another one, its
+         *     newest job there. No name, no contact, no estimate.
+         */
+        ScreeningItemJobs: {
+            ai_job: components["schemas"]["ScreeningAiJob"] | null;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            pinned_job: components["schemas"]["ScreeningAiJob"] | null;
+            /** Rubric Matches Run */
+            rubric_matches_run: boolean;
+        };
         /** ScreeningItemResult */
         ScreeningItemResult: {
             /** Added */
@@ -4527,6 +4577,25 @@ export interface components {
             item: components["schemas"]["ScreeningItem"];
             /** Replayed */
             replayed: boolean;
+        };
+        /**
+         * ScreeningItemState
+         * @description One application of a run (`cv.screening_item_state_v1`). `item` is null when the
+         *     application is not in the run or the caller may not read it now, as a row missing from
+         *     the board.
+         */
+        ScreeningItemState: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            item: components["schemas"]["ScreeningItemJobs"] | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
         };
         /** ScreeningRescore */
         ScreeningRescore: {
@@ -11418,6 +11487,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScreeningItemResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningErrorRecord"];
+                };
+            };
+        };
+    };
+    getScreeningItemState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreeningItemState"];
                 };
             };
             /** @description Unauthorized */

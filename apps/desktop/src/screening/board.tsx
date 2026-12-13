@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Badge } from "@cv/ui/reference/components/ui/badge";
@@ -22,14 +22,18 @@ import {
   mandatoryNotes,
   PARTIAL_LABEL,
   partialLines,
+  partialRuleText,
+  type PartialRule,
 } from "./estimate";
 import {
   awaitsReading,
   confirmedRows,
   estimateBand,
   needsRunAi,
+  nextPollMs,
   pendingRows,
   progressText,
+  queueWorking,
   rankChanges,
   rankChangeText,
   type EstimateBand,
@@ -246,6 +250,7 @@ function RubricNotes({ row }: { row: BoardRow }) {
 function PendingTable({
   rows,
   runVersion,
+  partialRule,
   rerunning,
   onRerun,
   onReread,
@@ -257,6 +262,7 @@ function PendingTable({
 }: {
   rows: BoardRow[];
   runVersion: number;
+  partialRule: PartialRule;
   rerunning: string | null;
   onRerun: (row: BoardRow) => void;
   /** The rescore queue reads this row's CV again (it set the row aside). */
@@ -272,10 +278,10 @@ function PendingTable({
     <Table className="screening-table" aria-label="Hồ sơ chờ xác nhận">
       <TableCaption>
         Thứ tự theo ước tính của AI, chưa phải điểm. Ước tính chưa đủ chỉ tính
-        các tiêu chí AI đã rõ; “Chưa rõ” không được tính là 0. Chỉ hồ sơ AI đã
-        rõ từ một nửa trọng số và ít nhất 2 tiêu chí mới có ước tính; hồ sơ còn
-        lại xếp sau theo phần đã rõ, và thiếu thông tin không có nghĩa là hồ sơ
-        yếu. Nhân viên mở từng hồ sơ để chấm và xác nhận.
+        các tiêu chí AI đã rõ; “Chưa rõ” không được tính là 0.{" "}
+        {partialRuleText(partialRule)}; hồ sơ còn lại xếp sau theo phần đã rõ,
+        và thiếu thông tin không có nghĩa là hồ sơ yếu. Nhân viên mở từng hồ sơ
+        để chấm và xác nhận.
         {rows.some((row) => !row.rubric_matches_run) &&
           ` Hồ sơ gắn bộ tiêu chí phiên bản khác vẫn được chấm theo phiên bản đó: ước tính theo phiên bản ${String(runVersion)} ở đây chỉ để so thứ tự; muốn có đề xuất AI để chấm, mở chấm điểm rồi chạy AI ở đó.`}
         {changes &&
@@ -432,15 +438,38 @@ export function ScreeningBoardPage({
     queue?.snapshot ?? noSnapshot,
   );
 
+  // What runs in this window, read when the next board read is planned.
+  const activity = useRef({ intakeActive: false, queueBusy: false });
+  // Read the board now if the poll is waiting out an idle interval.
+  const wake = useRef<() => void>(() => undefined);
+
   useEffect(() => {
     if (blocked) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let latest: ScreeningBoard | null = null;
+    // A read is due: a timer runs, or the window is hidden and reads when shown.
+    let due = false;
+    let idle = false;
     const stopped = () => controller.signal.aborted;
+    // Every few seconds while something runs, much less often while nothing does,
+    // and not at all while the window is hidden.
+    const plan = () => {
+      if (stopped()) return;
+      due = true;
+      if (document.hidden) return;
+      const wait = nextPollMs(latest, activity.current, pollMs);
+      idle = wait > pollMs;
+      timer = setTimeout(() => void load(), wait);
+    };
     const load = async () => {
+      due = false;
+      idle = false;
+      clearTimeout(timer);
       try {
         const board = await getBoard(session, runId, controller.signal);
         if (controller.signal.aborted) return;
+        latest = board;
         setState({ kind: "ready", board });
         setNow(Date.now());
       } catch (error) {
@@ -454,12 +483,21 @@ export function ScreeningBoardPage({
           board: previous.kind === "loading" ? null : previous.board,
         }));
       }
-      if (!stopped()) timer = setTimeout(() => void load(), pollMs);
+      plan();
     };
+    const shown = () => {
+      if (!document.hidden && due) void load();
+    };
+    wake.current = () => {
+      if (due && idle) void load();
+    };
+    document.addEventListener("visibilitychange", shown);
     void load();
     return () => {
       controller.abort();
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", shown);
+      wake.current = () => undefined;
     };
   }, [session, runId, blocked, pollMs, attempt]);
 
@@ -511,6 +549,14 @@ export function ScreeningBoardPage({
       setAttempt((value) => value + 1);
     },
   });
+
+  const intakeActive = intake?.active ?? false;
+  const queueBusy = queueWorking({ ...aiQueue, active: autoQueue });
+  useEffect(() => {
+    activity.current = { intakeActive, queueBusy };
+    // Work that starts while the board waits out an idle interval reads it now.
+    if (intakeActive || queueBusy) wake.current();
+  }, [intakeActive, queueBusy]);
 
   async function rerun(row: BoardRow) {
     setRerunning(row.application_id);
@@ -666,6 +712,7 @@ export function ScreeningBoardPage({
               <PendingTable
                 rows={pending}
                 runVersion={board.run.rubric_version}
+                partialRule={board.partial_rule}
                 rerunning={rerunning}
                 onRerun={(row) => void rerun(row)}
                 onReread={(row) => {

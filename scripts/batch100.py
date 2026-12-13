@@ -4,6 +4,7 @@
         [--device cpu|cuda|auto] [--cvs N] [--source FOLDER] [--postgres-bin FOLDER]
         [--no-preview] [--rescore] [--keep]
     uv run --offline python -m scripts.batch100 --report A.json [B.json]
+    uv run --offline python -m scripts.batch100 --sweep A.json
 
 The run builds a throwaway standalone installation in the temporary folder (the payload of
 scripts/standalone_payload.py, the llama.cpp runtimes and the two models copied from
@@ -28,6 +29,11 @@ report adds `totals.calibration`: per tier the ước tính AI of the board (the
 levels totalled on the rubric, never a score), its rank correlation with the tiers, tiers out
 of order, and whether each suspicious CV got an integrity hint on the board. Everything is
 synthetic.
+
+Each proposal keeps, per criterion, AI 2's probabilities for levels 1-5 with the p_max and
+margin its thresholds read, the reason and the status (no CV text). `--sweep` replays a grid of
+thresholds on them (sweep_markdown): how many Chưa rõ would get a level, at which levels and
+tiers, and what the board would then estimate. It never changes the app's thresholds.
 """
 
 from __future__ import annotations
@@ -57,6 +63,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
@@ -394,13 +401,45 @@ def job_record(
     }
 
 
+LEVEL_KEYS: tuple[str, ...] = ("1", "2", "3", "4", "5")
+
+
+def level_probabilities(value: object) -> dict[str, Decimal] | None:
+    """AI 2's probabilities for levels "1".."5" as the app reads them (ai2._probability): each
+    float in its shortest decimal form, so 0.6 - 0.5 is exactly 0.1 at a margin threshold. None
+    when they are missing or not exactly those five finite numbers in [0, 1]."""
+    if not isinstance(value, dict) or set(value) != set(LEVEL_KEYS):
+        return None
+    exact: dict[str, Decimal] = {}
+    for key in LEVEL_KEYS:
+        number = value[key]
+        if isinstance(number, bool) or not isinstance(number, int | float):
+            return None
+        if not math.isfinite(float(number)) or not 0 <= float(number) <= 1:
+            return None
+        exact[key] = Decimal(repr(float(number)))
+    return exact
+
+
+def confidence(probabilities: dict[str, Decimal]) -> tuple[Decimal, Decimal]:
+    """(p_max, margin) as ai2.admitted_choice computes them: the largest probability and its
+    lead over the second largest."""
+    ranked = sorted(probabilities.values(), reverse=True)
+    return ranked[0], ranked[0] - ranked[1]
+
+
 def proposal_quality(proposal: dict[str, Any] | None) -> dict[str, Any] | None:
-    """What the run keeps of a proposal: no CV text, only counts, levels and versions."""
+    """What the run keeps of a proposal: no CV text, only counts, levels and versions, and per
+    criterion AI 2's probabilities with the p_max and margin its thresholds read (the app
+    stores only the probabilities, in cv.ai_assessment_proposal.criteria, and derives the other
+    two; `--sweep` replays the thresholds on them)."""
     if proposal is None:
         return None
     criteria = []
     for criterion in proposal.get("criteria", []):
         quotes = criterion.get("quotes", [])
+        probabilities = level_probabilities(criterion.get("probabilities"))
+        p_max, margin = confidence(probabilities) if probabilities else (None, None)
         criteria.append(
             {
                 "key": criterion.get("criterion_key"),
@@ -409,6 +448,13 @@ def proposal_quality(proposal: dict[str, Any] | None) -> dict[str, Any] | None:
                 "reason": criterion.get("reason"),
                 "quotes": len(quotes),
                 "quote_kinds": dict(sorted(Counter(str(q.get("kind")) for q in quotes).items())),
+                "probabilities": (
+                    None
+                    if probabilities is None
+                    else {key: float(value) for key, value in probabilities.items()}
+                ),
+                "p_max": None if p_max is None else float(p_max),
+                "margin": None if margin is None else float(margin),
             }
         )
     source = proposal.get("source") or {}
@@ -943,6 +989,7 @@ SUMMARY_ROWS: list[tuple[str, Callable[[dict[str, Any]], Any]]] = [
     ("Intake per CV p50 (s)", lambda r: _get(r, "totals", "intake_row_s", "p50")),
     ("Preview p50 / p95 (ms)", lambda r: _pair(r, "preview", "summary")),
     ("Board read p50 / p95 (ms)", lambda r: _pair(r, "board", "summary")),
+    ("Intake row read p50 / p95 (ms)", lambda r: _pair(r, "item", "summary")),
     ("Board read max (ms)", lambda r: _get(r, "board", "summary", "max")),
     ("Board rows at most", lambda r: _get(r, "board", "summary", "max_rows")),
     (
@@ -1247,6 +1294,253 @@ def report_markdown(reports: Sequence[dict[str, Any]]) -> str:
     return "\n\n".join(parts)
 
 
+# --------------------------------------------------------------------------- threshold sweep
+
+# AI 2 gives a level only when p_max >= the minimum probability and margin >= the minimum
+# margin (ai2.admitted_choice, local_ai.ai2_min_probability and ai2_min_margin). `--sweep`
+# replays other thresholds on the probabilities a report kept, for the owner to decide on: it
+# never changes the app's thresholds.
+SWEEP_MIN_PROBABILITY: tuple[Decimal, ...] = tuple(
+    Decimal("0.30") + Decimal("0.05") * step for step in range(7)
+)
+SWEEP_MIN_MARGIN: tuple[Decimal, ...] = tuple(Decimal("0.05") * step for step in range(4))
+# The app's thresholds (infra/config/*.json), for a report that did not record them.
+APP_THRESHOLDS = (Decimal("0.5"), Decimal("0.10"))
+# Mirrors of cv_foundation constants (ai_proposal_contracts.DECLARED_LEVEL_CAP,
+# screening_contracts.PARTIAL_MIN_SHARE and PARTIAL_MIN_KNOWN); a test keeps them equal.
+DECLARED_LEVEL_CAP = 2
+PARTIAL_MIN_SHARE = Fraction(1, 2)
+PARTIAL_MIN_KNOWN = 2
+# Levels that look out of place for a CV's tier, among the levels a threshold newly gives:
+# worth a look, not by themselves an error.
+ODD_LEVELS: dict[str, frozenset[int]] = {
+    "outstanding": frozenset({1, 2}),
+    "strong": frozenset({1, 2}),
+    "weak": frozenset({4, 5}),
+    "poor": frozenset({4, 5}),
+}
+
+
+def app_thresholds(report: dict[str, Any]) -> tuple[Decimal, Decimal]:
+    """The minimum probability and margin the measured app ran with."""
+    local_ai = _get(report, "config", "app", "local_ai")
+    try:
+        return (
+            Decimal(str(local_ai["ai2_min_probability"])),
+            Decimal(str(local_ai["ai2_min_margin"])),
+        )
+    except (KeyError, TypeError, InvalidOperation):
+        return APP_THRESHOLDS
+
+
+def sweep_grid(current: tuple[Decimal, Decimal]) -> list[tuple[Decimal, Decimal]]:
+    """Every minimum probability by every minimum margin, plus the app's own pair."""
+    grid = {(p, m) for p in SWEEP_MIN_PROBABILITY for m in SWEEP_MIN_MARGIN}
+    # A set of Decimals compares by value: 0.5 and 0.50 are one threshold.
+    grid.add(current)
+    return sorted(grid)
+
+
+def threshold_level(criterion: dict[str, Any], min_p: Decimal, min_margin: Decimal) -> int | None:
+    """The level a criterion would get at these thresholds, None for Chưa rõ: the argmax of its
+    probabilities when p_max >= min_p and margin >= min_margin (a value equal to a threshold
+    passes), held at DECLARED_LEVEL_CAP when every quote is DECLARED (ai2.capped). A criterion
+    without probabilities (no quotes, or a report from before they were kept) keeps its stored
+    level. A tie for p_max (margin 0) gives None: the model's choice between the tied levels is
+    not in the report."""
+    probabilities = level_probabilities(criterion.get("probabilities"))
+    if probabilities is None:
+        level = criterion.get("level")
+        return level if isinstance(level, int) else None
+    p_max, margin = confidence(probabilities)
+    if p_max < min_p or margin < min_margin:
+        return None
+    top = [key for key in LEVEL_KEYS if probabilities[key] == p_max]
+    if len(top) != 1:
+        return None
+    level = int(top[0])
+    kinds = criterion.get("quote_kinds") or {}
+    if set(kinds) == {"DECLARED"} and level > DECLARED_LEVEL_CAP:
+        return DECLARED_LEVEL_CAP
+    return level
+
+
+def row_weights(report: dict[str, Any], criteria: Sequence[dict[str, Any]]) -> list[Fraction]:
+    """Each criterion's rubric weight: the report's rubric when it recorded one, else the
+    generator's rule (split_weights over the criteria, in rubric order as the proposal lists
+    them)."""
+    stored = _get(report, "rubric", "weights")
+    if isinstance(stored, dict) and all(str(c.get("key")) in stored for c in criteria):
+        return [Fraction(str(stored[str(c.get("key"))])) for c in criteria]
+    return [Fraction(weight) for weight in split_weights(len(criteria))]
+
+
+def estimate_kind(levels: Sequence[int | None], weights: Sequence[Fraction]) -> str:
+    """What the board would show for these levels (screening_contracts.ai_reading): "full"
+    when every weighted criterion is known, "partial" past the PARTIAL_MIN_* thresholds,
+    else "none"."""
+    weighted = [(level, weight) for level, weight in zip(levels, weights, strict=True) if weight]
+    known = [weight for level, weight in weighted if level is not None]
+    total = sum((weight for _, weight in weighted), Fraction(0))
+    if not weighted:
+        return "none"
+    if len(known) == len(weighted):
+        return "full"
+    if len(known) >= PARTIAL_MIN_KNOWN and sum(known, Fraction(0)) >= PARTIAL_MIN_SHARE * total:
+        return "partial"
+    return "none"
+
+
+def sweep_point(report: dict[str, Any], min_p: Decimal, min_margin: Decimal) -> dict[str, Any]:
+    """The report's proposals replayed at one pair of thresholds, against the levels stored.
+
+    Every CV with a proposal counts in the criteria, unknowns and estimate rows. The tier
+    figures (new levels per tier, Spearman's rho of tier against the plain mean of the known
+    levels, odd-looking new levels) leave out the CVs built to be suspicious, as the
+    calibration does."""
+    criteria_total = with_level = given = withdrawn = changed = odd = 0
+    without_probabilities = 0
+    new_all: list[int] = []
+    new_by_tier: dict[str, list[int]] = {tier: [] for tier in TIERS}
+    pairs: list[tuple[float, float]] = []
+    kinds: Counter[str] = Counter()
+    for row in report.get("rows") or []:
+        criteria = _criteria(row)
+        if not criteria:
+            continue
+        tier = row.get("tier")
+        tiered = tier in TIERS and row.get("suspicious") is not True
+        levels: list[int | None] = []
+        for criterion in criteria:
+            stored = criterion.get("level")
+            before = stored if isinstance(stored, int) else None
+            after = threshold_level(criterion, min_p, min_margin)
+            levels.append(after)
+            criteria_total += 1
+            if criterion.get("reason") != "no_quotes" and criterion.get("probabilities") is None:
+                without_probabilities += 1
+            if after is not None:
+                with_level += 1
+            if before is None and after is not None:
+                given += 1
+                new_all.append(after)
+                if tiered:
+                    new_by_tier[tier].append(after)
+                    if after in ODD_LEVELS.get(tier, frozenset()):
+                        odd += 1
+            elif before is not None and after is None:
+                withdrawn += 1
+            elif before != after:
+                changed += 1
+        known = [level for level in levels if level is not None]
+        if tiered and known:
+            pairs.append((float(TIER_RANK[tier]), statistics.fmean(known)))
+        kinds[estimate_kind(levels, row_weights(report, criteria))] += 1
+    return {
+        "min_probability": str(min_p),
+        "min_margin": str(min_margin),
+        "criteria": criteria_total,
+        "with_level": with_level,
+        "without_probabilities": without_probabilities,
+        "given": given,
+        "withdrawn": withdrawn,
+        # A stored level the replay moves to another level: only a tie or a stale report.
+        "changed": changed,
+        "unknowns_removed": given - withdrawn,
+        "new_mean": statistics.fmean(new_all) if new_all else None,
+        "new_by_tier": {
+            tier: {"count": len(found), "mean": statistics.fmean(found) if found else None}
+            for tier, found in new_by_tier.items()
+        },
+        "spearman_known": {
+            "rho": spearman([p[0] for p in pairs], [p[1] for p in pairs]),
+            "n": len(pairs),
+        },
+        "odd_new_levels": odd,
+        "rows": {kind: kinds[kind] for kind in ("full", "partial", "none")},
+    }
+
+
+def sweep(report: dict[str, Any]) -> list[dict[str, Any]]:
+    current = app_thresholds(report)
+    points = []
+    for min_p, min_margin in sweep_grid(current):
+        point = sweep_point(report, min_p, min_margin)
+        point["current"] = min_p == current[0] and min_margin == current[1]
+        points.append(point)
+    return points
+
+
+def _mean_cell(count: int, mean: float | None) -> str:
+    return "0" if mean is None else f"{count} ({mean:.2f})"
+
+
+def sweep_markdown(report: dict[str, Any]) -> str:
+    """The sweep as two markdown tables: one row per pair of thresholds."""
+    points = sweep(report)
+    current = next(point for point in points if point["current"])
+    lines = [
+        f"### {report.get('label', '?')}: AI 2 thresholds replayed",
+        "",
+        "AI 2 gives a level (the argmax of its probabilities) only when p_max >= the minimum "
+        "probability and margin (p_max minus the second probability) >= the minimum margin; "
+        "otherwise the criterion is Chưa rõ (low_confidence). Replayed on the probabilities "
+        "this report kept; the app's thresholds are unchanged. New levels are Chưa rõ in the "
+        "report and given at that pair; withdrawn ones the reverse. Tier figures leave out the "
+        "CVs built to be suspicious. Odd-looking: a new 1-2 on an outstanding or strong CV, or "
+        "a new 4-5 on a weak or poor one. Full and partial estimate rows follow the board's "
+        f"rule (partial: at least {PARTIAL_MIN_KNOWN} criteria and {PARTIAL_MIN_SHARE} of the "
+        "weight known). * marks the app's thresholds.",
+        "",
+    ]
+    if current["without_probabilities"]:
+        lines += [
+            f"{current['without_probabilities']} criteria with quotes carry no probabilities "
+            "(a report made before they were kept); they keep their stored level at every "
+            "pair.",
+            "",
+        ]
+    if current["given"] or current["withdrawn"] or current["changed"]:
+        lines += [
+            "At the app's thresholds the replay differs from the stored levels on "
+            f"{current['given'] + current['withdrawn'] + current['changed']} criteria "
+            "(ties, or thresholds the report did not record).",
+            "",
+        ]
+    lines += [
+        "| Min probability | Min margin | Criteria with a level | Unknowns removed "
+        "(new - withdrawn) | New levels (mean) | Spearman rho, tier vs mean known level (n) "
+        "| Odd-looking new levels | Rows with a full estimate | Rows with a partial estimate |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for point in points:
+        share = point["with_level"] / point["criteria"] if point["criteria"] else 0.0
+        mark = " *" if point["current"] else ""
+        lines.append(
+            f"| {point['min_probability']}{mark} | {point['min_margin']} "
+            f"| {point['with_level']}/{point['criteria']} ({share:.1%}) "
+            f"| {point['unknowns_removed']} ({point['given']} - {point['withdrawn']}) "
+            f"| {_mean_cell(point['given'], point['new_mean'])} "
+            f"| {_rho(point, 'spearman_known')} | {point['odd_new_levels']} "
+            f"| {point['rows']['full']} | {point['rows']['partial']} |"
+        )
+    lines += [
+        "",
+        "New levels per tier: count (mean level).",
+        "",
+        "| Min probability | Min margin | " + " | ".join(TIERS) + " |",
+        "| --- | --- | " + " | ".join("---" for _ in TIERS) + " |",
+    ]
+    for point in points:
+        mark = " *" if point["current"] else ""
+        cells = " | ".join(
+            _mean_cell(point["new_by_tier"][tier]["count"], point["new_by_tier"][tier]["mean"])
+            for tier in TIERS
+        )
+        lines.append(f"| {point['min_probability']}{mark} | {point['min_margin']} | {cells} |")
+    return "\n".join(lines)
+
+
 # --------------------------------------------------------------------------- API client
 
 
@@ -1416,6 +1710,60 @@ class BoardLog:
             "columns": ["t_s", "purpose", "ms", "rows", "code"],
             "samples": [[s["t_s"], s["purpose"], s["ms"], s["rows"], s["code"]] for s in samples],
             "summary": board_summary(samples),
+        }
+
+
+class ItemLog:
+    """Every read of one application's row by the intake (client.ts getItemState, purpose
+    "intake-row"), apart from the board's reads: when, how long, for which step of the AI
+    request, and the refusal if any."""
+
+    def __init__(self, start: float) -> None:
+        self.start = start
+        self.samples: list[dict[str, Any]] = []
+        self.lock = threading.Lock()
+
+    def read(self, api: Api, run_id: str, application_id: str, step: str) -> dict[str, Any] | None:
+        """The application's ScreeningItemJobs, or None when it is not a row of the run."""
+        began = time.monotonic()
+        code: str | None = None
+        try:
+            state = api.request("GET", f"/staff/v1/screening-runs/{run_id}/items/{application_id}")
+            item = state.get("item")
+            return item if isinstance(item, dict) else None
+        except ApiError as error:
+            code = error.code
+            raise
+        finally:
+            ms = (time.monotonic() - began) * 1000
+            with self.lock:
+                self.samples.append(
+                    {
+                        "t_s": round(began - self.start, 2),
+                        "purpose": "intake-row",
+                        "step": step,
+                        "ms": round(ms, 1),
+                        "code": code,
+                    }
+                )
+
+    def as_json(self) -> dict[str, Any]:
+        with self.lock:
+            samples = list(self.samples)
+        ok = [s for s in samples if s["code"] is None]
+        by_step: dict[str, list[float]] = {}
+        for sample in ok:
+            by_step.setdefault(str(sample["step"]), []).append(float(sample["ms"]))
+        return {
+            "columns": ["t_s", "purpose", "step", "ms", "code"],
+            "samples": [[s["t_s"], s["purpose"], s["step"], s["ms"], s["code"]] for s in samples],
+            "summary": {
+                **latency_summary([float(s["ms"]) for s in ok]),
+                "failures": dict(
+                    sorted(Counter(str(s["code"]) for s in samples if s["code"]).items())
+                ),
+                "by_step": {name: latency_summary(v) for name, v in sorted(by_step.items())},
+            },
         }
 
 
@@ -1697,7 +2045,7 @@ class Intake:
     def __init__(
         self,
         api: Api,
-        board_log: BoardLog,
+        item_log: ItemLog,
         run_id: str,
         position_id: str,
         shared: dict[str, Any],
@@ -1705,7 +2053,7 @@ class Intake:
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.api = api
-        self.board_log = board_log
+        self.item_log = item_log
         self.run_id = run_id
         self.position_id = position_id
         self.shared = shared
@@ -1714,9 +2062,10 @@ class Intake:
 
     # ----- ports (client.ts intakePorts)
 
-    def board_row(self, application_id: str, purpose: str) -> dict[str, Any] | None:
-        board = self.board_log.read(self.api, self.run_id, purpose)
-        return next((i for i in board["items"] if i["application_id"] == application_id), None)
+    def board_row(self, application_id: str, step: str) -> dict[str, Any] | None:
+        """client.ts boardRow: the application's row of the run (its AI jobs only), read by
+        the item route, never the whole board."""
+        return self.item_log.read(self.api, self.run_id, application_id, step)
 
     def create_candidate(self, row: Row) -> dict[str, Any]:
         result = self.api.request(
@@ -1904,8 +2253,8 @@ class Intake:
             raise IntakeFailed("INTAKE_STATE_INVALID", False)
         busy: ApiError | None = None
         try:
-            # client.ts requestAi: the board decides which route the job goes through.
-            board_row = self.board_row(application_id, "intake-request")
+            # client.ts requestAi: the row decides which route the job goes through.
+            board_row = self.board_row(application_id, "request")
             if board_row is not None and not board_row.get("rubric_matches_run"):
                 path = f"/staff/v1/applications/{application_id}/ai-assessments"
                 record["route"] = "application"
@@ -1921,7 +2270,7 @@ class Intake:
                 raise
             busy = error
         # client.ts aiReads: the row is done only when the AI reads this row's CV.
-        found = intake_job(self.board_row(application_id, "intake-check"))
+        found = intake_job(self.board_row(application_id, "check"))
         if found is not None and found.get("source_document_id") == row.document_id:
             row.step = "done"
             row.parked_until = None
@@ -2085,6 +2434,7 @@ class Run:
         self.report: dict[str, Any] = {}
         self.rows: list[Row] = []
         self.board_log = BoardLog(self.start)
+        self.item_log = ItemLog(self.start)
         self.session = Session()
         self.install: Installation | None = None
         self.job: probe.OwnedJob | None = None
@@ -2119,6 +2469,7 @@ class Run:
             self.report["updated_at"] = now_iso()
             self.report["rows"] = [row.as_json() for row in self.rows]
             self.report["board"] = self.board_log.as_json()
+            self.report["item"] = self.item_log.as_json()
             self.report["memory"] = self.memory.as_json() if self.memory else None
             if self.vram is not None:
                 self.report["vram"] = self.vram.as_json()
@@ -2693,6 +3044,10 @@ class Run:
             self.sign_in(install, api)
             self.log("signed in as the first administrator")
             setup = self.position(api, inputs.fixture)
+            # The weights `--sweep` needs to tell a full or partial estimate.
+            self.report["rubric"] = {
+                "weights": {c["key"]: c["weight"] for c in setup["definition"]["criteria"]}
+            }
             shared = {
                 "source_kind": "staff_entry",
                 "source_description": f"Nhân viên nạp CV hàng loạt để đo tải {SYNTHETIC}",
@@ -2718,7 +3073,7 @@ class Run:
             self.poller.start()
             intake = Intake(
                 api,
-                self.board_log,
+                self.item_log,
                 run["id"],
                 setup["position_id"],
                 shared,
@@ -2920,6 +3275,12 @@ def arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
         description="Measure a batch of synthetic CVs through a throwaway installed app.",
     )
     parser.add_argument("--report", nargs="+", type=Path, help="print a table of these reports")
+    parser.add_argument(
+        "--sweep",
+        type=Path,
+        metavar="REPORT",
+        help="replay AI 2's thresholds on this report's probabilities and print the tables",
+    )
     parser.add_argument("--pdfs", type=Path, help="folder with the PDFs and manifest.json")
     parser.add_argument("--fixture", type=Path, help="ai_check fixture JSON the PDFs came from")
     parser.add_argument("--label", type=label, help="report name: .local/batch100/<label>.json")
@@ -2940,7 +3301,9 @@ def arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--keep", action="store_true", help="keep the temporary installation")
     parser.add_argument("--ai-timeout-minutes", type=float, default=900.0)
     args = parser.parse_args(argv)
-    if args.report:
+    if args.report and args.sweep:
+        parser.error("--report and --sweep go alone")
+    if args.report or args.sweep:
         return args
     missing = [name for name in ("pdfs", "fixture", "label") if getattr(args, name) is None]
     if missing:
@@ -2952,16 +3315,17 @@ def arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = arguments(argv)
-    if args.report:
-        reports = [json.loads(guard(path).read_text(encoding="utf-8")) for path in args.report]
-        for path, report in zip(args.report, reports, strict=True):
+    if args.report or args.sweep:
+        paths = args.report or [args.sweep]
+        reports = [json.loads(guard(path).read_text(encoding="utf-8")) for path in paths]
+        for path, report in zip(paths, reports, strict=True):
             if report.get("schema") != SCHEMA:
                 raise SystemExit(f"BATCH100_REPORT_UNKNOWN: {path}")
         # The tables carry Vietnamese text; a Windows console may default to a code page
         # that cannot print it.
         if isinstance(sys.stdout, io.TextIOWrapper):
             sys.stdout.reconfigure(encoding="utf-8")
-        print(report_markdown(reports))
+        print(sweep_markdown(reports[0]) if args.sweep else report_markdown(reports))
         return 0
     output = guard(OUTPUT / f"{args.label}.json")
     if output.exists():

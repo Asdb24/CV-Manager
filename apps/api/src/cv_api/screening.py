@@ -23,6 +23,7 @@ from cv_foundation.screening_contracts import (
     ScreeningErrorRecord,
     ScreeningItemAdd,
     ScreeningItemResult,
+    ScreeningItemState,
     ScreeningRescore,
     ScreeningRescoreResult,
     ScreeningRunCreate,
@@ -247,15 +248,30 @@ class Screening:
         with self.transaction(proof) as tx:
             source = ScreeningBoardSource.model_validate(
                 self.value(
-                    tx, "SELECT cv.screening_board_v2(%s,%s::cv.digest)", (run, self.definition)
+                    tx, "SELECT cv.screening_board_v3(%s,%s::cv.digest)", (run, self.definition)
                 )
             )
             # Signals only add a hint to a row: the board's order and content stay as read.
             summaries = (
-                {} if self.integrity is None else self.integrity.board(tx, run, self.definition)
+                {}
+                if self.integrity is None
+                else self.integrity.summaries(
+                    tx,
+                    [(i.application_id, i.integrity_key) for i in source.items if i.integrity_key],
+                    self.definition,
+                )
             )
             # Derived inside the transaction, returned only after the final authority check.
             result = board(source, summaries)
+        return result
+
+    def item_state(self, proof: str, run: UUID, application: UUID) -> ScreeningItemState:
+        """One application's AI jobs on the run, for the intake: no name, no estimate."""
+        with self.transaction(proof) as tx:
+            # Validated inside the transaction, returned only after the final authority check.
+            result = ScreeningItemState.model_validate(
+                self.value(tx, "SELECT cv.screening_item_state_v1(%s,%s)", (run, application))
+            )
         return result
 
     def authorize_preview(self, proof: str) -> None:

@@ -625,13 +625,33 @@ Nếu ứng dụng bị đóng giữa chừng, khi mở lại sẽ không còn k
 
 ### Bảng sàng lọc
 
-Bảng tự làm mới mỗi 5 giây và có hai phần:
+Bảng tự làm mới mỗi 5 giây khi còn việc đang chạy: AI đang đọc hoặc chờ đọc, CV đang tải lên
+hoặc đang trích xuất, hay lô đang nạp CV. Khi không còn việc gì, bảng chỉ làm mới khoảng 30 giây
+một lần. Bảng không làm mới khi cửa sổ ứng dụng bị ẩn, và đọc lại ngay khi cửa sổ hiện lại. Bảng
+có hai phần:
 
 - **Đã xác nhận ({n})**: hồ sơ nhân viên đã chấm, xếp theo tổng điểm đã chấm. Hồ sơ chưa đủ dữ
   liệu để tính tổng nằm cuối. Cột **Khuyến nghị** là khuyến nghị theo bản chấm của nhân viên.
 - **Chờ xác nhận — xếp theo ước tính AI ({n})**: thứ tự theo ước tính của AI, chưa phải điểm.
-  Cột **Ước tính AI** ghi "AI ước tính · chưa xác nhận" kèm số, hoặc "Chưa có". Khi AI để "Chưa
-  rõ" ở một tiêu chí có trọng số, dòng ghi "Có tiêu chí AI chưa rõ, không ước tính".
+  Phần này chia thành ba nhóm, mỗi nhóm có dòng tiêu đề kèm số hồ sơ:
+  - **Có ước tính AI ({n})**: cột **Ước tính AI** ghi "AI ước tính · chưa xác nhận" kèm số khi AI
+    đã rõ mọi tiêu chí có trọng số. Khi AI để "Chưa rõ" ở vài tiêu chí, cột ghi "AI ước tính ·
+    chưa đủ tiêu chí" kèm số, rồi "Ước tính trên các tiêu chí đã rõ ({k}/{n} tiêu chí) — chưa đủ"
+    và "Đã rõ {p}% trọng số. Chưa rõ: …". Số này chỉ tính các tiêu chí AI đã rõ; "Chưa rõ" không
+    được tính là 0. Hồ sơ chỉ có số này khi AI rõ đủ số tiêu chí và phần trọng số tối thiểu; ngưỡng
+    mặc định là ít nhất 2 tiêu chí và 50% trọng số, và dòng chú thích dưới bảng luôn ghi ngưỡng
+    đang áp dụng. Nhóm xếp theo số giảm dần; hai số bằng nhau thì hồ sơ AI rõ nhiều trọng số hơn đứng trước.
+  - **AI chưa rõ đủ tiêu chí để ước tính ({n})**: cột ghi "Chưa đủ để ước tính: AI mới rõ {k}
+    trong {n} tiêu chí ({p}% trọng số)" hoặc "AI chưa rõ tiêu chí nào, chưa ước tính". Nhóm xếp
+    theo phần trọng số AI đã rõ. Thiếu thông tin không có nghĩa là hồ sơ yếu: nhân viên mở hồ sơ
+    để chấm.
+  - **Chưa có đề xuất AI dùng được theo bộ tiêu chí này ({n})**: cột ghi "Chưa có", xếp theo thứ tự
+    nạp.
+
+  Với tiêu chí bắt buộc, cột ghi thêm "Tiêu chí bắt buộc chưa rõ: …" hoặc "AI đề xuất mức {n} ở
+  tiêu chí bắt buộc “…” (yêu cầu từ mức {m}); nhân viên cần kiểm tra". Các ghi chú này không đổi
+  số và không đổi thứ tự. Ước tính AI, đủ hay chưa đủ tiêu chí, không được lưu và không vào báo
+  cáo, CSV, PDF hay màn so sánh.
 
 Cách làm việc với bảng:
 

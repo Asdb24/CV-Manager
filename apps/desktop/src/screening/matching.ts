@@ -5,7 +5,7 @@
  */
 
 import type { Candidate } from "../candidates/client";
-import type { BoardRow } from "./client";
+import type { BoardRow, ScreeningBoard } from "./client";
 import type { IntakePerson } from "./orchestrator";
 
 export type StoredPdf = Readonly<{
@@ -381,7 +381,8 @@ export function rescoreTitle(sourceTitle: string, version: number): string {
 /** The job the intake asks for: on the run's rubric, or, for an application of an
  * earlier rubric, on that rubric (the one staff score it on). */
 export function intakeJob(
-  row: BoardRow | undefined,
+  row:
+    Pick<BoardRow, "rubric_matches_run" | "ai_job" | "pinned_job"> | undefined,
 ): BoardRow["ai_job"] | undefined {
   if (!row) return undefined;
   return row.rubric_matches_run ? row.ai_job : row.pinned_job;
@@ -415,6 +416,55 @@ export function readableNow(row: BoardRow, retrying: boolean): boolean {
     document.document_id !== null &&
     (awaitsReading(row) || (retrying && document.upload === "ready"))
   );
+}
+
+// --- Polling ----------------------------------------------------------------------------
+
+/** The longest wait between two board reads while nothing is running. */
+export const IDLE_POLL_MAX_MS = 60_000;
+
+/** The board shows work in progress: an AI job queued or running, a CV still being
+ * received or read. A CV nothing has read yet ("pending") is not: it may wait for
+ * staff for a long time. */
+function boardBusy(board: Pick<ScreeningBoard, "items">): boolean {
+  return board.items.some(
+    (row) =>
+      [row.ai_job, row.pinned_job].some(
+        (job) => job?.state === "queued" || job?.state === "running",
+      ) ||
+      row.document.upload === "receiving" ||
+      row.document.extraction === "running",
+  );
+}
+
+/** The rescore queue is at work: it runs in this window (a rescore run, a staff member
+ * who may write, the board not blocked), is not paused waiting for staff, and has rows
+ * left to send to the AI or to read. Rows it only counts are not work: a normal run, a
+ * read-only staff member or a pause leaves them as they are, so the board may wait. */
+export function queueWorking(
+  queue: Readonly<{
+    active: boolean;
+    paused: string | null;
+    waiting: number;
+    reading: number;
+  }>,
+): boolean {
+  return (
+    queue.active && queue.paused === null && queue.waiting + queue.reading > 0
+  );
+}
+
+/** The wait before the next board read: `pollMs` while something runs (on the
+ * board, in this window's intake or in the rescore queue), otherwise six times
+ * that, at least 30 s and at most IDLE_POLL_MAX_MS. */
+export function nextPollMs(
+  board: Pick<ScreeningBoard, "items"> | null,
+  activity: Readonly<{ intakeActive: boolean; queueBusy: boolean }>,
+  pollMs: number,
+): number {
+  if (activity.intakeActive || activity.queueBusy || !board || boardBusy(board))
+    return pollMs;
+  return Math.min(Math.max(pollMs * 6, 30_000), IDLE_POLL_MAX_MS);
 }
 
 export type RankChange = Readonly<{ before: number; after: number }>;

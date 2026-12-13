@@ -203,6 +203,7 @@ const BOARD: ScreeningBoard = {
   run: RUN,
   ai_median_ms: 150_000,
   as_of: AT,
+  partial_rule: { min_known: 2, min_share: "1/2", min_weight_percent: 50 },
   items: [
     boardRow(1, "Trần Thị Đã Chấm (hư cấu)", { confirmed: "3.10" }),
     boardRow(2, "Lê Văn Chưa Đủ (hư cấu)", { confirmed: null }),
@@ -650,6 +651,12 @@ test.describe.serial("Batch screening", () => {
           finished_at: null,
         };
       if (p.endsWith("/board")) return { ...BOARD, items: [] };
+      // The intake reads one row of the run, not the board.
+      if (
+        call.method === "GET" &&
+        /\/screening-runs\/[0-9a-f-]{36}\/items\/[0-9a-f-]{36}$/u.test(p)
+      )
+        return { run_id: RUN_ID, item: null, as_of: AT };
       return undefined;
     });
 
@@ -764,5 +771,16 @@ test.describe.serial("Batch screening", () => {
         (call.body as { application_id: string }).application_id === id(630),
     );
     expect(attached, "the duplicate application is attached").toBeTruthy();
+    // The AI step reads the application's row, never the whole board.
+    const reads = calls
+      .filter(
+        (call) =>
+          call.method === "GET" && /\/items\/[0-9a-f-]{36}$/u.test(call.path),
+      )
+      .map((call) => call.path.replace(/[0-9a-f-]{36}/gu, ":id"));
+    expect(reads.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(reads)).toEqual(
+      new Set(["/staff/v1/screening-runs/:id/items/:id"]),
+    );
   });
 });

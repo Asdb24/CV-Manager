@@ -6209,6 +6209,31 @@
         "title": "Page",
         "type": "object"
       },
+      "PartialEstimateRule": {
+        "additionalProperties": false,
+        "description": "PARTIAL_MIN_KNOWN and PARTIAL_MIN_SHARE as the board applies them, so the desktop says\nthe rule the server uses: a partial estimate needs at least `min_known` known criteria\nholding at least `min_share` (exact, as \"1/2\") of the weight, `min_weight_percent` rounded\nup.",
+        "properties": {
+          "min_known": {
+            "title": "Min Known",
+            "type": "integer"
+          },
+          "min_share": {
+            "title": "Min Share",
+            "type": "string"
+          },
+          "min_weight_percent": {
+            "title": "Min Weight Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_known",
+          "min_share",
+          "min_weight_percent"
+        ],
+        "title": "PartialEstimateRule",
+        "type": "object"
+      },
       "PdfLifecycle": {
         "additionalProperties": false,
         "properties": {
@@ -8833,6 +8858,9 @@
               }
             ]
           },
+          "partial_rule": {
+            "$ref": "#/components/schemas/PartialEstimateRule"
+          },
           "run": {
             "$ref": "#/components/schemas/ScreeningRun"
           }
@@ -8841,7 +8869,8 @@
           "run",
           "items",
           "ai_median_ms",
-          "as_of"
+          "as_of",
+          "partial_rule"
         ],
         "title": "ScreeningBoard",
         "type": "object"
@@ -9002,6 +9031,49 @@
         "title": "ScreeningItemAdd",
         "type": "object"
       },
+      "ScreeningItemJobs": {
+        "additionalProperties": false,
+        "description": "What the intake needs of one row of the board: whether the application is pinned to\nthe run's rubric, its newest AI job on that rubric and, when pinned to another one, its\nnewest job there. No name, no contact, no estimate.",
+        "properties": {
+          "ai_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningAiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "pinned_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningAiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rubric_matches_run": {
+            "title": "Rubric Matches Run",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "application_id",
+          "rubric_matches_run",
+          "ai_job",
+          "pinned_job"
+        ],
+        "title": "ScreeningItemJobs",
+        "type": "object"
+      },
       "ScreeningItemResult": {
         "additionalProperties": false,
         "properties": {
@@ -9023,6 +9095,39 @@
           "replayed"
         ],
         "title": "ScreeningItemResult",
+        "type": "object"
+      },
+      "ScreeningItemState": {
+        "additionalProperties": false,
+        "description": "One application of a run (`cv.screening_item_state_v1`). `item` is null when the\napplication is not in the run or the caller may not read it now, as a row missing from\nthe board.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningItemJobs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "item",
+          "as_of"
+        ],
+        "title": "ScreeningItemState",
         "type": "object"
       },
       "ScreeningRescore": {
@@ -19702,6 +19807,114 @@
           }
         ],
         "summary": "Add",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/screening-runs/{run_id}/items/{application_id}": {
+      "get": {
+        "operationId": "getScreeningItemState",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningItemState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Item State",
         "tags": [
           "staff"
         ]
