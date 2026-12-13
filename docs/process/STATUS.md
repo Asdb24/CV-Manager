@@ -28,7 +28,7 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 12/12/2026.
+đâu. Cập nhật lần cuối: 13/12/2026.
 
 - **Vừa merge vào `main` (12/12/2026):** mục 3 "Sao lưu và khôi phục" xong phần mã.
   - PR #56: lệnh `backup`, `backup-inspect`, `restore` (cả `--pre-upgrade` và cụm hỏng) và
@@ -66,14 +66,23 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   - bản thiết kế: `board-final-spec.json` trong thư mục scratchpad của phiên (bảng làm theo tập
     `cv.screening_board_v3` trong migration 0060, đọc một dòng cho màn nạp CV, poll thích ứng,
     ước tính một phần tính bằng phân số chính xác ở API);
-  - 14/12: đã viết xong (commit WIP trên nhánh): ước tính một phần (API, client, bảng ba nhóm,
+  - 13/12: đã viết xong (commit WIP trên nhánh): ước tính một phần (API, client, bảng ba nhóm,
     nhãn, hướng dẫn sử dụng), migration `0060` với `cv.screening_board_v3` làm theo tập và đọc
     một dòng cho màn nạp CV, poll 5 giây khi còn việc và 30 giây khi rảnh, script ghi xác suất
     từng mức và lệnh `--sweep`; ở máy: `tests/python` 2219, `tests/database` 94, `tests/auth` 744
     đều đạt;
-  - đang chạy lại 100 CV bằng GPU (`--label full100-cuda-v2`) để đo bảng mới và thu xác suất;
-    sau đó sweep ngưỡng rồi hỏi chủ dự án; chạy lại CPU; viết tài liệu kết quả; mở PR (PR lớn,
-    CI trên GitHub).
+  - chạy lại 100 CV bằng GPU với bảng mới (`full100-cuda-v2`, 13/12): 100/100 xong, không lỗi;
+    máy bận hơn lượt trước (AI 54 giây mỗi CV thay vì 38) nên bảng đọc lúc AI chạy p50 1,7 giây;
+    đo riêng trên máy rảnh ở 100 dòng: `screening_board_v3` p50 141 ms, bản cũ (v2 + gợi ý)
+    284 ms; phần lớn còn lại là kiểm quyền từng hồ sơ (`application_visible_v1`, khoảng 0,8 ms
+    mỗi hồ sơ, có ghi nghĩa vụ kiểm toán) nên giữ nguyên, không làm phương án B2;
+    tương quan hạng CV với thứ tự bảng 0,76;
+  - sweep ngưỡng AI 2 (`b100-sweep.md` trong `.local/batch100-keep` của worktree audit): ngưỡng
+    hiện tại 0,50/0,10 cho 200/400 tiêu chí có mức; 0,40/0,10 cho 257/400, tương quan 0,86, 1
+    mức mới trông lạ; 0,35/0,05 cho 295/400, tương quan 0,89, 2 mức lạ; **đang chờ chủ dự án
+    chọn**, chưa đổi cấu hình;
+  - đang chạy 100 CV bằng CPU (`full100-cpu-v2`, khoảng 8–10 giờ) để có số đo CPU đủ và kiểm lại
+    ngưỡng trên một lượt khác; sau đó viết tài liệu kết quả, mở PR (PR lớn, CI trên GitHub).
 - **Tiếp theo:** mục 8 (test đầu-cuối, quét phụ thuộc, rà
   log, rà trợ năng, bảng truy vết), cuối cùng là kiểm định trên máy Windows sạch.
 
