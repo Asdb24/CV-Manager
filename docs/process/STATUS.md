@@ -93,8 +93,12 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     được); tài liệu kết quả báo CPU từ lượt 20 CV đó cùng lượt 63 CV cũ (mã cũ, dừng giữa
     chừng); bằng chứng cả lô là hai lượt 100 CV bằng CUDA; sau đó mở PR (PR lớn, CI trên
     GitHub).
-- **Tiếp theo:** mục 8 (test đầu-cuối, quét phụ thuộc, rà
-  log, rà trợ năng, bảng truy vết), cuối cùng là kiểm định trên máy Windows sạch.
+- **Đang làm song song (13/12, tối):** PR #59 đã merge (`cb7f99f2`). Nhánh `claude/section8` (từ
+  `main`, worktree `s8` trong thư mục scratchpad của phiên) cho mục 8: rà log không lộ chữ CV hay
+  bí mật, rà trợ năng các màn hình mới, bảng truy vết yêu cầu, và sửa các mục "Còn lại" đã cũ
+  (danh mục giấy phép đã xong ở PR #44, quét lỗ hổng phụ thuộc đã xong ở PR #49).
+- **Tiếp theo:** test đầu-cuối trên dev stack thật (cần chủ dự án đăng nhập), cuối cùng là kiểm
+  định trên máy Windows sạch.
 
 ## Đã xong
 
