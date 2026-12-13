@@ -111,8 +111,24 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     kèm script kiểm, ghi kết quả quét phụ thuộc 13/12 (không có lỗ hổng mới), sửa các mục "Còn lại"
     đã cũ; PR nhỏ (`[skip ci]`).
   Sau khi merge: cập nhật các dòng MỘT PHẦN trong bảng truy vết trỏ tới các nhánh này.
-- **Tiếp theo:** test đầu-cuối trên dev stack thật (cần chủ dự án đăng nhập), cuối cùng là kiểm
-  định trên máy Windows sạch.
+- **Tạm dừng đêm 13→14/12 theo yêu cầu chủ dự án. Việc còn lại, theo thứ tự:**
+  1. PR #60 (log): Codex có một góp ý P2 (giá trị trong ngoặc kép kéo dài nhiều dòng có thể lọt nửa
+     đầu vào `pg_restore.log`). Đã sửa và commit ở máy (`21f32d23`, chưa đẩy): che ngoặc kép trên
+     cả đoạn trước khi tách dòng, cắt dòng tại dấu ngoặc còn mở; `test_safe_logging.py` 17 đạt.
+     Nhưng `pytest tests/python` toàn bộ báo 34 lỗi chưa rõ nguyên nhân (lượt trước khi sửa: 2116
+     đạt): tìm nguyên nhân, sửa, chạy lại, rồi đẩy lên, trả lời và đóng luồng góp ý của Codex.
+  2. PR #61 (trợ năng) và PR #62 (truy vết): chờ Codex rà xong; sửa góp ý nếu có; xem CI của #61.
+  3. Merge #60, #61, #62 khi Codex sạch trên commit cuối và chủ dự án đồng ý; sau đó cập nhật các
+     dòng MỘT PHẦN trong `TRUY_VET_YEU_CAU.md`.
+  4. Lượt CPU khoảng 20 CV (khoảng 2 giờ, chạy sao cho dừng sạch được), rồi viết tài liệu kết quả
+     lô 100 CV và mở PR nhánh `claude/batch-100` (PR lớn, CI trên GitHub; gộp cả đổi ngưỡng AI 2
+     0,40/0,10 và các ghi chép STATUS này).
+  5. Viết file md yêu cầu cho Gemini (mục còn lại của STATUS, nguyên tắc, cách kiểm tra từng việc,
+     cách giao lại để Claude rà soát), rồi báo chủ dự án đường dẫn.
+  6. Việc cần chủ dự án: chạy `release.yml` bằng tay để có bộ cài (phân phối công khai, phải hỏi
+     trước); thử trên máy Windows sạch; quyết giữ hay bỏ bản portable và các câu ở `PACKAGING.md`
+     mục 15; test đầu-cuối `tests/ui/m1-evaluation.spec.ts` chạy trên máy chủ dự án; thử trợ năng
+     trong trình duyệt ở 1280×800 và 1024×768.
 
 ## Đã xong
 
