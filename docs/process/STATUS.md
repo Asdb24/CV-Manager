@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật 11/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 12/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -28,46 +28,19 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 11/12/2026.
+đâu. Cập nhật lần cuối: 12/12/2026.
 
-- **Vừa merge vào `main` (10/12/2026):**
-  - PR #54: hàng rào quyền riêng tư, migration `0059_privacy_fence`. Mọi lần xóa, rút đồng ý và
-    thu hồi chính sách được ghi vào bảng `cv.privacy_fence` và vào tệp `erasure-journal.jsonl`
-    ngoài cơ sở dữ liệu, để một bản khôi phục cũ hơn được xóa lại;
-  - PR #53: hướng dẫn vận hành `docs/guide/HUONG_DAN_VAN_HANH.md`.
-- **Đang làm – PR B: lệnh sao lưu và khôi phục.** Nhánh `claude/backup-commands`, đã đẩy lên
-  GitHub, **PR #56** đang mở:
-  - `python -m cv_api.standalone backup`, `backup-inspect`, `restore` (`--from`,
-    `--pre-upgrade`, `--request`, `--pending`, `--accept-unsynced-journal` cho cụm hỏng) và
-    `recover-secrets`; `restore-state.json` để lần mở sau làm tiếp hoặc hoàn tác; không có
-    migration mới;
-  - bản thiết kế `docs/design/BACKUP_RESTORE.md` (revision 4, mục 10 ghi chỗ làm khác thiết kế);
-    mục 6, 8, 9 và 10 của hướng dẫn vận hành viết theo lệnh thật;
-  - rà soát độc lập tìm 21 lỗi, đã sửa hết; nặng nhất là bản sao lưu mang theo biên nhận lệnh
-    nhân viên (mã HMAC của mật khẩu), nay bị loại khỏi bản dump;
-  - sau đó đã sửa hai góp ý của Codex (chép tệp hồ sơ khi khôi phục phải ghi xuống đĩa trước
-    khi xác nhận; tài liệu bị cách ly sau thời điểm sao lưu được cách ly lại), sáu điểm của lượt
-    kiểm lại thứ hai, và lỗi CI: trên máy chạy nâng quyền, `recover-secrets` không khởi động được
-    `postgres --single` vì danh sách quyền mặc định của token không có tên người dùng;
-  - ở máy: `tests/python` 2092 đạt, `tests/standalone` 16 đạt, `tests/auth` 739 đạt;
-    `tests/database` 94 đạt trước các bản sửa (chúng không đổi SQL hay API);
-  - tiếp: chờ CI trên GitHub (lần đầu `recover-secrets` chạy khi nâng quyền) và Codex rà commit
-    cuối trên #56, rồi hỏi chủ dự án trước khi merge.
-- **PR C: màn sao lưu và khôi phục trong Cài đặt – xong ở máy, chưa đẩy.** Nhánh
-  `claude/backup-settings`, chồng lên `claude/backup-commands` (PR #56):
-  - vỏ Tauri: `jobs.rs` (khe việc nền chung, tách từ `models.rs`), `backups.rs` (sao lưu nền, kiểm
-    tra bản sao lưu, yêu cầu khôi phục với hộp hỏi Yes/No của Windows rồi đóng ứng dụng); lần mở
-    sau chạy `restore --pending` trên luồng riêng với cửa sổ `splash-restore.html`, rồi mới khởi
-    động runtime; mã lỗi khôi phục mới trong `failure_text`;
-  - Cài đặt: `settings/backup-panel.tsx`, `settings/backup.ts`; ghi rõ bản sao lưu không mã hóa
-    (kèm mã băm mật khẩu); nhắc xóa bản do ứng dụng tạo cũ hơn 30 ngày (nhớ trong
-    `backup-history.json`), không tự xóa; không có nút cho cụm hỏng hay `recover-secrets`;
-  - test: Rust 19 đạt (khe việc, tham số lệnh, kiểm đường dẫn, lịch sử, cổng khôi phục, mã lỗi),
-    node `tests/backup-view.mjs` 11 đạt (thêm vào CI); đã sửa 23 góp ý của lượt rà soát độc lập;
-  - chưa thử trên bản cài thật: sao lưu, xóa, khôi phục qua giao diện, mở lại, đăng nhập lại (cần
-    chủ dự án đăng nhập).
-- **Sau đó:** các việc còn lại ở phần "Còn lại" (lô 100 CV, test đầu-cuối, rà log, rà trợ năng,
-  bảng truy vết, kiểm định trên máy Windows sạch).
+- **Vừa merge vào `main` (12/12/2026):** mục 3 "Sao lưu và khôi phục" xong phần mã.
+  - PR #56: lệnh `backup`, `backup-inspect`, `restore` (cả `--pre-upgrade` và cụm hỏng) và
+    `recover-secrets`; bản thiết kế `docs/design/BACKUP_RESTORE.md`; mục 6, 8, 9, 10 của hướng dẫn
+    vận hành viết theo lệnh thật.
+  - PR #57: màn **Sao lưu và khôi phục** trong Cài đặt (sao lưu nền, kiểm tra bản sao lưu, khôi
+    phục ở lần mở sau, nhắc xóa bản cũ hơn 30 ngày). Codex không còn góp ý, CI trên GitHub xanh.
+  - PR #58: quy tắc CI trong mục "Cách làm tiếp" (PR nhỏ kiểm ở máy, PR lớn chạy trên GitHub).
+- **Chờ chủ dự án:** thử sao lưu, xóa, khôi phục, mở lại và đăng nhập lại trên bản cài thật (cần
+  chủ dự án đăng nhập).
+- **Tiếp theo:** mục 5 (lô 100 CV và đo tài nguyên), rồi mục 8 (test đầu-cuối, quét phụ thuộc, rà
+  log, rà trợ năng, bảng truy vết), cuối cùng là kiểm định trên máy Windows sạch.
 
 ## Đã xong
 
@@ -216,18 +189,17 @@ sẽ làm; mỗi mục một PR.
   xóa); danh sách hồ sơ hết hạn đồng ý để quản trị viên chọn xóa; test chứng minh xóa xong không
   còn dấu vết trong bảng và thư mục tài liệu.
 
-### 3. Sao lưu và khôi phục (phase 38)
+### 3. Sao lưu và khôi phục (phase 38) (xong, PR #54, #56, #57)
 
 - PR #54, migration `0059`: nhật ký xóa ngoài cơ sở dữ liệu, để bản sao lưu cũ hơn một lần xóa
   không làm sống lại dữ liệu đã xóa (DAT-007).
-- Chưa xong: PR #56 đang chờ merge; PR C đã làm xong ở máy và còn phải thử trực tiếp trên bản cài
-  thật khi chủ dự án đăng nhập.
 - PR #56: lệnh sao lưu cho quản trị viên ra thư mục tự chọn, lệnh khôi phục tại chỗ (cả lên cụm
   hỏng), `recover-secrets`, test sao lưu, xóa, khôi phục trên PostgreSQL thật. Thủ tục ở hướng dẫn
   vận hành mục 8.
-- PR C: màn **Sao lưu và khôi phục** trong Cài đặt cho quản trị viên; khôi phục chạy ở lần mở
+- PR #57: màn **Sao lưu và khôi phục** trong Cài đặt cho quản trị viên; khôi phục chạy ở lần mở
   sau; nhắc xóa bản sao lưu cũ hơn 30 ngày. Cụm hỏng và `recover-secrets` vẫn bằng lệnh.
 - Theo quyết định ngày 09/12/2026, không khôi phục sang máy hay tài khoản Windows khác.
+- Còn lại: chủ dự án thử trên bản cài thật; mã hóa bản sao lưu để PR sau.
 
 ### 4. Xuất PDF (REP-002) (xong, PR #38)
 
@@ -261,9 +233,9 @@ sẽ làm; mỗi mục một PR.
   - #43 bộ cài NSIS cho từng người dùng: `release.yml` build bộ cài, cài im lặng vào thư mục tên
     tiếng Việt, chạy thiết lập lần đầu qua UI Automation, đóng ứng dụng, gỡ cài đặt.
 - Gói mô hình AI: tải trong ứng dụng hoặc nhập từ USB (mục "Mô hình AI" trong Cài đặt).
+- Sao lưu và khôi phục (kèm lệnh `recover-secrets`) đã xong ở mục 3.
 - Còn lại theo thứ tự: danh mục văn bản giấy phép (bắt buộc trước khi tải bộ cài lên làm
-  artifact); nâng cấp; sao lưu và khôi phục
-  (kèm lệnh `recover-secrets`); bản portable nếu chủ dự án giữ; kiểm định trên máy Windows sạch.
+  artifact); bản portable nếu chủ dự án giữ; kiểm định trên máy Windows sạch.
 - Không dùng Docker. Không ký số; hướng dẫn cài ghi rõ cảnh báo SmartScreen.
 
 ### 7. Nâng cấp bản đã cài (phase 39, phần offline)
@@ -273,8 +245,8 @@ sẽ làm; mỗi mục một PR.
   đọc được; không sao lưu được thì không nâng cấp. Chỉ giữ một bản, tự xóa sau 7 ngày hoặc khi có
   ứng viên bị xóa sau lúc sao lưu (kiểm lúc khởi động, mỗi phút khi đang mở, và lúc đóng). Chi tiết
   ở `docs/architecture/PACKAGING.md` mục 11.
-- Còn lại: lệnh lùi về bản sao lưu này (làm cùng phần sao lưu và khôi phục, mục 3), và thử nâng cấp
-  giữa hai bộ cài thật khi có bản phát hành thứ hai.
+- Lệnh lùi về bản sao lưu này: `restore --pre-upgrade` (PR #56, hướng dẫn vận hành mục 8).
+- Còn lại: thử nâng cấp giữa hai bộ cài thật khi có bản phát hành thứ hai.
 
 ### 8. Bảo mật, kiểm thử và bàn giao (phase 33, 41, 43, 45)
 
@@ -283,8 +255,7 @@ sẽ làm; mỗi mục một PR.
   rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768).
 - Đã có: hướng dẫn sử dụng (`docs/guide/HUONG_DAN_SU_DUNG.md`) và hướng dẫn vận hành
   (`docs/guide/HUONG_DAN_VAN_HANH.md`: cài, dữ liệu nằm đâu, mô hình AI, GPU, nâng cấp, xóa dữ
-  liệu, sự cố). Còn lại: thêm phần sao lưu/khôi phục vào hướng dẫn vận hành khi chức năng đó xong;
-  bảng truy vết yêu cầu → mã/test/bằng chứng.
+  liệu, sao lưu và khôi phục, sự cố). Còn lại: bảng truy vết yêu cầu → mã/test/bằng chứng.
 - Kiểm định trên máy Windows sạch, ngắt mạng, cho cả bộ cài và bản portable (cần máy hoặc VM
   sạch).
 
