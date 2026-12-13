@@ -66,12 +66,14 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   - bản thiết kế: `board-final-spec.json` trong thư mục scratchpad của phiên (bảng làm theo tập
     `cv.screening_board_v3` trong migration 0060, đọc một dòng cho màn nạp CV, poll thích ứng,
     ước tính một phần tính bằng phân số chính xác ở API);
-  - đang dở (commit WIP): phần ước tính một phần đã viết một phần (scoring, contracts, client sinh
-    lại, thứ tự và nhãn trên bảng, test); chưa làm 0060, chưa làm ghi xác suất và `--sweep` trong
-    `scripts/batch100.py`; chưa chạy `tests/database`, `tests/auth`;
-  - làm tiếp: chạy lại workflow `board-build` (resume) hoặc làm tay theo bản thiết kế; rồi chạy lại
-    100 CV bằng GPU để đo bảng và thu xác suất; sweep ngưỡng rồi hỏi chủ dự án; chạy lại CPU nếu
-    cần; viết tài liệu kết quả và mở PR (PR lớn, CI trên GitHub).
+  - 14/12: đã viết xong (commit WIP trên nhánh): ước tính một phần (API, client, bảng ba nhóm,
+    nhãn, hướng dẫn sử dụng), migration `0060` với `cv.screening_board_v3` làm theo tập và đọc
+    một dòng cho màn nạp CV, poll 5 giây khi còn việc và 30 giây khi rảnh, script ghi xác suất
+    từng mức và lệnh `--sweep`; ở máy: `tests/python` 2219, `tests/database` 94, `tests/auth` 744
+    đều đạt;
+  - đang chạy lại 100 CV bằng GPU (`--label full100-cuda-v2`) để đo bảng mới và thu xác suất;
+    sau đó sweep ngưỡng rồi hỏi chủ dự án; chạy lại CPU; viết tài liệu kết quả; mở PR (PR lớn,
+    CI trên GitHub).
 - **Tiếp theo:** mục 8 (test đầu-cuối, quét phụ thuộc, rà
   log, rà trợ năng, bảng truy vết), cuối cùng là kiểm định trên máy Windows sạch.
 
