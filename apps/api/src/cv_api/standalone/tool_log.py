@@ -1,0 +1,50 @@
+"""The log of a pg_dump or pg_restore run, without the server's DETAIL and CONTEXT lines.
+
+When loading or reading fails, these programs print the server's whole error, and its DETAIL
+and CONTEXT fields hold row values ("Key (email)=(...)", "COPY candidate, line 3, column ...:
+"..."); the server's own log_error_verbosity=terse does not reach what a client prints. So the
+program's stderr goes to a pipe that a thread reads into memory, never to a file, and
+logs/<program>.log gets only what `cv_foundation.safe_logging.postgres_tool_log` keeps.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from cv_foundation.safe_logging import postgres_tool_log
+
+from cv_api.standalone.layout import Layout
+
+# More than any failing run prints; past it, the rest is read and dropped.
+MAX_BYTES = 1024 * 1024
+# The programs start no children of their own, so the pipe closes when they exit.
+DRAIN_SECONDS = 10.0
+
+
+@contextmanager
+def tool_log(layout: Layout, name: str) -> Iterator[int]:
+    """A pipe to give the program as its stderr; logs/<name>.log once the block ends, which
+    must be after the program has exited."""
+    read_end, write_end = os.pipe()
+    kept = bytearray()
+
+    def drain() -> None:
+        with os.fdopen(read_end, "rb", buffering=0) as stream:
+            for block in iter(lambda: stream.read(65536), b""):
+                kept.extend(block[: max(0, MAX_BYTES - len(kept))])
+
+    reader = threading.Thread(target=drain, name=f"{name}-stderr", daemon=True)
+    reader.start()
+    try:
+        yield write_end
+    finally:
+        os.close(write_end)
+        reader.join(DRAIN_SECONDS)
+        text = bytes(kept).decode("utf-8", "replace")
+        try:
+            (layout.logs / f"{name}.log").write_text(postgres_tool_log(text), encoding="utf-8")
+        except OSError:
+            pass

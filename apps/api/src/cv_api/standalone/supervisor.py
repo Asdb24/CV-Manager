@@ -72,6 +72,8 @@ class _Api:
     def __init__(self, layout: Layout, events: queue.Queue[tuple[str, str]], tag: str) -> None:
         self.layout = layout
         self.tag = tag
+        # Appended to across starts, so it is kept to two files of at most LOG_BYTES each.
+        cluster.rotate(layout.logs / "api.log")
         log = (layout.logs / "api.log").open("ab")
         try:
             self.process = subprocess.Popen(  # noqa: S603 - this interpreter and package

@@ -23,11 +23,12 @@ import argparse
 import json
 import os
 import sys
-import traceback
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from cv_foundation import safe_logging
 from cv_foundation.database import PersistenceError
 from cv_foundation.server import serve as run_server
 from cv_foundation.settings import Component, Profile, Settings, client_projection, load_settings
@@ -106,6 +107,9 @@ def _postgres_port(layout: Layout) -> int:
 def serve(layout: Layout) -> dict[str, Any]:
     from cv_api.app import create_app
 
+    # Before the app is built: a warning or a crashed thread while it starts goes to api.log
+    # without its message too.
+    safe_logging.install()
     settings = settings_of(layout)
     with serving(layout):
         os.environ[runtime.DATABASE_SECRET_ENV] = runtime.database_secret(
@@ -286,11 +290,16 @@ def main(arguments: list[str] | None = None) -> int:
     except StandaloneError as error:
         print(error.code, file=sys.stderr, flush=True)
         return REFUSED
-    except Exception:  # noqa: BLE001 - the shell needs one code; the cause goes to the log
+    except Exception as error:  # noqa: BLE001 - the shell needs one code; the cause to the log
+        # Types, codes and code locations only: a psycopg error's text holds its DETAIL line
+        # (key values) and an OSError's its file name, so neither message is written.
         try:
             log = args.data.resolve() / "logs" / "standalone-error.log"
             log.parent.mkdir(parents=True, exist_ok=True)
-            log.write_text(traceback.format_exc(), encoding="utf-8")
+            at = datetime.now(UTC).isoformat(timespec="seconds")
+            log.write_text(
+                f"{at} {args.command}\n{safe_logging.describe(error)}\n", encoding="utf-8"
+            )
         except OSError:
             pass
         print("INTERNAL_ERROR", file=sys.stderr, flush=True)

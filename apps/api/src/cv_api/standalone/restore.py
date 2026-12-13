@@ -67,6 +67,7 @@ from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.events import checkpoint, report
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
+from cv_api.standalone.tool_log import tool_log
 
 RESTORING, PREVIOUS, FAILED = "cv_manager_restore", "cv_manager_previous", "cv_manager_failed"
 PHASES = ("staging", "swapped", "confirmed", "reinitializing")
@@ -1031,7 +1032,9 @@ def _copy_dump(work: _Run) -> Path:
 
 
 def _tool(layout: Layout, name: str, arguments: list[str], password: str) -> str:
-    """Run a PostgreSQL program as the cluster administrator; its output, or RESTORE_FAILED."""
+    """Run a PostgreSQL program as the cluster administrator; its output, or RESTORE_FAILED.
+    Its stderr reaches logs/<name>.log without the server's DETAIL and CONTEXT lines, which
+    hold the values of a row that failed to load (tool_log)."""
     import subprocess
 
     environment = {
@@ -1040,7 +1043,7 @@ def _tool(layout: Layout, name: str, arguments: list[str], password: str) -> str
         "PGREQUIREAUTH": "scram-sha-256",
         "PGCONNECT_TIMEOUT": "10",
     }
-    with (layout.logs / f"{name}.log").open("w", encoding="utf-8") as log:
+    with tool_log(layout, name) as log:
         result = subprocess.run(  # noqa: S603 - a program of this installation, no shell
             [ansi_safe(layout.tool(name)), *arguments],
             check=False,

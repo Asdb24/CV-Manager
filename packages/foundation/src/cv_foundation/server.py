@@ -10,7 +10,24 @@ from pathlib import Path
 import uvicorn
 from fastapi import FastAPI
 
-from cv_foundation.settings import Component, Profile, Settings, load_settings
+from cv_foundation import safe_logging
+from cv_foundation.settings import Binding, Component, Profile, Settings, load_settings
+
+
+def uvicorn_config(app: FastAPI, settings: Settings, binding: Binding) -> uvicorn.Config:
+    """No access log (URLs carry search text and ids) and no logging configuration of
+    uvicorn's own: its error lines reach the `safe_logging` handler on the root logger."""
+    return uvicorn.Config(
+        app,
+        host=binding.host,
+        port=binding.port,
+        log_level="warning",
+        log_config=None,
+        access_log=False,
+        proxy_headers=False,
+        timeout_keep_alive=settings.network.keep_alive_seconds,
+        timeout_graceful_shutdown=settings.network.shutdown_timeout_ms // 1000,
+    )
 
 
 def serve(
@@ -22,7 +39,13 @@ def serve(
 ) -> None:
     """Serve on the configured loopback address. `bound` is called once this process holds
     the port, before the first request: an owner that waits for it knows the listener on that
-    port is this process and not another program that took the port first."""
+    port is this process and not another program that took the port first.
+
+    Every log line of this process goes through `safe_logging`: uvicorn gets no logging
+    configuration of its own, so its 'Exception in ASGI application' reaches the safe handler
+    on the root logger and never writes an exception's message (a validation error quotes its
+    input) to stderr, which the installed application keeps as logs/api.log."""
+    safe_logging.install()
     binding = (
         settings.network.api_binding
         if component == Component.API
@@ -38,18 +61,7 @@ def serve(
         sock.bind((binding.host, binding.port))
         if bound is not None:
             bound()
-        server = uvicorn.Server(
-            uvicorn.Config(
-                app,
-                host=binding.host,
-                port=binding.port,
-                log_level="warning",
-                access_log=False,
-                proxy_headers=False,
-                timeout_keep_alive=settings.network.keep_alive_seconds,
-                timeout_graceful_shutdown=settings.network.shutdown_timeout_ms // 1000,
-            )
-        )
+        server = uvicorn.Server(uvicorn_config(app, settings, binding))
         if owned_stdio:
 
             def watch_owner() -> None:

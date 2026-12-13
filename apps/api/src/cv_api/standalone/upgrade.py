@@ -35,6 +35,7 @@ from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
+from cv_api.standalone.tool_log import tool_log
 
 ARCHIVE, RECORD = "before-upgrade.dump", "before-upgrade.json"
 KEEP = timedelta(days=7)
@@ -69,13 +70,15 @@ def _tool(layout: Layout, name: str, arguments: list[str], password: str | None 
         environment.update(
             PGPASSWORD=password, PGREQUIREAUTH="scram-sha-256", PGCONNECT_TIMEOUT="10"
         )
-    with (layout.logs / f"{name}.log").open("w", encoding="utf-8") as output:
+    # Only the exit code is used: pg_dump writes to --file and pg_restore's listing is not
+    # needed. stderr reaches logs/<name>.log without the server's DETAIL lines (tool_log).
+    with tool_log(layout, name) as log:
         result = subprocess.run(  # noqa: S603 - a program of this installation, no shell
             [ansi_safe(layout.tool(name)), *arguments],
             check=False,
             stdin=subprocess.DEVNULL,
-            stdout=output,
-            stderr=subprocess.STDOUT,
+            stdout=subprocess.DEVNULL,
+            stderr=log,
             env=environment,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )

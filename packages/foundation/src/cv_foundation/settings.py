@@ -23,7 +23,9 @@ from pydantic_core import PydanticCustomError
 
 
 class ClosedModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    # A validation error's text never quotes the input it refused: the input may be a CV text
+    # or a candidate's details, and that text can reach a log (cv_foundation.safe_logging).
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
 class InfrastructureSettings(ClosedModel):

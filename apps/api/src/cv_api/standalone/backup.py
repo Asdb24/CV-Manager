@@ -50,6 +50,7 @@ from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.events import checkpoint, report
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
+from cv_api.standalone.tool_log import tool_log
 
 FORMAT = "cv-manager-backup/1"
 PREFIX = "cv-backup-"
@@ -524,8 +525,9 @@ def _write_failed(error: OSError) -> StandaloneError:
 
 def _dump(layout: Layout, port: int, password: str, snapshot: str, target: Path) -> tuple[int, str]:
     """pg_dump of the snapshot, streamed through Python into `target` and hashed on the way:
-    the destination's path never reaches a PostgreSQL program."""
-    with (layout.logs / "pg_dump.log").open("w", encoding="utf-8") as log:
+    the destination's path never reaches a PostgreSQL program. Its stderr reaches
+    logs/pg_dump.log without the server's DETAIL and CONTEXT lines (tool_log)."""
+    with tool_log(layout, "pg_dump") as log:
         process = subprocess.Popen(  # noqa: S603 - a program of this installation, no shell
             [
                 ansi_safe(layout.tool("pg_dump")),
@@ -572,7 +574,7 @@ def _dump(layout: Layout, port: int, password: str, snapshot: str, target: Path)
 def listable(layout: Layout, archive: Path) -> bool:
     """Whether pg_restore reads the archive's table of contents. The archive goes through
     stdin, so its path never has to be one PostgreSQL's programs can open."""
-    with (layout.logs / "pg_restore.log").open("w", encoding="utf-8") as log:
+    with tool_log(layout, "pg_restore") as log:
         process = subprocess.Popen(  # noqa: S603 - a program of this installation, no shell
             [ansi_safe(layout.tool("pg_restore")), "--list"],
             stdin=subprocess.PIPE,
