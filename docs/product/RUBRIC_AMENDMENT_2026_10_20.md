@@ -15,4 +15,4 @@ reference permission, release owner or historical gate changes. All model qualif
 STOP, and reference 9 GiB stays DEFERRED_NOT_APPROVED. Four-GiB/three-role planning does not
 authorize inference. Security, realm, privacy, manual stages and transaction invariants remain.
 
-The owned requirement-to-evidence ledger is [Phase 10 entry](../verification/phase-10/REQUIREMENTS.md).
+The owned requirement-to-evidence ledger is the Phase 10 entry (docs/verification/phase-10/REQUIREMENTS.md, not in this repository); the phase outcome is in [Phase 10 status](../phases/PHASE_10_STATUS.md).
