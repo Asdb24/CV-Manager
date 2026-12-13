@@ -258,8 +258,10 @@ hoặc nâng cấp; sai thì báo `PAYLOAD_INVALID`.
 Repo là public nên artifact của `release.yml` thực chất là phân phối công khai. Trước lần chạy đầu,
 `payload\licenses` phải đủ văn bản giấy phép của mọi thành phần (CPython, PostgreSQL, llama.cpp,
 LLVM OpenMP, VC++ theo danh sách REDIST của giấy phép Visual Studio của chủ dự án, psycopg LGPL-3.0
-giữ ở dạng tệp rời thay được, phông chữ). `scripts/licenses.py` chạy trên môi trường chỉ runtime và
-xuất văn bản giấy phép.
+giữ ở dạng tệp rời thay được, phông chữ). `scripts/release_licenses.py` (gọi từ
+`scripts/release_payload.py`) gom các văn bản đó vào `payload\licenses` kèm `README.txt` và dừng
+build khi thiếu văn bản; `scripts/licenses.py` chỉ ghi danh mục giấy phép của phụ thuộc đã cài vào
+`docs/architecture/DEPENDENCY_LICENSES.json`.
 
 ## 9. Bộ cài và workflow phát hành
 

@@ -215,7 +215,7 @@ sẽ làm; mỗi mục một PR.
   bộ nhớ của cả cây tiến trình (PostgreSQL, API, llama-server, desktop); ghi thêm VRAM khi chạy
   GPU.
 
-### 6. Đóng gói và bộ cài (phase 34–36, 40) (phần lớn đã xong)
+### 6. Đóng gói và bộ cài (phase 34–36, 40) (phần mã đã xong; còn việc chờ chủ dự án)
 
 - Bản thiết kế đã rà soát: [PACKAGING.md](../architecture/PACKAGING.md); câu hỏi cho chủ dự án ở
   mục 15 của tài liệu đó.
@@ -232,10 +232,22 @@ sẽ làm; mỗi mục một PR.
     kiểm WebView2.
   - #43 bộ cài NSIS cho từng người dùng: `release.yml` build bộ cài, cài im lặng vào thư mục tên
     tiếng Việt, chạy thiết lập lần đầu qua UI Automation, đóng ứng dụng, gỡ cài đặt.
-- Gói mô hình AI: tải trong ứng dụng hoặc nhập từ USB (mục "Mô hình AI" trong Cài đặt).
+- Gói mô hình AI (PR #45): tải trong ứng dụng hoặc nhập từ USB (mục "Mô hình AI" trong Cài đặt).
+  Runtime GPU chưa cài được trong ứng dụng; vẫn cài tay bằng `scripts.gpu_backend`.
+- Danh mục văn bản giấy phép (xong, PR #44): `scripts/release_licenses.py` gom giấy phép của mọi
+  thành phần vào `payload\licenses` kèm `README.txt`, thiếu văn bản thì dừng build; `release.yml`
+  kiểm các file đó sau khi cài.
 - Sao lưu và khôi phục (kèm lệnh `recover-secrets`) đã xong ở mục 3.
-- Còn lại theo thứ tự: danh mục văn bản giấy phép (bắt buộc trước khi tải bộ cài lên làm
-  artifact); bản portable nếu chủ dự án giữ; kiểm định trên máy Windows sạch.
+- Còn lại:
+  - Chưa có bộ cài để tải về: `release.yml` chưa từng được chạy bằng tay, mà chỉ lượt chạy tay mới
+    tải bộ cài lên làm artifact (kèm `SHA256SUMS.txt`, giữ 14 ngày). Repo công khai nên artifact là
+    bản phân phối công khai; hỏi chủ dự án trước khi chạy.
+  - Bản portable và các câu hỏi ở mục 15 của PACKAGING.md chờ chủ dự án. `release.yml` hiện chỉ
+    build bộ cài NSIS, chưa có job portable.
+  - Tài liệu đang mâu thuẫn về portable, cần chủ dự án chốt: phần quyết định ở đầu file này ghi
+    ngày 08/12 làm cả bộ cài và bản portable, còn mục này và PACKAGING.md (mục 1 và mục 15) ghi
+    "nếu chủ dự án giữ". Chốt xong thì sửa cả hai nơi.
+  - Kiểm định trên máy Windows sạch: chờ có bộ cài và máy của chủ dự án (xem mục 8).
 - Không dùng Docker. Không ký số; hướng dẫn cài ghi rõ cảnh báo SmartScreen.
 
 ### 7. Nâng cấp bản đã cài (phase 39, phần offline)
@@ -246,18 +258,33 @@ sẽ làm; mỗi mục một PR.
   ứng viên bị xóa sau lúc sao lưu (kiểm lúc khởi động, mỗi phút khi đang mở, và lúc đóng). Chi tiết
   ở `docs/architecture/PACKAGING.md` mục 11.
 - Lệnh lùi về bản sao lưu này: `restore --pre-upgrade` (PR #56, hướng dẫn vận hành mục 8).
-- Còn lại: thử nâng cấp giữa hai bộ cài thật khi có bản phát hành thứ hai.
+- Còn lại: thử nâng cấp giữa hai bộ cài thật. Việc này chờ có bản phát hành thứ hai: hiện chỉ có
+  phiên bản 0.1.0 và chưa có bộ cài nào được tải lên (mục 6). Test hiện tại giả lập "bản cũ" bằng
+  payload bỏ migration cuối (`tests/standalone/test_upgrade_backup.py`), không cài đè bộ cài thật.
 
 ### 8. Bảo mật, kiểm thử và bàn giao (phase 33, 41, 43, 45)
 
-- Test đầu-cuối trên dev stack thật (không giả lập API) cho cả luồng chấm điểm.
-- Quét lỗ hổng phụ thuộc (pip-audit, npm audit, cargo audit); rà log không chứa chữ CV hay bí mật;
-  rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768).
+- Test đầu-cuối trên dev stack thật (không giả lập API): làm một phần. `tests/ui/m1-evaluation.spec.ts`
+  chạy trên dev stack thật cho luồng xem dữ kiện, chấm có trích dẫn, sửa và so sánh hai phiên bản;
+  spec này không có trong CI và cần chủ dự án đăng nhập để chạy. Còn lại: mở rộng cho các luồng sau
+  04/12 (tạo vị trí và bộ tiêu chí, nạp CV, lô sàng lọc và ước tính AI, chấm ẩn danh, kiểm công
+  bằng, in PDF, xóa dữ liệu), chạy và ghi bằng chứng.
+- Quét lỗ hổng phụ thuộc: xong ở PR #49 (OSV cho `uv.lock` và `Cargo.lock`, `npm audit`), quét
+  lại ngày 13/12/2026; kết quả, từng thông báo và ngoại lệ (glib 0.18 chỉ Linux, hai crate không
+  còn bảo trì) ghi ở [DEPENDENCY_SCAN.md](DEPENDENCY_SCAN.md). Chưa có bước quét tự động trong CI.
+- Rà log không chứa chữ CV hay bí mật: đang làm ở nhánh `claude/log-safety`, chưa merge.
+- Rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768): đang làm ở nhánh
+  `claude/a11y-new-screens`, chưa merge.
 - Đã có: hướng dẫn sử dụng (`docs/guide/HUONG_DAN_SU_DUNG.md`) và hướng dẫn vận hành
   (`docs/guide/HUONG_DAN_VAN_HANH.md`: cài, dữ liệu nằm đâu, mô hình AI, GPU, nâng cấp, xóa dữ
-  liệu, sao lưu và khôi phục, sự cố). Còn lại: bảng truy vết yêu cầu → mã/test/bằng chứng.
-- Kiểm định trên máy Windows sạch, ngắt mạng, cho cả bộ cài và bản portable (cần máy hoặc VM
-  sạch).
+  liệu, sao lưu và khôi phục, sự cố).
+- Bảng truy vết yêu cầu → mã/test/bằng chứng (xong, 13/12/2026):
+  [TRUY_VET_YEU_CAU.md](../product/TRUY_VET_YEU_CAU.md), một dòng cho mỗi ID trong ACCEPTANCE_LEDGER
+  (93 ID: 47 XONG, 18 MỘT PHẦN, 2 CHỜ CHỦ DỰ ÁN, 15 BỎ, 1 KHÔNG CHẠY, 10 QUY TRÌNH) và một bảng
+  phụ cho các yêu cầu không có ID gốc. `scripts/traceability_check.py` kiểm bảng và các liên kết
+  trong `docs/product`, `docs/process`; CI chạy nó qua `tests/python/test_traceability.py`.
+- Kiểm định trên máy Windows sạch, ngắt mạng (bộ cài, và bản portable nếu giữ): chờ chủ dự án, cần
+  bộ cài tải về được (mục 6) và máy hoặc VM sạch.
 
 ## Cách làm tiếp
 
@@ -305,8 +332,16 @@ cáo; dữ liệu mẫu chỉ là dữ liệu tổng hợp.
 
 ## Việc của chủ dự án
 
-- Đổi mật khẩu tài khoản demo đã lộ trong chat trước đây.
+- Đổi mật khẩu tài khoản demo đã lộ trong chat trước đây (chưa có xác nhận đã đổi).
+- Quyết định có chạy `release.yml` bằng tay để có bộ cài tải về không (artifact công khai, giữ 14
+  ngày).
+- Chốt giữ hay bỏ bản portable và trả lời các câu ở mục 15 của
+  [PACKAGING.md](../architecture/PACKAGING.md) (portable, quên mật khẩu quản trị viên, giấy phép, máy
+  sạch); tài liệu đang mâu thuẫn về portable (xem mục 6 phần "Còn lại").
 - Chuẩn bị một máy hoặc máy ảo Windows 11 sạch để thử bộ cài khi có artifact.
-- Xác nhận được phép phân phối lại mô hình LiquidAI d1-3B (giấy phép LFM Open License v1.0) và các
-  DLL CUDA của NVIDIA trong bộ cài; nếu không, bộ cài chỉ kèm runtime CPU và người dùng tự cài
-  runtime GPU.
+- Giấy phép: bộ cài hiện chỉ kèm runtime CPU, còn mô hình được tải hoặc nhập riêng, nên câu hỏi
+  phân phối lại mô hình LiquidAI d1-3B và DLL CUDA không còn chặn bộ cài. Còn cần chủ dự án đọc và
+  chấp nhận điều khoản LFM Open License v1.0 và của NVIDIA, và xác nhận căn cứ phân phối các DLL
+  VC++ lấy từ Visual Studio trên runner GitHub.
+- Chạy test đầu-cuối `tests/ui/m1-evaluation.spec.ts` trên dev stack thật (cần đăng nhập của chủ dự
+  án).
