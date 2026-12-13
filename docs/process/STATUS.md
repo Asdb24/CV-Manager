@@ -93,10 +93,16 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     được); tài liệu kết quả báo CPU từ lượt 20 CV đó cùng lượt 63 CV cũ (mã cũ, dừng giữa
     chừng); bằng chứng cả lô là hai lượt 100 CV bằng CUDA; sau đó mở PR (PR lớn, CI trên
     GitHub).
-- **Đang làm song song (13/12, tối):** PR #59 đã merge (`cb7f99f2`). Nhánh `claude/section8` (từ
-  `main`, worktree `s8` trong thư mục scratchpad của phiên) cho mục 8: rà log không lộ chữ CV hay
-  bí mật, rà trợ năng các màn hình mới, bảng truy vết yêu cầu, và sửa các mục "Còn lại" đã cũ
-  (danh mục giấy phép đã xong ở PR #44, quét lỗ hổng phụ thuộc đã xong ở PR #49).
+- **Đang làm song song (13/12, tối):** PR #59 đã merge (`cb7f99f2`). Rà mục 8 xong (log, trợ
+  năng, mục cũ trong STATUS, truy vết; 20 phát hiện đã kiểm chứng), đang làm ba nhánh từ `main`,
+  mỗi nhánh một worktree trong thư mục scratchpad của phiên:
+  - `claude/log-safety` (`s8-logs`): 4 chỗ log có thể lộ nội dung lỗi (traceback của API, runner
+    AI, `standalone-error.log`, `pg_restore.log`); PR lớn, CI trên GitHub;
+  - `claude/a11y-new-screens` (`s8-a11y`): 16 lỗi trợ năng ở các màn mới (focus, thông báo, nhãn,
+    1024×768); PR lớn, CI trên GitHub;
+  - `claude/traceability` (`s8`): bảng truy vết `docs/product/TRUY_VET_YEU_CAU.md` (93 yêu cầu),
+    script kiểm, ghi kết quả quét phụ thuộc, sửa các mục "Còn lại" đã cũ (giấy phép xong ở PR #44,
+    quét phụ thuộc ở PR #49); PR nhỏ.
 - **Tiếp theo:** test đầu-cuối trên dev stack thật (cần chủ dự án đăng nhập), cuối cùng là kiểm
   định trên máy Windows sạch.
 
