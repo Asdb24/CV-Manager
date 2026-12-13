@@ -93,7 +93,7 @@ ngoài, và điểm số là một con số khó kiểm chứng.
   Đã tuyển, Không tiếp tục) có lý do và lịch sử.
 - **Sàng lọc lô:** kéo thả tối đa 100 CV vào một vị trí. Ứng dụng đọc sẵn tên và liên hệ để nhân viên
   xác nhận, rồi lần lượt tạo ứng viên, hồ sơ, tải CV, trích xuất và gửi AI. Bảng xếp hạng tự cập
-  nhật mỗi 5 giây.
+  nhật mỗi 5 giây khi còn việc đang chạy, 30 giây khi không còn việc gì.
 
 ### Đánh giá hồ sơ
 
