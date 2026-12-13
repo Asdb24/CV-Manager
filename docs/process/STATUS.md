@@ -101,16 +101,16 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     được); tài liệu kết quả báo CPU từ lượt 20 CV đó cùng lượt 63 CV cũ (mã cũ, dừng giữa
     chừng); bằng chứng cả lô là hai lượt 100 CV bằng CUDA; sau đó mở PR (PR lớn, CI trên
     GitHub).
-- **Đang làm song song (13/12, tối):** PR #59 đã merge (`cb7f99f2`). Rà mục 8 xong (log, trợ
-  năng, mục cũ trong STATUS, truy vết; 20 phát hiện đã kiểm chứng), đang làm ba nhánh từ `main`,
-  mỗi nhánh một worktree trong thư mục scratchpad của phiên:
-  - `claude/log-safety` (`s8-logs`): 4 chỗ log có thể lộ nội dung lỗi (traceback của API, runner
-    AI, `standalone-error.log`, `pg_restore.log`); PR lớn, CI trên GitHub;
-  - `claude/a11y-new-screens` (`s8-a11y`): 16 lỗi trợ năng ở các màn mới (focus, thông báo, nhãn,
-    1024×768); PR lớn, CI trên GitHub;
-  - `claude/traceability` (`s8`): bảng truy vết `docs/product/TRUY_VET_YEU_CAU.md` (93 yêu cầu),
-    script kiểm, ghi kết quả quét phụ thuộc, sửa các mục "Còn lại" đã cũ (giấy phép xong ở PR #44,
-    quét phụ thuộc ở PR #49); PR nhỏ.
+- **Mục 8 (13–14/12):** PR #59 đã merge (`cb7f99f2`). Rà mục 8 (20 phát hiện đã kiểm chứng), làm
+  ba nhánh, mỗi nhánh có một lượt rà soát độc lập và đã sửa theo góp ý; đã mở PR, chờ Codex và CI:
+  - PR #60 `claude/log-safety`: log chỉ ghi loại lỗi, mã và vị trí mã, không ghi nội dung lỗi;
+    `pg_dump`/`pg_restore` chỉ giữ dòng của chính chương trình; PR lớn, CI trên GitHub;
+  - PR #61 `claude/a11y-new-screens`: 16 lỗi trợ năng ở các màn mới; PR lớn, CI trên GitHub; còn
+    cần thử trong trình duyệt ở 1280×800 và 1024×768;
+  - PR #62 `claude/traceability`: bảng truy vết `docs/product/TRUY_VET_YEU_CAU.md` (93 yêu cầu)
+    kèm script kiểm, ghi kết quả quét phụ thuộc 13/12 (không có lỗ hổng mới), sửa các mục "Còn lại"
+    đã cũ; PR nhỏ (`[skip ci]`).
+  Sau khi merge: cập nhật các dòng MỘT PHẦN trong bảng truy vết trỏ tới các nhánh này.
 - **Tiếp theo:** test đầu-cuối trên dev stack thật (cần chủ dự án đăng nhập), cuối cùng là kiểm
   định trên máy Windows sạch.
 
