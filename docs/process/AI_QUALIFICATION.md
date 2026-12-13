@@ -27,13 +27,22 @@ Staff confirm or override every proposed level, and overrides require a reason. 
 never change an application stage and never publish anything.
 
 AI 2 returns Unknown when the criterion has no validated quote (the model is not called), when
-the highest probability over the five level labels is below 0.5, or when the gap between the
+the highest probability over the five level labels is below 0.40, or when the gap between the
 highest and second-highest probability is below 0.10. A value exactly at a threshold yields a
 level. When every validated quote of a criterion is DECLARED (the CV only lists the skill), a
 level above 2 is not proposed: the level is held at 2 and marked `declared_only`. The worker,
 not a model, marks a criterion's status UNKNOWN when AI 1's status cannot be checked against
 the validated quotes. Both rules come from the owner's scoring spec
 (`AI_CV_Intelligence_PRD_Chi_Tiet.md`, version 1.0, 21/11/2026, sections 8.2, 9.2 and 10.5).
+
+The spec set the minimum probability at 0.5. On 13/12/2026 the owner lowered it to 0.40 and
+kept the margin at 0.10, after a replay of AI 2's kept probabilities on 100 synthetic CVs
+written from outstanding to poor (`scripts/batch100.py --sweep`, four criteria each, GPU run):
+criteria with a level went from 200 to 257 of 400, the rank correlation between a CV's
+intended tier and its mean known level from 0.75 to 0.86, and one of the 57 new levels looked
+out of place for its tier (a low level on a strong CV or a high level on a weak one). Criteria
+without evidence stay Unknown: no poor CV gained a level. The threshold was chosen on the same
+CVs it was measured on; results recorded before 13/12/2026 used 0.5.
 
 The two models are loaded one after the other, never at the same time.
 
@@ -44,7 +53,7 @@ Before the holdout run, the following are fixed and recorded in one manifest:
 - SHA-256 of the `llama-server` executable and both GGUF files, and the llama.cpp release tag;
 - prompt template versions, the JSON schema, decoding parameters (temperature 0, seed, threads,
   context size, output token limits);
-- Unknown thresholds (0.5 and 0.10) and the DECLARED-only level cap (2);
+- Unknown thresholds (0.40 and 0.10; 0.5 before 13/12/2026) and the DECLARED-only level cap (2);
 - the time budget per CV (`task_base_ms`, `task_per_request_ms`, `task_per_criterion_ms`);
 - the prohibited-attribute term list and the quote normalisation rule;
 - the rules applied to AI 1's answer: the characters display text may hold, that a display

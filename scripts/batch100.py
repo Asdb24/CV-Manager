@@ -1305,7 +1305,7 @@ SWEEP_MIN_PROBABILITY: tuple[Decimal, ...] = tuple(
 )
 SWEEP_MIN_MARGIN: tuple[Decimal, ...] = tuple(Decimal("0.05") * step for step in range(4))
 # The app's thresholds (infra/config/*.json), for a report that did not record them.
-APP_THRESHOLDS = (Decimal("0.5"), Decimal("0.10"))
+APP_THRESHOLDS = (Decimal("0.40"), Decimal("0.10"))
 # Mirrors of cv_foundation constants (ai_proposal_contracts.DECLARED_LEVEL_CAP,
 # screening_contracts.PARTIAL_MIN_SHARE and PARTIAL_MIN_KNOWN); a test keeps them equal.
 DECLARED_LEVEL_CAP = 2

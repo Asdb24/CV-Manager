@@ -60,6 +60,11 @@ tiến trình riêng do Rust giám sát mà không viết lại.
    kiện chất lượng nhưng chậm hơn do hỏi lại từng tiêu chí riêng. Giữ m2-v14. Về thời gian, vẫn
    giữ R3 (mỗi CV xong trong `task_budget_ms` của nó, ngân sách tăng theo số tiêu chí) và R2 (bộ
    nhớ). `ai_check.py` vẫn báo CV/giờ để theo dõi, nhưng con số này không còn là điều kiện đạt.
+10. Ngưỡng xác suất AI 2 (chủ dự án quyết ngày 13/12/2026: "Đổi sang 0,40/0,10").
+   `ai2_min_probability` từ 0,5 (đặc tả 8.2, 10.5) xuống 0,40, giữ `ai2_min_margin` 0,10, sau
+   sweep `scripts/batch100.py --sweep` trên 100 CV tổng hợp: tiêu chí có mức từ 200 lên 257 trên
+   400, tương quan hạng 0,75 lên 0,86, 1/57 mức mới trông lạ. Các lượt đo ghi trước ngày này
+   (r1–r10, GPU_DEVICE, batch100) dùng 0,5.
 
 ## Kiểu dữ liệu và chữ ký
 
@@ -79,7 +84,7 @@ class LocalAISettings(ClosedModel):
     startup_timeout_ms: int
     request_timeout_ms: int
     task_timeout_ms: int  # ≤ 600 000, mặc định 180 000
-    ai2_min_probability: Decimal  # "0.5"
+    ai2_min_probability: Decimal  # "0.40" (0.5 tới 13/12/2026, quyết định 10)
     ai2_min_margin: Decimal  # "0.10"
     quotes_per_criterion: int  # 3
 ```

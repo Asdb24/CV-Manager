@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật 12/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 13/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -24,6 +24,9 @@ Quyết định của chủ dự án còn hiệu lực:
   - khôi phục khi cụm cơ sở dữ liệu hỏng là một lệnh trong hướng dẫn vận hành, không phải nút trên
     hộp báo lỗi;
   - chỉ khôi phục tại chỗ, không khôi phục sang máy hay tài khoản Windows khác.
+- Ngưỡng AI 2 (13/12/2026): xác suất tối thiểu 0,40 (đặc tả ghi 0,5), giữ chênh lệch 0,10;
+  chọn sau sweep trên 100 CV tổng hợp (lượt GPU `full100-cuda-v2`), xem
+  [AI_QUALIFICATION.md](AI_QUALIFICATION.md). Kết quả ghi trước 13/12/2026 dùng 0,5.
 
 ## Đang làm
 
@@ -77,12 +80,19 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     284 ms; phần lớn còn lại là kiểm quyền từng hồ sơ (`application_visible_v1`, khoảng 0,8 ms
     mỗi hồ sơ, có ghi nghĩa vụ kiểm toán) nên giữ nguyên, không làm phương án B2;
     tương quan hạng CV với thứ tự bảng 0,76;
-  - sweep ngưỡng AI 2 (`b100-sweep.md` trong `.local/batch100-keep` của worktree audit): ngưỡng
-    hiện tại 0,50/0,10 cho 200/400 tiêu chí có mức; 0,40/0,10 cho 257/400, tương quan 0,86, 1
-    mức mới trông lạ; 0,35/0,05 cho 295/400, tương quan 0,89, 2 mức lạ; **đang chờ chủ dự án
-    chọn**, chưa đổi cấu hình;
-  - đang chạy 100 CV bằng CPU (`full100-cpu-v2`, khoảng 8–10 giờ) để có số đo CPU đủ và kiểm lại
-    ngưỡng trên một lượt khác; sau đó viết tài liệu kết quả, mở PR (PR lớn, CI trên GitHub).
+  - sweep ngưỡng AI 2 (`b100-sweep.md` trong `.local/batch100-keep` của worktree audit): ở
+    0,50/0,10 có 200/400 tiêu chí có mức, tương quan 0,75; 0,40/0,10 cho 257/400, tương quan
+    0,86, 1 mức mới trông lạ; 0,35/0,05 cho 295/400, tương quan 0,89, 2 mức lạ. **Chủ dự án
+    chọn 0,40/0,10 (13/12/2026)**; đã đổi ba tệp `infra/config/*.json`, `APP_THRESHOLDS` trong
+    `scripts/batch100.py`, test và tài liệu; `tests/python` 2252 đạt;
+  - lượt CPU 100 CV mới (`full100-cpu-v2`) đã dừng tối 13/12 theo yêu cầu chủ dự án (máy cần
+    nghỉ, lượt này cần 8–10 giờ): xong nạp 100 CV, AI mới xong 1 CV; báo cáo ghi `aborted`;
+    trình chạy không nhận Ctrl+C gửi từ ngoài nên đã tắt bằng lệnh dừng tiến trình, không còn
+    tiến trình nào, thư mục tạm đã xóa;
+  - **còn lại:** một ngày máy rảnh, chạy CPU khoảng 20 CV (khoảng 2 giờ, chạy sao cho dừng sạch
+    được); tài liệu kết quả báo CPU từ lượt 20 CV đó cùng lượt 63 CV cũ (mã cũ, dừng giữa
+    chừng); bằng chứng cả lô là hai lượt 100 CV bằng CUDA; sau đó mở PR (PR lớn, CI trên
+    GitHub).
 - **Tiếp theo:** mục 8 (test đầu-cuối, quét phụ thuộc, rà
   log, rà trợ năng, bảng truy vết), cuối cùng là kiểm định trên máy Windows sạch.
 
@@ -154,7 +164,8 @@ Bản thiết kế và các quyết định của chủ dự án: [docs/design/M
   tất cả tiếng Việt. Trích dẫn không khớp nguyên văn trang CV (sau chuẩn hóa `NFC+ws-collapse`),
   bị lặp, cắt giữa từ hoặc chạm vùng `[đã ẩn]` bị loại; không còn trích dẫn hợp lệ thì worker
   đặt `UNKNOWN`.
-- AI 2 LiquidAI d1-3B: mức 1–5 hoặc "Chưa rõ" theo luật `p ≥ 0,5` và `margin ≥ 0,10` (tiêu chí
+- AI 2 LiquidAI d1-3B: mức 1–5 hoặc "Chưa rõ" theo luật `p ≥ 0,40` (0,5 tới 13/12/2026) và
+  `margin ≥ 0,10` (tiêu chí
   chỉ có trích dẫn `DECLARED` giữ tối đa mức 2 `declared_only`).
 - Việc AI chạy nền trong API cục bộ (`AiJobRunner`, bảng `cv.ai_assessment_job`), theo lô
   (`batch_max_jobs`), mỗi CV có ngân sách thời gian riêng (`task_budget_ms`, tăng theo số tiêu

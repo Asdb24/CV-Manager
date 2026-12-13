@@ -95,7 +95,7 @@
     "task_base_ms": 120000,
     "task_per_request_ms": 5000,
     "task_per_criterion_ms": 55000,
-    "ai2_min_probability": "0.5",
+    "ai2_min_probability": "0.40",
     "ai2_min_margin": "0.10",
     "quotes_per_criterion": 3
   },
