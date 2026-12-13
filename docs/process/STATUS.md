@@ -28,10 +28,13 @@ Quyết định của chủ dự án còn hiệu lực:
   chọn sau sweep trên 100 CV tổng hợp (lượt GPU `full100-cuda-v2`), xem
   [AI_QUALIFICATION.md](AI_QUALIFICATION.md). Kết quả ghi trước 13/12/2026 dùng 0,5.
 - Cách làm sau to-do hiện tại (13/12/2026): khi xong các việc đang làm (PR lô 100 CV, lượt CPU 20
-  CV, ba nhánh mục 8, yêu cầu của phiên đánh giá Gemini), Gemini làm mọi việc lập trình, tự chia
-  worktree theo một file yêu cầu md do Claude viết; Claude làm trưởng nhóm: rà soát và audit việc
-  của Gemini, chạy CI theo quy tắc PR nhỏ/lớn, mở PR và merge. Merge vẫn cần Codex không còn góp ý
-  trên commit cuối và chủ dự án đồng ý.
+  CV, ba nhánh mục 8), Gemini làm mọi việc lập trình, tự chia worktree theo một file yêu cầu md do
+  Claude viết; Claude làm trưởng nhóm: rà soát và audit việc của Gemini, chạy CI theo quy tắc PR
+  nhỏ/lớn, mở PR và merge. Merge vẫn cần Codex không còn góp ý trên commit cuối và chủ dự án đồng
+  ý.
+- Giao diện Gemini thiết kế lại (13/12/2026): khi xong, chủ dự án gửi thẳng vào phiên Claude chính
+  (không qua phiên đánh giá Gemini như ghi chú 12/12); phiên chính kiểm tra, migrate, chạy CI và mở
+  PR; merge vẫn theo quy tắc trên.
 
 ## Đang làm
 
