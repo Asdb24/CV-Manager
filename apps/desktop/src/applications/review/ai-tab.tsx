@@ -254,8 +254,8 @@ export function AiTab({
           )}
         {state !== "running" && ai.finished === "screening" && (
           <p className="ai-proposal-note">
-            AI đã đọc xong hồ sơ này cho lượt sàng lọc. Bạn có thể chạy đề xuất
-            AI theo bộ tiêu chí của hồ sơ.
+            Lượt sàng lọc không còn giữ AI cho hồ sơ này. Bạn có thể chạy đề
+            xuất AI theo bộ tiêu chí của hồ sơ.
           </p>
         )}
       </div>

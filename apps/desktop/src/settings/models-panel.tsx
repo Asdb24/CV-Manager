@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import { Input } from "@cv/ui/reference/components/ui/input";
 import { Progress } from "@cv/ui/reference/components/ui/progress";
+import { focusLost } from "../focus";
 import {
   forgetDamage,
   gigabytes,
@@ -37,6 +38,15 @@ export function ModelsPanel() {
   // busy again.
   const ended = useRef(0);
   const statusRegion = useRef<HTMLDivElement>(null);
+  // "Dừng" leaves the page when a job ends, whether it was pressed or the job ended on its
+  // own: focus that fell with it goes to the region that tells the outcome.
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (wasBusy.current === busy) return;
+    wasBusy.current = busy;
+    if (focusLost(document.activeElement, document.body))
+      statusRegion.current?.focus();
+  }, [busy]);
 
   const refresh = useCallback(async () => {
     const before = ended.current;

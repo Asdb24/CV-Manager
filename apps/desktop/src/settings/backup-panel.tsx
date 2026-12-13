@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import { Input } from "@cv/ui/reference/components/ui/input";
 import { Progress } from "@cv/ui/reference/components/ui/progress";
+import { focusLost } from "../focus";
 import { formatTimestamp } from "../format";
 import {
   backupClient,
@@ -51,6 +52,15 @@ export function BackupPanel() {
   const [waitingCheck, setWaitingCheck] = useState(false);
   const backupStatus = useRef<HTMLDivElement>(null);
   const restoreStatus = useRef<HTMLDivElement>(null);
+  // "Dừng" leaves the page when a backup ends, whether it was pressed or the backup ended
+  // on its own: focus that fell with it goes to the region that tells the outcome.
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (wasBusy.current === busy) return;
+    wasBusy.current = busy;
+    if (focusLost(document.activeElement, document.body))
+      backupStatus.current?.focus();
+  }, [busy]);
   // How many backups have ended since this screen opened: a status asked before an end is
   // older than what that end brought, so it neither replaces the list nor marks the screen
   // busy again.

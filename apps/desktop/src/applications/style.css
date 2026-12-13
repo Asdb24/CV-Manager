@@ -714,15 +714,12 @@ div.assessment-review-first p {
   gap: 0;
 }
 /* Five tabs whose labels grow with counts ("Dữ kiện (12)", "AI (đang chạy)") never push the
-   list past the work column at 1024 px: the list keeps to the column, and a label wraps
-   inside its tab between words rather than running out of it. */
+   list past the work column at 1024 px: the list keeps to the column, and a tab that does
+   not fit moves to a second row. */
 .assessment-panel .review-tabs [role="tablist"] {
   flex-wrap: wrap;
   max-width: 100%;
   height: auto;
-}
-.assessment-panel .review-tabs [role="tab"] {
-  overflow-wrap: break-word;
 }
 .review-tab-panel {
   padding-block-start: 12px;
@@ -1223,15 +1220,16 @@ button.integrity-badge {
   background: var(--timeline-bar);
   cursor: pointer;
 }
-/* The target is at least 24 by 24 px (WCAG 2.5.8) while the bar drawn stays as it is: the
-   22px bar takes clicks 1px above and below it, and a short bar beside it. */
+/* The target is at least 24 px tall (WCAG 2.5.8) while the bar drawn stays as it is: the
+   22px bar takes clicks 1px above and below it. It never grows sideways: two spans in a
+   lane sit about 2px apart, and a wider target would take the clicks and the tooltip of
+   the bar beside it. A bar narrower than 24px relies on the "Equivalent" exception: each
+   span's page also opens from its 24px "Trang N" button in the "Dữ kiện" tab. */
 .timeline-bar::after {
   content: "";
   position: absolute;
   inset-block: -2px;
-  inset-inline-start: 50%;
-  inline-size: max(100%, 24px);
-  translate: -50% 0;
+  inset-inline: 0;
 }
 .timeline-bar[data-kind="education"] {
   --timeline-bar: color-mix(in oklab, var(--primary) 45%, var(--background));
