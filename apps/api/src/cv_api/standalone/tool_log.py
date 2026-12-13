@@ -13,15 +13,28 @@ import os
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
 from cv_foundation.safe_logging import postgres_tool_log
 
+from cv_api.standalone.ansi import ansi_safe
+from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 
 # More than any failing run prints; past it, the rest is read and dropped.
 MAX_BYTES = 1024 * 1024
 # The programs start no children of their own, so the pipe closes when they exit.
 DRAIN_SECONDS = 10.0
+
+
+def _aliases(layout: Layout, name: str) -> dict[str, str]:
+    """The name the program prints as its own when started as `ansi_safe(layout.tool(name))`,
+    as every caller starts it: under a folder whose name is not ASCII that is the 8.3 short
+    name (pg_restore.exe -> PG_RES~2.EXE prints `PG_RES~2: error: ...`)."""
+    try:
+        return {Path(ansi_safe(layout.tool(name))).stem: name}
+    except StandaloneError:
+        return {}
 
 
 @contextmanager
@@ -45,6 +58,8 @@ def tool_log(layout: Layout, name: str) -> Iterator[int]:
         reader.join(DRAIN_SECONDS)
         text = bytes(kept).decode("utf-8", "replace")
         try:
-            (layout.logs / f"{name}.log").write_text(postgres_tool_log(text), encoding="utf-8")
+            (layout.logs / f"{name}.log").write_text(
+                postgres_tool_log(text, _aliases(layout, name)), encoding="utf-8"
+            )
         except OSError:
             pass

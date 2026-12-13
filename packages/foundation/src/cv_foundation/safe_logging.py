@@ -28,7 +28,7 @@ import sys
 import threading
 import traceback
 import warnings
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from datetime import UTC, datetime
 from types import TracebackType
 from typing import Any, TextIO
@@ -326,8 +326,13 @@ def _tool_line(line: str) -> str:
     return UUID_TEXT.sub("<uuid>", QUOTED.sub(quoted, line))[:MAX_LINE]
 
 
-def postgres_tool_log(output: str) -> str:
+def postgres_tool_log(output: str, aliases: Mapping[str, str] | None = None) -> str:
     """What may be kept of pg_dump's or pg_restore's stderr.
+
+    A program names itself by the file it was started as. Started through a folder's 8.3 short
+    path (see cv_api.standalone.ansi), pg_restore.exe is PG_RES~2.EXE and prints
+    `PG_RES~2: error: ...`. `aliases` maps such a name to the program's own; a line that starts
+    with it gets the program's name back and is then kept or left out as below.
 
     Kept: the program's own lines (`pg_restore: error: ...`, `pg_restore: from TOC entry ...;
     ... TABLE DATA candidate ...`, `pg_restore: warning: ...`), which name the step that failed
@@ -345,6 +350,10 @@ def postgres_tool_log(output: str) -> str:
         line = raw.rstrip()
         if not line:
             continue
+        for alias, program in (aliases or {}).items():
+            if alias != program and line.startswith(alias + ": "):
+                line = program + line[len(alias) :]
+                break
         match = _TOOL_LINE.match(line)
         if match is None or match.group(2) in {"detail", "hint"} or len(kept) >= MAX_TOOL_LINES:
             dropped += 1

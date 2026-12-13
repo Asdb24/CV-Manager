@@ -477,16 +477,18 @@ Kiểm định trên máy Windows sạch, ngắt mạng là bước của chủ 
 ## 14. Vận hành
 
 - Một nguồn phiên bản duy nhất (`release.json`), hiện ở màn hình đăng nhập và trong tên tệp bộ cài.
-- Log: `postgresql.log` và `api.log` đổi tệp khi quá 5 MiB; log API và log của các lệnh nằm trong
-  `logs\`; không chứa mật khẩu hay câu lệnh SQL (đã kiểm thử phần mật khẩu). Mọi dòng log của tiến
-  trình API, lỗi của AI runner và `standalone-error.log` đi qua `cv_foundation.safe_logging`: một
-  exception chỉ được ghi bằng tên loại, mã (mã dự án, SQLSTATE, errno/winerror, status) và khung
-  gọi (tệp, dòng, hàm), không bao giờ `str(exception)`, vì lỗi pydantic/FastAPI trích giá trị đầu
-  vào, lỗi psycopg trích dòng DETAIL và `OSError` trích tên tệp. Uvicorn không có cấu hình log
-  riêng (`log_config=None`), nên dòng "Exception in ASGI application" cũng đi qua bộ định dạng đó;
-  `ClosedModel` đặt `hide_input_in_errors`. stderr của `pg_dump`/`pg_restore` chỉ giữ các dòng của
-  chính chương trình, bỏ DETAIL/CONTEXT/câu lệnh và thay chữ trong ngoặc kép bằng `"?"` (trừ tên
-  đối tượng SQL viết thường đứng sau `table`, `constraint`, `column`...; `standalone/tool_log.py`).
+- Log: `postgresql.log` và `api.log` đổi tệp khi quá 5 MiB, xét lúc cơ sở dữ liệu hay API khởi động;
+  log API và log của các lệnh nằm trong `logs\`; không chứa mật khẩu hay câu lệnh SQL (đã kiểm thử
+  phần mật khẩu). Mọi dòng log của tiến trình API, lỗi của AI runner và `standalone-error.log` đi
+  qua `cv_foundation.safe_logging`: một exception chỉ được ghi bằng tên loại, mã (mã dự án,
+  SQLSTATE, errno/winerror, status) và khung gọi (tệp, dòng, hàm), không bao giờ `str(exception)`,
+  vì lỗi pydantic/FastAPI trích giá trị đầu vào, lỗi psycopg trích dòng DETAIL và `OSError` trích
+  tên tệp. Uvicorn không có cấu hình log riêng (`log_config=None`), nên dòng "Exception in ASGI
+  application" cũng đi qua bộ định dạng đó; `ClosedModel` đặt `hide_input_in_errors`. stderr của
+  `pg_dump`/`pg_restore` chỉ giữ các dòng của chính chương trình, bỏ DETAIL/CONTEXT/câu lệnh và thay
+  chữ trong ngoặc kép bằng `"?"` (trừ tên đối tượng SQL viết thường đứng sau `table`, `constraint`,
+  `column`...; `standalone/tool_log.py`). Chạy qua đường dẫn 8.3 (thư mục cài có tên không phải
+  ASCII), `pg_restore.exe` tự xưng `PG_RES~2`; `tool_log` biết tên đó và ghi lại thành `pg_restore`.
   `tests/python/test_safe_logging.py` kiểm bằng chuỗi đánh dấu (uvicorn thật, AI runner,
   `standalone-error.log`, `pg_restore`). Còn lại: bài khói chạy một lượt AI với runtime thật rồi
   quét `tmp\` (log của llama-server).

@@ -26,6 +26,7 @@ import pytest
 import uvicorn
 from cv_api.ai_assessments import RUNNER_FAILED, AiJobRunner, ModelTask
 from cv_api.standalone import cli
+from cv_api.standalone import tool_log as tool_log_module
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.tool_log import tool_log
 from cv_foundation import safe_logging
@@ -259,10 +260,12 @@ def test_uvicorn_as_the_api_runs_it_logs_a_crashed_request_without_its_data(
 
 
 class Crashing:
-    """An evaluator whose model task raises an error that quotes the CV text it was given."""
+    """An evaluator whose batch and model task raise an error that quotes the CV text they
+    were given."""
 
     def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
-        raise AssertionError("no batch")
+        chained()
+        return []
 
     def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:
         chained()
@@ -304,6 +307,18 @@ def test_the_ai_runner_logs_a_crash_without_the_cv_text(caplog: pytest.LogCaptur
     crashed = [r for r in caplog.records if r.getMessage().startswith("AI_TASK_CRASHED")]
     assert len(crashed) == 1 and crashed[0].exc_info is None
     assert "RuntimeError" in crashed[0].getMessage() and "in chained" in crashed[0].getMessage()
+
+
+def test_a_crashed_ai_batch_logs_types_only(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.WARNING, logger="cv_api")
+    made = runner()
+    # As _run hands over a claimed job: the evaluator raises, the job fails RUNNER_FAILED.
+    made._evaluate([(uuid4(), b"s" * 32)])
+    assert MARKER not in caplog.text
+    crashed = [r for r in caplog.records if r.getMessage().startswith("AI_BATCH_CRASHED jobs=1\n")]
+    assert len(crashed) == 1 and crashed[0].exc_info is None
+    assert "RuntimeError" in crashed[0].getMessage() and "in chained" in crashed[0].getMessage()
+    assert [outcome.code for outcome in made._pending] == [RUNNER_FAILED]
 
 
 def test_a_crashed_ai_runner_thread_logs_types_only(caplog: pytest.LogCaptureFixture) -> None:
@@ -395,6 +410,24 @@ def test_pg_restore_stderr_keeps_the_failing_step_and_error_class_only() -> None
     assert safe_logging.postgres_tool_log(real) == (
         real.splitlines()[0] + "\n(2 line(s) of detail, context or statement text left out)\n"
     )
+    # Started through an 8.3 short path (a folder whose name is not ASCII), pg_restore.exe is
+    # PG_RES~2.EXE and names itself so; the alias gives its lines back their program's name.
+    short = (
+        "PG_RES~2: while PROCESSING TOC:\n"
+        "PG_RES~2: from TOC entry 4321; 0 16500 TABLE DATA candidate cv_migrator\n"
+        f"DETAIL:  Key (email)=({MARKER}) already exists.\n"
+        'PG_RES~2: error: could not open input file "?": No such file\n'
+    )
+    assert safe_logging.postgres_tool_log(short, {"PG_RES~2": "pg_restore"}) == (
+        "pg_restore: while PROCESSING TOC:\n"
+        "pg_restore: from TOC entry 4321; 0 16500 TABLE DATA candidate cv_migrator\n"
+        'pg_restore: error: could not open input file "?": No such file\n'
+        "(1 line(s) of detail, context or statement text left out)\n"
+    )
+    # Without the alias, nothing says those lines are the program's.
+    assert safe_logging.postgres_tool_log(short) == (
+        "(4 line(s) of detail, context or statement text left out)\n"
+    )
     many = "".join(f"pg_dump: error: {index} {uuid4()}\n" for index in range(100))
     kept = safe_logging.postgres_tool_log(many).splitlines()
     assert len(kept) == safe_logging.MAX_TOOL_LINES + 1 and "<uuid>" in kept[0]
@@ -422,3 +455,25 @@ def test_tool_log_writes_the_reduced_stderr_and_keeps_no_raw_copy(tmp_path: Path
     with tool_log(layout, "pg_restore"):
         pass
     assert (layout.logs / "pg_restore.log").read_text(encoding="utf-8") == ""
+
+
+def test_tool_log_knows_the_short_name_the_program_was_started_as(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    layout = Layout(tmp_path / "payload", tmp_path / "data", tmp_path / "pgsql")
+    layout.logs.mkdir(parents=True)
+    layout.postgres_bin.mkdir(parents=True)
+    (layout.postgres_bin / "pg_restore.exe").write_bytes(b"")
+    # What ansi_safe gives under a folder whose name is not ASCII (measured on PostgreSQL 18).
+    monkeypatch.setattr(
+        tool_log_module, "ansi_safe", lambda _: "C:\\PROGRA~1\\QUNLHS~1\\pgsql\\bin\\PG_RES~2.EXE"
+    )
+    stderr = 'PG_RES~2: error: could not open input file "x": No such file\n'
+    script = f"import sys; sys.stderr.write({stderr!r})"
+    with tool_log(layout, "pg_restore") as log:
+        subprocess.run(  # noqa: S603 - this interpreter
+            [sys.executable, "-c", script], check=True, stdout=subprocess.DEVNULL, stderr=log
+        )
+    assert (layout.logs / "pg_restore.log").read_text(encoding="utf-8") == (
+        'pg_restore: error: could not open input file "?": No such file\n'
+    )

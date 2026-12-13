@@ -889,7 +889,7 @@ Thư mục `%LOCALAPPDATA%\org.coursework.agencycv\logs\` gồm:
 
 | Tệp                                  | Ghi gì                                                                                    |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `api.log`, `api.log.1`               | Lỗi và cảnh báo của phần xử lý (API), ghi nối tiếp. Quá 5 MiB thì tệp cũ đổi thành `.1`.  |
+| `api.log`, `api.log.1`               | Lỗi và cảnh báo của API, ghi nối tiếp. Quá 5 MiB lúc API khởi động thì đổi thành `.1`.    |
 | `postgresql.log`, `postgresql.log.1` | Nhật ký của cơ sở dữ liệu. Khi quá 5 MiB, tệp cũ được đổi tên thành `.1` lúc mở ứng dụng. |
 | `initdb.log`                         | Lần tạo cơ sở dữ liệu gần nhất.                                                           |
 | `pg_ctl.log`                         | Kết quả của lệnh khởi động hoặc dừng cơ sở dữ liệu gần nhất (lệnh sau ghi đè lệnh trước). |
