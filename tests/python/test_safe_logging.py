@@ -433,6 +433,34 @@ def test_pg_restore_stderr_keeps_the_failing_step_and_error_class_only() -> None
     assert len(kept) == safe_logging.MAX_TOOL_LINES + 1 and "<uuid>" in kept[0]
 
 
+def test_a_quoted_value_that_spans_lines_never_reaches_the_tool_log() -> None:
+    # A rejected value with newlines in it (a multiline CV passage in a damaged archive): its
+    # quotes sit on different lines, and one of its lines even looks like the program's own.
+    multiline = (
+        "pg_restore: error: could not execute query: ERROR:  invalid input syntax for type"
+        f' uuid: "{MARKER} first line\n'
+        f"pg_restore: error: {MARKER} a line of the value\n"
+        f'{MARKER} last line"\n'
+        "pg_restore: warning: errors ignored on restore: 1\n"
+    )
+    assert safe_logging.postgres_tool_log(multiline) == (
+        "pg_restore: error: could not execute query: ERROR:  invalid input syntax for type"
+        ' uuid: "?"\n'
+        "pg_restore: warning: errors ignored on restore: 1\n"
+    )
+    # A value whose closing quote never came: the line is cut at the open quote.
+    unclosed = f"pg_restore: error: invalid input syntax for type uuid: '{MARKER}\n"
+    assert safe_logging.postgres_tool_log(unclosed) == (
+        'pg_restore: error: invalid input syntax for type uuid: "?\n'
+    )
+    # A SQL name after an object word is still kept when the output is masked as a whole.
+    named = 'pg_restore: error: COPY failed for table "candidate": ERROR:  x\n'
+    assert safe_logging.postgres_tool_log(named) == named
+    # The same rule for the first line of another library's log message.
+    assert MARKER not in safe_logging._redact(f'cannot parse "{MARKER}')
+    assert safe_logging._redact(f'cannot parse "{MARKER}') == 'cannot parse "?'
+
+
 def test_tool_log_writes_the_reduced_stderr_and_keeps_no_raw_copy(tmp_path: Path) -> None:
     layout = Layout(tmp_path / "payload", tmp_path / "data", tmp_path / "pgsql")
     layout.logs.mkdir(parents=True)

@@ -40,6 +40,8 @@ SQLSTATE = re.compile(r"[0-9A-Z]{5}")
 FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 PROJECT_LOGGERS = ("cv_api", "cv_worker", "cv_foundation")
 QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'|`[^`]*`")
+# A quote mark still in the text after QUOTED: its closing mark is elsewhere, or missing.
+UNCLOSED = re.compile(r"[\"'`]")
 UUID_TEXT = re.compile(
     r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"
 )
@@ -190,8 +192,22 @@ def describe(error: BaseException, depth: int = 0) -> str:
 # Log records.
 
 
+def _unclosed(text: str) -> str:
+    """Cut a line at a quote mark left open once complete quotes are masked: what follows it
+    may be the start of a value whose closing quote is on a later line, or was never written."""
+    start = 0
+    for pair in [*QUOTED.finditer(text), None]:
+        # Complete pairs ("?" and a kept SQL name) are fine; a mark between them is not.
+        stray = UNCLOSED.search(text, start, len(text) if pair is None else pair.start())
+        if stray is not None:
+            return text[: stray.start()] + '"?'
+        if pair is not None:
+            start = pair.end()
+    return text
+
+
 def _redact(text: str) -> str:
-    return UUID_TEXT.sub("<uuid>", QUOTED.sub('"?"', text))
+    return UUID_TEXT.sub("<uuid>", _unclosed(QUOTED.sub('"?"', text)))
 
 
 def _argument(value: object) -> object:
@@ -315,15 +331,23 @@ _SQL_NAME = re.compile(r"[a-z_][a-z0-9_$]{0,62}(?:\.[a-z_][a-z0-9_$]{0,62})?")
 MAX_TOOL_LINES = 40
 
 
-def _tool_line(line: str) -> str:
+def _masked(output: str) -> str:
+    """Every quoted span of the whole output becomes "?", before it is split into lines: a
+    value may hold a newline (a multiline CV passage in a damaged archive), so its quotes can
+    sit on different lines. A lowercase SQL name right after an object word is kept."""
+
     def quoted(match: re.Match[str]) -> str:
         text = match.group(0)
         name = text[0] == '"' and _SQL_NAME.fullmatch(text[1:-1]) is not None
-        if name and _OBJECT_WORD.search(line, 0, match.start()) is not None:
+        if name and _OBJECT_WORD.search(output, 0, match.start()) is not None:
             return text
         return '"?"'
 
-    return UUID_TEXT.sub("<uuid>", QUOTED.sub(quoted, line))[:MAX_LINE]
+    return QUOTED.sub(quoted, output)
+
+
+def _tool_line(line: str) -> str:
+    return UUID_TEXT.sub("<uuid>", _unclosed(line))[:MAX_LINE]
 
 
 def postgres_tool_log(output: str, aliases: Mapping[str, str] | None = None) -> str:
@@ -336,17 +360,18 @@ def postgres_tool_log(output: str, aliases: Mapping[str, str] | None = None) -> 
 
     Kept: the program's own lines (`pg_restore: error: ...`, `pg_restore: from TOC entry ...;
     ... TABLE DATA candidate ...`, `pg_restore: warning: ...`), which name the step that failed
-    and the class of the error. In them, quoted text becomes "?" (a value in 'invalid input
-    syntax for type uuid: "..."', a file path), except a lowercase SQL name right after table,
-    constraint, relation, column and the like; a UUID becomes <uuid>; a line is cut at 300
-    characters and at most 40 lines are kept.
+    and the class of the error. Quoted text becomes "?" (a value in 'invalid input syntax for
+    type uuid: "..."', a file path), except a lowercase SQL name right after table, constraint,
+    relation, column and the like; this runs on the whole output before it is split, so a
+    value that spans lines goes as one. A line is cut at a quote mark still open after that,
+    a UUID becomes <uuid>, a line is cut at 300 characters and at most 40 lines are kept.
     Left out: the program's `detail:` and `hint:` lines, and every line without the program's
     prefix: the server's DETAIL (`Key (email)=(...)`), CONTEXT (`COPY candidate, line 3, column
     ...: "..."`), HINT, LINE and caret lines, and `Command was: ...`. The last line says how
     many lines were left out."""
     kept: list[str] = []
     dropped = 0
-    for raw in output.splitlines():
+    for raw in _masked(output).splitlines():
         line = raw.rstrip()
         if not line:
             continue

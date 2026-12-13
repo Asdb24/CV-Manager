@@ -715,6 +715,8 @@ through `.new` and a rename. `restore --pending` and `restore --from` run every 
     replaced by `"?"` unless it is a lowercase SQL name right after `table`, `constraint`,
     `relation`, `column` and the like (a value is quoted after a colon, as in `invalid input
     syntax for type uuid: "..."`), and UUIDs by `<uuid>`, at most 40 lines of 300 characters.
+    Quotes are masked on the whole output before it is split into lines, so a value with newlines
+    in it goes as one `"?"`; a line is cut at any quote mark still open after that.
     Its `detail:` and `hint:` lines and every unprefixed line (the server's DETAIL
     `Key (...)=(...)`, CONTEXT `COPY t, line N, column c: "..."`, LINE, caret and `Command was:`)
     are dropped, and a last line counts them. A row that fails to load therefore names its table

@@ -910,7 +910,8 @@ Nhật ký trong `logs\` được ghi sao cho có thể gửi cho người hỗ 
 - `pg_dump.log` và `pg_restore.log` chỉ giữ các dòng của chính chương trình (bước bị lỗi, bảng
   đang nạp, loại lỗi). Các dòng chi tiết của cơ sở dữ liệu (`DETAIL`, `CONTEXT`, câu lệnh) bị bỏ vì
   chúng chứa giá trị của dòng dữ liệu lỗi. Chữ trong ngoặc kép được thay bằng `"?"`, trừ tên bảng,
-  tên ràng buộc hay tên cột. Dòng cuối cho biết đã bỏ bao nhiêu dòng.
+  tên ràng buộc hay tên cột, kể cả khi giá trị trong ngoặc kéo dài qua nhiều dòng. Dòng cuối cho
+  biết đã bỏ bao nhiêu dòng.
 
 Điều này đã có kiểm thử tự động với chuỗi đánh dấu đặt trong dữ liệu. Nhật ký của mô hình AI trong
 `tmp\` do chương trình AI tự ghi và chưa được kiểm như vậy với bản chạy thật, nên hãy xem qua các

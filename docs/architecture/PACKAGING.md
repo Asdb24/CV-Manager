@@ -487,7 +487,8 @@ Kiểm định trên máy Windows sạch, ngắt mạng là bước của chủ 
   application" cũng đi qua bộ định dạng đó; `ClosedModel` đặt `hide_input_in_errors`. stderr của
   `pg_dump`/`pg_restore` chỉ giữ các dòng của chính chương trình, bỏ DETAIL/CONTEXT/câu lệnh và thay
   chữ trong ngoặc kép bằng `"?"` (trừ tên đối tượng SQL viết thường đứng sau `table`, `constraint`,
-  `column`...; `standalone/tool_log.py`). Chạy qua đường dẫn 8.3 (thư mục cài có tên không phải
+  `column`...; làm trên cả đoạn trước khi tách dòng, nên giá trị nhiều dòng cũng bị thay; dòng nào
+  còn dấu ngoặc mở thì bị cắt tại đó; `standalone/tool_log.py`). Chạy qua đường dẫn 8.3 (thư mục cài có tên không phải
   ASCII), `pg_restore.exe` tự xưng `PG_RES~2`; `tool_log` biết tên đó và ghi lại thành `pg_restore`.
   `tests/python/test_safe_logging.py` kiểm bằng chuỗi đánh dấu (uvicorn thật, AI runner,
   `standalone-error.log`, `pg_restore`). Còn lại: bài khói chạy một lượt AI với runtime thật rồi
