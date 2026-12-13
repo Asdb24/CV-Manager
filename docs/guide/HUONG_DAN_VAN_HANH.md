@@ -889,19 +889,32 @@ Thư mục `%LOCALAPPDATA%\org.coursework.agencycv\logs\` gồm:
 
 | Tệp                                  | Ghi gì                                                                                    |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `api.log`                            | Lỗi và cảnh báo của phần xử lý (API). Ghi nối tiếp qua các lần mở.                        |
+| `api.log`, `api.log.1`               | Lỗi và cảnh báo của phần xử lý (API), ghi nối tiếp. Quá 5 MiB thì tệp cũ đổi thành `.1`.  |
 | `postgresql.log`, `postgresql.log.1` | Nhật ký của cơ sở dữ liệu. Khi quá 5 MiB, tệp cũ được đổi tên thành `.1` lúc mở ứng dụng. |
 | `initdb.log`                         | Lần tạo cơ sở dữ liệu gần nhất.                                                           |
 | `pg_ctl.log`                         | Kết quả của lệnh khởi động hoặc dừng cơ sở dữ liệu gần nhất (lệnh sau ghi đè lệnh trước). |
-| `pg_dump.log`, `pg_restore.log`      | Lần sao lưu, khôi phục hay tạo bản sao trước nâng cấp gần nhất.                           |
+| `pg_dump.log`, `pg_restore.log`      | Lần sao lưu, khôi phục hay tạo bản sao trước nâng cấp gần nhất: bước bị lỗi và loại lỗi.  |
 | `restore.log`                        | Các bước của những lần khôi phục, và mã lỗi nếu có.                                       |
 | `postgres-single.log`                | Lần chạy `recover-secrets` gần nhất.                                                      |
-| `standalone-error.log`               | Chi tiết của lỗi không lường trước (mã `INTERNAL_ERROR`).                                 |
+| `standalone-error.log`               | Lỗi không lường trước gần nhất (mã `INTERNAL_ERROR`): lệnh, loại lỗi và vị trí trong mã.  |
 
 Nhật ký các lần chạy mô hình AI nằm ở `tmp\ai-inputs\local-ai\` ([mục 5](#5-chạy-ai-bằng-gpu)).
 
-Nhật ký không ghi mật khẩu hay câu lệnh SQL. Dự án chưa kiểm chứng rằng nhật ký không bao giờ chứa
-chữ trích từ CV, nên hãy xem qua trước khi gửi nhật ký cho người khác.
+Nhật ký trong `logs\` được ghi sao cho có thể gửi cho người hỗ trợ:
+
+- Không có mật khẩu, mã phiên đăng nhập (token), câu lệnh SQL hay giá trị đưa vào câu lệnh.
+- Khi có lỗi, `api.log` và `standalone-error.log` chỉ ghi tên loại lỗi, các mã (mã của ứng dụng,
+  mã lỗi của PostgreSQL, số lỗi của Windows) và vị trí trong mã (tệp, dòng, hàm). Không ghi nội
+  dung thông báo lỗi, vì thông báo có thể trích chữ trong CV, thông tin ứng viên hay đường dẫn tệp.
+  Với lỗi dữ liệu không khớp, nhật ký ghi thêm tên trường và loại lỗi, không ghi giá trị.
+- `pg_dump.log` và `pg_restore.log` chỉ giữ các dòng của chính chương trình (bước bị lỗi, bảng
+  đang nạp, loại lỗi). Các dòng chi tiết của cơ sở dữ liệu (`DETAIL`, `CONTEXT`, câu lệnh) bị bỏ vì
+  chúng chứa giá trị của dòng dữ liệu lỗi. Chữ trong ngoặc kép được thay bằng `"?"`, trừ tên bảng,
+  tên ràng buộc hay tên cột. Dòng cuối cho biết đã bỏ bao nhiêu dòng.
+
+Điều này đã có kiểm thử tự động với chuỗi đánh dấu đặt trong dữ liệu. Nhật ký của mô hình AI trong
+`tmp\` do chương trình AI tự ghi và chưa được kiểm như vậy với bản chạy thật, nên hãy xem qua các
+tệp đó trước khi gửi cho người khác.
 
 ### Hộp báo lỗi khi mở ứng dụng
 

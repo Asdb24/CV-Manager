@@ -56,8 +56,8 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 
 | Fact | Where |
 | --- | --- |
-| The pre-upgrade copy: `pg_dump --format=custom` as `cv_cluster_admin`, with the password in `PGPASSWORD` of the child only. It is written under a `.new` name, checked with `pg_restore --list`, then renamed. `_tool` sends the tool's stdout to the log. | `apps/api/src/cv_api/standalone/upgrade.py:64-81`, `:92-155` |
-| Tool paths go through `ansi_safe`. The tool log goes to `logs/<tool>.log`. | `upgrade.py:71-79`, `standalone/ansi.py:28-47` |
+| The pre-upgrade copy: `pg_dump --format=custom` as `cv_cluster_admin`, with the password in `PGPASSWORD` of the child only. It is written under a `.new` name, checked with `pg_restore --list`, then renamed. `_tool` sends the tool's stdout to the log (since the log-safety change: stdout is discarded and only the reduced stderr is kept, see below). | `apps/api/src/cv_api/standalone/upgrade.py:64-81`, `:92-155` |
+| Tool paths go through `ansi_safe`. The tool log goes to `logs/<tool>.log`, reduced by `standalone/tool_log.py` to the program's own lines (no DETAIL, CONTEXT or statement text; quoted text becomes `"?"` unless it is a SQL object name). | `upgrade.py:71-79`, `standalone/ansi.py:28-47` |
 | The pre-upgrade copy is retired when it is 7 days old or when `max(erasure_request.requested_at)` is at or after its creation. That check runs at prepare, every 60 s, and at shutdown; each pass unseals the owner secret again. | `upgrade.py:177-206`, `standalone/supervisor.py:43,245-266,268-278` |
 | `prepare` takes `serving` itself, then: leftovers, secrets, initdb, start, ensure_roles, before_migration, migrate, runtime.write, check_documents, configure, retire, ports. | `standalone/cli.py:95-131` |
 | Locks: `serve.lock` and `run.lock`, each a non-blocking `msvcrt` byte lock on a new handle (`LK_NBLCK`). Two locks of the same name in one process therefore refuse each other. | `cli.py:66-92` |
@@ -595,7 +595,8 @@ Run as `backup --to DEST`, while the app is running or while it is closed.
    `protected = windows_privacy.private(partial)` (False on `OSError`).
 8. `pg_dump --format=custom --snapshot=<id> --host=127.0.0.1 --port … --username=cv_cluster_admin
    --no-password cv_manager` with **stdout piped to Python**, which hashes 1 MiB chunks while
-   writing `.partial\database.dump`, then fsyncs. stderr goes to `logs\pg_dump.log`; the password
+   writing `.partial\database.dump`, then fsyncs. stderr goes to `logs\pg_dump.log` through
+   `tool_log` (only pg_dump's own lines, without the server's DETAIL and CONTEXT); the password
    is in `PGPASSWORD` of the child only (a streaming variant of `upgrade._tool`,
    `upgrade.py:64-81`). The destination path never reaches a PostgreSQL tool, so `ansi_safe` and
    8.3 names do not matter there. Keep the snapshot transaction open until pg_dump exits, then
@@ -708,6 +709,17 @@ through `.new` and a rename. `restore --pending` and `restore --from` run every 
     --host … --username=cv_cluster_admin --no-password <ansi_safe(restore\database.dump)>`, with
     `PGPASSWORD`. The list keeps the dump's own order with entries only removed, and the restore
     is one job, because the streamed archive has no data offsets (section 2 step 8).
+    pg_restore's stderr goes to a pipe that a thread reads into memory (never to a file) and only
+    what `safe_logging.postgres_tool_log` keeps reaches `logs\pg_restore.log`: lines that start with
+    `pg_restore: ` (the TOC entry being processed, `error:` and `warning:` lines), with quoted text
+    replaced by `"?"` unless it is a lowercase SQL name right after `table`, `constraint`,
+    `relation`, `column` and the like (a value is quoted after a colon, as in `invalid input
+    syntax for type uuid: "..."`), and UUIDs by `<uuid>`, at most 40 lines of 300 characters.
+    Its `detail:` and `hint:` lines and every unprefixed line (the server's DETAIL
+    `Key (...)=(...)`, CONTEXT `COPY t, line N, column c: "..."`, LINE, caret and `Command was:`)
+    are dropped, and a last line counts them. A row that fails to load therefore names its table
+    and error class, never its values (`log_error_verbosity=terse` only covers the server's own
+    log).
     `[UNVERIFIED]` that this reproduces owners, grants, RLS, FORCE RLS and SECURITY DEFINER owners;
     test T1 compares a catalog fingerprint (owners, ACLs, `relrowsecurity`, `relforcerowsecurity`,
     `prosecdef`, extension owner) of the source and the restored database. Database-level grants
