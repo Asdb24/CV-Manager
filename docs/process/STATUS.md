@@ -274,8 +274,9 @@ sẽ làm; mỗi mục một PR.
   lại ngày 13/12/2026; kết quả, từng thông báo và ngoại lệ (glib 0.18 chỉ Linux, hai crate không
   còn bảo trì) ghi ở [DEPENDENCY_SCAN.md](DEPENDENCY_SCAN.md). Chưa có bước quét tự động trong CI.
 - Rà log không chứa chữ CV hay bí mật: đang làm ở nhánh `claude/log-safety`, chưa merge.
-- Rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768): đang làm ở nhánh
-  `claude/a11y-new-screens`, chưa merge.
+- Rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768): sửa trong mã ở PR #61
+  (merge 14/12/2026). Còn lại: thử thật trong ứng dụng ở hai kích thước, bằng bàn phím và NVDA;
+  cần chủ dự án đăng nhập.
 - Đã có: hướng dẫn sử dụng (`docs/guide/HUONG_DAN_SU_DUNG.md`) và hướng dẫn vận hành
   (`docs/guide/HUONG_DAN_VAN_HANH.md`: cài, dữ liệu nằm đâu, mô hình AI, GPU, nâng cấp, xóa dữ
   liệu, sao lưu và khôi phục, sự cố).

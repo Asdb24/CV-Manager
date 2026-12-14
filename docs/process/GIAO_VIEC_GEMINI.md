@@ -126,6 +126,15 @@ bảng truy vết; làm xong thì sửa dòng đó.
 - Làm: mục trong Cài đặt (cạnh "Mô hình AI") để tải hoặc nhập runtime GPU, kiểm mã băm, rồi bật.
   Việc này tải tệp lớn từ mạng, nên hỏi chủ dự án trước khi bắt đầu.
 
+### G-10. Thử trợ năng trong ứng dụng thật (UX-001, UX-002) — nhỏ, cần chủ dự án đăng nhập
+
+- PR #61 đã sửa trong mã focus, thông báo, nhãn và cỡ của các màn mới, nhưng chưa ai thử trong ứng
+  dụng thật.
+- Làm: chạy dev stack, nhờ chủ dự án đăng nhập; đi qua Sao lưu, Mô hình AI, thiết lập lần đầu, xóa
+  dữ liệu, kiểm tra công bằng, chấm ẩn danh, bảng sàng lọc ở 1280×800 và 1024×768, chỉ bằng bàn
+  phím, và với NVDA. Ghi lỗi tìm được và ảnh chụp vào báo cáo; lỗi nào cần sửa thì làm thành việc
+  riêng.
+
 ### Chờ chủ dự án (không làm khi chưa có quyết định)
 
 - Bản portable (REL-012, CFG-003, CI-004) và các câu ở mục 15 của `docs/architecture/PACKAGING.md`.
