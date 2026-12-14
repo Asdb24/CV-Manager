@@ -143,6 +143,12 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   chưa lỗi.
   Dừng bằng tệp `.stop`: dọn sạch, không còn tiến trình. PR #61 (`7feea123`) và #62
   (`8666fa67`) đã merge; PR #63 (file giao việc Gemini) đang chờ Codex.
+- **14/12 chiều:** PR #60 đã merge (`f53ca037`). Lượt `cpu40-v3` xong: 40/40 đạt, 0 lỗi, 127,9 phút,
+  mỗi CV p50 192 s, p95 227 s, llama-server tối đa 3,8 GB (báo cáo chép vào `.local/batch100-keep`).
+  Đang làm: viết lại README theo yêu cầu chủ dự án (giọng người viết thật, thêm mục "Hiệu năng đo
+  thực tế" với số CUDA 100 CV và CPU 40 CV). Bản nháp do workflow viết ở scratchpad
+  `README.draft.md` (có thể mất); worktree đọc `scratchpad/readme-main` (origin/main). Việc tiếp:
+  merge origin/main vào `claude/batch-100`, đặt README mới, viết tài liệu kết quả lô, mở PR lớn.
 - **Tạm dừng đêm 13→14/12 theo yêu cầu chủ dự án. Việc còn lại, theo thứ tự:**
   1. PR #60 (log): Codex có một góp ý P2 (giá trị trong ngoặc kép kéo dài nhiều dòng có thể lọt nửa
      đầu vào `pg_restore.log`). Đã sửa và commit ở máy (`21f32d23`, chưa đẩy): che ngoặc kép trên
