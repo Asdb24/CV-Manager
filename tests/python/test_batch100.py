@@ -10,6 +10,7 @@ import random
 import signal
 import subprocess
 import sys
+import threading
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -1451,3 +1452,22 @@ def test_sweep_mode_prints_one_row_per_pair_and_marks_the_apps(
     assert "carry no probabilities" not in printed
     with pytest.raises(SystemExit):
         batch100.arguments(["--sweep", str(saved), "--report", str(saved)])
+
+
+def test_a_stop_file_interrupts_the_run_like_ctrl_c(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A Ctrl+C sent from outside the run's console never reaches it on Windows; the stop file
+    # does, and a stale one from an earlier run is removed before the watch starts.
+    monkeypatch.setattr(batch100, "STOP_FILE_POLL_S", 0.01)
+    interrupted = threading.Event()
+    monkeypatch.setattr("_thread.interrupt_main", interrupted.set)
+    run = object.__new__(batch100.Run)
+    run.start = 0.0
+    run.stop_file = tmp_path / "label.stop"
+    run.stop_file.write_text("")
+    run.watch_stop_file()
+    assert not run.stop_file.exists()
+    assert not interrupted.wait(0.1)
+    run.stop_file.write_text("")
+    assert interrupted.wait(5)

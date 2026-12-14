@@ -19,6 +19,10 @@ The report is `.local/batch100/<label>.json` (schema batch100-v1), rewritten who
 CV, so a crash keeps what was measured. Every process the run starts sits in a job object that
 dies with this process; the run stops the API and PostgreSQL itself first, then deletes the
 temporary folder unless `--keep`. `--report` prints a markdown table of one or more reports.
+To stop a run cleanly from anywhere (another terminal, a scheduled task), create the file
+`.local/batch100/<label>.stop`: the run stops as on Ctrl+C, reports `aborted`, stops the API and
+PostgreSQL and removes the temporary folder. A Ctrl+C sent from outside the run's own console
+does not reach it on Windows.
 
 Inputs: `--pdfs` holds the CV PDFs and the manifest.json of scripts/demo_pdfs.mjs (file,
 fixture, display_name, email, sha256; optional phone and expected_rejection, a code the run is
@@ -38,6 +42,7 @@ tiers, and what the board would then estimate. It never changes the app's thresh
 
 from __future__ import annotations
 
+import _thread
 import argparse
 import contextlib
 import hashlib
@@ -76,6 +81,7 @@ from scripts.demo_paths import ROOT, guard
 
 SCHEMA = "batch100-v1"
 OUTPUT = ROOT / ".local" / "batch100"
+STOP_FILE_POLL_S = 2.0
 LABEL = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 DEVICES = ("auto", "cpu", "cuda")
 # settings.py bounds screening.max_files_per_batch to 1..200.
@@ -2431,6 +2437,7 @@ class Run:
         self.args = args
         self.start = time.monotonic()
         self.output = guard(OUTPUT / f"{args.label}.json")
+        self.stop_file = guard(OUTPUT / f"{args.label}.stop")
         self.report: dict[str, Any] = {}
         self.rows: list[Row] = []
         self.board_log = BoardLog(self.start)
@@ -2446,6 +2453,18 @@ class Run:
         self.lock = threading.Lock()
         # Set once collect() has read every row's job and proposal.
         self.collected = False
+
+    def watch_stop_file(self) -> None:
+        """Stop the run as on Ctrl+C once `<label>.stop` appears (removed first if stale)."""
+        self.stop_file.unlink(missing_ok=True)
+
+        def watch() -> None:
+            while not self.stop_file.exists():
+                time.sleep(STOP_FILE_POLL_S)
+            self.log(f"{self.stop_file.name} found: stopping")
+            _thread.interrupt_main()
+
+        threading.Thread(target=watch, name="stop-file", daemon=True).start()
 
     # ----- output
 
@@ -3035,6 +3054,7 @@ class Run:
         if self.vram_tool:
             self.report["vram_baseline_mib"] = probe.vram_baseline(self.vram_tool)
         self.save()
+        self.watch_stop_file()
         api: Api | None = None
         run_id: str | None = None
         try:
