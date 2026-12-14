@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import { Input } from "@cv/ui/reference/components/ui/input";
 import { Progress } from "@cv/ui/reference/components/ui/progress";
+import { focusLost } from "../focus";
 import { formatTimestamp } from "../format";
 import {
   backupClient,
@@ -13,6 +14,7 @@ import {
   formatCount,
   inspectionOutcome,
   parentFolder,
+  progressCount,
   progressLabel,
   progressPercent,
   reminderText,
@@ -50,6 +52,15 @@ export function BackupPanel() {
   const [waitingCheck, setWaitingCheck] = useState(false);
   const backupStatus = useRef<HTMLDivElement>(null);
   const restoreStatus = useRef<HTMLDivElement>(null);
+  // "Dừng" leaves the page when a backup ends, whether it was pressed or the backup ended
+  // on its own: focus that fell with it goes to the region that tells the outcome.
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (wasBusy.current === busy) return;
+    wasBusy.current = busy;
+    if (focusLost(document.activeElement, document.body))
+      backupStatus.current?.focus();
+  }, [busy]);
   // How many backups have ended since this screen opened: a status asked before an end is
   // older than what that end brought, so it neither replaces the list nor marks the screen
   // busy again.
@@ -197,6 +208,7 @@ export function BackupPanel() {
 
   const stale = staleBackups(known, new Date());
   const percent = progress ? progressPercent(progress) : null;
+  const counted = progress ? progressCount(progress) : null;
   return (
     <section
       className="settings-form paper-panel"
@@ -271,22 +283,23 @@ export function BackupPanel() {
           </Button>
         )}
       </div>
-      <div
-        ref={backupStatus}
-        role="status"
-        aria-live="polite"
-        tabIndex={-1}
-        className="models-progress"
-      >
-        {busy && <p>{progress ? progressLabel(progress) : "Đang sao lưu…"}</p>}
-        {!busy && made && (
-          <p>
-            Đã sao lưu lúc {formatTimestamp(made.created)} vào{" "}
-            <code>{made.folder}</code>: {byteSize(made.bytes)},{" "}
-            {formatCount(made.documents)} tệp CV.
-          </p>
-        )}
-        {!busy && message && <p>{message}</p>}
+      {/* Focus lands here when a backup starts. Only the stage and the outcome are live:
+          the file count changes after every file and is read only when someone looks. */}
+      <div ref={backupStatus} tabIndex={-1} className="models-progress">
+        <div role="status" aria-live="polite">
+          {busy && (
+            <p>{progress ? progressLabel(progress) : "Đang sao lưu…"}</p>
+          )}
+          {!busy && made && (
+            <p>
+              Đã sao lưu lúc {formatTimestamp(made.created)} vào{" "}
+              <code>{made.folder}</code>: {byteSize(made.bytes)},{" "}
+              {formatCount(made.documents)} tệp CV.
+            </p>
+          )}
+          {!busy && message && <p>{message}</p>}
+        </div>
+        {busy && counted !== null && <p>{counted}</p>}
       </div>
       {busy && percent !== null && (
         <Progress value={percent} aria-label="Tiến độ sao lưu" />

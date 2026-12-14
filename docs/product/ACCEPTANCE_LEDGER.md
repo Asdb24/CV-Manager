@@ -127,7 +127,7 @@ The accepted current operational pointer remains docs/verification/supplemental-
 
 ## Phase11 candidate/source/consent ownership, 25 October2026
 
-The separately supplied Phase11 prompt owns the [candidate ledger](../verification/phase-11/REQUIREMENTS.md)
+The separately supplied Phase11 prompt owns the candidate ledger (docs/verification/phase-11/REQUIREMENTS.md, not in this repository)
 and [API contract](../api/CANDIDATES_AND_CONSENT.md). P11-001–017 require actual
 identity/purpose/source/consent, correction/history/epoch, duplicate review,
 operational lifecycle, raw-input/configuration, SQL/HTTP/migration, desktop,
@@ -152,4 +152,6 @@ The dropped and changed rows are listed in [DEFERRED_SCOPE](DEFERRED_SCOPE.md#ow
 PUB-001..008, UX-004, SEC-006, SEC-007, REL-007, REL-009, AI-008 and AI-009 are DROPPED (offline
 only); the public and connected parts of SEC-003 and the server/web part of REL-008 are DROPPED;
 the holdout qualification of the AI rows does not run (AI ships labelled unqualified). Current
-progress and the remaining required rows are tracked in [STATUS](../process/STATUS.md).
+progress and the remaining required rows are tracked in [STATUS](../process/STATUS.md). Each row
+above is mapped to its current code, tests, evidence and status in
+[TRUY_VET_YEU_CAU](TRUY_VET_YEU_CAU.md) (13/12/2026); this ledger stays the historical source.

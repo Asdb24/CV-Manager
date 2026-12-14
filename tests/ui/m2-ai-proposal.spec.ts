@@ -786,9 +786,15 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       .getByRole("button", { name: "Phân bố xác suất các mức 1–5" })
       .click();
     await expect(probTable).toBeVisible();
+    // The level the AI chose is said in the cell's name and marked, not only bold.
+    const chosen = probTable.locator(
+      '[aria-label="Kinh nghiệm Python, mức 4: 68% (AI chọn)"]',
+    );
+    await expect(chosen).toBeVisible();
+    await expect(chosen).toHaveText("68% ✓");
     await expect(
-      probTable.locator('[aria-label="Kinh nghiệm Python, mức 4: 68%"]'),
-    ).toBeVisible();
+      probTable.locator('[aria-label="Kinh nghiệm Python, mức 3: 13%"]'),
+    ).toHaveText("13%");
 
     await aiPanel.screenshot({
       path: path.join(shotsDir, "03-de-xuat-ai.png"),

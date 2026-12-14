@@ -6,6 +6,7 @@ import {
   compareHash,
   MAX_COMPARED,
   MIN_COMPARED,
+  refusalText,
   selectionBlock,
 } from "./model";
 import "./style.css";
@@ -16,6 +17,8 @@ import "./style.css";
  */
 export function useCompareSelection(rows: readonly ReportRow[]) {
   const [ids, setIds] = useState<string[]>([]);
+  // Why the last row ticked could not join; the bar says it, so it is read without a title.
+  const [refused, setRefused] = useState<string | null>(null);
   const chosen = ids
     .map((id) => rows.find((row) => row.application_id === id))
     .filter((row): row is ReportRow => row !== undefined);
@@ -24,9 +27,11 @@ export function useCompareSelection(rows: readonly ReportRow[]) {
     block: (row) => selectionBlock(chosen, row),
     toggle: (row, on) => {
       const kept = chosen.map((item) => item.application_id);
+      const block = on ? selectionBlock(chosen, row) : null;
+      setRefused(block === null ? null : refusalText(block));
       setIds(
         on
-          ? selectionBlock(chosen, row) === null
+          ? block === null
             ? [...kept, row.application_id]
             : kept
           : kept.filter((id) => id !== row.application_id),
@@ -36,8 +41,10 @@ export function useCompareSelection(rows: readonly ReportRow[]) {
   return {
     chosen,
     select,
+    refused,
     clear: () => {
       setIds([]);
+      setRefused(null);
     },
   };
 }
@@ -46,9 +53,12 @@ export function useCompareSelection(rows: readonly ReportRow[]) {
 export function CompareBar({
   chosen,
   clear,
+  refused = null,
 }: {
   chosen: readonly ReportRow[];
   clear: () => void;
+  /** Why the last row ticked could not join (useCompareSelection's `refused`). */
+  refused?: string | null;
 }) {
   const count = chosen.length;
   const ready = count >= MIN_COMPARED;
@@ -62,6 +72,7 @@ export function CompareBar({
         {count === 0
           ? `Đánh dấu ${String(MIN_COMPARED)}–${String(MAX_COMPARED)} hồ sơ cùng vị trí và cùng phiên bản bộ tiêu chí để so sánh.`
           : `Đã chọn ${String(count)}/${String(MAX_COMPARED)} hồ sơ${ready ? "." : `, chọn thêm ít nhất ${String(MIN_COMPARED - count)} hồ sơ.`}`}
+        {refused && ` ${refused}`}
       </p>
       {ready ? (
         <Button asChild>

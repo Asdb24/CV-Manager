@@ -44,6 +44,7 @@ import {
   intakeJob,
   rankChanges,
   rankChangeText,
+  rankDetailText,
   rescoreTitle,
   estimateBand,
   compareEstimated,
@@ -59,6 +60,7 @@ import {
   partialLines,
   partialRuleText,
 } from "../apps/desktop/src/screening/estimate.ts";
+import { focusLost, neighbourAfterRemoval } from "../apps/desktop/src/focus.ts";
 
 // Synthetic fakes of the server ports: order, keys and recovery only.
 function fakePorts(overrides = {}) {
@@ -1182,8 +1184,13 @@ test("the rank change compares AI orders of the applications both runs estimate"
   assert.equal(rankChangeText(changes.get("a")), "Xuống 3 bậc");
   assert.equal(rankChangeText(changes.get("b")), "Xuống 1 bậc");
   assert.equal(rankChangeText(changes.get("partly")), "Lên 1 bậc");
-  for (const id of ["scored", "new", "waiting", "gone", "thin"])
+  for (const id of ["scored", "new", "waiting", "gone", "thin"]) {
     assert.equal(rankChangeText(changes.get(id)), "Chưa so được");
+    assert.equal(rankDetailText(changes.get(id)), null);
+  }
+  // Both ranks are in the cell itself, not only in a hover title.
+  assert.equal(rankDetailText(changes.get("c")), "Trước thứ 4, nay thứ 1");
+  assert.equal(rankDetailText(changes.get("b")), "Trước thứ 2, nay thứ 3");
   // A review hint never moves a row.
   const hinted = after.map((row) => ({
     ...row,
@@ -1667,4 +1674,19 @@ test("rows the rescore queue only counts never keep the board reading often", ()
     wait({ waiting: 0, reading: 0, active: true, paused: null }),
     30_000,
   );
+});
+
+test("a removed row hands focus to the row after it, else the one before", () => {
+  const ids = ["a", "b", "c"];
+  assert.equal(neighbourAfterRemoval(ids, "a"), "b");
+  assert.equal(neighbourAfterRemoval(ids, "b"), "c");
+  assert.equal(neighbourAfterRemoval(ids, "c"), "b");
+  assert.equal(neighbourAfterRemoval(["a"], "a"), null);
+  assert.equal(neighbourAfterRemoval(ids, "gone"), null);
+  // Focus is lost when nothing, the body or a detached control holds it.
+  const body = { isConnected: true };
+  assert.equal(focusLost(null, body), true);
+  assert.equal(focusLost(body, body), true);
+  assert.equal(focusLost({ isConnected: false }, body), true);
+  assert.equal(focusLost({ isConnected: true }, body), false);
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { withoutName } from "../apps/desktop/src/applications/blind.ts";
 import * as timeline from "../apps/desktop/src/applications/timeline.ts";
 
 const {
@@ -82,6 +83,16 @@ test("a bar's name says what, when, how long, where and the CV's words", () => {
     label,
     "Công việc, 06/2024 – nay, 2 năm 7 tháng tới nay, trang 2: 06/2024 – nay: Trưởng ca",
   );
+  // Blind scoring hides the name in the quote for a screen reader too, as the tooltip does.
+  const blind = spanLabel(
+    span("work", m(2020, 1), m(2021, 12), {
+      quote: "2020–2021: Ứng Viên Mẫu An, trưởng nhóm",
+      page: 1,
+    }),
+    (text) => withoutName(text, "Ứng Viên Mẫu An"),
+  );
+  assert.ok(blind.endsWith("trang 1: 2020–2021: [đã ẩn], trưởng nhóm"), blind);
+  assert.doesNotMatch(blind, /Mẫu An/u);
 });
 
 test("the work summary appears only with a work span", () => {

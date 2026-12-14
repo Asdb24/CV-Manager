@@ -98,9 +98,11 @@ function SelectCell({ row, select }: { row: ReportRow; select: RowSelection }) {
   const block = chosen ? null : select.block(row);
   return (
     <TableCell className="report-select">
+      {/* Not disabled: a blocked box stays focusable, so its name with the reason is read,
+          and ticking it puts the reason in the comparison bar. */}
       <Checkbox
         checked={chosen}
-        disabled={block !== null}
+        aria-disabled={block !== null || undefined}
         title={block ?? undefined}
         aria-label={
           block

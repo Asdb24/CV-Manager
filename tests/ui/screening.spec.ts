@@ -546,6 +546,8 @@ test.describe.serial("Batch screening", () => {
     await expect(interrupted).toContainText("AI bị gián đoạn");
     await interrupted.getByRole("button", { name: "Chạy lại AI" }).click();
     await expect(page.getByText(/Đã xếp hàng AI cho hồ sơ/u)).toBeVisible();
+    // The pressed button is disabled and leaves its row: focus waits on the notice.
+    await expect(page.getByText(/Đã xếp hàng AI cho hồ sơ/u)).toBeFocused();
     const rerun = calls.find(
       (call) => call.method === "POST" && call.path.endsWith("/ai-assessments"),
     );

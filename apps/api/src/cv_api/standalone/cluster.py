@@ -147,7 +147,8 @@ def running_port(layout: Layout) -> int | None:
         raise StandaloneError("CLUSTER_STATE_UNREADABLE") from None
 
 
-def _rotate(log: Path) -> None:
+def rotate(log: Path) -> None:
+    """Past LOG_BYTES, the log becomes <name>.1 (replacing the one before) and a new one starts."""
     try:
         if log.is_file() and log.stat().st_size > LOG_BYTES:
             os.replace(log, log.with_name(log.name + ".1"))
@@ -157,7 +158,7 @@ def _rotate(log: Path) -> None:
 
 def start(layout: Layout, port: int) -> None:
     log = layout.logs / "postgresql.log"
-    _rotate(log)
+    rotate(log)
     _run(
         layout,
         "pg_ctl",

@@ -506,6 +506,12 @@ export function rankChangeText(change: RankChange | undefined): string {
   return "Giữ nguyên";
 }
 
+/** Both ranks, shown in the cell under the change rather than only in a hover title. */
+export function rankDetailText(change: RankChange | undefined): string | null {
+  if (!change) return null;
+  return `Trước thứ ${String(change.before)}, nay thứ ${String(change.after)}`;
+}
+
 // --- Board status ------------------------------------------------------------------
 
 /** What the row is waiting for, in the order the intake fills it in. */

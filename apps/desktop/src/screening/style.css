@@ -3,6 +3,11 @@
   display: grid;
   gap: 24px;
 }
+/* A status line stays in the page while it has nothing to say, so what it says later is
+   announced; empty, it takes no row of the grid. */
+.screening-page > [role="status"]:empty {
+  position: absolute;
+}
 .screening-page .work-heading {
   display: flex;
   flex-wrap: wrap;
@@ -76,8 +81,14 @@
 .screening-fix {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  align-items: end;
   gap: 8px;
   width: 100%;
+}
+.screening-fix label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
 }
 .screening-muted {
   margin: 0;

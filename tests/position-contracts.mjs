@@ -4,6 +4,7 @@ import {
   positionRecord,
   rubricRecord,
 } from "../packages/api-client/src/position.ts";
+import { assistantStatus } from "../apps/desktop/src/positions/assistant-status.ts";
 
 const position = {
   id: "synthetic-position",
@@ -61,3 +62,46 @@ for (const value of [undefined, "synthetic-claimed-qualified-binding", false]) {
     );
   });
 }
+
+test("the rubric assistant's live line says each step once and then what the draft holds", () => {
+  const turn = (state, extra = {}) => ({
+    requirement: "Kinh nghiệm Python (hư cấu)",
+    draftId: "draft-1",
+    state,
+    error: null,
+    ...extra,
+  });
+  const draft = (state, extra = {}) => ({
+    state,
+    queue_ahead: 0,
+    result: null,
+    message: null,
+    error_code: null,
+    ...extra,
+  });
+  assert.equal(assistantStatus(undefined), "");
+  assert.equal(assistantStatus(turn(null)), "Đã gửi yêu cầu cho AI.");
+  assert.equal(
+    assistantStatus(turn(draft("queued", { queue_ahead: 2 }))),
+    "Đang chờ lượt chạy AI (còn 2 việc trước).",
+  );
+  assert.match(assistantStatus(turn(draft("running"))), /^AI đang soạn/u);
+  const done = assistantStatus(
+    turn(
+      draft("completed", {
+        result: {
+          turn: 2,
+          definition: { criteria: [{ key: "a" }, { key: "b" }, { key: "c" }] },
+        },
+      }),
+    ),
+  );
+  assert.match(done, /^AI đã soạn xong bản nháp lượt 2: 3 tiêu chí\./u);
+  // The AI proposes; staff decide.
+  assert.match(done, /Nhân viên/u);
+  // A refusal or a failure has its own alert: the status line stays quiet.
+  assert.equal(assistantStatus(turn(null, { error: "Bị từ chối." })), "");
+  assert.equal(assistantStatus(turn(null, { draftId: null })), "");
+  assert.equal(assistantStatus(turn(draft("failed"))), "");
+  assert.equal(assistantStatus(turn(draft("expired"))), "");
+});

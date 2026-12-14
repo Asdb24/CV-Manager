@@ -37,6 +37,7 @@ import {
   rankChanges,
   rankChangeText,
   type EstimateBand,
+  rankDetailText,
   type RankChange,
 } from "./matching";
 import { IntakeError } from "./orchestrator";
@@ -348,15 +349,9 @@ function PendingTable({
                   <EstimateCell row={row} />
                 </TableCell>
                 {changes && (
-                  <TableCell
-                    className="screening-change"
-                    title={
-                      change
-                        ? `Lượt trước: thứ ${String(change.before)}; lượt này: thứ ${String(change.after)}`
-                        : "Không có ước tính AI ở cả hai lượt"
-                    }
-                  >
+                  <TableCell className="screening-change">
                     {rankChangeText(change)}
+                    {change && <small>{rankDetailText(change)}</small>}
                   </TableCell>
                 )}
                 <TableCell className="screening-action">
@@ -428,6 +423,9 @@ export function ScreeningBoardPage({
   const [attempt, setAttempt] = useState(0);
   const [rerunning, setRerunning] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  // Focus goes here when a run of AI is asked for: the button pressed is disabled at once
+  // and usually leaves its row once the job is queued.
+  const noticeLine = useRef<HTMLParagraphElement>(null);
   const [now, setNow] = useState(() => Date.now());
   // Null until the access was read: nothing that writes is offered before then.
   const [canWrite, setCanWrite] = useState<boolean | null>(null);
@@ -560,7 +558,10 @@ export function ScreeningBoardPage({
 
   async function rerun(row: BoardRow) {
     setRerunning(row.application_id);
-    setNotice("");
+    setNotice(
+      `Đang gửi yêu cầu AI cho hồ sơ của ${candidateName(row, blindOn, "ứng viên")}…`,
+    );
+    noticeLine.current?.focus();
     try {
       await runAi(session, runId, row.application_id, crypto.randomUUID());
       setNotice(
@@ -581,6 +582,13 @@ export function ScreeningBoardPage({
   const confirmed = board ? confirmedRows(board.items) : [];
   const pending = board ? pendingRows(board.items) : [];
   const eta = board ? etaText(board, now) : null;
+  // The status line under the header says once that the AI has finished when the last job
+  // ends while the board is open, instead of vanishing with nothing said.
+  const jobs = board ? aiRemainingMs(board, now).jobs : 0;
+  const [aiWait, setAiWait] = useState({ jobs: 0, finished: false });
+  if (jobs !== aiWait.jobs) setAiWait({ jobs, finished: jobs === 0 });
+  const aiWaitText =
+    eta ?? (aiWait.finished ? "AI đã xử lý xong các hồ sơ đang chờ." : "");
   const changes =
     board && source ? rankChanges(board.items, source.items) : null;
   return (
@@ -648,16 +656,17 @@ export function ScreeningBoardPage({
       {queue && intake && (
         <IntakeProgress session={session} runId={runId} snapshot={intake} />
       )}
-      {eta && (
-        <p role="status" className="screening-eta">
-          {eta}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="screening-muted">
-          {notice}
-        </p>
-      )}
+      <p role="status" className="screening-eta">
+        {aiWaitText}
+      </p>
+      <p
+        ref={noticeLine}
+        role="status"
+        tabIndex={-1}
+        className="screening-muted"
+      >
+        {notice}
+      </p>
       {autoQueue && aiQueue.paused && (
         <div role="alert" className="screening-failure">
           <p>Tạm dừng gửi hồ sơ cho AI của lượt chấm lại: {aiQueue.paused}</p>

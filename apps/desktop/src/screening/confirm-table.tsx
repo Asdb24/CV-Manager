@@ -122,6 +122,8 @@ export function ConfirmTable({
                 <Button
                   disabled={disabled}
                   aria-label={`Bỏ ${row.file.name} khỏi lô`}
+                  // Found by the dialog to take focus when the row before it is removed.
+                  data-remove-row={row.id}
                   onClick={() => {
                     onRemove(row.id);
                   }}

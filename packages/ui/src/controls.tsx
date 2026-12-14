@@ -166,12 +166,18 @@ export function StateNotice({
   title,
   children,
   preview = false,
+  live = true,
 }: {
   kind:
     "info" | "loading" | "empty" | "error" | "denied" | "conflict" | "success";
   title: string;
   children?: ReactNode;
   preview?: boolean;
+  /**
+   * False when a status line that stays in the page already says this: a notice mounted
+   * together with its text is not read reliably, and saying it twice is noise.
+   */
+  live?: boolean;
 }) {
   const Icon =
     kind === "success"
@@ -189,11 +195,13 @@ export function StateNotice({
     <section
       className={`cv-notice cv-notice-${kind}`}
       role={
-        kind === "error" || kind === "denied" || kind === "conflict"
-          ? "alert"
-          : "status"
+        !live
+          ? undefined
+          : kind === "error" || kind === "denied" || kind === "conflict"
+            ? "alert"
+            : "status"
       }
-      aria-live="polite"
+      aria-live={live ? "polite" : undefined}
     >
       <Icon aria-hidden="true" />
       <div>
