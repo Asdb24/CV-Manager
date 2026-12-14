@@ -44,8 +44,10 @@ import {
   intakeJob,
   rankChanges,
   rankChangeText,
+  rankDetailText,
   rescoreTitle,
 } from "../apps/desktop/src/screening/matching.ts";
+import { focusLost, neighbourAfterRemoval } from "../apps/desktop/src/focus.ts";
 
 // Synthetic fakes of the server ports: order, keys and recovery only.
 function fakePorts(overrides = {}) {
@@ -1063,8 +1065,13 @@ test("the rank change compares AI orders of the applications both runs estimate"
   assert.equal(rankChangeText(changes.get("c")), "Lên 2 bậc");
   assert.equal(rankChangeText(changes.get("a")), "Xuống 2 bậc");
   assert.equal(rankChangeText(changes.get("b")), "Giữ nguyên");
-  for (const id of ["scored", "new", "waiting", "gone"])
+  for (const id of ["scored", "new", "waiting", "gone"]) {
     assert.equal(rankChangeText(changes.get(id)), "Chưa so được");
+    assert.equal(rankDetailText(changes.get(id)), null);
+  }
+  // Both ranks are in the cell itself, not only in a hover title.
+  assert.equal(rankDetailText(changes.get("c")), "Trước thứ 3, nay thứ 1");
+  assert.equal(rankDetailText(changes.get("b")), "Trước thứ 2, nay thứ 2");
   // A review hint never moves a row.
   const hinted = after.map((row) => ({
     ...row,
@@ -1369,4 +1376,19 @@ test("a queued AI job that reads another, newer CV never counts as done", async 
   assert.equal(again.failure.code, "SCREENING_CV_REPLACED");
   const keys = ports.calls.filter((call) => call[0] === "ai").map((c) => c[2]);
   assert.equal(new Set(keys).size, 1);
+});
+
+test("a removed row hands focus to the row after it, else the one before", () => {
+  const ids = ["a", "b", "c"];
+  assert.equal(neighbourAfterRemoval(ids, "a"), "b");
+  assert.equal(neighbourAfterRemoval(ids, "b"), "c");
+  assert.equal(neighbourAfterRemoval(ids, "c"), "b");
+  assert.equal(neighbourAfterRemoval(["a"], "a"), null);
+  assert.equal(neighbourAfterRemoval(ids, "gone"), null);
+  // Focus is lost when nothing, the body or a detached control holds it.
+  const body = { isConnected: true };
+  assert.equal(focusLost(null, body), true);
+  assert.equal(focusLost(body, body), true);
+  assert.equal(focusLost({ isConnected: false }, body), true);
+  assert.equal(focusLost({ isConnected: true }, body), false);
 });

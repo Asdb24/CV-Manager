@@ -72,6 +72,11 @@ export function selectionBlock(
   return null;
 }
 
+/** What the comparison bar says when a row that cannot join is ticked: the reason in view. */
+export function refusalText(block: string): string {
+  return `Không chọn được hồ sơ này: ${block.charAt(0).toLocaleLowerCase("vi")}${block.slice(1)}.`;
+}
+
 /** Applications grouped by the rubric version their assessment context is pinned to. */
 export type RubricGroup = {
   rubricId: string | null;

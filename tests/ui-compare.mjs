@@ -8,6 +8,7 @@ import {
   levelSpread,
   parseCompareTarget,
   RUBRIC_MISMATCH,
+  refusalText,
   rubricGroups,
   sameRubric,
   selectionBlock,
@@ -79,6 +80,11 @@ test("selection keeps one position, one rubric version and at most four rows", (
   assert.equal(selectionBlock(four, row("e")), "Đã chọn đủ 4 hồ sơ");
   // A chosen row can always be unticked.
   assert.equal(selectionBlock(four, row("a")), null);
+  // A row that cannot join says why in the bar, not only in a hover title.
+  assert.equal(
+    refusalText(selectionBlock([row("a")], row("b", "p2"))),
+    "Không chọn được hồ sơ này: chỉ so sánh hồ sơ cùng vị trí.",
+  );
 });
 
 test("contexts are grouped by the rubric they are pinned to", () => {

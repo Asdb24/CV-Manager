@@ -537,7 +537,8 @@ Mounted next to `ModelsPanel` under the same conditions: admin, `standalone`, sh
 
 - **Sao lưu**: a field "Thư mục lưu bản sao lưu" (the pattern of the models import field,
   `models-panel.tsx:190-230`), "Sao lưu ngay", progress (Đang đối chiếu nhật ký xóa… / Đang sao
-  lưu cơ sở dữ liệu… / Đang chép tài liệu 12/340… / Đang đọc lại để kiểm tra…), and "Dừng". When
+  lưu cơ sở dữ liệu… / Đang chép tài liệu… / Đang đọc lại để kiểm tra…, with the count "12/340
+  tệp" beside it, outside the live region), and "Dừng". When
   done: folder, size, time. If `protected` is false: "Thư mục này không giới hạn quyền đọc (ổ
   USB/FAT). Bản sao lưu chứa dữ liệu cá nhân chưa mã hóa; hãy cất ở nơi an toàn."
 - **Khôi phục**: a folder field, "Kiểm tra" (inspect `--verify`), and a list with time, schema,

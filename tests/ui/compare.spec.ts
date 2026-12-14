@@ -367,7 +367,8 @@ test("two applications side by side: confirmed levels, AI labels, Unknown never 
   await expect(heads.nth(2)).toContainText("Xem xét");
 
   const python = cell(page, 2, "Kinh nghiệm Python", 0);
-  await expect(python.getByLabel("Mức 4 trên 5")).toBeVisible();
+  // Hidden words around the visible 4/5: a screen reader says "Mức 4 trên 5".
+  await expect(python.locator(".compare-level")).toHaveText("Mức 4/5 trên 5");
   await expect(python.getByText("AI đề xuất: Mức 4")).toBeVisible();
   await expect(cell(page, 2, "Kinh nghiệm Python", 1)).toContainText(
     "AI đề xuất: Chưa rõ",
@@ -512,6 +513,13 @@ test("the list ticks two to four applications of one rubric version", async ({
   await expect(tick("e")).toBeDisabled();
   await expect(tick("e")).toHaveAccessibleName(
     `So sánh hồ sơ của ${NAMES.e} (không chọn được: Chỉ so sánh được hồ sơ cùng phiên bản bộ tiêu chí)`,
+  );
+  // It stays focusable; ticking it from the keyboard leaves it out and the bar says why.
+  await tick("e").focus();
+  await page.keyboard.press("Space");
+  await expect(tick("e")).not.toBeChecked();
+  await expect(bar).toContainText(
+    "Không chọn được hồ sơ này: chỉ so sánh được hồ sơ cùng phiên bản bộ tiêu chí.",
   );
   await tick("c").click();
   await expect(

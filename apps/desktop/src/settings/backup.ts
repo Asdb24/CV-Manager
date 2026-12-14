@@ -156,12 +156,10 @@ export function formatCount(value: number): string {
   return count.format(value);
 }
 
-function counted(progress: BackupProgress): string {
-  return progress.done !== undefined && progress.total !== undefined
-    ? ` ${count.format(progress.done)}/${count.format(progress.total)}`
-    : "";
-}
-
+/**
+ * The stage in words, without its counts: the status region says it once per stage, and the
+ * count (progressCount) is shown beside it but never read out after every file.
+ */
 export function progressLabel(progress: BackupProgress): string {
   switch (progress.stage) {
     case "journal":
@@ -169,12 +167,18 @@ export function progressLabel(progress: BackupProgress): string {
     case "database":
       return "Đang sao lưu cơ sở dữ liệu…";
     case "documents":
-      return `Đang chép tài liệu${counted(progress)}…`;
+      return "Đang chép tài liệu…";
     case "verify":
-      return `Đang đọc lại để kiểm tra${counted(progress)}…`;
+      return "Đang đọc lại để kiểm tra…";
     default:
       return "Đang sao lưu…";
   }
+}
+
+/** How far a stage that counts files is: "12/340 tệp"; null for a stage that does not. */
+export function progressCount(progress: BackupProgress): string | null {
+  if (progress.done === undefined || progress.total === undefined) return null;
+  return `${count.format(progress.done)}/${count.format(progress.total)} tệp`;
 }
 
 /** 0–100 for the bar, when the stage counts something. */

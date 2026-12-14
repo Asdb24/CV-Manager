@@ -1057,8 +1057,8 @@ thư mục đó.
    `E:\Sao lưu CV Manager`. Tốt nhất là trên ổ đĩa khác, không nằm trong thư mục dữ liệu hay thư mục
    cài.
 2. Bấm **Sao lưu ngay**. Màn hình hiện tiến độ: "Đang đối chiếu nhật ký xóa…", "Đang sao lưu cơ sở
-   dữ liệu…", "Đang chép tài liệu n/m…", "Đang đọc lại để kiểm tra n/m…". Bấm **Dừng** để dừng;
-   khi đó không có bản sao lưu nào được tạo.
+   dữ liệu…", "Đang chép tài liệu…", "Đang đọc lại để kiểm tra…", kèm số tệp đã xong dạng "n/m
+   tệp" ngay bên dưới. Bấm **Dừng** để dừng; khi đó không có bản sao lưu nào được tạo.
 3. Xong, màn hình hiện "Đã sao lưu lúc … vào …", kèm dung lượng và số tệp CV. Bản sao lưu là một thư
    mục tên dạng `cv-backup-20261209-153012` bên trong thư mục bạn chọn.
 

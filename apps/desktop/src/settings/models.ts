@@ -158,11 +158,20 @@ export function forgetDamage(): void {
   knownDamaged.clear();
 }
 
+/**
+ * What is being done to which file, without the share: the status region says it once per
+ * file and stage, and the share (progressShare) is shown beside it but never read out after
+ * every percent.
+ */
 export function progressLabel(progress: ModelsProgress): string {
-  const share = `${String(percent(progress.done, progress.total))}%`;
   return progress.stage === "verify"
-    ? `Đang kiểm tra ${progress.file}: ${share}`
-    : `${progress.file}: ${share}`;
+    ? `Đang kiểm tra ${progress.file}…`
+    : `Đang nhận tệp ${progress.file}…`;
+}
+
+/** How far the current file is: "25%". */
+export function progressShare(progress: ModelsProgress): string {
+  return `${String(percent(progress.done, progress.total))}%`;
 }
 
 /** After a check of every file (`status(true)`): what it found, in a sentence. */
