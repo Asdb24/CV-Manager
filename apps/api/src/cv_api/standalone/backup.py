@@ -50,7 +50,7 @@ from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.events import checkpoint, report
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
-from cv_api.standalone.tool_log import tool_log
+from cv_api.standalone.tool_log import ENGLISH, tool_log
 
 FORMAT = "cv-manager-backup/1"
 PREFIX = "cv-backup-"
@@ -509,6 +509,7 @@ def _environment(password: str) -> dict[str, str]:
     # Never on the command line, where other programs of this user could read it.
     return {
         **os.environ,
+        **ENGLISH,
         "PGPASSWORD": password,
         "PGREQUIREAUTH": "scram-sha-256",
         "PGCONNECT_TIMEOUT": "10",

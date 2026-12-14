@@ -15,7 +15,7 @@ writes `str(exception)` or its `args`. An exception is rendered as, for each lin
 A log line keeps its message only from this project's loggers (`cv_api`, `cv_worker`,
 `cv_foundation`), whose messages are codes, ids and counts by rule; an exception passed as an
 argument is rendered by its code or type name. Another library's line keeps only the first line
-of its message template, without arguments and with quoted text replaced.
+of its message template, without arguments, cut at its first quote mark.
 
 `postgres_tool_log` reduces what pg_dump or pg_restore printed (see there).
 """
@@ -39,11 +39,12 @@ SQLSTATE = re.compile(r"[0-9A-Z]{5}")
 # key their dicts by fixed names (criterion keys, capabilities), never by text from a CV.
 FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 PROJECT_LOGGERS = ("cv_api", "cv_worker", "cv_foundation")
-# An apostrophe between two letters ("can't", "the server's") is part of a word, so it neither
-# opens nor closes a single-quoted span.
-QUOTED = re.compile(r"\"[^\"]*\"|(?<![^\W\d_])'[^']*'(?![^\W\d_])|`[^`]*`")
-# A quote mark still in the text after QUOTED: its closing mark is elsewhere, or missing.
-UNCLOSED = re.compile(r"[\"`]|(?<![^\W\d_])'|'(?![^\W\d_])")
+# A quote mark that may open a value. An apostrophe between two letters ("can't", "the
+# server's") is part of a word, not one. Typographic quotes count, and so does U+FFFD: a
+# translated message quotes with » « or « », which a wrong code page decodes as U+FFFD.
+QUOTE_MARK = re.compile(
+    r"[\"`\u00ab\u00bb\u2018-\u201f\u2039\u203a\ufffd]|(?<![^\W\d_])'|'(?![^\W\d_])"
+)
 UUID_TEXT = re.compile(
     r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"
 )
@@ -194,22 +195,16 @@ def describe(error: BaseException, depth: int = 0) -> str:
 # Log records.
 
 
-def _unclosed(text: str) -> str:
-    """Cut a line at a quote mark left open once complete quotes are masked: what follows it
-    may be the start of a value whose closing quote is on a later line, or was never written."""
-    start = 0
-    for pair in [*QUOTED.finditer(text), None]:
-        # Complete pairs ("?" and a kept SQL name) are fine; a mark between them is not.
-        stray = UNCLOSED.search(text, start, len(text) if pair is None else pair.start())
-        if stray is not None:
-            return text[: stray.start()] + '"?'
-        if pair is not None:
-            start = pair.end()
-    return text
+def _cut(text: str) -> str:
+    """The text before its first quote mark, then "?". Where a quoted value ends cannot be
+    known: the value may hold quote marks of its own or a newline, so nothing after the mark
+    that opens it is kept."""
+    mark = QUOTE_MARK.search(text)
+    return text if mark is None else text[: mark.start()] + '"?"'
 
 
 def _redact(text: str) -> str:
-    return UUID_TEXT.sub("<uuid>", _unclosed(QUOTED.sub('"?"', text)))
+    return UUID_TEXT.sub("<uuid>", _cut(text))
 
 
 def _argument(value: object) -> object:
@@ -329,27 +324,25 @@ _OBJECT_WORD = re.compile(
     r"\b(?:table|constraint|relation|column|index|schema|function|type|role|database|sequence"
     r"|view|extension|trigger|policy) $"
 )
-_SQL_NAME = re.compile(r"[a-z_][a-z0-9_$]{0,62}(?:\.[a-z_][a-z0-9_$]{0,62})?")
+_OBJECT_NAME = re.compile(r'"[a-z_][a-z0-9_$]{0,62}(?:\.[a-z_][a-z0-9_$]{0,62})?"')
+# The only lines kept once a value may have begun: they hold no text but the program's own.
+_FIXED_LINE = re.compile(
+    r"(?:pg_dump|pg_restore|pg_dumpall): (?:while (?:INITIALIZING|PROCESSING|FINALIZING) TOC:"
+    r"|warning: errors ignored on restore: \d+)"
+)
 MAX_TOOL_LINES = 40
 
 
-def _masked(output: str) -> str:
-    """Every quoted span of the whole output becomes "?", before it is split into lines: a
-    value may hold a newline (a multiline CV passage in a damaged archive), so its quotes can
-    sit on different lines. A lowercase SQL name right after an object word is kept."""
-
-    def quoted(match: re.Match[str]) -> str:
-        text = match.group(0)
-        name = text[0] == '"' and _SQL_NAME.fullmatch(text[1:-1]) is not None
-        if name and _OBJECT_WORD.search(output, 0, match.start()) is not None:
-            return text
-        return '"?"'
-
-    return QUOTED.sub(quoted, output)
-
-
-def _tool_line(line: str) -> str:
-    return UUID_TEXT.sub("<uuid>", _unclosed(line))[:MAX_LINE]
+def _tool_line(line: str) -> tuple[str, bool]:
+    """The line up to its first quote mark that is not a SQL name right after an object word,
+    then "?", and whether a value may have begun there."""
+    start = 0
+    while (mark := QUOTE_MARK.search(line, start)) is not None:
+        name = _OBJECT_NAME.match(line, mark.start())
+        if name is None or _OBJECT_WORD.search(line, 0, mark.start()) is None:
+            return line[: mark.start()] + '"?"', True
+        start = name.end()
+    return line, False
 
 
 def postgres_tool_log(output: str, aliases: Mapping[str, str] | None = None) -> str:
@@ -362,18 +355,28 @@ def postgres_tool_log(output: str, aliases: Mapping[str, str] | None = None) -> 
 
     Kept: the program's own lines (`pg_restore: error: ...`, `pg_restore: from TOC entry ...;
     ... TABLE DATA candidate ...`, `pg_restore: warning: ...`), which name the step that failed
-    and the class of the error. Quoted text becomes "?" (a value in 'invalid input syntax for
-    type uuid: "..."', a file path), except a lowercase SQL name right after table, constraint,
-    relation, column and the like; this runs on the whole output before it is split, so a
-    value that spans lines goes as one. A line is cut at a quote mark still open after that,
-    a UUID becomes <uuid>, a line is cut at 300 characters and at most 40 lines are kept.
+    and the class of the error. A line is cut at its first quote mark, which becomes "?" (a
+    value in 'invalid input syntax for type uuid: "..."', a file path), except a lowercase SQL
+    name right after table, constraint, relation, column and the like, which is kept. A UUID
+    becomes <uuid>, a line is cut at 300 characters and at most 40 lines are kept.
     Left out: the program's `detail:` and `hint:` lines, and every line without the program's
     prefix: the server's DETAIL (`Key (email)=(...)`), CONTEXT (`COPY candidate, line 3, column
     ...: "..."`), HINT, LINE and caret lines, and `Command was: ...`. The last line says how
-    many lines were left out."""
+    many lines were left out.
+
+    Where a value ends cannot be known: it may hold quote marks and newlines, and so lines
+    that look like the program's own. Once a line was cut at a value, or a line was left out
+    (a DETAIL row may hold a whole record), only lines of fixed text are kept: `while
+    INITIALIZING|PROCESSING|FINALIZING TOC:` and `warning: errors ignored on restore: N`.
+
+    The text read is the programs' English one: callers start them with tool_log.ENGLISH."""
     kept: list[str] = []
     dropped = 0
-    for raw in _masked(output).splitlines():
+    # Set once a value may have begun: from then on only _FIXED_LINE lines are kept.
+    open_value = False
+    # Only a newline ends a line: str.splitlines also splits at a form feed or U+2028 inside a
+    # value, which could then pass for a line of the program's own.
+    for raw in output.split("\n"):
         line = raw.rstrip()
         if not line:
             continue
@@ -382,10 +385,16 @@ def postgres_tool_log(output: str, aliases: Mapping[str, str] | None = None) -> 
                 line = program + line[len(alias) :]
                 break
         match = _TOOL_LINE.match(line)
-        if match is None or match.group(2) in {"detail", "hint"} or len(kept) >= MAX_TOOL_LINES:
-            dropped += 1
+        own = match is not None and match.group(2) not in {"detail", "hint"}
+        if len(kept) >= MAX_TOOL_LINES or not own or open_value:
+            if open_value and len(kept) < MAX_TOOL_LINES and _FIXED_LINE.fullmatch(line):
+                kept.append(line)
+            else:
+                dropped += 1
+                open_value = True
             continue
-        kept.append(_tool_line(line))
+        text, open_value = _tool_line(line)
+        kept.append(UUID_TEXT.sub("<uuid>", text)[:MAX_LINE])
     if dropped:
         kept.append(f"({dropped} line(s) of detail, context or statement text left out)")
     return "\n".join(kept) + ("\n" if kept else "")

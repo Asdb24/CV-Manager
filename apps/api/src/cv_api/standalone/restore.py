@@ -67,7 +67,7 @@ from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.events import checkpoint, report
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
-from cv_api.standalone.tool_log import tool_log
+from cv_api.standalone.tool_log import ENGLISH, tool_log
 
 RESTORING, PREVIOUS, FAILED = "cv_manager_restore", "cv_manager_previous", "cv_manager_failed"
 PHASES = ("staging", "swapped", "confirmed", "reinitializing")
@@ -1039,6 +1039,7 @@ def _tool(layout: Layout, name: str, arguments: list[str], password: str) -> str
 
     environment = {
         **os.environ,
+        **ENGLISH,
         "PGPASSWORD": password,
         "PGREQUIREAUTH": "scram-sha-256",
         "PGCONNECT_TIMEOUT": "10",

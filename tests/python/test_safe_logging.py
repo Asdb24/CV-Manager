@@ -392,13 +392,39 @@ def test_pg_restore_stderr_keeps_the_failing_step_and_error_class_only() -> None
         "pg_restore: from TOC entry 4321; 0 16500 TABLE DATA candidate cv_migrator\n"
         'pg_restore: error: COPY failed for table "candidate": ERROR:  duplicate key value'
         ' violates unique constraint "candidate_email_key"\n'
-        "pg_restore: error: could not execute query: ERROR:  invalid input syntax for type uuid:"
-        ' "?"\n'
-        'pg_restore: error: invalid input value for enum cv.stage: "?"\n'
-        'pg_restore: error: could not open input file "?": No such file\n'
+        # After the DETAIL row nothing but fixed text is kept: it may have opened a value.
         "pg_restore: warning: errors ignored on restore: 2\n"
-        "(7 line(s) of detail, context or statement text left out)\n"
+        "(10 line(s) of detail, context or statement text left out)\n"
     )
+    # Each line on its own: cut at the value, and the value never comes back.
+    for line, expected in [
+        (
+            "pg_restore: error: could not execute query: ERROR:  invalid input syntax for type"
+            f' uuid: "{MARKER}"',
+            "pg_restore: error: could not execute query: ERROR:  invalid input syntax for type"
+            ' uuid: "?"',
+        ),
+        # A value shaped like a SQL name, but after a colon: still a value.
+        (
+            f'pg_restore: error: invalid input value for enum cv.stage: "{NAME_LIKE}"',
+            'pg_restore: error: invalid input value for enum cv.stage: "?"',
+        ),
+        (
+            f'pg_restore: error: could not open input file "C:\\Users\\{MARKER}\\x.dump":'
+            " No such file",
+            'pg_restore: error: could not open input file "?"',
+        ),
+        # A value with quote marks of its own: none of them is taken for its end.
+        (
+            f'pg_restore: error: invalid input syntax for type uuid: "a "{MARKER}" b"',
+            'pg_restore: error: invalid input syntax for type uuid: "?"',
+        ),
+        (
+            f'pg_restore: error: COPY failed for table "candidate": ERROR:  bad "{MARKER}"',
+            'pg_restore: error: COPY failed for table "candidate": ERROR:  bad "?"',
+        ),
+    ]:
+        assert safe_logging.postgres_tool_log(line + "\n") == expected + "\n"
     assert safe_logging.postgres_tool_log("") == ""
     # As PostgreSQL 18's pg_restore printed it for a duplicate row (--single-transaction).
     real = (
@@ -415,18 +441,20 @@ def test_pg_restore_stderr_keeps_the_failing_step_and_error_class_only() -> None
     short = (
         "PG_RES~2: while PROCESSING TOC:\n"
         "PG_RES~2: from TOC entry 4321; 0 16500 TABLE DATA candidate cv_migrator\n"
+        'PG_RES~2: error: could not open input file "x": No such file\n'
         f"DETAIL:  Key (email)=({MARKER}) already exists.\n"
-        'PG_RES~2: error: could not open input file "?": No such file\n'
+        "PG_RES~2: warning: errors ignored on restore: 1\n"
     )
     assert safe_logging.postgres_tool_log(short, {"PG_RES~2": "pg_restore"}) == (
         "pg_restore: while PROCESSING TOC:\n"
         "pg_restore: from TOC entry 4321; 0 16500 TABLE DATA candidate cv_migrator\n"
-        'pg_restore: error: could not open input file "?": No such file\n'
+        'pg_restore: error: could not open input file "?"\n'
+        "pg_restore: warning: errors ignored on restore: 1\n"
         "(1 line(s) of detail, context or statement text left out)\n"
     )
     # Without the alias, nothing says those lines are the program's.
     assert safe_logging.postgres_tool_log(short) == (
-        "(4 line(s) of detail, context or statement text left out)\n"
+        "(5 line(s) of detail, context or statement text left out)\n"
     )
     many = "".join(f"pg_dump: error: {index} {uuid4()}\n" for index in range(100))
     kept = safe_logging.postgres_tool_log(many).splitlines()
@@ -447,22 +475,76 @@ def test_a_quoted_value_that_spans_lines_never_reaches_the_tool_log() -> None:
         "pg_restore: error: could not execute query: ERROR:  invalid input syntax for type"
         ' uuid: "?"\n'
         "pg_restore: warning: errors ignored on restore: 1\n"
+        "(2 line(s) of detail, context or statement text left out)\n"
     )
     # A value whose closing quote never came: the line is cut at the open quote.
     unclosed = f"pg_restore: error: invalid input syntax for type uuid: '{MARKER}\n"
     assert safe_logging.postgres_tool_log(unclosed) == (
-        'pg_restore: error: invalid input syntax for type uuid: "?\n'
+        'pg_restore: error: invalid input syntax for type uuid: "?"\n'
     )
-    # A SQL name after an object word is still kept when the output is masked as a whole.
+    # A SQL name after an object word is kept.
     named = 'pg_restore: error: COPY failed for table "candidate": ERROR:  x\n'
     assert safe_logging.postgres_tool_log(named) == named
     # The same rule for the first line of another library's log message.
-    assert MARKER not in safe_logging._redact(f'cannot parse "{MARKER}')
-    assert safe_logging._redact(f'cannot parse "{MARKER}') == 'cannot parse "?'
+    for text in (f'cannot parse "{MARKER}', f'bad "a "{MARKER}" b": end', f"x '{MARKER}' y"):
+        assert MARKER not in safe_logging._redact(text)
+    assert safe_logging._redact(f'bad "a "{MARKER}" b": end') == 'bad "?"'
     # An apostrophe inside a word is not a quote: the line is kept whole.
     assert safe_logging._redact("can't reach the server's socket") == (
         "can't reach the server's socket"
     )
+
+
+def test_translated_quote_marks_cut_the_line_too() -> None:
+    # A German or French pg_restore quotes with » « or « »; read in the wrong code page they
+    # are U+FFFD. Each one cuts the line, as a straight quote does.
+    for mark in ("\u00bb", "\u00ab", "\u201c", "\u2018", "\u2039", "\ufffd"):
+        line = f"pg_restore: error: could not open input file {mark}C:\\{MARKER}{mark}: x\n"
+        assert safe_logging.postgres_tool_log(line) == (
+            'pg_restore: error: could not open input file "?"\n'
+        )
+        assert MARKER not in safe_logging._redact(f"bad {mark}{MARKER}{mark}")
+    # Only a newline ends a line: a form feed or U+2028 inside a value starts no new one.
+    for separator in ("\x0c", "\u2028", "\x1c"):
+        joined = f"pg_restore: error: a{separator}pg_restore: error: {MARKER} b\n"
+        assert safe_logging.postgres_tool_log(joined) == joined
+
+
+def test_every_caller_starts_the_programs_in_english(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from cv_api.standalone import backup, restore, upgrade
+    from cv_api.standalone.tool_log import ENGLISH
+
+    # What a German Windows user may have set; the programs must print English all the same.
+    for name in ("LANG", "LANGUAGE", "LC_MESSAGES"):
+        monkeypatch.setenv(name, "de")
+    layout = Layout(tmp_path / "payload", tmp_path / "data", tmp_path / "pgsql")
+    layout.logs.mkdir(parents=True)
+    layout.postgres_bin.mkdir(parents=True)
+    (layout.postgres_bin / "pg_restore.exe").write_bytes(b"")
+    seen: list[dict[str, str]] = []
+
+    def run(arguments: list[str], **options: Any) -> subprocess.CompletedProcess[bytes]:
+        seen.append(options["env"])
+        return subprocess.CompletedProcess(arguments, 0, b"", b"")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    restore._tool(layout, "pg_restore", ["--list"], "x")
+    upgrade._tool(layout, "pg_restore", ["--list"], "x")
+    upgrade._tool(layout, "pg_restore", ["--list"])
+    seen.append(backup._environment("x"))
+    assert len(seen) == 4
+    for environment in seen:
+        assert (
+            {name: environment[name] for name in ENGLISH}
+            == ENGLISH
+            == {
+                "LANGUAGE": "C",
+                "LC_MESSAGES": "C",
+                "LANG": "C",
+            }
+        )
 
 
 def test_tool_log_writes_the_reduced_stderr_and_keeps_no_raw_copy(tmp_path: Path) -> None:
@@ -507,5 +589,5 @@ def test_tool_log_knows_the_short_name_the_program_was_started_as(
             [sys.executable, "-c", script], check=True, stdout=subprocess.DEVNULL, stderr=log
         )
     assert (layout.logs / "pg_restore.log").read_text(encoding="utf-8") == (
-        'pg_restore: error: could not open input file "?": No such file\n'
+        'pg_restore: error: could not open input file "?"\n'
     )

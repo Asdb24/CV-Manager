@@ -4,7 +4,9 @@ When loading or reading fails, these programs print the server's whole error, an
 and CONTEXT fields hold row values ("Key (email)=(...)", "COPY candidate, line 3, column ...:
 "..."); the server's own log_error_verbosity=terse does not reach what a client prints. So the
 program's stderr goes to a pipe that a thread reads into memory, never to a file, and
-logs/<program>.log gets only what `cv_foundation.safe_logging.postgres_tool_log` keeps.
+logs/<program>.log gets only what `cv_foundation.safe_logging.postgres_tool_log` keeps. Every
+caller starts the program with `ENGLISH` in its environment, as that reduction reads the
+untranslated text.
 """
 
 from __future__ import annotations
@@ -21,6 +23,12 @@ from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 
+# The programs translate their messages by the display language (gettext, with the catalogs of
+# share/locale in the payload): a German or French Windows gets values quoted with » « or « »
+# and "Detail:" for "detail:", which postgres_tool_log does not read. Measured on PostgreSQL 18:
+# these three set to C give the English text whatever LANG, LANGUAGE or LC_ALL said before.
+# LC_ALL is left alone, as it also sets the character type.
+ENGLISH = {"LANGUAGE": "C", "LC_MESSAGES": "C", "LANG": "C"}
 # More than any failing run prints; past it, the rest is read and dropped.
 MAX_BYTES = 1024 * 1024
 # The programs start no children of their own, so the pipe closes when they exit.
