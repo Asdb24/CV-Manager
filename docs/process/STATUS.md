@@ -123,7 +123,12 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   CV), một mẻ `AI_START_TIMEOUT` (nạp lại mô hình mất 77 s, hạn 60 s). Lượt CPU ngày 12/12 cũng sát
   hạn: mẻ 5 CV mất 853–1101 s, có 3 việc `AI_TIMEOUT`. Mã AI không đổi giữa hai lượt. Giả thuyết:
   một request AI 1 trên CPU này chạm hạn `request_timeout_ms` 180 s, tiến trình bị khởi động lại,
-  mất bộ nhớ đệm prompt, nên các CV sau cũng quá hạn. Đang đo bằng `scripts.ai_check` trên CPU để
+  mất bộ nhớ đệm prompt, nên các CV sau cũng quá hạn. Đã kiểm: máy rảnh thì mỗi request AI 1
+  20–81 s, mẻ 5 CV qua ứng dụng (`cpu6-diag`) xong cả 6 CV, 918 s; khi 12 lõi bị chiếm thì
+  llama-server không khởi động nổi trong 60 s (`AI_START_TIMEOUT`, lúc rảnh 2,8 s). Nguyên nhân:
+  AI trên CPU sụp tốc độ khi máy bận việc khác (`threads_batch` 16 = mọi lõi logic). Lúc lượt 40
+  CV chạy, máy đang chạy test và xóa worktree. Đang đo `threads_batch` 8 so với 16, lúc rảnh và lúc
+  4 lõi bận, để đề xuất với chủ dự án.
   kiểm. Dừng bằng tệp `.stop`: dọn sạch, không còn tiến trình. PR #61 (`7feea123`) và #62
   (`8666fa67`) đã merge; PR #63 (file giao việc Gemini) đang chờ Codex.
 - **Tạm dừng đêm 13→14/12 theo yêu cầu chủ dự án. Việc còn lại, theo thứ tự:**
