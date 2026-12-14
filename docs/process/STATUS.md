@@ -134,7 +134,13 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   chạy việc nặng khác); báo cáo lượt hỏng giữ ở `cpu40-v2-contended.json`. Đã chạy lại lượt 40 CV
   (`cpu40-v3`) trên máy rảnh, không chạy gì nặng song song. PR #60: bản sửa góp ý Codex đã đẩy
   (`ebed28f0`), `tests/python` 2119 đạt (34 lỗi tối 13/12 cũng do máy bận), đã trả lời và đóng
-  luồng góp ý; chờ Codex rà lại và CI.
+  luồng góp ý. Codex rà lại thì thấy thêm một góp ý P2: giá trị có dấu ngoặc kép bên trong
+  (`"a "x" b"`) lọt phần giữa. Đã sửa ở `58532031`: dòng bị cắt tại dấu ngoặc đầu tiên mở một
+  giá trị, sau đó chỉ giữ dòng có chữ cố định; một lượt rà soát độc lập còn tìm ra Windows tiếng
+  Đức hay tiếng Pháp làm `pg_restore` dịch thông báo (ngoặc `» «`, dòng `Detail:`), nên chương trình
+  giờ chạy với `LANGUAGE`/`LC_MESSAGES`/`LANG` = `C` (đã đo trên PostgreSQL 18). Đã trả lời và đóng
+  luồng góp ý; chờ CI và hỏi chủ dự án trước khi gọi Codex rà lại. Lượt 40 CV: 11 xong sau 45 phút,
+  chưa lỗi.
   Dừng bằng tệp `.stop`: dọn sạch, không còn tiến trình. PR #61 (`7feea123`) và #62
   (`8666fa67`) đã merge; PR #63 (file giao việc Gemini) đang chờ Codex.
 - **Tạm dừng đêm 13→14/12 theo yêu cầu chủ dự án. Việc còn lại, theo thứ tự:**
