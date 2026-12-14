@@ -227,7 +227,7 @@ export function TimelineSection({
                             data-approximate={
                               item.approximate ? "true" : undefined
                             }
-                            aria-label={spanLabel(item)}
+                            aria-label={spanLabel(item, redact)}
                             disabled={documentId === null}
                             onClick={() => {
                               if (documentId !== null)

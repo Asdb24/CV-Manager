@@ -60,15 +60,19 @@ function PersonFix({
   onRetry: (person: IntakePerson) => void;
 }) {
   const [person, setPerson] = useState(row.person);
+  // A visible label over each field: the values are filled in, so a placeholder never shows.
+  // The name adds the file, as the table has a row per CV.
   const field = (key: keyof IntakePerson, label: string) => (
-    <Input
-      aria-label={`${label} trong ${row.file.name}`}
-      placeholder={label}
-      value={person[key]}
-      onChange={(event) => {
-        setPerson({ ...person, [key]: event.target.value });
-      }}
-    />
+    <label>
+      {label}
+      <Input
+        aria-label={`${label} trong ${row.file.name}`}
+        value={person[key]}
+        onChange={(event) => {
+          setPerson({ ...person, [key]: event.target.value });
+        }}
+      />
+    </label>
   );
   return (
     <span className="screening-fix">

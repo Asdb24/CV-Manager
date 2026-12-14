@@ -15,7 +15,7 @@ export function PositionApplications({
   positionTitle: string;
 }) {
   const { state, retry } = useReportRows(session, positionId);
-  const { chosen, select, clear } = useCompareSelection(
+  const { chosen, select, refused, clear } = useCompareSelection(
     state.kind === "ready" ? state.rows : [],
   );
 
@@ -44,7 +44,7 @@ export function PositionApplications({
         ) : (
           <>
             {state.rows.length >= 2 && (
-              <CompareBar chosen={chosen} clear={clear} />
+              <CompareBar chosen={chosen} clear={clear} refused={refused} />
             )}
             <ReportTable
               rows={state.rows}

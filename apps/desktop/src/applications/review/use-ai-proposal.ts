@@ -70,6 +70,15 @@ export function useAiProposal({
   const [readinessNote, setReadinessNote] = useState<
     "ready" | "unavailable" | null
   >(null);
+  // Said once in the live region when a run watched here ends: this application's own
+  // proposal, or a screening job on another rubric that held it. A failure has its own alert.
+  const [finished, setFinished] = useState<"proposal" | "screening" | null>(
+    null,
+  );
+  const watched = useRef<{ job: string | null; busy: boolean }>({
+    job: null,
+    busy: false,
+  });
   const [openingPdf, setOpeningPdf] = useState(false);
   const [viewer, setViewer] = useState<QuoteViewer | null>(null);
 
@@ -143,6 +152,18 @@ export function useAiProposal({
 
   const errorCode =
     state === "failed" ? (job?.error_code ?? context?.ai_reason) : null;
+
+  // A job seen queued or running that is now completed, or another rubric's job that held the
+  // application and has ended, is told once; a page opened after the end says nothing.
+  useEffect(() => {
+    const running =
+      job !== null && (job.state === "queued" || job.state === "running");
+    const before = watched.current;
+    if (job !== null && job.state === "completed" && before.job === job.id)
+      setFinished("proposal");
+    else if (before.busy && busy === null && !running) setFinished("screening");
+    watched.current = { job: running ? job.id : null, busy: busy !== null };
+  }, [job, busy]);
 
   // Poll latest AI status every 3.5 seconds while a job is queued or running.
   useEffect(() => {
@@ -235,6 +256,7 @@ export function useAiProposal({
     setRequesting(true);
     setNotice(null);
     setReadinessNote(null);
+    setFinished(null);
     pendingKey.current ??= crypto.randomUUID();
     try {
       const created = await repository.requestAi(
@@ -248,6 +270,7 @@ export function useAiProposal({
         const latest = await repository.latestAi(applicationId);
         setJob(latest.job);
         setProposal(latest.proposal);
+        setFinished("proposal");
       }
     } catch (error) {
       const failure = error instanceof AssessmentRequestError ? error : null;
@@ -351,6 +374,8 @@ export function useAiProposal({
     unavailableReason,
     checkingModels,
     readinessNote,
+    /** A run that ended while the page was open, said once in the live region. */
+    finished,
     job,
     proposal,
     /** The job a screening run queued on another rubric, while it is unfinished. */

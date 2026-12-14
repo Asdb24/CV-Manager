@@ -15,6 +15,8 @@ import {
 } from "./client";
 import { formatTimestamp } from "../format";
 import { LevelHeading, type HeadingLevel } from "../heading-level";
+import { focusLost } from "../focus";
+import { factActionLabel } from "../applications/review/draft";
 
 export const KIND: Record<string, string> = {
   skill: "Kỹ năng",
@@ -27,6 +29,12 @@ export const DECISION: Record<string, string> = {
   confirmed: "Đã xác nhận",
   corrected: "Đã sửa",
   rejected: "Đã loại",
+};
+/** The word on a review button whose decision is not the current one. */
+const ACTION: Record<FactReviewWrite["decision"], string> = {
+  confirmed: "Xác nhận",
+  corrected: "Sửa",
+  rejected: "Loại",
 };
 /** Recorded when a reviewed fact gets a new decision and no note was typed. */
 const DEFAULT_CHANGE_NOTE = "Nhân viên đổi quyết định.";
@@ -306,6 +314,28 @@ export function PdfFacts({
     startCorrection,
     cancel,
   } = usePdfFacts({ session, target, documentId, onChanged });
+  // Focus stays on the list while facts are reviewed: a decision button stays focusable
+  // while it saves, the correction form takes focus and gives it back to its "Sửa", and
+  // "Xác nhận tất cả" hands it to the count it changes.
+  const editButtons = useRef(new Map<number, HTMLButtonElement>());
+  const valueInput = useRef<HTMLInputElement>(null);
+  const progressLine = useRef<HTMLParagraphElement>(null);
+  const returnTo = useRef<number | null>(null);
+  useEffect(() => {
+    const item = returnTo.current;
+    if (item === null || busy) return;
+    if (!focusLost(document.activeElement, document.body)) {
+      if (draft?.item !== item) returnTo.current = null;
+      return;
+    }
+    if (draft?.item === item) {
+      // A correction that was not saved: back to its value.
+      valueInput.current?.focus();
+      return;
+    }
+    returnTo.current = null;
+    (editButtons.current.get(item) ?? progressLine.current)?.focus();
+  }, [busy, draft, list]);
   if (missing)
     return (
       <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
@@ -343,7 +373,7 @@ export function PdfFacts({
       <LevelHeading level={headingLevel} className="pdf-facts-title">
         Dữ kiện trong CV
       </LevelHeading>
-      <p className="pdf-facts-progress">
+      <p ref={progressLine} tabIndex={-1} className="pdf-facts-progress">
         {list.facts.length > 0 && open.length === 0 ? "✓ " : ""}
         Đã duyệt {reviewed}/{list.facts.length} dữ kiện. Thông tin liên hệ và
         thông tin riêng tư không hiện ở đây và không được dùng để chấm.
@@ -353,6 +383,10 @@ export function PdfFacts({
           size="sm"
           disabled={busy}
           onClick={() => {
+            // This button is disabled, then gone once nothing is left to confirm: focus
+            // waits on the count it changes.
+            returnTo.current = null;
+            progressLine.current?.focus();
             void confirmAll(open);
           }}
         >
@@ -416,6 +450,10 @@ export function PdfFacts({
                       <label>
                         Giá trị đúng
                         <Input
+                          ref={valueInput}
+                          // The form replaces the buttons that opened it: its field takes
+                          // focus.
+                          autoFocus
                           value={value}
                           maxLength={2000}
                           onChange={(event) => {
@@ -463,38 +501,56 @@ export function PdfFacts({
                     {(["confirmed", "corrected", "rejected"] as const).map(
                       (decision) => {
                         const chosen = latest?.decision === decision;
+                        // The current decision stays visibly selected and, except a
+                        // correction whose value can still be edited, is done.
+                        // Unavailable is aria-disabled, not disabled: the button pressed
+                        // keeps focus.
+                        const unavailable =
+                          busy || (chosen && decision !== "corrected");
+                        const label = chosen
+                          ? (DECISION[decision] ?? decision)
+                          : ACTION[decision];
                         return (
                           <Button
                             key={decision}
                             size="sm"
                             variant="outline"
-                            // The current decision stays visibly selected and, except a
-                            // correction whose value can still be edited, is done.
+                            // The visible word, then which fact: twenty lines of the same
+                            // three buttons are told apart.
+                            aria-label={factActionLabel(
+                              label,
+                              KIND[a.kind] ?? a.kind,
+                              a.alias ?? a.quote,
+                            )}
                             aria-pressed={chosen}
                             className={chosen ? "pdf-fact-chosen" : undefined}
-                            disabled={
-                              busy || (chosen && decision !== "corrected")
+                            aria-disabled={unavailable || undefined}
+                            ref={
+                              decision === "corrected"
+                                ? (button) => {
+                                    if (button)
+                                      editButtons.current.set(
+                                        fact.item,
+                                        button,
+                                      );
+                                    else editButtons.current.delete(fact.item);
+                                  }
+                                : undefined
                             }
                             onClick={() => {
+                              if (unavailable) return;
                               // Confirming or rejecting saves at once; only a correction
                               // needs the corrected value first.
                               if (decision !== "corrected")
                                 void submit(fact, decision);
-                              else startCorrection(fact);
+                              else {
+                                returnTo.current = fact.item;
+                                startCorrection(fact);
+                              }
                             }}
                           >
                             {chosen ? "✓ " : ""}
-                            {decision === "confirmed"
-                              ? chosen
-                                ? "Đã xác nhận"
-                                : "Xác nhận"
-                              : decision === "corrected"
-                                ? chosen
-                                  ? "Đã sửa"
-                                  : "Sửa"
-                                : chosen
-                                  ? "Đã loại"
-                                  : "Loại"}
+                            {label}
                           </Button>
                         );
                       },

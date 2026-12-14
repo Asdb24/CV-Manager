@@ -25,9 +25,17 @@ export function FirstRunSetup({
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [synthetic, setSynthetic] = useState(false);
+  // Errors are told once the person leaves a field, never while they type: a short password
+  // after leaving it, and two passwords that differ after leaving either once both are
+  // typed. A fix clears the message at once.
+  const [passwordLeft, setPasswordLeft] = useState(false);
+  const [mismatchShown, setMismatchShown] = useState(false);
   const id = useId();
-  const mismatch = repeat !== "" && repeat !== password;
-  const short = password !== "" && password.length < PASSWORD_MIN;
+  const short =
+    passwordLeft && password !== "" && password.length < PASSWORD_MIN;
+  const checkMatch = () => {
+    setMismatchShown(repeat !== "" && repeat !== password);
+  };
   const missing = [
     agency.trim() === "" && "tên cơ quan",
     login === "" && "tên đăng nhập",
@@ -133,6 +141,11 @@ export function FirstRunSetup({
               disabled={snapshot.pending}
               onChange={(event) => {
                 setPassword(event.target.value);
+                if (event.target.value === repeat) setMismatchShown(false);
+              }}
+              onBlur={() => {
+                setPasswordLeft(true);
+                if (repeat !== "") checkMatch();
               }}
             />
             <small id={`${id}-password-help`}>
@@ -146,14 +159,21 @@ export function FirstRunSetup({
               type="password"
               value={repeat}
               autoComplete="new-password"
-              aria-invalid={mismatch}
+              aria-invalid={mismatchShown}
+              aria-describedby={`${id}-repeat-error`}
               required
               disabled={snapshot.pending}
               onChange={(event) => {
                 setRepeat(event.target.value);
+                if (event.target.value === password) setMismatchShown(false);
               }}
+              onBlur={checkMatch}
             />
-            {mismatch && <small role="alert">Hai mật khẩu chưa khớp.</small>}
+            {/* Stays in the page so the message is said when it appears, without
+                interrupting: it appears only after the field is left. */}
+            <small id={`${id}-repeat-error`} aria-live="polite">
+              {mismatchShown ? "Hai mật khẩu chưa khớp." : ""}
+            </small>
           </div>
           <label className="setup-attestation" htmlFor={`${id}-synthetic`}>
             <Checkbox

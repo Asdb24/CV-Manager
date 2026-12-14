@@ -49,6 +49,20 @@ export function factText(fact: Fact): string {
   );
 }
 
+/**
+ * The name of a review button on one fact's line: the action, then which fact, so the same
+ * three buttons on twenty lines are told apart. A long quote is cut at 60 characters.
+ */
+export function factActionLabel(
+  action: string,
+  kind: string,
+  subject: string,
+): string {
+  const words = subject.trim().replace(/\s+/gu, " ");
+  const short = words.length > 60 ? `${words.slice(0, 59).trimEnd()}…` : words;
+  return `${action}: ${kind}${short ? ` ${short}` : ""}`;
+}
+
 /** The CV has facts to cite (reviewed or not): levels rest on them, never on attestation. */
 export function citingFacts(context: AssessmentContext): boolean {
   return context.facts.length > 0 || context.reviewable_facts > 0;

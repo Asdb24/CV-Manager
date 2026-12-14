@@ -988,7 +988,10 @@ test.describe.serial("Review split screen", () => {
     });
     await expect(factsAside).toBeInViewport();
     await factsAside
-      .getByRole("button", { name: "Xác nhận", exact: true })
+      .getByRole("button", {
+        name: "Xác nhận: Thời gian làm việc Python",
+        exact: true,
+      })
       .click();
     await expect(panel).not.toContainText("dữ kiện chưa được duyệt");
     await openTab(panel, "Chấm điểm");

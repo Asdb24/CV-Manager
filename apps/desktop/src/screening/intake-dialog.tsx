@@ -10,6 +10,7 @@ import {
   missingChoices,
   type CandidateDraft,
 } from "../candidates/form";
+import { neighbourAfterRemoval } from "../focus";
 import { formatDate, localDateOf } from "../format";
 import {
   createRun,
@@ -114,6 +115,22 @@ export function IntakeDialog({
   const [titleLocked, setTitleLocked] = useState(false);
   const maxBytes = useRef<number | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  // Where focus goes once a removed row has left the table: the next row's "Bỏ", else the
+  // previous row's, else (null) the file button; undefined when no row was just removed.
+  const afterRemoval = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const next = afterRemoval.current;
+    if (next === undefined) return;
+    afterRemoval.current = undefined;
+    picker.current
+      ?.closest("dialog")
+      ?.querySelector<HTMLElement>(
+        next === null
+          ? "[data-choose-files]"
+          : `[data-remove-row="${CSS.escape(next)}"]`,
+      )
+      ?.focus();
+  }, [rows]);
   const alive = useRef(new AbortController());
   useEffect(() => {
     const controller = new AbortController();
@@ -438,6 +455,7 @@ export function IntakeDialog({
               }}
             />
             <Button
+              data-choose-files
               disabled={busy}
               onClick={() => {
                 picker.current?.click();
@@ -472,6 +490,11 @@ export function IntakeDialog({
             }}
             onRecheck={(id) => void checkDuplicates(id)}
             onRemove={(id) => {
+              // The pressed "Bỏ" leaves with its row: focus moves on, not to the page.
+              afterRemoval.current = neighbourAfterRemoval(
+                rows.map((item) => item.id),
+                id,
+              );
               updateRows((list) => list.filter((item) => item.id !== id));
             }}
           />

@@ -13,7 +13,7 @@ export function ReviewStart({
   openCandidates: () => void;
 }) {
   const { state, retry } = useReportRows(session, null);
-  const { chosen, select, clear } = useCompareSelection(
+  const { chosen, select, refused, clear } = useCompareSelection(
     state.kind === "ready" ? state.rows : [],
   );
   return (
@@ -49,7 +49,7 @@ export function ReviewStart({
         ) : (
           <>
             {state.rows.length >= 2 && (
-              <CompareBar chosen={chosen} clear={clear} />
+              <CompareBar chosen={chosen} clear={clear} refused={refused} />
             )}
             <ReportTable
               rows={state.rows}

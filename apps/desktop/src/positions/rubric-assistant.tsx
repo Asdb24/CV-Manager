@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Field, Select, StateNotice, Textarea } from "@cv/ui";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
@@ -6,8 +6,8 @@ import type {
   JD,
   JobSource,
   RubricDraftResult,
-  RubricDraftState,
 } from "@cv/api-client/position";
+import { assistantStatus, type AssistantTurn } from "./assistant-status";
 
 const POLL_MS = 3000;
 // rubric_assistant.max_requirement_chars of the shipped configuration; the server refuses a
@@ -26,12 +26,7 @@ const REASONS: Record<string, string> = {
   LOCAL_AI_RUNNER_STOPPED: "Bộ chạy AI chưa sẵn sàng; khởi động lại ứng dụng.",
 };
 
-type Turn = {
-  requirement: string;
-  draftId: string | null;
-  state: RubricDraftState | null;
-  error: string | null;
-};
+type Turn = AssistantTurn;
 
 function failure(error: unknown): string {
   const value = error as
@@ -131,6 +126,17 @@ export function RubricAssistant({
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [sending, setSending] = useState(false);
+  // The turn just sent takes focus: the send button and the text box are disabled while the
+  // AI drafts, and the draft and its "Đưa vào biểu mẫu" arrive in that turn.
+  const turnItems = useRef<(HTMLLIElement | null)[]>([]);
+  const focusTurn = useRef<number | null>(null);
+  const requirementBox = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const index = focusTurn.current;
+    if (index === null) return;
+    focusTurn.current = null;
+    turnItems.current[index]?.focus();
+  }, [turns.length]);
   const last = turns.at(-1);
   const waiting =
     last?.draftId != null &&
@@ -205,6 +211,7 @@ export function RubricAssistant({
     const requirement = text.trim();
     if (!requirement || !jdId) return;
     setSending(true);
+    focusTurn.current = turns.length;
     try {
       const result = await session
         .client()
@@ -303,25 +310,42 @@ export function RubricAssistant({
           />
         ))}
       </fieldset>
+      {/* One status line that stays in the page says each step once and then what the draft
+          holds; the notices in the turns below are not live, so nothing is said twice. */}
+      <p role="status" aria-live="polite" className="sr-only">
+        {assistantStatus(last)}
+      </p>
       <ol className="rubric-assistant-turns" aria-label="Cuộc trao đổi">
         {turns.map((turn, index) => (
-          <li key={index}>
+          <li
+            key={index}
+            tabIndex={-1}
+            ref={(item) => {
+              turnItems.current[index] = item;
+            }}
+          >
             <p>
               <strong>Bạn:</strong> {turn.requirement}
             </p>
             {turn.error && <StateNotice kind="error" title={turn.error} />}
             {turn.draftId && turn.state === null && !turn.error && (
-              <StateNotice kind="loading" title="Đã gửi yêu cầu cho AI." />
+              <StateNotice
+                kind="loading"
+                live={false}
+                title="Đã gửi yêu cầu cho AI."
+              />
             )}
             {turn.state?.state === "queued" && (
               <StateNotice
                 kind="loading"
+                live={false}
                 title={`Đang chờ lượt chạy AI (còn ${String(turn.state.queue_ahead)} việc trước).`}
               />
             )}
             {turn.state?.state === "running" && (
               <StateNotice
                 kind="loading"
+                live={false}
                 title="AI đang soạn bản nháp; việc này có thể mất vài phút."
               />
             )}
@@ -354,6 +378,7 @@ export function RubricAssistant({
         }
       >
         <Textarea
+          textarea={{ ref: requirementBox }}
           value={text}
           maxLength={REQUIREMENT_MAX}
           disabled={disabled || waiting || sending}
@@ -378,6 +403,8 @@ export function RubricAssistant({
           onClick={() => {
             setTurns([]);
             setText("");
+            // This button is disabled once the conversation is empty: the next step is typing.
+            requirementBox.current?.focus();
           }}
         >
           Bắt đầu cuộc trao đổi mới
