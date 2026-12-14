@@ -127,9 +127,15 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   20–81 s, mẻ 5 CV qua ứng dụng (`cpu6-diag`) xong cả 6 CV, 918 s; khi 12 lõi bị chiếm thì
   llama-server không khởi động nổi trong 60 s (`AI_START_TIMEOUT`, lúc rảnh 2,8 s). Nguyên nhân:
   AI trên CPU sụp tốc độ khi máy bận việc khác (`threads_batch` 16 = mọi lõi logic). Lúc lượt 40
-  CV chạy, máy đang chạy test và xóa worktree. Đang đo `threads_batch` 8 so với 16, lúc rảnh và lúc
-  4 lõi bận, để đề xuất với chủ dự án.
-  kiểm. Dừng bằng tệp `.stop`: dọn sạch, không còn tiến trình. PR #61 (`7feea123`) và #62
+  CV chạy, máy đang chạy test và xóa worktree. Đo thêm (1 CV, `scripts.ai_check`): 4 lõi bận thì
+  chậm khoảng 25% (request AI 1 dài nhất 76 s), vẫn xa hạn 180 s; 12 lõi bận thì sập. Không thử
+  được `threads_batch` 8: số luồng nằm trong cấu hình đã kiểm định (`LOCAL_AI_PROMPT_MISMATCH`),
+  đổi phải kiểm định lại. Kết luận: giới hạn ghi vào tài liệu kết quả (AI trên CPU cần máy không
+  chạy việc nặng khác); báo cáo lượt hỏng giữ ở `cpu40-v2-contended.json`. Đã chạy lại lượt 40 CV
+  (`cpu40-v3`) trên máy rảnh, không chạy gì nặng song song. PR #60: bản sửa góp ý Codex đã đẩy
+  (`ebed28f0`), `tests/python` 2119 đạt (34 lỗi tối 13/12 cũng do máy bận), đã trả lời và đóng
+  luồng góp ý; chờ Codex rà lại và CI.
+  Dừng bằng tệp `.stop`: dọn sạch, không còn tiến trình. PR #61 (`7feea123`) và #62
   (`8666fa67`) đã merge; PR #63 (file giao việc Gemini) đang chờ Codex.
 - **Tạm dừng đêm 13→14/12 theo yêu cầu chủ dự án. Việc còn lại, theo thứ tự:**
   1. PR #60 (log): Codex có một góp ý P2 (giá trị trong ngoặc kép kéo dài nhiều dòng có thể lọt nửa
