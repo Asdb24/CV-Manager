@@ -39,9 +39,11 @@ SQLSTATE = re.compile(r"[0-9A-Z]{5}")
 # key their dicts by fixed names (criterion keys, capabilities), never by text from a CV.
 FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 PROJECT_LOGGERS = ("cv_api", "cv_worker", "cv_foundation")
-QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'|`[^`]*`")
+# An apostrophe between two letters ("can't", "the server's") is part of a word, so it neither
+# opens nor closes a single-quoted span.
+QUOTED = re.compile(r"\"[^\"]*\"|(?<![^\W\d_])'[^']*'(?![^\W\d_])|`[^`]*`")
 # A quote mark still in the text after QUOTED: its closing mark is elsewhere, or missing.
-UNCLOSED = re.compile(r"[\"'`]")
+UNCLOSED = re.compile(r"[\"`]|(?<![^\W\d_])'|'(?![^\W\d_])")
 UUID_TEXT = re.compile(
     r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"
 )

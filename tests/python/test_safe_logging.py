@@ -459,6 +459,10 @@ def test_a_quoted_value_that_spans_lines_never_reaches_the_tool_log() -> None:
     # The same rule for the first line of another library's log message.
     assert MARKER not in safe_logging._redact(f'cannot parse "{MARKER}')
     assert safe_logging._redact(f'cannot parse "{MARKER}') == 'cannot parse "?'
+    # An apostrophe inside a word is not a quote: the line is kept whole.
+    assert safe_logging._redact("can't reach the server's socket") == (
+        "can't reach the server's socket"
+    )
 
 
 def test_tool_log_writes_the_reduced_stderr_and_keeps_no_raw_copy(tmp_path: Path) -> None:
