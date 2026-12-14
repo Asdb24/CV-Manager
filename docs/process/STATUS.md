@@ -39,140 +39,37 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 13/12/2026.
+đâu. Cập nhật lần cuối: 15/12/2026.
 
-- **Vừa merge vào `main` (12/12/2026):** mục 3 "Sao lưu và khôi phục" xong phần mã.
-  - PR #56: lệnh `backup`, `backup-inspect`, `restore` (cả `--pre-upgrade` và cụm hỏng) và
-    `recover-secrets`; bản thiết kế `docs/design/BACKUP_RESTORE.md`; mục 6, 8, 9, 10 của hướng dẫn
-    vận hành viết theo lệnh thật.
-  - PR #57: màn **Sao lưu và khôi phục** trong Cài đặt (sao lưu nền, kiểm tra bản sao lưu, khôi
-    phục ở lần mở sau, nhắc xóa bản cũ hơn 30 ngày). Codex không còn góp ý, CI trên GitHub xanh.
-  - PR #58: quy tắc CI trong mục "Cách làm tiếp" (PR nhỏ kiểm ở máy, PR lớn chạy trên GitHub).
-- **Chờ chủ dự án:** thử sao lưu, xóa, khôi phục, mở lại và đăng nhập lại trên bản cài thật (cần
-  chủ dự án đăng nhập).
-- **Đang làm – mục 5: lô 100 CV.** Nhánh `claude/batch-100` (chưa đẩy, worktree trong thư mục
-  scratchpad của phiên):
-  - trần một lượt sàng lọc đã đổi từ 50 lên 100 ở ba tệp `infra/config/*.json`, README và hướng
-    dẫn sử dụng; không cần migration (SQL nhận trần 1–1000);
-  - đang viết `scripts/batch100_cvs.py` (sinh 100 CV tổng hợp chi tiết như CV thật, chất lượng
-    từ rất tốt đến tệ, ghi hạng dự kiến trong fixture nhưng không in vào PDF),
-    `scripts/demo_pdfs.mjs --fixture`, và `scripts/batch100.py` (dựng bản standalone tạm, tạo
-    quản trị viên bằng mật khẩu ngẫu nhiên chỉ nằm trong bộ nhớ, chạy cả lô qua API thật như
-    desktop, đo thời gian, lỗi, trích dẫn, đỉnh RAM theo tiến trình và VRAM);
-  - rủi ro cần đo: bảng xếp hạng đọc đủ 100 dòng hai lần cho mỗi CV (giới hạn 10 giây), chấm lại
-    100 hồ sơ trong một giao dịch, đóng ứng dụng giữa chừng làm mất các job AI đang chờ;
-  - 100 CV tổng hợp đã sinh và kết xuất (`.local/batch100-real/`, hạng: 10 rất tốt, 20 tốt, 30
-    trung bình, 20 yếu, 15 tệ, cộng 5 CV gian lận); cả 100 qua bộ đọc PDF thật;
-  - chạy thử 6 CV với CUDA (12/12) đạt: 6/6 xong, AI khoảng 35 giây mỗi CV, bảng xếp hạng p95
-    208 ms, RAM ứng dụng đỉnh khoảng 3,8 GB, VRAM 3,4 GB, dọn sạch tiến trình;
-  - đủ 100 CV với CUDA (13/12) đạt: 100/100 xong, không lỗi; 65 phút cả lô (nạp 8,8 phút), AI
-    khoảng 38 giây mỗi CV; bảng xếp hạng p95 1,77 giây, chậm nhất 4,96 giây ở 100 dòng (giới hạn
-    10 giây); RAM ứng dụng đỉnh 3,9 GB, VRAM 4,0 GB; chấm lại 100 hồ sơ 366 ms; 5/5 CV gian lận
-    bị gắn cờ, 0/95 CV sạch bị gắn nhầm; tương quan hạng CV với mức AI trên tiêu chí đã rõ 0,75;
-  - lượt CPU 100 CV (13/12) dừng giữa chừng khi chủ dự án tắt máy: 63 xong, 3 lỗi AI_TIMEOUT,
-    khoảng 5–6 phút mỗi CV; dữ liệu một phần ở `.local/batch100/full100-cpu.json` của worktree;
-  - chủ dự án duyệt (13/12) "ước tính trên các tiêu chí đã rõ (k/n tiêu chí) — chưa đủ" trên bảng
-    sàng lọc, giữ thứ tự mặc định (một danh sách, cần ít nhất 2 tiêu chí và 1/2 trọng số); ngưỡng
-    "AI chưa đủ chắc chắn" chỉ đổi sau khi đo và hỏi chủ dự án;
-  - bản thiết kế: `board-final-spec.json` trong thư mục scratchpad của phiên (bảng làm theo tập
-    `cv.screening_board_v3` trong migration 0060, đọc một dòng cho màn nạp CV, poll thích ứng,
-    ước tính một phần tính bằng phân số chính xác ở API);
-  - 13/12: đã viết xong (commit WIP trên nhánh): ước tính một phần (API, client, bảng ba nhóm,
-    nhãn, hướng dẫn sử dụng), migration `0060` với `cv.screening_board_v3` làm theo tập và đọc
-    một dòng cho màn nạp CV, poll 5 giây khi còn việc và 30 giây khi rảnh, script ghi xác suất
-    từng mức và lệnh `--sweep`; ở máy: `tests/python` 2219, `tests/database` 94, `tests/auth` 744
-    đều đạt;
-  - chạy lại 100 CV bằng GPU với bảng mới (`full100-cuda-v2`, 13/12): 100/100 xong, không lỗi;
-    máy bận hơn lượt trước (AI 54 giây mỗi CV thay vì 38) nên bảng đọc lúc AI chạy p50 1,7 giây;
-    đo riêng trên máy rảnh ở 100 dòng: `screening_board_v3` p50 141 ms, bản cũ (v2 + gợi ý)
-    284 ms; phần lớn còn lại là kiểm quyền từng hồ sơ (`application_visible_v1`, khoảng 0,8 ms
-    mỗi hồ sơ, có ghi nghĩa vụ kiểm toán) nên giữ nguyên, không làm phương án B2;
-    tương quan hạng CV với thứ tự bảng 0,76;
-  - sweep ngưỡng AI 2 (`b100-sweep.md` trong `.local/batch100-keep` của worktree audit): ở
-    0,50/0,10 có 200/400 tiêu chí có mức, tương quan 0,75; 0,40/0,10 cho 257/400, tương quan
-    0,86, 1 mức mới trông lạ; 0,35/0,05 cho 295/400, tương quan 0,89, 2 mức lạ. **Chủ dự án
-    chọn 0,40/0,10 (13/12/2026)**; đã đổi ba tệp `infra/config/*.json`, `APP_THRESHOLDS` trong
-    `scripts/batch100.py`, test và tài liệu; `tests/python` 2252 đạt;
-  - lượt CPU 100 CV mới (`full100-cpu-v2`) đã dừng tối 13/12 theo yêu cầu chủ dự án (máy cần
-    nghỉ, lượt này cần 8–10 giờ): xong nạp 100 CV, AI mới xong 1 CV; báo cáo ghi `aborted`;
-    trình chạy không nhận Ctrl+C gửi từ ngoài nên đã tắt bằng lệnh dừng tiến trình, không còn
-    tiến trình nào, thư mục tạm đã xóa;
-  - **còn lại:** một ngày máy rảnh, chạy CPU khoảng 20 CV (khoảng 2 giờ, chạy sao cho dừng sạch
-    được); tài liệu kết quả báo CPU từ lượt 20 CV đó cùng lượt 63 CV cũ (mã cũ, dừng giữa
-    chừng); bằng chứng cả lô là hai lượt 100 CV bằng CUDA; sau đó mở PR (PR lớn, CI trên
-    GitHub).
-- **Mục 8 (13–14/12):** PR #59 đã merge (`cb7f99f2`). Rà mục 8 (20 phát hiện đã kiểm chứng), làm
-  ba nhánh, mỗi nhánh có một lượt rà soát độc lập và đã sửa theo góp ý; đã mở PR, chờ Codex và CI:
-  - PR #60 `claude/log-safety`: log chỉ ghi loại lỗi, mã và vị trí mã, không ghi nội dung lỗi;
-    `pg_dump`/`pg_restore` chỉ giữ dòng của chính chương trình; PR lớn, CI trên GitHub;
-  - PR #61 `claude/a11y-new-screens`: 16 lỗi trợ năng ở các màn mới; PR lớn, CI trên GitHub; còn
-    cần thử trong trình duyệt ở 1280×800 và 1024×768;
-  - PR #62 `claude/traceability`: bảng truy vết `docs/product/TRUY_VET_YEU_CAU.md` (93 yêu cầu)
-    kèm script kiểm, ghi kết quả quét phụ thuộc 13/12 (không có lỗ hổng mới), sửa các mục "Còn lại"
-    đã cũ; PR nhỏ (`[skip ci]`).
-  Sau khi merge: cập nhật các dòng MỘT PHẦN trong bảng truy vết trỏ tới các nhánh này.
-- **14/12:** chủ dự án đổi lượt CPU thành 40 CV. Đang chạy `cpu40-v2` (`--device cpu --cvs 40
-  --rescore`); dừng sạch được bằng cách tạo `.local/batch100/cpu40-v2.stop` (commit `24d6af2b`).
-  PR #61 CI xanh, Codex không góp ý; PR #62 Codex không góp ý: cả hai chờ chủ dự án đồng ý merge.
-  PR #60: bản sửa góp ý Codex đã sửa thêm (dấu nháy trong chữ như "can't" không còn bị coi là dấu
-  ngoặc; `ebed28f0`, sao lưu ở `wip/log-safety-codex-fix`); chờ lượt CPU xong mới chạy lại toàn
-  bộ `tests/python` để khỏi làm sai số đo. File giao việc cho Gemini đã soạn ở nhánh
-  `claude/gemini-brief` (`docs/process/GIAO_VIEC_GEMINI.md`), mở PR sau khi #62 merge.
-- **14/12, lượt CPU 40 CV dừng sớm vì phát hiện lỗi:** CV đầu (chạy một mình) xong sau 255 s,
-  nhưng ba mẻ 5 CV sau đó đều hỏng hết: hai mẻ `AI_TIMEOUT` sau 1023 s và 1141 s (khoảng 205 s mỗi
-  CV), một mẻ `AI_START_TIMEOUT` (nạp lại mô hình mất 77 s, hạn 60 s). Lượt CPU ngày 12/12 cũng sát
-  hạn: mẻ 5 CV mất 853–1101 s, có 3 việc `AI_TIMEOUT`. Mã AI không đổi giữa hai lượt. Giả thuyết:
-  một request AI 1 trên CPU này chạm hạn `request_timeout_ms` 180 s, tiến trình bị khởi động lại,
-  mất bộ nhớ đệm prompt, nên các CV sau cũng quá hạn. Đã kiểm: máy rảnh thì mỗi request AI 1
-  20–81 s, mẻ 5 CV qua ứng dụng (`cpu6-diag`) xong cả 6 CV, 918 s; khi 12 lõi bị chiếm thì
-  llama-server không khởi động nổi trong 60 s (`AI_START_TIMEOUT`, lúc rảnh 2,8 s). Nguyên nhân:
-  AI trên CPU sụp tốc độ khi máy bận việc khác (`threads_batch` 16 = mọi lõi logic). Lúc lượt 40
-  CV chạy, máy đang chạy test và xóa worktree. Đo thêm (1 CV, `scripts.ai_check`): 4 lõi bận thì
-  chậm khoảng 25% (request AI 1 dài nhất 76 s), vẫn xa hạn 180 s; 12 lõi bận thì sập. Không thử
-  được `threads_batch` 8: số luồng nằm trong cấu hình đã kiểm định (`LOCAL_AI_PROMPT_MISMATCH`),
-  đổi phải kiểm định lại. Kết luận: giới hạn ghi vào tài liệu kết quả (AI trên CPU cần máy không
-  chạy việc nặng khác); báo cáo lượt hỏng giữ ở `cpu40-v2-contended.json`. Đã chạy lại lượt 40 CV
-  (`cpu40-v3`) trên máy rảnh, không chạy gì nặng song song. PR #60: bản sửa góp ý Codex đã đẩy
-  (`ebed28f0`), `tests/python` 2119 đạt (34 lỗi tối 13/12 cũng do máy bận), đã trả lời và đóng
-  luồng góp ý. Codex rà lại thì thấy thêm một góp ý P2: giá trị có dấu ngoặc kép bên trong
-  (`"a "x" b"`) lọt phần giữa. Đã sửa ở `58532031`: dòng bị cắt tại dấu ngoặc đầu tiên mở một
-  giá trị, sau đó chỉ giữ dòng có chữ cố định; một lượt rà soát độc lập còn tìm ra Windows tiếng
-  Đức hay tiếng Pháp làm `pg_restore` dịch thông báo (ngoặc `» «`, dòng `Detail:`), nên chương trình
-  giờ chạy với `LANGUAGE`/`LC_MESSAGES`/`LANG` = `C` (đã đo trên PostgreSQL 18). Đã trả lời và đóng
-  luồng góp ý; chờ CI và hỏi chủ dự án trước khi gọi Codex rà lại. Lượt 40 CV: 11 xong sau 45 phút,
-  chưa lỗi.
-  Dừng bằng tệp `.stop`: dọn sạch, không còn tiến trình. PR #61 (`7feea123`) và #62
-  (`8666fa67`) đã merge; PR #63 (file giao việc Gemini) đang chờ Codex.
-- **14/12 chiều:** PR #60 đã merge (`f53ca037`). Lượt `cpu40-v3` xong: 40/40 đạt, 0 lỗi, 127,9 phút,
-  mỗi CV p50 192 s, p95 227 s, llama-server tối đa 3,8 GB (báo cáo chép vào `.local/batch100-keep`).
-  Đang làm: viết lại README theo yêu cầu chủ dự án (giọng người viết thật, thêm mục "Hiệu năng đo
-  thực tế" với số CUDA 100 CV và CPU 40 CV). Bản nháp do workflow viết ở scratchpad
-  `README.draft.md` (có thể mất); worktree đọc `scratchpad/readme-main` (origin/main). Việc tiếp:
-  merge origin/main vào `claude/batch-100`, đặt README mới, viết tài liệu kết quả lô, mở PR lớn.
-- **Tạm dừng đêm 13→14/12 theo yêu cầu chủ dự án. Việc còn lại, theo thứ tự:**
-  1. PR #60 (log): Codex có một góp ý P2 (giá trị trong ngoặc kép kéo dài nhiều dòng có thể lọt nửa
-     đầu vào `pg_restore.log`). Đã sửa và commit ở máy (`21f32d23`, chưa đẩy): che ngoặc kép trên
-     cả đoạn trước khi tách dòng, cắt dòng tại dấu ngoặc còn mở; `test_safe_logging.py` 17 đạt.
-     Bản sao lưu: nhánh `wip/log-safety-codex-fix` trên GitHub (đẩy nhánh riêng không chạy CI).
-     Nhưng `pytest tests/python` toàn bộ báo 34 lỗi chưa rõ nguyên nhân (lượt trước khi sửa: 2116
-     đạt): tìm nguyên nhân, sửa, chạy lại, rồi đẩy lên, trả lời và đóng luồng góp ý của Codex.
-  2. PR #61 (trợ năng) và PR #62 (truy vết): chờ Codex rà xong; sửa góp ý nếu có; xem CI của #61.
-  3. Merge #60, #61, #62 khi Codex sạch trên commit cuối và chủ dự án đồng ý; sau đó cập nhật các
-     dòng MỘT PHẦN trong `TRUY_VET_YEU_CAU.md`.
-  4. Lượt CPU khoảng 20 CV (khoảng 2 giờ, chạy sao cho dừng sạch được), rồi viết tài liệu kết quả
-     lô 100 CV và mở PR nhánh `claude/batch-100` (PR lớn, CI trên GitHub; gộp cả đổi ngưỡng AI 2
-     0,40/0,10 và các ghi chép STATUS này).
-  5. Viết file md yêu cầu cho Gemini (mục còn lại của STATUS, nguyên tắc, cách kiểm tra từng việc,
-     cách giao lại để Claude rà soát), rồi báo chủ dự án đường dẫn.
-  Lưu ở đâu (thư mục scratchpad của phiên có thể bị xóa khi khởi động lại máy): mọi nhánh đã đẩy
-  lên GitHub (`claude/batch-100`, `claude/log-safety`, `claude/a11y-new-screens`,
-  `claude/traceability`, `wip/log-safety-codex-fix`); worktree mất thì tạo lại từ các nhánh đó.
-  Báo cáo đo, 100 CV tổng hợp (`batch100-real`), kết quả rà mục 8 (`s8-audit.json`,
-  `s8-build.json`) ở `.local/batch100-keep` của worktree `project-audit-codex-review-535c72`.
-  6. Việc cần chủ dự án: chạy `release.yml` bằng tay để có bộ cài (phân phối công khai, phải hỏi
-     trước); thử trên máy Windows sạch; quyết giữ hay bỏ bản portable và các câu ở `PACKAGING.md`
-     mục 15; test đầu-cuối `tests/ui/m1-evaluation.spec.ts` chạy trên máy chủ dự án; thử trợ năng
-     trong trình duyệt ở 1280×800 và 1024×768.
+- **Đã merge (14/12/2026):**
+  - PR #60 (`f53ca037`): log không chứa chữ CV hay bí mật; `pg_dump`/`pg_restore` chạy bằng tiếng
+    Anh và chỉ giữ dòng của chính chương trình.
+  - PR #61 (`7feea123`): sửa 16 lỗi trợ năng ở các màn mới.
+  - PR #62 (`8666fa67`): bảng truy vết yêu cầu `docs/product/TRUY_VET_YEU_CAU.md`.
+  - PR #64 (`3b66b5c9`): lô 100 CV đã đo, ước tính AI một phần trên bảng sàng lọc, ngưỡng AI 2
+    0,40/0,10, README có số liệu thật. CUDA 100/100 CV đạt, 0 lỗi, 92,5 phút, khoảng 54,5 s mỗi
+    CV. CPU 40/40 CV đạt, 0 lỗi, 127,9 phút, p50 192 s mỗi CV. AI trên CPU cần máy không chạy
+    việc nặng khác: 12 lõi bận thì llama-server không khởi động kịp (`AI_START_TIMEOUT`).
+- **Đang làm: PR dọn dẹp** (nhánh `claude/cleanup`, chủ dự án duyệt 14/12):
+  - xóa công cụ, báo cáo và cấu hình của các giai đoạn đã xong, cùng ghi chép demo giữa kỳ;
+  - đổi tên các test `tests/auth` mang số giai đoạn theo chức năng; giữ test của
+    `scripts/verification/completion.py` ở `tests/verification/test_completion.py`;
+  - không đụng `apps/web`, chờ chủ dự án quyết;
+  - đã đạt ở máy: format, lint (eslint, ruff, clippy), tsc, mypy, traceability, migration_check,
+    25 client test, `tests/python`, `tests/database`; `tests/verification` (CI không chạy) còn 3
+    lỗi và 104 lỗi dựng test, ít hơn main (10 lỗi, 106 lỗi dựng test), đều có từ trước;
+  - việc tiếp: `tests/auth`, mở PR lớn (CI trên GitHub), chờ Codex, hỏi chủ dự án trước khi merge.
+- **Chờ chủ dự án:**
+  - merge PR #63 (file giao việc Gemini `docs/process/GIAO_VIEC_GEMINI.md`; Codex không góp ý);
+  - nhánh Gemini (giao diện mới, chat nhân viên với quản trị viên, âm báo, hộp thông báo) kèm
+    `GEMINI_CHANGES.md`: Claude rà soát, chuyển sang nhánh mới, chạy CI, mở PR;
+  - thử sao lưu, xóa, khôi phục trên bản cài thật; chạy `release.yml`; giữ hay bỏ bản portable
+    (`PACKAGING.md` mục 15); máy Windows sạch; test đầu-cuối `tests/ui/m1-evaluation.spec.ts`; thử
+    trợ năng trong trình duyệt ở 1280×800 và 1024×768; đổi mật khẩu tài khoản demo đã lộ.
+- **Sau các merge:** cập nhật các dòng MỘT PHẦN trong bảng truy vết (OWN-4, REP-003, AI-010,
+  SEC-008, QAL-005).
+- Bằng chứng đo (báo cáo lô, 100 CV tổng hợp, sweep ngưỡng) ở `.local/batch100-keep` của worktree
+  `project-audit-codex-review-535c72`; mọi nhánh đã đẩy lên GitHub.
 
 ## Đã xong
 
