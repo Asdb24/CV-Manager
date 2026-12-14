@@ -21,7 +21,7 @@ import psycopg
 import pytest
 from cv_api.assessments import ai_state
 from cv_foundation.ai_proposal_contracts import AiAssessmentLatest
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg import sql
 from test_ai_assessments import AiCase, store_extraction
 from test_ai_assessments import ai as ai  # noqa: F401 - a pytest fixture
@@ -39,9 +39,9 @@ from test_ai_proposal_sql import (
     staff_call,
     store_upload,
 )
+from test_application_migration import migrate, migration_revision
+from test_applications import Recruitment, checked, refusal, setup_recruitment
 from test_assessments import write
-from test_phase12_backend import Recruitment, checked, refusal, setup_recruitment
-from test_phase12_migration import migrate, migration_revision
 from test_screening import (
     RUNS,
     add,

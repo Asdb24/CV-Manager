@@ -29,7 +29,7 @@ The quality workflow runs the existing Python unit/contract tests, JS session/CI
 Register database integration commands in an active evidence run. Use isolated synthetic PostgreSQL clusters, generated credentials in protected storage and explicit test configurations.
 
 - `node scripts/tasks.mjs database:check --config <legacy-test-config>` checks the Phase 03 SQL suite and query plans on revision `0017_used_definition_seals`. Use a fresh test database for this check. The command stops the cluster if it started it.
-- `node scripts/tasks.mjs auth:check --config <current-test-config>` runs the full auth suite on a separate test cluster. If the full suite exceeds the evidence command time limit, use separate registered commands with explicit `--test-path` arguments to `scripts/phase12_backend_tests.py`.
+- `node scripts/tasks.mjs auth:check --config <current-test-config>` runs the full auth suite on a separate test cluster.
 
 Keep user accounts and workspaces outside these test clusters. Source-matched historical evidence retains its original scope. Run affected integration checks after changes to the backend or schema.
 

@@ -19,7 +19,7 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
@@ -36,8 +36,8 @@ from test_ai_proposal_sql import (
     staff_call,
     store_upload,
 )
-from test_assessments import write
-from test_phase12_backend import (
+from test_application_migration import migrate, migration_revision
+from test_applications import (
     APPLICATIONS,
     Recruitment,
     approved_position,
@@ -45,7 +45,7 @@ from test_phase12_backend import (
     refusal,
     setup_recruitment,
 )
-from test_phase12_migration import migrate, migration_revision
+from test_assessments import write
 
 RUNS = "/staff/v1/screening-runs"
 PREVIEW = "/staff/v1/intake/preview"

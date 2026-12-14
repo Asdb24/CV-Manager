@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 
-from scripts.prephase10_tooling import authored_readback, dependency_paths_readback
 from scripts.verification import workspaces
 from scripts.verification.core import EvidenceError, encoded, executable, read_json
 from scripts.verification.runner import close, execute
@@ -70,7 +69,7 @@ def child_for(run: Any) -> Child:
         "additional-root.d.ts",
     ],
 )
-def test_added_authored_file_is_rejected_by_runtime_and_independent_reader(
+def test_added_authored_file_is_rejected_by_runtime_check(
     sandbox: dict[str, Any], make_run: Any, added: str
 ) -> None:
     seed_inputs(sandbox)
@@ -81,8 +80,6 @@ def test_added_authored_file_is_rejected_by_runtime_and_independent_reader(
     added_file.write_bytes(b"export const unadmitted = true;\n")
     with pytest.raises(EvidenceError, match="WORKSPACE_AUTHORED_PATH_SET_CHANGED"):
         workspace.check_inputs()
-    with pytest.raises(EvidenceError, match="PRE10_AUTHORED_PATH_SET_CHANGED"):
-        authored_readback(workspace.folder, set(workspace.record["physical_copies"]))
     assert not (child.folder / "seal.json").exists()
 
 
@@ -99,27 +96,10 @@ def test_declared_generated_roots_do_not_hide_extra_authored_files(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"synthetic generated type\n")
     workspace.check_inputs()
-    authored_readback(workspace.folder, set(workspace.record["physical_copies"]))
     extra = workspace.folder / "apps/web/app/another.d.ts"
     extra.write_bytes(b"export const extra = true;\n")
     with pytest.raises(EvidenceError, match="WORKSPACE_AUTHORED_PATH_SET_CHANGED"):
         workspace.check_inputs()
-
-
-def test_added_installed_type_is_refused_by_final_dependency_set_guard(
-    sandbox: dict[str, Any], make_run: Any
-) -> None:
-    seed_inputs(sandbox)
-    workspace = Workspace.create(child_for(make_run()))
-    expected = set(workspace.record["dependencies"]) | {
-        n for n in workspace.record["physical_copies"] if n.startswith("node_modules/")
-    }
-    dependency_paths_readback(workspace.folder, expected)
-    extra = workspace.folder / "node_modules/@types/unadmitted/index.d.ts"
-    extra.parent.mkdir(parents=True)
-    extra.write_bytes(b"declare const unadmitted: true;\n")
-    with pytest.raises(EvidenceError, match="PRE10_DEPENDENCY_PATH_SET_CHANGED"):
-        dependency_paths_readback(workspace.folder, expected)
 
 
 @pytest.mark.parametrize("mutation", ["policy", "configuration", "profile", "copies", "hash"])

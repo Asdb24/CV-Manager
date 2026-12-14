@@ -600,8 +600,8 @@ song song trên cùng một cluster: Windows có thể dừng tiến trình con 
 
 ## Công cụ lịch sử
 
-`tests/verification`, `scripts/verification/` và các script `scripts/phase*.py` thuộc quy
-trình bằng chứng cũ. Một số test Node (`tests/runtime.mjs`, `tests/ui-*-repair.mjs`,
+`tests/verification`, `scripts/verification/` và các script `scripts/phase*.py` còn lại thuộc
+quy trình bằng chứng cũ. Một số test Node (`tests/runtime.mjs`, `tests/ui-accessibility-repair.mjs`,
 `tests/quality-ci.mjs`) và lệnh `scripts/clients.mjs check` cần "evidence context" của công
 cụ đó. CI không chạy các phần này. Các test trong `tests/auth` chỉ ghi
 bằng chứng khi có `CV_EVIDENCE_CONTEXT`; không có thì chạy như test thường. Workflow

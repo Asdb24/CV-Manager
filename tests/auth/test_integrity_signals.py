@@ -19,12 +19,12 @@ import psycopg
 import pytest
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction, normalize_pdf_pages
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from test_ai_proposal_sql import runtime, staff_call, store_upload
+from test_application_migration import migrate, migration_revision
+from test_applications import Recruitment, checked, refusal, setup_recruitment
 from test_companies import disable_staff
-from test_phase12_backend import Recruitment, checked, refusal, setup_recruitment
-from test_phase12_migration import migrate, migration_revision
 from test_screening import acl_snapshot, add, app_id, apply, board, open_run, row_of
 
 PREDECESSOR = "0054_screening_run"

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-import phase12_fixture
+import network_fixture
 import pytest
 from cv_api.ai_assessments import (
     AiJobRunner,
@@ -57,10 +57,10 @@ from cv_worker.pdf_normalization import (
 )
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from test_ai_proposal_sql import second_application, store_upload
-from test_phase12_backend import APPLICATIONS, Recruitment, checked, refusal, setup_recruitment
+from test_applications import APPLICATIONS, Recruitment, checked, refusal, setup_recruitment
 
 ROOT = Path(__file__).resolve().parents[2]
 FAKE = ROOT / "tests/fakes/fake_llama_server.py"
@@ -313,7 +313,7 @@ def ai_case(
         return apps[-1]
 
     # The phase 12 workspace builds its app through this name; AI is on only here.
-    monkeypatch.setattr(phase12_fixture, "create_app", build)
+    monkeypatch.setattr(network_fixture, "create_app", build)
     with network_workspace(config, monkeypatch, tmp_path) as workspace:
         wait_ready(workspace.client)
         runner = apps[-1].state.ai_runner

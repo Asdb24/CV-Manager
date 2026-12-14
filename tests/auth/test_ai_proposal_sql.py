@@ -12,11 +12,11 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from role_business_fixture import create_candidate
-from test_phase12_backend import APPLICATIONS, Recruitment, checked, setup_recruitment
-from test_phase12_migration import migrate, migration_revision
+from test_application_migration import migrate, migration_revision
+from test_applications import APPLICATIONS, Recruitment, checked, setup_recruitment
 
 PREDECESSOR = "0051_assessment_evidence"
 HEAD = "0052_ai_proposal"
