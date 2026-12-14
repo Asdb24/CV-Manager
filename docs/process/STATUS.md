@@ -118,6 +118,14 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   ngoặc; `ebed28f0`, sao lưu ở `wip/log-safety-codex-fix`); chờ lượt CPU xong mới chạy lại toàn
   bộ `tests/python` để khỏi làm sai số đo. File giao việc cho Gemini đã soạn ở nhánh
   `claude/gemini-brief` (`docs/process/GIAO_VIEC_GEMINI.md`), mở PR sau khi #62 merge.
+- **14/12, lượt CPU 40 CV dừng sớm vì phát hiện lỗi:** CV đầu (chạy một mình) xong sau 255 s,
+  nhưng ba mẻ 5 CV sau đó đều hỏng hết: hai mẻ `AI_TIMEOUT` sau 1023 s và 1141 s (khoảng 205 s mỗi
+  CV), một mẻ `AI_START_TIMEOUT` (nạp lại mô hình mất 77 s, hạn 60 s). Lượt CPU ngày 12/12 cũng sát
+  hạn: mẻ 5 CV mất 853–1101 s, có 3 việc `AI_TIMEOUT`. Mã AI không đổi giữa hai lượt. Giả thuyết:
+  một request AI 1 trên CPU này chạm hạn `request_timeout_ms` 180 s, tiến trình bị khởi động lại,
+  mất bộ nhớ đệm prompt, nên các CV sau cũng quá hạn. Đang đo bằng `scripts.ai_check` trên CPU để
+  kiểm. Dừng bằng tệp `.stop`: dọn sạch, không còn tiến trình. PR #61 (`7feea123`) và #62
+  (`8666fa67`) đã merge; PR #63 (file giao việc Gemini) đang chờ Codex.
 - **Tạm dừng đêm 13→14/12 theo yêu cầu chủ dự án. Việc còn lại, theo thứ tự:**
   1. PR #60 (log): Codex có một góp ý P2 (giá trị trong ngoặc kép kéo dài nhiều dòng có thể lọt nửa
      đầu vào `pg_restore.log`). Đã sửa và commit ở máy (`21f32d23`, chưa đẩy): che ngoặc kép trên
