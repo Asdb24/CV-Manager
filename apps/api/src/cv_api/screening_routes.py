@@ -11,6 +11,7 @@ from cv_foundation.screening_contracts import (
     ScreeningErrorRecord,
     ScreeningItemAdd,
     ScreeningItemResult,
+    ScreeningItemState,
     ScreeningRescore,
     ScreeningRescoreResult,
     ScreeningRunCreate,
@@ -82,6 +83,15 @@ def router(service: Screening, timeout_ms: int, slots: asyncio.Semaphore) -> API
     )
     def board(run_id: UUID, token: StaffProof) -> ScreeningBoard:
         return service.board(token, run_id)
+
+    @api.get(
+        "/screening-runs/{run_id}/items/{application_id}",
+        response_model=ScreeningItemState,
+        operation_id="getScreeningItemState",
+    )
+    def item_state(run_id: UUID, application_id: UUID, token: StaffProof) -> ScreeningItemState:
+        # An application outside the run, or one the caller may not read, is `item: null`.
+        return service.item_state(token, run_id, application_id)
 
     @api.get("/intake/limits", response_model=IntakeLimits, operation_id="getIntakeLimits")
     def limits(token: StaffProof) -> IntakeLimits:

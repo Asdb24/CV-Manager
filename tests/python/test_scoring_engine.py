@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import pytest
 from cv_foundation.rubric_contracts import RubricDefinition
-from cv_foundation.scoring import PRECEDENCE, ScoringError, score
+from cv_foundation.scoring import PRECEDENCE, ScoringError, known_criteria, score
 
 POLICY: dict[str, Any] = {
     "intervals": [
@@ -287,3 +287,102 @@ def test_long_weights_round_half_up_exactly_once() -> None:
     result = score(near, {"a": 2, "b": 3})
     assert result.exact_total == 2 + Fraction(below) / 100
     assert result.total == Decimal("2.12")
+
+
+# --- Known criteria (the partial AI estimate's arithmetic) ---------------------------------
+
+QUARTERS = rubric(
+    [
+        criterion("a", "30", {"kind": "minimum_level", "level": 3}),
+        criterion("b", "25"),
+        criterion("c", "25", {"kind": "evidence_present"}),
+        criterion("d", "20"),
+    ]
+)
+
+
+def test_known_criteria_leave_unknown_out_of_both_sums() -> None:
+    known = known_criteria(QUARTERS, {"a": None, "b": 5, "c": 4, "d": 1})
+    # (25×5 + 25×4 + 20×1) / 70, not the 245/100 a 0 for "a" would give.
+    assert known.exact_mean == Fraction(245, 70) == Fraction(7, 2)
+    assert known.exact_mean_text == "3.5" and known.mean == Decimal("3.50")
+    assert known.weighted == ("a", "b", "c", "d")
+    assert (known.known, known.unknown) == (("b", "c", "d"), ("a",))
+    assert (known.known_weight, known.total_weight) == (Fraction(70), Fraction(100))
+    assert known.share == Fraction(7, 10) and known.share_text == "0.7"
+    assert known.mandatory_unknown == ("a",)
+    assert known.mandatory_below == ()
+
+
+def test_known_criteria_skip_zero_weights() -> None:
+    definition = rubric([criterion("a", "100"), criterion("b", "0"), criterion("c", "50")])
+    known = known_criteria(definition, {"a": 2, "b": 5, "c": None})
+    assert known.weighted == ("a", "c")
+    assert (known.known, known.unknown) == (("a",), ("c",))
+    assert known.exact_mean == 2 and known.share == Fraction(2, 3)
+    assert known.share_text == "2/3"
+
+
+def test_nothing_known_has_no_mean() -> None:
+    known = known_criteria(HALVES, {"a": None, "b": None})
+    assert known.exact_mean is None and known.mean is None and known.exact_mean_text is None
+    assert known.known == () and known.share == 0
+
+
+def test_known_criteria_refuse_what_score_refuses() -> None:
+    with pytest.raises(ScoringError, match="RATINGS_MISMATCH"):
+        known_criteria(HALVES, {"a": 3})
+    with pytest.raises(ScoringError, match="RATINGS_MISMATCH"):
+        known_criteria(HALVES, {"a": 3, "b": 3, "c": 3})
+    for value in (True, 6, 0, 2.0):
+        with pytest.raises(ScoringError, match="^LEVEL_INVALID:a$"):
+            known_criteria(HALVES, {"a": value, "b": None})
+    zero = rubric([criterion("a", "0"), criterion("b", "0")])
+    with pytest.raises(ScoringError, match="^WEIGHT_TOTAL_ZERO$"):
+        known_criteria(zero, {"a": 3, "b": None})
+    with pytest.raises(ScoringError, match="^WEIGHT_TOTAL_ZERO$"):
+        score(zero, {"a": 3, "b": 3})
+    unsupported = HALVES.model_construct(**{**dict(HALVES), "calculation": "other"})
+    with pytest.raises(ScoringError, match="^CALCULATION_UNSUPPORTED$"):
+        known_criteria(unsupported, {"a": 3, "b": 3})
+    twice = HALVES.model_construct(**{**dict(HALVES), "criteria": [*HALVES.criteria] * 2})
+    with pytest.raises(ScoringError, match="^CRITERIA_INVALID$"):
+        known_criteria(twice, {"a": 3, "b": 3})
+
+
+def test_mandatory_unknown_counts_zero_weights_too() -> None:
+    definition = rubric(
+        [criterion("a", "100"), criterion("b", "0", {"kind": "minimum_level", "level": 2})]
+    )
+    known = known_criteria(definition, {"a": 4, "b": None})
+    assert known.mandatory_unknown == ("b",)
+    assert known.unknown == () and known.exact_mean == 4
+
+
+def test_mandatory_below_reads_minimum_levels_only() -> None:
+    known = known_criteria(QUARTERS, {"a": 2, "b": 5, "c": 1, "d": None})
+    # "c" has an evidence_present rule: the board cannot judge evidence, so it is no note.
+    assert known.mandatory_below == (("a", 2, 3),)
+    assert known.mandatory_unknown == ()
+    assert known_criteria(QUARTERS, {"a": 3, "b": 5, "c": 1, "d": None}).mandatory_below == ()
+
+
+def test_score_is_unchanged_by_the_shared_checks() -> None:
+    """score() after `_checked_levels` was split out, against totals worked out by hand on the
+    rubrics above (the parametrized cases keep their own expectations too)."""
+    cases: list[tuple[RubricDefinition, dict[str, int | None], str | None, str]] = [
+        (HALVES, {"a": 3, "b": 4}, "3.5", "xem_xet"),
+        (EIGHTHS, {"a": 3, "b": 4}, "3.125", "xem_xet"),
+        (THIRDS, {"a": 4, "b": 3, "c": 4}, "3.6667", "xem_xet"),
+        (HALVES, {"a": 5, "b": None}, None, "pending"),
+        # A minimum level failed (and no cited evidence for "c"): the policy's mandatory_fail.
+        (QUARTERS, {"a": 2, "b": 5, "c": 5, "d": 5}, "4.1", "loai"),
+    ]
+    for definition, ratings, exact, recommendation in cases:
+        result = score(definition, ratings)
+        assert result.exact_total == (None if exact is None else Fraction(exact))
+        assert result.recommendation == recommendation
+        known = known_criteria(definition, ratings)
+        if not known.unknown:
+            # With nothing Unknown the mean on the known criteria is the exact total.
+            assert known.exact_mean == result.exact_total

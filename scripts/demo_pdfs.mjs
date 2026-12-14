@@ -9,6 +9,13 @@
 // manifest.json (names, record e-mails, digests) that scripts/demo_seed.py reads.
 // scripts/demo_pdf_flatten.py then rewrites each PDF so the CV parser can read it.
 // Everything is synthetic; the output folder is outside Git.
+//
+//   node scripts/demo_pdfs.mjs --fixture .local/batch100/fixture.json --out .local/batch100/pdfs
+//
+// renders every CV of one fixture file in the scripts/ai_check.py shape instead (for example
+// the one scripts/batch100_cvs.py writes) as <cv id>.pdf. The cast comes from the fixture:
+// the name is the first line, the record e-mail and phone are the hidden contacts of page 1,
+// and the e-mail must be @example.invalid or @example.vn. --out is required then.
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -100,19 +107,29 @@ export function guardPath(target) {
   return resolved;
 }
 
-function parseArguments(argv) {
-  const options = { out: ".local/demo/pdfs", only: null };
+export function parseArguments(argv) {
+  const options = { out: ".local/demo/pdfs", only: null, fixture: null };
+  let outGiven = false;
   for (let index = 0; index < argv.length; index += 1) {
     const name = argv[index];
     const value = argv[index + 1];
-    if ((name === "--out" || name === "--only") && value !== undefined) {
-      if (name === "--out") options.out = value;
+    if (
+      (name === "--out" || name === "--only" || name === "--fixture") &&
+      value !== undefined
+    ) {
+      if (name === "--out") {
+        options.out = value;
+        outGiven = true;
+      } else if (name === "--fixture") options.fixture = value;
       else options.only = new Set(value.split(",").filter(Boolean));
       index += 1;
     } else {
       throw new Error(`DEMO_ARGUMENT_INVALID: ${String(name)}`);
     }
   }
+  // A fixture run must name its own folder, so it never overwrites the demo PDFs.
+  if (options.fixture !== null && !outGiven)
+    throw new Error("DEMO_ARGUMENT_INVALID: --fixture needs --out");
   return options;
 }
 
@@ -259,19 +276,60 @@ export function loadFixtures() {
   return loaded;
 }
 
+// Record e-mails a fixture CV may carry: never a domain that can reach a real inbox.
+const SYNTHETIC_DOMAIN = /@example\.(?:invalid|vn)$/u;
+// A contact text that is a phone number: digits and separators, 9 to 11 digits.
+const PHONE = /^[0-9 +().-]+$/u;
+
+// The cast of a fixture file in the scripts/ai_check.py shape (for example the one
+// scripts/batch100_cvs.py writes): every CV, in fixture order, named by its first line, its
+// record e-mail and phone taken from its hidden contacts on page 1.
+export function fixtureCast(data, source) {
+  return data.cvs.map((cv) => {
+    if (!/^[A-Za-z0-9_-]+$/u.test(cv.id))
+      throw new Error(`DEMO_FIXTURE_ID_INVALID: ${String(cv.id)}`);
+    const member = { fixture: cv.id, source };
+    const { hidden } = castCv(member, cv);
+    const contacts = hidden.filter((item) => item.page === 1);
+    const email = contacts.find((item) => item.text.includes("@"))?.text;
+    if (email === undefined || !SYNTHETIC_DOMAIN.test(email))
+      throw new Error(`DEMO_FIXTURE_EMAIL_NOT_SYNTHETIC: ${cv.id}`);
+    const phone =
+      contacts.find((item) => {
+        const digits = item.text.replace(/\D/gu, "").length;
+        return PHONE.test(item.text) && digits >= 9 && digits <= 11;
+      })?.text ?? null;
+    return { member, cv, email, phone };
+  });
+}
+
+function loadFixtureFile(file) {
+  const data = JSON.parse(readFileSync(guardPath(file), "utf8"));
+  return fixtureCast(data, path.basename(file, path.extname(file)));
+}
+
+function defaultCast(fixtures) {
+  return CAST.map((member) => ({
+    member,
+    cv: fixtures[member.source].get(member.fixture),
+  }));
+}
+
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   const out = guardPath(options.out);
   mkdirSync(out, { recursive: true });
-  const fixtures = loadFixtures();
+  const entries =
+    options.fixture === null
+      ? defaultCast(loadFixtures())
+      : loadFixtureFile(options.fixture);
   const browser = await chromium.launch();
   const items = [];
   try {
     const page = await browser.newPage();
     await page.emulateMedia({ media: "print" });
-    for (const member of CAST) {
+    for (const { member, cv, email, phone } of entries) {
       if (options.only && !options.only.has(member.fixture)) continue;
-      const cv = fixtures[member.source].get(member.fixture);
       if (cv === undefined)
         throw new Error(`DEMO_FIXTURE_MISSING: ${member.fixture}`);
       const { pages, hidden } = castCv(member, cv);
@@ -301,7 +359,8 @@ async function main() {
         upload_name: `CV ${name}.pdf`,
         pages: count,
         display_name: `${name} (giả định)`,
-        email: `${slug(name)}.demo@example.invalid`,
+        email: email ?? `${slug(name)}.demo@example.invalid`,
+        ...(phone === undefined ? {} : { phone }),
         live: member.live === true,
         renamed: (member.rename ?? []).length > 0,
         hidden,
@@ -316,7 +375,18 @@ async function main() {
   }
   writeFileSync(
     path.join(out, "manifest.json"),
-    `${JSON.stringify({ version: "demo-pdfs-v1", synthetic: true, items }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        version: "demo-pdfs-v1",
+        synthetic: true,
+        ...(options.fixture === null
+          ? {}
+          : { fixture: path.basename(options.fixture) }),
+        items,
+      },
+      null,
+      2,
+    )}\n`,
   );
   // Chromium's clip and graphics state make the parser distrust the text; flatten them
   // and prove the upload validator and the extractor read every fixture line back.

@@ -43,6 +43,60 @@
         "title": "AiAssessmentLatest",
         "type": "object"
       },
+      "AiCoverage": {
+        "additionalProperties": false,
+        "description": "How much of the run's rubric the AI proposal knew: `known` of the `weighted` criteria\n(weight above 0), holding `known_weight_percent` (rounded down) and exactly `exact_share`\nof the weight. Titles are the run's rubric's.",
+        "properties": {
+          "exact_share": {
+            "title": "Exact Share",
+            "type": "string"
+          },
+          "known": {
+            "title": "Known",
+            "type": "integer"
+          },
+          "known_weight_percent": {
+            "title": "Known Weight Percent",
+            "type": "integer"
+          },
+          "mandatory_below": {
+            "items": {
+              "$ref": "#/components/schemas/MandatoryBelow"
+            },
+            "title": "Mandatory Below",
+            "type": "array"
+          },
+          "mandatory_unknown": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionNote"
+            },
+            "title": "Mandatory Unknown",
+            "type": "array"
+          },
+          "unknown": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionNote"
+            },
+            "title": "Unknown",
+            "type": "array"
+          },
+          "weighted": {
+            "title": "Weighted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "known",
+          "weighted",
+          "known_weight_percent",
+          "exact_share",
+          "unknown",
+          "mandatory_unknown",
+          "mandatory_below"
+        ],
+        "title": "AiCoverage",
+        "type": "object"
+      },
       "AiCriterionProposal": {
         "additionalProperties": false,
         "description": "One criterion's explanation card (AI_CV_Intelligence_PRD_Chi_Tiet.md, 13.6): the\nevidence (quotes), the reason (explanation_vi) and what the criterion names that the CV\ndoes not show yet, such as time, role, scale or results (missing_vi, empty when the CV\nshows all of it).",
@@ -321,6 +375,38 @@
           "failed"
         ],
         "title": "AiJobCounts",
+        "type": "object"
+      },
+      "AiPartialEstimate": {
+        "additionalProperties": false,
+        "description": "The AI proposal's levels averaged by weight over the criteria it knew, when some\nweighted criteria are Unknown (\"Chưa rõ\"). Unknown is in neither sum, never 0. Not a score,\nnot a total, not confirmed by staff; no recommendation; never stored or exported.",
+        "properties": {
+          "exact_value": {
+            "title": "Exact Value",
+            "type": "string"
+          },
+          "kind": {
+            "const": "ai_partial_estimate",
+            "title": "Kind",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "proposal_id",
+          "value",
+          "exact_value"
+        ],
+        "title": "AiPartialEstimate",
         "type": "object"
       },
       "AiProposal": {
@@ -1556,6 +1642,16 @@
             "title": "Added At",
             "type": "string"
           },
+          "ai_coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ai_estimate": {
             "anyOf": [
               {
@@ -1570,6 +1666,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ScreeningAiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_partial_estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiPartialEstimate"
               },
               {
                 "type": "null"
@@ -3594,6 +3700,26 @@
           "mandatory"
         ],
         "title": "CriterionDefinition",
+        "type": "object"
+      },
+      "CriterionNote": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "title": "CriterionNote",
         "type": "object"
       },
       "CriterionView": {
@@ -5918,6 +6044,41 @@
         "title": "LoginResult",
         "type": "object"
       },
+      "MandatoryBelow": {
+        "additionalProperties": false,
+        "description": "A mandatory minimum level the AI's proposed level is under. A note for staff only:\nit changes no number and no order.",
+        "properties": {
+          "key": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "level": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Level",
+            "type": "integer"
+          },
+          "minimum": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Minimum",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "level",
+          "minimum"
+        ],
+        "title": "MandatoryBelow",
+        "type": "object"
+      },
       "MandatoryCounts": {
         "additionalProperties": false,
         "properties": {
@@ -6046,6 +6207,31 @@
           "reason"
         ],
         "title": "Page",
+        "type": "object"
+      },
+      "PartialEstimateRule": {
+        "additionalProperties": false,
+        "description": "PARTIAL_MIN_KNOWN and PARTIAL_MIN_SHARE as the board applies them, so the desktop says\nthe rule the server uses: a partial estimate needs at least `min_known` known criteria\nholding at least `min_share` (exact, as \"1/2\") of the weight, `min_weight_percent` rounded\nup.",
+        "properties": {
+          "min_known": {
+            "title": "Min Known",
+            "type": "integer"
+          },
+          "min_share": {
+            "title": "Min Share",
+            "type": "string"
+          },
+          "min_weight_percent": {
+            "title": "Min Weight Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_known",
+          "min_share",
+          "min_weight_percent"
+        ],
+        "title": "PartialEstimateRule",
         "type": "object"
       },
       "PdfLifecycle": {
@@ -8672,6 +8858,9 @@
               }
             ]
           },
+          "partial_rule": {
+            "$ref": "#/components/schemas/PartialEstimateRule"
+          },
           "run": {
             "$ref": "#/components/schemas/ScreeningRun"
           }
@@ -8680,7 +8869,8 @@
           "run",
           "items",
           "ai_median_ms",
-          "as_of"
+          "as_of",
+          "partial_rule"
         ],
         "title": "ScreeningBoard",
         "type": "object"
@@ -8841,6 +9031,49 @@
         "title": "ScreeningItemAdd",
         "type": "object"
       },
+      "ScreeningItemJobs": {
+        "additionalProperties": false,
+        "description": "What the intake needs of one row of the board: whether the application is pinned to\nthe run's rubric, its newest AI job on that rubric and, when pinned to another one, its\nnewest job there. No name, no contact, no estimate.",
+        "properties": {
+          "ai_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningAiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "pinned_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningAiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rubric_matches_run": {
+            "title": "Rubric Matches Run",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "application_id",
+          "rubric_matches_run",
+          "ai_job",
+          "pinned_job"
+        ],
+        "title": "ScreeningItemJobs",
+        "type": "object"
+      },
       "ScreeningItemResult": {
         "additionalProperties": false,
         "properties": {
@@ -8862,6 +9095,39 @@
           "replayed"
         ],
         "title": "ScreeningItemResult",
+        "type": "object"
+      },
+      "ScreeningItemState": {
+        "additionalProperties": false,
+        "description": "One application of a run (`cv.screening_item_state_v1`). `item` is null when the\napplication is not in the run or the caller may not read it now, as a row missing from\nthe board.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningItemJobs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "item",
+          "as_of"
+        ],
+        "title": "ScreeningItemState",
         "type": "object"
       },
       "ScreeningRescore": {
@@ -19541,6 +19807,114 @@
           }
         ],
         "summary": "Add",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/screening-runs/{run_id}/items/{application_id}": {
+      "get": {
+        "operationId": "getScreeningItemState",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningItemState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Item State",
         "tags": [
           "staff"
         ]

@@ -28,7 +28,7 @@ from test_phase12_migration import migrate, migration_revision
 from test_screening import acl_snapshot, add, app_id, apply, board, open_run, row_of
 
 PREDECESSOR = "0054_screening_run"
-HEAD = "0059_privacy_fence"
+HEAD = "0060_screening_board_v3"
 EMAIL = "an.nguyen.hu.cau@example.invalid"
 PHONE = "0912 345 678"
 CV = [
@@ -288,7 +288,8 @@ def test_reading_signals_writes_nothing(recruitment: Recruitment) -> None:
     application, _ = with_signals(r, "Mai Văn Đọc (hư cấu)")
     checked(add(r, run, application))
     before = table_counts(r)
-    staff_call(r, "SELECT cv.integrity_board_v1(%s,%s::cv.digest)", (run, parser_digest(r)))
+    # The board reads the hint keys (cv.screening_board_v3) and fills the API's cache.
+    assert row_of(board(r, run), application)["integrity"] is not None
     staff_call(
         r,
         "SELECT cv.integrity_source_v1(%s,%s::cv.digest)",
@@ -317,7 +318,8 @@ def test_function_privileges(recruitment: Recruitment) -> None:
         # application_visible_v1 locks rows FOR SHARE.
         assert volatile == "v", name
         assert not public and not probe, name
-        assert runtime_ok == (name != "integrity_file_v1"), name
+        # Since 0060 the board's own read returns the keys integrity_board_v1 returned.
+        assert runtime_ok == (name == "integrity_source_v1"), name
         if name != "integrity_file_v1":
             assert "staff_require_v2('candidate.read')" in body, name
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
@@ -350,7 +352,7 @@ def test_empty_database_downgrade_and_upgrade(
                 "'EXECUTE'),"
                 "has_function_privilege('cv_runtime',"
                 "'cv.integrity_file_v1(uuid,cv.application,cv.digest)','EXECUTE')"
-            ).fetchone() == (False, True, False)
+            ).fetchone() == (False, False, False)
         migrate(w, "downgrade", PREDECESSOR)
         with w.connect() as db:
             assert acl_snapshot(db) == before

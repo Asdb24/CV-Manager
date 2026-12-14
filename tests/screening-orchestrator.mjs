@@ -46,7 +46,20 @@ import {
   rankChangeText,
   rankDetailText,
   rescoreTitle,
+  estimateBand,
+  compareEstimated,
+  nextPollMs,
+  queueWorking,
+  IDLE_POLL_MAX_MS,
 } from "../apps/desktop/src/screening/matching.ts";
+import {
+  PARTIAL_LABEL,
+  bandTitle,
+  coverageText,
+  mandatoryNotes,
+  partialLines,
+  partialRuleText,
+} from "../apps/desktop/src/screening/estimate.ts";
 import { focusLost, neighbourAfterRemoval } from "../apps/desktop/src/focus.ts";
 
 // Synthetic fakes of the server ports: order, keys and recovery only.
@@ -587,6 +600,8 @@ const boardRow = (id, added, extra) => ({
   added_at: `2026-12-04T03:0${String(added)}:00+00:00`,
   confirmed: null,
   ai_estimate: null,
+  ai_partial_estimate: null,
+  ai_coverage: null,
   integrity: null,
   ...extra,
 });
@@ -595,6 +610,28 @@ const confirmedAt = (exact) => ({
 });
 const estimatedAt = (exact) => ({
   ai_estimate: { total: "3.00", exact_total: exact },
+});
+// A coverage as the server writes it (screening_contracts.AiCoverage).
+const coverage = (known, weighted, percent, share, changes = {}) => ({
+  known,
+  weighted,
+  known_weight_percent: percent,
+  exact_share: share,
+  unknown: [],
+  mandatory_unknown: [],
+  mandatory_below: [],
+  ...changes,
+});
+const partialAt = (exact, known, percent, share) => ({
+  ai_partial_estimate: {
+    kind: "ai_partial_estimate",
+    value: "0.00",
+    exact_value: exact,
+  },
+  ai_coverage: coverage(known, 4, percent, share),
+});
+const thinAt = (known, percent, share) => ({
+  ai_coverage: coverage(known, 4, percent, share),
 });
 
 test("confirmed rows rank by the exact staff total", () => {
@@ -621,6 +658,58 @@ test("pending rows rank by the exact AI estimate, then by intake order", () => {
   assert.deepEqual(
     pendingRows(rows).map((row) => row.application_id),
     ["high", "low", "early", "late"],
+  );
+});
+
+test("pending rows: estimates on known criteria rank with full ones, thin readings after", () => {
+  const rows = [
+    boardRow("none-late", 9, {}),
+    boardRow("full-4", 1, { ...estimatedAt("4"), ai_coverage: null }),
+    boardRow("thin-5", 2, thinAt(1, 30, "0.3")),
+    boardRow("partial-4.4", 3, partialAt("4.4", 3, 70, "0.7")),
+    boardRow("partial-4-75", 4, partialAt("4", 3, 75, "0.75")),
+    boardRow("partial-5-55", 5, partialAt("5", 2, 55, "0.55")),
+    boardRow("thin-zero", 6, thinAt(0, 0, "0")),
+    boardRow("thin-45", 7, thinAt(2, 45, "0.45")),
+    boardRow("none-early", 8, {}),
+    boardRow("done", 10, confirmedAt("5")),
+  ];
+  assert.deepEqual(
+    pendingRows(rows).map((row) => row.application_id),
+    [
+      "partial-5-55",
+      "partial-4.4",
+      // A tie on the number: the full estimate (all of the weight) first.
+      "full-4",
+      "partial-4-75",
+      // No number: by the known share, so 1 criterion at level 5 never passes a number.
+      "thin-45",
+      "thin-5",
+      "thin-zero",
+      "none-early",
+      "none-late",
+    ],
+  );
+  assert.deepEqual(
+    pendingRows(rows).map(estimateBand),
+    [0, 0, 0, 0, 1, 1, 1, 2, 2],
+  );
+});
+
+test("a tie on the number and the share falls back to intake order", () => {
+  const rows = [
+    boardRow("later", 3, partialAt("7/2", 3, 70, "0.7")),
+    boardRow("earlier", 1, partialAt("3.5", 3, 70, "7/10")),
+  ];
+  assert.deepEqual(
+    pendingRows(rows).map((row) => row.application_id),
+    ["earlier", "later"],
+  );
+  const [a, b] = rows;
+  // Antisymmetric, so the sort is well defined.
+  assert.equal(
+    Math.sign(compareEstimated(a, b)),
+    -Math.sign(compareEstimated(b, a)),
   );
 });
 
@@ -987,8 +1076,31 @@ test("the board says why a row has no estimate", () => {
     "CV AI đã đọc không còn mở được, không ước tính",
   );
   assert.equal(
-    progressText(statusRow({ ai_estimate: null })),
-    "Có tiêu chí AI chưa rõ, không ước tính",
+    progressText(
+      statusRow({
+        ai_estimate: null,
+        ai_partial_estimate: { value: "4.40", exact_value: "4.4" },
+        ai_coverage: coverage(3, 4, 70, "0.7"),
+      }),
+    ),
+    "Có đề xuất AI, còn tiêu chí chưa rõ",
+  );
+  assert.equal(
+    progressText(
+      statusRow({ ai_estimate: null, ai_coverage: coverage(1, 4, 30, "0.3") }),
+    ),
+    "AI mới rõ 1 trong 4 tiêu chí, chưa đủ để ước tính",
+  );
+  assert.equal(
+    progressText(
+      statusRow({ ai_estimate: null, ai_coverage: coverage(0, 4, 0, "0") }),
+    ),
+    "AI chưa rõ tiêu chí nào, cần chấm tay",
+  );
+  // A fresh proposal whose levels the server could not read on this rubric.
+  assert.equal(
+    progressText(statusRow({ ai_estimate: null, ai_coverage: null })),
+    "Đề xuất AI không dùng được để ước tính",
   );
   assert.equal(
     progressText(
@@ -1056,22 +1168,29 @@ test("the rank change compares AI orders of the applications both runs estimate"
     boardRow("new", 6, estimatedAt("1")),
     boardRow("waiting", 7, {}),
   ];
+  // An estimate on the known criteria is compared like a full one.
+  before.push(boardRow("partly", 8, partialAt("2.5", 3, 75, "0.75")));
+  after.push(boardRow("partly", 8, partialAt("4.5", 3, 75, "0.75")));
+  before.push(boardRow("thin", 9, thinAt(1, 30, "0.3")));
+  after.push(boardRow("thin", 9, thinAt(1, 30, "0.3")));
   const changes = rankChanges(after, before);
   assert.deepEqual(Object.fromEntries(changes), {
-    a: { before: 1, after: 3 },
-    b: { before: 2, after: 2 },
-    c: { before: 3, after: 1 },
+    a: { before: 1, after: 4 },
+    b: { before: 2, after: 3 },
+    c: { before: 4, after: 1 },
+    partly: { before: 3, after: 2 },
   });
-  assert.equal(rankChangeText(changes.get("c")), "Lên 2 bậc");
-  assert.equal(rankChangeText(changes.get("a")), "Xuống 2 bậc");
-  assert.equal(rankChangeText(changes.get("b")), "Giữ nguyên");
-  for (const id of ["scored", "new", "waiting", "gone"]) {
+  assert.equal(rankChangeText(changes.get("c")), "Lên 3 bậc");
+  assert.equal(rankChangeText(changes.get("a")), "Xuống 3 bậc");
+  assert.equal(rankChangeText(changes.get("b")), "Xuống 1 bậc");
+  assert.equal(rankChangeText(changes.get("partly")), "Lên 1 bậc");
+  for (const id of ["scored", "new", "waiting", "gone", "thin"]) {
     assert.equal(rankChangeText(changes.get(id)), "Chưa so được");
     assert.equal(rankDetailText(changes.get(id)), null);
   }
   // Both ranks are in the cell itself, not only in a hover title.
-  assert.equal(rankDetailText(changes.get("c")), "Trước thứ 3, nay thứ 1");
-  assert.equal(rankDetailText(changes.get("b")), "Trước thứ 2, nay thứ 2");
+  assert.equal(rankDetailText(changes.get("c")), "Trước thứ 4, nay thứ 1");
+  assert.equal(rankDetailText(changes.get("b")), "Trước thứ 2, nay thứ 3");
   // A review hint never moves a row.
   const hinted = after.map((row) => ({
     ...row,
@@ -1111,6 +1230,15 @@ test("the intake reads an application of an earlier rubric on that rubric", () =
   });
   assert.equal(intakeJob(older), pinJob);
   assert.equal(intakeJob(undefined), undefined);
+  // The item route's answer (ScreeningItemJobs) is read the same way as a board row.
+  const item = {
+    application_id: "a",
+    rubric_matches_run: false,
+    ai_job: runJob,
+    pinned_job: pinJob,
+  };
+  assert.equal(intakeJob(item), pinJob);
+  assert.equal(intakeJob({ ...item, rubric_matches_run: true }), runJob);
   // The board says the AI read it for scoring, and that the run has no estimate yet.
   const waiting = statusRow({
     rubric_matches_run: false,
@@ -1376,6 +1504,176 @@ test("a queued AI job that reads another, newer CV never counts as done", async 
   assert.equal(again.failure.code, "SCREENING_CV_REPLACED");
   const keys = ports.calls.filter((call) => call[0] === "ai").map((c) => c[2]);
   assert.equal(new Set(keys).size, 1);
+});
+
+// --- Partial estimate words -----------------------------------------------------------
+
+test("a partial estimate says on what it rests, also to a screen reader", () => {
+  const seen = coverage(3, 4, 70, "0.7", {
+    unknown: [{ key: "python", title: "Kinh nghiệm Python" }],
+  });
+  const [rests, weight] = partialLines(seen);
+  assert.equal(
+    rests.visible,
+    "Ước tính trên các tiêu chí đã rõ (3/4 tiêu chí) — chưa đủ",
+  );
+  // "3/4" may be read as a date: it is spoken "3 trên 4".
+  assert.match(rests.spoken, /3 trên 4 tiêu chí/u);
+  assert.doesNotMatch(rests.spoken, /3\/4/u);
+  assert.equal(
+    weight.visible,
+    "Đã rõ 70% trọng số. Chưa rõ: Kinh nghiệm Python",
+  );
+  assert.equal(weight.spoken, weight.visible);
+  assert.notEqual(PARTIAL_LABEL, "AI ước tính · chưa xác nhận");
+  assert.match(PARTIAL_LABEL, /chưa đủ tiêu chí/u);
+});
+
+test("a reading too thin to estimate says why", () => {
+  assert.equal(
+    coverageText(coverage(1, 4, 30, "0.3")),
+    "Chưa đủ để ước tính: AI mới rõ 1 trong 4 tiêu chí (30% trọng số)",
+  );
+  assert.equal(
+    coverageText(coverage(0, 4, 0, "0")),
+    "AI chưa rõ tiêu chí nào, chưa ước tính",
+  );
+});
+
+test("mandatory criteria are notes for staff, never a verdict", () => {
+  assert.deepEqual(mandatoryNotes(coverage(4, 4, 100, "1")), []);
+  const notes = mandatoryNotes(
+    coverage(2, 4, 50, "0.5", {
+      mandatory_unknown: [
+        { key: "sql", title: "SQL" },
+        { key: "docker", title: "Docker" },
+      ],
+      mandatory_below: [
+        { key: "python", title: "Kinh nghiệm Python", level: 2, minimum: 3 },
+      ],
+    }),
+  );
+  assert.deepEqual(notes, [
+    "Tiêu chí bắt buộc chưa rõ: SQL, Docker",
+    "AI đề xuất mức 2 ở tiêu chí bắt buộc “Kinh nghiệm Python” (yêu cầu từ mức 3); nhân viên cần kiểm tra",
+  ]);
+  for (const note of notes) assert.doesNotMatch(note, /loại|không đạt|trượt/u);
+});
+
+test("the table words the partial-estimate rule from the thresholds the server sent", () => {
+  assert.equal(
+    partialRuleText({ min_known: 2, min_share: "1/2", min_weight_percent: 50 }),
+    "Chỉ hồ sơ AI đã rõ từ 50% trọng số và ít nhất 2 tiêu chí mới có ước tính",
+  );
+  // The owner changes a threshold on the server: the words follow.
+  assert.equal(
+    partialRuleText({ min_known: 3, min_share: "2/3", min_weight_percent: 67 }),
+    "Chỉ hồ sơ AI đã rõ từ 67% trọng số và ít nhất 3 tiêu chí mới có ước tính",
+  );
+});
+
+test("each group of the pending table has a heading with its count", () => {
+  assert.equal(bandTitle(0, 54), "Có ước tính AI (54)");
+  assert.equal(bandTitle(1, 46), "AI chưa rõ đủ tiêu chí để ước tính (46)");
+  assert.equal(
+    bandTitle(2, 3),
+    "Chưa có đề xuất AI dùng được theo bộ tiêu chí này (3)",
+  );
+});
+
+test("the board reads often while something runs and rarely while nothing does", () => {
+  const quiet = { intakeActive: false, queueBusy: false };
+  const idleBoard = { items: [statusRow()] };
+  // Idle: six times the interval, at least 30 s and at most a minute.
+  assert.equal(nextPollMs(idleBoard, quiet, 5000), 30_000);
+  assert.equal(nextPollMs(idleBoard, quiet, 2000), 30_000);
+  assert.equal(nextPollMs(idleBoard, quiet, 8000), 48_000);
+  assert.equal(nextPollMs(idleBoard, quiet, 20_000), IDLE_POLL_MAX_MS);
+  assert.equal(nextPollMs({ items: [] }, quiet, 5000), 30_000);
+  // Busy: an AI job queued or running, on the run's rubric or the pinned one.
+  for (const state of ["queued", "running"]) {
+    const job = { id: "j", state, error_code: null };
+    assert.equal(
+      nextPollMs({ items: [statusRow({ ai_job: job })] }, quiet, 5000),
+      5000,
+    );
+    assert.equal(
+      nextPollMs(
+        { items: [statusRow({ ai_job: null, pinned_job: job })] },
+        quiet,
+        5000,
+      ),
+      5000,
+    );
+  }
+  // A CV still arriving or being read is busy; one nobody has read yet is not.
+  const document = statusRow().document;
+  const withDocument = (changes) => ({
+    items: [statusRow({ document: { ...document, ...changes } })],
+  });
+  assert.equal(
+    nextPollMs(withDocument({ upload: "receiving" }), quiet, 5000),
+    5000,
+  );
+  assert.equal(
+    nextPollMs(withDocument({ extraction: "running" }), quiet, 5000),
+    5000,
+  );
+  assert.equal(
+    nextPollMs(withDocument({ extraction: "pending" }), quiet, 5000),
+    30_000,
+  );
+  // Work in this window: the intake or the rescore queue.
+  assert.equal(
+    nextPollMs(idleBoard, { intakeActive: true, queueBusy: false }, 5000),
+    5000,
+  );
+  assert.equal(
+    nextPollMs(idleBoard, { intakeActive: false, queueBusy: true }, 5000),
+    5000,
+  );
+  // Nothing read yet (or the last read failed before any board): the usual interval.
+  assert.equal(nextPollMs(null, quiet, 5000), 5000);
+});
+
+test("rows the rescore queue only counts never keep the board reading often", () => {
+  // A normal run: an application pinned to an older rubric has its AI job there, none
+  // on the run's rubric, and a stored CV nothing has read yet waits for staff.
+  const pinned = statusRow({
+    rubric_matches_run: false,
+    ai_job: null,
+    pinned_job: { id: "p", state: "completed", error_code: null },
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+  const unread = statusRow({
+    document: { ...statusRow().document, extraction: "pending" },
+    ai_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+  const board = { items: [pinned, unread] };
+  const counts = {
+    waiting: board.items.filter(needsRunAi).length,
+    reading: board.items.filter(awaitsReading).length,
+  };
+  assert.deepEqual(counts, { waiting: 1, reading: 1 });
+  const wait = (queue) =>
+    nextPollMs(
+      board,
+      { intakeActive: false, queueBusy: queueWorking(queue) },
+      5000,
+    );
+  // Not a rescore run, or a staff member who may only read: the queue does not run.
+  assert.equal(wait({ ...counts, active: false, paused: null }), 30_000);
+  // A rescore queue paused until staff resume it does nothing either.
+  assert.equal(wait({ ...counts, active: true, paused: "lỗi" }), 30_000);
+  // A running queue with rows left reads often; one with nothing left does not.
+  assert.equal(wait({ ...counts, active: true, paused: null }), 5000);
+  assert.equal(
+    wait({ waiting: 0, reading: 0, active: true, paused: null }),
+    30_000,
+  );
 });
 
 test("a removed row hands focus to the row after it, else the one before", () => {

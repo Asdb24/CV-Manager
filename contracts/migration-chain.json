@@ -15,6 +15,7 @@
     "contracts/migration-state-26-rescore.json",
     "contracts/migration-state-27-fairness.json",
     "contracts/migration-state-28-erasure.json",
-    "contracts/migration-state-29-privacy-fence.json"
+    "contracts/migration-state-29-privacy-fence.json",
+    "contracts/migration-state-30-board-v3.json"
   ]
 }

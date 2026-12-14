@@ -154,7 +154,7 @@ def test_configured_local_ai_values() -> None:
             8192,
             2400,
         )
-        assert str(ai.ai2_min_probability) == "0.5" and str(ai.ai2_min_margin) == "0.10"
+        assert str(ai.ai2_min_probability) == "0.40" and str(ai.ai2_min_margin) == "0.10"
         assert ai.quotes_per_criterion == 3
         # A CV's budget grows with its work (owner, 22/11/2026): two minutes, plus 5 s per AI 1
         # request and 55 s per criterion; four criteria in two requests have 350 s.
