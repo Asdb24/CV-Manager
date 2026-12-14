@@ -45,6 +45,7 @@ from uuid import UUID, uuid4
 from cv_foundation.ai_proposal_contracts import AiAssessmentLatest, AiJob
 from cv_foundation.database import PersistenceError, Transaction
 from cv_foundation.rubric_contracts import RubricDefinition
+from cv_foundation.safe_logging import describe
 from cv_foundation.settings import LocalAISettings, Resources, Settings
 from cv_worker.local_ai.ai1 import (
     OUTPUT_INVALID,
@@ -602,9 +603,10 @@ class AiJobRunner:
                 result = self._evaluator.run(task.role, task.work, task.budget_ms)
         except LocalAIError as error:
             code = error.code
-        except Exception:
-            # Never an input in the log: the exception names code locations only.
-            logger.exception("AI_TASK_CRASHED task=%s", identity)
+        except Exception as error:
+            # Never an input in the log: the exception's types and code locations only, never
+            # its message, which a validation error fills with the value it refused.
+            logger.error("AI_TASK_CRASHED task=%s\n%s", identity, describe(error))
             code = RUNNER_FAILED
         finally:
             del task
@@ -618,6 +620,14 @@ class AiJobRunner:
         self._wake.wait(self._idle_poll_s)
 
     def _loop(self) -> None:
+        try:
+            self._turns()
+        except Exception as error:
+            # The runner thread ends here, as it would have; what the log gets is the types and
+            # code locations, not the message threading's default hook would print.
+            logger.error("AI_RUNNER_CRASHED\n%s", describe(error))
+
+    def _turns(self) -> None:
         while not self._stopping.is_set():
             # Cleared before looking at the queue, so a job queued meanwhile still wakes it.
             self._wake.clear()
@@ -820,9 +830,9 @@ class AiJobRunner:
             outcomes = self._evaluator([self._lease(job, secret) for job, secret in claimed], done)
         except LocalAIError as error:
             failed = error.code
-        except Exception:
-            # Never a CV text in the log: the exception names code locations only.
-            logger.exception("AI_BATCH_CRASHED jobs=%s", len(claimed))
+        except Exception as error:
+            # Never a CV text in the log: the exception's types and code locations only.
+            logger.error("AI_BATCH_CRASHED jobs=%s\n%s", len(claimed), describe(error))
         finally:
             with self._held_lock:
                 self._running.clear()

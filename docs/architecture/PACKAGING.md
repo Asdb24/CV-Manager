@@ -479,9 +479,26 @@ Kiểm định trên máy Windows sạch, ngắt mạng là bước của chủ 
 ## 14. Vận hành
 
 - Một nguồn phiên bản duy nhất (`release.json`), hiện ở màn hình đăng nhập và trong tên tệp bộ cài.
-- Log: `postgresql.log` đổi tệp khi quá 5 MiB; log API và log của các lệnh nằm trong `logs\`; không
-  chứa mật khẩu hay câu lệnh SQL (đã kiểm thử phần mật khẩu). Kế hoạch: bài khói chạy một lượt AI và
-  một yêu cầu lỗi với chuỗi đánh dấu trong CV rồi quét `logs\` và `tmp\`.
+- Log: `postgresql.log` và `api.log` đổi tệp khi quá 5 MiB, xét lúc cơ sở dữ liệu hay API khởi động;
+  log API và log của các lệnh nằm trong `logs\`; không chứa mật khẩu hay câu lệnh SQL (đã kiểm thử
+  phần mật khẩu). Mọi dòng log của tiến trình API, lỗi của AI runner và `standalone-error.log` đi
+  qua `cv_foundation.safe_logging`: một exception chỉ được ghi bằng tên loại, mã (mã dự án,
+  SQLSTATE, errno/winerror, status) và khung gọi (tệp, dòng, hàm), không bao giờ `str(exception)`,
+  vì lỗi pydantic/FastAPI trích giá trị đầu vào, lỗi psycopg trích dòng DETAIL và `OSError` trích
+  tên tệp. Uvicorn không có cấu hình log riêng (`log_config=None`), nên dòng "Exception in ASGI
+  application" cũng đi qua bộ định dạng đó; `ClosedModel` đặt `hide_input_in_errors`. stderr của
+  `pg_dump`/`pg_restore` chỉ giữ các dòng của chính chương trình, bỏ DETAIL/CONTEXT/câu lệnh; mỗi
+  dòng bị cắt tại dấu ngoặc đầu tiên mở một giá trị, thay bằng `"?"` (tên đối tượng SQL viết thường
+  đứng sau `table`, `constraint`, `column`... được giữ). Vì không biết giá trị kết thúc ở đâu (có
+  thể chứa dấu ngoặc và xuống dòng), sau một giá trị hay một dòng bị bỏ thì chỉ giữ dòng có chữ cố
+  định (`while PROCESSING TOC:`, `warning: errors ignored on restore: N`;
+  `standalone/tool_log.py`). Hai chương trình chạy với `LANGUAGE`, `LC_MESSAGES`, `LANG` bằng `C`
+  để in tiếng Anh: Windows tiếng Đức hay tiếng Pháp sẽ dịch thông báo, đặt giá trị trong `« »` và
+  in `Detail:`, bộ lọc không đọc được. Chạy qua đường dẫn 8.3 (thư mục cài có tên không phải
+  ASCII), `pg_restore.exe` tự xưng `PG_RES~2`; `tool_log` biết tên đó và ghi lại thành `pg_restore`.
+  `tests/python/test_safe_logging.py` kiểm bằng chuỗi đánh dấu (uvicorn thật, AI runner,
+  `standalone-error.log`, `pg_restore`). Còn lại: bài khói chạy một lượt AI với runtime thật rồi
+  quét `tmp\` (log của llama-server).
 - Hướng dẫn: dữ liệu nằm đâu, cảnh báo SmartScreen (không ký số), phần mềm diệt vi-rút, ô xóa dữ
   liệu khi gỡ.
 

@@ -56,9 +56,9 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 
 | Fact | Where |
 | --- | --- |
-| The pre-upgrade copy: `pg_dump --format=custom` as `cv_cluster_admin`, with the password in `PGPASSWORD` of the child only. It is written under a `.new` name, checked with `pg_restore --list`, then renamed. `_tool` sends the tool's stdout to the log. | `apps/api/src/cv_api/standalone/upgrade.py:64-81`, `:92-155` |
-| Tool paths go through `ansi_safe`. The tool log goes to `logs/<tool>.log`. | `upgrade.py:71-79`, `standalone/ansi.py:28-47` |
-| The pre-upgrade copy is retired when it is 7 days old or when `max(erasure_request.requested_at)` is at or after its creation. That check runs at prepare, every 60 s, and at shutdown; each pass unseals the owner secret again. | `upgrade.py:177-206`, `standalone/supervisor.py:43,245-266,268-278` |
+| The pre-upgrade copy: `pg_dump --format=custom` as `cv_cluster_admin`, with the password in `PGPASSWORD` of the child only. It is written under a `.new` name, checked with `pg_restore --list`, then renamed. `_tool` uses only the exit code: the tool's stdout is discarded and its stderr is kept in reduced form (next row). | `apps/api/src/cv_api/standalone/upgrade.py:66-85`, `:96-159` |
+| Tool paths go through `ansi_safe`. The tool's stderr goes to `logs/<tool>.log`, reduced by `standalone/tool_log.py` to the program's own lines (no DETAIL, CONTEXT or statement text; a line is cut at its first quoted value, which becomes `"?"`; after a value or a dropped line only fixed-text lines are kept). | `upgrade.py:73-84`, `standalone/tool_log.py`, `standalone/ansi.py:28-47` |
+| The pre-upgrade copy is retired when it is 7 days old or when `max(erasure_request.requested_at)` is at or after its creation. That check runs at prepare, every 60 s, and at shutdown; each pass unseals the owner secret again. | `upgrade.py:181-213`, `standalone/supervisor.py:43,245-266,268-278` |
 | `prepare` takes `serving` itself, then: leftovers, secrets, initdb, start, ensure_roles, before_migration, migrate, runtime.write, check_documents, configure, retire, ports. | `standalone/cli.py:95-131` |
 | Locks: `serve.lock` and `run.lock`, each a non-blocking `msvcrt` byte lock on a new handle (`LK_NBLCK`). Two locks of the same name in one process therefore refuse each other. | `cli.py:66-92` |
 | `layout.state` is `data\state.json` and holds the ports. | `standalone/layout.py:95-97`, `cli.py:60-63` |
@@ -198,7 +198,7 @@ One JSON object per line, UTF-8, `\n`-terminated, exactly these fields:
   - object keys are derived at replay from `file_intent` of the database being replayed, and the
     backup's own check (section 2 step 10) reads the database.
 - `at` is kept so that the UI can count "changes after this backup", so a replayed erasure carries
-  its original time (it feeds `upgrade.outdated`, `upgrade.py:177-182`), and so a replayed
+  its original time (it feeds `upgrade.outdated`, `upgrade.py:181-186`), and so a replayed
   withdrawal keeps the time consent actually ended.
 
 **What the journal is, in data-protection terms.** It holds no name, contact, document content,
@@ -596,9 +596,10 @@ Run as `backup --to DEST`, while the app is running or while it is closed.
    `protected = windows_privacy.private(partial)` (False on `OSError`).
 8. `pg_dump --format=custom --snapshot=<id> --host=127.0.0.1 --port … --username=cv_cluster_admin
    --no-password cv_manager` with **stdout piped to Python**, which hashes 1 MiB chunks while
-   writing `.partial\database.dump`, then fsyncs. stderr goes to `logs\pg_dump.log`; the password
+   writing `.partial\database.dump`, then fsyncs. stderr goes to `logs\pg_dump.log` through
+   `tool_log` (only pg_dump's own lines, without the server's DETAIL and CONTEXT); the password
    is in `PGPASSWORD` of the child only (a streaming variant of `upgrade._tool`,
-   `upgrade.py:64-81`). The destination path never reaches a PostgreSQL tool, so `ansi_safe` and
+   `upgrade.py:66-85`). The destination path never reaches a PostgreSQL tool, so `ansi_safe` and
    8.3 names do not matter there. Keep the snapshot transaction open until pg_dump exits, then
    check the archive with `pg_restore --list` reading the file through **stdin** (the TOC is at
    the start). Close the snapshot.
@@ -709,6 +710,26 @@ through `.new` and a rename. `restore --pending` and `restore --from` run every 
     --host … --username=cv_cluster_admin --no-password <ansi_safe(restore\database.dump)>`, with
     `PGPASSWORD`. The list keeps the dump's own order with entries only removed, and the restore
     is one job, because the streamed archive has no data offsets (section 2 step 8).
+    pg_restore's stderr goes to a pipe that a thread reads into memory (never to a file) and only
+    what `safe_logging.postgres_tool_log` keeps reaches `logs\pg_restore.log`: lines that start with
+    `pg_restore: ` (the TOC entry being processed, `error:` and `warning:` lines), each cut at its
+    first quote mark, which becomes `"?"`, unless the quote is a lowercase SQL name right after
+    `table`, `constraint`, `relation`, `column` and the like (a value is quoted after a colon, as
+    in `invalid input syntax for type uuid: "..."`); UUIDs become `<uuid>`; at most 40 lines of
+    300 characters. Its `detail:` and `hint:` lines and every unprefixed line (the server's DETAIL
+    `Key (...)=(...)`, CONTEXT `COPY t, line N, column c: "..."`, LINE, caret and `Command was:`)
+    are dropped, and a last line counts them. Where a value ends cannot be known (it may hold
+    quote marks and newlines, so lines that look like pg_restore's own), so once a line was cut at
+    a value or a line was dropped, only lines of fixed text are kept: `while PROCESSING TOC:` (and
+    `INITIALIZING`, `FINALIZING`) and `warning: errors ignored on restore: N`. The programs run
+    with `LANGUAGE`, `LC_MESSAGES` and `LANG` set to `C` (`tool_log.ENGLISH`): translated, they
+    quote with `« »` and print `Detail:`, which this reduction does not read; typographic quotes
+    and U+FFFD count as quote marks all the same. A row that fails to load therefore names its table
+    and error class, never its values (`log_error_verbosity=terse` only covers the server's own
+    log). Under an install folder whose name is not ASCII, `ansi_safe` gives the program's 8.3
+    path and pg_restore names itself by it (`PG_RES~2: error: ...`, measured on PostgreSQL 18);
+    `tool_log` passes that name to `postgres_tool_log`, which writes such lines back as
+    `pg_restore: ...` before reducing them.
     `[UNVERIFIED]` that this reproduces owners, grants, RLS, FORCE RLS and SECURITY DEFINER owners;
     test T1 compares a catalog fingerprint (owners, ACLs, `relrowsecurity`, `relforcerowsecurity`,
     `prosecdef`, extension owner) of the source and the restored database. Database-level grants
@@ -810,10 +831,10 @@ As built, `prepare`'s result carries `"restore": "rolled_back"` after `staging`,
 
 Restoring the pre-upgrade copy into the newer version only loses the data since the upgrade and
 migrates back to the same schema, and any erasure retires the copy within about 60 s
-(`upgrade.py:177-206`, `supervisor.py:245-247`). So it is offered only for the case it exists for:
+(`upgrade.py:181-213`, `supervisor.py:245-247`). So it is offered only for the case it exists for:
 the owner reinstalled the previous version after a bad upgrade.
 
-- Source: `data\backups\before-upgrade.{dump,json}` (`upgrade.py:38,158-174`); its sha256 from the
+- Source: `data\backups\before-upgrade.{dump,json}` (`upgrade.py:40,162-178`); its sha256 from the
   record, or `PRE_UPGRADE_COPY_MISSING`.
 - Allowed only when the record's `from` equals this payload's head; otherwise
   `PRE_UPGRADE_NOT_FOR_THIS_VERSION`. Offered natively when `prepare` fails with
@@ -886,7 +907,7 @@ out of reach.
 SELECT kind, tenant_id, subject_id, at FROM cv.privacy_fence
 ```
 
-Run as the superuser, who bypasses RLS (as `upgrade.retire`, `upgrade.py:196-197`).
+Run as the superuser, who bypasses RLS (as `upgrade.retire`, `upgrade.py:196-207`).
 
 - `append` mode (supervisor, backup): file records ∪ fence rows; append the rows the file lacks;
   repair if the file is damaged or missing.
@@ -946,7 +967,7 @@ section 11 discloses both.
 
 The "last erasure" becomes
 `greatest((SELECT max(requested_at) FROM cv.erasure_request), (SELECT max(at) FROM cv.privacy_fence WHERE kind='erasure'))`
-(`upgrade.py:196-200`). After restoring an older backup, `max(requested_at)` alone can go back in
+(`upgrade.py:196-213`). After restoring an older backup, `max(requested_at)` alone can go back in
 time; the fence keeps every erasure the journal knows.
 
 ---
