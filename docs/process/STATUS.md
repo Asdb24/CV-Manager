@@ -111,6 +111,13 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     kèm script kiểm, ghi kết quả quét phụ thuộc 13/12 (không có lỗ hổng mới), sửa các mục "Còn lại"
     đã cũ; PR nhỏ (`[skip ci]`).
   Sau khi merge: cập nhật các dòng MỘT PHẦN trong bảng truy vết trỏ tới các nhánh này.
+- **14/12:** chủ dự án đổi lượt CPU thành 40 CV. Đang chạy `cpu40-v2` (`--device cpu --cvs 40
+  --rescore`); dừng sạch được bằng cách tạo `.local/batch100/cpu40-v2.stop` (commit `24d6af2b`).
+  PR #61 CI xanh, Codex không góp ý; PR #62 Codex không góp ý: cả hai chờ chủ dự án đồng ý merge.
+  PR #60: bản sửa góp ý Codex đã sửa thêm (dấu nháy trong chữ như "can't" không còn bị coi là dấu
+  ngoặc; `ebed28f0`, sao lưu ở `wip/log-safety-codex-fix`); chờ lượt CPU xong mới chạy lại toàn
+  bộ `tests/python` để khỏi làm sai số đo. File giao việc cho Gemini đã soạn ở nhánh
+  `claude/gemini-brief` (`docs/process/GIAO_VIEC_GEMINI.md`), mở PR sau khi #62 merge.
 - **Tạm dừng đêm 13→14/12 theo yêu cầu chủ dự án. Việc còn lại, theo thứ tự:**
   1. PR #60 (log): Codex có một góp ý P2 (giá trị trong ngoặc kép kéo dài nhiều dòng có thể lọt nửa
      đầu vào `pg_restore.log`). Đã sửa và commit ở máy (`21f32d23`, chưa đẩy): che ngoặc kép trên
