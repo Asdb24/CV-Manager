@@ -75,6 +75,7 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   Mỗi PR làm trên nhánh mới từ `main`, rà theo tiêu chí: xóa dữ liệu riêng tư xóa cả chat, sao
   lưu và khôi phục mang theo bảng mới, RLS, chữ tiếng Việt, có test, không ghi log và không gửi
   nội dung chat cho AI.
+
 - **Chờ chủ dự án:**
   - merge PR #63 (file giao việc Gemini `docs/process/GIAO_VIEC_GEMINI.md`; Codex không góp ý);
   - thử sao lưu, xóa, khôi phục trên bản cài thật; chạy `release.yml`; giữ hay bỏ bản portable
