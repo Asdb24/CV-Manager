@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -159,9 +160,22 @@ class Support:
 
     # Announcements.
 
-    def announcements(self, proof: str, include_archived: bool, limit: int) -> AnnouncementList:
+    def announcements(
+        self,
+        proof: str,
+        include_archived: bool,
+        limit: int,
+        before: tuple[datetime, UUID] | None = None,
+    ) -> AnnouncementList:
+        """A page of announcements, newest first: the first one, or the one after the page
+        whose `next_before` was (`created_at`, `id`)."""
+        before_at, before_id = before if before is not None else (None, None)
         with self.transaction(proof, ANNOUNCEMENT_FORBIDDEN) as tx:
-            result = self.value(tx, "SELECT cv.announcements_v1(%s,%s)", (include_archived, limit))
+            result = self.value(
+                tx,
+                "SELECT cv.announcements_v1(%s,%s,%s,%s)",
+                (include_archived, limit, before_at, before_id),
+            )
         return AnnouncementList.model_validate(result)
 
     def publish(

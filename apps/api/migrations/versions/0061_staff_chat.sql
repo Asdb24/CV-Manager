@@ -540,25 +540,36 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv
    FROM cv.announcement_audience_v1(x) w) END)
 $$;
 
--- The announcements in force, newest first; an administrator may ask for the archived ones too.
-CREATE FUNCTION cv.announcements_v1(include_archived boolean,cap integer) RETURNS jsonb
+-- A page of the announcements in force, newest first; an administrator may ask for the
+-- archived ones too. The page holds the newest `cap` older than the announcement at
+-- (`before_at`,`before_id`) in that order (both null: the newest; one alone is refused).
+-- `next_before` (the last one's created_at and id) asks for the page after this one.
+CREATE FUNCTION cv.announcements_v1(include_archived boolean,cap integer,before_at timestamptz,
+ before_id uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
-DECLARE a jsonb; t uuid; u uuid; manager boolean; items jsonb; total integer;
+DECLARE a jsonb; t uuid; u uuid; manager boolean; ann cv.center_announcement;
+ oldest cv.center_announcement; items jsonb:='[]'::jsonb; taken integer:=0;
+ has_more boolean:=false;
 BEGIN
  a:=cv.staff_require_v2('announcement.read');t:=(a->>'tenant_id')::uuid;u:=(a->>'user_id')::uuid;
- IF include_archived IS NULL OR cap IS NULL OR cap NOT BETWEEN 1 AND 100 THEN
+ IF include_archived IS NULL OR cap IS NULL OR cap NOT BETWEEN 1 AND 100
+ OR (before_at IS NULL)<>(before_id IS NULL) THEN
   RAISE EXCEPTION 'ANNOUNCEMENT_INPUT_INVALID' USING ERRCODE='P1975';
  END IF;
  IF include_archived THEN PERFORM cv.staff_require_v2('announcement.manage'); END IF;
  manager:=coalesce((cv.staff_access()->'permissions') ? 'announcement.manage',false);
- SELECT coalesce(jsonb_agg(cv.announcement_record_v1(z.x,u,manager)
-  ORDER BY (z.x).created_at DESC,(z.x).id DESC),'[]'::jsonb) INTO items
- FROM (SELECT x FROM cv.center_announcement x
+ FOR ann IN SELECT * FROM cv.center_announcement x
   WHERE x.tenant_id=t AND (include_archived OR x.archived_at IS NULL)
-  ORDER BY x.created_at DESC,x.id DESC LIMIT cap) z;
- SELECT count(*)::integer INTO total FROM (SELECT 1 FROM cv.center_announcement x
-  WHERE x.tenant_id=t AND (include_archived OR x.archived_at IS NULL) LIMIT cap+1) q;
- RETURN jsonb_build_object('items',items,'has_more',total>cap);
+  AND (before_at IS NULL OR (x.created_at,x.id)<(before_at,before_id))
+  ORDER BY x.created_at DESC,x.id DESC LIMIT cap+1
+ LOOP
+  IF taken=cap THEN has_more:=true; EXIT; END IF;
+  items:=items||jsonb_build_array(cv.announcement_record_v1(ann,u,manager));
+  taken:=taken+1; oldest:=ann;
+ END LOOP;
+ RETURN jsonb_build_object('items',items,'has_more',has_more,
+  'next_before',CASE WHEN has_more
+   THEN jsonb_build_object('at',oldest.created_at,'id',oldest.id) END);
 END $$;
 
 -- An administrator publishes an announcement. The same key again with the same content
@@ -780,14 +791,15 @@ REVOKE ALL ON FUNCTION cv.support_thread_guard_v1(),cv.center_announcement_guard
  cv.support_messages_v1(uuid,bigint,integer),cv.support_message_send_v1(uuid,text,uuid,uuid),
  cv.support_thread_read_v1(uuid,bigint),cv.support_unread_totals_v1(),
  cv.support_message_delete_v1(uuid,uuid),cv.announcement_audience_v1(cv.center_announcement),
- cv.announcement_record_v1(cv.center_announcement,uuid,boolean),cv.announcements_v1(boolean,integer),
+ cv.announcement_record_v1(cv.center_announcement,uuid,boolean),
+ cv.announcements_v1(boolean,integer,timestamptz,uuid),
  cv.announcement_create_v1(text,text,uuid),cv.announcement_archive_v1(uuid,uuid),
  cv.announcement_delete_v1(uuid,uuid),cv.announcement_read_v1(uuid),cv.announcement_receipts_v1(uuid)
  FROM PUBLIC,cv_runtime,cv_public,cv_probe;
 GRANT EXECUTE ON FUNCTION cv.support_threads_v1(),cv.support_messages_v1(uuid,bigint,integer),
  cv.support_message_send_v1(uuid,text,uuid,uuid),cv.support_thread_read_v1(uuid,bigint),
  cv.support_unread_totals_v1(),cv.support_message_delete_v1(uuid,uuid),
- cv.announcements_v1(boolean,integer),cv.announcement_create_v1(text,text,uuid),
+ cv.announcements_v1(boolean,integer,timestamptz,uuid),cv.announcement_create_v1(text,text,uuid),
  cv.announcement_archive_v1(uuid,uuid),cv.announcement_delete_v1(uuid,uuid),
  cv.announcement_read_v1(uuid),cv.announcement_receipts_v1(uuid) TO cv_runtime;
 RESET ROLE;

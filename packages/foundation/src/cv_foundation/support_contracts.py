@@ -18,7 +18,15 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, StrictBool, StrictInt, StrictStr
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    Field,
+    StrictBool,
+    StrictInt,
+    StrictStr,
+    model_validator,
+)
 
 from cv_foundation.settings import ClosedModel
 
@@ -28,7 +36,7 @@ ANNOUNCEMENT_BODY_CHARACTERS = 4000
 # Messages in one page of a thread.
 PAGE_LIMIT = 100
 DEFAULT_PAGE = 50
-# Announcements in one list.
+# Announcements in one page of the list.
 ANNOUNCEMENT_LIMIT = 100
 DEFAULT_ANNOUNCEMENTS = 50
 # Upper bound of a message number (a JavaScript client reads it as a number).
@@ -208,9 +216,27 @@ class AnnouncementResult(ClosedModel):
     replayed: StrictBool
 
 
+class AnnouncementCursor(ClosedModel):
+    """Where a page of announcements ended: the last one's `created_at` and `id`. Sent back as
+    `before_at` and `before_id`, it asks for the older ones after it."""
+
+    at: AwareDatetime
+    id: UUID
+
+
 class AnnouncementList(ClosedModel):
+    """Announcements newest first; `next_before` is set exactly when `has_more` and asks for
+    the next page."""
+
     items: list[AnnouncementRecord]
     has_more: StrictBool
+    next_before: AnnouncementCursor | None
+
+    @model_validator(mode="after")
+    def _cursor(self) -> AnnouncementList:
+        if self.has_more != (self.next_before is not None):
+            raise ValueError("ANNOUNCEMENT_CURSOR_MISMATCH")
+        return self
 
 
 class AnnouncementReceipt(ClosedModel):

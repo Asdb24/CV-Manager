@@ -72,7 +72,8 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     riêng tư của hồ sơ nên mọi đường xóa ứng viên đều xóa nó; người đọc không còn quyền chỉ thấy
     mã `unavailable`, không thấy tên;
   - thông báo chung do quản trị viên đăng, lưu trữ, xóa; mọi người đánh dấu đã đọc; đếm chưa đọc
-    để giao diện hỏi định kỳ (không dùng SSE);
+    để giao diện hỏi định kỳ (không dùng SSE); danh sách chia trang, mới nhất trước, trang sau hỏi
+    bằng `next_before` của trang trước (`before_at`, `before_id`) nên đọc được mọi thông báo;
   - quản trị viên xóa tin nhắn hay thông báo thì ghi vào hàng rào riêng tư (loại
     `message_deletion`, `announcement_deletion`, chỉ mã và thời điểm; quyết định của chủ dự án
     15/12/2026): khôi phục bản sao lưu cũ hơn sẽ xóa lại chúng và giữ khóa gửi của người gửi;

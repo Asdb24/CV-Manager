@@ -3,7 +3,8 @@
 A thread is addressed by its staff member's user id, so no thread id is exposed: a staff member
 uses their own id, an administrator the id of the staff member it answers. Deletions are POSTs
 (`.../delete`), as every other change of this API. No text is ever put in a URL: a page of a
-thread is asked for by message number.
+thread is asked for by message number, a page of the announcements by the time and id of the
+last one of the page before.
 """
 
 from typing import Annotated
@@ -34,6 +35,7 @@ from cv_foundation.support_contracts import (
 from fastapi import APIRouter, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
+from pydantic import AwareDatetime
 
 from cv_api.auth_routes import OperationKey, StaffProof
 from cv_api.support import ERRORS, Support
@@ -148,8 +150,17 @@ def router(service: Support) -> APIRouter:
         token: StaffProof,
         include_archived: bool = False,
         limit: Annotated[int, Query(ge=1, le=ANNOUNCEMENT_LIMIT)] = DEFAULT_ANNOUNCEMENTS,
+        before_at: AwareDatetime | None = None,
+        before_id: UUID | None = None,
     ) -> AnnouncementList:
-        return service.announcements(token, include_archived, limit)
+        # The page after another: both parts of its `next_before`, or neither for the first.
+        if (before_at is None) != (before_id is None):
+            missing = "before_id" if before_id is None else "before_at"
+            raise RequestValidationError(
+                [{"type": "missing", "loc": ("query", missing), "msg": "Field required"}]
+            )
+        cursor = None if before_at is None or before_id is None else (before_at, before_id)
+        return service.announcements(token, include_archived, limit, cursor)
 
     @api.post(
         "/announcements",

@@ -62,7 +62,7 @@ DROP FUNCTION cv.announcement_read_v1(uuid);
 DROP FUNCTION cv.announcement_delete_v1(uuid,uuid);
 DROP FUNCTION cv.announcement_archive_v1(uuid,uuid);
 DROP FUNCTION cv.announcement_create_v1(text,text,uuid);
-DROP FUNCTION cv.announcements_v1(boolean,integer);
+DROP FUNCTION cv.announcements_v1(boolean,integer,timestamptz,uuid);
 DROP FUNCTION cv.announcement_record_v1(cv.center_announcement,uuid,boolean);
 DROP FUNCTION cv.announcement_audience_v1(cv.center_announcement);
 DROP FUNCTION cv.support_message_delete_v1(uuid,uuid);

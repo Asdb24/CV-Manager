@@ -1785,6 +1785,23 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * AnnouncementCursor
+         * @description Where a page of announcements ended: the last one's `created_at` and `id`. Sent back as
+         *     `before_at` and `before_id`, it asks for the older ones after it.
+         */
+        AnnouncementCursor: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** AnnouncementDeletion */
         AnnouncementDeletion: {
             /**
@@ -1795,12 +1812,17 @@ export interface components {
             /** Replayed */
             replayed: boolean;
         };
-        /** AnnouncementList */
+        /**
+         * AnnouncementList
+         * @description Announcements newest first; `next_before` is set exactly when `has_more` and asks for
+         *     the next page.
+         */
         AnnouncementList: {
             /** Has More */
             has_more: boolean;
             /** Items */
             items: components["schemas"]["AnnouncementRecord"][];
+            next_before: components["schemas"]["AnnouncementCursor"] | null;
         };
         /** AnnouncementReceipt */
         AnnouncementReceipt: {
@@ -5922,6 +5944,8 @@ export interface operations {
     listAnnouncements: {
         parameters: {
             query?: {
+                before_at?: string | null;
+                before_id?: string | null;
                 include_archived?: boolean;
                 limit?: number;
             };

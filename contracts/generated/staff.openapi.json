@@ -638,6 +638,28 @@
         "title": "AnnouncementCreate",
         "type": "object"
       },
+      "AnnouncementCursor": {
+        "additionalProperties": false,
+        "description": "Where a page of announcements ended: the last one's `created_at` and `id`. Sent back as\n`before_at` and `before_id`, it asks for the older ones after it.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "id"
+        ],
+        "title": "AnnouncementCursor",
+        "type": "object"
+      },
       "AnnouncementDeletion": {
         "additionalProperties": false,
         "properties": {
@@ -660,6 +682,7 @@
       },
       "AnnouncementList": {
         "additionalProperties": false,
+        "description": "Announcements newest first; `next_before` is set exactly when `has_more` and asks for\nthe next page.",
         "properties": {
           "has_more": {
             "title": "Has More",
@@ -671,11 +694,22 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnouncementCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "items",
-          "has_more"
+          "has_more",
+          "next_before"
         ],
         "title": "AnnouncementList",
         "type": "object"
@@ -11420,6 +11454,40 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
             }
           }
         ],

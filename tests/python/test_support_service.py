@@ -7,6 +7,7 @@ import json
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -20,6 +21,8 @@ from cv_foundation.database import PersistenceError
 from cv_foundation.settings import Component, Profile, load_settings
 from cv_foundation.support_contracts import (
     AnnouncementCreate,
+    AnnouncementCursor,
+    AnnouncementList,
     SupportMessageCreate,
     SupportMessagePage,
     SupportReadMark,
@@ -157,9 +160,36 @@ def test_the_service_calls_each_function_with_its_arguments() -> None:
     tx = FakeTx({"id": str(key), "replayed": True})
     Service(tx).delete_message("proof", key, key)
     assert tx.calls == [("SELECT cv.support_message_delete_v1(%s,%s)", (key, key))]
-    tx = FakeTx({"items": [], "has_more": False})
+    tx = FakeTx({"items": [], "has_more": False, "next_before": None})
     Service(tx).announcements("proof", True, 20)
-    assert tx.calls == [("SELECT cv.announcements_v1(%s,%s)", (True, 20))]
+    assert tx.calls == [("SELECT cv.announcements_v1(%s,%s,%s,%s)", (True, 20, None, None))]
+    at = datetime(2026, 12, 15, 9, 0, 0, 123456, tzinfo=UTC)
+    tx = FakeTx(
+        {
+            "items": [],
+            "has_more": True,
+            "next_before": {"at": "2026-12-15T08:59:00.5+07:00", "id": str(key)},
+        }
+    )
+    listed = Service(tx).announcements("proof", False, 2, (at, key))
+    assert tx.calls == [("SELECT cv.announcements_v1(%s,%s,%s,%s)", (False, 2, at, key))]
+    assert listed.next_before is not None and listed.next_before.id == key
+    # `next_before` is always there, set exactly when there is more, with an instant that
+    # names its offset and the id.
+    cursor = {"at": at.isoformat(), "id": str(key)}
+    with pytest.raises(ValidationError):
+        AnnouncementList.model_validate({"items": [], "has_more": False})
+    for wrong in (
+        {"has_more": True, "next_before": None},
+        {"has_more": False, "next_before": cursor},
+        {"has_more": True, "next_before": {"at": at.isoformat()}},
+        {"has_more": True, "next_before": {**cursor, "at": "2026-12-15T09:00:00"}},
+    ):
+        with pytest.raises(ValidationError):
+            AnnouncementList.model_validate({"items": [], **wrong})
+    assert AnnouncementList.model_validate(
+        {"items": [], "has_more": True, "next_before": cursor}
+    ).next_before == AnnouncementCursor(at=at, id=key)
 
 
 def test_a_reference_is_either_visible_or_unavailable_without_an_id() -> None:
@@ -265,6 +295,8 @@ def test_the_api_serves_the_message_box_and_the_announcements() -> None:
         assert {name for where, name in names if where == "query"} <= {
             "limit",
             "before",
+            "before_at",
+            "before_id",
             "include_archived",
         }, operation
     schema = json.loads((ROOT / "contracts/generated/staff.openapi.json").read_bytes())
@@ -323,6 +355,32 @@ def test_only_a_refused_text_is_told_the_text_rules(client: TestClient) -> None:
         ("post", thread + "/read", keyed, {"through_seq": -1}, support, False),
         ("get", announcements + "?limit=500", keyed, None, announcement, False),
         ("get", announcements + "?include_archived=maybe", keyed, None, announcement, False),
+        # A page after another needs both parts of the cursor, the time with its offset.
+        (
+            "get",
+            announcements + "?before_at=2026-12-15T09:00:00Z",
+            keyed,
+            None,
+            announcement,
+            False,
+        ),
+        ("get", f"{announcements}?before_id={uuid4()}", keyed, None, announcement, False),
+        (
+            "get",
+            f"{announcements}?before_at=2026-12-15T09:00:00&before_id={uuid4()}",
+            keyed,
+            None,
+            announcement,
+            False,
+        ),
+        (
+            "get",
+            announcements + "?before_at=2026-12-15T09:00:00Z&before_id=x",
+            keyed,
+            None,
+            announcement,
+            False,
+        ),
         ("post", f"{announcements}/{uuid4()}/archive", unkeyed, None, announcement, False),
         ("post", announcements, unkeyed, {"title": "x", "body": "y"}, announcement, False),
     ]

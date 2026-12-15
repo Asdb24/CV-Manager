@@ -478,6 +478,102 @@ def test_announcements_are_written_by_an_admin_and_read_by_everyone(
     assert (listed["read_count"], listed["recipient_count"]) == (1, 1)
 
 
+def every_page(r: Recruitment, who: Any, **params: Any) -> list[list[dict[str, Any]]]:
+    """Every page of the announcements, each asked for by the `next_before` of the one before.
+    Each cursor must be older than the one before it, and the walk is bounded, so a cursor
+    that does not move fails the test instead of looping."""
+    pages: list[list[dict[str, Any]]] = []
+    cursor: dict[str, Any] = {}
+    previous: tuple[datetime, UUID] | None = None
+    for _ in range(20):
+        listed = checked(announcements(r, who, **params, **cursor))
+        pages.append(listed["items"])
+        assert (listed["next_before"] is None) is (not listed["has_more"])
+        if not listed["has_more"]:
+            return pages
+        last = listed["items"][-1]
+        assert listed["next_before"] == {"at": last["created_at"], "id": last["id"]}
+        here = (datetime.fromisoformat(last["created_at"]), UUID(last["id"]))
+        assert previous is None or here < previous
+        previous = here
+        cursor = {"before_at": last["created_at"], "before_id": last["id"]}
+    raise AssertionError("announcement paging did not end")
+
+
+def test_announcement_pages_reach_every_one_once(recruitment: Recruitment) -> None:
+    r = recruitment
+    made = [
+        checked(announce(r, f"Thông báo {n} (hư cấu)", "Nội dung (hư cấu)."), 201)["announcement"]
+        for n in range(4)
+    ]
+    # Two more at the very instant of the second: the id orders those three.
+    tied = [uuid4(), uuid4()]
+    with r.workspace.connect() as db:
+        row = db.execute(
+            "SELECT tenant_id,author_id,created_at FROM cv.center_announcement WHERE id=%s",
+            (UUID(made[1]["id"]),),
+        ).fetchone()
+        assert row is not None
+        for n, ident in enumerate(tied):
+            db.execute(
+                "INSERT INTO cv.center_announcement(tenant_id,id,author_id,title,body,client_key,"
+                "request_digest,created_at) VALUES(%s,%s,%s,%s,%s,%s,repeat('0',64),%s)",
+                (row[0], ident, row[1], f"Cùng lúc {n} (hư cấu)", "Nội dung.", uuid4(), row[2]),
+            )
+    checked(
+        r.workspace.client.post(
+            f"{ANNOUNCEMENTS}/{made[2]['id']}/archive", headers=r.admin.headers()
+        )
+    )
+    archived = made[2]["id"]
+    every = {n["id"] for n in made} | {str(ident) for ident in tied}
+
+    def newest_first(items: list[dict[str, Any]]) -> list[str]:
+        order = sorted(
+            items,
+            key=lambda n: (datetime.fromisoformat(n["created_at"]), UUID(n["id"])),
+            reverse=True,
+        )
+        return [n["id"] for n in order]
+
+    # Staff: the five in force, two at a time, each once, newest first.
+    pages = every_page(r, r.recruiter, limit=2)
+    assert [len(p) for p in pages] == [2, 2, 1]
+    seen = [n for p in pages for n in p]
+    assert [n["id"] for n in seen] == newest_first(seen)
+    assert {n["id"] for n in seen} == every - {archived} and len(seen) == 5
+    # An administrator with the archived ones: six, the last page full and the end.
+    pages = every_page(r, r.admin, limit=2, include_archived="true")
+    assert [len(p) for p in pages] == [2, 2, 2]
+    everything = [n for p in pages for n in p]
+    assert [n["id"] for n in everything] == newest_first(everything)
+    assert {n["id"] for n in everything} == every and len(everything) == 6
+
+    # Reading each listed one clears what the staff member had not read, older pages included.
+    assert unread(r, r.recruiter)["announcements"] == 5
+    for notice in seen:
+        checked(
+            r.workspace.client.post(
+                f"{ANNOUNCEMENTS}/{notice['id']}/read", headers=r.recruiter.headers()
+            )
+        )
+    assert unread(r, r.recruiter) == {"messages": 0, "announcements": 0, "total": 0}
+    assert all(n["read_at"] for p in every_page(r, r.recruiter, limit=2) for n in p)
+
+    # Both parts of the cursor or neither; nothing of the input comes back.
+    last = seen[1]
+    for wrong in (
+        {"before_at": last["created_at"]},
+        {"before_id": last["id"]},
+        {"before_at": last["created_at"][:19], "before_id": last["id"]},
+        {"limit": 0},
+        {"limit": 101},
+    ):
+        response = announcements(r, r.recruiter, **wrong)
+        refusal(response, 422, "ANNOUNCEMENT_INPUT_INVALID")
+        assert last["id"] not in response.text
+
+
 def test_an_archived_announcement_leaves_staff_and_a_deleted_one_leaves_a_journal(
     recruitment: Recruitment,
 ) -> None:
