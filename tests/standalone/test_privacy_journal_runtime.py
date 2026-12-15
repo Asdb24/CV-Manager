@@ -86,9 +86,10 @@ def test_prepare_merges_the_journal_with_the_database_and_repairs_it(
     # missing file is a lost one.
     assert layout.erasure_journal.read_bytes() == b""
 
-    # What the database holds reaches the file at the next start.
+    # What the database holds reaches the file at the next start, of every kind (an
+    # administrator's delete of a message or an announcement too, 0061).
     tenant = uuid4()
-    rows = [fence_row(installation, kind, tenant) for kind in KINDS]
+    rows = [fence_row(installation, kind, tenant) for kind in journal.KINDS]
     assert installation.done("prepare")["warnings"] == []
     assert keys(installation) == [row.key for row in rows]
 

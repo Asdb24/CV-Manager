@@ -80,8 +80,9 @@ khoản ứng dụng: ai có thư mục này có thể thử đoán mật khẩu
 xóa bản sao lưu.
 
 Chỉ khôi phục bằng chính ứng dụng CV Manager. Khi khôi phục, ứng dụng xóa lại những người đã bị
-xóa và áp lại những lần rút đồng ý, thu hồi chính sách xảy ra sau thời điểm sao lưu. Nếu ai đó
-tự đưa tệp database.dump vào PostgreSQL bằng công cụ khác, bước đó không xảy ra.
+xóa, áp lại những lần rút đồng ý, thu hồi chính sách, và xóa lại những tin nhắn, thông báo quản
+trị viên đã xóa sau thời điểm sao lưu. Nếu ai đó tự đưa tệp database.dump vào PostgreSQL bằng
+công cụ khác, bước đó không xảy ra.
 
 Bản này chỉ khôi phục được tại chỗ: trên đúng máy, đúng tài khoản Windows và đúng thư mục dữ
 liệu đã tạo ra nó. Đừng sửa hay xóa tệp nào trong thư mục: mọi tệp được kiểm bằng mã SHA-256,

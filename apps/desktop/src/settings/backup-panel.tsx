@@ -408,11 +408,12 @@ export function BackupPanel() {
       )}
       <p>
         Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa sau thời điểm sao
-        lưu cho tới khi bạn tự xóa thư mục đó. Khi khôi phục bằng ứng dụng này,
-        những người đó được xóa lại và những lần rút đồng ý được áp lại trước
-        khi dữ liệu mở ra. Nếu ai đó tự đưa bản sao lưu vào PostgreSQL bằng công
-        cụ khác, bước này không xảy ra. Phần dữ liệu đã xóa có thể còn trên vùng
-        trống của ổ đĩa.
+        lưu, cùng tin nhắn và thông báo quản trị viên đã xóa sau đó, cho tới khi
+        bạn tự xóa thư mục đó. Khi khôi phục bằng ứng dụng này, những người đó,
+        những tin nhắn và thông báo đó được xóa lại, những lần rút đồng ý và thu
+        hồi chính sách được áp lại trước khi dữ liệu mở ra. Nếu ai đó tự đưa bản
+        sao lưu vào PostgreSQL bằng công cụ khác, bước này không xảy ra. Phần dữ
+        liệu đã xóa có thể còn trên vùng trống của ổ đĩa.
       </p>
     </section>
   );

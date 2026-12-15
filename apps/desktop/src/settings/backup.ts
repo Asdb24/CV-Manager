@@ -67,6 +67,8 @@ export type ChangesAfter = {
   erasure: number;
   withdrawal: number;
   policy_revocation: number;
+  message_deletion: number;
+  announcement_deletion: number;
 };
 
 /** One backup found by `backup-inspect`; a damaged one has only its folder and verdict. */
@@ -218,20 +220,23 @@ export function restorable(item: FoundBackup): boolean {
   return item.compatible === "same" || item.compatible === "older";
 }
 
-/** What the restore will do again: erasures and withdrawals made after the backup. */
+/** What the restore will do again: erasures, withdrawals, revocations and the messages and
+ * announcements an administrator deleted after the backup. */
 export function changesAfterText(changes: ChangesAfter | undefined): string {
   if (!changes) return "";
   const parts = [
     [changes.erasure, "lần xóa ứng viên"],
     [changes.withdrawal, "lần rút đồng ý"],
     [changes.policy_revocation, "lần thu hồi chính sách"],
+    [changes.message_deletion, "lần xóa tin nhắn"],
+    [changes.announcement_deletion, "lần xóa thông báo"],
   ] as const;
   const named = parts
     .filter(([n]) => n > 0)
     .map(([n, what]) => `${count.format(n)} ${what}`);
   const last = named.pop();
   if (last === undefined)
-    return "Sau thời điểm này chưa có lần xóa ứng viên, rút đồng ý hay thu hồi chính sách nào.";
+    return "Sau thời điểm này chưa có lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn hay xóa thông báo nào.";
   const listed = named.length === 0 ? last : `${named.join(", ")} và ${last}`;
   return `${listed} sau thời điểm này sẽ được làm lại khi khôi phục.`;
 }

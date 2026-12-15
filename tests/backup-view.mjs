@@ -99,22 +99,42 @@ test("only a backup of this installation, not newer, can be restored", () => {
 });
 
 test("what a restore does again is counted in words", () => {
+  const none = {
+    erasure: 0,
+    withdrawal: 0,
+    policy_revocation: 0,
+    message_deletion: 0,
+    announcement_deletion: 0,
+  };
   assert.equal(changesAfterText(undefined), "");
   assert.equal(
-    changesAfterText({ erasure: 0, withdrawal: 0, policy_revocation: 0 }),
-    "Sau thời điểm này chưa có lần xóa ứng viên, rút đồng ý hay thu hồi chính sách nào.",
+    changesAfterText(none),
+    "Sau thời điểm này chưa có lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn hay xóa thông báo nào.",
   );
   assert.equal(
-    changesAfterText({ erasure: 4, withdrawal: 0, policy_revocation: 0 }),
+    changesAfterText({ ...none, erasure: 4 }),
     "4 lần xóa ứng viên sau thời điểm này sẽ được làm lại khi khôi phục.",
   );
   assert.equal(
-    changesAfterText({ erasure: 4, withdrawal: 1, policy_revocation: 0 }),
+    changesAfterText({ ...none, erasure: 4, withdrawal: 1 }),
     "4 lần xóa ứng viên và 1 lần rút đồng ý sau thời điểm này sẽ được làm lại khi khôi phục.",
   );
   assert.equal(
-    changesAfterText({ erasure: 2, withdrawal: 1, policy_revocation: 3 }),
+    changesAfterText({
+      ...none,
+      erasure: 2,
+      withdrawal: 1,
+      policy_revocation: 3,
+    }),
     "2 lần xóa ứng viên, 1 lần rút đồng ý và 3 lần thu hồi chính sách sau thời điểm này sẽ được làm lại khi khôi phục.",
+  );
+  assert.equal(
+    changesAfterText({
+      ...none,
+      message_deletion: 2,
+      announcement_deletion: 1,
+    }),
+    "2 lần xóa tin nhắn và 1 lần xóa thông báo sau thời điểm này sẽ được làm lại khi khôi phục.",
   );
 });
 

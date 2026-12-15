@@ -316,11 +316,16 @@ def test_changes_after_counts_only_records_later_than_the_backup() -> None:
         journal.Record("erasure", uuid4(), uuid4(), created.replace(minute=31)),
         journal.Record("withdrawal", uuid4(), uuid4(), created.replace(hour=9)),
         journal.Record("policy_revocation", uuid4(), uuid4(), created),
+        journal.Record("message_deletion", uuid4(), uuid4(), created.replace(minute=45)),
+        journal.Record("message_deletion", uuid4(), uuid4(), created.replace(hour=10)),
+        journal.Record("announcement_deletion", uuid4(), uuid4(), created.replace(minute=1)),
     )
     assert backup._changes_after(records, created) == {
         "erasure": 1,
         "withdrawal": 1,
         "policy_revocation": 0,
+        "message_deletion": 2,
+        "announcement_deletion": 0,
     }
 
 

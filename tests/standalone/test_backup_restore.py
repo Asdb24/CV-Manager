@@ -624,7 +624,13 @@ def test_damaged_busy_and_foreign_backups_are_refused(installation: Installation
     listed = installation.done("backup-inspect", "--from", str(root), "--verify")
     [item] = listed["backups"]
     assert (item["compatible"], item["documents"], item["protected"]) == ("same", 1, True)
-    assert item["changes_after"] == {"erasure": 0, "withdrawal": 0, "policy_revocation": 0}
+    assert item["changes_after"] == {
+        "erasure": 0,
+        "withdrawal": 0,
+        "policy_revocation": 0,
+        "message_deletion": 0,
+        "announcement_deletion": 0,
+    }
 
     # A document the backup left out because it went missing after the snapshot, as the
     # manifest says. Cleaned or erased, yet still needed by the restored data: refused...

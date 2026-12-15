@@ -73,6 +73,11 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     mã `unavailable`, không thấy tên;
   - thông báo chung do quản trị viên đăng, lưu trữ, xóa; mọi người đánh dấu đã đọc; đếm chưa đọc
     để giao diện hỏi định kỳ (không dùng SSE);
+  - quản trị viên xóa tin nhắn hay thông báo thì ghi vào hàng rào riêng tư (loại
+    `message_deletion`, `announcement_deletion`, chỉ mã và thời điểm; quyết định của chủ dự án
+    15/12/2026): khôi phục bản sao lưu cũ hơn sẽ xóa lại chúng và giữ khóa gửi của người gửi;
+    lần xóa như vậy cũng làm bản sao trước nâng cấp hết hạn như xóa ứng viên (bản trước 0061
+    không đọc được hai loại mới); hộp xác nhận khôi phục, `README.txt` và hướng dẫn đã nói rõ;
   - việc tiếp: chạy `tests/database` và `tests/auth` trên PostgreSQL, mở PR (lớn, CI trên GitHub),
     chờ Codex, hỏi chủ dự án; sau đó PR-A4 (đặt lại mật khẩu, thu hồi phiên, tên hiển thị, `0062`).
 - **Chờ chủ dự án:**

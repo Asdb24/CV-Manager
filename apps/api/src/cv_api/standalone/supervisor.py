@@ -130,7 +130,8 @@ _LOOPBACK = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 class _Listener:
     """Waits on the database for the privacy fence's notifications, sent when an erasure, a
-    withdrawal or a policy revocation commits, and asks the main loop to write the journal.
+    withdrawal, a policy revocation or an administrator's delete of a message or announcement
+    commits, and asks the main loop to write the journal.
 
     One thread with one connection of its own. A lost connection is opened again after a
     pause; whatever committed meanwhile is caught by the sync asked for on each new

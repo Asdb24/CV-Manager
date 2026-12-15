@@ -46,8 +46,9 @@ static HISTORY_LOCK: Mutex<()> = Mutex::new(());
 const RESTORE_CONFIRM: &str = "Khôi phục dữ liệu từ bản sao lưu này?\n\n{folder}\n\n\
 Toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) sẽ bị thay bằng dữ liệu lúc \
 sao lưu. Mọi việc làm sau thời điểm đó sẽ mất, kể cả tài khoản mới, mật khẩu đã đổi hay tài \
-khoản đã khóa; hãy làm lại sau khi khôi phục. Những lần xóa ứng viên, rút đồng ý và thu hồi \
-chính sách sau thời điểm đó thì không mất: ứng dụng làm lại chúng.\n\n\
+khoản đã khóa; hãy làm lại sau khi khôi phục. Những lần xóa ứng viên, rút đồng ý, thu hồi \
+chính sách, và những tin nhắn, thông báo quản trị viên đã xóa sau thời điểm đó thì không mất: \
+ứng dụng làm lại chúng, nên tin nhắn và thông báo đã xóa không quay lại.\n\n\
 Ứng dụng sẽ đóng ngay. Lần mở sau, ứng dụng khôi phục rồi mọi người đăng nhập lại. Ứng dụng \
 không có nút hoàn tác việc này.";
 const RESTORE_CLOSING: &str = "Đã ghi yêu cầu khôi phục. Ứng dụng sẽ đóng bây giờ.\n\n\

@@ -59,7 +59,13 @@ FUNCTIONS = (
     "privacy_fence_replay_v1",
     "privacy_fence_withdrawal_v1",
 )
-FENCE_KINDS = ("erasure", "withdrawal", "policy_revocation")
+FENCE_KINDS = (
+    "erasure",
+    "withdrawal",
+    "policy_revocation",
+    "message_deletion",
+    "announcement_deletion",
+)
 REVISION_CHECKS = (
     "applications",
     "assessments",
@@ -494,6 +500,25 @@ def test_the_last_erasure_counts_the_fence(recruitment: Recruitment) -> None:
     replay(r, Fence("withdrawal", UUID(r.admin.tenant), uuid4(), later + timedelta(hours=1)))
     with r.workspace.connect() as db:
         assert upgrade.last_erasure(db) == later
+
+
+def test_an_administrators_delete_counts_as_an_erasure(recruitment: Recruitment) -> None:
+    """A payload before 0061 cannot read a fence that holds a deleted message or announcement,
+    so the copy made before the upgrade goes at the first such delete, as after an erasure."""
+    r = recruitment
+    tenant = UUID(r.admin.tenant)
+    with r.workspace.connect() as db:
+        assert upgrade.last_erasure(db) is None
+        now = db.execute("SELECT clock_timestamp()").fetchone()
+    assert now is not None
+    later = now[0] + timedelta(hours=1)
+    replay(r, Fence("message_deletion", tenant, uuid4(), later))
+    with r.workspace.connect() as db:
+        assert upgrade.last_erasure(db) == later
+    replay(r, Fence("announcement_deletion", tenant, uuid4(), later + timedelta(hours=1)))
+    replay(r, Fence("withdrawal", tenant, uuid4(), later + timedelta(hours=2)))
+    with r.workspace.connect() as db:
+        assert upgrade.last_erasure(db) == later + timedelta(hours=1)
 
 
 def test_a_replayed_erasure_counts_as_erased_when_it_was_replayed(

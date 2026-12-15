@@ -23,6 +23,14 @@
 --
 -- Neither text goes to the AI, a report or a log. Backups are not encrypted (the owner's
 -- decision of 09/12), so a backup holds these texts as it holds the CVs.
+--
+-- An administrator's delete is fenced like an erasure (the owner's decision of 15/12): in the
+-- same transaction it writes a cv.privacy_fence row (0059) of kind message_deletion or
+-- announcement_deletion, with the deleted row's id and the time only, and notifies
+-- cv_privacy_fence, so the standalone runtime copies it to the journal. Restoring a copy made
+-- before the delete replays it through cv.privacy_fence_replay_v1, which deletes the row again
+-- if the copy holds it (an announcement with who read it) and keeps the sender's key in
+-- support_deleted_key, so a retry of the original request is refused there too.
 
 CREATE TABLE cv.support_thread (
  tenant_id uuid NOT NULL, id uuid NOT NULL,
@@ -134,6 +142,11 @@ GRANT SELECT,INSERT,UPDATE ON cv.support_thread_read TO cv_guard;
 GRANT SELECT,INSERT,UPDATE,DELETE ON cv.center_announcement TO cv_guard;
 GRANT SELECT,INSERT ON cv.center_announcement_read TO cv_guard;
 GRANT SELECT,INSERT ON cv.support_deleted_key TO cv_guard;
+
+-- 0059's fence kinds with an administrator's delete of a message or an announcement added.
+ALTER TABLE cv.privacy_fence DROP CONSTRAINT privacy_fence_kind_check,
+ ADD CONSTRAINT privacy_fence_kind_check CHECK (kind IN ('erasure','withdrawal',
+  'policy_revocation','message_deletion','announcement_deletion'));
 
 GRANT CREATE ON SCHEMA cv TO cv_guard;
 SET ROLE cv_guard;
@@ -469,10 +482,12 @@ END $$;
 
 -- An administrator deletes a message. The audit entry (command_finish_v2: who, the action,
 -- the message id) holds no text and no digest of it. The sender's key is kept in
--- support_deleted_key, so a retry of the sender's request does not store the text again.
+-- support_deleted_key, so a retry of the sender's request does not store the text again. The
+-- privacy fence gets the message id and the time, so a restored older copy loses it again.
 CREATE FUNCTION cv.support_message_delete_v1(target uuid,key uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE a jsonb; t uuid; fingerprint cv.digest; prior uuid; author uuid; sender_key uuid;
+ deleted timestamptz:=clock_timestamp();
 BEGIN
  a:=cv.staff_require_v2('support.manage');t:=(a->>'tenant_id')::uuid;
  IF target IS NULL OR key IS NULL THEN
@@ -488,8 +503,11 @@ BEGIN
  IF NOT FOUND THEN
   RAISE EXCEPTION 'SUPPORT_MESSAGE_NOT_FOUND' USING ERRCODE='P1973';
  END IF;
- INSERT INTO cv.support_deleted_key(tenant_id,author_id,kind,client_key)
- VALUES(t,author,'message',sender_key) ON CONFLICT DO NOTHING;
+ INSERT INTO cv.support_deleted_key(tenant_id,author_id,kind,client_key,deleted_at)
+ VALUES(t,author,'message',sender_key,deleted) ON CONFLICT DO NOTHING;
+ INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at)
+ VALUES('message_deletion',t,target,deleted) ON CONFLICT DO NOTHING;
+ PERFORM pg_notify('cv_privacy_fence','');
  PERFORM cv.command_finish_v2('support.message_delete',key,fingerprint,NULL,target);
  RETURN jsonb_build_object('id',target,'replayed',false);
 END $$;
@@ -609,10 +627,11 @@ BEGIN
 END $$;
 
 -- An administrator deletes an announcement and who read it. The audit entry holds no text; the
--- author's key stays in support_deleted_key, as for a message.
+-- author's key stays in support_deleted_key and the privacy fence gets the id, as for a message.
 CREATE FUNCTION cv.announcement_delete_v1(target uuid,key uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE a jsonb; t uuid; fingerprint cv.digest; prior uuid; author uuid; author_key uuid;
+ deleted timestamptz:=clock_timestamp();
 BEGIN
  a:=cv.staff_require_v2('announcement.manage');t:=(a->>'tenant_id')::uuid;
  IF target IS NULL OR key IS NULL THEN
@@ -628,8 +647,11 @@ BEGIN
  IF NOT FOUND THEN
   RAISE EXCEPTION 'ANNOUNCEMENT_NOT_FOUND' USING ERRCODE='P1976';
  END IF;
- INSERT INTO cv.support_deleted_key(tenant_id,author_id,kind,client_key)
- VALUES(t,author,'announcement',author_key) ON CONFLICT DO NOTHING;
+ INSERT INTO cv.support_deleted_key(tenant_id,author_id,kind,client_key,deleted_at)
+ VALUES(t,author,'announcement',author_key,deleted) ON CONFLICT DO NOTHING;
+ INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at)
+ VALUES('announcement_deletion',t,target,deleted) ON CONFLICT DO NOTHING;
+ PERFORM pg_notify('cv_privacy_fence','');
  PERFORM cv.command_finish_v2('announcement.delete',key,fingerprint,NULL,target);
  RETURN jsonb_build_object('id',target,'replayed',false);
 END $$;
@@ -671,6 +693,84 @@ BEGIN
   jsonb_build_object('user_id',w.user_id,'login_name',w.login_name,'role',w.role,
    'read_at',w.read_at) ORDER BY w.read_at NULLS FIRST,w.login_name)
   FROM cv.announcement_audience_v1(ann) w),'[]'::jsonb));
+END $$;
+
+-- 0059's replay with an administrator's delete added: the row goes again if this copy still
+-- has it (an announcement with who read it, by the foreign key's cascade), and the sender's
+-- key is kept as the delete kept it, so a retry of the original request is refused. A row this
+-- copy does not have leaves the fence row only. Nothing else changes.
+CREATE OR REPLACE FUNCTION cv.privacy_fence_replay_v1(k text,t uuid,subject uuid,instant timestamptz)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor uuid; request uuid; keys jsonb:='[]'::jsonb; s cv.privacy_scope;
+ author uuid; sender_key uuid;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=session_user AND rolsuper) THEN
+  RAISE EXCEPTION 'ERASURE_REPLAY_DENIED' USING ERRCODE='42501'; END IF;
+ IF k IS NULL OR k NOT IN ('erasure','withdrawal','policy_revocation','message_deletion',
+  'announcement_deletion')
+  OR t IS NULL OR subject IS NULL OR instant IS NULL OR NOT isfinite(instant) THEN
+  RAISE EXCEPTION 'ERASURE_REPLAY_INVALID' USING ERRCODE='22023'; END IF;
+ -- The fence row first, even when the subject is absent here: this database must keep the
+ -- record after the journal file is lost.
+ INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at) VALUES(k,t,subject,instant)
+  ON CONFLICT DO NOTHING;
+ IF k='message_deletion' THEN
+  DELETE FROM cv.support_message x WHERE (x.tenant_id,x.id)=(t,subject)
+  RETURNING x.author_id,x.client_key INTO author,sender_key;
+  IF FOUND THEN
+   INSERT INTO cv.support_deleted_key(tenant_id,author_id,kind,client_key,deleted_at)
+   VALUES(t,author,'message',sender_key,instant) ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN keys;
+ END IF;
+ IF k='announcement_deletion' THEN
+  DELETE FROM cv.center_announcement x WHERE (x.tenant_id,x.id)=(t,subject)
+  RETURNING x.author_id,x.client_key INTO author,sender_key;
+  IF FOUND THEN
+   INSERT INTO cv.support_deleted_key(tenant_id,author_id,kind,client_key,deleted_at)
+   VALUES(t,author,'announcement',sender_key,instant) ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN keys;
+ END IF;
+ IF k='policy_revocation' THEN
+  IF EXISTS(SELECT 1 FROM cv.policy_version WHERE (tenant_id,id)=(t,subject))
+  AND NOT EXISTS(SELECT 1 FROM cv.policy_revocation WHERE (tenant_id,policy_id)=(t,subject)) THEN
+   SELECT user_id INTO actor FROM cv.membership WHERE tenant_id=t AND role='admin'
+    ORDER BY active DESC,user_id LIMIT 1;
+   IF actor IS NULL THEN RAISE EXCEPTION 'ERASURE_REPLAY_NO_ADMIN' USING ERRCODE='P1963'; END IF;
+   INSERT INTO cv.policy_revocation VALUES(t,subject,instant,actor,'restore-replay');
+  END IF;
+  RETURN keys;
+ END IF;
+ SELECT * INTO s FROM cv.privacy_scope WHERE (tenant_id,id)=(t,subject) FOR UPDATE;
+ IF NOT FOUND THEN RETURN keys; END IF;
+ IF k='withdrawal' THEN
+  -- Setting revoked_at alone is accepted whatever the pinned policies (0040's
+  -- scope_policy_check), and a set revoked_at never changes again.
+  IF s.revoked_at IS NULL THEN
+   UPDATE cv.privacy_scope SET revoked_at=instant WHERE (tenant_id,id)=(t,subject);
+  END IF;
+  RETURN keys;
+ END IF;
+ SELECT user_id INTO actor FROM cv.membership WHERE tenant_id=t AND role='admin'
+  ORDER BY active DESC,user_id LIMIT 1;
+ IF actor IS NULL THEN RAISE EXCEPTION 'ERASURE_REPLAY_NO_ADMIN' USING ERRCODE='P1963'; END IF;
+ -- As candidate_erase_v1 (0058) for one scope, with the original time.
+ request:=gen_random_uuid();
+ INSERT INTO cv.erasure_request(tenant_id,id,scope_id,actor_id,status,requested_at,replayed_at)
+ VALUES(t,request,subject,actor,'requested',instant,clock_timestamp());
+ INSERT INTO cv.erasure_file SELECT t,request,object_key,NULL FROM cv.file_intent
+  WHERE (tenant_id,scope_id)=(t,subject);
+ SELECT coalesce(jsonb_agg(replace(f.object_key::text,'-','') ORDER BY f.object_key),'[]'::jsonb)
+  INTO keys FROM cv.erasure_file f WHERE (f.tenant_id,f.request_id)=(t,request);
+ INSERT INTO cv.erasure_context VALUES(pg_backend_pid(),pg_current_xact_id(),t,subject)
+ ON CONFLICT(backend_pid) DO UPDATE SET transaction_id=excluded.transaction_id,
+  tenant_id=excluded.tenant_id,scope_id=excluded.scope_id;
+ DELETE FROM cv.privacy_scope WHERE (tenant_id,id)=(t,subject);
+ UPDATE cv.erasure_request SET status=CASE WHEN jsonb_array_length(keys)>0
+  THEN 'files_pending' ELSE 'database_purged' END WHERE (tenant_id,id)=(t,request);
+ DELETE FROM cv.erasure_context WHERE backend_pid=pg_backend_pid();
+ RETURN keys;
 END $$;
 
 REVOKE ALL ON FUNCTION cv.support_thread_guard_v1(),cv.center_announcement_guard_v1(),

@@ -239,8 +239,8 @@
     "apps/api/migrations/versions/0060_screening_board_v3.sql": "5055f14a61c0d61f51cc2c669fd8830c1adae08f6beb8e3413a75ff06aaf8531",
     "apps/api/migrations/versions/0060_screening_board_v3_down.sql": "d7845a202fa0760fc2710cc920506b0358bc8f158f5e44ad3f85734d0e333673",
     "apps/api/migrations/versions/0061_staff_chat.py": "e442fbba6623c29de64b713f8195ea015cb1cad6721d00a50ade54746edf99a1",
-    "apps/api/migrations/versions/0061_staff_chat.sql": "b192dba7259caa316bb1d6c129d03b568351fe3ac75f36265d84cd87adadacd6",
-    "apps/api/migrations/versions/0061_staff_chat_down.sql": "a31e676e4117a820be41983f3d89e074a8ce2554a3e0f495e009518593dd708c"
+    "apps/api/migrations/versions/0061_staff_chat.sql": "92a8a2172068e51d0dae38f6f8619efd673f96f54f9aed198e59c389a63ca420",
+    "apps/api/migrations/versions/0061_staff_chat_down.sql": "7ccab846b01bc099646472885a63bba3dba7d91f5106ce1b1c59d57d67a30a30"
   },
   "head": "0061_staff_chat",
   "owner_phase": "M6-staff-chat",
