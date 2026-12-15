@@ -42,7 +42,6 @@ The dependency ledger includes noninstalled foreign-platform optional npm packag
 | `npm run infra:check` | Real Compose config checks for both synthetic profiles and rejection of missing secrets; no database starts |
 | `GET /ready` (`capabilities.local_ai`) | Local AI runtime and GGUF models are placed manually under `dependencies.runtime_root` and `dependencies.model_root` (see [DEVELOPMENT.md](../process/DEVELOPMENT.md) and [M2_LOCAL_AI.md](../design/M2_LOCAL_AI.md)); readiness checks every file in [model-manifest.json](../../contracts/model-manifest.json) by size and SHA-256 (rejecting unpinned `ggml*.dll`) plus prompt digests on a background thread without loading a model or downloading from the network. No external AI provider is supported |
 | `npm run licenses:record` | Save exact installed/locked upstream metadata, including optional platform dependencies |
-| `npm run verify:checkpoint` | Run all required commands in order, store actual output/exit codes and stop on the first failure |
 
 The build requires explicit valid settings. Run `node node_modules/@playwright/test/cli.js install chromium` once for the pinned developer browser. Browser installation is not a product runtime requirement. The Windows icon is generated from the project-owned SVG with the pinned Tauri CLI; no mobile product is implied by generic CLI-generated icon assets.
 

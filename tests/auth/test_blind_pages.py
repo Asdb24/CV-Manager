@@ -11,8 +11,8 @@ from typing import Any
 from uuid import uuid4
 
 from test_ai_proposal_sql import store_upload
+from test_applications import Recruitment, checked, refusal
 from test_integrity_signals import extract, recruitment
-from test_phase12_backend import Recruitment, checked, refusal
 from test_screening import app_id, apply
 
 __all__ = ["recruitment"]

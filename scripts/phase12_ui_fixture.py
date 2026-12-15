@@ -319,7 +319,7 @@ def ui_fixture(directory: Path, database_config: Path) -> Iterator[dict[str, Any
     sys.path.insert(0, str(ROOT / "tests/auth"))
     from conftest import make_workspace
     from role_business_fixture import BusinessFixture, create_candidate, definitions, policy_body
-    from test_phase12_backend import approved_position, checked, setup_recruitment
+    from test_applications import approved_position, checked, setup_recruitment
 
     api_port, desktop_port, web_port = allocate(), allocate(), allocate()
     if len({api_port, desktop_port, web_port}) != 3:
