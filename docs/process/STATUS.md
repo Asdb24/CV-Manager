@@ -58,11 +58,25 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   - đã đạt ở máy: format, lint (eslint, ruff, clippy), tsc, mypy, traceability, migration_check,
     25 client test, `tests/python`, `tests/database`; `tests/verification` (CI không chạy) còn 3
     lỗi và 104 lỗi dựng test, ít hơn main (10 lỗi, 106 lỗi dựng test), đều có từ trước;
-  - việc tiếp: `tests/auth`, mở PR lớn (CI trên GitHub), chờ Codex, hỏi chủ dự án trước khi merge.
+  - PR #65 đã mở; CI trên GitHub xanh, Codex không góp ý; `tests/auth` ở máy đang chạy lại (lượt
+    đầu 743 đạt, 1 lỗi khi máy quá tải); sau đó hỏi chủ dự án trước khi merge.
+- **Nhánh Gemini `ui-sketch` (nhận 15/12/2026):** giao diện mới (shadcn, Tailwind, Radix), tạo vị
+  trí nhanh, chat nhân viên với quản trị viên, thông báo chung, âm báo, phân quyền hai lớp, giao
+  lô, giám sát máy trạm, AI Worker qua mạng LAN. Nhánh dựng từ `main` lúc PR #58, nên bốn
+  migration 0060–0063 của Gemini trùng số với `main` và phải đánh số lại từ 0061. Chủ dự án quyết
+  ngày 15/12/2026:
+  - giữ mô hình một máy offline như quyết định ngày 01/12;
+  - bỏ AI Worker qua mạng LAN, Tailscale, cầu HTTPS (FEAT-007) và phần máy trạm, MachineGuid,
+    online, IP (FEAT-003); giữ việc quản trị viên đặt lại mật khẩu nhân viên và thu hồi phiên;
+  - thứ tự PR: PR-A chat, thông báo chung, âm báo (bản một máy) → PR-B tạo vị trí nhanh → PR-C
+    thiết kế lại giao diện (chủ dự án xem ảnh trước và sau);
+  - chưa quyết: phân quyền hai lớp và giao lô (FEAT-002, FEAT-004), `apps/web`.
+
+  Mỗi PR làm trên nhánh mới từ `main`, rà theo tiêu chí: xóa dữ liệu riêng tư xóa cả chat, sao
+  lưu và khôi phục mang theo bảng mới, RLS, chữ tiếng Việt, có test, không ghi log và không gửi
+  nội dung chat cho AI.
 - **Chờ chủ dự án:**
   - merge PR #63 (file giao việc Gemini `docs/process/GIAO_VIEC_GEMINI.md`; Codex không góp ý);
-  - nhánh Gemini (giao diện mới, chat nhân viên với quản trị viên, âm báo, hộp thông báo) kèm
-    `GEMINI_CHANGES.md`: Claude rà soát, chuyển sang nhánh mới, chạy CI, mở PR;
   - thử sao lưu, xóa, khôi phục trên bản cài thật; chạy `release.yml`; giữ hay bỏ bản portable
     (`PACKAGING.md` mục 15); máy Windows sạch; test đầu-cuối `tests/ui/m1-evaluation.spec.ts`; thử
     trợ năng trong trình duyệt ở 1280×800 và 1024×768; đổi mật khẩu tài khoản demo đã lộ.
