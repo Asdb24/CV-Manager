@@ -9,10 +9,10 @@ before, `prepare` writes one `pg_dump` archive into the data folder's backups di
 
 Only one is kept: the next upgrade replaces it. It is for going back on this computer after an
 upgrade that turned out wrong, and it holds personal data, so it does not stay: it is removed
-once it is a week old, or once a candidate has been erased after it was made (an archive that
-could bring an erased person back must not exist). That is checked at every start, every
-minute while the application is open, and when it closes. A dump that cannot be written stops
-the upgrade: the database is then left exactly as the old version wrote it.
+once it is a week old, or once a candidate was erased or an administrator deleted a message or
+an announcement after it was made (an archive that could bring an erased person back must not
+exist; a payload before 0061 cannot restore it then). That is checked at every start, every
+minute while open, and at close. A failed dump stops the upgrade, the database left untouched.
 """
 
 from __future__ import annotations
@@ -192,7 +192,11 @@ def last_erasure(connection: psycopg.Connection[tuple[object, ...]]) -> datetime
     journal knows. A replayed erasure keeps the original requested_at but erased the person
     from this database only when it was replayed (replayed_at): a copy made earlier in the
     same start still held them. A database not yet migrated to 0059 (this runs before the
-    migration too) has only the requests."""
+    migration too) has only the requests.
+
+    An administrator's delete of a message or an announcement (0061) counts too: a payload
+    before 0061 cannot read a fence that holds one, so a copy it would be offered must go at
+    the first such delete, as after an erasure."""
     times = [connection.execute("SELECT max(requested_at) FROM cv.erasure_request").fetchone()]
     fence = connection.execute(
         "SELECT to_regclass('cv.privacy_fence') IS NOT NULL,"
@@ -202,7 +206,8 @@ def last_erasure(connection: psycopg.Connection[tuple[object, ...]]) -> datetime
     if fence and fence[0]:
         times.append(
             connection.execute(
-                "SELECT max(at) FROM cv.privacy_fence WHERE kind='erasure'"
+                "SELECT max(at) FROM cv.privacy_fence WHERE kind IN "
+                "('erasure','message_deletion','announcement_deletion')"
             ).fetchone()
         )
     if fence and fence[1]:

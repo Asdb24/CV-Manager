@@ -718,13 +718,13 @@ thường; bản sao lưu là dữ liệu đúng tại một thời điểm.
 
 Trong thư mục sao lưu có:
 
-| Tệp                     | Chứa gì                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `database.dump`         | Toàn bộ cơ sở dữ liệu.                                                                |
-| `documents\`            | Các tệp CV mà cơ sở dữ liệu còn cần.                                                  |
-| `erasure-journal.jsonl` | Nhật ký xóa: những lần xóa ứng viên, rút đồng ý, thu hồi chính sách (chỉ mã số).      |
-| `manifest.json`         | Danh sách các tệp trên, kèm số byte và mã SHA-256 để kiểm khi khôi phục.              |
-| `README.txt`            | Lời nhắc bằng tiếng Việt: bản này chứa dữ liệu cá nhân chưa mã hóa, khôi phục ra sao. |
+| Tệp                     | Chứa gì                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `database.dump`         | Toàn bộ cơ sở dữ liệu.                                                                              |
+| `documents\`            | Các tệp CV mà cơ sở dữ liệu còn cần.                                                                |
+| `erasure-journal.jsonl` | Nhật ký xóa: xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn, xóa thông báo (chỉ mã số). |
+| `manifest.json`         | Danh sách các tệp trên, kèm số byte và mã SHA-256 để kiểm khi khôi phục.                            |
+| `README.txt`            | Lời nhắc bằng tiếng Việt: bản này chứa dữ liệu cá nhân chưa mã hóa, khôi phục ra sao.               |
 
 Mọi tệp được kiểm lại bằng cách **đọc lại từ ổ đích** trước khi thư mục mang tên thật. Đang ghi
 dở thì thư mục có đuôi `.partial`; một lần sao lưu bị ngắt (mất điện, rút ổ) để lại thư mục
@@ -752,9 +752,10 @@ Khôi phục **thay toàn bộ dữ liệu hiện tại** bằng dữ liệu lú
 gì làm sau thời điểm sao lưu sẽ mất, kể cả tài khoản mới, mật khẩu đã đổi hay tài khoản đã khóa;
 hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập lại.
 
-Những lần **xóa ứng viên, rút đồng ý và thu hồi chính sách** xảy ra sau thời điểm sao lưu thì
-**không** mất: ứng dụng làm lại chúng trước khi mở dữ liệu, nên người đã bị xóa không quay lại, kể
-cả tệp CV của họ.
+Những lần **xóa ứng viên, rút đồng ý, thu hồi chính sách, và những tin nhắn, thông báo quản trị
+viên đã xóa** sau thời điểm sao lưu thì **không** mất: ứng dụng làm lại chúng trước khi mở dữ liệu,
+nên người đã bị xóa không quay lại, kể cả tệp CV của họ, và tin nhắn, thông báo đã xóa cũng không
+quay lại.
 
 1. **Đóng ứng dụng.** Khôi phục không chạy khi ứng dụng đang mở (mã `ALREADY_RUNNING`).
 2. Gõ lệnh (thay đường dẫn sau `--from` bằng thư mục sao lưu, thư mục có tên `cv-backup-…`):

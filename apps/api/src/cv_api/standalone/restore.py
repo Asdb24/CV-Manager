@@ -6,8 +6,9 @@ cv_manager_previous until the new data is proven. Proving it is what `prepare` d
 database (roles, migration to this version, the document store), plus what a restore needs:
 
     the document store's binding     the restored data must name this store
-    the privacy fence                every erasure, withdrawal and revocation of the live journal
-                                     and of the backup's journal copy is applied again, before
+    the privacy fence                every erasure, withdrawal, revocation and administrator's
+                                     delete of a message or announcement in the live journal
+                                     and in the backup's journal copy is applied again, before
                                      any document is copied
     sessions                         every sign-in of the restored data is ended
     documents                        the files the restored data still needs and the store

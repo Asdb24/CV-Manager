@@ -1099,8 +1099,9 @@ bị xóa. Bản sao lưu làm bằng lệnh không được nhắc.
 
 **Khôi phục** thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) bằng dữ liệu
 lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đổi mật khẩu, thêm người
-dùng) sẽ mất; hãy làm lại sau khi khôi phục. Những lần xóa ứng viên, rút đồng ý và thu hồi chính
-sách sau thời điểm đó thì không mất: ứng dụng làm lại chúng trước khi mở dữ liệu. Chỉ khôi phục
+dùng) sẽ mất; hãy làm lại sau khi khôi phục. Những lần xóa ứng viên, rút đồng ý, thu hồi chính
+sách, và những tin nhắn, thông báo quản trị viên đã xóa sau thời điểm đó thì không mất: ứng dụng
+làm lại chúng trước khi mở dữ liệu, nên tin nhắn và thông báo đã xóa không quay lại. Chỉ khôi phục
 được tại chỗ: trên đúng máy, đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra bản sao lưu.
 
 1. Ở ô **Thư mục chứa bản sao lưu**, gõ thư mục có các bản sao lưu (ví dụ `E:\Sao lưu CV Manager`)
@@ -1109,7 +1110,8 @@ sách sau thời điểm đó thì không mất: ứng dụng làm lại chúng 
 2. Mỗi bản sao lưu tìm thấy hiện thời điểm sao lưu, số tệp CV, dung lượng và một trong: **Khôi phục
    được**; **Khôi phục được; dữ liệu được nâng lên phiên bản này khi khôi phục**; **Do phiên bản mới
    hơn tạo…**; **Của một bản cài khác…**; **Hỏng hoặc thiếu tệp…**; **Định dạng mà phiên bản này không đọc được**. Bản khôi phục được còn ghi số
-   lần xóa ứng viên, rút đồng ý, thu hồi chính sách sau thời điểm đó sẽ được làm lại.
+   lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn, xóa thông báo sau thời điểm đó
+   sẽ được làm lại.
 3. Bấm **Khôi phục…** ở bản cần dùng. Một hộp hỏi của Windows ghi đường dẫn bản sao lưu và những gì
    sẽ bị thay. Chọn **No** (**Không** trên Windows tiếng Việt) để thôi; chọn **Yes** (**Có**) để
    khôi phục.

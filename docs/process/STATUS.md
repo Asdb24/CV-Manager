@@ -41,7 +41,7 @@ Quyết định của chủ dự án còn hiệu lực:
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
 đâu. Cập nhật lần cuối: 15/12/2026.
 
-- **Đã merge (14/12/2026):**
+- **Đã merge (14–15/12/2026):**
   - PR #60 (`f53ca037`): log không chứa chữ CV hay bí mật; `pg_dump`/`pg_restore` chạy bằng tiếng
     Anh và chỉ giữ dòng của chính chương trình.
   - PR #61 (`7feea123`): sửa 16 lỗi trợ năng ở các màn mới.
@@ -50,32 +50,37 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     0,40/0,10, README có số liệu thật. CUDA 100/100 CV đạt, 0 lỗi, 92,5 phút, khoảng 54,5 s mỗi
     CV. CPU 40/40 CV đạt, 0 lỗi, 127,9 phút, p50 192 s mỗi CV. AI trên CPU cần máy không chạy
     việc nặng khác: 12 lõi bận thì llama-server không khởi động kịp (`AI_START_TIMEOUT`).
-- **Đang làm: PR dọn dẹp** (nhánh `claude/cleanup`, chủ dự án duyệt 14/12):
-  - xóa công cụ, báo cáo và cấu hình của các giai đoạn đã xong, cùng ghi chép demo giữa kỳ;
-  - đổi tên các test `tests/auth` mang số giai đoạn theo chức năng; giữ test của
-    `scripts/verification/completion.py` ở `tests/verification/test_completion.py`;
-  - không đụng `apps/web`, chờ chủ dự án quyết;
-  - đã đạt ở máy: format, lint (eslint, ruff, clippy), tsc, mypy, traceability, migration_check,
-    25 client test, `tests/python`, `tests/database`; `tests/verification` (CI không chạy) còn 3
-    lỗi và 104 lỗi dựng test, ít hơn main (10 lỗi, 106 lỗi dựng test), đều có từ trước;
-  - PR #65 đã mở; CI trên GitHub xanh, Codex không góp ý; `tests/auth` ở máy đang chạy lại (lượt
-    đầu 743 đạt, 1 lỗi khi máy quá tải); sau đó hỏi chủ dự án trước khi merge.
+  - PR #65 (`b87f21d2`, 15/12): dọn công cụ, báo cáo và cấu hình của các giai đoạn đã xong và ghi
+    chép demo giữa kỳ; test `tests/auth` mang số giai đoạn đổi tên theo chức năng.
 - **Nhánh Gemini `ui-sketch` (nhận 15/12/2026):** giao diện mới (shadcn, Tailwind, Radix), tạo vị
-  trí nhanh, chat nhân viên với quản trị viên, thông báo chung, âm báo, phân quyền hai lớp, giao
-  lô, giám sát máy trạm, AI Worker qua mạng LAN. Nhánh dựng từ `main` lúc PR #58, nên bốn
-  migration 0060–0063 của Gemini trùng số với `main` và phải đánh số lại từ 0061. Chủ dự án quyết
-  ngày 15/12/2026:
-  - giữ mô hình một máy offline như quyết định ngày 01/12;
-  - bỏ AI Worker qua mạng LAN, Tailscale, cầu HTTPS (FEAT-007) và phần máy trạm, MachineGuid,
-    online, IP (FEAT-003); giữ việc quản trị viên đặt lại mật khẩu nhân viên và thu hồi phiên;
-  - thứ tự PR: PR-A chat, thông báo chung, âm báo (bản một máy) → PR-B tạo vị trí nhanh → PR-C
-    thiết kế lại giao diện (chủ dự án xem ảnh trước và sau);
-  - chưa quyết: phân quyền hai lớp và giao lô (FEAT-002, FEAT-004), `apps/web`.
-
-  Mỗi PR làm trên nhánh mới từ `main`, rà theo tiêu chí: xóa dữ liệu riêng tư xóa cả chat, sao
-  lưu và khôi phục mang theo bảng mới, RLS, chữ tiếng Việt, có test, không ghi log và không gửi
-  nội dung chat cho AI.
-
+  trí nhanh, chat, thông báo chung, âm báo, phân quyền hai lớp, giao lô, giám sát máy trạm, AI
+  Worker qua mạng LAN. Nhánh dựng từ `main` lúc PR #58. Chủ dự án quyết ngày 15/12/2026:
+  - giữ mô hình một máy offline; bỏ AI Worker qua mạng LAN, Tailscale, cầu HTTPS, phần máy trạm,
+    MachineGuid, online, IP và thông báo Windows; giữ đặt lại mật khẩu và thu hồi phiên;
+  - không bớt quyền nào của nhân viên; giao lô hoãn đến sau phần giao diện; `apps/web` làm sau,
+    trong PR riêng; màn "Trung tâm vị trí" để sau;
+  - quản trị viên được xóa hẳn tin nhắn, nhật ký ghi ai và lúc nào, không ghi nội dung;
+  - cách làm: Gemini tự sửa phần giao diện theo file yêu cầu (`YEU_CAU_GEMINI_SUA_LAI.md` trong
+    `.local/batch100-keep`), mỗi phần một nhánh `gemini/*` từ `main`: giao diện mới, hộp thoại
+    tạo vị trí nhanh, âm báo và thông báo nổi, giao diện chat. Claude làm phần cơ sở dữ liệu và
+    bảo mật (PR-A1, PR-A4), rà soát nhánh của Gemini, mở PR và hỏi chủ dự án trước khi merge.
+- **Đang làm: PR-A1, hộp thư nội bộ và thông báo chung, phần cơ sở dữ liệu và API** (nhánh
+  `claude/staff-chat`, migration `0061_staff_chat`, chưa có giao diện):
+  - mỗi nhân viên có một hộp thư với quản trị viên, tạo khi gửi tin đầu tiên; nhân viên chỉ thấy
+    hộp thư của mình, quản trị viên thấy và trả lời mọi hộp thư; tin 1–2000 ký tự, không sửa;
+  - tin có thể gắn một hồ sơ ứng tuyển người gửi đang mở được; tin gắn hồ sơ nằm trong phạm vi
+    riêng tư của hồ sơ nên mọi đường xóa ứng viên đều xóa nó; người đọc không còn quyền chỉ thấy
+    mã `unavailable`, không thấy tên;
+  - thông báo chung do quản trị viên đăng, lưu trữ, xóa; mọi người đánh dấu đã đọc; đếm chưa đọc
+    để giao diện hỏi định kỳ (không dùng SSE); danh sách chia trang, mới nhất trước, trang sau hỏi
+    bằng `next_before` của trang trước (`before_at`, `before_id`) nên đọc được mọi thông báo;
+  - quản trị viên xóa tin nhắn hay thông báo thì ghi vào hàng rào riêng tư (loại
+    `message_deletion`, `announcement_deletion`, chỉ mã và thời điểm; quyết định của chủ dự án
+    15/12/2026): khôi phục bản sao lưu cũ hơn sẽ xóa lại chúng và giữ khóa gửi của người gửi;
+    lần xóa như vậy cũng làm bản sao trước nâng cấp hết hạn như xóa ứng viên (bản trước 0061
+    không đọc được hai loại mới); hộp xác nhận khôi phục, `README.txt` và hướng dẫn đã nói rõ;
+  - việc tiếp: chạy `tests/database` và `tests/auth` trên PostgreSQL, mở PR (lớn, CI trên GitHub),
+    chờ Codex, hỏi chủ dự án; sau đó PR-A4 (đặt lại mật khẩu, thu hồi phiên, tên hiển thị, `0062`).
 - **Chờ chủ dự án:**
   - merge PR #63 (file giao việc Gemini `docs/process/GIAO_VIEC_GEMINI.md`; Codex không góp ý);
   - thử sao lưu, xóa, khôi phục trên bản cài thật; chạy `release.yml`; giữ hay bỏ bản portable
@@ -337,9 +342,9 @@ sẽ làm; mỗi mục một PR.
 Làm lần lượt các mục ở phần "Còn lại", từ mục 1. Mỗi mục là một nhánh và một PR:
 
 1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
-2. Viết mã kèm test. Migration mới đánh số tiếp từ `0059`; mỗi migration cần file
-   `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước trong
-   `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
+2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0061`); mỗi
+   migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
+   trong `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
    `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không
    sửa migration đã merge, kể cả `0052_ai_proposal_down.sql`: migration lùi luôn chạy qua
    `apps/api/migrations/env.py`, nơi tự cấp lại quyền tạo cho `cv_guard` trước mỗi bước, nên

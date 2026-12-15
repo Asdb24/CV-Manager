@@ -339,7 +339,10 @@ Hai PR riêng.
   đều không migrate, nên dữ liệu còn nguyên như bản cũ ghi.
 - Chỉ giữ một bản; lần nâng cấp sau thay bản trước. Bản sao chứa dữ liệu cá nhân nên không được nằm
   lâu: nó bị xóa khi đã đủ 7 ngày, hoặc khi có một lần xóa ứng viên xảy ra sau lúc tạo bản sao (để
-  không còn tệp nào có thể làm sống lại người đã bị xóa). Việc kiểm này chạy ở mỗi lần khởi động,
+  không còn tệp nào có thể làm sống lại người đã bị xóa), hoặc khi quản trị viên xóa một tin nhắn
+  hay một thông báo sau lúc đó (từ migration 0061: phiên bản trước 0061 không đọc được dòng hàng
+  rào loại này, nên không khôi phục được bản sao nữa; quy tắc giữ đơn giản và áp cho cả các lần
+  nâng cấp sau). Việc kiểm này chạy ở mỗi lần khởi động,
   mỗi phút khi ứng dụng đang mở (trình giám sát `run`), và lúc đóng ứng dụng. Thư mục `backups` có
   danh sách quyền riêng, chỉ cho tài khoản Windows này.
 - Bản này chỉ để khôi phục tại chỗ, bằng `restore --pre-upgrade` (bên dưới), và chỉ khi phiên bản
@@ -382,7 +385,8 @@ Hai PR riêng.
   cụm thứ hai: `pg_restore` vào cơ sở dữ liệu tạm `cv_manager_restore` của cụm đang có rồi đổi tên
   hai cơ sở dữ liệu trong một giao dịch; dữ liệu cũ nằm ở `cv_manager_previous` cho tới khi dữ liệu
   mới được xác nhận. Xác nhận gồm: migrate lên revision của bản đang cài, kiểm kho tài liệu là của
-  bản cài này, **áp lại mọi lần xóa, rút đồng ý và thu hồi chính sách** của nhật ký sống và của bản
+  bản cài này, **áp lại mọi lần xóa, rút đồng ý, thu hồi chính sách và mọi tin nhắn, thông báo
+  quản trị viên đã xóa** của nhật ký sống và của bản
   chép nhật ký trong bản sao lưu, chấm dứt mọi phiên đăng nhập, rồi mới chép từ bản sao lưu những
   tài liệu dữ liệu mới còn cần mà kho đang thiếu. Kho tài liệu sống không bị ghi gì trước khi xác
   nhận; sau đó các tệp được đưa vào kho và mọi tệp dữ liệu mới không nhắc tới (tải lên sau thời
@@ -435,7 +439,7 @@ Lệnh in các dòng tiến độ rồi một dòng JSON kết quả; từ chố
 - Nhật ký hàng rào (`erasure-journal.jsonl`) chỉ chứa loại, mã cơ quan, mã đối tượng và thời điểm;
   không có tên, liên hệ, khóa tệp hay nội dung. Đó vẫn là dữ liệu cá nhân đã bí danh hóa (ghép với
   một bản sao lưu cũ thì chỉ ra một người), và nó cho biết có bao nhiêu lần xóa, rút đồng ý, thu
-  hồi và vào lúc nào. Nó được giữ chỉ để áp lại lên các bản sao cũ hơn.
+  hồi, xóa tin nhắn, xóa thông báo và vào lúc nào. Nó được giữ chỉ để áp lại lên các bản sao cũ hơn.
 - Đưa cả thư mục dữ liệu về trạng thái cũ bằng công cụ ngoài ứng dụng (System Restore, Previous
   Versions, chép đè thư mục) thì cơ sở dữ liệu và nhật ký cùng quay lại; ứng dụng không phát hiện
   được.

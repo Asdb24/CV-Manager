@@ -2,9 +2,10 @@
 
 A backup of the database made before an erasure still holds the erased person. Restoring it
 must not bring that person back (DAT-007), so every erasure, consent withdrawal and policy
-revocation is kept twice:
+revocation, and every message or announcement an administrator deleted (0061), is kept twice:
 
-    cv.privacy_fence             rows written by triggers in the same transaction (0059)
+    cv.privacy_fence             rows written in the same transaction, by triggers (0059)
+                                 or by the administrator's delete (0061)
     data/erasure-journal.jsonl   one line per row, written by this module
 
 One line, UTF-8, ending in a newline, with exactly these fields:
@@ -12,16 +13,18 @@ One line, UTF-8, ending in a newline, with exactly these fields:
     {"v":1,"kind":"erasure","tenant":"<uuid>","subject":"<uuid>","at":"<ISO time>"}
 
 `kind` is erasure (subject: the erased privacy scope), withdrawal (the scope whose consent
-ended) or policy_revocation (the revoked policy version). A record is identified by
-(kind, tenant, subject); `at` is when it happened. No name, contact, file key or content: the
-ids are still pseudonymous personal data, kept only to carry erasures out against older copies.
+ended), policy_revocation (the revoked policy version), message_deletion (the message an
+administrator deleted) or announcement_deletion (the announcement an administrator deleted). A
+record is identified by (kind, tenant, subject); `at` is when it happened. No name, contact,
+file key or content: the ids are still pseudonymous personal data, kept only to carry erasures
+and deletions out against older copies.
 
 The two copies are merged both ways under `erasure-journal.lock`:
   - rows the file lacks are appended to it (the running application, at each notification on
     channel cv_privacy_fence and once a minute; every start; shutdown);
   - at a start, records the database lacks are replayed onto it through
-    cv.privacy_fence_replay_v1, which erases, withdraws or revokes what this database still
-    holds and writes the missing row;
+    cv.privacy_fence_replay_v1, which erases, withdraws, revokes or deletes what this database
+    still holds and writes the missing row;
   - a damaged file (a line that is not exactly a record, or a last line cut short) is copied
     aside and written again from both copies: the database holds every record the file had
     once the merge has run. The file is never truncated in place.
@@ -47,10 +50,24 @@ from cv_api.standalone import cluster
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 
-KINDS = ("erasure", "withdrawal", "policy_revocation")
+KINDS = (
+    "erasure",
+    "withdrawal",
+    "policy_revocation",
+    "message_deletion",
+    "announcement_deletion",
+)
 # A withdrawal is replayed before a revocation of the policies its scope pins, an erasure
-# before a revocation of the erasure policy it needs.
-REPLAY_ORDER = {"withdrawal": 0, "erasure": 1, "policy_revocation": 2}
+# before a revocation of the erasure policy it needs. An administrator's delete comes first:
+# an erasure's cascade would remove a message pointing at the erased application without
+# keeping its sender's key, which the replayed delete keeps.
+REPLAY_ORDER = {
+    "message_deletion": 0,
+    "announcement_deletion": 0,
+    "withdrawal": 1,
+    "erasure": 2,
+    "policy_revocation": 3,
+}
 FIELDS = frozenset({"v", "kind", "tenant", "subject", "at"})
 CHANNEL = "cv_privacy_fence"
 # Reported, not raised: a damaged file was set aside and written again from both copies.

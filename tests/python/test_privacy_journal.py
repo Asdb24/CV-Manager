@@ -63,6 +63,32 @@ def test_no_file_is_not_damaged(layout: Layout) -> None:
     assert journal.read(layout) == journal.Journal((), damaged=False, present=False)
 
 
+def test_an_administrators_delete_is_a_record_with_the_id_only(layout: Layout) -> None:
+    """0061: a message or an announcement an administrator deleted is fenced like an erasure,
+    by its id and the time of the delete."""
+    written = [record("message_deletion"), record("announcement_deletion")]
+    assert journal.append(layout, written) == 2
+    lines = [json.loads(line) for line in layout.erasure_journal.read_bytes().splitlines()]
+    assert [line["kind"] for line in lines] == ["message_deletion", "announcement_deletion"]
+    assert all(set(line) == {"v", "kind", "tenant", "subject", "at"} for line in lines)
+    assert journal.read(layout) == journal.Journal(tuple(written), damaged=False, present=True)
+    # The kinds of cv.support_deleted_key are not record kinds.
+    for kind in ("message", "announcement"):
+        assert journal.parse(Record(kind, uuid4(), uuid4(), AT).line().rstrip(b"\n")) is None
+
+
+def test_every_kind_is_replayed_and_a_delete_before_an_erasure() -> None:
+    """An erasure's cascade would remove a message pointing at the erased application without
+    keeping its sender's key; the replayed delete keeps it, so it goes first."""
+    order = journal.REPLAY_ORDER
+    assert set(order) == set(journal.KINDS)
+    assert order["message_deletion"] < order["erasure"]
+    assert order["announcement_deletion"] < order["erasure"]
+    assert order["withdrawal"] < order["policy_revocation"]
+    assert order["erasure"] < order["policy_revocation"]
+    assert journal.Outcome().replayed == dict.fromkeys(journal.KINDS, 0)
+
+
 @pytest.mark.parametrize(
     "bad",
     [

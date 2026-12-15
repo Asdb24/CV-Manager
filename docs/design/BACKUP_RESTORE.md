@@ -19,7 +19,8 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
   và bản chép nhật ký.
 - **Hàng rào riêng tư** có hai bản: bảng `cv.privacy_fence` trong cơ sở dữ liệu (migration 0059, do
   trigger ghi) và tệp `erasure-journal.jsonl` ngoài cơ sở dữ liệu. Mỗi bản ghi chỉ có
-  `(loại, tenant, đối tượng, thời điểm)`: loại là xóa ứng viên, rút đồng ý, hoặc thu hồi chính sách.
+  `(loại, tenant, đối tượng, thời điểm)`: loại là xóa ứng viên, rút đồng ý, thu hồi chính sách,
+  hoặc (từ migration 0061) quản trị viên xóa một tin nhắn hay một thông báo.
   Không có tên, liên hệ, khóa tệp hay nội dung. Hai bản được hợp lại (lấy hợp, chỉ thêm) dưới một
   khóa tệp, nên mất hoặc hỏng một bản thì dựng lại từ bản kia. Supervisor `LISTEN` thông báo của
   trigger và ghi tệp ngay khi giao dịch xóa commit. `prepare` nào cũng hợp hai bản và áp lại bản ghi
@@ -49,6 +50,16 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
   cấp lại cả quyền `TEMPORARY` cho `cv_guard` (0013 cấp, bản dump không mang theo); có thêm mã
   `RESTORE_UNFINISHED` cho lỗi ở bước dọn sau khi đã xác nhận; phần dùng chung của `prepare` nằm ở
   `standalone/startup.py`.
+- **Hộp thư nội bộ và thông báo chung (migration 0061, mục 1.4a):** bản sao lưu mang theo toàn
+  bộ tin nhắn và thông báo dạng rõ. Tin nhắn gắn với một hồ sơ nằm trong phạm vi riêng tư của hồ
+  sơ đó, nên xóa ứng viên (kể cả khi phát lại nhật ký sau khôi phục) cũng xóa các tin nhắn ấy.
+  Tin nhắn hoặc thông báo do quản trị viên xóa tay cũng vào hàng rào (quyết định của chủ dự án
+  ngày 15/12/2026): trong cùng giao dịch xóa có một dòng `message_deletion` hoặc
+  `announcement_deletion`, chỉ có mã của dòng đã xóa và thời điểm, không có nội dung. Khôi phục bản
+  sao lưu cũ hơn sẽ xóa lại chúng (thông báo xóa cùng danh sách người đã đọc) và giữ khóa gửi của
+  người gửi, nên gửi lại yêu cầu cũ cũng bị từ chối. Lần xóa như vậy đầu tiên sau một lần nâng cấp
+  cũng làm bản sao trước nâng cấp hết hạn, như một lần xóa ứng viên: phiên bản trước 0061 không
+  đọc được hai loại này nên không khôi phục được bản sao đó nữa (mục 3.6).
 
 ---
 
@@ -58,7 +69,7 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 | --- | --- |
 | The pre-upgrade copy: `pg_dump --format=custom` as `cv_cluster_admin`, with the password in `PGPASSWORD` of the child only. It is written under a `.new` name, checked with `pg_restore --list`, then renamed. `_tool` uses only the exit code: the tool's stdout is discarded and its stderr is kept in reduced form (next row). | `apps/api/src/cv_api/standalone/upgrade.py:66-85`, `:96-159` |
 | Tool paths go through `ansi_safe`. The tool's stderr goes to `logs/<tool>.log`, reduced by `standalone/tool_log.py` to the program's own lines (no DETAIL, CONTEXT or statement text; a line is cut at its first quoted value, which becomes `"?"`; after a value or a dropped line only fixed-text lines are kept). | `upgrade.py:73-84`, `standalone/tool_log.py`, `standalone/ansi.py:28-47` |
-| The pre-upgrade copy is retired when it is 7 days old or when `max(erasure_request.requested_at)` is at or after its creation. That check runs at prepare, every 60 s, and at shutdown; each pass unseals the owner secret again. | `upgrade.py:181-213`, `standalone/supervisor.py:43,245-266,268-278` |
+| The pre-upgrade copy is retired when it is 7 days old or when the last erasure (section 4.4: the erasure requests, and from 0059 the fence, which from 0061 also counts an administrator's delete of a message or an announcement) is at or after its creation. That check runs at prepare, every 60 s, and at shutdown; each pass unseals the owner secret again. | `upgrade.py:181-218`, `standalone/supervisor.py:43,245-266,268-278` |
 | `prepare` takes `serving` itself, then: leftovers, secrets, initdb, start, ensure_roles, before_migration, migrate, runtime.write, check_documents, configure, retire, ports. | `standalone/cli.py:95-131` |
 | Locks: `serve.lock` and `run.lock`, each a non-blocking `msvcrt` byte lock on a new handle (`LK_NBLCK`). Two locks of the same name in one process therefore refuse each other. | `cli.py:66-92` |
 | `layout.state` is `data\state.json` and holds the ports. | `standalone/layout.py:95-97`, `cli.py:60-63` |
@@ -82,7 +93,7 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 | A file that fails its check on read is quarantined: `storage_invalidated_at` is set and the intent stays `finalized`. `storage_removed_at` (staff removal) is reversible and keeps the file. | `documents.py:417-425,455-467,499-510,545-570`; `0043…sql:25-47,727` |
 | `file_intent` rows without a storage instance are allowed (legacy shape). | `0043…sql:25-31` |
 | `cv.digest` is 64 lowercase hex. `object_key` is `gen_random_uuid()`. | `0001_core.sql:8`; `0043…sql:529` |
-| `SCHEMA_REVISION = "0058_candidate_erasure"`; the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
+| `SCHEMA_REVISION = "0061_staff_chat"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
 | `release.json` holds exactly `{manifest_version, release_kind, owner}`; `ReleaseManifest` is a closed model (`extra="forbid"`) and is part of the API settings. | `infra/config/release-installed.json`; `packages/foundation/src/cv_foundation/settings.py:24-26,356-366`; `standalone/runtime.py:167` |
 | `realm_key` is the template constant `"local-workspace"`; only `instance_id` and the storage binding tell installations apart. | `infra/config/standalone.json:3` |
 | `windows_privacy.private(dir)` says whether the access list names this account only; it returns False when there is no list at all. | `packages/foundation/src/cv_foundation/windows_privacy.py:120,176-200` |
@@ -190,6 +201,8 @@ One JSON object per line, UTF-8, `\n`-terminated, exactly these fields:
 | `erasure` | the erased privacy scope | `erasure_request.requested_at` | erase the scope if present (as `candidate_erase_v1` does for one scope) |
 | `withdrawal` | the scope whose consent was withdrawn | `privacy_scope.revoked_at` | set `revoked_at` if it is NULL |
 | `policy_revocation` | the revoked policy version | `policy_revocation.revoked_at` | insert the revocation if absent |
+| `message_deletion` (0061) | the message an administrator deleted (`support_message.id`) | `support_deleted_key.deleted_at` | delete the message if present and keep its sender's key in `support_deleted_key` |
+| `announcement_deletion` (0061) | the announcement an administrator deleted (`center_announcement.id`) | `support_deleted_key.deleted_at` | delete the announcement and its read receipts if present and keep its author's key |
 
 - **Key** = `(kind, tenant, subject)`. Records are deduplicated by key; the union of two journals
   is the union of their keys. There is no `seq`, no hash chain and no `objects` list:
@@ -380,6 +393,56 @@ REVOKE CREATE ON SCHEMA cv FROM cv_guard;
   `test_integrity_signals.py`, `test_screening_rescore.py` (and checks
   `tests/python/test_standalone_upgrade.py:21`), as the 0058 commit did.
 
+### 1.4a Migration `0061_staff_chat`: messages and announcements in a backup
+
+Migration 0061 adds the message box between staff and the administrator and the centre's
+announcements: `cv.support_thread`, `cv.support_message`, `cv.support_thread_read`,
+`cv.center_announcement`, `cv.center_announcement_read` and `cv.support_deleted_key` (the
+sender's idempotency key of a deleted message or announcement, no text). Backup and restore carry
+them like every other table; the privacy fence and the journal gain two kinds for an
+administrator's delete (the owner's decision of 15/12/2026):
+
+- `pg_dump` carries the six tables like every other `cv` table, and `restore` loads them with
+  the rest. The fingerprint comparison in `tests/standalone/backup_workspace.py` (owners, access
+  lists, row security, definer rights) covers the new tables and functions without a change.
+- **Erasure.** A message that points at an application is stored in that application's privacy
+  scope (`scope_id`, `application_id`, both foreign keys `ON DELETE CASCADE`). Every erasure path
+  deletes the scope: `cv.erase_scope`, `cv.candidate_erase_v1` (0058) and an `erasure` replay of
+  `cv.privacy_fence_replay_v1` (0059). The cascade then removes the message, so replaying the
+  journal after a restore removes such messages from the older copy too, with no new journal kind.
+- A `withdrawal` or `policy_revocation` replay only closes the scope or the policy; the message
+  stays, and a reader who can no longer open the application it points at sees only that it is
+  unavailable (no id, no candidate name).
+- **Not encrypted.** Backups are not encrypted (the owner's decision of 09/12/2026, section 9),
+  so a backup holds the text of every message and announcement, as it holds the CVs.
+- **Admin deletes are fenced.** An administrator may delete a message
+  (`cv.support_message_delete_v1`) or an announcement (`cv.announcement_delete_v1`). In the same
+  transaction the deletion leaves an `audit_event` (who, the action, the record id; no text),
+  keeps the sender's idempotency key in `cv.support_deleted_key`, writes a `privacy_fence` row of
+  kind `message_deletion` or `announcement_deletion` (subject: the deleted row's id; `at`: the
+  time of the deletion, the same as `support_deleted_key.deleted_at`; no text, no key) and
+  notifies `cv_privacy_fence`, so the running application writes the journal line at once. 0061
+  widens `privacy_fence_kind_check` and replaces `cv.privacy_fence_replay_v1` with 0059's body
+  plus the two kinds; its down migration deletes the rows of the two kinds and puts back 0059's
+  check and body.
+- **Replay.** Restoring a copy made before the deletion replays the record: the row is deleted
+  again if the copy holds it (an announcement with its read receipts, by the foreign key's
+  cascade), and the sender's key is written to `cv.support_deleted_key` with the original time,
+  so a retry of the original request (a lost response) is refused in the restored data too. A
+  row the copy does not hold leaves the fence row only. The two kinds are replayed first
+  (`journal.REPLAY_ORDER`): an erasure's cascade would otherwise remove a message pointing at the
+  erased application without keeping its sender's key.
+- **Limit.** A copy made before the message was sent holds neither the message nor its key, and
+  the fence row names the message id only. A retry of that send arriving after such a restore
+  (every session is ended by the restore, so only after signing in again) would store the text
+  as a new message.
+- **Settings.** `backup-inspect` counts the deletions made after a backup with the other kinds
+  (`changes_after.message_deletion`, `changes_after.announcement_deletion`), and the panel names
+  them among what a restore does again.
+- **Free text is not searched.** Erasure finds a message only through its application
+  reference. A message that names a candidate in its text without pointing at the application
+  is not removed by that candidate's erasure; the administrator deletes it by hand.
+
 ### 1.5 CLI (`python -m cv_api.standalone …`)
 
 | Command | Arguments | Locks | Output |
@@ -413,7 +476,7 @@ Restore stages: `verify`, `journal`, `copy`, `database`, `swap`, `migrate`, `rep
 `documents`, `cleanup`. The final line:
 
 ```json
-{"restored":{"created":"…","schema_from":"0059_privacy_fence","schema_to":"0059_privacy_fence","replayed":{"erasure":3,"withdrawal":1,"policy_revocation":0},"documents":338}}
+{"restored":{"created":"…","schema_from":"0059_privacy_fence","schema_to":"0059_privacy_fence","replayed":{"erasure":3,"withdrawal":1,"policy_revocation":0,"message_deletion":0,"announcement_deletion":0},"documents":338}}
 ```
 
 `backup-inspect`:
@@ -421,11 +484,12 @@ Restore stages: `verify`, `journal`, `copy`, `database`, `swap`, `migrate`, `rep
 ```json
 {"backups":[{"folder":"…","created":"…","schema":"0059_privacy_fence",
   "compatible":"same|older|newer|other_installation|damaged|unsupported",
-  "documents":340,"bytes":91234567,"changes_after":{"erasure":4,"withdrawal":1,"policy_revocation":0},"protected":true}],
+  "documents":340,"bytes":91234567,"changes_after":{"erasure":4,"withdrawal":1,"policy_revocation":0,"message_deletion":0,"announcement_deletion":0},"protected":true}],
  "pre_upgrade":{"created":"…","from":"0059_…","to":"0060_…","usable":true} }
 ```
 
-`changes_after` counts live journal records with `at > created`. `pre_upgrade.usable` is true only
+`changes_after` counts live journal records with `at > created`. `replayed` and `changes_after`
+always carry one count per kind (`journal.KINDS`), zero included: from 0061 that is five keys. `pre_upgrade.usable` is true only
 when `from` equals this payload's head (section 3.6). `recover-secrets` returns `{"recovered":true}`.
 
 ### 1.6 `restore-state.json`
@@ -542,17 +606,20 @@ Mounted next to `ModelsPanel` under the same conditions: admin, `standalone`, sh
   done: folder, size, time. If `protected` is false: "Thư mục này không giới hạn quyền đọc (ổ
   USB/FAT). Bản sao lưu chứa dữ liệu cá nhân chưa mã hóa; hãy cất ở nơi an toàn."
 - **Khôi phục**: a folder field, "Kiểm tra" (inspect `--verify`), and a list with time, schema,
-  number of documents, compatibility, and "N lần xóa, M lần rút đồng ý sau thời điểm này sẽ được
-  áp lại". "Khôi phục…" opens a dialog with a required checkbox: "Tôi hiểu toàn bộ dữ liệu hiện tại
+  number of documents, compatibility, and the kinds with a non-zero count, for example "2 lần xóa
+  ứng viên, 1 lần rút đồng ý và 1 lần xóa tin nhắn sau thời điểm này sẽ được làm lại khi khôi
+  phục." (`changesAfterText` in `backup.ts`; with none: "Sau thời điểm này chưa có lần xóa ứng
+  viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn hay xóa thông báo nào."). "Khôi phục…" opens a dialog with a required checkbox: "Tôi hiểu toàn bộ dữ liệu hiện tại
   (hồ sơ, tài khoản, phiên đăng nhập) sẽ trở về như lúc sao lưu; ứng dụng sẽ đóng và cần mở lại."
   and the line: "Những thay đổi tài khoản sau thời điểm sao lưu (khóa tài khoản, đổi mật khẩu,
   thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập lại."
 - The pre-upgrade copy is not offered here (section 3.6).
 - Disclosure, always visible (DAT-007 requires residual limits to be disclosed): "Bản sao lưu cũ
-  vẫn chứa dữ liệu của người đã bị xóa sau thời điểm sao lưu cho tới khi bạn tự xóa thư mục đó.
-  Khi khôi phục bằng ứng dụng này, những người đó được xóa lại và những lần rút đồng ý được áp lại
-  trước khi dữ liệu mở ra. Nếu ai đó tự đưa bản sao lưu vào PostgreSQL bằng công cụ khác, bước này
-  không xảy ra. Phần dữ liệu đã xóa có thể còn trên vùng trống của ổ đĩa."
+  vẫn chứa dữ liệu của người đã bị xóa sau thời điểm sao lưu, cùng tin nhắn và thông báo quản trị
+  viên đã xóa sau đó, cho tới khi bạn tự xóa thư mục đó. Khi khôi phục bằng ứng dụng này, những
+  người đó, những tin nhắn và thông báo đó được xóa lại, những lần rút đồng ý và thu hồi chính sách
+  được áp lại trước khi dữ liệu mở ra. Nếu ai đó tự đưa bản sao lưu vào PostgreSQL bằng công cụ
+  khác, bước này không xảy ra. Phần dữ liệu đã xóa có thể còn trên vùng trống của ổ đĩa."
 
 ---
 
@@ -831,7 +898,7 @@ As built, `prepare`'s result carries `"restore": "rolled_back"` after `staging`,
 
 Restoring the pre-upgrade copy into the newer version only loses the data since the upgrade and
 migrates back to the same schema, and any erasure retires the copy within about 60 s
-(`upgrade.py:181-213`, `supervisor.py:245-247`). So it is offered only for the case it exists for:
+(`upgrade.py:181-218`, `supervisor.py:245-247`). So it is offered only for the case it exists for:
 the owner reinstalled the previous version after a bad upgrade.
 
 - Source: `data\backups\before-upgrade.{dump,json}` (`upgrade.py:40,162-178`); its sha256 from the
@@ -849,7 +916,14 @@ the owner reinstalled the previous version after a bad upgrade.
   check is skipped (the copy sits in this installation's own data folder); step 17.4 removes the
   objects uploaded after the upgrade, which are orphans for the older database.
 - The newer database must be readable by the older payload at step 6: only `privacy_fence` is
-  read, and its shape is fixed from 0059 on.
+  read. Its columns are fixed from 0059 on, but 0061 added two kinds (`message_deletion`,
+  `announcement_deletion`) that a payload before 0061 does not know: its `journal.stored` and
+  `journal.read` refuse such a row or line (`ERASURE_REPLAY_FAILED`). So `upgrade.last_erasure`
+  counts an administrator's delete of a message or an announcement as it counts an erasure
+  (section 4.4): the first one after the upgrade retires the copy within about 60 s, and an older
+  payload is never offered a copy it could not restore. The same rule retires the copy after
+  later upgrades too (0061 on), where the payload would read the row; it is kept simple on
+  purpose, and such deletes are rare.
 - The copy is kept after success and retires by the usual rule.
 - Payloads older than this feature cannot replay; going back below it is not supported
   (PACKAGING section 11).
@@ -907,7 +981,7 @@ out of reach.
 SELECT kind, tenant_id, subject_id, at FROM cv.privacy_fence
 ```
 
-Run as the superuser, who bypasses RLS (as `upgrade.retire`, `upgrade.py:196-207`).
+Run as the superuser, who bypasses RLS (as `upgrade.retire`, `upgrade.py:200-212`).
 
 - `append` mode (supervisor, backup): file records ∪ fence rows; append the rows the file lacks;
   repair if the file is damaged or missing.
@@ -953,9 +1027,13 @@ section 11 discloses both.
 ### 4.3 Replay: database and files
 
 1. Records the database lacks (`full` mode): for each, in its own transaction,
-   `SELECT cv.privacy_fence_replay_v1(kind, tenant, subject, at)`; withdrawals and erasures before
-   policy revocations (a withdrawal needs the pinned policies still live,
-   `0001_core.sql:450-472`). Collect the returned object keys. Any error gives
+   `SELECT cv.privacy_fence_replay_v1(kind, tenant, subject, at)`, in the order of
+   `journal.REPLAY_ORDER`: an administrator's deletes of messages and announcements (0061) first,
+   then withdrawals, then erasures, then policy revocations. A withdrawal needs the pinned
+   policies still live (`0001_core.sql:450-472`). A deleted message that pointed at an erased
+   application, replayed after the erasure, would find its row already gone through the
+   erasure's cascade, and its sender's key would not be kept in `cv.support_deleted_key`
+   (section 1.4a). Collect the returned object keys. Any error gives
    `ERASURE_REPLAY_FAILED`, and the start stops before the API opens.
 2. Files (in `prepare` only; `restore` leaves files to step 17.4): for every collected key,
    `cleanup_stage`, `cleanup_object`, `assert_absent` on the store opened by `check_documents`.
@@ -966,9 +1044,11 @@ section 11 discloses both.
 ### 4.4 `upgrade.retire`
 
 The "last erasure" becomes
-`greatest((SELECT max(requested_at) FROM cv.erasure_request), (SELECT max(at) FROM cv.privacy_fence WHERE kind='erasure'))`
-(`upgrade.py:196-213`). After restoring an older backup, `max(requested_at)` alone can go back in
-time; the fence keeps every erasure the journal knows.
+`greatest((SELECT max(requested_at) FROM cv.erasure_request), (SELECT max(at) FROM cv.privacy_fence WHERE kind IN ('erasure','message_deletion','announcement_deletion')), (SELECT max(replayed_at) FROM cv.erasure_request))`
+(`upgrade.py:189-218`). After restoring an older backup, `max(requested_at)` alone can go back in
+time; the fence keeps every erasure the journal knows. An administrator's delete of a message
+or an announcement (0061) counts too, so the copy goes at the first one: a payload before 0061
+cannot read a fence that holds it (section 3.6).
 
 ---
 
