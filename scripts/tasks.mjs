@@ -162,6 +162,7 @@ switch (task) {
     run(process.execPath, ["tests/session-state.mjs"]);
     run(process.execPath, ["tests/quality-ci.mjs"]);
     run(process.execPath, ["tests/presentation.mjs"]);
+    run(process.execPath, ["tests/ui-tokens.mjs"]);
     run(process.execPath, ["tests/runtime.mjs"]);
     run(process.execPath, ["tests/integrity-labels.mjs"]);
     run(process.execPath, ["tests/timeline-view.mjs"]);
