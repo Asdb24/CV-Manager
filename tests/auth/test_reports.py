@@ -16,11 +16,9 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from role_business_fixture import create_candidate
-from test_assessments import write
-from test_companies import disable_staff
-from test_phase12_backend import (
+from test_applications import (
     APPLICATIONS,
     Recruitment,
     approved_position,
@@ -30,6 +28,8 @@ from test_phase12_backend import (
     refusal,
     setup_recruitment,
 )
+from test_assessments import write
+from test_companies import disable_staff
 
 REPORTS = "/staff/v1/reports"
 COLUMNS = [

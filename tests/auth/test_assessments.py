@@ -10,9 +10,9 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
-from test_phase12_backend import (
+from test_applications import (
     APPLICATIONS,
     Recruitment,
     authority,

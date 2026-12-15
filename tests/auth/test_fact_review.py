@@ -7,9 +7,9 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from role_business_fixture import headers
-from test_phase13_storage_integration import Scenario, scenario
-from test_phase14_pdf import client, pdf
-from test_phase15_pdf_extraction import path, upload
+from test_pdf_extraction_runs import path, upload
+from test_pdf_upload import client, pdf
+from test_storage_integration import Scenario, scenario
 
 assert scenario is not None and client is not None
 

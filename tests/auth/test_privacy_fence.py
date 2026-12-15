@@ -26,11 +26,13 @@ from cv_api.app import create_app
 from cv_api.standalone import journal, upgrade
 from cv_api.standalone.layout import Layout
 from fastapi.testclient import TestClient
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg import sql
 from role_business_fixture import create_candidate
 from role_business_matrix_fixture import revoke_policy
 from test_ai_proposal_sql import store_upload
+from test_application_migration import migrate, migration_revision
+from test_applications import Recruitment, checked, setup_recruitment
 from test_candidate_erasure import (
     assert_finished,
     candidate_of,
@@ -42,8 +44,6 @@ from test_candidate_erasure import (
     withdraw,
 )
 from test_integrity_signals import recruitment
-from test_phase12_backend import Recruitment, checked, setup_recruitment
-from test_phase12_migration import migrate, migration_revision
 from test_screening import acl_snapshot, apply
 
 from scripts.standalone_payload import write_app

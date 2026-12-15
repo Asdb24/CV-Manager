@@ -15,7 +15,7 @@ from uuid import uuid4
 import pytest
 from cv_api import rubric_assist
 from cv_worker.local_ai.supervisor import ModelRole
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg import sql
 from test_ai_assessments import (
     WAIT_S,
@@ -27,7 +27,7 @@ from test_ai_assessments import (
     wait_for,
 )
 from test_ai_proposal_sql import second_application
-from test_phase12_backend import (
+from test_applications import (
     Recruitment,
     approved_position,
     authority,
