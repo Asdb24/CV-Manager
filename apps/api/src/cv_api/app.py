@@ -72,6 +72,9 @@ from cv_api.rubric_routes import router as rubric_router
 from cv_api.rubrics import RubricError, Rubrics
 from cv_api.screening import Screening, ScreeningError
 from cv_api.screening_routes import router as screening_router
+from cv_api.support import Support
+from cv_api.support_routes import router as support_router
+from cv_api.support_routes import validation_record as support_validation
 from cv_api.timeline import CvTimeline
 from cv_api.timeline_routes import router as timeline_router
 
@@ -182,6 +185,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     )
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
     app.include_router(erasure_router(Erasure(authentication, documents)))
+    app.include_router(support_router(Support(authentication)))
     app.include_router(application_router(Applications(authentication, settings.resources)))
     app.include_router(report_router(Reports(authentication, settings.resources)))
     # One derived-signal cache per API process, shared by the board and the review screen.
@@ -327,6 +331,9 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
                 content=candidate.model_dump(),
                 headers={"Cache-Control": "no-store"},
             )
+        support = support_validation(request.scope.get("route"), exc)
+        if support is not None:
+            return JSONResponse(status_code=422, content=support)
         operation = getattr(request.scope.get("route"), "operation_id", None)
         if operation in RUBRIC_OPERATIONS:
             return JSONResponse(

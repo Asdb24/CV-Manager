@@ -56,7 +56,7 @@ from test_screening import (
     row_of,
 )
 
-HEAD = "0060_screening_board_v3"
+HEAD = "0061_staff_chat"
 PREDECESSOR = "0055_integrity_signals"
 NEW_TITLE = "Kinh nghiệm thực hành theo bộ tiêu chí mới"
 WAIT_S = 30

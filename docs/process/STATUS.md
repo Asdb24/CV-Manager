@@ -39,8 +39,24 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 13/12/2026.
+đâu. Cập nhật lần cuối: 15/12/2026.
 
+- **Đang làm (15/12/2026) – PR A1: hộp thư nội bộ và thông báo chung, phần cơ sở dữ liệu và API.**
+  Chủ dự án duyệt 15/12 (một máy, offline). Nhánh `claude/staff-chat`, chưa commit; chỉ có
+  migration `0061_staff_chat`, API, hợp đồng, test và tài liệu, chưa có giao diện desktop:
+  - mỗi nhân viên có một hộp thư với quản trị viên (tạo khi gửi tin đầu tiên); nhân viên chỉ thấy
+    hộp thư của mình, quản trị viên thấy và trả lời mọi hộp thư; tin nhắn 1–2000 ký tự, không
+    sửa; có thể gắn một hồ sơ ứng tuyển người gửi đang mở được; người đọc không còn quyền chỉ
+    thấy mã `unavailable` (giao diện sẽ ghi "Hồ sơ không còn trong phạm vi của bạn");
+  - tin gắn hồ sơ nằm trong phạm vi riêng tư của hồ sơ đó nên mọi đường xóa ứng viên đều xóa nó;
+    quản trị viên xóa tay tin nhắn hoặc thông báo thì để lại dòng `audit_event` không có nội dung
+    và giữ khóa gửi của người viết (`cv.support_deleted_key`), nên gửi lại không đưa tin đã xóa về;
+  - thông báo chung do quản trị viên đăng, lưu trữ, xóa; mọi người đánh dấu đã đọc; đếm chưa
+    đọc (tin nhắn và thông báo) để desktop hỏi định kỳ;
+  - test đã dùng tên mới của `main` sau PR #65 (`network_fixture`, `test_applications`,
+    `test_application_migration`): phải rebase lên `origin/main` trước khi chạy `tests/auth`;
+  - còn lại: rebase, chạy `tests/auth/test_staff_chat.py` và các test `tests/auth` đổi HEAD trên
+    PostgreSQL, rà soát, mở PR; sau đó PR A2 (giao diện).
 - **Vừa merge vào `main` (12/12/2026):** mục 3 "Sao lưu và khôi phục" xong phần mã.
   - PR #56: lệnh `backup`, `backup-inspect`, `restore` (cả `--pre-upgrade` và cụm hỏng) và
     `recover-secrets`; bản thiết kế `docs/design/BACKUP_RESTORE.md`; mục 6, 8, 9, 10 của hướng dẫn
@@ -425,9 +441,9 @@ sẽ làm; mỗi mục một PR.
 Làm lần lượt các mục ở phần "Còn lại", từ mục 1. Mỗi mục là một nhánh và một PR:
 
 1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
-2. Viết mã kèm test. Migration mới đánh số tiếp từ `0059`; mỗi migration cần file
-   `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước trong
-   `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
+2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0061`); mỗi
+   migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
+   trong `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
    `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không
    sửa migration đã merge, kể cả `0052_ai_proposal_down.sql`: migration lùi luôn chạy qua
    `apps/api/migrations/env.py`, nơi tự cấp lại quyền tạo cho `cv_guard` trước mỗi bước, nên

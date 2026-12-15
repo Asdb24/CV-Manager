@@ -50,7 +50,7 @@ from scripts.standalone_payload import write_app
 
 __all__ = ["recruitment"]
 
-HEAD = "0060_screening_board_v3"
+HEAD = "0061_staff_chat"
 PREDECESSOR = "0058_candidate_erasure"
 REPLAY = "SELECT cv.privacy_fence_replay_v1(%s,%s,%s,%s)"
 FUNCTIONS = (
@@ -72,6 +72,7 @@ REVISION_CHECKS = (
     "positions",
     "reports",
     "screening",
+    "support",
 )
 GONE = {"scopes": 0, "applications": 0, "profiles": 0, "contacts": 0}
 

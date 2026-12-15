@@ -49,6 +49,11 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
   cấp lại cả quyền `TEMPORARY` cho `cv_guard` (0013 cấp, bản dump không mang theo); có thêm mã
   `RESTORE_UNFINISHED` cho lỗi ở bước dọn sau khi đã xác nhận; phần dùng chung của `prepare` nằm ở
   `standalone/startup.py`.
+- **Hộp thư nội bộ và thông báo chung (migration 0061, mục 1.4a):** bản sao lưu mang theo toàn
+  bộ tin nhắn và thông báo dạng rõ. Tin nhắn gắn với một hồ sơ nằm trong phạm vi riêng tư của hồ
+  sơ đó, nên xóa ứng viên (kể cả khi phát lại nhật ký sau khôi phục) cũng xóa các tin nhắn ấy.
+  Tin nhắn hoặc thông báo do quản trị viên xóa tay không vào nhật ký: khôi phục bản sao lưu cũ hơn
+  sẽ đưa chúng trở lại.
 
 ---
 
@@ -82,7 +87,7 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 | A file that fails its check on read is quarantined: `storage_invalidated_at` is set and the intent stays `finalized`. `storage_removed_at` (staff removal) is reversible and keeps the file. | `documents.py:417-425,455-467,499-510,545-570`; `0043…sql:25-47,727` |
 | `file_intent` rows without a storage instance are allowed (legacy shape). | `0043…sql:25-31` |
 | `cv.digest` is 64 lowercase hex. `object_key` is `gen_random_uuid()`. | `0001_core.sql:8`; `0043…sql:529` |
-| `SCHEMA_REVISION = "0058_candidate_erasure"`; the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
+| `SCHEMA_REVISION = "0061_staff_chat"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
 | `release.json` holds exactly `{manifest_version, release_kind, owner}`; `ReleaseManifest` is a closed model (`extra="forbid"`) and is part of the API settings. | `infra/config/release-installed.json`; `packages/foundation/src/cv_foundation/settings.py:24-26,356-366`; `standalone/runtime.py:167` |
 | `realm_key` is the template constant `"local-workspace"`; only `instance_id` and the storage binding tell installations apart. | `infra/config/standalone.json:3` |
 | `windows_privacy.private(dir)` says whether the access list names this account only; it returns False when there is no list at all. | `packages/foundation/src/cv_foundation/windows_privacy.py:120,176-200` |
@@ -379,6 +384,39 @@ REVOKE CREATE ON SCHEMA cv FROM cv_guard;
   entry, and moves the `HEAD` pins in `tests/auth/test_screening.py`, `test_fairness_check.py`,
   `test_integrity_signals.py`, `test_screening_rescore.py` (and checks
   `tests/python/test_standalone_upgrade.py:21`), as the 0058 commit did.
+
+### 1.4a Migration `0061_staff_chat`: messages and announcements in a backup
+
+Migration 0061 adds the message box between staff and the administrator and the centre's
+announcements: `cv.support_thread`, `cv.support_message`, `cv.support_thread_read`,
+`cv.center_announcement`, `cv.center_announcement_read` and `cv.support_deleted_key` (the
+sender's idempotency key of a deleted message or announcement, no text). Nothing in backup,
+restore or the journal changes for them:
+
+- `pg_dump` carries the six tables like every other `cv` table, and `restore` loads them with
+  the rest. The fingerprint comparison in `tests/standalone/backup_workspace.py` (owners, access
+  lists, row security, definer rights) covers the new tables and functions without a change.
+- **Erasure.** A message that points at an application is stored in that application's privacy
+  scope (`scope_id`, `application_id`, both foreign keys `ON DELETE CASCADE`). Every erasure path
+  deletes the scope: `cv.erase_scope`, `cv.candidate_erase_v1` (0058) and an `erasure` replay of
+  `cv.privacy_fence_replay_v1` (0059). The cascade then removes the message, so replaying the
+  journal after a restore removes such messages from the older copy too, with no new journal kind.
+- A `withdrawal` or `policy_revocation` replay only closes the scope or the policy; the message
+  stays, and a reader who can no longer open the application it points at sees only that it is
+  unavailable (no id, no candidate name).
+- **Not encrypted.** Backups are not encrypted (the owner's decision of 09/12/2026, section 9),
+  so a backup holds the text of every message and announcement, as it holds the CVs.
+- **Admin deletes are not fenced.** An administrator may delete a message or an announcement.
+  The deletion leaves an `audit_event` (who, the action, the record id; no text) but writes no
+  `privacy_fence` row (the kinds are fixed: `0059_privacy_fence.sql:31`,
+  `apps/api/src/cv_api/standalone/journal.py:50`).
+  Restoring a copy made before the deletion brings the message or announcement back; the
+  administrator deletes it again. The deletion keeps the sender's idempotency key in
+  `cv.support_deleted_key`, so a retry of the original request (a lost response) is refused and
+  does not store the text again; a restore of an older copy loses that key with the deletion.
+- **Free text is not searched.** Erasure finds a message only through its application
+  reference. A message that names a candidate in its text without pointing at the application
+  is not removed by that candidate's erasure; the administrator deletes it by hand.
 
 ### 1.5 CLI (`python -m cv_api.standalone …`)
 

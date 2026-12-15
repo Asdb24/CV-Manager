@@ -1,0 +1,646 @@
+"""The message box and the announcements (0061) on a real database: who reaches which thread,
+how an attached application is shown to each reader, unread counts, announcements and read
+receipts, that every erasure path removes the messages pointing at the erased person, and that
+an administrator's delete leaves an audit entry without the text."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid4
+
+import psycopg
+import pytest
+from network_fixture import network_workspace
+from test_application_migration import migrate, migration_revision
+from test_applications import Recruitment, authority, checked, refusal
+from test_candidate_erasure import candidate_of, erase, rows_left, scopes_of, withdraw
+from test_integrity_signals import recruitment
+from test_screening import acl_snapshot, app_id, apply
+
+__all__ = ["recruitment"]
+
+HEAD = "0061_staff_chat"
+PREDECESSOR = "0060_screening_board_v3"
+THREADS = "/staff/v1/support/threads"
+UNREAD = "/staff/v1/support/unread"
+ANNOUNCEMENTS = "/staff/v1/announcements"
+REPLAY = "SELECT cv.privacy_fence_replay_v1(%s,%s,%s,%s)"
+TABLES = (
+    "center_announcement",
+    "center_announcement_read",
+    "support_deleted_key",
+    "support_message",
+    "support_thread",
+    "support_thread_read",
+)
+ENTRYPOINTS = (
+    "announcement_archive_v1",
+    "announcement_create_v1",
+    "announcement_delete_v1",
+    "announcement_read_v1",
+    "announcement_receipts_v1",
+    "announcements_v1",
+    "support_message_delete_v1",
+    "support_message_send_v1",
+    "support_messages_v1",
+    "support_thread_read_v1",
+    "support_threads_v1",
+    "support_unread_totals_v1",
+)
+INTERNAL = (
+    "announcement_audience_v1",
+    "announcement_record_v1",
+    "center_announcement_guard_v1",
+    "support_actor_v1",
+    "support_message_record_v1",
+    "support_thread_guard_v1",
+    "support_thread_record_v1",
+    "support_thread_v1",
+    "support_unread_v1",
+)
+
+
+def recruiter_of(r: Recruitment) -> Any:
+    """A second staff member (role recruiter) of the same centre."""
+    w = r.workspace
+    login = "synthetic-chat-" + uuid4().hex
+    checked(
+        w.client.post(
+            "/staff/v1/users",
+            headers=r.admin.headers(),
+            json={"login_name": login, "password": w.password, "role": "recruiter"},
+        )
+    )
+    return authority(w.login(login))
+
+
+def send(
+    r: Recruitment,
+    who: Any,
+    staff: str,
+    body: str,
+    application: str | None = None,
+    key: str | None = None,
+) -> Any:
+    payload: dict[str, Any] = {"body": body}
+    if application is not None:
+        payload["application_id"] = application
+    return r.workspace.client.post(
+        f"{THREADS}/{staff}/messages", headers=who.headers(key), json=payload
+    )
+
+
+def sent(r: Recruitment, who: Any, staff: str, body: str, **extra: Any) -> dict[str, Any]:
+    message: dict[str, Any] = checked(send(r, who, staff, body, **extra), 201)["message"]
+    return message
+
+
+def page(r: Recruitment, who: Any, staff: str, **params: Any) -> dict[str, Any]:
+    return checked(
+        r.workspace.client.get(f"{THREADS}/{staff}/messages", headers=who.headers(), params=params)
+    )
+
+
+def threads(r: Recruitment, who: Any) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = checked(r.workspace.client.get(THREADS, headers=who.headers()))[
+        "items"
+    ]
+    return items
+
+
+def unread(r: Recruitment, who: Any) -> dict[str, Any]:
+    return checked(r.workspace.client.get(UNREAD, headers=who.headers()))
+
+
+def mark(r: Recruitment, who: Any, staff: str, through: int) -> Any:
+    return r.workspace.client.post(
+        f"{THREADS}/{staff}/read", headers=who.headers(), json={"through_seq": through}
+    )
+
+
+def stored(r: Recruitment, message_ids: list[str]) -> int:
+    """Messages still in the database, read as the database owner."""
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL ROLE cv_guard")
+        row = db.execute(
+            "SELECT count(*) FROM cv.support_message WHERE id=ANY(%s)",
+            ([UUID(m) for m in message_ids],),
+        ).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def announce(r: Recruitment, title: str, body: str, key: str | None = None) -> Any:
+    return r.workspace.client.post(
+        ANNOUNCEMENTS, headers=r.admin.headers(key), json={"title": title, "body": body}
+    )
+
+
+def announcements(r: Recruitment, who: Any, **params: Any) -> Any:
+    return r.workspace.client.get(ANNOUNCEMENTS, headers=who.headers(), params=params)
+
+
+def test_staff_reach_their_own_thread_only_and_an_admin_reaches_every_one(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    other = recruiter_of(r)
+    mine, theirs = r.recruiter.user, other.user
+    # Reading never makes a thread.
+    assert threads(r, r.recruiter) == [] and threads(r, r.admin) == []
+    assert page(r, r.recruiter, mine)["items"] == []
+    assert threads(r, r.admin) == []
+
+    first = sent(r, r.recruiter, mine, "Em cần hỗ trợ phân quyền (hư cấu)")
+    assert (first["seq"], first["author_side"], first["reference"]) == (1, "staff", None)
+    sent(r, other, theirs, "Tin của nhân viên khác (hư cấu)")
+
+    [own] = threads(r, r.recruiter)
+    assert own["staff_user_id"] == mine and own["unread"] == 0
+    refusal(
+        r.workspace.client.get(f"{THREADS}/{theirs}/messages", headers=r.recruiter.headers()),
+        404,
+        "SUPPORT_THREAD_NOT_FOUND",
+    )
+    refusal(send(r, r.recruiter, theirs, "Xen vào (hư cấu)"), 404, "SUPPORT_THREAD_NOT_FOUND")
+    refusal(mark(r, r.recruiter, theirs, 1), 404, "SUPPORT_THREAD_NOT_FOUND")
+    # An administrator has no thread of its own, and staff cannot open one in its name.
+    refusal(
+        send(r, r.recruiter, r.admin.user, "Gửi nhầm (hư cấu)"), 404, "SUPPORT_THREAD_NOT_FOUND"
+    )
+    refusal(send(r, r.admin, r.admin.user, "Tự nhắn (hư cấu)"), 404, "SUPPORT_THREAD_NOT_FOUND")
+    refusal(send(r, r.admin, str(uuid4()), "Không ai (hư cấu)"), 404, "SUPPORT_THREAD_NOT_FOUND")
+
+    listed = {t["staff_user_id"]: t for t in threads(r, r.admin)}
+    assert set(listed) == {mine, theirs}
+    assert listed[mine]["unread"] == 1 and listed[mine]["last_message_side"] == "staff"
+    answer = sent(r, r.admin, mine, "Anh đã cấp quyền (hư cấu)")
+    assert (answer["seq"], answer["author_side"]) == (2, "admin")
+    shown = page(r, r.recruiter, mine)
+    assert [m["author_side"] for m in shown["items"]] == ["staff", "admin"]
+    assert "Tin của nhân viên khác" not in str(shown)
+    assert [m["body"] for m in page(r, other, theirs)["items"]] == [
+        "Tin của nhân viên khác (hư cấu)"
+    ]
+
+    # A staff member without a thread gets one when the administrator writes first.
+    third = recruiter_of(r)
+    assert threads(r, third) == []
+    sent(r, r.admin, third.user, "Chào bạn mới (hư cấu)")
+    assert [t["staff_user_id"] for t in threads(r, third)] == [third.user]
+    assert unread(r, third)["messages"] == 1
+    # Not reachable without a session.
+    assert r.workspace.client.get(THREADS).status_code == 401
+
+
+def test_a_resent_message_is_stored_once(recruitment: Recruitment) -> None:
+    r = recruitment
+    key = str(uuid4())
+    first = checked(send(r, r.recruiter, r.recruiter.user, "Gửi lại (hư cấu)", key=key), 201)
+    again = checked(send(r, r.recruiter, r.recruiter.user, "Gửi lại (hư cấu)", key=key), 201)
+    assert (first["replayed"], again["replayed"]) == (False, True)
+    assert again["message"] == first["message"]
+    refusal(
+        send(r, r.recruiter, r.recruiter.user, "Nội dung khác (hư cấu)", key=key),
+        409,
+        "IDEMPOTENCY_CONFLICT",
+    )
+    assert [m["id"] for m in page(r, r.recruiter, r.recruiter.user)["items"]] == [
+        first["message"]["id"]
+    ]
+
+
+def test_pages_go_back_by_message_number(recruitment: Recruitment) -> None:
+    r = recruitment
+    staff = r.recruiter.user
+    for number in range(1, 6):
+        sent(r, r.recruiter, staff, f"Tin số {number} (hư cấu)")
+    newest = page(r, r.recruiter, staff, limit=2)
+    assert [m["seq"] for m in newest["items"]] == [4, 5]
+    assert (newest["has_more"], newest["next_before"]) == (True, 4)
+    middle = page(r, r.recruiter, staff, limit=2, before=4)
+    assert [m["seq"] for m in middle["items"]] == [2, 3] and middle["next_before"] == 2
+    oldest = page(r, r.recruiter, staff, limit=2, before=2)
+    assert [m["seq"] for m in oldest["items"]] == [1]
+    assert (oldest["has_more"], oldest["next_before"]) == (False, None)
+    for wrong in ({"limit": 0}, {"limit": 101}, {"before": 0}):
+        refusal(
+            r.workspace.client.get(
+                f"{THREADS}/{staff}/messages", headers=r.recruiter.headers(), params=wrong
+            ),
+            422,
+            "SUPPORT_INPUT_INVALID",
+        )
+
+
+def test_unread_counts_follow_each_readers_mark(recruitment: Recruitment) -> None:
+    r = recruitment
+    staff = r.recruiter.user
+    sent(r, r.recruiter, staff, "Một (hư cấu)")
+    sent(r, r.recruiter, staff, "Hai (hư cấu)")
+    # Own messages are never unread.
+    assert unread(r, r.recruiter) == {"messages": 0, "announcements": 0, "total": 0}
+    assert unread(r, r.admin)["messages"] == 2
+    assert checked(mark(r, r.admin, staff, 1)) == {
+        "staff_user_id": staff,
+        "read_seq": 1,
+        "unread": 1,
+    }
+    assert checked(mark(r, r.admin, staff, 2))["unread"] == 0
+    # A mark never goes back.
+    assert checked(mark(r, r.admin, staff, 1))["read_seq"] == 2
+    sent(r, r.admin, staff, "Ba (hư cấu)")
+    assert unread(r, r.recruiter)["messages"] == 1
+    assert unread(r, r.admin)["messages"] == 0
+    # Never past the newest message: one sent later stays unread.
+    assert checked(mark(r, r.recruiter, staff, 99))["read_seq"] == 3
+    sent(r, r.admin, staff, "Bốn (hư cấu)")
+    assert unread(r, r.recruiter)["messages"] == 1
+    # Each administrator has its own mark.
+    [listed] = threads(r, r.admin)
+    assert (listed["read_seq"], listed["unread"]) == (2, 0)
+    refusal(mark(r, r.recruiter, staff, -1), 422, "SUPPORT_INPUT_INVALID")
+
+
+def test_an_attached_application_must_be_one_the_sender_can_open(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    staff = r.recruiter.user
+    application = apply(r, "Trần Thị Đính (hư cấu)")
+    message = sent(r, r.recruiter, staff, "Nhờ xem hồ sơ (hư cấu)", application=app_id(application))
+    reference = message["reference"]
+    assert reference["state"] == "visible"
+    assert reference["application_id"] == app_id(application)
+    assert reference["candidate_name"] == "Trần Thị Đính (hư cấu)"
+    assert reference["position_title"]
+    # A made-up id, and an application the sender can no longer open.
+    refusal(
+        send(r, r.recruiter, staff, "Hồ sơ giả (hư cấu)", application=str(uuid4())),
+        404,
+        "SUPPORT_REFERENCE_NOT_FOUND",
+    )
+    closed = apply(r, "Lê Văn Rút (hư cấu)")
+    withdraw(r, closed)
+    for who, thread in ((r.recruiter, staff), (r.admin, staff)):
+        refusal(
+            send(r, who, thread, "Hồ sơ đã rút (hư cấu)", application=app_id(closed)),
+            404,
+            "SUPPORT_REFERENCE_NOT_FOUND",
+        )
+    assert stored(r, [message["id"]]) == 1
+
+
+def test_a_reader_who_cannot_open_the_application_sees_no_name(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    staff = r.recruiter.user
+    name = "Phan Văn Kín (hư cấu)"
+    application = apply(r, name)
+    sent(r, r.recruiter, staff, "Hồ sơ này cần xem (hư cấu)", application=app_id(application))
+    for who in (r.recruiter, r.admin):
+        [item] = page(r, who, staff)["items"]
+        assert item["reference"]["candidate_name"] == name
+    withdraw(r, application)
+    for who in (r.recruiter, r.admin):
+        response = r.workspace.client.get(f"{THREADS}/{staff}/messages", headers=who.headers())
+        [item] = checked(response)["items"]
+        # The message stays; what it pointed at is only "unavailable".
+        assert item["body"] == "Hồ sơ này cần xem (hư cấu)"
+        assert item["reference"] == {"state": "unavailable"}
+        assert "Kín" not in response.text and app_id(application) not in response.text
+        assert candidate_of(application) not in response.text
+
+
+def test_erasing_the_candidate_erases_the_messages_pointing_at_them(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    staff = r.recruiter.user
+    application = apply(r, "Võ Thị Xóa (hư cấu)")
+    pointing = sent(r, r.recruiter, staff, "Xem giúp (hư cấu)", application=app_id(application))
+    answer = sent(r, r.admin, staff, "Đã xem (hư cấu)", application=app_id(application))
+    plain = sent(r, r.recruiter, staff, "Câu hỏi khác (hư cấu)")
+    candidate = candidate_of(application)
+    scopes = scopes_of(r, candidate)
+    checked(erase(r, candidate))
+    assert rows_left(r, scopes) == {}
+    assert stored(r, [pointing["id"], answer["id"]]) == 0
+    assert [m["id"] for m in page(r, r.recruiter, staff)["items"]] == [plain["id"]]
+    # The thread goes on numbering after the gap.
+    assert sent(r, r.recruiter, staff, "Tiếp (hư cấu)")["seq"] == 4
+
+
+def test_a_replayed_erasure_erases_the_messages_too(recruitment: Recruitment) -> None:
+    r = recruitment
+    staff = r.recruiter.user
+    application = apply(r, "Đỗ Văn Rào (hư cấu)")
+    pointing = sent(r, r.recruiter, staff, "Hồ sơ cũ (hư cấu)", application=app_id(application))
+    [scope] = scopes_of(r, candidate_of(application))
+    with r.workspace.connect() as db:
+        db.execute(REPLAY, ("erasure", UUID(r.admin.tenant), scope, datetime.now(UTC)))
+    assert rows_left(r, [scope]) == {}
+    assert stored(r, [pointing["id"]]) == 0
+
+
+def test_an_admin_deletes_a_message_and_the_journal_keeps_no_text(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    staff = r.recruiter.user
+    body = "Lỡ gửi mật khẩu SYNTHETIC-xoa-9c1 (hư cấu)"
+    sender_key = str(uuid4())
+    message = sent(r, r.recruiter, staff, body, key=sender_key)
+    path = f"/staff/v1/support/messages/{message['id']}/delete"
+    refusal(
+        r.workspace.client.post(path, headers=r.recruiter.headers()), 403, "SUPPORT_ACCESS_DENIED"
+    )
+    key = str(uuid4())
+    deleted = checked(r.workspace.client.post(path, headers=r.admin.headers(key)))
+    assert deleted == {"id": message["id"], "replayed": False}
+    again = checked(r.workspace.client.post(path, headers=r.admin.headers(key)))
+    assert again == {"id": message["id"], "replayed": True}
+    refusal(
+        r.workspace.client.post(path, headers=r.admin.headers()), 404, "SUPPORT_MESSAGE_NOT_FOUND"
+    )
+    assert stored(r, [message["id"]]) == 0
+    assert page(r, r.recruiter, staff)["items"] == []
+    # The sender's retry of the lost response does not bring the deleted text back.
+    refusal(send(r, r.recruiter, staff, body, key=sender_key), 404, "SUPPORT_MESSAGE_NOT_FOUND")
+    assert page(r, r.recruiter, staff)["items"] == []
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL ROLE cv_guard")
+        tombstone = db.execute(
+            "SELECT to_jsonb(k)::text FROM cv.support_deleted_key k WHERE client_key=%s",
+            (UUID(sender_key),),
+        ).fetchall()
+        journal = db.execute(
+            "SELECT action,actor_id,scope_id,to_jsonb(a)::text FROM cv.audit_event a "
+            "WHERE record_id=%s",
+            (UUID(message["id"]),),
+        ).fetchall()
+        receipts = db.execute(
+            "SELECT to_jsonb(c)::text FROM cv.command_result_v2 c WHERE result_id=%s",
+            (UUID(message["id"]),),
+        ).fetchall()
+    assert [(a, str(u), s) for a, u, s, _ in journal] == [
+        ("support.message_delete", r.admin.user, None)
+    ]
+    assert len(receipts) == 1 and len(tombstone) == 1
+    for text in [row[3] for row in journal] + [row[0] for row in receipts + tombstone]:
+        assert "SYNTHETIC-xoa-9c1" not in text and "mật khẩu" not in text
+
+
+def test_announcements_are_written_by_an_admin_and_read_by_everyone(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    refusal(
+        r.workspace.client.post(
+            ANNOUNCEMENTS,
+            headers=r.recruiter.headers(),
+            json={"title": "Không được (hư cấu)", "body": "Nội dung"},
+        ),
+        403,
+        "ANNOUNCEMENT_ACCESS_DENIED",
+    )
+    key = str(uuid4())
+    created = checked(announce(r, "Lịch họp (hư cấu)", "Họp lúc 9h00.\nPhòng 2.", key), 201)
+    assert created["replayed"] is False
+    notice = created["announcement"]
+    assert (notice["read_count"], notice["recipient_count"]) == (0, 1)
+    assert notice["read_at"] is not None  # the author has read it
+    again = checked(announce(r, "Lịch họp (hư cấu)", "Họp lúc 9h00.\nPhòng 2.", key), 201)
+    assert again["replayed"] is True and again["announcement"]["id"] == notice["id"]
+    refusal(announce(r, "Lịch khác (hư cấu)", "Khác", key), 409, "IDEMPOTENCY_CONFLICT")
+
+    assert unread(r, r.recruiter)["announcements"] == 1
+    assert unread(r, r.admin)["announcements"] == 0
+    [seen] = checked(announcements(r, r.recruiter))["items"]
+    assert (seen["read_at"], seen["read_count"], seen["recipient_count"]) == (None, None, None)
+    first = checked(
+        r.workspace.client.post(
+            f"{ANNOUNCEMENTS}/{notice['id']}/read", headers=r.recruiter.headers()
+        )
+    )
+    assert first["read_at"] is not None
+    second = checked(
+        r.workspace.client.post(
+            f"{ANNOUNCEMENTS}/{notice['id']}/read", headers=r.recruiter.headers()
+        )
+    )
+    assert second["read_at"] == first["read_at"]
+    assert unread(r, r.recruiter) == {"messages": 0, "announcements": 0, "total": 0}
+    receipts = f"{ANNOUNCEMENTS}/{notice['id']}/receipts"
+    refusal(
+        r.workspace.client.get(receipts, headers=r.recruiter.headers()),
+        403,
+        "ANNOUNCEMENT_ACCESS_DENIED",
+    )
+    [receipt] = checked(r.workspace.client.get(receipts, headers=r.admin.headers()))["items"]
+    assert (receipt["user_id"], receipt["role"]) == (r.recruiter.user, "recruiter")
+    assert receipt["read_at"] == first["read_at"]
+    [listed] = checked(announcements(r, r.admin))["items"]
+    assert (listed["read_count"], listed["recipient_count"]) == (1, 1)
+
+
+def test_an_archived_announcement_leaves_staff_and_a_deleted_one_leaves_a_journal(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    notice = checked(announce(r, "Nghỉ lễ (hư cấu)", "Nghỉ từ thứ Hai."), 201)["announcement"]
+    author_key = str(uuid4())
+    other = checked(announce(r, "Bảo trì (hư cấu)", "Máy chủ bảo trì.", author_key), 201)[
+        "announcement"
+    ]
+    checked(
+        r.workspace.client.post(
+            f"{ANNOUNCEMENTS}/{other['id']}/read", headers=r.recruiter.headers()
+        )
+    )
+    archive = f"{ANNOUNCEMENTS}/{notice['id']}/archive"
+    refusal(
+        r.workspace.client.post(archive, headers=r.recruiter.headers()),
+        403,
+        "ANNOUNCEMENT_ACCESS_DENIED",
+    )
+    archived = checked(r.workspace.client.post(archive, headers=r.admin.headers()))
+    assert archived["announcement"]["archived_at"] is not None
+    # Archiving again changes nothing.
+    assert (
+        checked(r.workspace.client.post(archive, headers=r.admin.headers()))["announcement"][
+            "archived_at"
+        ]
+        == archived["announcement"]["archived_at"]
+    )
+    assert [n["id"] for n in checked(announcements(r, r.recruiter))["items"]] == [other["id"]]
+    refusal(
+        announcements(r, r.recruiter, include_archived="true"), 403, "ANNOUNCEMENT_ACCESS_DENIED"
+    )
+    refusal(
+        r.workspace.client.post(
+            f"{ANNOUNCEMENTS}/{notice['id']}/read", headers=r.recruiter.headers()
+        ),
+        404,
+        "ANNOUNCEMENT_NOT_FOUND",
+    )
+    assert unread(r, r.recruiter)["announcements"] == 0
+    everything = checked(announcements(r, r.admin, include_archived="true"))["items"]
+    assert {n["id"] for n in everything} == {notice["id"], other["id"]}
+
+    delete = f"{ANNOUNCEMENTS}/{other['id']}/delete"
+    refusal(
+        r.workspace.client.post(delete, headers=r.recruiter.headers()),
+        403,
+        "ANNOUNCEMENT_ACCESS_DENIED",
+    )
+    key = str(uuid4())
+    assert checked(r.workspace.client.post(delete, headers=r.admin.headers(key))) == {
+        "id": other["id"],
+        "replayed": False,
+    }
+    assert checked(r.workspace.client.post(delete, headers=r.admin.headers(key)))["replayed"]
+    refusal(
+        r.workspace.client.post(delete, headers=r.admin.headers()), 404, "ANNOUNCEMENT_NOT_FOUND"
+    )
+    # The author's retry of the lost response does not publish it again.
+    refusal(
+        announce(r, "Bảo trì (hư cấu)", "Máy chủ bảo trì.", author_key),
+        404,
+        "ANNOUNCEMENT_NOT_FOUND",
+    )
+    remaining = checked(announcements(r, r.admin, include_archived="true"))["items"]
+    assert [n["id"] for n in remaining] == [notice["id"]]
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL ROLE cv_guard")
+        reads = db.execute(
+            "SELECT count(*) FROM cv.center_announcement_read WHERE announcement_id=%s",
+            (UUID(other["id"]),),
+        ).fetchone()
+        journal = db.execute(
+            "SELECT action,to_jsonb(a)::text FROM cv.audit_event a WHERE record_id=%s "
+            "ORDER BY created_at",
+            (UUID(other["id"]),),
+        ).fetchall()
+    assert reads == (0,)
+    assert [row[0] for row in journal] == ["announcement.create", "announcement.delete"]
+    assert all("Bảo trì" not in row[1] and "Máy chủ" not in row[1] for row in journal)
+
+
+def test_texts_are_bounded_and_never_edited(recruitment: Recruitment) -> None:
+    r = recruitment
+    staff = r.recruiter.user
+    for body in ("a" * 2001, "chuông\x07", " \n\t ", "ẩn​ký tự"):
+        refusal(send(r, r.recruiter, staff, body), 422, "SUPPORT_INPUT_INVALID")
+    for title, body in (
+        ("a" * 161, "Nội dung"),
+        ("Hai\ndòng", "Nội dung"),
+        ("Tiêu đề", "a" * 4001),
+    ):
+        refusal(announce(r, title, body), 422, "ANNOUNCEMENT_INPUT_INVALID")
+    message = sent(r, r.recruiter, staff, "a" * 2000)
+    notice = checked(announce(r, "Tiêu đề (hư cấu)", "Nội dung"), 201)["announcement"]
+    # Even the cluster's superuser, past every grant, cannot edit a message or a title.
+    with r.workspace.connect() as db:
+        with pytest.raises(psycopg.errors.CheckViolation):
+            db.execute(
+                "UPDATE cv.support_message SET body='Sửa (hư cấu)' WHERE id=%s",
+                (UUID(message["id"]),),
+            )
+    with r.workspace.connect() as db:
+        with pytest.raises(psycopg.errors.CheckViolation):
+            db.execute(
+                "UPDATE cv.center_announcement SET title='Sửa (hư cấu)' WHERE id=%s",
+                (UUID(notice["id"]),),
+            )
+    with r.workspace.connect() as db:
+        db.execute("SET LOCAL ROLE cv_guard")
+        thread = db.execute(
+            "SELECT tenant_id,id FROM cv.support_thread WHERE staff_user_id=%s", (UUID(staff),)
+        ).fetchone()
+        assert thread is not None
+        # The table refuses a control character even from the function owner.
+        with pytest.raises(psycopg.errors.CheckViolation):
+            db.execute(
+                "INSERT INTO cv.support_message(tenant_id,id,thread_id,seq,author_id,body,"
+                "client_key,request_digest) VALUES(%s,%s,%s,99,%s,%s,%s,repeat('0',64))",
+                (thread[0], uuid4(), thread[1], UUID(staff), "a\x01b", uuid4()),
+            )
+
+
+def test_functions_and_tables_are_guarded(recruitment: Recruitment) -> None:
+    r = recruitment
+    with r.workspace.connect() as db:
+        functions = db.execute(
+            "SELECT p.proname,pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig,"
+            "has_function_privilege('cv_runtime',p.oid,'EXECUTE'),"
+            "has_function_privilege('cv_public',p.oid,'EXECUTE'),"
+            "has_function_privilege('cv_probe',p.oid,'EXECUTE') FROM pg_proc p "
+            "WHERE p.pronamespace='cv'::regnamespace AND p.proname=ANY(%s) ORDER BY 1",
+            (list(ENTRYPOINTS + INTERNAL),),
+        ).fetchall()
+        tables = db.execute(
+            "SELECT c.relname,pg_get_userbyid(c.relowner),c.relrowsecurity,c.relforcerowsecurity,"
+            "has_table_privilege('cv_runtime',c.oid,'SELECT,INSERT,UPDATE,DELETE'),"
+            "has_table_privilege('cv_public',c.oid,'SELECT,INSERT,UPDATE,DELETE'),"
+            "has_table_privilege('cv_probe',c.oid,'SELECT,INSERT,UPDATE,DELETE') "
+            "FROM pg_class c WHERE c.relnamespace='cv'::regnamespace AND c.relname=ANY(%s) "
+            "ORDER BY 1",
+            (list(TABLES),),
+        ).fetchall()
+        blockers = db.execute(
+            "SELECT tgname FROM pg_trigger WHERE tgrelid='cv.support_message'::regclass "
+            "AND NOT tgisinternal AND (tgtype & 8)<>0"
+        ).fetchall()
+        access = db.execute(
+            "SELECT pg_get_functiondef('cv.staff_access()'::regprocedure),"
+            "pg_get_functiondef('cv.command_begin_v2(text,uuid,cv.digest)'::regprocedure)"
+        ).fetchone()
+    assert sorted(row[0] for row in functions) == sorted(ENTRYPOINTS + INTERNAL)
+    invoker = {"center_announcement_guard_v1", "support_thread_guard_v1"}
+    for name, owner, definer, settings, runtime_ok, public_ok, probe_ok in functions:
+        assert owner == "cv_guard" and settings and "search_path=pg_catalog, cv" in settings, name
+        assert definer is (name not in invoker), name
+        assert (runtime_ok, public_ok, probe_ok) == (name in ENTRYPOINTS, False, False), name
+    assert [row[0] for row in tables] == sorted(TABLES)
+    for name, owner, forced, really, runtime_ok, public_ok, probe_ok in tables:
+        assert owner == "cv_migrator" and forced and really, name
+        assert not (runtime_ok or public_ok or probe_ok), name
+    # Nothing stops a delete of a message: the erasure cascades and an admin's delete.
+    assert blockers == []
+    assert access is not None
+    assert "'support.read','support.write','announcement.read'" in access[0]
+    assert "WHEN 'support' THEN 'support.manage'" in access[1]
+
+
+def test_empty_database_downgrade_and_upgrade(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    with network_workspace(pytestconfig, monkeypatch, tmp_path) as w:
+        with w.connect() as db:
+            head = acl_snapshot(db)
+        migrate(w, "downgrade", PREDECESSOR)
+        assert migration_revision(w) == PREDECESSOR
+        with w.connect() as db:
+            assert db.execute(
+                "SELECT to_regclass('cv.support_message'),to_regclass('cv.center_announcement'),"
+                "has_schema_privilege('cv_guard','cv','CREATE'),"
+                "(SELECT count(*) FROM pg_proc WHERE pronamespace='cv'::regnamespace "
+                "AND (left(proname,8)='support_' OR left(proname,12)='announcement'"
+                " OR left(proname,20)='center_announcement_'))"
+            ).fetchone() == (None, None, False, 0)
+            definitions = db.execute(
+                "SELECT pg_get_functiondef('cv.staff_access()'::regprocedure),"
+                "pg_get_functiondef('cv.command_begin_v2(text,uuid,cv.digest)'::regprocedure)"
+            ).fetchone()
+        # 0039's permissions and 0040's commands, as they were.
+        assert definitions is not None
+        assert "support" not in definitions[0] and "announcement" not in definitions[0]
+        assert "support" not in definitions[1] and "announcement" not in definitions[1]
+        migrate(w, "upgrade", HEAD)
+        assert migration_revision(w) == HEAD
+        with w.connect() as db:
+            assert acl_snapshot(db) == head

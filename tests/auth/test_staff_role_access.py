@@ -24,6 +24,9 @@ BUSINESS = [
     "candidate.read",
     "candidate.write",
 ]
+# 0061: every account's message box and the centre's announcements, after the business ones.
+MESSAGES = ["support.read", "support.write", "announcement.read"]
+ADMIN = ["staff.manage", *BUSINESS, *MESSAGES, "support.manage", "announcement.manage"]
 
 
 @pytest.fixture(params=["local", "server"])
@@ -88,13 +91,13 @@ def test_access_metadata_for_both_roles_without_purpose_grant(
     for session, expected, choices in [
         (
             admin,
-            ["staff.manage", *BUSINESS],
+            ADMIN,
             [
                 {"value": "admin", "label": "Quản trị"},
                 {"value": "recruiter", "label": "Nhân viên tuyển dụng"},
             ],
         ),
-        (recruiter, BUSINESS, []),
+        (recruiter, [*BUSINESS, *MESSAGES], []),
     ]:
         response = w.client.get("/staff/v1/access", headers=headers(session))
         assert response.status_code == 200, response.json().get("code")
@@ -228,7 +231,7 @@ def test_access_uses_current_role_and_revokes_prior_session_on_role_change(
     access = w.client.get("/staff/v1/access", headers=headers(fresh))
     assert access.status_code == 200
     assert access.json()["identity"]["role"] == "admin"
-    assert access.json()["permissions"] == ["staff.manage", *BUSINESS]
+    assert access.json()["permissions"] == ADMIN
 
 
 def test_foreign_agency_target_and_tenant_assertion_are_denied(
