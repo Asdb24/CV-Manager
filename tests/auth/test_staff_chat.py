@@ -640,7 +640,8 @@ def test_a_restored_older_copy_loses_what_an_admin_deleted_again(
         assert secret.encode("utf-8") not in written
 
     with restored(r, monkeypatch, archive) as copy:
-        # The older copy still holds both, and who read the announcement.
+        # The older copy still holds both, and who read the announcement: its author, who has
+        # read what they wrote, and the recruiter.
         assert stored(copy, [message["id"]]) == 1
         with copy.workspace.connect() as db:
             assert db.execute(
@@ -648,7 +649,7 @@ def test_a_restored_older_copy_loses_what_an_admin_deleted_again(
                 "(SELECT count(*) FROM cv.center_announcement_read WHERE announcement_id=%(a)s),"
                 "(SELECT count(*) FROM cv.privacy_fence)",
                 {"a": UUID(notice["id"])},
-            ).fetchone() == (1, 1, 0)
+            ).fetchone() == (1, 2, 0)
         config = copy.workspace.configuration
         outcome = journal.reconcile(
             layout,
