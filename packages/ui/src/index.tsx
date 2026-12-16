@@ -16,14 +16,13 @@ import {
 } from "react";
 import { Cross2Icon, InfoCircledIcon, ReloadIcon } from "@radix-ui/react-icons";
 import {
-  DEFAULT_DISPLAY_PREFERENCES,
   applyDisplayPreferences,
-  hasSavedDisplayPreferences,
+  defaultDisplayPreferences,
   initialPresentation,
   loadDisplayPreferences,
-  parseDisplayPreferences,
+  nextDisplayPreferences,
   readPresentation,
-  resolveEffectiveProviderTheme,
+  resolveEffectiveTheme,
   saveDisplayPreferences,
   type DensityChoice,
   type DisplayPreferences,
@@ -101,6 +100,13 @@ export function resolveFluentTheme({
         : '"CV System", "Segoe UI", Arial, sans-serif',
   };
 
+  // Known limits of high contrast here:
+  // - colorNeutralForeground3 keeps Fluent's value (#616161 on white, about 6.2:1), below the
+  //   AAA 7:1 that the v2 tokens in tokens.css meet, also when highContrast is on. Live
+  //   screens remap it to --readable-muted; other Fluent controls show the Fluent value.
+  // - On live screens `.live-workspace` (apps/desktop/src/reference-live.css) remaps the Fluent
+  //   colour variables to the reference tokens, so the values below never reach those controls;
+  //   high contrast arrives there only through the v2 reference tokens under html[data-ui="v2"].
   if (highContrast) {
     Object.assign(
       theme,
@@ -232,9 +238,13 @@ export interface UIProviderProps {
 }
 
 function resolveInitialPreferences(
+  appearance: UIAppearance,
   initial: UIProviderProps["initial"],
 ): DisplayPreferences {
-  const loaded = loadDisplayPreferences();
+  const loaded = loadDisplayPreferences(
+    undefined,
+    defaultDisplayPreferences(appearance),
+  );
   if (initial?.theme !== undefined) {
     const validated = readPresentation({
       theme: initial.theme,
@@ -273,10 +283,7 @@ export function UIProvider({
   initial,
 }: PropsWithChildren<UIProviderProps>) {
   const [preferences, setPreferencesState] = useState<DisplayPreferences>(() =>
-    resolveInitialPreferences(initial),
-  );
-  const [hasUserSaved, setHasUserSaved] = useState<boolean>(() =>
-    hasSavedDisplayPreferences(),
+    resolveInitialPreferences(appearance, initial),
   );
   const [persistRevision, setPersistRevision] = useState(0);
   const [density, setDensity] = useState<DensityChoice>(() =>
@@ -300,12 +307,7 @@ export function UIProvider({
     };
   }, [preferences.theme]);
 
-  const resolvedTheme = resolveEffectiveProviderTheme({
-    appearance,
-    preferenceTheme: preferences.theme,
-    systemDark,
-    hasSavedPrefs: hasUserSaved,
-  });
+  const resolvedTheme = resolveEffectiveTheme(preferences.theme, systemDark);
   const dark = resolvedTheme === "dark";
 
   useIsomorphicLayoutEffect(() => {
@@ -346,14 +348,12 @@ export function UIProvider({
       next:
         DisplayPreferences | ((prev: DisplayPreferences) => DisplayPreferences),
     ) => {
-      setPreferencesState((prev) => {
-        const candidate = typeof next === "function" ? next(prev) : next;
-        return parseDisplayPreferences(candidate);
-      });
-      setHasUserSaved(true);
+      setPreferencesState((prev) =>
+        nextDisplayPreferences(appearance, prev, { type: "set", next }),
+      );
       setPersistRevision((revision) => revision + 1);
     },
-    [],
+    [appearance],
   );
 
   const updatePreferences = useCallback(
@@ -362,22 +362,20 @@ export function UIProvider({
         | Partial<DisplayPreferences>
         | ((prev: DisplayPreferences) => DisplayPreferences),
     ) => {
-      setPreferencesState((prev) => {
-        const candidate =
-          typeof patch === "function" ? patch(prev) : { ...prev, ...patch };
-        return parseDisplayPreferences(candidate);
-      });
-      setHasUserSaved(true);
+      setPreferencesState((prev) =>
+        nextDisplayPreferences(appearance, prev, { type: "update", patch }),
+      );
       setPersistRevision((revision) => revision + 1);
     },
-    [],
+    [appearance],
   );
 
   const resetPreferences = useCallback(() => {
-    setPreferencesState({ ...DEFAULT_DISPLAY_PREFERENCES });
-    setHasUserSaved(true);
+    setPreferencesState((prev) =>
+      nextDisplayPreferences(appearance, prev, { type: "reset" }),
+    );
     setPersistRevision((revision) => revision + 1);
-  }, []);
+  }, [appearance]);
 
   const changePresentation = useCallback(
     (value: unknown) => {

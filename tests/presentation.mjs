@@ -3,16 +3,16 @@ import {
   DEFAULT_DISPLAY_PREFERENCES,
   DISPLAY_PREFERENCES_STORAGE_KEY,
   applyDisplayPreferences,
+  defaultDisplayPreferences,
   fontScaleChoices,
   fontScaleLabels,
-  hasSavedDisplayPreferences,
   loadDisplayPreferences,
+  nextDisplayPreferences,
   parseDisplayPreferences,
   previewAllowed,
   readExampleState,
   readPresentation,
   readPreviewProfile,
-  resolveEffectiveProviderTheme,
   resolveEffectiveTheme,
   saveDisplayPreferences,
   themePreferenceChoices,
@@ -96,50 +96,78 @@ assert.equal(resolveEffectiveTheme("light", true), "light");
 assert.equal(resolveEffectiveTheme("dark", false), "dark");
 assert.equal(resolveEffectiveTheme("dark", true), "dark");
 
-// resolveEffectiveProviderTheme (reference appearance stays light until user saves prefs).
+// The live desktop (reference) defaults to light and only follows the OS after an explicit
+// "dark" or "system" choice; other display changes and reset keep it light.
+assert.deepEqual(defaultDisplayPreferences(), DEFAULT_DISPLAY_PREFERENCES);
+assert.notEqual(defaultDisplayPreferences(), DEFAULT_DISPLAY_PREFERENCES);
+assert.deepEqual(
+  defaultDisplayPreferences("default"),
+  DEFAULT_DISPLAY_PREFERENCES,
+);
+assert.deepEqual(defaultDisplayPreferences("reference"), {
+  ...DEFAULT_DISPLAY_PREFERENCES,
+  theme: "light",
+});
+const referenceDefaults = defaultDisplayPreferences("reference");
+// nextDisplayPreferences is what UIProvider's setPreferences, updatePreferences and
+// resetPreferences apply, so these cases are the provider's behaviour.
+const referenceStep = (prev, action) =>
+  nextDisplayPreferences("reference", prev, action);
+for (const patch of [
+  { fontScale: "large" },
+  { fontScale: "xlarge" },
+  { highContrast: true },
+  { reducedMotion: true },
+]) {
+  const changed = referenceStep(referenceDefaults, { type: "update", patch });
+  assert.deepEqual(changed, { ...referenceDefaults, ...patch });
+  assert.equal(resolveEffectiveTheme(changed.theme, true), "light");
+}
 assert.equal(
-  resolveEffectiveProviderTheme({
-    appearance: "reference",
-    preferenceTheme: "system",
-    systemDark: true,
-    hasSavedPrefs: false,
-  }),
+  referenceStep(referenceDefaults, {
+    type: "set",
+    next: { ...referenceDefaults, fontScale: "large" },
+  }).theme,
   "light",
 );
+for (const theme of ["dark", "system"]) {
+  const chosen = referenceStep(referenceDefaults, {
+    type: "update",
+    patch: { theme },
+  });
+  assert.equal(resolveEffectiveTheme(chosen.theme, true), "dark");
+  const reset = referenceStep(
+    { ...chosen, fontScale: "xlarge" },
+    { type: "reset" },
+  );
+  assert.deepEqual(reset, referenceDefaults);
+  assert.equal(resolveEffectiveTheme(reset.theme, true), "light");
+}
 assert.equal(
-  resolveEffectiveProviderTheme({
-    appearance: "reference",
-    preferenceTheme: "dark",
-    systemDark: true,
-    hasSavedPrefs: false,
-  }),
-  "light",
-);
-assert.equal(
-  resolveEffectiveProviderTheme({
-    appearance: "reference",
-    preferenceTheme: "system",
-    systemDark: true,
-    hasSavedPrefs: true,
-  }),
+  resolveEffectiveTheme(
+    referenceStep(referenceDefaults, {
+      type: "update",
+      patch: { theme: "dark" },
+    }).theme,
+    false,
+  ),
   "dark",
 );
 assert.equal(
-  resolveEffectiveProviderTheme({
-    appearance: "reference",
-    preferenceTheme: "system",
-    systemDark: false,
-    hasSavedPrefs: true,
-  }),
+  referenceStep(referenceDefaults, { type: "set", next: { theme: "sepia" } })
+    .theme,
   "light",
 );
+assert.deepEqual(
+  nextDisplayPreferences(
+    "default",
+    { ...DEFAULT_DISPLAY_PREFERENCES, theme: "light" },
+    { type: "reset" },
+  ),
+  DEFAULT_DISPLAY_PREFERENCES,
+);
 assert.equal(
-  resolveEffectiveProviderTheme({
-    appearance: "default",
-    preferenceTheme: "system",
-    systemDark: true,
-    hasSavedPrefs: false,
-  }),
+  resolveEffectiveTheme(defaultDisplayPreferences("default").theme, true),
   "dark",
 );
 
@@ -193,7 +221,7 @@ assert.deepEqual(
   },
 );
 
-// loadDisplayPreferences / saveDisplayPreferences / hasSavedDisplayPreferences.
+// loadDisplayPreferences / saveDisplayPreferences.
 function createMockStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
   return {
@@ -207,7 +235,6 @@ function createMockStorage(initial = {}) {
 }
 
 const storage = createMockStorage();
-assert.equal(hasSavedDisplayPreferences(storage), false);
 assert.deepEqual(loadDisplayPreferences(storage), DEFAULT_DISPLAY_PREFERENCES);
 
 const customPrefs = {
@@ -217,7 +244,6 @@ const customPrefs = {
   reducedMotion: true,
 };
 saveDisplayPreferences(customPrefs, storage);
-assert.equal(hasSavedDisplayPreferences(storage), true);
 assert.deepEqual(loadDisplayPreferences(storage), customPrefs);
 assert.deepEqual(
   JSON.parse(storage.getItem(DISPLAY_PREFERENCES_STORAGE_KEY)),
@@ -228,7 +254,6 @@ assert.deepEqual(
 const corruptStorage = createMockStorage({
   [DISPLAY_PREFERENCES_STORAGE_KEY]: "{broken",
 });
-assert.equal(hasSavedDisplayPreferences(corruptStorage), true);
 assert.deepEqual(
   loadDisplayPreferences(corruptStorage),
   DEFAULT_DISPLAY_PREFERENCES,
@@ -241,20 +266,35 @@ const partialStorage = createMockStorage({
     theme: "invalid",
   }),
 });
-assert.equal(hasSavedDisplayPreferences(partialStorage), true);
 assert.deepEqual(loadDisplayPreferences(partialStorage), {
   theme: "system",
   fontScale: "xlarge",
   highContrast: false,
   reducedMotion: false,
 });
+assert.deepEqual(loadDisplayPreferences(partialStorage, referenceDefaults), {
+  theme: "light",
+  fontScale: "xlarge",
+  highContrast: false,
+  reducedMotion: false,
+});
+assert.deepEqual(
+  loadDisplayPreferences(corruptStorage, referenceDefaults),
+  referenceDefaults,
+);
+assert.deepEqual(
+  loadDisplayPreferences(createMockStorage(), referenceDefaults),
+  referenceDefaults,
+);
+assert.deepEqual(
+  loadDisplayPreferences(null, referenceDefaults),
+  referenceDefaults,
+);
 
 // Disabled (null), omitted (SSR), and throwing storage implementations.
-assert.equal(hasSavedDisplayPreferences(null), false);
 assert.deepEqual(loadDisplayPreferences(null), DEFAULT_DISPLAY_PREFERENCES);
 assert.doesNotThrow(() => saveDisplayPreferences(customPrefs, null));
 
-assert.equal(hasSavedDisplayPreferences(undefined), false);
 assert.deepEqual(
   loadDisplayPreferences(undefined),
   DEFAULT_DISPLAY_PREFERENCES,
@@ -269,7 +309,6 @@ const throwingStorage = {
     throw new Error("QUOTA_EXCEEDED");
   },
 };
-assert.equal(hasSavedDisplayPreferences(throwingStorage), false);
 assert.deepEqual(
   loadDisplayPreferences(throwingStorage),
   DEFAULT_DISPLAY_PREFERENCES,

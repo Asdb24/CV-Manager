@@ -784,9 +784,26 @@ test("opt-in [data-ui='v2'] scoping, cascade hygiene, focus-visible, and prefers
     ),
     '[data-reduced-motion="true"] must set transform: none !important on lifted elements',
   );
+
+  // The !important reduced-motion rules (universal selector, button:active) stay inside v2;
+  // reference/styles/base.css and design.css already cover the OS setting on current screens.
+  const importantRules = tokenRules.filter((rule) =>
+    parseDeclarations(rule.body).some((decl) =>
+      /!important$/u.test(decl.value),
+    ),
+  );
+  assert(importantRules.length > 0);
+  for (const rule of importantRules) {
+    for (const sel of rule.selectors) {
+      assert(
+        /^html\[data-ui="v2"\](?:[\s.#:[]|$)/u.test(sel),
+        `!important selector "${sel}" in tokens.css must be scoped under html[data-ui="v2"]`,
+      );
+    }
+  }
 });
 
-test("styles.css and tokens.css wire offline bundled fonts and stay standard CSS", () => {
+test("styles.css and tokens.css add no fonts of their own and stay standard CSS", () => {
   assert.match(
     stylesCss,
     /@import\s+["']\.\/design\.css["']\s*;/u,
@@ -797,16 +814,37 @@ test("styles.css and tokens.css wire offline bundled fonts and stay standard CSS
     /@import\s+["']\.\/tokens\.css["']\s*;/u,
     "packages/ui/src/styles.css must import ./tokens.css",
   );
+  // Importing tokens.css must add no font to current screens: v2 names the faces that
+  // reference/fonts/*.css already bundles offline from the same @fontsource-variable files.
+  for (const [label, css] of [
+    ["styles.css", stylesCss],
+    ["tokens.css", tokensCss],
+  ]) {
+    assert.doesNotMatch(
+      css,
+      /@import\s+["']@fontsource/u,
+      `${label} must not import @fontsource packages (fonts come from reference/fonts/*.css)`,
+    );
+    assert.doesNotMatch(
+      css,
+      /@font-face/u,
+      `${label} must not declare @font-face`,
+    );
+  }
+  for (const [family, file] of [
+    ["Inter", "packages/ui/src/reference/fonts/inter.css"],
+    ["JetBrains Mono", "packages/ui/src/reference/fonts/jetbrains-mono.css"],
+  ]) {
+    const fontCss = readRepoFile(file);
+    assert.match(fontCss, new RegExp(`font-family:\\s*"${family}"`, "u"));
+    assert.match(fontCss, /url\(@fontsource-variable\//u);
+  }
   assert.match(
-    tokensCss,
-    /@import\s+["']@fontsource-variable\/inter["']\s*;/u,
-    "tokens.css must import @fontsource-variable/inter",
+    readRepoFile("packages/ui/src/reference/index.css"),
+    /@import\s+["']\.\/fonts\/inter\.css["']\s*;/u,
   );
-  assert.match(
-    tokensCss,
-    /@import\s+["']@fontsource-variable\/jetbrains-mono["']\s*;/u,
-    "tokens.css must import @fontsource-variable/jetbrains-mono",
-  );
+  assert.match(lightTokens.get("--font-sans") ?? "", /^"Inter",/u);
+  assert.match(lightTokens.get("--font-mono") ?? "", /^"JetBrains Mono",/u);
   assert.ok(
     uiPkg.dependencies?.["@fontsource-variable/inter"],
     "packages/ui/package.json must declare @fontsource-variable/inter",
@@ -1143,58 +1181,94 @@ test("backward compatibility invariants are preserved", () => {
   );
 });
 
-test("resolveEffectiveProviderTheme guards reference appearance until user saves preferences", () => {
-  const { resolveEffectiveProviderTheme } = uiModule;
-  assert.equal(typeof resolveEffectiveProviderTheme, "function");
+test("live desktop (reference) stays light unless the user picks dark or system", () => {
+  const {
+    DEFAULT_DISPLAY_PREFERENCES,
+    defaultDisplayPreferences,
+    nextDisplayPreferences,
+    resolveEffectiveTheme,
+  } = uiModule;
+  // UIProvider's setPreferences, updatePreferences and resetPreferences all apply this.
+  const step = (prev, action) =>
+    nextDisplayPreferences("reference", prev, action);
+  const underWindowsDark = (prefs) => resolveEffectiveTheme(prefs.theme, true);
 
-  // Prevents live desktop from auto-darkening on Windows OS Dark Mode when no prefs are saved.
+  // Default state of the live desktop: light even under Windows dark mode.
+  const referenceDefaults = defaultDisplayPreferences("reference");
+  assert.deepEqual(referenceDefaults, {
+    ...DEFAULT_DISPLAY_PREFERENCES,
+    theme: "light",
+  });
+  assert.equal(underWindowsDark(referenceDefaults), "light");
+
+  // Changing font size, high contrast or reduced motion keeps it light.
+  for (const patch of [
+    { fontScale: "large" },
+    { fontScale: "xlarge" },
+    { highContrast: true },
+    { reducedMotion: true },
+  ]) {
+    const next = step(referenceDefaults, { type: "update", patch });
+    assert.deepEqual(next, { ...referenceDefaults, ...patch });
+    assert.equal(
+      underWindowsDark(next),
+      "light",
+      `${JSON.stringify(patch)} must not darken the live desktop`,
+    );
+  }
+  const viaSet = step(referenceDefaults, {
+    type: "set",
+    next: (prev) => ({ ...prev, fontScale: "large", highContrast: true }),
+  });
+  assert.equal(viaSet.theme, "light");
+
+  // Reset goes back to light, also from an explicit dark or system choice.
+  for (const theme of ["dark", "system"]) {
+    const chosen = step(referenceDefaults, {
+      type: "update",
+      patch: { theme, fontScale: "xlarge", highContrast: true },
+    });
+    assert.equal(underWindowsDark(chosen), "dark");
+    const reset = step(chosen, { type: "reset" });
+    assert.deepEqual(reset, referenceDefaults);
+    assert.equal(underWindowsDark(reset), "light");
+  }
+
+  // Only an explicit dark or system choice follows dark.
   assert.equal(
-    resolveEffectiveProviderTheme({
-      appearance: "reference",
-      preferenceTheme: "system",
-      systemDark: true,
-      hasSavedPrefs: false,
-    }),
+    resolveEffectiveTheme(
+      step(referenceDefaults, { type: "update", patch: { theme: "dark" } })
+        .theme,
+      false,
+    ),
+    "dark",
+  );
+  const system = step(referenceDefaults, {
+    type: "update",
+    patch: { theme: "system" },
+  });
+  assert.equal(resolveEffectiveTheme(system.theme, true), "dark");
+  assert.equal(resolveEffectiveTheme(system.theme, false), "light");
+
+  // An invalid theme in a set or update falls back to light, not to the OS.
+  assert.equal(
+    step(referenceDefaults, { type: "update", patch: { theme: "sepia" } })
+      .theme,
     "light",
   );
 
-  // Respects user opt-in once preferences have been saved.
-  assert.equal(
-    resolveEffectiveProviderTheme({
-      appearance: "reference",
-      preferenceTheme: "system",
-      systemDark: true,
-      hasSavedPrefs: true,
-    }),
-    "dark",
+  // Other appearances keep following the OS by default and on reset.
+  assert.deepEqual(
+    defaultDisplayPreferences("default"),
+    DEFAULT_DISPLAY_PREFERENCES,
   );
-  assert.equal(
-    resolveEffectiveProviderTheme({
-      appearance: "reference",
-      preferenceTheme: "system",
-      systemDark: false,
-      hasSavedPrefs: true,
-    }),
-    "light",
+  const defaultReset = nextDisplayPreferences(
+    "default",
+    { ...DEFAULT_DISPLAY_PREFERENCES, theme: "light", fontScale: "large" },
+    { type: "reset" },
   );
-  assert.equal(
-    resolveEffectiveProviderTheme({
-      appearance: "reference",
-      preferenceTheme: "dark",
-      systemDark: false,
-      hasSavedPrefs: true,
-    }),
-    "dark",
-  );
-  assert.equal(
-    resolveEffectiveProviderTheme({
-      appearance: "default",
-      preferenceTheme: "system",
-      systemDark: true,
-      hasSavedPrefs: false,
-    }),
-    "dark",
-  );
+  assert.deepEqual(defaultReset, DEFAULT_DISPLAY_PREFERENCES);
+  assert.equal(underWindowsDark(defaultReset), "dark");
 });
 
 test("resolveFluentTheme produces exact reference, high-contrast, and scaled typography tokens", () => {
@@ -1307,7 +1381,7 @@ test("resolveFluentTheme produces exact reference, high-contrast, and scaled typ
   }
 });
 
-test("real <UIProvider appearance='reference'> renders light without saved prefs even under OS Dark Mode", () => {
+test("real <UIProvider appearance='reference'> renders light under OS Dark Mode unless dark or system was chosen", () => {
   const { DISPLAY_PREFERENCES_STORAGE_KEY, UIProvider, useDisplayPreferences } =
     uiModule;
 
@@ -1350,7 +1424,7 @@ test("real <UIProvider appearance='reference'> renders light without saved prefs
   );
   assert.doesNotMatch(darkOsNoPrefsHtml, /\bdata-theme="dark"/u);
 
-  // 3. Simulated Windows OS Dark Mode WITH saved "system" preference: respects user opt-in -> data-theme="dark"!
+  // 3. Simulated Windows OS Dark Mode WITH an explicitly chosen "system" theme saved: follows dark.
   const darkOsSavedHtml = withMockWindow(
     {
       localStorage: createMockStorage({
@@ -1377,6 +1451,76 @@ test("real <UIProvider appearance='reference'> renders light without saved prefs
       ),
   );
   assert.match(darkOsSavedHtml, /\bdata-theme="dark"/u);
+
+  // 3b. Under Windows dark mode, a saved font size or high contrast change (theme left at the
+  // live desktop default) stays light, and so does a saved document without a valid theme.
+  const darkMatchMedia = (query) => ({
+    matches: query === "(prefers-color-scheme: dark)",
+    addEventListener() {},
+    removeEventListener() {},
+  });
+  for (const saved of [
+    {
+      theme: "light",
+      fontScale: "large",
+      highContrast: false,
+      reducedMotion: false,
+    },
+    {
+      theme: "light",
+      fontScale: "normal",
+      highContrast: true,
+      reducedMotion: false,
+    },
+    { fontScale: "xlarge" },
+    { theme: "sepia", highContrast: true },
+  ]) {
+    const html = withMockWindow(
+      {
+        localStorage: createMockStorage({
+          [DISPLAY_PREFERENCES_STORAGE_KEY]: JSON.stringify(saved),
+        }),
+        matchMedia: darkMatchMedia,
+      },
+      () =>
+        renderToStaticMarkup(
+          React.createElement(
+            UIProvider,
+            { appearance: "reference" },
+            React.createElement("span", null, "windows-dark-display-change"),
+          ),
+        ),
+    );
+    assert.match(
+      html,
+      /\bdata-theme="light"/u,
+      `saved ${JSON.stringify(saved)} must keep the live desktop light`,
+    );
+  }
+
+  // 3c. With nothing saved, the provider starts from the live desktop defaults, which reset
+  // also returns to: theme "light", so a later font size change keeps theme "light".
+  let defaultContext = null;
+  function DefaultProbe() {
+    defaultContext = useDisplayPreferences();
+    return null;
+  }
+  withMockWindow(
+    { localStorage: createMockStorage(), matchMedia: darkMatchMedia },
+    () =>
+      renderToStaticMarkup(
+        React.createElement(
+          UIProvider,
+          { appearance: "reference" },
+          React.createElement(DefaultProbe),
+        ),
+      ),
+  );
+  assert.deepEqual(
+    defaultContext?.preferences,
+    uiModule.defaultDisplayPreferences("reference"),
+  );
+  assert.equal(defaultContext?.resolvedTheme, "light");
 
   // 4. Saved dark + highContrast + xlarge + initial.theme merge preserves other saved prefs (Finding #7).
   let observedContext = null;

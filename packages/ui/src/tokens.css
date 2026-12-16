@@ -1,6 +1,3 @@
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/jetbrains-mono";
-
 /* ==========================================================================
    WCAG 2.2 AAA Semantic Design Tokens, Display Preferences & 3D Selection
    ==========================================================================
@@ -15,9 +12,42 @@
      - `html[data-ui="v2"].high-contrast`      (0,2,1) — High Contrast Light v2
      - `html[data-ui="v2"].dark.high-contrast` (0,3,1) — High Contrast Dark v2
 
-   FluentProvider (`UIProvider`'s `resolveFluentTheme` in `index.tsx`) is the
-   single source of truth for Fluent `--colorNeutral*` / `--colorBrand*` tokens
-   on `.cv-theme`; this file never overrides `.cv-theme[data-theme="dark"]`.
+   Inside the provider, FluentProvider (`UIProvider`'s `resolveFluentTheme` in
+   `index.tsx`) sets the Fluent `--colorNeutral*` / `--colorBrand*` variables on
+   `.cv-theme`, and they win for every descendant; this file never targets
+   `.cv-theme`. The `--colorNeutral*` / `--colorBrand*` values declared below on
+   `html[data-ui="v2"]` are fallbacks for content outside the provider, such as
+   portals to `document.body` (Radix dialogs, the report print sheet).
+
+   Fonts: no @font-face here. `--font-sans` / `--font-mono` name "Inter" and
+   "JetBrains Mono", which `reference/fonts/*.css` already bundles offline (via
+   `@cv/ui/reference/staff.css`), so importing this file adds no font to the
+   current screens.
+
+   Font scale: `html[data-font-scale]` changes the root font size (112.5% /
+   125%), so only rem-based sizes grow (most of `reference-live.css` and
+   `reference/styles/details.css`). Sizes set in px stay the same: `design.css`,
+   `styles.css`, `reference/styles/base.css`, `workspace.css` and most of
+   `screens.css`. Fluent controls grow because `resolveFluentTheme` multiplies
+   their px `fontSizeBase*` / `lineHeightBase*` tokens by the same factor.
+
+   Known limits:
+     - High contrast does not reach Fluent controls on live screens yet:
+       `.live-workspace` (apps/desktop/src/reference-live.css) remaps the
+       Fluent colour variables to the reference tokens (`--foreground`,
+       `--readable-muted`, ...), which switch to high contrast only under
+       `html[data-ui="v2"]`. It works once a screen opts into v2.
+     - Fluent's `colorNeutralForeground3` (#616161 on white, about 6.2:1) is
+       below AAA 7:1. `resolveFluentTheme` leaves it as is, also in high
+       contrast, so Fluent controls outside `.live-workspace` show it (live
+       screens remap it to `--readable-muted`). The AAA
+       `--colorNeutralForeground3` values below are only fallbacks outside the
+       provider.
+     - The explicit reduced-motion display preference
+       (`html[data-reduced-motion="true"]`) takes effect only under
+       `html[data-ui="v2"]`. The OS `prefers-reduced-motion` setting is still
+       honoured on current screens by `reference/styles/base.css` and
+       `design.css`.
 
    Standard CSS only (no Tailwind v4 custom at-rules) so this file
    works identically under Vite, Next.js/PostCSS, and plain CSS consumers.
@@ -128,12 +158,9 @@ html[data-ui="v2"] {
   --colorNeutralForegroundOnBrand: #ffffff;
   --colorPaletteRedForeground1: #a6220a;
 
-  /* Typography (bundled offline variable fonts) */
-  --font-sans:
-    "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono:
-    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular,
-    monospace;
+  /* Typography (faces bundled offline by reference/fonts/*.css) */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Angular enterprise radius scale */
   --radius: 0.5rem;
@@ -1222,24 +1249,27 @@ html[data-ui="v2"].high-contrast
   }
 }
 
-/* Reduced Motion (both explicit display preference and OS media query) */
+/* Reduced Motion (both explicit display preference and OS media query), opt-in
+   v2 only: reference/styles/base.css and design.css already stop animations for
+   the OS prefers-reduced-motion setting on current screens; the explicit
+   data-reduced-motion preference has no effect there yet (see Known limits). */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html[data-ui="v2"] *,
+  html[data-ui="v2"] *::before,
+  html[data-ui="v2"] *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
 
-  .cv-selected-25d-lift,
-  .cv-selected-25d-lift:hover,
-  .cv-selected-25d-lift:active,
-  .cv-selected-pill-25d,
-  .cv-selected-pill-25d:hover,
-  .cv-selected-pill-25d:active,
-  button:active {
+  html[data-ui="v2"] .cv-selected-25d-lift,
+  html[data-ui="v2"] .cv-selected-25d-lift:hover,
+  html[data-ui="v2"] .cv-selected-25d-lift:active,
+  html[data-ui="v2"] .cv-selected-pill-25d,
+  html[data-ui="v2"] .cv-selected-pill-25d:hover,
+  html[data-ui="v2"] .cv-selected-pill-25d:active,
+  html[data-ui="v2"] button:active {
     transform: none !important;
     translate: none !important;
     scale: none !important;
@@ -1247,22 +1277,22 @@ html[data-ui="v2"].high-contrast
   }
 }
 
-html[data-reduced-motion="true"] *,
-html[data-reduced-motion="true"] *::before,
-html[data-reduced-motion="true"] *::after {
+html[data-ui="v2"][data-reduced-motion="true"] *,
+html[data-ui="v2"][data-reduced-motion="true"] *::before,
+html[data-ui="v2"][data-reduced-motion="true"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
 
-html[data-reduced-motion="true"] .cv-selected-25d-lift,
-html[data-reduced-motion="true"] .cv-selected-25d-lift:hover,
-html[data-reduced-motion="true"] .cv-selected-25d-lift:active,
-html[data-reduced-motion="true"] .cv-selected-pill-25d,
-html[data-reduced-motion="true"] .cv-selected-pill-25d:hover,
-html[data-reduced-motion="true"] .cv-selected-pill-25d:active,
-html[data-reduced-motion="true"] button:active {
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-25d-lift,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-25d-lift:hover,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-25d-lift:active,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-pill-25d,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-pill-25d:hover,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-pill-25d:active,
+html[data-ui="v2"][data-reduced-motion="true"] button:active {
   transform: none !important;
   translate: none !important;
   scale: none !important;
