@@ -90,9 +90,12 @@ export function SelectContent({
         data-slot="cv-select-content"
         position={position}
         className={cn(
-          "z-50 max-h-80 min-w-[10rem] max-w-[min(28rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-[var(--radius-card,0.75rem)] border border-border bg-popover p-1 text-popover-foreground shadow-[var(--shadow-dialog,0_12px_32px_rgb(14_20_43/0.18))] duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 motion-reduce:animate-none",
-          position === "popper" &&
-            "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
+          "z-50 min-w-[10rem] max-w-[min(28rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-[var(--radius-card,0.75rem)] border border-border bg-popover p-1 text-popover-foreground shadow-[var(--shadow-dialog,0_12px_32px_rgb(14_20_43/0.18))] duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 motion-reduce:animate-none",
+          // In popper mode Radix reports the room left on screen (minus the 4px translate-y-1);
+          // item-aligned mode sizes itself to the viewport, so it keeps the plain 20rem cap.
+          position === "popper"
+            ? "max-h-[min(20rem,calc(var(--radix-select-content-available-height)_-_0.25rem))] data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1"
+            : "max-h-80",
           className,
         )}
         {...props}

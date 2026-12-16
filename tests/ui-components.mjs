@@ -858,6 +858,159 @@ test("Checkbox draws a 24x24px box, expands its hit target to 44x44px, and has a
   );
 });
 
+test("Checkbox marks checked and indeterminate alike, shows a tick or a dash, and reports aria-checked", () => {
+  const { Checkbox } = loadTsModule(
+    "packages/ui/src/components/ui/checkbox.tsx",
+  );
+  const renderBox = (checked) => {
+    const html = renderToStaticMarkup(
+      React.createElement(Checkbox, { "aria-label": "Chọn", checked }),
+    );
+    const [root] = findElements(html, "button");
+    const svgs = findElements(html, "svg");
+    return { html, root, svgs };
+  };
+  const tokensOf = (className) => new Set(className.split(/\s+/u));
+  const selectedTokens = [
+    "data-[state=checked]:border-primary",
+    "data-[state=checked]:bg-primary",
+    "data-[state=indeterminate]:border-primary",
+    "data-[state=indeterminate]:bg-primary",
+  ];
+
+  const unchecked = renderBox(false);
+  assert.equal(unchecked.root["aria-checked"], "false");
+  assert.equal(unchecked.root["data-state"], "unchecked");
+  assert.equal(unchecked.svgs.length, 0, "an unchecked box draws no mark");
+
+  const checked = renderBox(true);
+  assert.equal(checked.root["aria-checked"], "true");
+  assert.equal(checked.root["data-state"], "checked");
+
+  const mixed = renderBox("indeterminate");
+  assert.equal(mixed.root["aria-checked"], "mixed");
+  assert.equal(mixed.root["data-state"], "indeterminate");
+
+  for (const { root } of [unchecked, checked, mixed]) {
+    const tokens = tokensOf(root.class);
+    for (const token of selectedTokens) {
+      assert(tokens.has(token), `Checkbox root must carry ${token}`);
+    }
+    assert(tokens.has("group/checkbox"), "root names the checkbox group");
+    assert(tokens.has("focus-visible:outline-[3px]"));
+    assert(tokens.has("after:-inset-3"), "44px hit target stays");
+    assert.equal(root["data-cv-primitive"], "");
+    assert.equal(root["data-slot"], "cv-checkbox");
+  }
+
+  for (const { svgs } of [checked, mixed]) {
+    const tick = svgs.find((svg) => /\btabler-icon-check\b/u.test(svg.class));
+    const dash = svgs.find((svg) => /\btabler-icon-minus\b/u.test(svg.class));
+    assert(tick && dash, "the indicator holds both marks");
+    assert.equal(tick["aria-hidden"], "true");
+    assert.equal(dash["aria-hidden"], "true");
+    assert.equal(
+      tick.stroke,
+      "currentColor",
+      "the tick follows the text colour, also in forced colours",
+    );
+    assert.equal(
+      dash.stroke,
+      "currentColor",
+      "the dash follows the text colour, also in forced colours",
+    );
+    const tickTokens = tokensOf(tick.class);
+    const dashTokens = tokensOf(dash.class);
+    assert(
+      tickTokens.has("group-data-[state=indeterminate]/checkbox:hidden"),
+      "the tick hides when the box is indeterminate",
+    );
+    assert(!tickTokens.has("hidden"), "the tick shows when the box is checked");
+    assert(dashTokens.has("hidden"), "the dash is hidden by default");
+    assert(
+      dashTokens.has("group-data-[state=indeterminate]/checkbox:block"),
+      "the dash shows when the box is indeterminate",
+    );
+  }
+});
+
+test("AlertDialogContent, like DialogContent, caps its height to the viewport and scrolls its own content", () => {
+  const { AlertDialogContent } = loadTsModule(
+    "packages/ui/src/components/ui/alert-dialog.tsx",
+  );
+  const { DialogContent } = loadTsModule(
+    "packages/ui/src/components/ui/dialog.tsx",
+  );
+  const classOf = (element) =>
+    new Set(element.props.children[1].props.className.split(/\s+/u));
+  const alertTokens = classOf(AlertDialogContent({ children: "Nội dung" }));
+  const dialogTokens = classOf(DialogContent({ children: "Nội dung" }));
+  for (const token of [
+    "fixed",
+    "top-1/2",
+    "-translate-y-1/2",
+    "max-h-[90dvh]",
+    "overflow-y-auto",
+    "overscroll-contain",
+  ]) {
+    assert(alertTokens.has(token), `AlertDialogContent must carry ${token}`);
+    assert(dialogTokens.has(token), `DialogContent must carry ${token}`);
+  }
+});
+
+test("DropdownMenuContent, PopoverContent and popper SelectContent cap their height to the room Radix reports and scroll", () => {
+  const { DropdownMenuContent } = loadTsModule(
+    "packages/ui/src/components/ui/dropdown-menu.tsx",
+  );
+  const { PopoverContent } = loadTsModule(
+    "packages/ui/src/components/ui/popover.tsx",
+  );
+  const { SelectContent } = loadTsModule(
+    "packages/ui/src/components/ui/select.tsx",
+  );
+  // Each wrapper returns <Portal><Content className=…/></Portal>.
+  const classOf = (element) =>
+    new Set(element.props.children.props.className.split(/\s+/u));
+  const cases = [
+    [
+      "DropdownMenuContent",
+      classOf(DropdownMenuContent({ children: "Mục" })),
+      "max-h-(--radix-dropdown-menu-content-available-height)",
+    ],
+    [
+      "PopoverContent",
+      classOf(PopoverContent({ children: "Nội dung" })),
+      "max-h-(--radix-popover-content-available-height)",
+    ],
+    [
+      "SelectContent (popper)",
+      classOf(SelectContent({ children: "Mục" })),
+      "max-h-[min(20rem,calc(var(--radix-select-content-available-height)_-_0.25rem))]",
+    ],
+  ];
+  for (const [name, tokens, cap] of cases) {
+    assert(tokens.has(cap), `${name} must carry ${cap}`);
+    assert(tokens.has("overflow-y-auto"), `${name} must scroll`);
+    assert(tokens.has("overscroll-contain"), `${name} keeps scroll inside`);
+    assert(
+      !tokens.has("overflow-hidden"),
+      `${name} must not hide what runs past the cap`,
+    );
+    assert(!tokens.has("max-h-80"), `${name} has one height cap`);
+  }
+  const itemAligned = classOf(
+    SelectContent({ children: "Mục", position: "item-aligned" }),
+  );
+  assert(
+    itemAligned.has("max-h-80") && itemAligned.has("overflow-y-auto"),
+    "item-aligned SelectContent keeps the 20rem cap; Radix fits it to the viewport",
+  );
+  assert(
+    ![...itemAligned].some((token) => token.includes("available-height")),
+    "item-aligned mode has no available-height variable to read",
+  );
+});
+
 test("InfoHint and Switch render true >= 44x44px geometric hit targets accounting for border padding-box", () => {
   const { InfoHint } = loadTsModule(
     "packages/ui/src/components/ui/info-hint.tsx",
@@ -3780,4 +3933,497 @@ test("Table links only its own caption: it stops at nested tables and handles fr
     renderToStaticMarkup(h("table", null, h(TableCaption, null, "Một mình"))),
   );
   assert.equal(loneCaption.id, undefined);
+});
+
+async function compileReferenceCssFor(markup) {
+  const candidates = [
+    ...new Set(
+      [...markup.matchAll(/\sclass="([^"]*)"/gu)].flatMap((match) =>
+        match[1]
+          .replaceAll("&amp;", "&")
+          .replaceAll("&#x27;", "'")
+          .split(/\s+/u)
+          .filter(Boolean),
+      ),
+    ),
+  ];
+  const indexCssPath = repoPath("packages/ui/src/reference/index.css");
+  const compiler = await compileTailwindCss(
+    readFileSync(indexCssPath, "utf8"),
+    {
+      base: path.dirname(indexCssPath),
+      from: indexCssPath,
+      async loadStylesheet(id, base) {
+        const filePath = resolveTailwindStylesheet(id, base);
+        return {
+          path: filePath,
+          base: path.dirname(filePath),
+          content: readFileSync(filePath, "utf8"),
+        };
+      },
+    },
+  );
+  return compiler.build(candidates);
+}
+
+async function launchChromiumOrSkip(t) {
+  const { chromium } = createRequire(import.meta.url)("@playwright/test");
+  try {
+    return await chromium.launch();
+  } catch (error) {
+    t.skip(
+      `Playwright Chromium is not available: ${String(error.message).split("\n")[0]}`,
+    );
+    return null;
+  }
+}
+
+test("In a browser, an indeterminate Checkbox gets the selected background and shows a dash instead of a tick", async (t) => {
+  const browser = await launchChromiumOrSkip(t);
+  if (!browser) {
+    return;
+  }
+  try {
+    const h = React.createElement;
+    const { Checkbox } = loadTsModule(
+      "packages/ui/src/components/ui/checkbox.tsx",
+    );
+    const markup = renderToStaticMarkup(
+      h(
+        "main",
+        null,
+        h(Checkbox, { id: "off", "aria-label": "Không chọn", checked: false }),
+        h(Checkbox, { id: "on", "aria-label": "Đã chọn", checked: true }),
+        h(Checkbox, {
+          id: "mixed",
+          "aria-label": "Chọn một phần",
+          checked: "indeterminate",
+        }),
+      ),
+    );
+    const css = await compileReferenceCssFor(markup);
+    const page = await browser.newPage();
+    await page.setContent(
+      `<!doctype html><html lang="vi"><head><style>${css}</style></head><body>${markup}</body></html>`,
+    );
+    const read = () =>
+      page.evaluate(() => {
+        const describe = (id) => {
+          const root = document.getElementById(id);
+          const style = getComputedStyle(root);
+          const shown = (selector) => {
+            const svg = root.querySelector(selector);
+            return svg ? getComputedStyle(svg).display !== "none" : false;
+          };
+          return {
+            background: style.backgroundColor,
+            border: style.borderTopColor,
+            tick: shown(".tabler-icon-check"),
+            dash: shown(".tabler-icon-minus"),
+          };
+        };
+        return {
+          off: describe("off"),
+          on: describe("on"),
+          mixed: describe("mixed"),
+        };
+      });
+    const { off, on, mixed } = await read();
+    assert.notEqual(on.background, off.background, "checked is filled");
+    assert.equal(
+      mixed.background,
+      on.background,
+      "indeterminate is filled like checked",
+    );
+    assert.equal(
+      mixed.border,
+      on.border,
+      "indeterminate has the checked border",
+    );
+    assert.deepEqual(
+      { tick: on.tick, dash: on.dash },
+      { tick: true, dash: false },
+      "checked shows the tick only",
+    );
+    assert.deepEqual(
+      { tick: mixed.tick, dash: mixed.dash },
+      { tick: false, dash: true },
+      "indeterminate shows the dash only",
+    );
+    assert.deepEqual(
+      { tick: off.tick, dash: off.dash },
+      { tick: false, dash: false },
+      "unchecked shows no mark",
+    );
+
+    await page.emulateMedia({ forcedColors: "active" });
+    const forced = await read();
+    assert.equal(
+      forced.mixed.dash,
+      true,
+      "forced colours: the dash still shows",
+    );
+    assert.equal(forced.on.tick, true, "forced colours: the tick still shows");
+    await page.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test("In a browser, a long AlertDialogContent stays inside a 400px-tall viewport and scrolls to its actions", async (t) => {
+  const browser = await launchChromiumOrSkip(t);
+  if (!browser) {
+    return;
+  }
+  try {
+    const h = React.createElement;
+    const {
+      AlertDialogContent,
+      AlertDialogHeader,
+      AlertDialogTitle,
+      AlertDialogDescription,
+      AlertDialogFooter,
+      AlertDialogAction,
+      AlertDialogCancel,
+    } = loadTsModule("packages/ui/src/components/ui/alert-dialog.tsx");
+    // The content only mounts inside an open portal, so this renders the class the wrapper
+    // hands to Radix on the <div role="alertdialog"> Radix makes of it.
+    const contentClass = AlertDialogContent({ children: null }).props
+      .children[1].props.className;
+    // Title, description and buttons are Radix parts too: render their props on plain tags.
+    const asTag = (tag, element, extra, children) => {
+      const { children: _children, ...props } = element.props;
+      return h(tag, { ...props, ...extra }, children);
+    };
+    const longText = Array.from(
+      { length: 40 },
+      (_, i) =>
+        `Dòng ${String(i + 1)}: xóa hồ sơ ứng viên này sẽ gỡ luôn điểm đánh giá và ghi chú của người phỏng vấn.`,
+    ).join(" ");
+    const body = h(
+      React.Fragment,
+      null,
+      h(
+        AlertDialogHeader,
+        null,
+        asTag("h2", AlertDialogTitle({}), {}, "Xóa hồ sơ?"),
+        asTag("p", AlertDialogDescription({}), {}, longText),
+      ),
+      h(
+        AlertDialogFooter,
+        null,
+        asTag("button", AlertDialogCancel({}), { type: "button" }, "Hủy"),
+        asTag(
+          "button",
+          AlertDialogAction({ variant: "destructive" }),
+          { id: "action", type: "button" },
+          "Xóa",
+        ),
+      ),
+    );
+    const oldClass = contentClass
+      .split(/\s+/u)
+      .filter(
+        (token) =>
+          !["max-h-[90dvh]", "overflow-y-auto", "overscroll-contain"].includes(
+            token,
+          ),
+      )
+      .join(" ");
+    const markup = renderToStaticMarkup(
+      h(
+        "main",
+        null,
+        h(
+          "div",
+          { id: "fixed", role: "alertdialog", className: contentClass },
+          body,
+        ),
+        h(
+          "div",
+          { id: "old", role: "alertdialog", className: oldClass, hidden: true },
+          body,
+        ),
+      ),
+    );
+    const css = await compileReferenceCssFor(markup);
+    const page = await browser.newPage({
+      viewport: { width: 800, height: 400 },
+    });
+    await page.setContent(
+      `<!doctype html><html lang="vi"><head><style>${css}</style></head><body>${markup}</body></html>`,
+    );
+    const measure = (id) =>
+      page.evaluate((dialogId) => {
+        for (const el of document.querySelectorAll("[role=alertdialog]")) {
+          el.hidden = el.id !== dialogId;
+        }
+        const dialog = document.getElementById(dialogId);
+        const rect = dialog.getBoundingClientRect();
+        return {
+          top: rect.top,
+          bottom: rect.bottom,
+          scrollHeight: dialog.scrollHeight,
+          clientHeight: dialog.clientHeight,
+          overflowY: getComputedStyle(dialog).overflowY,
+          viewport: window.innerHeight,
+        };
+      }, id);
+
+    const before = await measure("old");
+    assert(
+      before.top < 0 && before.bottom > before.viewport,
+      `without the cap the long dialog runs past both edges (${String(before.top)}..${String(before.bottom)})`,
+    );
+
+    const after = await measure("fixed");
+    assert(
+      after.top >= 0,
+      `top edge stays in the viewport (${String(after.top)})`,
+    );
+    assert(
+      after.bottom <= after.viewport,
+      `bottom edge stays in the viewport (${String(after.bottom)} > ${String(after.viewport)})`,
+    );
+    assert.equal(after.overflowY, "auto");
+    assert(
+      after.scrollHeight > after.clientHeight,
+      "the long content overflows the capped box, so it scrolls",
+    );
+
+    const action = await page.evaluate(() => {
+      const dialog = document.getElementById("fixed");
+      const button = dialog.querySelector("#action");
+      const startedHidden =
+        button.getBoundingClientRect().top >=
+        dialog.getBoundingClientRect().bottom;
+      button.scrollIntoView({ block: "nearest" });
+      const box = dialog.getBoundingClientRect();
+      const rect = button.getBoundingClientRect();
+      return {
+        startedHidden,
+        scrolled: dialog.scrollTop,
+        inside:
+          rect.top >= box.top - 0.5 &&
+          rect.bottom <= box.bottom + 0.5 &&
+          rect.bottom <= window.innerHeight + 0.5,
+      };
+    });
+    assert(action.startedHidden, "the action starts below the fold");
+    assert(action.scrolled > 0, "the dialog itself scrolls");
+    assert(
+      action.inside,
+      "the action scrolls into view inside the dialog and viewport",
+    );
+    await page.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test("In a browser, long DropdownMenu, Popover and Select content stays inside a 400px-tall viewport and scrolls to its last item", async (t) => {
+  const browser = await launchChromiumOrSkip(t);
+  if (!browser) {
+    return;
+  }
+  try {
+    const h = React.createElement;
+    const { DropdownMenuContent, DropdownMenuItem } = loadTsModule(
+      "packages/ui/src/components/ui/dropdown-menu.tsx",
+    );
+    const { PopoverContent } = loadTsModule(
+      "packages/ui/src/components/ui/popover.tsx",
+    );
+    const { SelectContent, SelectItem } = loadTsModule(
+      "packages/ui/src/components/ui/select.tsx",
+    );
+    // The contents only mount inside an open portal. Render the class each wrapper hands
+    // to Radix on a fixed box placed as Radix's popper would (under a trigger at 40px),
+    // with the available-height variable Radix sets there: 400 - 40 - 6 = 354px.
+    const contentClass = (element) => element.props.children.props.className;
+    const asRadixItem = (element, extra, text) => {
+      const { children: _children, ...props } = element.props;
+      return h("div", { ...props, ...extra, tabIndex: -1 }, text);
+    };
+    const labels = Array.from(
+      { length: 24 },
+      (_, i) => `Mục ${String(i + 1)}: chuyển hồ sơ sang vòng phỏng vấn`,
+    );
+    // Radix's popper sets the variable to the room between the trigger and the edge.
+    const popperBox = (id, className, variable, extra, children, top = 46) =>
+      h(
+        "div",
+        {
+          id,
+          className,
+          hidden: true,
+          style: {
+            position: "fixed",
+            top: `${String(top)}px`,
+            left: "16px",
+            [variable]: `${String(400 - top)}px`,
+          },
+          ...extra,
+        },
+        ...children,
+      );
+    const dropdownClass = contentClass(DropdownMenuContent({ children: null }));
+    const popoverClass = contentClass(PopoverContent({ children: null }));
+    const selectClass = contentClass(SelectContent({ children: null }));
+    const withoutCap = (className, extra) =>
+      [
+        ...className
+          .split(/\s+/u)
+          .filter(
+            (token) =>
+              !token.startsWith("max-h-") &&
+              !["overflow-y-auto", "overscroll-contain"].includes(token),
+          ),
+        ...extra,
+      ].join(" ");
+    const menuItems = labels.map((label, i) =>
+      asRadixItem(
+        DropdownMenuItem({ children: null }),
+        { role: "menuitem", "data-last": i === labels.length - 1 ? "" : null },
+        label,
+      ),
+    );
+    const popoverBody = h(
+      React.Fragment,
+      null,
+      ...labels.map((label) => h("p", null, label)),
+      h("button", { type: "button", "data-last": "" }, "Lưu"),
+    );
+    const selectItems = labels.map((label, i) =>
+      asRadixItem(
+        SelectItem({ value: String(i), children: null }),
+        { role: "option", "data-last": i === labels.length - 1 ? "" : null },
+        label,
+      ),
+    );
+    const markup = renderToStaticMarkup(
+      h(
+        "main",
+        null,
+        popperBox(
+          "dropdown",
+          dropdownClass,
+          "--radix-dropdown-menu-content-available-height",
+          { role: "menu", "data-state": "open" },
+          menuItems,
+        ),
+        popperBox(
+          "dropdown-old",
+          withoutCap(dropdownClass, ["overflow-hidden"]),
+          "--radix-dropdown-menu-content-available-height",
+          { role: "menu", "data-state": "open" },
+          menuItems,
+        ),
+        popperBox(
+          "popover",
+          popoverClass,
+          "--radix-popover-content-available-height",
+          { role: "dialog", "data-state": "open", "data-side": "bottom" },
+          [popoverBody],
+        ),
+        popperBox(
+          "popover-old",
+          withoutCap(popoverClass, []),
+          "--radix-popover-content-available-height",
+          { role: "dialog", "data-state": "open", "data-side": "bottom" },
+          [popoverBody],
+        ),
+        // A trigger low on the screen leaves 200px, less than the 20rem ceiling.
+        popperBox(
+          "select",
+          selectClass,
+          "--radix-select-content-available-height",
+          { role: "listbox", "data-state": "open", "data-side": "bottom" },
+          selectItems,
+          200,
+        ),
+        popperBox(
+          "select-old",
+          withoutCap(selectClass, ["max-h-80", "overflow-y-auto"]),
+          "--radix-select-content-available-height",
+          { role: "listbox", "data-state": "open", "data-side": "bottom" },
+          selectItems,
+          200,
+        ),
+        popperBox(
+          "select-roomy",
+          selectClass,
+          "--radix-select-content-available-height",
+          { role: "listbox", "data-state": "open", "data-side": "bottom" },
+          selectItems,
+        ),
+      ),
+    );
+    const css = await compileReferenceCssFor(markup);
+    const page = await browser.newPage({
+      viewport: { width: 800, height: 400 },
+    });
+    // The open animation scales the box; drop it so the measured box is the settled one.
+    await page.setContent(
+      `<!doctype html><html lang="vi"><head><style>${css}</style><style>*{animation:none!important;transition:none!important}</style></head><body>${markup}</body></html>`,
+    );
+    const measure = (id) =>
+      page.evaluate((boxId) => {
+        for (const el of document.querySelectorAll("main > div")) {
+          el.hidden = el.id !== boxId;
+        }
+        const box = document.getElementById(boxId);
+        const rect = box.getBoundingClientRect();
+        const last = box.querySelector("[data-last]");
+        const startedHidden = last.getBoundingClientRect().top >= rect.bottom;
+        last.scrollIntoView({ block: "nearest" });
+        const lastRect = last.getBoundingClientRect();
+        const after = box.getBoundingClientRect();
+        return {
+          top: rect.top,
+          bottom: rect.bottom,
+          overflowY: getComputedStyle(box).overflowY,
+          scrollHeight: box.scrollHeight,
+          clientHeight: box.clientHeight,
+          scrolled: box.scrollTop,
+          startedHidden,
+          lastInside:
+            lastRect.top >= after.top - 0.5 &&
+            lastRect.bottom <= after.bottom + 0.5 &&
+            lastRect.bottom <= window.innerHeight + 0.5,
+          viewport: window.innerHeight,
+        };
+      }, id);
+
+    for (const id of ["dropdown", "popover", "select"]) {
+      const before = await measure(`${id}-old`);
+      assert(
+        before.bottom > before.viewport,
+        `${id}: without the cap the long content runs past the bottom edge (${String(before.bottom)})`,
+      );
+      const after = await measure(id);
+      assert(after.top >= 0, `${id}: top edge stays on screen`);
+      assert(
+        after.bottom <= after.viewport + 0.5,
+        `${id}: bottom edge stays on screen (${String(after.bottom)} > ${String(after.viewport)})`,
+      );
+      assert.equal(after.overflowY, "auto", `${id}: the box scrolls`);
+      assert(
+        after.scrollHeight > after.clientHeight,
+        `${id}: the long content overflows the capped box`,
+      );
+      assert(after.startedHidden, `${id}: the last item starts below the fold`);
+      assert(after.scrolled > 0, `${id}: the box itself scrolls`);
+      assert(after.lastInside, `${id}: the last item scrolls into view`);
+    }
+    // With 354px of room the Select keeps its 20rem ceiling.
+    const roomy = await measure("select-roomy");
+    assert(
+      Math.abs(roomy.bottom - roomy.top - 320) <= 0.5,
+      `select: 20rem tall when there is room (${String(roomy.bottom - roomy.top)})`,
+    );
+    await page.close();
+  } finally {
+    await browser.close();
+  }
 });
