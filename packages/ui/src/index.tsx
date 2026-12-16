@@ -3,29 +3,216 @@
 import { FluentProvider } from "@fluentui/react-provider";
 import { Button } from "@fluentui/react-button";
 import { Text } from "@fluentui/react-text";
-import { webDarkTheme, webLightTheme } from "@fluentui/react-theme";
+import { webDarkTheme, webLightTheme, type Theme } from "@fluentui/react-theme";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useState,
   type PropsWithChildren,
 } from "react";
 import { Cross2Icon, InfoCircledIcon, ReloadIcon } from "@radix-ui/react-icons";
 import {
+  applyDisplayPreferences,
+  defaultDisplayPreferences,
   initialPresentation,
+  loadDisplayPreferences,
+  nextDisplayPreferences,
   readPresentation,
+  resolveEffectiveTheme,
+  saveDisplayPreferences,
+  type DensityChoice,
+  type DisplayPreferences,
+  type FontScale,
   type PresentationPreference,
+  type ResolvedTheme,
+  type ThemeChoice,
+  type UIAppearance,
 } from "./presentation";
 
 export { Button, Text };
 export * from "./controls";
 export * from "./presentation";
 
+const DARK_COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)";
+
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+const FONT_SCALE_MULTIPLIERS: Record<FontScale, number> = {
+  normal: 1,
+  large: 1.125,
+  xlarge: 1.25,
+};
+
+const SCALED_TYPOGRAPHY_KEYS = [
+  "fontSizeBase100",
+  "fontSizeBase200",
+  "fontSizeBase300",
+  "fontSizeBase400",
+  "fontSizeBase500",
+  "fontSizeBase600",
+  "lineHeightBase100",
+  "lineHeightBase200",
+  "lineHeightBase300",
+  "lineHeightBase400",
+  "lineHeightBase500",
+  "lineHeightBase600",
+] as const;
+
+export interface ResolveFluentThemeInput {
+  appearance?: UIAppearance | undefined;
+  dark: boolean;
+  highContrast?: boolean | undefined;
+  fontScale?: FontScale | undefined;
+}
+
+function scalePxToken(value: string, multiplier: number): string {
+  const match = /^(\d+(?:\.\d+)?)px$/u.exec(value.trim());
+  if (!match?.[1]) return value;
+  const scaled = Number.parseFloat(match[1]) * multiplier;
+  const formatted = Number.isInteger(scaled)
+    ? String(scaled)
+    : Number(scaled.toFixed(2)).toString();
+  return `${formatted}px`;
+}
+
+export function resolveFluentTheme({
+  appearance = "default",
+  dark,
+  highContrast = false,
+  fontScale = "normal",
+}: ResolveFluentThemeInput): Theme {
+  const baseTheme: Theme = dark
+    ? webDarkTheme
+    : appearance === "default" && !highContrast
+      ? { ...webLightTheme, colorNeutralBackground1: "#fcfcfd" }
+      : webLightTheme;
+
+  const theme: Theme = {
+    ...baseTheme,
+    fontFamilyBase:
+      appearance === "reference"
+        ? '"Inter", sans-serif'
+        : '"CV System", "Segoe UI", Arial, sans-serif',
+  };
+
+  // Known limits of high contrast here:
+  // - colorNeutralForeground3 keeps Fluent's value (#616161 on white, about 6.2:1), below the
+  //   AAA 7:1 that the v2 tokens in tokens.css meet, also when highContrast is on. Live
+  //   screens remap it to --readable-muted; other Fluent controls show the Fluent value.
+  // - On live screens `.live-workspace` (apps/desktop/src/reference-live.css) remaps the Fluent
+  //   colour variables to the reference tokens, so the values below never reach those controls;
+  //   high contrast arrives there only through the v2 reference tokens under html[data-ui="v2"].
+  if (highContrast) {
+    Object.assign(
+      theme,
+      dark
+        ? {
+            colorNeutralBackground1: "#000000",
+            colorNeutralBackground2: "#0a0a0a",
+            colorNeutralForeground1: "#ffffff",
+            colorNeutralForeground2: "#ffffff",
+            colorNeutralStroke1: "#ffffff",
+            colorNeutralStroke2: "#ffffff",
+            colorBrandBackground: "#9ec5ff",
+            colorBrandBackgroundHover: "#c4ddff",
+            colorBrandBackgroundPressed: "#7faeff",
+            colorBrandStroke1: "#9ec5ff",
+            colorCompoundBrandStroke: "#9ec5ff",
+            colorCompoundBrandForeground1: "#9ec5ff",
+            colorNeutralForegroundOnBrand: "#000000",
+            ...(appearance === "reference"
+              ? { borderRadiusMedium: "12px" }
+              : {}),
+          }
+        : {
+            colorNeutralBackground1: "#ffffff",
+            colorNeutralBackground2: "#f5f5f5",
+            colorNeutralForeground1: "#000000",
+            colorNeutralForeground2: "#000000",
+            colorNeutralStroke1: "#000000",
+            colorNeutralStroke2: "#000000",
+            colorBrandBackground: "#002395",
+            colorBrandBackgroundHover: "#00145c",
+            colorBrandBackgroundPressed: "#000e42",
+            colorBrandStroke1: "#002395",
+            colorCompoundBrandStroke: "#002395",
+            colorCompoundBrandForeground1: "#002395",
+            colorNeutralForegroundOnBrand: "#ffffff",
+            ...(appearance === "reference"
+              ? { borderRadiusMedium: "12px" }
+              : {}),
+          },
+    );
+  } else if (appearance === "reference") {
+    Object.assign(
+      theme,
+      dark
+        ? {
+            colorNeutralBackground1: "#0c0f16",
+            colorNeutralBackground2: "#141923",
+            colorNeutralBackground3: "#1c2230",
+            colorNeutralForeground1: "#f1f5f9",
+            colorNeutralForeground2: "#c4cedd",
+            colorNeutralStroke1: "#6c7990",
+            colorNeutralStroke2: "#2d3748",
+            colorBrandBackground: "#1e49c9",
+            colorBrandBackgroundHover: "#193ea8",
+            colorBrandBackgroundPressed: "#14338c",
+            colorBrandStroke1: "#7faeff",
+            colorCompoundBrandStroke: "#7faeff",
+            colorCompoundBrandForeground1: "#7faeff",
+            colorNeutralForegroundOnBrand: "#ffffff",
+            borderRadiusMedium: "12px",
+          }
+        : {
+            colorNeutralBackground1: "rgb(253, 253, 255)",
+            colorBrandBackground: "#003eb8",
+            colorBrandBackgroundHover: "#0032a0",
+            colorCompoundBrandStroke: "#003eb8",
+            colorCompoundBrandForeground1: "#003eb8",
+            borderRadiusMedium: "12px",
+          },
+    );
+  }
+
+  const multiplier = FONT_SCALE_MULTIPLIERS[fontScale];
+  if (multiplier !== 1) {
+    for (const key of SCALED_TYPOGRAPHY_KEYS) {
+      theme[key] = scalePxToken(baseTheme[key], multiplier);
+    }
+  }
+
+  return theme;
+}
+
 const PresentationContext = createContext<{
   preference: PresentationPreference;
   change: (value: unknown) => void;
+  setTheme: (theme: ThemeChoice) => void;
 } | null>(null);
+
+export interface DisplayPreferencesContextValue {
+  preferences: DisplayPreferences;
+  resolvedTheme: ResolvedTheme;
+  setPreferences: (
+    next:
+      DisplayPreferences | ((prev: DisplayPreferences) => DisplayPreferences),
+  ) => void;
+  updatePreferences: (
+    patch:
+      | Partial<DisplayPreferences>
+      | ((prev: DisplayPreferences) => DisplayPreferences),
+  ) => void;
+  resetPreferences: () => void;
+}
+
+export const DisplayPreferencesContext =
+  createContext<DisplayPreferencesContextValue | null>(null);
 
 export function usePresentation() {
   const context = useContext(PresentationContext);
@@ -33,67 +220,247 @@ export function usePresentation() {
   return context;
 }
 
+export function useDisplayPreferences() {
+  const context = useContext(DisplayPreferencesContext);
+  if (!context) throw new Error("UI_PROVIDER_REQUIRED");
+  return context;
+}
+
+export interface UIProviderProps {
+  appearance?: UIAppearance | undefined;
+  persist?: boolean | undefined;
+  initial?:
+    | {
+        theme?: ThemeChoice | undefined;
+        density?: DensityChoice | undefined;
+      }
+    | undefined;
+}
+
+function resolveInitialPreferences(
+  appearance: UIAppearance,
+  initial: UIProviderProps["initial"],
+): DisplayPreferences {
+  const loaded = loadDisplayPreferences(
+    undefined,
+    defaultDisplayPreferences(appearance),
+  );
+  if (initial?.theme !== undefined) {
+    const validated = readPresentation({
+      theme: initial.theme,
+      density: initialPresentation.density,
+    });
+    return { ...loaded, theme: validated.theme };
+  }
+  return loaded;
+}
+
+function resolveInitialDensity(
+  initial: UIProviderProps["initial"],
+): DensityChoice {
+  if (initial?.density === undefined) return initialPresentation.density;
+  return readPresentation({
+    theme: initialPresentation.theme,
+    density: initial.density,
+  }).density;
+}
+
+function getDarkMediaQuery(): MediaQueryList | null {
+  if (typeof window === "undefined") return null;
+  const browserWindow = window as Partial<Pick<Window, "matchMedia">>;
+  if (typeof browserWindow.matchMedia !== "function") return null;
+  try {
+    return browserWindow.matchMedia(DARK_COLOR_SCHEME_QUERY);
+  } catch {
+    return null;
+  }
+}
+
 export function UIProvider({
   children,
   appearance = "default",
-}: PropsWithChildren<{ appearance?: "default" | "reference" }>) {
-  const [preference, setPreference] = useState(initialPresentation);
-  const [systemDark, setSystemDark] = useState(false);
+  persist = true,
+  initial,
+}: PropsWithChildren<UIProviderProps>) {
+  const [preferences, setPreferencesState] = useState<DisplayPreferences>(() =>
+    resolveInitialPreferences(appearance, initial),
+  );
+  const [persistRevision, setPersistRevision] = useState(0);
+  const [density, setDensity] = useState<DensityChoice>(() =>
+    resolveInitialDensity(initial),
+  );
+  const [systemDark, setSystemDark] = useState<boolean>(
+    () => getDarkMediaQuery()?.matches ?? false,
+  );
+
   useEffect(() => {
-    const preference = window.matchMedia("(prefers-color-scheme: dark)");
+    const media = getDarkMediaQuery();
+    if (!media) return;
     const update = () => {
-      setSystemDark(preference.matches);
+      setSystemDark(media.matches);
     };
     update();
-    preference.addEventListener("change", update);
+    if (preferences.theme !== "system") return;
+    media.addEventListener("change", update);
     return () => {
-      preference.removeEventListener("change", update);
+      media.removeEventListener("change", update);
     };
-  }, []);
-  const dark =
-    appearance !== "reference" &&
-    (preference.theme === "system" ? systemDark : preference.theme === "dark");
-  const theme = dark
-    ? webDarkTheme
-    : { ...webLightTheme, colorNeutralBackground1: "#fcfcfd" };
+  }, [preferences.theme]);
+
+  const resolvedTheme = resolveEffectiveTheme(preferences.theme, systemDark);
+  const dark = resolvedTheme === "dark";
+
+  useIsomorphicLayoutEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    const previous = {
+      dark: root.classList.contains("dark"),
+      highContrast: root.classList.contains("high-contrast"),
+      theme: root.dataset["theme"],
+      fontScale: root.dataset["fontScale"],
+      reducedMotion: root.dataset["reducedMotion"],
+      colorScheme: root.style.colorScheme,
+    };
+    applyDisplayPreferences({ ...preferences, theme: resolvedTheme });
+    return () => {
+      root.classList.toggle("dark", previous.dark);
+      root.classList.toggle("high-contrast", previous.highContrast);
+      if (previous.theme === undefined) delete root.dataset["theme"];
+      else root.dataset["theme"] = previous.theme;
+      if (previous.fontScale === undefined) delete root.dataset["fontScale"];
+      else root.dataset["fontScale"] = previous.fontScale;
+      if (previous.reducedMotion === undefined) {
+        delete root.dataset["reducedMotion"];
+      } else {
+        root.dataset["reducedMotion"] = previous.reducedMotion;
+      }
+      root.style.colorScheme = previous.colorScheme;
+    };
+  }, [preferences, resolvedTheme]);
+
+  useEffect(() => {
+    if (!persist || persistRevision === 0) return;
+    saveDisplayPreferences(preferences);
+  }, [persist, persistRevision, preferences]);
+
+  const setPreferences = useCallback(
+    (
+      next:
+        DisplayPreferences | ((prev: DisplayPreferences) => DisplayPreferences),
+    ) => {
+      setPreferencesState((prev) =>
+        nextDisplayPreferences(appearance, prev, { type: "set", next }),
+      );
+      setPersistRevision((revision) => revision + 1);
+    },
+    [appearance],
+  );
+
+  const updatePreferences = useCallback(
+    (
+      patch:
+        | Partial<DisplayPreferences>
+        | ((prev: DisplayPreferences) => DisplayPreferences),
+    ) => {
+      setPreferencesState((prev) =>
+        nextDisplayPreferences(appearance, prev, { type: "update", patch }),
+      );
+      setPersistRevision((revision) => revision + 1);
+    },
+    [appearance],
+  );
+
+  const resetPreferences = useCallback(() => {
+    setPreferencesState((prev) =>
+      nextDisplayPreferences(appearance, prev, { type: "reset" }),
+    );
+    setPersistRevision((revision) => revision + 1);
+  }, [appearance]);
+
+  const changePresentation = useCallback(
+    (value: unknown) => {
+      const next = readPresentation(value);
+      setDensity(next.density);
+      updatePreferences({ theme: next.theme });
+    },
+    [updatePreferences],
+  );
+
+  const setPresentationTheme = useCallback(
+    (theme: ThemeChoice) => {
+      const next = readPresentation({
+        theme,
+        density: initialPresentation.density,
+      });
+      updatePreferences({ theme: next.theme });
+    },
+    [updatePreferences],
+  );
+
+  const preference = useMemo<PresentationPreference>(
+    () => ({ theme: preferences.theme, density }),
+    [preferences.theme, density],
+  );
+
+  const presentationValue = useMemo(
+    () => ({
+      preference,
+      change: changePresentation,
+      setTheme: setPresentationTheme,
+    }),
+    [preference, changePresentation, setPresentationTheme],
+  );
+
+  const displayPreferencesValue = useMemo<DisplayPreferencesContextValue>(
+    () => ({
+      preferences,
+      resolvedTheme,
+      setPreferences,
+      updatePreferences,
+      resetPreferences,
+    }),
+    [
+      preferences,
+      resolvedTheme,
+      setPreferences,
+      updatePreferences,
+      resetPreferences,
+    ],
+  );
+
+  const fluentTheme = useMemo(
+    () =>
+      resolveFluentTheme({
+        appearance,
+        dark,
+        highContrast: preferences.highContrast,
+        fontScale: preferences.fontScale,
+      }),
+    [appearance, dark, preferences.highContrast, preferences.fontScale],
+  );
+
+  const providerClassName = [
+    "cv-theme",
+    appearance === "reference" ? "cv-reference-theme" : null,
+    preferences.highContrast ? "high-contrast" : null,
+  ]
+    .filter((token): token is string => token !== null)
+    .join(" ");
+
   return (
-    <PresentationContext.Provider
-      value={{
-        preference,
-        change: (value) => {
-          setPreference(readPresentation(value));
-        },
-      }}
-    >
-      <FluentProvider
-        theme={{
-          ...theme,
-          fontFamilyBase:
-            appearance === "reference"
-              ? '"Inter", sans-serif'
-              : '"CV System", "Segoe UI", Arial, sans-serif',
-          ...(appearance === "reference"
-            ? {
-                colorNeutralBackground1: "rgb(253, 253, 255)",
-                colorBrandBackground: "#003eb8",
-                colorBrandBackgroundHover: "#0032a0",
-                colorCompoundBrandStroke: "#003eb8",
-                colorCompoundBrandForeground1: "#003eb8",
-                borderRadiusMedium: "12px",
-              }
-            : {}),
-        }}
-        className={
-          appearance === "reference"
-            ? "cv-theme cv-reference-theme"
-            : "cv-theme"
-        }
-        data-theme={dark ? "dark" : "light"}
-        data-density={preference.density}
-      >
-        {children}
-      </FluentProvider>
-    </PresentationContext.Provider>
+    <DisplayPreferencesContext.Provider value={displayPreferencesValue}>
+      <PresentationContext.Provider value={presentationValue}>
+        <FluentProvider
+          theme={fluentTheme}
+          className={providerClassName}
+          data-theme={resolvedTheme}
+          data-density={preference.density}
+          data-high-contrast={preferences.highContrast ? "true" : "false"}
+        >
+          {children}
+        </FluentProvider>
+      </PresentationContext.Provider>
+    </DisplayPreferencesContext.Provider>
   );
 }
 

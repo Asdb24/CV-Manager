@@ -87,7 +87,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           foreach ($test in 'candidate-contracts', 'candidate-read-retry', 'company-state',
-            'desktop-access', 'desktop-repairs', 'position-contracts', 'presentation', 'session-forbidden',
+            'desktop-access', 'desktop-repairs', 'position-contracts', 'presentation', 'ui-tokens', 'session-forbidden',
             'screening-orchestrator', 'session-persistence', 'session-state', 'ui-format', 'ui-navigation',
             'ui-progress', 'ui-review-draft', 'ui-compare', 'integrity-labels', 'timeline-view', 'blind-view', 'fairness-view', 'erasure-view', 'report-print', 'first-run-setup', 'models-view', 'backup-view') {
             node "tests/$test.mjs"

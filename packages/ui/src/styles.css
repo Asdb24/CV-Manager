@@ -1,4 +1,5 @@
 @import "./design.css";
+@import "./tokens.css";
 /* Shared shell tokens extend the official Fluent theme, without replacing its controls. */
 * {
   box-sizing: border-box;
