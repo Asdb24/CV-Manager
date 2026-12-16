@@ -1857,6 +1857,75 @@ test("SSR QuickPositionFormContent enforces disabledFocusable on pending & empty
   assert.ok(partialPositionHtml.includes("Bắt đầu lại từ đầu"));
 });
 
+test("SSR quick position: a locked company step neither waits on nor announces the company list", () => {
+  const lockedCheckpoint = {
+    ...createQuickCreateCheckpoint(makeKeyGenerator("locked")),
+    companyId: "comp-locked",
+    companyName: "Công ty Đã Chọn",
+    positionId: "pos-locked",
+    positionRevision: 1,
+  };
+  const submitOf = (html) =>
+    extractElementsByTag(html, "button").find(
+      (el) => el.attrs.type === "submit",
+    );
+
+  for (const listState of [
+    { companiesLoading: true, companiesError: null },
+    { companiesLoading: false, companiesError: "Chưa tải được công ty." },
+  ]) {
+    const lockedHtml = renderWithUi(
+      React.createElement(
+        QuickPositionFormContent,
+        baseFormProps({
+          companies: [],
+          checkpoint: lockedCheckpoint,
+          ...listState,
+        }),
+      ),
+    );
+    const submit = submitOf(lockedHtml);
+    assert.ok(submit, "locked company step must still render submit");
+    assert.equal(
+      "aria-disabled" in submit.attrs &&
+        submit.attrs["aria-disabled"] === "true",
+      false,
+      `submit must not wait on the company list once the company step is locked (${JSON.stringify(listState)})`,
+    );
+    assert.equal(lockedHtml.includes("Đang tải danh sách công ty"), false);
+    assert.equal(lockedHtml.includes("Chưa tải được công ty."), false);
+  }
+
+  // The same list states still hold back submit while the company step is open.
+  const openHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({ companies: [], companiesLoading: true }),
+    ),
+  );
+  assert.equal(submitOf(openHtml)?.attrs["aria-disabled"], "true");
+
+  // The dialog itself starts without loading the list when reopened on a locked checkpoint.
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+  const dialogHtml = renderWithUi(
+    React.createElement(QuickPositionDialog, {
+      open: true,
+      session,
+      permissions: ["position.read", "position.write"],
+      defaultCompanyId: "comp-locked",
+      checkpoint: lockedCheckpoint,
+      onOpenChange: () => {},
+      onCreated: () => {},
+    }),
+  );
+  assert.ok(dialogHtml.includes("Công ty Đã Chọn"));
+  assert.equal(dialogHtml.includes("Đang tải danh sách công ty"), false);
+  const dialogSubmit = submitOf(dialogHtml);
+  assert.ok(dialogSubmit);
+  assert.equal(dialogSubmit.attrs["aria-disabled"] === "true", false);
+  assert.ok(dialogHtml.includes("Tiếp tục lưu JD"));
+});
+
 test("SSR PositionWorkspace enforces canRead && canQuickCreate gating, bare <h2> for read-only users, and quick-position-contents in reference mode (New #5)", () => {
   // Case A: position.write WITHOUT position.read -> denied notice only, ZERO "Tạo vị trí nhanh" (#11)
   const writeOnly = makeSessionAndAccess(["position.write", "company.write"]);

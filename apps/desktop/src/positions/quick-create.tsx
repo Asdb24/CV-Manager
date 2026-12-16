@@ -134,6 +134,7 @@ export type QuickPositionFormContentProps = {
   submitButtonRef?: RefObject<HTMLButtonElement | null>;
   errorSummaryRef?: RefObject<HTMLDivElement | null>;
   closeConfirmRef?: RefObject<HTMLDivElement | null>;
+  titleRef?: RefObject<HTMLHeadingElement | null>;
   onSubmit?: () => void;
   onRequestClose?: () => void;
   onConfirmPartialClose?: () => void;
@@ -198,6 +199,7 @@ export function QuickPositionFormContent({
   submitButtonRef,
   errorSummaryRef,
   closeConfirmRef,
+  titleRef,
   onSubmit,
   onRequestClose,
   onConfirmPartialClose,
@@ -285,10 +287,11 @@ export function QuickPositionFormContent({
     checkpoint.companyId !== null &&
     checkpoint.positionId !== null;
 
+  // Once the company step is locked the list is no longer used, so its loading
+  // or failure must not hold back the remaining steps.
   const submitDisabled =
     pending ||
-    companiesLoading ||
-    companiesError !== null ||
+    (!companyLocked && (companiesLoading || companiesError !== null)) ||
     effectiveSearchHasNoMatches ||
     (effectiveCompanyMode === "existing" &&
       !companyLocked &&
@@ -313,16 +316,23 @@ export function QuickPositionFormContent({
     statusAnnouncement ??
     (pending
       ? "Đang lưu thông tin vị trí..."
-      : companiesLoading
-        ? "Đang tải danh sách công ty..."
-        : loadingMoreCompanies
-          ? "Đang tải thêm danh sách công ty..."
-          : "");
+      : companyLocked
+        ? ""
+        : companiesLoading
+          ? "Đang tải danh sách công ty..."
+          : loadingMoreCompanies
+            ? "Đang tải thêm danh sách công ty..."
+            : "");
 
   return (
     <>
       <header className="quick-position-header">
-        <h2 id={titleId} className="quick-position-title">
+        <h2
+          ref={titleRef}
+          id={titleId}
+          tabIndex={-1}
+          className="quick-position-title quick-position-focus-heading"
+        >
           Tạo vị trí nhanh
         </h2>
         <p id={descriptionId} className="quick-position-description">
@@ -1106,6 +1116,7 @@ function QuickPositionDialogPanel({
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
   const closeConfirmRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const loadMoreControllerRef = useRef<AbortController | null>(null);
   const skipRestoreFocusRef = useRef(false);
   const selectedCompanyRef = useRef<Company | null>(null);
@@ -1116,6 +1127,9 @@ function QuickPositionDialogPanel({
     () => createQuickCreateCheckpoint(),
   );
   const checkpoint = checkpointProp ?? localCheckpoint;
+  // The company list serves only the company step; once it is locked the list
+  // is neither loaded nor waited on.
+  const companyStepLocked = checkpoint.companyId !== null;
   const updateCheckpoint = (next: QuickCreateCheckpoint) => {
     if (onCheckpointChange) {
       onCheckpointChange(next);
@@ -1133,7 +1147,9 @@ function QuickPositionDialogPanel({
   const [companiesNextAfter, setCompaniesNextAfter] = useState<string | null>(
     null,
   );
-  const [companiesLoading, setCompaniesLoading] = useState(true);
+  const [companiesLoading, setCompaniesLoading] = useState(
+    () => !companyStepLocked,
+  );
   const [loadingMoreCompanies, setLoadingMoreCompanies] = useState(false);
   const [companiesError, setCompaniesError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
@@ -1258,14 +1274,22 @@ function QuickPositionDialogPanel({
 
   // If company.write is revoked while the dialog is open, fall back to existing-company mode.
   useEffect(() => {
-    if (!canCreateCompany && companyMode === "new" && !checkpoint.companyId) {
+    if (!canCreateCompany && companyMode === "new" && !companyStepLocked) {
       setCompanyMode("existing");
     }
-  }, [canCreateCompany, companyMode, checkpoint.companyId]);
+  }, [canCreateCompany, companyMode, companyStepLocked]);
 
-  // Load active companies matching the debounced search query (and on manual retry).
+  // Load active companies matching the debounced search query (and on manual retry),
+  // only while the company step is still open.
   useEffect(() => {
     loadMoreControllerRef.current?.abort();
+    if (companyStepLocked) {
+      setCompaniesLoading(false);
+      setCompaniesError(null);
+      setLoadMoreError(null);
+      setLoadingMoreCompanies(false);
+      return;
+    }
     const controller = new AbortController();
     const ticket = session.ticket();
     const repo = new CompanyRepository(session);
@@ -1336,7 +1360,7 @@ function QuickPositionDialogPanel({
               }
               return items[0]?.id ?? "";
             });
-          } else if (canCreateCompany && !checkpoint.companyId) {
+          } else if (canCreateCompany) {
             setCompanyMode("new");
             setExistingCompanyId("");
           } else {
@@ -1381,11 +1405,17 @@ function QuickPositionDialogPanel({
     canCreateCompany,
     debouncedCompanySearch,
     loadAttempt,
-    checkpoint.companyId,
+    companyStepLocked,
   ]);
 
   async function handleLoadMoreCompanies() {
-    if (!companiesNextAfter || loadingMoreCompanies || pending) return;
+    if (
+      !companiesNextAfter ||
+      loadingMoreCompanies ||
+      pending ||
+      companyStepLocked
+    )
+      return;
     loadMoreControllerRef.current?.abort();
     const controller = new AbortController();
     loadMoreControllerRef.current = controller;
@@ -1691,17 +1721,22 @@ function QuickPositionDialogPanel({
     setReferenceDate("");
     setJdStatus("approved");
     setAdvancedOpen(false);
-    setCompanyMode(
-      companies.length > 0 || !canCreateCompany ? "existing" : "new",
-    );
     setSelectedCompanyOption(null);
     selectedCompanyRef.current = null;
-    setExistingCompanyId(
-      defaultCompanyId && companies.some((item) => item.id === defaultCompanyId)
-        ? defaultCompanyId
-        : (companies[0]?.id ?? defaultCompanyId ?? ""),
-    );
+    // The reset reopens the company step, so its list is read afresh; the load
+    // then picks the company, or switches to a new company when none is active.
+    setCompanyMode("existing");
+    setCompanySearch("");
+    setDebouncedCompanySearch("");
+    setCompaniesLoading(true);
+    setExistingCompanyId(defaultCompanyId ?? "");
+    setLoadAttempt((value) => value + 1);
     onDraftChange?.(null);
+    // The reset button leaves with the partial progress; keep focus in the dialog.
+    requestAnimationFrame(() => {
+      if (!mountedRef.current) return;
+      titleRef.current?.focus();
+    });
   }
 
   function handleOpenCreatedPosition() {
@@ -1725,11 +1760,13 @@ function QuickPositionDialogPanel({
     ? "Đang lưu thông tin vị trí..."
     : successAnnouncement !== ""
       ? successAnnouncement
-      : companiesLoading
-        ? "Đang tải danh sách công ty..."
-        : loadingMoreCompanies
-          ? "Đang tải thêm danh sách công ty..."
-          : "";
+      : companyStepLocked
+        ? ""
+        : companiesLoading
+          ? "Đang tải danh sách công ty..."
+          : loadingMoreCompanies
+            ? "Đang tải thêm danh sách công ty..."
+            : "";
 
   return (
     <dialog
@@ -1799,6 +1836,7 @@ function QuickPositionDialogPanel({
         submitButtonRef={submitButtonRef}
         errorSummaryRef={errorSummaryRef}
         closeConfirmRef={closeConfirmRef}
+        titleRef={titleRef}
         onSubmit={() => {
           void handleSubmit();
         }}

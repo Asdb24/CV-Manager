@@ -352,6 +352,11 @@ export function PositionWorkspace({
     (rubricEditor && (!rubricSaved || reviewed.length > 0));
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  // A command in flight or awaiting confirmation stays bound to the selected
+  // position: nothing may move the selection until it is acknowledged.
+  const selectionLocked = !canRead || busy || uncertain;
+  const selectionLockedRef = useRef(selectionLocked);
+  selectionLockedRef.current = selectionLocked;
   const aiDraftRef = useRef(aiDraft);
   aiDraftRef.current = aiDraft;
 
@@ -753,7 +758,7 @@ export function PositionWorkspace({
   }
 
   function choose(id: string | null) {
-    if (!canRead || busy || uncertain) return false;
+    if (selectionLocked) return false;
     if (id === selected) {
       // Re-selecting is not leaving a draft. Retry only an unavailable read;
       // an in-flight load or current detail must retain its state unchanged.
@@ -793,7 +798,7 @@ export function PositionWorkspace({
     const hasRestoredDirty = restoredSnapshot
       ? restoredSnapshot.dirty
       : dirtyRef.current || aiDraftRef.current !== null;
-    if (hasRestoredDirty) {
+    if (selectionLockedRef.current || hasRestoredDirty) {
       setMessage("");
       setRestoredResult(null);
       setSuccess("");
@@ -994,11 +999,12 @@ export function PositionWorkspace({
       : "Đã tạo vị trí mới.";
     if (created.companyId === companyId) {
       if (
-        (dirty || aiDraft !== null) &&
-        (typeof window === "undefined" ||
-          !window.confirm(
-            "Nội dung đang soạn chưa lưu sẽ bị bỏ qua nếu mở vị trí vừa tạo. Bạn có muốn tiếp tục?",
-          ))
+        selectionLocked ||
+        ((dirty || aiDraft !== null) &&
+          (typeof window === "undefined" ||
+            !window.confirm(
+              "Nội dung đang soạn chưa lưu sẽ bị bỏ qua nếu mở vị trí vừa tạo. Bạn có muốn tiếp tục?",
+            )))
       ) {
         setMessage("");
         setRestoredResult(null);
@@ -1108,6 +1114,29 @@ export function PositionWorkspace({
       </Button>
     </form>
   );
+  // The created position waits here while a draft or an unconfirmed command
+  // keeps the current selection; the button opens it once choose() allows.
+  // The notice is a live region: the hint names only an unconfirmed command,
+  // not the brief busy state of every save.
+  const deferredQuickNoticeView = deferredQuickNotice ? (
+    <StateNotice kind="success" title={deferredQuickNotice.message}>
+      {uncertain && (
+        <p>Mở được vị trí này sau khi thao tác đang chờ đã được xác nhận.</p>
+      )}
+      <div className="quick-position-inline-actions">
+        <Button
+          type="button"
+          disabledFocusable={selectionLocked}
+          onClick={() => {
+            if (selectionLocked) return;
+            handleOpenDeferredPosition();
+          }}
+        >
+          Mở vị trí vừa tạo
+        </Button>
+      </div>
+    </StateNotice>
+  ) : null;
   const authoring = (
     <section
       className="position-workspace"
@@ -1147,21 +1176,7 @@ export function PositionWorkspace({
       {successMessage && appearance === "authoring" && (
         <StateNotice kind="success" title={successMessage} />
       )}
-      {deferredQuickNotice && appearance === "authoring" && (
-        <StateNotice kind="success" title={deferredQuickNotice.message}>
-          <div className="quick-position-inline-actions">
-            <Button
-              type="button"
-              disabled={busy || uncertain}
-              onClick={() => {
-                handleOpenDeferredPosition();
-              }}
-            >
-              Mở vị trí vừa tạo
-            </Button>
-          </div>
-        </StateNotice>
-      )}
+      {appearance === "authoring" && deferredQuickNoticeView}
       {uncertain && appearance === "authoring" && (
         <Button
           disabled={busy}
@@ -2130,21 +2145,7 @@ export function PositionWorkspace({
       )}
       {message && <StateNotice kind="error" title={message} />}
       {successMessage && <StateNotice kind="success" title={successMessage} />}
-      {deferredQuickNotice && (
-        <StateNotice kind="success" title={deferredQuickNotice.message}>
-          <div className="quick-position-inline-actions">
-            <Button
-              type="button"
-              disabled={busy || uncertain}
-              onClick={() => {
-                handleOpenDeferredPosition();
-              }}
-            >
-              Mở vị trí vừa tạo
-            </Button>
-          </div>
-        </StateNotice>
-      )}
+      {deferredQuickNoticeView}
       {uncertain && (
         <StateNotice kind="info" title="Thao tác đang chờ xác nhận">
           <p>Kiểm tra lại bằng đúng nội dung và khóa đã gửi.</p>
