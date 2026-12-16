@@ -936,7 +936,7 @@ test("refined 3px 3D selected-surface tokens and utility classes are defined", (
   }
 });
 
-test("48 WCAG 2.2 AAA luminance contrast pairs meet >= 7:1 across Light, Dark, and High Contrast", () => {
+test("52 WCAG 2.2 AAA luminance contrast pairs meet >= 7:1 across Light, Dark, and High Contrast", () => {
   let checkedPairs = 0;
 
   const lightScopes = [lightTokens];
@@ -956,6 +956,11 @@ test("48 WCAG 2.2 AAA luminance contrast pairs meet >= 7:1 across Light, Dark, a
       "--primary",
     ],
     ["Light --action-background on white", "--action-background", "#ffffff"],
+    [
+      "Light --action-foreground on --action-background",
+      "--action-foreground",
+      "--action-background",
+    ],
     ["Light accent-foreground on accent", "--accent-foreground", "--accent"],
     ["Light destructive on white", "--destructive", "#ffffff"],
     ["Light destructive on bg", "--destructive", "--background"],
@@ -994,6 +999,11 @@ test("48 WCAG 2.2 AAA luminance contrast pairs meet >= 7:1 across Light, Dark, a
     ["Dark primary on accent", "--primary", "--accent"],
     ["Dark primary-foreground on primary", "--primary-foreground", "--primary"],
     ["Dark --action-background on bg", "--action-background", "--background"],
+    [
+      "Dark --action-foreground on --action-background",
+      "--action-foreground",
+      "--action-background",
+    ],
     ["Dark accent-foreground on accent", "--accent-foreground", "--accent"],
     ["Dark destructive on bg", "--destructive", "--background"],
     ["Dark destructive on card", "--destructive", "--card"],
@@ -1022,6 +1032,11 @@ test("48 WCAG 2.2 AAA luminance contrast pairs meet >= 7:1 across Light, Dark, a
     ["HC Light body on bg", "--foreground", "--background"],
     ["HC Light --readable-muted on bg", "--readable-muted", "--background"],
     ["HC Light primary on bg", "--primary", "--background"],
+    [
+      "HC Light --action-foreground on --action-background",
+      "--action-foreground",
+      "--action-background",
+    ],
   ]) {
     assertContrastAtLeast(label, fg, bg, 7, hcLightScopes);
     checkedPairs += 1;
@@ -1032,12 +1047,17 @@ test("48 WCAG 2.2 AAA luminance contrast pairs meet >= 7:1 across Light, Dark, a
     ["HC Dark body on bg", "--foreground", "--background"],
     ["HC Dark --readable-muted on bg", "--readable-muted", "--background"],
     ["HC Dark primary on bg", "--primary", "--background"],
+    [
+      "HC Dark --action-foreground on --action-background",
+      "--action-foreground",
+      "--action-background",
+    ],
   ]) {
     assertContrastAtLeast(label, fg, bg, 7, hcDarkScopes);
     checkedPairs += 1;
   }
 
-  assert.equal(checkedPairs, 48, "Expected exactly 48 WCAG 2.2 AAA pairs");
+  assert.equal(checkedPairs, 52, "Expected exactly 52 WCAG 2.2 AAA pairs");
 });
 
 test("Dark mode has zero colored neon glow in shadow tokens and box-shadow rules", () => {
@@ -1562,4 +1582,33 @@ test("real <UIProvider appearance='reference'> renders light under OS Dark Mode 
     highContrast: true,
     reducedMotion: true,
   });
+});
+
+test("Fluent buttons on the live workspace take the action foreground paired with their background", () => {
+  const live = readFileSync(
+    new URL("../apps/desktop/src/reference-live.css", import.meta.url),
+    "utf8",
+  );
+  const block = live.slice(
+    live.indexOf(".live-workspace {"),
+    live.indexOf("}", live.indexOf(".live-workspace {")),
+  );
+  assert.match(block, /--colorBrandBackground: var\(--action-background\);/u);
+  // Current screens define no --action-foreground, so the fallback keeps Fluent's white.
+  assert.match(
+    block,
+    /--colorNeutralForegroundOnBrand: var\(--action-foreground, #ffffff\);/u,
+  );
+  const tokens = readFileSync(
+    new URL("../packages/ui/src/tokens.css", import.meta.url),
+    "utf8",
+  );
+  const backgrounds = tokens.match(/^\s*--action-background:/gmu) ?? [];
+  const foregrounds = tokens.match(/^\s*--action-foreground:/gmu) ?? [];
+  assert.ok(backgrounds.length > 0);
+  assert.equal(
+    foregrounds.length,
+    backgrounds.length,
+    "every palette pairs its action background with a foreground",
+  );
 });

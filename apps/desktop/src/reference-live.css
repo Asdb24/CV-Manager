@@ -25,6 +25,7 @@
   --colorBrandBackground: var(--action-background);
   --colorBrandBackgroundHover: var(--action-hover);
   --colorBrandBackgroundPressed: var(--action-hover);
+  --colorNeutralForegroundOnBrand: var(--action-foreground, #ffffff);
   --colorBrandForeground1: var(--action-background);
   --colorBrandStroke1: var(--focus-color);
   --colorCompoundBrandStroke: var(--action-background);

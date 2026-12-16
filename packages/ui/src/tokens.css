@@ -135,6 +135,7 @@ html[data-ui="v2"] {
   --navy: var(--primary);
   --rule: var(--border);
   --action-background: #1e49c9;
+  --action-foreground: var(--primary-foreground);
   --action-hover: #15369b;
   --focus-color: #1e49c9;
   --control-border: #647087;
@@ -351,6 +352,7 @@ html[data-ui="v2"].dark {
   /* Legacy reference & desktop token aliases */
   --readable-muted: #c4cedd;
   --action-background: #7faeff;
+  --action-foreground: var(--primary-foreground);
   --action-hover: #9bc0ff;
   --focus-color: #7faeff;
   --control-border: #6c7990;
@@ -525,6 +527,7 @@ html[data-ui="v2"].high-contrast {
   --navigation-selection: #e6ecff;
   --readable-muted: #000000;
   --action-background: #002395;
+  --action-foreground: var(--primary-foreground);
   --action-hover: #00145c;
   --focus-color: #002395;
   --control-border: #000000;
@@ -603,6 +606,7 @@ html[data-ui="v2"].dark.high-contrast {
   --navigation-selection: #0d1f3d;
   --readable-muted: #ffffff;
   --action-background: #9ec5ff;
+  --action-foreground: var(--primary-foreground);
   --action-hover: #c4ddff;
   --focus-color: #9ec5ff;
   --control-border: #ffffff;
@@ -1013,6 +1017,7 @@ html[data-ui="v2"].high-contrast
     --navigation-selection: #e6ecff;
     --readable-muted: #000000;
     --action-background: #002395;
+    --action-foreground: var(--primary-foreground);
     --action-hover: #00145c;
     --focus-color: #002395;
     --control-border: #000000;
@@ -1090,6 +1095,7 @@ html[data-ui="v2"].high-contrast
     --navigation-selection: #0d1f3d;
     --readable-muted: #ffffff;
     --action-background: #9ec5ff;
+    --action-foreground: var(--primary-foreground);
     --action-hover: #c4ddff;
     --focus-color: #9ec5ff;
     --control-border: #ffffff;
