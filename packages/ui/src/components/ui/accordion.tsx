@@ -29,7 +29,11 @@ export function AccordionTrigger({
   ...props
 }: React.ComponentProps<typeof AccordionPrimitive.Trigger>) {
   return (
-    <AccordionPrimitive.Header className="flex">
+    <AccordionPrimitive.Header
+      data-slot="cv-accordion-header"
+      data-cv-primitive=""
+      className="flex"
+    >
       <AccordionPrimitive.Trigger
         data-slot="cv-accordion-trigger"
         data-cv-primitive=""

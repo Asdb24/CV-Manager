@@ -3,29 +3,90 @@
 import * as React from "react";
 import { cn } from "../../lib/utils";
 
-const TableCaptionContext = React.createContext<string | undefined>(undefined);
+type CaptionElementProps = {
+  id?: string;
+  children?: React.ReactNode;
+  dangerouslySetInnerHTML?: { __html?: unknown };
+};
 
-function findTableCaptionProps(children: React.ReactNode): {
-  found: boolean;
-  explicitId: string | undefined;
-} {
-  for (const child of React.Children.toArray(children)) {
-    if (
-      !React.isValidElement<{ id?: string; children?: React.ReactNode }>(child)
-    ) {
-      continue;
-    }
-    if (child.type === TableCaption) {
-      return { found: true, explicitId: child.props.id };
-    }
-    if (child.props.children) {
-      const nested = findTableCaptionProps(child.props.children);
-      if (nested.found) {
-        return nested;
-      }
-    }
+/** True when a caption would give the region a non-empty name. */
+function captionHasContent(props: CaptionElementProps): boolean {
+  const html = props.dangerouslySetInnerHTML?.__html;
+  if (typeof html === "string" && html.trim().length > 0) {
+    return true;
   }
-  return { found: false, explicitId: undefined };
+  return nodeHasContent(props.children);
+}
+
+function nodeHasContent(node: React.ReactNode): boolean {
+  return React.Children.toArray(node).some((child) => {
+    if (typeof child === "string") {
+      return child.trim().length > 0;
+    }
+    if (typeof child === "number" || typeof child === "bigint") {
+      return true;
+    }
+    if (
+      React.isValidElement<{ children?: React.ReactNode }>(child) &&
+      child.type === React.Fragment
+    ) {
+      return nodeHasContent(child.props.children);
+    }
+    return React.isValidElement(child);
+  });
+}
+
+/**
+ * Finds the table's own caption and makes sure it has an id the scroll region can point
+ * at. Only the table's direct children count, looking through Fragments and arrays: it
+ * never descends into other elements, so a caption inside a nested table, thead, tbody
+ * or a cell is never taken as this table's caption. As in HTML, the first TableCaption is
+ * the table's caption: if it is empty, nothing is linked, and later captions are always
+ * ignored, so no id is duplicated.
+ * A missing or empty id is replaced by the generated one; an id containing whitespace
+ * cannot be referenced from aria-labelledby (a space-separated list), so it is not linked.
+ */
+function linkTableCaption(
+  children: React.ReactNode,
+  generatedId: string,
+): { captionId: string | undefined; children: React.ReactNode } {
+  const state: { seen: boolean; captionId: string | undefined } = {
+    seen: false,
+    captionId: undefined,
+  };
+
+  const visit = (nodes: React.ReactNode): React.ReactNode =>
+    React.Children.map(nodes, (child) => {
+      if (state.seen || !React.isValidElement<CaptionElementProps>(child)) {
+        return child;
+      }
+      if (child.type === React.Fragment) {
+        return React.cloneElement(
+          child,
+          undefined,
+          visit(child.props.children),
+        );
+      }
+      if (child.type !== TableCaption) {
+        return child;
+      }
+      state.seen = true;
+      if (!captionHasContent(child.props)) {
+        return child;
+      }
+      const explicitId = child.props.id;
+      if (typeof explicitId === "string" && explicitId.trim().length > 0) {
+        if (!/\s/u.test(explicitId)) {
+          state.captionId = explicitId;
+        }
+        return child;
+      }
+      state.captionId = generatedId;
+      return React.cloneElement(child, { id: generatedId });
+    });
+
+  const linkedChildren = visit(children);
+  return { captionId: state.captionId, children: linkedChildren };
 }
 
 export function Table({
@@ -70,9 +131,11 @@ export function Table({
     };
   }, [scrollable]);
 
-  const captionInfo = findTableCaptionProps(children);
-  const captionId = captionInfo.explicitId ?? generatedCaptionId;
-  const hasCaption = captionInfo.found;
+  const { captionId, children: tableChildren } = linkTableCaption(
+    children,
+    generatedCaptionId,
+  );
+  const hasCaption = captionId !== undefined;
   const isScrollRegion = scrollable || isOverflowing;
   const trimmedLabel = containerLabel?.trim() ?? "";
   const hasExplicitLabel = trimmedLabel.length > 0;
@@ -95,15 +158,13 @@ export function Table({
       }
       className="relative w-full overflow-x-auto rounded-[var(--radius-card,0.75rem)] border border-border bg-card focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <TableCaptionContext.Provider value={captionId}>
-        <table
-          data-slot="cv-table"
-          className={cn("w-full border-collapse text-left text-sm", className)}
-          {...props}
-        >
-          {children}
-        </table>
-      </TableCaptionContext.Provider>
+      <table
+        data-slot="cv-table"
+        className={cn("w-full border-collapse text-left text-sm", className)}
+        {...props}
+      >
+        {tableChildren}
+      </table>
     </div>
   );
 }
@@ -195,10 +256,9 @@ export function TableCaption({
   id,
   ...props
 }: React.ComponentProps<"caption">) {
-  const contextCaptionId = React.useContext(TableCaptionContext);
   return (
     <caption
-      id={id ?? contextCaptionId}
+      id={id === "" ? undefined : id}
       data-slot="cv-table-caption"
       className={cn(
         "caption-bottom border-t border-border bg-muted/50 px-4 py-2.5 text-left text-xs text-muted-foreground",

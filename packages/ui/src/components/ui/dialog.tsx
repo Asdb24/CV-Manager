@@ -132,6 +132,7 @@ export function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="cv-dialog-description"
+      data-cv-primitive=""
       className={cn("text-sm text-muted-foreground", className)}
       {...props}
     />

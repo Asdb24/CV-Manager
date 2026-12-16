@@ -36,6 +36,28 @@ import {
 export { Button, Text };
 export * from "./controls";
 export * from "./presentation";
+/*
+ * Redesign primitives (./components/ui/*). How they stay apart from the current screens:
+ * - every data-slot starts with "cv-", so selectors for the old [data-slot="..."] names
+ *   never match them;
+ * - the parts that render a globally styled tag (button, input, select, textarea, a,
+ *   h1-h4, p, small) with their own focus, size and type classes carry data-cv-primitive
+ *   (Button, inputs, triggers with their own styles, the accordion header, titles and
+ *   descriptions), and the global tag rules in reference/styles/base.css and styles.css are
+ *   written as tag:where(:not([data-cv-primitive])), which keeps their specificity and their
+ *   effect on every unmarked element;
+ * - parts with no focus or size classes of their own are deliberately left unmarked and keep
+ *   the global rules (44px floor, 3px outline): PopoverTrigger, Badge, and the Radix triggers
+ *   and closes re-exported as-is (DialogTrigger/Close, SheetTrigger/Close, AlertDialogTrigger,
+ *   DropdownMenuTrigger, TooltipTrigger). Use them with asChild around a Button, which brings
+ *   its own marker. The close buttons inside DialogContent, DialogFooter and SheetContent are
+ *   Buttons, so they are marked.
+ * Known limit, for the AppShell step: class-scoped descendant rules still reach a primitive
+ * placed inside them, e.g. ".sidebar button", ".empty-content p", ".public-main h1" in
+ * styles.css and the ".new-workspace ..." rules in reference/styles/{workspace,screens,details}.css.
+ * They are unlayered, so they beat Tailwind's @layer utilities. The AppShell step must
+ * render primitives outside those containers or scope those rules before using them there.
+ */
 export { cn } from "./lib/utils";
 export { BrandLogo, type BrandLogoProps } from "./components/BrandLogo";
 export {

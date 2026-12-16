@@ -1,4 +1,8 @@
 /* Base: global element rules and the skip link, shared by every surface. */
+/* Tag rules are written tag:where(:not([data-cv-primitive])): :where() adds no
+   specificity, so every unmarked element gets exactly the origin/main result, and the
+   redesign primitives (data-cv-primitive) keep their own Tailwind styles.
+   tests/ui-components.mjs compares each rule with tests/fixtures/ui-baseline/base.main.css. */
 * {
   box-sizing: border-box;
 }
@@ -35,7 +39,7 @@ input:where(:not([data-cv-primitive])) {
 button:where(:not([data-cv-primitive])) {
   white-space: normal;
 }
-p {
+p:where(:not([data-cv-primitive])) {
   margin: 8px 0 16px;
 }
 h1:where(:not([data-cv-primitive])),

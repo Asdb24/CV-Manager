@@ -816,7 +816,7 @@ test("Button guarantees true >= 44px geometric hit target and 3px focus-visible 
   }
 });
 
-test("Checkbox renders true 24x24px target and 3px focus-visible outline", () => {
+test("Checkbox draws a 24x24px box, expands its hit target to 44x44px, and has a 3px focus-visible outline", () => {
   const { Checkbox } = loadTsModule(
     "packages/ui/src/components/ui/checkbox.tsx",
   );
@@ -829,18 +829,28 @@ test("Checkbox renders true 24x24px target and 3px focus-visible outline", () =>
   assert.equal(checkboxEl.role, "checkbox");
   assert.equal(checkboxEl["aria-label"], "Chọn");
 
+  const visualTokens = checkboxEl.class
+    .split(/\s+/u)
+    .filter((token) => !token.startsWith("after:"))
+    .join(" ");
+  const visualBox = computeHitTargetPx(visualTokens);
+  assert.equal(
+    visualBox.widthPx,
+    24,
+    `Checkbox visual box must stay 24px wide, got ${String(visualBox.widthPx)} ("${checkboxEl.class}")`,
+  );
+  assert.equal(
+    visualBox.heightPx,
+    24,
+    `Checkbox visual box must stay 24px high, got ${String(visualBox.heightPx)} ("${checkboxEl.class}")`,
+  );
+
+  assert.match(checkboxEl.class, /\brelative\b/u);
   const checkboxBox = computeHitTargetPx(checkboxEl.class);
-  assert.equal(
-    checkboxBox.widthPx,
-    24,
-    `Checkbox widthPx must equal 24, got ${String(checkboxBox.widthPx)} ("${checkboxEl.class}")`,
+  assert(
+    checkboxBox.widthPx >= 44 && checkboxBox.heightPx >= 44,
+    `Checkbox hit target must be >= 44x44px, got ${String(checkboxBox.widthPx)}x${String(checkboxBox.heightPx)} ("${checkboxEl.class}")`,
   );
-  assert.equal(
-    checkboxBox.heightPx,
-    24,
-    `Checkbox heightPx must equal 24, got ${String(checkboxBox.heightPx)} ("${checkboxEl.class}")`,
-  );
-  assert(checkboxBox.widthPx >= 24 && checkboxBox.heightPx >= 24);
   assert.match(
     checkboxEl.class,
     /\bfocus-visible:outline-\[3px\]/u,
@@ -1539,6 +1549,7 @@ test("UI primitives use ZERO trailing ! suffixes, use cv-* data-slot and data-cv
     "textarea:where(:not([data-cv-primitive]))",
     "a:where(:not([data-cv-primitive])):focus-visible",
     "h2:where(:not([data-cv-primitive]))",
+    "p:where(:not([data-cv-primitive]))",
     '[data-slot="button"],',
     "font: inherit;",
     "min-height: 44px;",
@@ -1797,4 +1808,1193 @@ test("built desktop CSS (when dist is present) emits scanned Tailwind component 
       `Compiled desktop CSS (${cssFiles.join(", ")}) must contain generated rule "${expectedRule}"`,
     );
   }
+});
+
+/*
+ * Isolation of the redesign primitives from the current screens.
+ *
+ * The global tag rules in packages/ui/src/reference/styles/base.css and
+ * packages/ui/src/styles.css are written as tag:where(:not([data-cv-primitive])).
+ * :where() adds no specificity, so for every element without data-cv-primitive the rule
+ * matches exactly as before, with the same specificity and in the same order. The tests
+ * below prove each rule equals the branch-base copy in tests/fixtures/ui-baseline/ once the
+ * wrapper is removed (the fixtures are byte copies of the files on the branch base, 131261d0,
+ * not of today's origin/main).
+ *
+ * Known limit, for the AppShell step: class-scoped descendant rules (".sidebar button",
+ * ".empty-content p", ".public-main h1" in styles.css, and the ".new-workspace ..." rules in
+ * reference/styles/{workspace,screens,details}.css) still reach a primitive rendered
+ * inside those containers, and they are unlayered, so they beat Tailwind's
+ * @layer utilities. The AppShell step must keep primitives out of those containers or
+ * scope those rules first. Selectors that do not start with a tag (class-scoped rules,
+ * :where(...) lists) are not wrapped and are not checked by these tests.
+ *
+ * When this branch is rebased, refresh the fixtures from the new origin/main
+ * (git show origin/main:<path>), update the hashes, and keep the comparison green. origin/main
+ * (720c7bf8) adds @import "./tokens.css" to styles.css; tokens.css has
+ * html[data-ui="v2"] :where(button, a, select, ...):focus-visible outline rules. Those do not
+ * start with a tag, so the "no unwrapped tag rule" check below does not see them, and they
+ * reach marked primitives under data-ui="v2". Review them by hand at the rebase.
+ */
+
+const CV_PRIMITIVE_WHERE = ":where(:not([data-cv-primitive]))";
+const GLOBAL_TAG_NAMES = [
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "a",
+  "p",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "small",
+];
+const BASELINE_FIXTURES = [
+  {
+    current: "packages/ui/src/reference/styles/base.css",
+    fixture: "tests/fixtures/ui-baseline/base.main.css",
+    sha256: "edba3b5f44ec6bb7679d0242e6207fad1ad26e78b7a0fafcc8016d57b4db0c4b",
+  },
+  {
+    current: "packages/ui/src/styles.css",
+    fixture: "tests/fixtures/ui-baseline/styles.main.css",
+    sha256: "e8dfe0211e342eb35300d15eaae8f0832c76d38978ce4cbc93700134ec74db6a",
+  },
+];
+
+function collapseCssWhitespace(text) {
+  return text.replace(/\s+/gu, " ").trim();
+}
+
+function splitCssTopLevel(text, separator) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let current = "";
+  for (const ch of text) {
+    if (quote) {
+      current += ch;
+      if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "(" || ch === "[") {
+      depth += 1;
+    } else if (ch === ")" || ch === "]") {
+      depth -= 1;
+    } else if (ch === separator && depth === 0) {
+      parts.push(current);
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current);
+  return parts.map(collapseCssWhitespace).filter(Boolean);
+}
+
+/** Parses CSS into ordered rules: { selectors, declarations } | { atRule, rules } | { statement }. */
+function parseCssRules(css) {
+  const text = css.replace(/\/\*[\s\S]*?\*\//gu, "");
+  let index = 0;
+  const parseBlock = () => {
+    const rules = [];
+    let prelude = "";
+    while (index < text.length) {
+      const ch = text[index];
+      if (ch === "}") {
+        index += 1;
+        return rules;
+      }
+      if (ch === ";") {
+        if (prelude.trim()) {
+          rules.push({ statement: collapseCssWhitespace(prelude) });
+        }
+        prelude = "";
+        index += 1;
+        continue;
+      }
+      if (ch === "{") {
+        index += 1;
+        const head = collapseCssWhitespace(prelude);
+        prelude = "";
+        if (head.startsWith("@") && !head.startsWith("@font-face")) {
+          rules.push({ atRule: head, rules: parseBlock() });
+          continue;
+        }
+        let body = "";
+        let depth = 0;
+        while (index < text.length && !(text[index] === "}" && depth === 0)) {
+          if (text[index] === "{") {
+            depth += 1;
+          } else if (text[index] === "}") {
+            depth -= 1;
+          }
+          body += text[index];
+          index += 1;
+        }
+        index += 1;
+        rules.push({
+          selectors: splitCssTopLevel(head, ","),
+          declarations: splitCssTopLevel(body, ";"),
+        });
+        continue;
+      }
+      prelude += ch;
+      index += 1;
+    }
+    return rules;
+  };
+  return parseBlock();
+}
+
+function flattenCssRules(rules, context = []) {
+  return rules.flatMap((rule) =>
+    rule.rules
+      ? flattenCssRules(rule.rules, [...context, rule.atRule])
+      : [{ ...rule, context }],
+  );
+}
+
+/** Mirrors the browser for the only selector shapes the isolation uses: tag and tag:where(...). */
+function matchesWrappedTagSelector(selector, element) {
+  const match = /^([a-z][a-z0-9]*)(.*)$/u.exec(selector);
+  if (!match || match[1] !== element.tag) {
+    return false;
+  }
+  const rest = match[2];
+  if (rest === "") {
+    return true;
+  }
+  if (rest === CV_PRIMITIVE_WHERE) {
+    return !Object.hasOwn(element.attrs, "data-cv-primitive");
+  }
+  return false;
+}
+
+test("base.css and styles.css rules are identical to the branch-base fixtures once the :where(:not([data-cv-primitive])) wrapper is removed", () => {
+  for (const { current, fixture, sha256 } of BASELINE_FIXTURES) {
+    const fixtureBytes = readFileSync(repoPath(fixture));
+    assert.equal(
+      createHash("sha256").update(fixtureBytes).digest("hex"),
+      sha256,
+      `${fixture} must stay a byte copy of the file on the branch base (131261d0)`,
+    );
+
+    const currentCss = readRepoFile(current);
+    const stripped = currentCss.split(CV_PRIMITIVE_WHERE).join("");
+    const currentRules = flattenCssRules(parseCssRules(stripped));
+    const baselineRules = flattenCssRules(
+      parseCssRules(fixtureBytes.toString("utf8")),
+    );
+    assert(baselineRules.length > 10, `${fixture} must parse into rules`);
+    assert.equal(
+      currentRules.length,
+      baselineRules.length,
+      `${current} must keep the same number of rules as the branch base`,
+    );
+    baselineRules.forEach((baselineRule, position) => {
+      assert.deepEqual(
+        currentRules[position],
+        baselineRule,
+        `${current} rule #${String(position + 1)} must equal the branch base after removing the wrapper`,
+      );
+    });
+
+    // The wrapper only ever sits directly on a type selector, so the compound keeps the
+    // type selector's specificity (:where() counts zero) and only drops marked elements.
+    const cssWithoutComments = currentCss.replace(/\/\*[\s\S]*?\*\//gu, "");
+    const wrapperCount =
+      cssWithoutComments.split(CV_PRIMITIVE_WHERE).length - 1;
+    const onTagCount = [
+      ...cssWithoutComments.matchAll(
+        /(?<![\w.#-])([a-z][a-z0-9]*):where\(:not\(\[data-cv-primitive\]\)\)/gu,
+      ),
+    ].filter((match) => GLOBAL_TAG_NAMES.includes(match[1])).length;
+    assert(wrapperCount > 0, `${current} must use the wrapper`);
+    assert.equal(
+      onTagCount,
+      wrapperCount,
+      `${current}: every wrapper must sit directly on a global tag selector`,
+    );
+
+    // No global tag rule is left unwrapped, so none of them reaches a marked primitive.
+    for (const rule of flattenCssRules(parseCssRules(currentCss))) {
+      for (const selector of rule.selectors ?? []) {
+        const tag = /^([a-z][a-z0-9]*)(?![\w-])/u.exec(selector)?.[1];
+        if (tag && GLOBAL_TAG_NAMES.includes(tag)) {
+          assert(
+            selector.startsWith(`${tag}${CV_PRIMITIVE_WHERE}`),
+            `${current}: global tag selector "${selector}" must be written ${tag}${CV_PRIMITIVE_WHERE}`,
+          );
+        }
+      }
+    }
+  }
+
+  // The comparison sees a real difference: a changed declaration fails it.
+  const [base] = BASELINE_FIXTURES;
+  const baselineRules = flattenCssRules(
+    parseCssRules(readRepoFile(base.fixture)),
+  );
+  const tampered = flattenCssRules(
+    parseCssRules(
+      readRepoFile(base.current)
+        .split(CV_PRIMITIVE_WHERE)
+        .join("")
+        .replace("margin: 8px 0 16px;", "margin: 8px 0 12px;"),
+    ),
+  );
+  assert.notDeepEqual(tampered, baselineRules);
+});
+
+test("Dialog, AlertDialog, Sheet and Card descriptions are marked, so the global p rules no longer add margin, colour or a 65ch width", () => {
+  const baseRules = flattenCssRules(
+    parseCssRules(readRepoFile("packages/ui/src/reference/styles/base.css")),
+  );
+  const marginRule = baseRules.find((rule) =>
+    rule.declarations?.includes("margin: 8px 0 16px"),
+  );
+  assert(marginRule, "base.css must keep the p margin rule");
+  assert.deepEqual(marginRule.selectors, [`p${CV_PRIMITIVE_WHERE}`]);
+
+  const shellRules = flattenCssRules(
+    parseCssRules(readRepoFile("packages/ui/src/styles.css")),
+  );
+  const pRules = [...baseRules, ...shellRules].filter((rule) =>
+    rule.selectors?.some((selector) => /^p(?![\w-])/u.test(selector)),
+  );
+  assert(pRules.length >= 3, "Expected the p rules of base.css and styles.css");
+
+  const plainParagraph = { tag: "p", attrs: {} };
+  const descriptionElements = [];
+
+  const { DialogDescription } = loadTsModule(
+    "packages/ui/src/components/ui/dialog.tsx",
+  );
+  const { AlertDialogDescription } = loadTsModule(
+    "packages/ui/src/components/ui/alert-dialog.tsx",
+  );
+  const { SheetDescription } = loadTsModule(
+    "packages/ui/src/components/ui/sheet.tsx",
+  );
+  for (const [name, Component, slot] of [
+    ["DialogDescription", DialogDescription, "cv-dialog-description"],
+    [
+      "AlertDialogDescription",
+      AlertDialogDescription,
+      "cv-alert-dialog-description",
+    ],
+    ["SheetDescription", SheetDescription, "cv-sheet-description"],
+  ]) {
+    // Radix Description renders a <p>; it needs the dialog context to render, so the
+    // element the wrapper returns is checked instead.
+    const element = Component({ children: "Mô tả" });
+    assert.equal(element.props["data-slot"], slot);
+    assert(
+      Object.hasOwn(element.props, "data-cv-primitive"),
+      `${name} must carry data-cv-primitive`,
+    );
+    descriptionElements.push({ name, tag: "p", attrs: element.props });
+  }
+
+  const { CardDescription } = loadTsModule(
+    "packages/ui/src/components/ui/card.tsx",
+  );
+  const [cardDescription] = findElements(
+    renderToStaticMarkup(React.createElement(CardDescription, null, "Mô tả")),
+    "p",
+  );
+  assert.equal(cardDescription?.["data-slot"], "cv-card-description");
+  descriptionElements.push({
+    name: "CardDescription",
+    tag: "p",
+    attrs: cardDescription,
+  });
+
+  for (const rule of pRules) {
+    const pSelectors = rule.selectors.filter((selector) =>
+      /^p(?![\w-])/u.test(selector),
+    );
+    for (const selector of pSelectors) {
+      assert(
+        matchesWrappedTagSelector(selector, plainParagraph),
+        `"${selector}" must still match every unmarked <p> on the current screens`,
+      );
+      for (const description of descriptionElements) {
+        assert(
+          !matchesWrappedTagSelector(selector, description),
+          `"${selector}" must not match ${description.name}`,
+        );
+      }
+    }
+  }
+});
+
+function isInteractiveElement(tag, attrs) {
+  if (["button", "select", "textarea"].includes(tag)) {
+    return true;
+  }
+  if (tag === "input") {
+    return attrs.type !== "hidden";
+  }
+  if (tag === "a" && attrs.href !== undefined) {
+    return true;
+  }
+  if (
+    [
+      "button",
+      "checkbox",
+      "switch",
+      "tab",
+      "menuitem",
+      "menuitemcheckbox",
+      "menuitemradio",
+      "option",
+      "radio",
+      "link",
+      "combobox",
+      "slider",
+      "textbox",
+    ].includes(attrs.role)
+  ) {
+    return true;
+  }
+  const tabIndex = attrs.tabindex ?? attrs.tabIndex;
+  return tabIndex !== undefined && String(tabIndex) !== "-1";
+}
+
+function findMarkedElements(html) {
+  return [...html.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/gu)]
+    .map((match) => ({ tag: match[1], attrs: parseAttributes(match[2]) }))
+    .filter((element) => Object.hasOwn(element.attrs, "data-cv-primitive"));
+}
+
+function assertInteractiveFloor(label, className) {
+  const tokens = String(className).trim().split(/\s+/u);
+  assert(
+    tokens.includes("focus-visible:outline-[3px]"),
+    `${label} must include focus-visible:outline-[3px] (got "${className}")`,
+  );
+  const box = computeHitTargetPx(className);
+  assert(
+    box.heightPx >= 44,
+    `${label} hit target height ${String(box.heightPx)}px must be >= 44px (got "${className}")`,
+  );
+  assert(
+    box.widthPx === null || box.widthPx >= 44,
+    `${label} hit target width ${String(box.widthPx)}px must be >= 44px (got "${className}")`,
+  );
+}
+
+function sourceMarkedSlots() {
+  const uiDir = repoPath("packages/ui/src/components/ui");
+  const slots = new Set();
+  for (const fileName of readdirSync(uiDir).filter((name) =>
+    name.endsWith(".tsx"),
+  )) {
+    const source = readFileSync(path.join(uiDir, fileName), "utf8");
+    for (const match of source.matchAll(/data-cv-primitive=""/gu)) {
+      const openTag = source.slice(
+        source.lastIndexOf("<", match.index),
+        match.index,
+      );
+      const slot = /data-slot="([^"]+)"/u.exec(openTag)?.[1];
+      assert(
+        slot,
+        `${fileName}: data-cv-primitive must sit next to a data-slot`,
+      );
+      slots.add(slot);
+    }
+  }
+  return slots;
+}
+
+test("every primitive that puts data-cv-primitive on an interactive element brings its own 3px focus outline and a >= 44px hit target", () => {
+  const h = React.createElement;
+  const { Button } = loadTsModule("packages/ui/src/components/ui/button.tsx");
+  const { Accordion, AccordionItem, AccordionTrigger, AccordionContent } =
+    loadTsModule("packages/ui/src/components/ui/accordion.tsx");
+  const { Checkbox } = loadTsModule(
+    "packages/ui/src/components/ui/checkbox.tsx",
+  );
+  const { Switch } = loadTsModule("packages/ui/src/components/ui/switch.tsx");
+  const { Tabs, TabsList, TabsTrigger } = loadTsModule(
+    "packages/ui/src/components/ui/tabs.tsx",
+  );
+  const { ToggleGroup, ToggleGroupItem } = loadTsModule(
+    "packages/ui/src/components/ui/toggle-group.tsx",
+  );
+  const { Input } = loadTsModule("packages/ui/src/components/ui/input.tsx");
+  const { Textarea } = loadTsModule(
+    "packages/ui/src/components/ui/textarea.tsx",
+  );
+  const {
+    Select,
+    SelectTrigger,
+    SelectValue,
+    SelectScrollUpButton,
+    SelectScrollDownButton,
+  } = loadTsModule("packages/ui/src/components/ui/select.tsx");
+  const { InfoHint } = loadTsModule(
+    "packages/ui/src/components/ui/info-hint.tsx",
+  );
+  const { DonutChart } = loadTsModule(
+    "packages/ui/src/components/ui/donut-chart.tsx",
+  );
+  const {
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogTitle,
+    AlertDialogDescription,
+  } = loadTsModule("packages/ui/src/components/ui/alert-dialog.tsx");
+  const { DropdownMenuItem } = loadTsModule(
+    "packages/ui/src/components/ui/dropdown-menu.tsx",
+  );
+  const { DialogTitle, DialogDescription } = loadTsModule(
+    "packages/ui/src/components/ui/dialog.tsx",
+  );
+  const { SheetTitle, SheetDescription } = loadTsModule(
+    "packages/ui/src/components/ui/sheet.tsx",
+  );
+  const { CardTitle, CardDescription } = loadTsModule(
+    "packages/ui/src/components/ui/card.tsx",
+  );
+
+  // Rendered on the server: every marked element in the markup is checked.
+  const renderedCases = {
+    "cv-button": () => [
+      ...[
+        "default",
+        "sm",
+        "lg",
+        "xs",
+        "icon",
+        "icon-sm",
+        "icon-xs",
+        "icon-lg",
+      ].map((size) =>
+        h(Button, { key: size, size, "aria-label": size }, "Lưu"),
+      ),
+      h(
+        Button,
+        { key: "link", asChild: true },
+        h("a", { href: "#ho-so" }, "Mở hồ sơ"),
+      ),
+    ],
+    "cv-accordion-trigger": () =>
+      h(
+        Accordion,
+        { type: "single", collapsible: true },
+        h(
+          AccordionItem,
+          { value: "a" },
+          h(AccordionTrigger, null, "Tiêu chí"),
+          h(AccordionContent, null, "Nội dung"),
+        ),
+      ),
+    "cv-checkbox": () => h(Checkbox, { "aria-label": "Chọn" }),
+    "cv-switch": () => h(Switch, { "aria-label": "Bật" }),
+    "cv-tabs-trigger": () =>
+      ["line", "boxed", "vertical"].map((variant) =>
+        h(
+          Tabs,
+          { key: variant, defaultValue: "a" },
+          h(
+            TabsList,
+            { variant },
+            h(TabsTrigger, { value: "a" }, "Mục A"),
+            h(TabsTrigger, { value: "b" }, "Mục B"),
+          ),
+        ),
+      ),
+    "cv-toggle-group-item": () =>
+      ["default", "sm"].map((size) =>
+        h(
+          ToggleGroup,
+          { key: size, type: "single", size },
+          h(ToggleGroupItem, { value: "a" }, "A"),
+        ),
+      ),
+    "cv-input": () => h(Input, { "aria-label": "Tên" }),
+    "cv-textarea": () => h(Textarea, { "aria-label": "Ghi chú" }),
+    "cv-select-trigger": () =>
+      ["default", "sm"].map((size) =>
+        h(
+          Select,
+          { key: size },
+          h(
+            SelectTrigger,
+            { size, "aria-label": "Khu vực" },
+            h(SelectValue, { placeholder: "Chọn" }),
+          ),
+        ),
+      ),
+    "cv-info-hint-trigger": () =>
+      h(InfoHint, { label: "Trợ giúp" }, "Chi tiết"),
+    "cv-donut-legend-item": () =>
+      h(DonutChart, {
+        ariaLabel: "Phân bổ",
+        totalLabel: "hồ sơ",
+        segments: [{ key: "a", label: "Đạt", value: 3, color: "#0f5e3d" }],
+      }),
+  };
+
+  // Radix parts that only render inside an open portal or a menu: the element the
+  // wrapper returns is checked, with the role Radix gives it.
+  const elementCases = {
+    "cv-alert-dialog-action": {
+      interactive: true,
+      elements: () => [
+        AlertDialogAction({ children: "Xóa" }),
+        AlertDialogAction({ children: "Xóa", variant: "destructive" }),
+      ],
+    },
+    "cv-alert-dialog-cancel": {
+      interactive: true,
+      elements: () => [AlertDialogCancel({ children: "Hủy" })],
+    },
+    "cv-dropdown-menu-item": {
+      interactive: true,
+      elements: () => [
+        DropdownMenuItem({ children: "Xem" }),
+        DropdownMenuItem({ children: "Xóa", variant: "destructive" }),
+      ],
+    },
+    // Headings and descriptions: marked so the global h2/p rules leave them alone.
+    "cv-dialog-title": {
+      interactive: false,
+      elements: () => [DialogTitle({ children: "Tiêu đề" })],
+    },
+    "cv-dialog-description": {
+      interactive: false,
+      elements: () => [DialogDescription({ children: "Mô tả" })],
+    },
+    "cv-alert-dialog-title": {
+      interactive: false,
+      elements: () => [AlertDialogTitle({ children: "Tiêu đề" })],
+    },
+    "cv-alert-dialog-description": {
+      interactive: false,
+      elements: () => [AlertDialogDescription({ children: "Mô tả" })],
+    },
+    "cv-sheet-title": {
+      interactive: false,
+      elements: () => [SheetTitle({ children: "Tiêu đề" })],
+    },
+    "cv-sheet-description": {
+      interactive: false,
+      elements: () => [SheetDescription({ children: "Mô tả" })],
+    },
+    // Radix scroll buttons are aria-hidden <div>s driven by pointer hover only; they are
+    // never focusable, so the keyboard floor does not apply.
+    "cv-select-scroll-up-button": {
+      interactive: false,
+      elements: () => [SelectScrollUpButton({})],
+    },
+    "cv-select-scroll-down-button": {
+      interactive: false,
+      elements: () => [SelectScrollDownButton({})],
+    },
+  };
+  const renderedNonInteractive = {
+    // The accordion header is the <h3> Radix puts around the trigger; marked so the
+    // base.css h3 rules (17px/650, overflow-wrap: anywhere) do not reach the trigger.
+    "cv-accordion-header": () =>
+      h(
+        Accordion,
+        { type: "single", collapsible: true },
+        h(AccordionItem, { value: "a" }, h(AccordionTrigger, null, "Tiêu chí")),
+      ),
+    "cv-card-title": () => h(CardTitle, null, "Tiêu đề"),
+    "cv-card-description": () => h(CardDescription, null, "Mô tả"),
+  };
+
+  const covered = new Set([
+    ...Object.keys(renderedCases),
+    ...Object.keys(elementCases),
+    ...Object.keys(renderedNonInteractive),
+  ]);
+  assert.deepEqual(
+    [...covered].sort(),
+    [...sourceMarkedSlots()].sort(),
+    "Every data-slot that carries data-cv-primitive must have a case here (add new primitives to this test)",
+  );
+
+  for (const [slot, render] of Object.entries(renderedCases)) {
+    const html = renderToStaticMarkup(h(React.Fragment, null, render()));
+    const marked = findMarkedElements(html);
+    assert(
+      marked.some((element) => element.attrs["data-slot"] === slot),
+      `${slot} must render with data-cv-primitive`,
+    );
+    for (const element of marked) {
+      if (Object.hasOwn(renderedNonInteractive, element.attrs["data-slot"])) {
+        continue;
+      }
+      const label = `${String(element.attrs["data-slot"])} <${element.tag}>`;
+      assert(
+        isInteractiveElement(element.tag, element.attrs),
+        `${label} is expected to be interactive`,
+      );
+      assertInteractiveFloor(label, element.attrs.class);
+    }
+  }
+
+  for (const [slot, render] of Object.entries(renderedNonInteractive)) {
+    const marked = findMarkedElements(renderToStaticMarkup(render())).filter(
+      (element) => element.attrs["data-slot"] === slot,
+    );
+    assert(marked.length > 0, `${slot} must render with data-cv-primitive`);
+    for (const element of marked) {
+      assert(
+        !isInteractiveElement(element.tag, element.attrs),
+        `${slot} <${element.tag}> must not be interactive`,
+      );
+    }
+  }
+
+  for (const [slot, { interactive, elements }] of Object.entries(
+    elementCases,
+  )) {
+    for (const element of elements()) {
+      assert.equal(element.props["data-slot"], slot);
+      assert(Object.hasOwn(element.props, "data-cv-primitive"));
+      if (interactive) {
+        assertInteractiveFloor(slot, element.props.className);
+      } else {
+        assert.equal(element.props.tabIndex, undefined, `${slot} tabIndex`);
+        assert.equal(element.props.onClick, undefined, `${slot} onClick`);
+        assert.equal(element.props.role, undefined, `${slot} role`);
+      }
+    }
+  }
+});
+
+test("PopoverTrigger and Badge carry no data-cv-primitive, so a bare trigger or a Badge asChild control keeps the base.css 44px floor and 3px outline", () => {
+  const h = React.createElement;
+  const { Popover, PopoverTrigger } = loadTsModule(
+    "packages/ui/src/components/ui/popover.tsx",
+  );
+  const { Badge } = loadTsModule("packages/ui/src/components/ui/badge.tsx");
+  const { InfoHint } = loadTsModule(
+    "packages/ui/src/components/ui/info-hint.tsx",
+  );
+
+  const baseRules = flattenCssRules(
+    parseCssRules(readRepoFile("packages/ui/src/reference/styles/base.css")),
+  );
+  const ruleWith = (declaration) =>
+    baseRules.filter((rule) => rule.declarations?.includes(declaration));
+  const floorSelectors = ruleWith("min-height: 44px").flatMap(
+    (rule) => rule.selectors,
+  );
+  const outlineSelectors = ruleWith("outline: 3px solid var(--ring)")
+    .flatMap((rule) => rule.selectors)
+    .map((selector) => selector.replace(/:focus-visible$/u, ""));
+
+  const controls = [];
+  const [trigger] = findElements(
+    renderToStaticMarkup(
+      h(Popover, null, h(PopoverTrigger, null, "Mở chi tiết")),
+    ),
+    "button",
+  );
+  assert.equal(trigger?.["data-slot"], "cv-popover-trigger");
+  controls.push({ name: "bare PopoverTrigger", tag: "button", attrs: trigger });
+
+  const [badgeButton] = findElements(
+    renderToStaticMarkup(
+      h(Badge, { asChild: true }, h("button", { type: "button" }, "Lọc")),
+    ),
+    "button",
+  );
+  assert.equal(badgeButton?.["data-slot"], "cv-badge");
+  controls.push({
+    name: "Badge asChild <button>",
+    tag: "button",
+    attrs: badgeButton,
+  });
+
+  const [badgeLink] = findElements(
+    renderToStaticMarkup(
+      h(Badge, { asChild: true }, h("a", { href: "#loc" }, "Lọc")),
+    ),
+    "a",
+  );
+  assert.equal(badgeLink?.["data-slot"], "cv-badge");
+  controls.push({ name: "Badge asChild <a>", tag: "a", attrs: badgeLink });
+
+  for (const control of controls) {
+    assert(
+      !Object.hasOwn(control.attrs, "data-cv-primitive"),
+      `${control.name} must not carry data-cv-primitive`,
+    );
+    assert(
+      outlineSelectors.some((selector) =>
+        matchesWrappedTagSelector(selector, control),
+      ),
+      `${control.name} must receive the base.css 3px focus outline`,
+    );
+    if (control.tag === "button") {
+      assert(
+        floorSelectors.some((selector) =>
+          matchesWrappedTagSelector(selector, control),
+        ),
+        `${control.name} must receive the base.css 44px floor`,
+      );
+    }
+  }
+
+  const [plainBadge] = findElements(
+    renderToStaticMarkup(h(Badge, null, "Mới")),
+    "span",
+  );
+  assert.equal(plainBadge?.["data-slot"], "cv-badge");
+  assert(!Object.hasOwn(plainBadge, "data-cv-primitive"));
+
+  // InfoHint keeps its own marked button through PopoverTrigger asChild.
+  const [hint] = findElements(
+    renderToStaticMarkup(h(InfoHint, { label: "Trợ giúp" }, "Chi tiết")),
+    "button",
+  );
+  assert.equal(hint?.["data-slot"], "cv-info-hint-trigger");
+  assert(Object.hasOwn(hint, "data-cv-primitive"));
+});
+
+test("Button, ToggleGroupItem and Badge let long Vietnamese labels wrap while icons stay centred and the 44px floor holds", async () => {
+  const h = React.createElement;
+  const { Button, buttonVariants } = loadTsModule(
+    "packages/ui/src/components/ui/button.tsx",
+  );
+  const { ToggleGroup, ToggleGroupItem } = loadTsModule(
+    "packages/ui/src/components/ui/toggle-group.tsx",
+  );
+  const { Badge } = loadTsModule("packages/ui/src/components/ui/badge.tsx");
+  const { cn } = loadTsModule("packages/ui/src/lib/utils.ts");
+  const longLabel =
+    "Lưu đánh giá và chuyển sang hồ sơ ứng viên tiếp theo trong danh sách chờ";
+  const icon = h("svg", { "aria-hidden": "true", viewBox: "0 0 16 16" });
+  const tokensOf = (className) =>
+    String(className)
+      .replaceAll("&amp;", "&")
+      .replaceAll("&#x27;", "'")
+      .trim()
+      .split(/\s+/u);
+
+  for (const size of ["default", "sm", "lg", "xs"]) {
+    const [button] = findElements(
+      renderToStaticMarkup(h(Button, { size }, icon, longLabel)),
+      "button",
+    );
+    const tokens = tokensOf(button.class);
+    for (const required of [
+      "whitespace-normal",
+      "break-words",
+      "max-w-full",
+      "text-center",
+      "items-center",
+      "[&_svg]:shrink-0",
+    ]) {
+      assert(
+        tokens.includes(required),
+        `<Button size="${size}"> must include ${required} (got "${button.class}")`,
+      );
+    }
+    assert(
+      !tokens.includes("whitespace-nowrap"),
+      `<Button size="${size}"> must not force one line`,
+    );
+    assert(computeHitTargetPx(button.class).heightPx >= 44);
+  }
+  const optedOut = tokensOf(
+    cn(buttonVariants({ className: "whitespace-nowrap" })),
+  );
+  assert(
+    optedOut.includes("whitespace-nowrap") &&
+      !optedOut.includes("whitespace-normal"),
+    "A caller can still opt back into one line through className",
+  );
+
+  const toggleHtml = renderToStaticMarkup(
+    h(
+      ToggleGroup,
+      { type: "single" },
+      h(ToggleGroupItem, { value: "a" }, icon, longLabel),
+    ),
+  );
+  const [toggle] = findElements(toggleHtml, "button");
+  const toggleTokens = tokensOf(toggle.class);
+  for (const required of ["whitespace-normal", "break-words", "text-center"]) {
+    assert(toggleTokens.includes(required), `ToggleGroupItem ${required}`);
+  }
+  assert(!toggleTokens.includes("whitespace-nowrap"));
+  // A shrink-0 flex child keeps its max-content width, so its label never wraps.
+  assert(
+    toggleTokens.includes("shrink") && !toggleTokens.includes("shrink-0"),
+    `ToggleGroupItem must be able to shrink (got "${toggle.class}")`,
+  );
+  assert(toggleTokens.includes("max-w-full"), "ToggleGroupItem max-w-full");
+  assert(toggleTokens.includes("min-w-11"), "ToggleGroupItem keeps 44px width");
+  const [toggleRoot] = findElements(toggleHtml, "div").filter(
+    (el) => el["data-slot"] === "cv-toggle-group",
+  );
+  assert(
+    tokensOf(toggleRoot.class).includes("max-w-full"),
+    "ToggleGroup root must not grow past its container",
+  );
+  assert(computeHitTargetPx(toggle.class).heightPx >= 44);
+  const [toggleLabel] = findElements(toggleHtml, "span");
+  assert.match(toggleLabel.class, /\bitems-center\b/u);
+
+  for (const size of ["default", "sm"]) {
+    const [badge] = findElements(
+      renderToStaticMarkup(h(Badge, { size }, icon, longLabel)),
+      "span",
+    );
+    const tokens = tokensOf(badge.class);
+    for (const required of [
+      "whitespace-normal",
+      "break-words",
+      "max-w-full",
+      "items-center",
+    ]) {
+      assert(tokens.includes(required), `Badge ${size} ${required}`);
+    }
+    assert(!tokens.includes("whitespace-nowrap"));
+  }
+  const [compactBadge] = findElements(
+    renderToStaticMarkup(h(Badge, { size: "compact" }, "12")),
+    "span",
+  );
+  const compactTokens = tokensOf(compactBadge.class);
+  assert(
+    compactTokens.includes("whitespace-nowrap") &&
+      !compactTokens.includes("whitespace-normal"),
+    "The fixed-height compact counter badge stays on one line",
+  );
+
+  // base.css no longer gives marked buttons white-space: normal, so Tailwind must.
+  const indexCssPath = repoPath("packages/ui/src/reference/index.css");
+  const compiler = await compileTailwindCss(
+    readFileSync(indexCssPath, "utf8"),
+    {
+      base: path.dirname(indexCssPath),
+      from: indexCssPath,
+      async loadStylesheet(id, base) {
+        const filePath = resolveTailwindStylesheet(id, base);
+        return {
+          path: filePath,
+          base: path.dirname(filePath),
+          content: readFileSync(filePath, "utf8"),
+        };
+      },
+    },
+  );
+  const compiled = compiler.build(["whitespace-normal", "break-words"]);
+  assert.match(compiled, /\.whitespace-normal\s*\{[^}]*white-space:\s*normal/u);
+  assert.match(compiled, /\.break-words\s*\{[^}]*overflow-wrap:\s*break-word/u);
+});
+
+test("In a browser, long labels wrap inside a 200px container for Button, ToggleGroupItem and Badge", async (t) => {
+  // Class tokens cannot show layout, so this renders the primitives with the Tailwind CSS
+  // compiled from this tree and measures them. It needs the Playwright Chromium; where that
+  // is not installed (the CI runner) it is skipped and the class checks above still run.
+  const { chromium } = createRequire(import.meta.url)("@playwright/test");
+  let browser;
+  try {
+    browser = await chromium.launch();
+  } catch (error) {
+    t.skip(
+      `Playwright Chromium is not available: ${String(error.message).split("\n")[0]}`,
+    );
+    return;
+  }
+  try {
+    const h = React.createElement;
+    const { Button } = loadTsModule("packages/ui/src/components/ui/button.tsx");
+    const { ToggleGroup, ToggleGroupItem } = loadTsModule(
+      "packages/ui/src/components/ui/toggle-group.tsx",
+    );
+    const { Badge } = loadTsModule("packages/ui/src/components/ui/badge.tsx");
+    const longLabel =
+      "Lưu đánh giá và chuyển sang hồ sơ ứng viên tiếp theo trong danh sách chờ xử lý hôm nay";
+    const icon = h("svg", { "aria-hidden": "true", viewBox: "0 0 16 16" });
+    const box = (id, child) =>
+      h("div", { id, style: { width: "200px" } }, child);
+    const markup = renderToStaticMarkup(
+      h(
+        "main",
+        null,
+        box("button", h(Button, null, icon, longLabel)),
+        box(
+          "toggle",
+          h(
+            ToggleGroup,
+            { type: "single", variant: "outline" },
+            h(ToggleGroupItem, { value: "a" }, icon, longLabel),
+            h(ToggleGroupItem, { value: "b" }, "Khác"),
+          ),
+        ),
+        box("badge", h(Badge, null, icon, longLabel)),
+      ),
+    );
+    const candidates = [
+      ...new Set(
+        [...markup.matchAll(/\sclass="([^"]*)"/gu)].flatMap((match) =>
+          match[1]
+            .replaceAll("&amp;", "&")
+            .replaceAll("&#x27;", "'")
+            .split(/\s+/u)
+            .filter(Boolean),
+        ),
+      ),
+    ];
+    const indexCssPath = repoPath("packages/ui/src/reference/index.css");
+    const compiler = await compileTailwindCss(
+      readFileSync(indexCssPath, "utf8"),
+      {
+        base: path.dirname(indexCssPath),
+        from: indexCssPath,
+        async loadStylesheet(id, base) {
+          const filePath = resolveTailwindStylesheet(id, base);
+          return {
+            path: filePath,
+            base: path.dirname(filePath),
+            content: readFileSync(filePath, "utf8"),
+          };
+        },
+      },
+    );
+    const css = compiler.build(candidates);
+    const page = await browser.newPage();
+    await page.setContent(
+      `<!doctype html><html lang="vi"><head><style>${css}</style></head><body>${markup}</body></html>`,
+    );
+    const measured = await page.evaluate(() => {
+      const rectOf = (el) => {
+        const rect = el.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, height: rect.height };
+      };
+      const pick = (boxId, selector) => {
+        const container = document.getElementById(boxId);
+        const el = container.querySelector(selector);
+        return { box: rectOf(container), el: rectOf(el) };
+      };
+      return {
+        button: pick("button", "[data-slot='cv-button']"),
+        toggleRoot: pick("toggle", "[data-slot='cv-toggle-group']"),
+        toggle: pick("toggle", "[data-slot='cv-toggle-group-item']"),
+        badge: pick("badge", "[data-slot='cv-badge']"),
+      };
+    });
+    for (const [name, { box: container, el }] of Object.entries(measured)) {
+      assert(
+        el.right <= container.right + 0.5,
+        `${name} must stay inside its 200px container (right edge ${String(el.right)} > ${String(container.right)})`,
+      );
+    }
+    for (const name of ["button", "toggle", "badge"]) {
+      assert(
+        measured[name].el.height > 60,
+        `${name}: the long label must wrap onto several lines (height ${String(measured[name].el.height)})`,
+      );
+    }
+    assert(
+      measured.toggle.el.height >= 44,
+      "ToggleGroupItem keeps 44px height",
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Table links only its own caption: it stops at nested tables and handles fragments, ids, empty and repeated captions", () => {
+  const h = React.createElement;
+  const { Table, TableBody, TableRow, TableCell, TableCaption } = loadTsModule(
+    "packages/ui/src/components/ui/table.tsx",
+  );
+  const row = (content) =>
+    h(TableBody, null, h(TableRow, null, h(TableCell, null, content)));
+  const render = (props, ...children) =>
+    renderToStaticMarkup(h(Table, props, ...children));
+  const containersOf = (html) =>
+    findElements(html, "div").filter(
+      (el) => el["data-slot"] === "cv-table-container",
+    );
+  const outerContainer = (html) => containersOf(html)[0];
+  const captionsOf = (html) =>
+    findElements(html, "caption").filter(
+      (el) => el["data-slot"] === "cv-table-caption",
+    );
+  const assertNoRegion = (html, why) => {
+    const container = outerContainer(html);
+    assert.equal(container.role, undefined, `${why}: no region`);
+    assert.equal(container.tabindex, undefined, `${why}: no tab stop`);
+    assert.equal(container["aria-labelledby"], undefined, `${why}: no link`);
+  };
+  const idCount = (html, id) =>
+    [...html.matchAll(/\sid="([^"]*)"/gu)].filter((match) => match[1] === id)
+      .length;
+
+  // A captioned Table nested in a cell is not the outer table's caption.
+  const nestedHtml = render(
+    { scrollable: true },
+    row(h(Table, null, h(TableCaption, null, "Bảng con"), row("x"))),
+  );
+  assertNoRegion(nestedHtml, "outer table with only a nested caption");
+  assert(
+    captionsOf(nestedHtml)[0].id,
+    "The nested Table still names its caption",
+  );
+
+  // Outer and nested captions each keep their own, distinct id.
+  const bothHtml = render(
+    { scrollable: true },
+    h(TableCaption, null, "Bảng ngoài"),
+    row(
+      h(
+        Table,
+        { scrollable: true },
+        h(TableCaption, null, "Bảng con"),
+        row("x"),
+      ),
+    ),
+  );
+  const [outerCaption, innerCaption] = captionsOf(bothHtml);
+  const [outerBox, innerBox] = containersOf(bothHtml);
+  assert.equal(outerBox["aria-labelledby"], outerCaption.id);
+  assert.equal(innerBox["aria-labelledby"], innerCaption.id);
+  assert.notEqual(outerCaption.id, innerCaption.id);
+  assert.equal(idCount(bothHtml, outerCaption.id), 1);
+  assert.equal(idCount(bothHtml, innerCaption.id), 1);
+
+  // A TableCaption inside a plain nested <table> is neither linked nor given the outer id.
+  const plainNestedHtml = render(
+    { scrollable: true },
+    row(h("table", null, h(TableCaption, null, "Bảng thường"))),
+  );
+  assertNoRegion(plainNestedHtml, "caption inside a plain nested table");
+  assert.equal(captionsOf(plainNestedHtml)[0].id, undefined);
+
+  // A caption placed inside tbody is not the table's caption either.
+  assertNoRegion(
+    render(
+      { scrollable: true },
+      h(TableBody, null, h(TableCaption, null, "Sai chỗ")),
+    ),
+    "caption inside tbody",
+  );
+
+  // A caption passed through a Fragment is still a direct child.
+  const fragmentHtml = render(
+    { scrollable: true },
+    h(React.Fragment, null, h(TableCaption, null, "Trong fragment"), row("x")),
+  );
+  const [fragmentCaption] = captionsOf(fragmentHtml);
+  assert(fragmentCaption.id);
+  assert.equal(outerContainer(fragmentHtml).role, "region");
+  assert.equal(
+    outerContainer(fragmentHtml)["aria-labelledby"],
+    fragmentCaption.id,
+  );
+
+  // An explicit id is kept and used.
+  const explicitHtml = render(
+    { scrollable: true },
+    h(TableCaption, { id: "bang-ung-vien" }, "Ứng viên"),
+    row("x"),
+  );
+  assert.equal(captionsOf(explicitHtml)[0].id, "bang-ung-vien");
+  assert.equal(
+    outerContainer(explicitHtml)["aria-labelledby"],
+    "bang-ung-vien",
+  );
+
+  // An empty id is replaced by the generated one.
+  const emptyIdHtml = render(
+    { scrollable: true },
+    h(TableCaption, { id: "" }, "Ứng viên"),
+    row("x"),
+  );
+  const [emptyIdCaption] = captionsOf(emptyIdHtml);
+  assert(emptyIdCaption.id && emptyIdCaption.id.length > 0);
+  assert.equal(
+    outerContainer(emptyIdHtml)["aria-labelledby"],
+    emptyIdCaption.id,
+  );
+
+  // An id with whitespace cannot be referenced from aria-labelledby.
+  const spacedIdHtml = render(
+    { scrollable: true },
+    h(TableCaption, { id: "bang ung-vien" }, "Ứng viên"),
+    row("x"),
+  );
+  assertNoRegion(spacedIdHtml, "caption id with whitespace");
+  assert.equal(captionsOf(spacedIdHtml)[0].id, "bang ung-vien");
+
+  // A caption with no content gives no name, so no region.
+  for (const [why, content] of [
+    ["empty caption", undefined],
+    ["whitespace caption", "   "],
+    ["null caption", null],
+    ["empty fragment caption", h(React.Fragment, null, " ")],
+  ]) {
+    assertNoRegion(
+      render({ scrollable: true }, h(TableCaption, null, content), row("x")),
+      why,
+    );
+  }
+  // 0 is real content.
+  const zeroHtml = render(
+    { scrollable: true },
+    h(TableCaption, null, 0),
+    row("x"),
+  );
+  assert.equal(outerContainer(zeroHtml).role, "region");
+
+  // Two captions: the first is linked, the second gets no id, so no id repeats.
+  const twoHtml = render(
+    { scrollable: true },
+    h(TableCaption, null, "Thứ nhất"),
+    h(TableCaption, null, "Thứ hai"),
+    row("x"),
+  );
+  const [first, second] = captionsOf(twoHtml);
+  assert.equal(outerContainer(twoHtml)["aria-labelledby"], first.id);
+  assert.equal(second.id, undefined);
+  assert.equal(idCount(twoHtml, first.id), 1);
+
+  // As in HTML, only the first caption names the table: when it is empty, nothing is
+  // linked and a later caption is still ignored.
+  const emptyFirstHtml = render(
+    { scrollable: true },
+    h(TableCaption, null, ""),
+    h(TableCaption, null, "Thật"),
+    row("x"),
+  );
+  assertNoRegion(emptyFirstHtml, "empty first caption, filled second caption");
+  for (const caption of captionsOf(emptyFirstHtml)) {
+    assert.equal(caption.id, undefined, "No caption gets an id");
+  }
+
+  // An explicit label still wins over the caption.
+  const labelledHtml = render(
+    { scrollable: true, containerLabel: "Bảng ứng viên" },
+    h(TableCaption, null, "Chú thích"),
+    row("x"),
+  );
+  assert.equal(outerContainer(labelledHtml)["aria-label"], "Bảng ứng viên");
+  assert.equal(outerContainer(labelledHtml)["aria-labelledby"], undefined);
+
+  // A TableCaption outside any Table renders no id.
+  const [loneCaption] = captionsOf(
+    renderToStaticMarkup(h("table", null, h(TableCaption, null, "Một mình"))),
+  );
+  assert.equal(loneCaption.id, undefined);
 });

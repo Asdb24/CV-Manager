@@ -6,7 +6,7 @@ import { Slot } from "radix-ui";
 import { cn } from "../../lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center rounded-[var(--radius-badge,0.25rem)] border font-semibold whitespace-nowrap [&_svg]:shrink-0",
+  "inline-flex w-fit max-w-full shrink-0 items-center rounded-[var(--radius-badge,0.25rem)] border font-semibold whitespace-normal break-words [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -29,7 +29,7 @@ const badgeVariants = cva(
           "gap-1.5 px-2 py-0.5 text-xs leading-5 [&_svg:not([class*='size-'])]:size-3.5",
         sm: "gap-1 px-1.5 py-0 text-xs leading-5 [&_svg:not([class*='size-'])]:size-3",
         compact:
-          "h-5 min-w-5 justify-center gap-0.5 px-1 py-0 text-xs leading-none [&_svg:not([class*='size-'])]:size-2.5",
+          "h-5 min-w-5 justify-center gap-0.5 px-1 py-0 text-xs leading-none whitespace-nowrap [&_svg:not([class*='size-'])]:size-2.5",
       },
     },
     defaultVariants: {
@@ -55,7 +55,6 @@ export function Badge({
     return (
       <Slot.Root
         data-slot="cv-badge"
-        data-cv-primitive=""
         data-variant={variant ?? "secondary"}
         data-size={size ?? "default"}
         className={cn(badgeVariants({ variant, size }), className)}
@@ -66,7 +65,6 @@ export function Badge({
   return (
     <span
       data-slot="cv-badge"
-      data-cv-primitive=""
       data-variant={variant ?? "secondary"}
       data-size={size ?? "default"}
       className={cn(badgeVariants({ variant, size }), className)}

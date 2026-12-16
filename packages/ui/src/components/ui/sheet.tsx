@@ -85,6 +85,7 @@ export function SheetDescription({
   return (
     <SheetPrimitive.Description
       data-slot="cv-sheet-description"
+      data-cv-primitive=""
       className={cn("text-sm text-muted-foreground", className)}
       {...props}
     />

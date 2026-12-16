@@ -6,7 +6,7 @@ import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
 import { cn } from "../../lib/utils";
 
 const toggleGroupItemVariants = cva(
-  "relative inline-flex min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-none border border-transparent px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none first:rounded-l-[calc(var(--radius,0.5rem)-1px)] last:rounded-r-[calc(var(--radius,0.5rem)-1px)] hover:bg-accent hover:text-accent-foreground focus-visible:z-20 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent data-[state=on]:z-10 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary-hover data-[state=on]:cv-selected-pill-25d [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "relative inline-flex max-w-full min-w-11 shrink cursor-pointer items-center justify-center gap-1.5 rounded-none border border-transparent px-3 text-center text-sm font-medium whitespace-normal break-words text-muted-foreground transition-[color,background-color,border-color,box-shadow] motion-reduce:transition-none first:rounded-l-[calc(var(--radius,0.5rem)-1px)] last:rounded-r-[calc(var(--radius,0.5rem)-1px)] hover:bg-accent hover:text-accent-foreground focus-visible:z-20 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent data-[state=on]:z-10 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary-hover data-[state=on]:cv-selected-pill-25d [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -46,7 +46,7 @@ export function ToggleGroup({
       data-variant={variant}
       data-size={size}
       className={cn(
-        "group/toggle-group inline-flex w-fit items-stretch divide-x divide-border overflow-visible rounded-[var(--radius,0.5rem)] border border-[color:var(--control-border,var(--input))] bg-card shadow-[var(--shadow-xs,0_1px_2px_rgb(14_20_43/0.08))]",
+        "group/toggle-group inline-flex w-fit max-w-full items-stretch divide-x divide-border overflow-visible rounded-[var(--radius,0.5rem)] border border-[color:var(--control-border,var(--input))] bg-card shadow-[var(--shadow-xs,0_1px_2px_rgb(14_20_43/0.08))]",
         className,
       )}
       {...props}

@@ -50,6 +50,7 @@ export function CardDescription({
   return (
     <p
       data-slot="cv-card-description"
+      data-cv-primitive=""
       className={cn("text-sm text-muted-foreground", className)}
       {...props}
     />

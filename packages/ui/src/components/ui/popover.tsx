@@ -13,13 +13,7 @@ export function Popover({
 export function PopoverTrigger({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return (
-    <PopoverPrimitive.Trigger
-      data-slot="cv-popover-trigger"
-      data-cv-primitive=""
-      {...props}
-    />
-  );
+  return <PopoverPrimitive.Trigger data-slot="cv-popover-trigger" {...props} />;
 }
 
 export function PopoverAnchor({
