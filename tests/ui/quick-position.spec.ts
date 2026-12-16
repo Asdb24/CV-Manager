@@ -1,0 +1,1068 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { existsSync, readdirSync } from "node:fs";
+import path from "node:path";
+import react from "@vitejs/plugin-react";
+import { build } from "vite";
+import type {
+  QuickPositionMountOptions,
+  QuickPositionProbe,
+} from "./quick-position.fixture";
+import type {
+  Company,
+  CompanyPage,
+} from "../../packages/api-client/src/company";
+import type {
+  Bounds,
+  JD,
+  Position,
+  PositionPage,
+} from "../../packages/api-client/src/position";
+
+// Mounts the real PositionWorkspace + QuickPositionDialog (tests/ui/quick-position.fixture.tsx),
+// bundled here via Vite, with all API responses answered by page.route. Zero server/DB/private.json.
+const root = path.resolve(import.meta.dirname, "../..");
+const out = path.join(root, ".local/ui-quick-position/bundle");
+const ORIGIN = "http://127.0.0.1:65531";
+
+const COMPANY_CONSTRAINTS: CompanyPage["constraints"] = {
+  duplicate_limit: 5,
+  email_characters: 200,
+  location_characters: 200,
+  max_page_size: 100,
+  name_characters: 200,
+  page_size: 20,
+  phone_characters: 50,
+  search_characters: 100,
+  version: "1",
+};
+
+const POSITION_CONSTRAINTS: PositionPage["constraints"] = {
+  jd_content_characters: 20_000,
+  jd_source_characters: 200,
+  max_page_size: 100,
+  page_size: 20,
+  search_characters: 100,
+  title_characters: 200,
+  version: "1",
+};
+
+const RUBRIC_BOUNDS: Bounds = {
+  criteria_limit: 20,
+  source_limit: 32,
+  interval_limit: 12,
+  text_characters: 4000,
+  decimal_characters: 64,
+  page_size: 20,
+  max_page_size: 100,
+};
+
+function makeCompany(
+  id: string,
+  name: string,
+  officeLocation: string | null = "Hà Nội",
+): Company {
+  return {
+    id,
+    name,
+    office_location: officeLocation,
+    contact_email: null,
+    contact_phone: null,
+    recruiter_owner_id: null,
+    archived_at: null,
+    revision: 1,
+  };
+}
+
+function makePosition(
+  id: string,
+  companyId: string,
+  title: string,
+  currentJdId: string | null = null,
+  revision = 1,
+): Position {
+  return {
+    id,
+    company_id: companyId,
+    title,
+    current_jd_id: currentJdId,
+    archived_at: null,
+    revision,
+    readiness: {
+      ai_execution: "unavailable",
+      authored_requirements: currentJdId ? "approved" : "absent",
+      rating_contract: "ordinal-1-5-unknown-v1",
+      recommendation_policy_id: null,
+      rubric_binding: "unbound",
+      rubric_id: null,
+      total_out_of_5: null,
+    },
+  };
+}
+
+type RecordedRequest = {
+  method: string;
+  pathname: string;
+  search: string;
+  idempotencyKey: string;
+  body: unknown;
+};
+
+type BackendHooks = {
+  onCreatePosition?: (
+    route: Route,
+    request: RecordedRequest,
+    proceed: () => Promise<void>,
+  ) => Promise<void>;
+  onCreateJd?: (
+    route: Route,
+    request: RecordedRequest,
+    proceed: () => Promise<void>,
+  ) => Promise<void>;
+};
+
+function json(route: Route, status: number, body: unknown) {
+  return route.fulfill({
+    status,
+    contentType: "application/json",
+    body: JSON.stringify(body),
+  });
+}
+
+function createSyntheticBackend(hooks: BackendHooks = {}) {
+  const page1Companies: Company[] = [
+    makeCompany("comp-alpha", "Công ty Mẫu Alpha", "Hà Nội"),
+    makeCompany("comp-beta", "Công ty Mẫu Beta", "TP.HCM"),
+  ];
+  const page2Companies: Company[] = [
+    makeCompany("comp-gamma", "Công ty Gamma Phân Trang", "Đà Nẵng"),
+  ];
+  const createdCompanies: Company[] = [];
+
+  const positions = new Map<string, Position[]>([
+    [
+      "comp-alpha",
+      [makePosition("pos-alpha-1", "comp-alpha", "Vị trí hiện có Alpha")],
+    ],
+    [
+      "comp-beta",
+      [makePosition("pos-beta-1", "comp-beta", "Vị trí hiện có Công ty Beta")],
+    ],
+    ["comp-gamma", []],
+  ]);
+  const jds = new Map<string, JD[]>();
+  const seen: RecordedRequest[] = [];
+  let companySeq = 0;
+  let positionSeq = 0;
+  let jdSeq = 0;
+
+  function allCompanies(): Company[] {
+    return [...page1Companies, ...page2Companies, ...createdCompanies];
+  }
+
+  async function handle(route: Route) {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== ORIGIN) {
+      await route.abort();
+      return;
+    }
+    if (url.pathname === "/") {
+      await route.fulfill({
+        contentType: "text/html",
+        body: '<!doctype html><html lang="vi"><body><div id="root"></div></body></html>',
+      });
+      return;
+    }
+
+    const rawBody = request.postData();
+    const entry: RecordedRequest = {
+      method: request.method(),
+      pathname: url.pathname,
+      search: url.search,
+      idempotencyKey: request.headers()["idempotency-key"] ?? "",
+      body: rawBody ? (JSON.parse(rawBody) as unknown) : null,
+    };
+    seen.push(entry);
+
+    // GET /staff/v1/companies (supports q search and after=page-2 pagination)
+    if (entry.method === "GET" && entry.pathname === "/staff/v1/companies") {
+      const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+      const after = url.searchParams.get("after");
+      if (q !== "") {
+        const matched = allCompanies().filter((item) =>
+          item.name.toLowerCase().includes(q),
+        );
+        await json(route, 200, {
+          items: matched,
+          limit: 20,
+          next_after: null,
+          constraints: COMPANY_CONSTRAINTS,
+        });
+        return;
+      }
+      if (after === "page-2") {
+        await json(route, 200, {
+          items: [...page2Companies, ...createdCompanies],
+          limit: 20,
+          next_after: null,
+          constraints: COMPANY_CONSTRAINTS,
+        });
+        return;
+      }
+      await json(route, 200, {
+        items: page1Companies,
+        limit: 20,
+        next_after: "page-2",
+        constraints: COMPANY_CONSTRAINTS,
+      });
+      return;
+    }
+
+    // POST /staff/v1/companies
+    if (entry.method === "POST" && entry.pathname === "/staff/v1/companies") {
+      companySeq += 1;
+      const body = entry.body as {
+        name: string;
+        office_location?: string | null;
+      };
+      const company = makeCompany(
+        `comp-new-${String(companySeq)}`,
+        body.name,
+        body.office_location ?? null,
+      );
+      createdCompanies.push(company);
+      positions.set(company.id, []);
+      await json(route, 201, { company, replayed: false });
+      return;
+    }
+
+    // GET /staff/v1/companies/:companyId
+    const companyDetailMatch = /^\/staff\/v1\/companies\/([^/]+)$/u.exec(
+      entry.pathname,
+    );
+    if (entry.method === "GET" && companyDetailMatch?.[1]) {
+      const target = allCompanies().find(
+        (item) => item.id === companyDetailMatch[1],
+      );
+      if (target) {
+        await json(route, 200, target);
+        return;
+      }
+      await json(route, 404, { code: "NOT_FOUND", message: "Không tìm thấy." });
+      return;
+    }
+
+    // GET /staff/v1/companies/:companyId/positions
+    const positionsListMatch =
+      /^\/staff\/v1\/companies\/([^/]+)\/positions$/u.exec(entry.pathname);
+    if (entry.method === "GET" && positionsListMatch?.[1]) {
+      const items = positions.get(positionsListMatch[1]) ?? [];
+      await json(route, 200, {
+        items,
+        limit: 20,
+        next_after: null,
+        constraints: POSITION_CONSTRAINTS,
+      });
+      return;
+    }
+
+    // POST /staff/v1/companies/:companyId/positions
+    if (entry.method === "POST" && positionsListMatch?.[1]) {
+      const companyId = positionsListMatch[1];
+      const proceed = async () => {
+        positionSeq += 1;
+        const body = entry.body as { title: string };
+        const created = makePosition(
+          `pos-new-${String(positionSeq)}`,
+          companyId,
+          body.title,
+          null,
+          1,
+        );
+        const existing = positions.get(companyId) ?? [];
+        positions.set(companyId, [created, ...existing]);
+        await json(route, 201, { position: created, replayed: false });
+      };
+      if (hooks.onCreatePosition) {
+        await hooks.onCreatePosition(route, entry, proceed);
+        return;
+      }
+      await proceed();
+      return;
+    }
+
+    // GET /staff/v1/companies/:companyId/positions/:positionId
+    const positionDetailMatch =
+      /^\/staff\/v1\/companies\/([^/]+)\/positions\/([^/]+)$/u.exec(
+        entry.pathname,
+      );
+    if (
+      entry.method === "GET" &&
+      positionDetailMatch?.[1] &&
+      positionDetailMatch[2]
+    ) {
+      const list = positions.get(positionDetailMatch[1]) ?? [];
+      const found = list.find((item) => item.id === positionDetailMatch[2]);
+      if (found) {
+        await json(route, 200, found);
+        return;
+      }
+      await json(route, 404, { code: "NOT_FOUND", message: "Không tìm thấy." });
+      return;
+    }
+
+    // GET / POST /staff/v1/companies/:companyId/positions/:positionId/jd-versions
+    const jdMatch =
+      /^\/staff\/v1\/companies\/([^/]+)\/positions\/([^/]+)\/jd-versions$/u.exec(
+        entry.pathname,
+      );
+    if (jdMatch?.[1] && jdMatch[2]) {
+      const companyId = jdMatch[1];
+      const positionId = jdMatch[2];
+      if (entry.method === "GET") {
+        await json(route, 200, {
+          items: jds.get(positionId) ?? [],
+          next_after_version: null,
+        });
+        return;
+      }
+      if (entry.method === "POST") {
+        const proceed = async () => {
+          jdSeq += 1;
+          const body = entry.body as {
+            content: string;
+            source: string;
+            reference_date: string | null;
+            status: "approved" | "draft";
+          };
+          const history = jds.get(positionId) ?? [];
+          const nextVersion = history.length + 1;
+          const savedJd: JD = {
+            id: `jd-new-${String(jdSeq)}`,
+            position_id: positionId,
+            version: nextVersion,
+            content: body.content,
+            content_digest: "0".repeat(64),
+            definition_digest: null,
+            author_id: "00000000-0000-4000-8000-000000000003",
+            created_at: "2026-12-16T00:00:00Z",
+            source: body.source,
+            status: body.status,
+            approved_by:
+              body.status === "approved"
+                ? "00000000-0000-4000-8000-000000000003"
+                : null,
+            reference_date: body.reference_date,
+            previous_jd_id: history[0]?.id ?? null,
+          };
+          jds.set(positionId, [savedJd, ...history]);
+
+          const companyPositions = positions.get(companyId) ?? [];
+          const existingPos = companyPositions.find(
+            (item) => item.id === positionId,
+          );
+          const updatedPos: Position = existingPos
+            ? {
+                ...existingPos,
+                current_jd_id: savedJd.id,
+                revision: existingPos.revision + 1,
+                readiness: {
+                  ...existingPos.readiness,
+                  authored_requirements: body.status,
+                },
+              }
+            : makePosition(positionId, companyId, "Vị trí", savedJd.id, 2);
+          positions.set(
+            companyId,
+            companyPositions.map((item) =>
+              item.id === positionId ? updatedPos : item,
+            ),
+          );
+
+          await json(route, 201, {
+            jd: savedJd,
+            position: updatedPos,
+            replayed: false,
+          });
+        };
+        if (hooks.onCreateJd) {
+          await hooks.onCreateJd(route, entry, proceed);
+          return;
+        }
+        await proceed();
+        return;
+      }
+    }
+
+    // Job source versions
+    if (
+      entry.method === "GET" &&
+      /\/job-source-versions$/u.test(entry.pathname)
+    ) {
+      await json(route, 200, { items: [], next_after_version: null });
+      return;
+    }
+
+    // Rubric definitions
+    if (
+      entry.method === "GET" &&
+      /\/rubric-definitions$/u.test(entry.pathname)
+    ) {
+      await json(route, 200, {
+        items: [],
+        next_after_version: null,
+        bounds: RUBRIC_BOUNDS,
+      });
+      return;
+    }
+
+    // Applications / screening endpoints (reference detail tabs)
+    if (
+      entry.method === "GET" &&
+      (/\/applications$/u.test(entry.pathname) ||
+        entry.pathname.startsWith("/staff/v1/screening-runs"))
+    ) {
+      await json(route, 200, { items: [], next_after: null });
+      return;
+    }
+
+    await json(route, 404, { code: "NOT_FOUND", message: "SYNTHETIC" });
+  }
+
+  return { seen, handle };
+}
+
+test.beforeAll(async () => {
+  await build({
+    configFile: false,
+    logLevel: "warn",
+    root,
+    plugins: [react()],
+    define: {
+      "process.env.NODE_ENV": JSON.stringify("production"),
+      __CLIENT_CONFIGURATION__: JSON.stringify({
+        api_origin: ORIGIN,
+        desktop_origin: ORIGIN,
+        web_origin: ORIGIN,
+        request_timeout_ms: 5_000,
+        profile: "test",
+        instance_id: "00000000-0000-4000-8000-000000000001",
+      }),
+    },
+    build: {
+      outDir: out,
+      emptyOutDir: true,
+      minify: false,
+      lib: {
+        entry: path.join(root, "tests/ui/quick-position.fixture.tsx"),
+        formats: ["iife"],
+        name: "quickPositionFixture",
+        fileName: () => "fixture.js",
+      },
+    },
+  });
+});
+
+async function mountWorkspace(
+  page: Page,
+  options: QuickPositionMountOptions,
+  hooks: BackendHooks = {},
+) {
+  const backend = createSyntheticBackend(hooks);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+  });
+  await page.route("**/*", (route) => backend.handle(route));
+  await page.goto(`${ORIGIN}/`);
+  await page.addScriptTag({ path: path.join(out, "fixture.js") });
+  for (const css of readdirSync(out).filter((name) => name.endsWith(".css"))) {
+    await page.addStyleTag({ path: path.join(out, css) });
+  }
+  await page.evaluate((mountOpts) => {
+    const probe: QuickPositionProbe = window.quickPositionProbe;
+    probe.mount(mountOpts);
+  }, options);
+  return { backend, errors };
+}
+
+// Case 1: Permissions + company search (empty disables submit) + pagination + selection preserved on clear
+test("case 1: permissions gating, empty search disables submit, pagination loads next_after, and clearing search preserves selection", async ({
+  page,
+}) => {
+  const { errors } = await mountWorkspace(page, {
+    companyId: "comp-alpha",
+    permissions: ["position.read", "position.write"],
+    appearance: "reference",
+    role: "recruiter",
+  });
+  expect(existsSync(path.join(out, "fixture.js"))).toBe(true);
+
+  // Non-admin recruiter with position.write ONLY opens dialog and does NOT see "Tạo công ty mới"
+  const trigger = page.getByRole("button", {
+    name: "Tạo vị trí nhanh",
+    exact: true,
+  });
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Tạo công ty mới", exact: true }),
+  ).toHaveCount(0);
+
+  const companySelect = dialog.getByRole("combobox", {
+    name: "Công ty khách hàng",
+    exact: true,
+  });
+  await expect(companySelect).toHaveValue("comp-alpha");
+
+  // Search with zero matches disables submit (New #4)
+  const searchInput = dialog.getByRole("searchbox", {
+    name: "Tìm công ty",
+    exact: true,
+  });
+  await searchInput.fill("Không tồn tại");
+  await expect(
+    dialog.getByText("Không tìm thấy công ty phù hợp", { exact: true }),
+  ).toBeVisible();
+  const submitButton = dialog.getByRole("button", {
+    name: "Tạo vị trí",
+    exact: true,
+  });
+  await expect(submitButton).toHaveAttribute("aria-disabled", "true");
+
+  // Clear search -> page 1 loads with "Tải thêm công ty" (next_after)
+  await dialog
+    .getByRole("button", { name: "Xóa từ khóa tìm kiếm", exact: true })
+    .click();
+  await expect(companySelect).toBeVisible();
+  const loadMoreButton = dialog.getByRole("button", {
+    name: "Tải thêm công ty",
+    exact: true,
+  });
+  await expect(loadMoreButton).toBeVisible();
+  await loadMoreButton.click();
+  await expect(loadMoreButton).toHaveCount(0);
+  await expect(companySelect.locator('option[value="comp-gamma"]')).toHaveCount(
+    1,
+  );
+
+  // Search for Gamma, explicitly pick comp-gamma, then clear search -> selection stays comp-gamma (New #4)
+  await searchInput.fill("Gamma");
+  await expect(companySelect).toHaveValue("comp-gamma");
+  await companySelect.selectOption("comp-gamma");
+  await dialog
+    .getByRole("button", { name: "Xóa từ khóa", exact: true })
+    .click();
+  await expect(searchInput).toHaveValue("");
+  await expect(companySelect).toHaveValue("comp-gamma");
+
+  // Granting company.write reveals "Tạo công ty mới"
+  await page.evaluate(() => {
+    window.quickPositionProbe.setPermissions([
+      "position.read",
+      "position.write",
+      "company.write",
+    ]);
+  });
+  await expect(
+    dialog.getByRole("button", { name: "Tạo công ty mới", exact: true }),
+  ).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Read-only user (position.read only) does NOT see "Tạo vị trí nhanh" and renders bare <h2>
+  await page.evaluate(() => {
+    window.quickPositionProbe.setPermissions(["position.read"]);
+  });
+  await expect(trigger).toHaveCount(0);
+  await expect(page.locator(".quick-position-heading")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// Case 2: 3-step create company + position + approved JD in one flow
+test("case 2: 3-step create company + position + approved JD verifies payloads, switches company, announces success, and focuses heading", async ({
+  page,
+}) => {
+  const { backend, errors } = await mountWorkspace(page, {
+    companyId: "comp-alpha",
+    permissions: ["position.read", "position.write", "company.write"],
+    appearance: "reference",
+    role: "recruiter",
+  });
+
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await expect(dialog).toBeVisible();
+
+  await dialog
+    .getByRole("button", { name: "Tạo công ty mới", exact: true })
+    .click();
+  await dialog
+    .getByRole("textbox", { name: "Tên công ty", exact: true })
+    .fill("Công ty Toàn Trình");
+  await dialog
+    .getByRole("textbox", { name: "Văn phòng / địa điểm", exact: true })
+    .fill("Hà Nội");
+  await dialog
+    .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
+    .fill("Kỹ sư Backend Cao Cấp");
+  await dialog
+    .getByRole("textbox", {
+      name: "Nội dung mô tả công việc (JD)",
+      exact: true,
+    })
+    .fill("Thiết kế API Python và tối ưu PostgreSQL.");
+  await expect(
+    dialog.getByRole("radio", { name: /Duyệt JD ngay/u }),
+  ).toHaveAttribute("aria-checked", "true");
+
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Hash switched to the newly created company and selected the new position
+  await expect(page).toHaveURL(/#positions\/comp-new-1$/u);
+  const heading = page
+    .locator(".live-position-details .staff-position-detail")
+    .getByRole("heading", { name: "Kỹ sư Backend Cao Cấp", exact: true });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+  await expect(page.locator(".live-position-content")).toHaveText(
+    "Thiết kế API Python và tối ưu PostgreSQL.",
+  );
+  await expect(
+    page.getByText("Đã tạo vị trí và duyệt mô tả công việc.", { exact: true }),
+  ).toBeVisible();
+
+  // Verify exact 3 POST payloads and 3 distinct Idempotency-Keys
+  const posts = backend.seen.filter((req) => req.method === "POST");
+  expect(posts).toHaveLength(3);
+  expect(posts[0]?.pathname).toBe("/staff/v1/companies");
+  expect(posts[0]?.body).toEqual({
+    name: "Công ty Toàn Trình",
+    office_location: "Hà Nội",
+  });
+  expect(posts[1]?.pathname).toBe("/staff/v1/companies/comp-new-1/positions");
+  expect(posts[1]?.body).toEqual({ title: "Kỹ sư Backend Cao Cấp" });
+  expect(posts[2]?.pathname).toBe(
+    "/staff/v1/companies/comp-new-1/positions/pos-new-1/jd-versions",
+  );
+  expect(posts[2]?.body).toEqual({
+    expected_revision: 1,
+    previous_jd_id: null,
+    content: "Thiết kế API Python và tối ưu PostgreSQL.",
+    source: "Nhân viên nhập trực tiếp",
+    reference_date: null,
+    status: "approved",
+  });
+  const postKeys = posts.map((req) => req.idempotencyKey);
+  expect(postKeys.every((k) => k.length > 0)).toBe(true);
+  expect(new Set(postKeys).size).toBe(3);
+  expect(errors).toEqual([]);
+});
+
+// Case 3: JD 503 failure -> exact retry reuses identical Idempotency-Key -> editing JD rotates ONLY step 3 key
+test("case 3: JD 503 retry reuses identical Idempotency-Key without duplicate company/position and editing JD rotates only step 3 key", async ({
+  page,
+}) => {
+  let jdAttempts = 0;
+  const { backend, errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write", "company.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onCreateJd: async (route, _request, proceed) => {
+        jdAttempts += 1;
+        if (jdAttempts <= 2) {
+          await json(route, 503, {
+            code: "TEMPORARY_FAILURE",
+            message: "Máy chủ tạm thời quá tải khi lưu JD.",
+          });
+          return;
+        }
+        await proceed();
+      },
+    },
+  );
+
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await dialog
+    .getByRole("button", { name: "Tạo công ty mới", exact: true })
+    .click();
+  await dialog
+    .getByRole("textbox", { name: "Tên công ty", exact: true })
+    .fill("Công ty Khôi Phục JD");
+  await dialog
+    .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
+    .fill("Kỹ sư QA Tự Động");
+  await dialog
+    .getByRole("textbox", {
+      name: "Nội dung mô tả công việc (JD)",
+      exact: true,
+    })
+    .fill("Nội dung JD ban đầu.");
+
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+
+  // Attempt 1 failed at JD step; company and position are locked
+  await expect(
+    dialog.getByText("Đã tạo vị trí, nhưng chưa lưu được mô tả công việc", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true }),
+  ).toBeDisabled();
+  const retryButton = dialog.getByRole("button", {
+    name: "Thử lại lưu JD",
+    exact: true,
+  });
+  await expect(retryButton).toBeVisible();
+
+  // Attempt 2: exact retry without changing JD -> MUST reuse identical Idempotency-Key
+  await retryButton.click();
+  await expect(
+    dialog.getByText("Máy chủ tạm thời quá tải khi lưu JD.", { exact: true }),
+  ).toBeVisible();
+
+  const companyPostsAfterRetry = backend.seen.filter(
+    (req) => req.method === "POST" && req.pathname === "/staff/v1/companies",
+  );
+  const positionPostsAfterRetry = backend.seen.filter(
+    (req) =>
+      req.method === "POST" &&
+      /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
+  );
+  const jdPostsAfterRetry = backend.seen.filter(
+    (req) => req.method === "POST" && /\/jd-versions$/u.test(req.pathname),
+  );
+  expect(companyPostsAfterRetry).toHaveLength(1);
+  expect(positionPostsAfterRetry).toHaveLength(1);
+  expect(jdPostsAfterRetry).toHaveLength(2);
+  expect(jdPostsAfterRetry[0]?.idempotencyKey).not.toBe("");
+  expect(jdPostsAfterRetry[1]?.idempotencyKey).toBe(
+    jdPostsAfterRetry[0]?.idempotencyKey,
+  );
+
+  // Attempt 3: edit JD content before retry -> rotates ONLY step 3 Idempotency-Key (still 1 company, 1 position)
+  await dialog
+    .getByRole("textbox", {
+      name: "Nội dung mô tả công việc (JD)",
+      exact: true,
+    })
+    .fill("Nội dung JD đã chỉnh sửa để thử lại.");
+  await retryButton.click();
+  await expect(dialog).toHaveCount(0);
+
+  const companyPostsFinal = backend.seen.filter(
+    (req) => req.method === "POST" && req.pathname === "/staff/v1/companies",
+  );
+  const positionPostsFinal = backend.seen.filter(
+    (req) =>
+      req.method === "POST" &&
+      /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
+  );
+  const jdPostsFinal = backend.seen.filter(
+    (req) => req.method === "POST" && /\/jd-versions$/u.test(req.pathname),
+  );
+  expect(companyPostsFinal).toHaveLength(1);
+  expect(positionPostsFinal).toHaveLength(1);
+  expect(jdPostsFinal).toHaveLength(3);
+  expect(jdPostsFinal[2]?.idempotencyKey).not.toBe(
+    jdPostsFinal[0]?.idempotencyKey,
+  );
+
+  await expect(page.locator(".live-position-content")).toHaveText(
+    "Nội dung JD đã chỉnh sửa để thử lại.",
+  );
+  expect(errors).toEqual([]);
+});
+
+// Case 5 + #8 + #10: Focus management (Escape restores trigger, Enter submit keeps focus on submit during pending,
+// and <details> reliably re-opens and focuses date input on 2nd invalid referenceDate attempt)
+test("case 5 + #8 + #10: Escape restores focus, Enter submit retains focus on submit during pending, and <details> re-opens on 2nd invalid date", async ({
+  page,
+}) => {
+  const gate = {
+    release: () => {
+      /* populated when POST /positions starts */
+    },
+  };
+  let positionPostStarted: (() => void) | null = null;
+  const positionInFlight = new Promise<void>((resolve) => {
+    positionPostStarted = resolve;
+  });
+
+  const { errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onCreatePosition: async (_route, _request, proceed) => {
+        positionPostStarted?.();
+        await new Promise<void>((resolve) => {
+          gate.release = resolve;
+        });
+        await proceed();
+      },
+    },
+  );
+
+  // Part A: Closing dialog with Escape restores focus to trigger
+  const trigger = page.getByRole("button", {
+    name: "Tạo vị trí nhanh",
+    exact: true,
+  });
+  await expect(trigger).toBeVisible();
+  await trigger.focus();
+  await trigger.click();
+
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  // Part B (#10): Invalid referenceDate opens <details>, user closes <details>, 2nd invalid submit reliably re-opens & focuses date input
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  const titleInput = dialog.getByRole("textbox", {
+    name: "Tên vị trí tuyển dụng",
+    exact: true,
+  });
+  await titleInput.fill("Vị trí kiểm tra Focus và Details");
+
+  const details = dialog.locator("details.quick-position-advanced");
+  const summary = details.locator("summary");
+  const refDateInput = dialog.getByRole("textbox", {
+    name: "Ngày tham chiếu cố định",
+    exact: true,
+  });
+
+  await summary.click();
+  await expect(details).toHaveAttribute("open", "");
+  await refDateInput.fill("13/12/2026");
+  // Collapse <details> before 1st invalid submission
+  await summary.click();
+  await expect(details).not.toHaveAttribute("open", "");
+
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect(details).toHaveAttribute("open", "");
+  await expect(refDateInput).toBeFocused();
+
+  // Collapse <details> again and submit invalid date a 2nd time -> must STILL re-open and focus refDateInput!
+  await summary.click();
+  await expect(details).not.toHaveAttribute("open", "");
+  await dialog.locator('button[type="submit"]').click();
+  await expect(details).toHaveAttribute("open", "");
+  await expect(refDateInput).toBeFocused();
+
+  // Part C (#8 + Case 5): Clear invalid date, press Enter in title input -> focus stays on submit button (NOT BODY) during pending
+  await refDateInput.fill("");
+  await titleInput.focus();
+  await titleInput.press("Enter");
+  await positionInFlight;
+
+  const pendingSubmit = dialog.locator('button[type="submit"]');
+  await expect(pendingSubmit).toHaveAttribute("aria-disabled", "true");
+  await expect(pendingSubmit).toBeFocused();
+  const activeTagWhilePending = await page.evaluate(
+    () => document.activeElement?.tagName ?? "",
+  );
+  expect(activeTagWhilePending).toBe("BUTTON");
+
+  // Release POST -> dialog closes and focus moves cleanly to selected position heading
+  gate.release();
+  await expect(dialog).toHaveCount(0);
+
+  const heading = page
+    .locator(".live-position-details .staff-position-detail")
+    .getByRole("heading", {
+      name: "Vị trí kiểm tra Focus và Details",
+      exact: true,
+    });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+  const activeTagAfterCreate = await page.evaluate(
+    () => document.activeElement?.tagName ?? "",
+  );
+  expect(activeTagAfterCreate).not.toBe("BODY");
+  expect(errors).toEqual([]);
+});
+
+// New #1 [LỚN]: Same-company dirty draft protection
+test("new #1: declining confirm on same-company quick-create preserves dirty draft and shows 'Mở vị trí vừa tạo'", async ({
+  page,
+}) => {
+  const { errors } = await mountWorkspace(page, {
+    companyId: "comp-alpha",
+    permissions: ["position.read", "position.write"],
+    appearance: "authoring",
+    role: "recruiter",
+  });
+
+  // Make the workspace dirty by typing an unsaved title in the authoring creation form
+  const draftTitleInput = page.getByRole("textbox", {
+    name: "Tên vị trí mới",
+    exact: true,
+  });
+  await expect(draftTitleInput).toBeVisible();
+  await draftTitleInput.fill("Bản nháp tiêu đề chưa lưu");
+
+  const confirmMessages: string[] = [];
+  let acceptConfirm = false;
+  page.on("dialog", async (browserDialog) => {
+    confirmMessages.push(browserDialog.message());
+    if (acceptConfirm) {
+      await browserDialog.accept();
+    } else {
+      await browserDialog.dismiss();
+    }
+  });
+
+  // Quick-create a new position in the SAME company (comp-alpha)
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
+    .fill("Vị trí mới cùng công ty");
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // User declined window.confirm -> unsaved draft stays intact and "Mở vị trí vừa tạo" appears
+  expect(confirmMessages).toHaveLength(1);
+  expect(confirmMessages[0]).toContain("chưa lưu");
+  await expect(draftTitleInput).toHaveValue("Bản nháp tiêu đề chưa lưu");
+  const openCreatedButton = page.getByRole("button", {
+    name: "Mở vị trí vừa tạo",
+    exact: true,
+  });
+  await expect(openCreatedButton).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Vị trí mới cùng công ty", exact: true }),
+  ).toBeVisible();
+
+  // When user is ready and accepts confirm, clicking "Mở vị trí vừa tạo" switches cleanly
+  acceptConfirm = true;
+  await openCreatedButton.click();
+  await expect(
+    page.getByRole("heading", { name: "Vị trí mới cùng công ty", exact: true }),
+  ).toBeVisible();
+  await expect(openCreatedButton).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// New #3 [LỚN]: Cross-company handoff dirty draft protection
+test("new #3: cross-company handoff preserves restored dirty draft in target company and shows 'Mở vị trí vừa tạo'", async ({
+  page,
+}) => {
+  const { errors } = await mountWorkspace(page, {
+    companyId: "comp-beta",
+    permissions: ["position.read", "position.write"],
+    appearance: "authoring",
+    role: "recruiter",
+  });
+
+  // Seed a genuine dirty draft in draftStore for comp-beta by selecting pos-beta-1 and editing JD content
+  await page
+    .getByRole("button", { name: "Vị trí hiện có Công ty Beta", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Vị trí hiện có Công ty Beta",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const workspaceJdTextarea = page.getByRole("textbox", {
+    name: "Nội dung JD",
+    exact: true,
+  });
+  await workspaceJdTextarea.fill("Bản nháp JD chưa lưu riêng của Công ty Beta");
+
+  // Navigate away to comp-alpha (unmounting comp-beta while draftStore retains comp-beta's dirty draft)
+  await page.evaluate(() => {
+    window.quickPositionProbe.navigate("#companies/comp-alpha");
+  });
+  await expect(page).toHaveURL(/#companies\/comp-alpha$/u);
+  await expect(
+    page.getByRole("button", { name: "Vị trí hiện có Alpha", exact: true }),
+  ).toBeVisible();
+
+  // From comp-alpha, quick-create a position targeting comp-beta
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole("combobox", { name: "Công ty khách hàng", exact: true })
+    .selectOption("comp-beta");
+  await dialog
+    .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
+    .fill("Vị trí mới gửi sang Beta");
+  await dialog
+    .getByRole("textbox", {
+      name: "Nội dung mô tả công việc (JD)",
+      exact: true,
+    })
+    .fill("JD mới gửi sang Công ty Beta.");
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // Remounted comp-beta preserves pos-beta-1 selection & dirty JD draft instead of overwriting or attaching to new position
+  await expect(page).toHaveURL(/#companies\/comp-beta$/u);
+  await expect(
+    page.getByRole("heading", {
+      name: "Vị trí hiện có Công ty Beta",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Nội dung JD", exact: true }),
+  ).toHaveValue("Bản nháp JD chưa lưu riêng của Công ty Beta");
+
+  const openCreatedButton = page.getByRole("button", {
+    name: "Mở vị trí vừa tạo",
+    exact: true,
+  });
+  await expect(openCreatedButton).toBeVisible();
+
+  // Accepting confirm on "Mở vị trí vừa tạo" switches cleanly to the newly created position
+  page.on("dialog", async (browserDialog) => {
+    await browserDialog.accept();
+  });
+  await openCreatedButton.click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Vị trí mới gửi sang Beta",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Nội dung JD", exact: true }),
+  ).toHaveValue("");
+  await page.getByText("JD đã lưu và lịch sử", { exact: true }).click();
+  await expect(
+    page.getByText("JD mới gửi sang Công ty Beta.", { exact: true }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});

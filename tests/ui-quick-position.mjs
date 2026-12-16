@@ -1,0 +1,1957 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+// Node test-only TypeScript/TSX/CSS hook so we import and SSR-render the real
+// application modules (`quick-create-flow.ts`, `quick-create.tsx`, `workspace.tsx`)
+// instead of grepping source files.
+registerHooks({
+  resolve(specifier, context, next) {
+    try {
+      return next(specifier, context);
+    } catch (error) {
+      if (
+        error?.code === "ERR_MODULE_NOT_FOUND" &&
+        specifier.startsWith(".") &&
+        !/\.[cm]?[jt]sx?$/u.test(specifier)
+      ) {
+        for (const suffix of [".ts", ".tsx", "/index.ts", "/index.tsx"]) {
+          try {
+            return next(specifier + suffix, context);
+          } catch (candidateError) {
+            if (candidateError?.code !== "ERR_MODULE_NOT_FOUND") {
+              throw candidateError;
+            }
+          }
+        }
+      }
+      throw error;
+    }
+  },
+  load(url, context, next) {
+    if (url.endsWith(".css")) {
+      return {
+        format: "module",
+        shortCircuit: true,
+        source: "export default {};",
+      };
+    }
+    if (
+      (url.endsWith(".ts") || url.endsWith(".tsx")) &&
+      (!url.includes("/node_modules/") || url.includes("/node_modules/@cv/"))
+    ) {
+      return {
+        format: "module",
+        shortCircuit: true,
+        source: ts.transpileModule(readFileSync(new URL(url), "utf8"), {
+          compilerOptions: {
+            target: ts.ScriptTarget.ES2022,
+            module: ts.ModuleKind.ESNext,
+            jsx: ts.JsxEmit.ReactJSX,
+          },
+        }).outputText,
+      };
+    }
+    return next(url, context);
+  },
+});
+
+const {
+  DEFAULT_JD_SOURCE,
+  QUICK_POSITION_HANDOFF_TTL_MS,
+  canCreateCompanyInQuickPosition,
+  canOpenQuickPosition,
+  clearQuickPositionHandoff,
+  consumeQuickPositionHandoff,
+  createQuickCreateCheckpoint,
+  prepareStepIdempotencyKey,
+  readQuickCreateErrorMessage,
+  runQuickCreateFlow,
+  saveQuickPositionHandoff,
+  validateQuickCreateInput,
+} = await import("../apps/desktop/src/positions/quick-create-flow.ts");
+
+const { QuickPositionDialog, QuickPositionFormContent } =
+  await import("../apps/desktop/src/positions/quick-create.tsx");
+
+// Minimal browser/build-time global shims required only because workspace.tsx
+// transitively imports screening/store.ts (top-level window listener) and
+// screening/entry.tsx (Vite-defined __CLIENT_CONFIGURATION__).
+if (typeof globalThis.window === "undefined") {
+  globalThis.window = {
+    addEventListener() {},
+    removeEventListener() {},
+    location: { hash: "" },
+  };
+}
+if (typeof globalThis.__CLIENT_CONFIGURATION__ === "undefined") {
+  globalThis.__CLIENT_CONFIGURATION__ = {
+    api_origin: "http://127.0.0.1:1",
+    desktop_origin: "http://127.0.0.1:1",
+    web_origin: "http://127.0.0.1:1",
+    request_timeout_ms: 1000,
+    profile: "test",
+    instance_id: "00000000-0000-4000-8000-000000000001",
+  };
+}
+
+const { PositionWorkspace } =
+  await import("../apps/desktop/src/positions/workspace.tsx");
+
+const { UIProvider } = await import("@cv/ui");
+const { MemorySessionState } = await import("@cv/api-client/session");
+
+function makeKeyGenerator(prefix = "key") {
+  let count = 0;
+  return () => {
+    count += 1;
+    return `${prefix}-${count}`;
+  };
+}
+
+function baseInput(overrides = {}) {
+  return {
+    companyMode: "existing",
+    existingCompanyId: "comp-1",
+    existingCompanyName: "Công ty Mẫu Alpha",
+    newCompanyName: "",
+    newCompanyLocation: "",
+    title: "Kỹ sư Backend",
+    jdContent: "Yêu cầu 3 năm kinh nghiệm Python và PostgreSQL.",
+    jdSource: "Nội bộ tuyển dụng",
+    referenceDate: "2026-12-13",
+    jdStatus: "approved",
+    ...overrides,
+  };
+}
+
+function sampleCompany(id, name) {
+  return {
+    id,
+    name,
+    office_location: "Hà Nội",
+    archived_at: null,
+    revision: 1,
+    created_at: "2026-12-10T00:00:00Z",
+    updated_at: "2026-12-10T00:00:00Z",
+    owner_user_id: "user-1",
+  };
+}
+
+function baseFormProps(overrides = {}) {
+  return {
+    canCreateCompany: true,
+    companies: [
+      sampleCompany("comp-1", "Công ty Mẫu Alpha"),
+      sampleCompany("comp-2", "Công ty Mẫu Beta"),
+    ],
+    companiesLoading: false,
+    companiesError: null,
+    companySearch: "",
+    companiesNextAfter: null,
+    loadingMoreCompanies: false,
+    loadMoreError: null,
+    defaultCompanyId: "comp-1",
+    companyMode: "existing",
+    existingCompanyId: "comp-1",
+    newCompanyName: "",
+    newCompanyLocation: "",
+    title: "Kỹ sư Backend",
+    jdContent: "Yêu cầu Python và PostgreSQL.",
+    jdSource: "",
+    referenceDate: "",
+    jdStatus: "approved",
+    checkpoint: createQuickCreateCheckpoint(makeKeyGenerator("ssr")),
+    pending: false,
+    error: null,
+    advancedOpen: false,
+    closeConfirmVisible: false,
+    ...overrides,
+  };
+}
+
+function renderWithUi(element) {
+  return renderToStaticMarkup(React.createElement(UIProvider, null, element));
+}
+
+function extractElementsByTag(html, tagName) {
+  const regex = new RegExp(`<${tagName}\\b([^>]*)>`, "gu");
+  return [...html.matchAll(regex)].map((match) => {
+    const attrs = {};
+    for (const attr of match[1].matchAll(/([\w:-]+)(?:="([^"]*)")?/gu)) {
+      attrs[attr[1]] = attr[2] ?? "";
+    }
+    return { raw: match[0], attrs };
+  });
+}
+
+function countRole(html, role) {
+  return [...html.matchAll(new RegExp(`role="${role}"`, "gu"))].length;
+}
+
+function makeSessionAndAccess(permissions, role = "recruiter") {
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000004",
+    login_name: "synthetic-recruiter",
+    role,
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-quick-position-ssr",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  session.accept(session.ticket(), {
+    token: "synthetic-ssr-token",
+    identity,
+  });
+  const access = {
+    identity,
+    permissions,
+    staff_access_version: 1,
+  };
+  return { session, access };
+}
+
+// ---------------------------------------------------------------------------
+// 1. 3-step quick-create-flow.ts behavioral tests
+// ---------------------------------------------------------------------------
+
+test("createQuickCreateCheckpoint allocates exactly 3 isolated per-step keys (company, position, jd; no rubric)", () => {
+  const checkpoint = createQuickCreateCheckpoint();
+  assert.deepEqual(Object.keys(checkpoint.keys).sort(), [
+    "company",
+    "jd",
+    "position",
+  ]);
+  const keys = [
+    checkpoint.keys.company,
+    checkpoint.keys.position,
+    checkpoint.keys.jd,
+  ];
+  for (const key of keys) {
+    assert.equal(typeof key, "string");
+    assert.ok(key.trim().length > 0, "idempotency key must be non-empty");
+  }
+  assert.equal(
+    new Set(keys).size,
+    3,
+    "company, position, and jd steps must have distinct keys",
+  );
+  assert.equal(checkpoint.companyId, null);
+  assert.equal(checkpoint.companyName, null);
+  assert.equal(checkpoint.positionId, null);
+  assert.equal(checkpoint.positionRevision, null);
+  assert.equal(checkpoint.jdId, null);
+  assert.equal(checkpoint.jdSaved, false);
+  assert.deepEqual(checkpoint.submittedFingerprints, {});
+  assert.equal("rubric" in checkpoint.keys, false);
+  assert.equal("rubricSaved" in checkpoint, false);
+});
+
+test("happy path: existing company + approved JD calls createPosition then createJd (no rubric or nextTab)", async () => {
+  const checkpoint = createQuickCreateCheckpoint(makeKeyGenerator("existing"));
+  const calls = [];
+  const transport = {
+    async createCompany(body, key) {
+      calls.push({ op: "createCompany", body, key });
+      return { id: "unexpected", name: body.name };
+    },
+    async createPosition(companyId, body, key) {
+      calls.push({ op: "createPosition", companyId, body, key });
+      return { id: "pos-101", revision: 1 };
+    },
+    async createJd(companyId, positionId, body, key) {
+      calls.push({ op: "createJd", companyId, positionId, body, key });
+      return { jd: { id: "jd-1" }, position: { revision: 2 } };
+    },
+  };
+
+  const outcome = await runQuickCreateFlow(
+    baseInput({
+      existingCompanyId: "  comp-1  ",
+      existingCompanyName: "  Công ty Mẫu Alpha  ",
+      title: "  Kỹ sư Backend  ",
+      jdContent: "  Yêu cầu Python và PostgreSQL.  ",
+      jdSource: "  Nhân viên nhập  ",
+      referenceDate: "2026-12-13",
+      jdStatus: "approved",
+    }),
+    checkpoint,
+    transport,
+    ["position.read", "position.write"],
+  );
+
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.companyId, "comp-1");
+  assert.equal(outcome.companyName, "Công ty Mẫu Alpha");
+  assert.equal(outcome.positionId, "pos-101");
+  assert.equal(outcome.jdId, "jd-1");
+  assert.equal(outcome.hasJd, true);
+  assert.equal(outcome.jdStatus, "approved");
+  assert.equal("nextTab" in outcome, false);
+  assert.equal("rubricId" in outcome, false);
+  assert.equal(outcome.checkpoint.companyId, "comp-1");
+  assert.equal(outcome.checkpoint.positionId, "pos-101");
+  assert.equal(outcome.checkpoint.positionRevision, 2);
+  assert.equal(outcome.checkpoint.jdSaved, true);
+
+  assert.deepEqual(calls, [
+    {
+      op: "createPosition",
+      companyId: "comp-1",
+      body: { title: "Kỹ sư Backend" },
+      key: "existing-2",
+    },
+    {
+      op: "createJd",
+      companyId: "comp-1",
+      positionId: "pos-101",
+      body: {
+        expected_revision: 1,
+        previous_jd_id: null,
+        content: "Yêu cầu Python và PostgreSQL.",
+        source: "Nhân viên nhập",
+        reference_date: "2026-12-13",
+        status: "approved",
+      },
+      key: "existing-3",
+    },
+  ]);
+});
+
+test("happy path: new company + blank JD calls createCompany & createPosition and skips createJd", async () => {
+  const checkpoint = createQuickCreateCheckpoint(makeKeyGenerator("newco"));
+  const calls = [];
+  const transport = {
+    async createCompany(body, key) {
+      calls.push({ op: "createCompany", body, key });
+      return { id: "comp-new-1", name: body.name };
+    },
+    async createPosition(companyId, body, key) {
+      calls.push({ op: "createPosition", companyId, body, key });
+      return { id: "pos-202", revision: 1 };
+    },
+    async createJd(companyId, positionId, body, key) {
+      calls.push({ op: "createJd", companyId, positionId, body, key });
+      return {};
+    },
+  };
+
+  const outcome = await runQuickCreateFlow(
+    baseInput({
+      companyMode: "new",
+      existingCompanyId: "",
+      newCompanyName: "  Công ty Mẫu Phương Bắc  ",
+      newCompanyLocation: "  Hà Nội  ",
+      title: "Chuyên viên phân tích dữ liệu",
+      jdContent: "   ",
+      jdSource: "",
+      referenceDate: "",
+    }),
+    checkpoint,
+    transport,
+    ["position.write", "company.write"],
+  );
+
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.companyId, "comp-new-1");
+  assert.equal(outcome.companyName, "Công ty Mẫu Phương Bắc");
+  assert.equal(outcome.positionId, "pos-202");
+  assert.equal(outcome.jdId, null);
+  assert.equal(outcome.hasJd, false);
+  assert.equal(outcome.jdStatus, "blank");
+  assert.equal(outcome.checkpoint.companyName, "Công ty Mẫu Phương Bắc");
+
+  assert.deepEqual(calls, [
+    {
+      op: "createCompany",
+      body: {
+        name: "Công ty Mẫu Phương Bắc",
+        office_location: "Hà Nội",
+      },
+      key: "newco-1",
+    },
+    {
+      op: "createPosition",
+      companyId: "comp-new-1",
+      body: { title: "Chuyên viên phân tích dữ liệu" },
+      key: "newco-2",
+    },
+  ]);
+});
+
+test("happy path: new company + position + draft JD executes all 3 steps with distinct keys", async () => {
+  const checkpoint = createQuickCreateCheckpoint(makeKeyGenerator("full3"));
+  const calls = [];
+  const transport = {
+    async createCompany(body, key) {
+      calls.push({ op: "createCompany", body, key });
+      return { id: "comp-full", name: body.name };
+    },
+    async createPosition(companyId, body, key) {
+      calls.push({ op: "createPosition", companyId, body, key });
+      return { id: "pos-full", revision: 1 };
+    },
+    async createJd(companyId, positionId, body, key) {
+      calls.push({ op: "createJd", companyId, positionId, body, key });
+      return { jdId: "jd-full-1", positionRevision: 2 };
+    },
+  };
+
+  const outcome = await runQuickCreateFlow(
+    baseInput({
+      companyMode: "new",
+      existingCompanyId: "",
+      newCompanyName: "Công ty Toàn Trình",
+      newCompanyLocation: "",
+      title: "Kỹ sư hệ thống phân tán",
+      jdContent: "Thiết kế dịch vụ chịu tải cao.",
+      jdSource: "",
+      referenceDate: "",
+      jdStatus: "draft",
+    }),
+    checkpoint,
+    transport,
+    new Set(["position.write", "company.write"]),
+  );
+
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.companyId, "comp-full");
+  assert.equal(outcome.companyName, "Công ty Toàn Trình");
+  assert.equal(outcome.positionId, "pos-full");
+  assert.equal(outcome.jdId, "jd-full-1");
+  assert.equal(outcome.hasJd, true);
+  assert.equal(outcome.jdStatus, "draft");
+  assert.equal(outcome.checkpoint.positionRevision, 2);
+  assert.equal(outcome.checkpoint.jdSaved, true);
+
+  assert.deepEqual(
+    calls.map((c) => [c.op, c.key]),
+    [
+      ["createCompany", "full3-1"],
+      ["createPosition", "full3-2"],
+      ["createJd", "full3-3"],
+    ],
+  );
+  assert.equal(calls[0].body.office_location, null);
+  assert.equal(calls[2].body.source, DEFAULT_JD_SOURCE);
+  assert.equal(calls[2].body.previous_jd_id, null);
+  assert.equal(calls[2].body.reference_date, null);
+  assert.equal(calls[2].body.expected_revision, 1);
+  assert.equal(calls[2].body.status, "draft");
+});
+
+test("partial failure retry with unchanged inputs skips completed steps and reuses IDENTICAL idempotency key", async () => {
+  // Step 2 failure -> retry reuses keys.position and skips createCompany
+  const posInitial = createQuickCreateCheckpoint(makeKeyGenerator("retry-pos"));
+  const posCounts = { company: 0, position: 0, jd: 0 };
+  const positionKeys = [];
+  let failPosOnce = true;
+
+  const posTransport = {
+    async createCompany(body) {
+      posCounts.company += 1;
+      return { id: "comp-12", name: body.name };
+    },
+    async createPosition(companyId, body, key) {
+      posCounts.position += 1;
+      positionKeys.push({ companyId, title: body.title, key });
+      if (failPosOnce) {
+        failPosOnce = false;
+        throw new Error("Tạm mất kết nối khi tạo vị trí.");
+      }
+      return { id: "pos-12", revision: 1 };
+    },
+    async createJd() {
+      posCounts.jd += 1;
+      return {};
+    },
+  };
+
+  const posInput = baseInput({
+    companyMode: "new",
+    existingCompanyId: "",
+    newCompanyName: "Công ty Khôi Phục Vị Trí",
+    newCompanyLocation: "",
+    title: "Kỹ sư hệ thống",
+    jdContent: "",
+    jdSource: "",
+    referenceDate: "",
+  });
+
+  const posFirst = await runQuickCreateFlow(
+    posInput,
+    posInitial,
+    posTransport,
+    ["position.write", "company.write"],
+  );
+  assert.equal(posFirst.ok, false);
+  assert.equal(posFirst.step, "position");
+  assert.equal(posFirst.checkpoint.companyId, "comp-12");
+  assert.equal(posFirst.checkpoint.positionId, null);
+  assert.equal(
+    posInitial.companyId,
+    null,
+    "input checkpoint must remain immutable",
+  );
+  assert.deepEqual(posCounts, { company: 1, position: 1, jd: 0 });
+
+  const posRetried = await runQuickCreateFlow(
+    posInput,
+    posFirst.checkpoint,
+    posTransport,
+    ["position.write", "company.write"],
+  );
+  assert.equal(posRetried.ok, true);
+  assert.deepEqual(posCounts, { company: 1, position: 2, jd: 0 });
+  assert.equal(positionKeys[0].key, "retry-pos-2");
+  assert.equal(positionKeys[1].key, positionKeys[0].key);
+
+  // Step 3 failure -> retry reuses keys.jd and skips createCompany + createPosition
+  const jdInitial = createQuickCreateCheckpoint(makeKeyGenerator("retry-jd"));
+  const jdCounts = { company: 0, position: 0, jd: 0 };
+  const jdCalls = [];
+  let failJdOnce = true;
+
+  const jdTransport = {
+    async createCompany(body) {
+      jdCounts.company += 1;
+      return { id: "comp-9", name: body.name };
+    },
+    async createPosition() {
+      jdCounts.position += 1;
+      return { id: "pos-9", revision: 3 };
+    },
+    async createJd(companyId, positionId, body, key) {
+      jdCounts.jd += 1;
+      jdCalls.push({
+        companyId,
+        positionId,
+        expected: body.expected_revision,
+        key,
+      });
+      if (failJdOnce) {
+        failJdOnce = false;
+        throw { record: { message: "Máy chủ tạm thời quá tải." } };
+      }
+      return { jd: { id: "jd-9" }, position: { revision: 4 } };
+    },
+  };
+
+  const jdInput = baseInput({
+    companyMode: "new",
+    existingCompanyId: "",
+    newCompanyName: "Công ty Khôi Phục JD",
+    newCompanyLocation: "",
+    title: "Kỹ sư QA tự động",
+    jdContent: "Kinh nghiệm Playwright và kiểm thử API.",
+    jdSource: "",
+    referenceDate: "",
+    jdStatus: "draft",
+  });
+
+  const jdFirst = await runQuickCreateFlow(jdInput, jdInitial, jdTransport, [
+    "position.write",
+    "company.write",
+  ]);
+  assert.equal(jdFirst.ok, false);
+  assert.equal(jdFirst.step, "jd");
+  assert.equal(jdFirst.message, "Máy chủ tạm thời quá tải.");
+  assert.equal(jdFirst.checkpoint.companyId, "comp-9");
+  assert.equal(jdFirst.checkpoint.positionId, "pos-9");
+  assert.equal(jdFirst.checkpoint.positionRevision, 3);
+  assert.equal(jdFirst.checkpoint.jdSaved, false);
+
+  const jdRetried = await runQuickCreateFlow(
+    jdInput,
+    jdFirst.checkpoint,
+    jdTransport,
+    ["position.write", "company.write"],
+  );
+  assert.equal(jdRetried.ok, true);
+  assert.equal(jdRetried.jdId, "jd-9");
+  assert.deepEqual(jdCounts, { company: 1, position: 1, jd: 2 });
+  assert.equal(jdCalls[0].key, "retry-jd-3");
+  assert.equal(jdCalls[1].key, jdCalls[0].key);
+  assert.equal(jdCalls[1].expected, 3);
+});
+
+test("Finding #7: payload-change key rotation rotates ONLY the modified failed step key while skipping earlier steps", async () => {
+  // Direct prepareStepIdempotencyKey behavior (canonical key ordering + isolated rotation)
+  const baseCp = createQuickCreateCheckpoint(makeKeyGenerator("prep"));
+  const rotateGen = makeKeyGenerator("rotated");
+
+  const firstPrep = prepareStepIdempotencyKey(
+    baseCp,
+    "jd",
+    { content: "A", status: "approved" },
+    rotateGen,
+  );
+  assert.equal(firstPrep.rotated, false);
+  assert.equal(firstPrep.key, "prep-3");
+
+  const identicalReordered = prepareStepIdempotencyKey(
+    firstPrep.checkpoint,
+    "jd",
+    { status: "approved", content: "A" },
+    rotateGen,
+  );
+  assert.equal(identicalReordered.rotated, false);
+  assert.equal(identicalReordered.key, "prep-3");
+
+  const modifiedPrep = prepareStepIdempotencyKey(
+    identicalReordered.checkpoint,
+    "jd",
+    { status: "approved", content: "B" },
+    rotateGen,
+  );
+  assert.equal(modifiedPrep.rotated, true);
+  assert.equal(modifiedPrep.key, "rotated-1");
+  assert.equal(modifiedPrep.checkpoint.keys.company, "prep-1");
+  assert.equal(modifiedPrep.checkpoint.keys.position, "prep-2");
+  assert.equal(modifiedPrep.checkpoint.keys.jd, "rotated-1");
+
+  // Full flow: step 3 fails -> user edits JD content -> ONLY step 3 gets fresh key; steps 1 & 2 stay skipped
+  const flowCp = createQuickCreateCheckpoint(makeKeyGenerator("flow"));
+  const freshGen = makeKeyGenerator("fresh");
+  const counts = { company: 0, position: 0, jd: 0 };
+  const jdAttempts = [];
+  let failOnce = true;
+
+  const transport = {
+    async createCompany(body) {
+      counts.company += 1;
+      return { id: "comp-rot", name: body.name };
+    },
+    async createPosition() {
+      counts.position += 1;
+      return { id: "pos-rot", revision: 1 };
+    },
+    async createJd(_c, _p, body, key) {
+      counts.jd += 1;
+      jdAttempts.push({ content: body.content, key });
+      if (failOnce) {
+        failOnce = false;
+        throw new Error("Nội dung JD cần chỉnh sửa.");
+      }
+      return { jd: { id: "jd-rot" }, position: { revision: 2 } };
+    },
+  };
+
+  const originalInput = baseInput({
+    companyMode: "new",
+    existingCompanyId: "",
+    newCompanyName: "Công ty Xoay Khóa",
+    title: "Kỹ sư Bảo mật",
+    jdContent: "Bản JD đầu tiên bị lỗi.",
+  });
+
+  const failed = await runQuickCreateFlow(
+    originalInput,
+    flowCp,
+    transport,
+    ["position.write", "company.write"],
+    undefined,
+    freshGen,
+  );
+  assert.equal(failed.ok, false);
+  assert.equal(failed.step, "jd");
+  assert.deepEqual(counts, { company: 1, position: 1, jd: 1 });
+  assert.equal(jdAttempts[0].key, "flow-3");
+
+  const editedInput = {
+    ...originalInput,
+    jdContent: "Bản JD đã sửa sau khi lỗi để tránh 409.",
+  };
+  const recovered = await runQuickCreateFlow(
+    editedInput,
+    failed.checkpoint,
+    transport,
+    ["position.write", "company.write"],
+    undefined,
+    freshGen,
+  );
+  assert.equal(recovered.ok, true);
+  assert.deepEqual(
+    counts,
+    { company: 1, position: 1, jd: 2 },
+    "earlier succeeded steps must remain skipped when failed step input changes",
+  );
+  assert.equal(jdAttempts[1].key, "fresh-1");
+  assert.notEqual(jdAttempts[1].key, jdAttempts[0].key);
+  assert.equal(recovered.checkpoint.keys.company, "flow-1");
+  assert.equal(recovered.checkpoint.keys.position, "flow-2");
+  assert.equal(recovered.checkpoint.keys.jd, "fresh-1");
+
+  // Step 2 failure -> user edits position title -> ONLY step 2 rotates key while step 1 stays skipped
+  const posCp = createQuickCreateCheckpoint(makeKeyGenerator("posrot"));
+  const posFreshGen = makeKeyGenerator("posfresh");
+  const posCounts = { company: 0, position: 0 };
+  const posKeys = [];
+  let failPos = true;
+
+  const posOnlyTransport = {
+    async createCompany(body) {
+      posCounts.company += 1;
+      return { id: "comp-p2", name: body.name };
+    },
+    async createPosition(_c, body, key) {
+      posCounts.position += 1;
+      posKeys.push({ title: body.title, key });
+      if (failPos) {
+        failPos = false;
+        throw new Error("Tên vị trí không hợp lệ.");
+      }
+      return { id: "pos-p2", revision: 1 };
+    },
+    async createJd() {
+      return {};
+    },
+  };
+
+  const posInput = baseInput({
+    companyMode: "new",
+    existingCompanyId: "",
+    newCompanyName: "Công ty Sửa Vị Trí",
+    title: "Tên ban đầu",
+    jdContent: "",
+  });
+
+  const posFail = await runQuickCreateFlow(
+    posInput,
+    posCp,
+    posOnlyTransport,
+    ["position.write", "company.write"],
+    undefined,
+    posFreshGen,
+  );
+  assert.equal(posFail.ok, false);
+  assert.equal(posFail.step, "position");
+
+  const posFixed = await runQuickCreateFlow(
+    { ...posInput, title: "Tên đã sửa" },
+    posFail.checkpoint,
+    posOnlyTransport,
+    ["position.write", "company.write"],
+    undefined,
+    posFreshGen,
+  );
+  assert.equal(posFixed.ok, true);
+  assert.deepEqual(posCounts, { company: 1, position: 2 });
+  assert.equal(posKeys[0].key, "posrot-2");
+  assert.equal(posKeys[1].key, "posfresh-1");
+  assert.equal(posFixed.checkpoint.keys.company, "posrot-1");
+  assert.equal(posFixed.checkpoint.keys.jd, "posrot-3");
+});
+
+test("Finding #10: constraints validation rejects over-length company/title/JD/source BEFORE step 1 (zero transport calls)", async () => {
+  let invoked = 0;
+  const transport = {
+    async createCompany() {
+      invoked += 1;
+      return { id: "c", name: "c" };
+    },
+    async createPosition() {
+      invoked += 1;
+      return { id: "p", revision: 1 };
+    },
+    async createJd() {
+      invoked += 1;
+      return {};
+    },
+  };
+
+  const constraints = {
+    companyNameMaxLength: 10,
+    companyLocationMaxLength: 8,
+    titleMaxLength: 12,
+    jdContentMaxLength: 20,
+    jdSourceMaxLength: 10,
+  };
+
+  const cases = [
+    {
+      label: "over-length new company name",
+      input: baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "12345678901",
+        title: "Ngắn",
+        jdContent: "Ngắn",
+        jdSource: "Ngắn",
+      }),
+      expectedStep: "company",
+      expectedField: "companyName",
+      expectedFragment: "tối đa 10 ký tự",
+    },
+    {
+      label: "over-length new company location",
+      input: baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "Công ty A",
+        newCompanyLocation: "123456789",
+        title: "Ngắn",
+        jdContent: "Ngắn",
+        jdSource: "Ngắn",
+      }),
+      expectedStep: "company",
+      expectedField: "companyLocation",
+      expectedFragment: "tối đa 8 ký tự",
+    },
+    {
+      label: "over-length position title blocks before step 1 createCompany",
+      input: baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "Hợp lệ",
+        title: "1234567890123",
+        jdContent: "Ngắn",
+        jdSource: "Ngắn",
+      }),
+      expectedStep: "position",
+      expectedField: "title",
+      expectedFragment: "tối đa 12 ký tự",
+    },
+    {
+      label: "over-length JD content blocks before step 1 createCompany",
+      input: baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "Hợp lệ",
+        title: "Hợp lệ",
+        jdContent: "123456789012345678901",
+        jdSource: "Ngắn",
+      }),
+      expectedStep: "jd",
+      expectedField: "jdContent",
+      expectedFragment: "tối đa 20 ký tự",
+    },
+    {
+      label: "over-length JD source blocks before step 1 createCompany",
+      input: baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "Hợp lệ",
+        title: "Hợp lệ",
+        jdContent: "Hợp lệ",
+        jdSource: "12345678901",
+      }),
+      expectedStep: "jd",
+      expectedField: "jdSource",
+      expectedFragment: "tối đa 10 ký tự",
+    },
+  ];
+
+  for (const item of cases) {
+    const cp = createQuickCreateCheckpoint(makeKeyGenerator("limit"));
+    const direct = validateQuickCreateInput(
+      item.input,
+      cp,
+      ["position.write", "company.write"],
+      constraints,
+    );
+    assert.ok(direct, item.label);
+    assert.equal(direct.step, item.expectedStep, item.label);
+    assert.equal(direct.field, item.expectedField, item.label);
+    assert.ok(direct.message.includes(item.expectedFragment), item.label);
+
+    const outcome = await runQuickCreateFlow(
+      item.input,
+      cp,
+      transport,
+      ["position.write", "company.write"],
+      constraints,
+    );
+    assert.equal(outcome.ok, false, item.label);
+    assert.equal(outcome.step, item.expectedStep, item.label);
+    assert.equal(outcome.field, item.expectedField, item.label);
+  }
+
+  assert.equal(
+    invoked,
+    0,
+    "over-length constraints must reject before step 1 with zero transport calls",
+  );
+});
+
+test("client validation rejects missing inputs and invalid dates before transport", async () => {
+  let invoked = 0;
+  const transport = {
+    async createCompany() {
+      invoked += 1;
+      return { id: "c", name: "c" };
+    },
+    async createPosition() {
+      invoked += 1;
+      return { id: "p", revision: 1 };
+    },
+    async createJd() {
+      invoked += 1;
+      return {};
+    },
+  };
+
+  const cases = [
+    {
+      label: "empty new company name",
+      input: baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "   ",
+      }),
+      expectedStep: "company",
+      expectedField: "companyName",
+      expectedMessage: "Vui lòng nhập tên công ty.",
+    },
+    {
+      label: "empty existing company selection",
+      input: baseInput({
+        companyMode: "existing",
+        existingCompanyId: "  ",
+      }),
+      expectedStep: "company",
+      expectedField: "existingCompany",
+      expectedMessage: "Vui lòng chọn công ty.",
+    },
+    {
+      label: "empty position title",
+      input: baseInput({ title: "   " }),
+      expectedStep: "position",
+      expectedField: "title",
+      expectedMessage: "Vui lòng nhập tên vị trí tuyển dụng.",
+    },
+    {
+      label: "malformed referenceDate (DD/MM/YYYY)",
+      input: baseInput({ referenceDate: "13/12/2026" }),
+      expectedStep: "jd",
+      expectedField: "referenceDate",
+      expectedMessage: "Ngày tham chiếu cần đúng định dạng YYYY-MM-DD.",
+    },
+    {
+      label: "non-existent calendar referenceDate (2026-02-30)",
+      input: baseInput({ referenceDate: "2026-02-30" }),
+      expectedStep: "jd",
+      expectedField: "referenceDate",
+      expectedMessage: "Ngày tham chiếu cần đúng định dạng YYYY-MM-DD.",
+    },
+  ];
+
+  for (const item of cases) {
+    const checkpoint = createQuickCreateCheckpoint(makeKeyGenerator("val"));
+    const direct = validateQuickCreateInput(item.input, checkpoint);
+    assert.deepEqual(
+      direct,
+      {
+        step: item.expectedStep,
+        field: item.expectedField,
+        message: item.expectedMessage,
+      },
+      item.label,
+    );
+
+    const outcome = await runQuickCreateFlow(item.input, checkpoint, transport);
+    assert.equal(outcome.ok, false, item.label);
+    assert.equal(outcome.step, item.expectedStep, item.label);
+    assert.equal(outcome.field, item.expectedField, item.label);
+    assert.equal(outcome.message, item.expectedMessage, item.label);
+  }
+
+  assert.equal(invoked, 0, "transport must never be called on invalid input");
+  assert.equal(
+    validateQuickCreateInput(baseInput(), createQuickCreateCheckpoint()),
+    null,
+  );
+  assert.equal(
+    readQuickCreateErrorMessage(
+      { record: { message: "  Lỗi chi tiết  " } },
+      "x",
+    ),
+    "Lỗi chi tiết",
+  );
+  assert.equal(
+    readQuickCreateErrorMessage(new Error("Lỗi mạng"), "x"),
+    "Lỗi mạng",
+  );
+  assert.equal(
+    readQuickCreateErrorMessage({ message: "Thông báo" }, "x"),
+    "Thông báo",
+  );
+  assert.equal(readQuickCreateErrorMessage(null, "Mặc định"), "Mặc định");
+});
+
+test("New #9: structured error.field covers all 8 fields and server JD errors mentioning 'Nguồn'/'tối đa' never misbind to fields", async () => {
+  const constraints = {
+    companyNameMaxLength: 10,
+    companyLocationMaxLength: 8,
+    titleMaxLength: 12,
+    jdContentMaxLength: 20,
+    jdSourceMaxLength: 10,
+  };
+
+  const allEightFieldCases = [
+    {
+      field: "companyMode",
+      input: baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "Công ty A",
+      }),
+      permissions: ["position.write"],
+      expectedStep: "company",
+    },
+    {
+      field: "companyMode",
+      input: baseInput(),
+      permissions: ["position.read"],
+      expectedStep: "position",
+    },
+    {
+      field: "existingCompany",
+      input: baseInput({ companyMode: "existing", existingCompanyId: "" }),
+      permissions: ["position.write"],
+      expectedStep: "company",
+    },
+    {
+      field: "companyName",
+      input: baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "",
+      }),
+      permissions: ["position.write", "company.write"],
+      expectedStep: "company",
+    },
+    {
+      field: "companyLocation",
+      input: baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "Hợp lệ",
+        newCompanyLocation: "123456789",
+      }),
+      permissions: ["position.write", "company.write"],
+      expectedStep: "company",
+    },
+    {
+      field: "title",
+      input: baseInput({ title: "" }),
+      permissions: ["position.write"],
+      expectedStep: "position",
+    },
+    {
+      field: "jdContent",
+      input: baseInput({
+        title: "Ngắn",
+        jdContent: "123456789012345678901",
+        jdSource: "Ngắn",
+      }),
+      permissions: ["position.write"],
+      expectedStep: "jd",
+    },
+    {
+      field: "jdSource",
+      input: baseInput({
+        title: "Ngắn",
+        jdContent: "Ngắn",
+        jdSource: "12345678901",
+      }),
+      permissions: ["position.write"],
+      expectedStep: "jd",
+    },
+    {
+      field: "referenceDate",
+      input: baseInput({
+        title: "Ngắn",
+        jdContent: "Ngắn",
+        jdSource: "Ngắn",
+        referenceDate: "2026-02-30",
+      }),
+      permissions: ["position.write"],
+      expectedStep: "jd",
+    },
+  ];
+
+  const seenFields = new Set();
+  for (const item of allEightFieldCases) {
+    const result = validateQuickCreateInput(
+      item.input,
+      createQuickCreateCheckpoint(makeKeyGenerator("f8")),
+      item.permissions,
+      constraints,
+    );
+    assert.ok(result, `expected validation error for ${item.field}`);
+    assert.equal(result.step, item.expectedStep);
+    assert.equal(result.field, item.field);
+    seenFields.add(result.field);
+  }
+  assert.deepEqual([...seenFields].sort(), [
+    "companyLocation",
+    "companyMode",
+    "companyName",
+    "existingCompany",
+    "jdContent",
+    "jdSource",
+    "referenceDate",
+    "title",
+  ]);
+
+  // Transport server error whose message contains "Nguồn" and "tối đa" must omit error.field
+  const serverJdMessage =
+    "Nguồn dữ liệu máy chủ tạm vượt tối đa giới hạn yêu cầu.";
+  const transportOutcome = await runQuickCreateFlow(
+    baseInput(),
+    createQuickCreateCheckpoint(makeKeyGenerator("srv")),
+    {
+      async createCompany() {
+        return { id: "c", name: "c" };
+      },
+      async createPosition() {
+        return { id: "pos-srv", revision: 1 };
+      },
+      async createJd() {
+        throw new Error(serverJdMessage);
+      },
+    },
+    ["position.write"],
+  );
+  assert.equal(transportOutcome.ok, false);
+  assert.equal(transportOutcome.step, "jd");
+  assert.equal(transportOutcome.field, undefined);
+  assert.equal(transportOutcome.message, serverJdMessage);
+
+  // SSR QuickPositionFormContent with that server error (field: undefined) must NOT bind
+  // aria-invalid to jdSource or jdContent; instead it renders a single summary role="alert".
+  const serverJdHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        advancedOpen: true,
+        checkpoint: transportOutcome.checkpoint,
+        error: {
+          step: "jd",
+          message: serverJdMessage,
+        },
+      }),
+    ),
+  );
+  assert.equal(countRole(serverJdHtml, "alert"), 1);
+  assert.ok(serverJdHtml.includes(serverJdMessage));
+  const jdSourceInput = extractElementsByTag(serverJdHtml, "input").find(
+    (el) => el.attrs["aria-label"] === "Nguồn JD",
+  );
+  const jdContentTextarea = extractElementsByTag(serverJdHtml, "textarea").find(
+    (el) => el.attrs["aria-label"] === "Nội dung mô tả công việc (JD)",
+  );
+  assert.ok(jdSourceInput);
+  assert.ok(jdContentTextarea);
+  assert.notEqual(
+    jdSourceInput.attrs["aria-invalid"],
+    "true",
+    "server JD error with 'Nguồn' and field=undefined must not bind to jdSource",
+  );
+  assert.notEqual(
+    jdContentTextarea.attrs["aria-invalid"],
+    "true",
+    "server JD error with 'tối đa' and field=undefined must not bind to jdContent",
+  );
+
+  // Similarly, a server company error containing "Địa điểm" with field=undefined must not bind to companyLocation.
+  const serverCoMessage = "Địa điểm máy chủ từ chối kết nối tạm thời.";
+  const serverCoHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        companyMode: "new",
+        newCompanyName: "Công ty A",
+        newCompanyLocation: "Hà Nội",
+        error: {
+          step: "company",
+          message: serverCoMessage,
+        },
+      }),
+    ),
+  );
+  assert.equal(countRole(serverCoHtml, "alert"), 1);
+  assert.ok(serverCoHtml.includes(serverCoMessage));
+  const locationInput = extractElementsByTag(serverCoHtml, "input").find(
+    (el) => el.attrs["aria-label"] === "Văn phòng / địa điểm",
+  );
+  assert.ok(locationInput);
+  assert.notEqual(
+    locationInput.attrs["aria-invalid"],
+    "true",
+    "server company error with 'Địa điểm' and field=undefined must not bind to companyLocation",
+  );
+});
+
+test("New #6: cross-company handoff enforces authority isolation, 15s TTL expiry, and matching one-shot delivery", () => {
+  assert.equal(QUICK_POSITION_HANDOFF_TTL_MS, 15_000);
+  const t0 = 1_700_000_000_000;
+  clearQuickPositionHandoff();
+  assert.equal(consumeQuickPositionHandoff("auth-A", "comp-target", t0), null);
+
+  // Refuses empty authority, companyId, or positionId
+  saveQuickPositionHandoff(
+    { authority: "  ", companyId: "comp-1", positionId: "pos-1", message: "x" },
+    t0,
+  );
+  assert.equal(consumeQuickPositionHandoff("auth-A", "comp-1", t0), null);
+  saveQuickPositionHandoff(
+    { authority: "auth-A", companyId: "", positionId: "pos-1", message: "x" },
+    t0,
+  );
+  assert.equal(consumeQuickPositionHandoff("auth-A", "", t0), null);
+  saveQuickPositionHandoff(
+    { authority: "auth-A", companyId: "comp-1", positionId: " ", message: "x" },
+    t0,
+  );
+  assert.equal(consumeQuickPositionHandoff("auth-A", "comp-1", t0), null);
+
+  // Matching authority + companyId one-shot delivery (and non-matching companyId preserves entry)
+  const payload = {
+    authority: "auth-A",
+    companyId: "comp-target",
+    positionId: "pos-created-99",
+    message: "Đã tạo vị trí và duyệt mô tả công việc.",
+  };
+  saveQuickPositionHandoff(payload, t0);
+  payload.message = "mutated";
+
+  assert.equal(
+    consumeQuickPositionHandoff("auth-A", "comp-other", t0 + 1_000),
+    null,
+    "different companyId under same authority returns null without clearing",
+  );
+
+  // Exact TTL boundary (t0 + 15_000ms) still delivers once
+  assert.deepEqual(
+    consumeQuickPositionHandoff(
+      "auth-A",
+      "comp-target",
+      t0 + QUICK_POSITION_HANDOFF_TTL_MS,
+    ),
+    {
+      authority: "auth-A",
+      companyId: "comp-target",
+      positionId: "pos-created-99",
+      message: "Đã tạo vị trí và duyệt mô tả công việc.",
+      createdAtMs: t0,
+    },
+  );
+  // Second read returns null (one-shot)
+  assert.equal(
+    consumeQuickPositionHandoff("auth-A", "comp-target", t0 + 100),
+    null,
+  );
+
+  // Authority isolation: different authority returns null AND clears stored handoff
+  saveQuickPositionHandoff(
+    {
+      authority: "auth-A",
+      companyId: "comp-target",
+      positionId: "pos-iso",
+      message: "Đã tạo vị trí mới.",
+    },
+    t0,
+  );
+  assert.equal(
+    consumeQuickPositionHandoff("auth-B", "comp-target", t0 + 500),
+    null,
+  );
+  assert.equal(
+    consumeQuickPositionHandoff("auth-A", "comp-target", t0 + 600),
+    null,
+    "mismatched authority must clear pending handoff so stale session state cannot leak",
+  );
+
+  // Null/empty authority also clears pending handoff
+  saveQuickPositionHandoff(
+    {
+      authority: "auth-A",
+      companyId: "comp-target",
+      positionId: "pos-null-auth",
+      message: "Đã tạo vị trí mới.",
+    },
+    t0,
+  );
+  assert.equal(
+    consumeQuickPositionHandoff(null, "comp-target", t0 + 100),
+    null,
+  );
+  assert.equal(
+    consumeQuickPositionHandoff("auth-A", "comp-target", t0 + 200),
+    null,
+  );
+
+  // TTL expiry (> 15_000ms) returns null AND clears stored handoff
+  saveQuickPositionHandoff(
+    {
+      authority: "auth-A",
+      companyId: "comp-target",
+      positionId: "pos-expired",
+      message: "Đã tạo vị trí mới.",
+    },
+    t0,
+  );
+  assert.equal(
+    consumeQuickPositionHandoff(
+      "auth-A",
+      "comp-target",
+      t0 + QUICK_POSITION_HANDOFF_TTL_MS + 1,
+    ),
+    null,
+  );
+  assert.equal(
+    consumeQuickPositionHandoff("auth-A", "comp-target", t0 + 500),
+    null,
+    "expired handoff must be cleared permanently",
+  );
+
+  // Clock skew (nowMs < createdAtMs) also clears & returns null
+  saveQuickPositionHandoff(
+    {
+      authority: "auth-A",
+      companyId: "comp-target",
+      positionId: "pos-future",
+      message: "Đã tạo vị trí mới.",
+    },
+    t0,
+  );
+  assert.equal(
+    consumeQuickPositionHandoff("auth-A", "comp-target", t0 - 1),
+    null,
+  );
+  assert.equal(consumeQuickPositionHandoff("auth-A", "comp-target", t0), null);
+
+  // Explicit clear prevents delivery
+  saveQuickPositionHandoff(
+    {
+      authority: "auth-A",
+      companyId: "comp-clear",
+      positionId: "pos-clear",
+      message: "Đã tạo vị trí mới.",
+    },
+    t0,
+  );
+  clearQuickPositionHandoff();
+  assert.equal(consumeQuickPositionHandoff("auth-A", "comp-clear", t0), null);
+});
+
+test("permission gating: position.write opens for non-admin recruiter; new company requires position.write + company.write", async () => {
+  const recruiterPositionOnly = ["position.read", "position.write"];
+  assert.equal(canOpenQuickPosition(recruiterPositionOnly), true);
+  assert.equal(canCreateCompanyInQuickPosition(recruiterPositionOnly), false);
+
+  const recruiterSet = new Set(["position.write"]);
+  assert.equal(canOpenQuickPosition(recruiterSet), true);
+  assert.equal(canCreateCompanyInQuickPosition(recruiterSet), false);
+
+  const recruiterWithCompany = [
+    "position.read",
+    "position.write",
+    "company.write",
+  ];
+  assert.equal(canOpenQuickPosition(recruiterWithCompany), true);
+  assert.equal(canCreateCompanyInQuickPosition(recruiterWithCompany), true);
+
+  for (const denied of [
+    [],
+    ["position.read"],
+    ["company.read", "company.write"],
+    ["candidate.read", "candidate.write"],
+    new Set(["position.read", "company.write"]),
+  ]) {
+    assert.equal(canOpenQuickPosition(denied), false);
+    assert.equal(canCreateCompanyInQuickPosition(denied), false);
+  }
+
+  let transportCalls = 0;
+  const transport = {
+    async createCompany() {
+      transportCalls += 1;
+      return { id: "c", name: "c" };
+    },
+    async createPosition() {
+      transportCalls += 1;
+      return { id: "p", revision: 1 };
+    },
+    async createJd() {
+      transportCalls += 1;
+      return {};
+    },
+  };
+
+  const noWriteOutcome = await runQuickCreateFlow(
+    baseInput(),
+    createQuickCreateCheckpoint(makeKeyGenerator("perm-no")),
+    transport,
+    ["position.read", "company.write"],
+  );
+  assert.equal(noWriteOutcome.ok, false);
+  assert.equal(noWriteOutcome.step, "position");
+
+  const noCompanyWriteOutcome = await runQuickCreateFlow(
+    baseInput({
+      companyMode: "new",
+      existingCompanyId: "",
+      newCompanyName: "Công ty Bị Chặn",
+    }),
+    createQuickCreateCheckpoint(makeKeyGenerator("perm-co")),
+    transport,
+    ["position.write"],
+  );
+  assert.equal(noCompanyWriteOutcome.ok, false);
+  assert.equal(noCompanyWriteOutcome.step, "company");
+  assert.equal(
+    transportCalls,
+    0,
+    "unauthorized requests must never invoke transport",
+  );
+});
+
+// ---------------------------------------------------------------------------
+// 2. REAL React SSR behavioral tests (renderToStaticMarkup on quick-create.tsx & workspace.tsx)
+// ---------------------------------------------------------------------------
+
+test("SSR QuickPositionDialog returns empty markup when closed or missing position.write; renders dialog for non-admin recruiter with position.write", () => {
+  const { session } = makeSessionAndAccess(["position.read", "company.write"]);
+
+  const deniedHtml = renderToStaticMarkup(
+    React.createElement(QuickPositionDialog, {
+      open: true,
+      session,
+      permissions: ["position.read", "company.write"],
+      onOpenChange: () => {},
+      onCreated: () => {},
+    }),
+  );
+  assert.equal(
+    deniedHtml,
+    "",
+    "QuickPositionDialog must render empty markup without position.write",
+  );
+
+  const closedHtml = renderToStaticMarkup(
+    React.createElement(QuickPositionDialog, {
+      open: false,
+      session,
+      permissions: ["position.read", "position.write", "company.write"],
+      onOpenChange: () => {},
+      onCreated: () => {},
+    }),
+  );
+  assert.equal(
+    closedHtml,
+    "",
+    "QuickPositionDialog must render empty markup when open={false}",
+  );
+
+  const recruiterHtml = renderWithUi(
+    React.createElement(QuickPositionDialog, {
+      open: true,
+      session,
+      permissions: ["position.read", "position.write"],
+      onOpenChange: () => {},
+      onCreated: () => {},
+    }),
+  );
+  assert.ok(recruiterHtml.includes("<dialog"), "must render native <dialog>");
+  assert.ok(recruiterHtml.includes("Tạo vị trí nhanh"));
+  assert.equal(
+    recruiterHtml.includes("Tạo công ty mới"),
+    false,
+    "inline new company option must stay hidden when company.write is absent",
+  );
+});
+
+test("SSR QuickPositionFormContent renders company search, nextAfter pagination button, no rubric fields, and non-color checkmark on selected radio", () => {
+  const htmlWithMore = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        companiesNextAfter: "cursor-page-2",
+        jdStatus: "approved",
+      }),
+    ),
+  );
+
+  // Company search input + "Tải thêm công ty" pagination button (#3)
+  const inputs = extractElementsByTag(htmlWithMore, "input");
+  const searchInput = inputs.find(
+    (el) =>
+      el.attrs.type === "search" &&
+      el.attrs.placeholder === "Tìm công ty theo tên...",
+  );
+  assert.ok(
+    searchInput,
+    "must render search input with placeholder 'Tìm công ty theo tên...'",
+  );
+  assert.ok(
+    htmlWithMore.includes("Tải thêm công ty"),
+    "must render 'Tải thêm công ty' when companiesNextAfter is non-null",
+  );
+
+  // When companiesNextAfter is null, "Tải thêm công ty" must not render
+  const htmlNoMore = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        companiesNextAfter: null,
+        jdStatus: "draft",
+      }),
+    ),
+  );
+  assert.equal(
+    htmlNoMore.includes("Tải thêm công ty"),
+    false,
+    "must omit 'Tải thêm công ty' when companiesNextAfter is null",
+  );
+
+  // Strictly 3-step form: NO rubric fields (#8, #13)
+  assert.equal(
+    htmlWithMore.toLowerCase().includes("rubric"),
+    false,
+    "rendered dialog must not contain rubric fields",
+  );
+  assert.equal(
+    htmlWithMore.includes("Lưu bộ tiêu chí"),
+    false,
+    "rendered dialog must not contain rubric section",
+  );
+
+  // Non-color checkmark indicator on selected radio card (#12)
+  const radioButtonsApproved = [
+    ...htmlWithMore.matchAll(
+      /<button\b([^>]*role="radio"[^>]*)>([\s\S]*?)<\/button>/gu,
+    ),
+  ];
+  assert.equal(radioButtonsApproved.length, 2);
+  assert.ok(
+    radioButtonsApproved[0][1].includes('aria-checked="true"') &&
+      radioButtonsApproved[0][1].includes("is-selected") &&
+      radioButtonsApproved[0][2].includes("✓"),
+    "selected approved radio card must include non-color ✓ indicator",
+  );
+  assert.ok(
+    radioButtonsApproved[1][1].includes('aria-checked="false"') &&
+      !radioButtonsApproved[1][2].includes("✓"),
+    "unselected draft radio card must not show ✓ indicator",
+  );
+
+  const radioButtonsDraft = [
+    ...htmlNoMore.matchAll(
+      /<button\b([^>]*role="radio"[^>]*)>([\s\S]*?)<\/button>/gu,
+    ),
+  ];
+  assert.equal(radioButtonsDraft.length, 2);
+  assert.ok(
+    radioButtonsDraft[0][1].includes('aria-checked="false"') &&
+      !radioButtonsDraft[0][2].includes("✓"),
+  );
+  assert.ok(
+    radioButtonsDraft[1][1].includes('aria-checked="true"') &&
+      radioButtonsDraft[1][1].includes("is-selected") &&
+      radioButtonsDraft[1][2].includes("✓"),
+    "selected draft radio card must include non-color ✓ indicator",
+  );
+});
+
+test("SSR QuickPositionFormContent renders strictly ONE persistent role='status' aria-live='polite' and never duplicates error text into two role='alert' regions", () => {
+  // Persistent single role="status" across idle, pending, and loading states (#6)
+  for (const state of [
+    { label: "idle", props: baseFormProps() },
+    {
+      label: "pending",
+      props: baseFormProps({ pending: true }),
+    },
+    {
+      label: "companiesLoading",
+      props: baseFormProps({ companiesLoading: true }),
+    },
+    {
+      label: "custom success status",
+      props: baseFormProps({ statusAnnouncement: "Đã tạo vị trí thành công." }),
+    },
+  ]) {
+    const html = renderWithUi(
+      React.createElement(QuickPositionFormContent, state.props),
+    );
+    assert.equal(
+      countRole(html, "status"),
+      1,
+      `${state.label}: must render strictly ONE persistent role="status" region`,
+    );
+    assert.ok(
+      html.includes('role="status" aria-live="polite"'),
+      `${state.label}: persistent status region must carry aria-live="polite"`,
+    );
+  }
+
+  // Never duplicate error into two live role="alert" regions across EVERY error scenario (#6)
+  const partialCompanyCp = {
+    ...createQuickCreateCheckpoint(makeKeyGenerator("pco")),
+    companyId: "comp-created",
+    companyName: "Công ty Đã Tạo",
+  };
+  const partialPositionCp = {
+    ...partialCompanyCp,
+    positionId: "pos-created",
+    positionRevision: 1,
+  };
+
+  const errorScenarios = [
+    {
+      label: "existing company missing",
+      props: baseFormProps({
+        existingCompanyId: "",
+        error: {
+          step: "company",
+          field: "existingCompany",
+          message: "Vui lòng chọn công ty.",
+        },
+      }),
+    },
+    {
+      label: "new company name missing",
+      props: baseFormProps({
+        companyMode: "new",
+        newCompanyName: "",
+        error: {
+          step: "company",
+          field: "companyName",
+          message: "Vui lòng nhập tên công ty.",
+        },
+      }),
+    },
+    {
+      label: "position failure after company succeeded (partial failure)",
+      props: baseFormProps({
+        checkpoint: partialCompanyCp,
+        error: { step: "position", message: "Chưa tạo được vị trí." },
+      }),
+    },
+    {
+      label: "invalid referenceDate on JD step",
+      props: baseFormProps({
+        advancedOpen: true,
+        referenceDate: "13/12/2026",
+        error: {
+          step: "jd",
+          field: "referenceDate",
+          message: "Ngày tham chiếu cần đúng định dạng YYYY-MM-DD.",
+        },
+      }),
+    },
+    {
+      label: "invalid referenceDate after position succeeded (partial failure)",
+      props: baseFormProps({
+        advancedOpen: true,
+        checkpoint: partialPositionCp,
+        referenceDate: "2026-02-30",
+        error: {
+          step: "jd",
+          field: "referenceDate",
+          message: "Ngày tham chiếu cần đúng định dạng YYYY-MM-DD.",
+        },
+      }),
+    },
+    {
+      label: "new company location over-length",
+      props: baseFormProps({
+        companyMode: "new",
+        newCompanyName: "Công ty A",
+        newCompanyLocation: "1234567890",
+        error: {
+          step: "company",
+          field: "companyLocation",
+          message: "Địa điểm văn phòng tối đa 8 ký tự.",
+        },
+      }),
+    },
+    {
+      label: "jdSource over-length",
+      props: baseFormProps({
+        advancedOpen: true,
+        jdSource: "12345678901",
+        error: {
+          step: "jd",
+          field: "jdSource",
+          message: "Nguồn mô tả công việc tối đa 10 ký tự.",
+        },
+      }),
+    },
+    {
+      label: "jdContent over-length",
+      props: baseFormProps({
+        jdContent: "123456789012345678901",
+        error: {
+          step: "jd",
+          field: "jdContent",
+          message: "Nội dung mô tả công việc tối đa 20 ký tự.",
+        },
+      }),
+    },
+    {
+      label: "server failure on JD step after position succeeded",
+      props: baseFormProps({
+        checkpoint: partialPositionCp,
+        error: { step: "jd", message: "Máy chủ tạm thời quá tải." },
+      }),
+    },
+  ];
+
+  for (const scenario of errorScenarios) {
+    const html = renderWithUi(
+      React.createElement(QuickPositionFormContent, scenario.props),
+    );
+    assert.equal(
+      countRole(html, "alert"),
+      1,
+      `${scenario.label}: must render strictly ONE live role="alert" region (zero duplicate alerts)`,
+    );
+    assert.ok(
+      html.includes(scenario.props.error.message),
+      `${scenario.label}: must render the error message visibly`,
+    );
+  }
+});
+
+test("SSR QuickPositionFormContent enforces disabledFocusable on pending & empty search (New #4), pure controlled <details open={advancedOpen}> (New #10), and partial-creation recovery controls", () => {
+  // Pending submit keeps focusability via aria-disabled="true" without hard disabled (#4)
+  const pendingHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({ pending: true }),
+    ),
+  );
+  const buttons = extractElementsByTag(pendingHtml, "button");
+  const submitButton = buttons.find((el) => el.attrs.type === "submit");
+  assert.ok(submitButton, "must render submit button");
+  assert.equal(
+    submitButton.attrs["aria-disabled"],
+    "true",
+    "submit button must use disabledFocusable (aria-disabled='true') while pending",
+  );
+  assert.equal(
+    "disabled" in submitButton.attrs,
+    false,
+    "submit button must not use hard HTML disabled attribute while pending",
+  );
+  assert.ok(pendingHtml.includes("Đang lưu thông tin vị trí..."));
+
+  // New #4: empty search result disables submit even when existingCompanyId was previously set
+  const emptySearchHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        companySearch: "Không tồn tại",
+        companies: [],
+        existingCompanyId: "comp-1",
+      }),
+    ),
+  );
+  const emptySearchSubmit = extractElementsByTag(
+    emptySearchHtml,
+    "button",
+  ).find((el) => el.attrs.type === "submit");
+  assert.ok(emptySearchSubmit, "must render submit button on empty search");
+  assert.equal(
+    emptySearchSubmit.attrs["aria-disabled"],
+    "true",
+    "submit button must be disabled (aria-disabled='true') when company search has zero matches",
+  );
+  assert.ok(emptySearchHtml.includes("Không tìm thấy công ty phù hợp"));
+
+  // New #10: pure controlled <details open={advancedOpen}> (no OR-desync when advancedOpen=false)
+  const closedDetailsWithErrorHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        advancedOpen: false,
+        referenceDate: "13/12/2026",
+        error: {
+          step: "jd",
+          field: "referenceDate",
+          message: "Ngày tham chiếu cần đúng định dạng YYYY-MM-DD.",
+        },
+      }),
+    ),
+  );
+  const closedDetails = extractElementsByTag(
+    closedDetailsWithErrorHtml,
+    "details",
+  );
+  assert.equal(closedDetails.length, 1);
+  assert.equal(
+    "open" in closedDetails[0].attrs,
+    false,
+    "<details> must follow pure open={advancedOpen} (closed when advancedOpen=false even if error is present)",
+  );
+
+  const openDetailsHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        advancedOpen: true,
+        referenceDate: "13/12/2026",
+        error: {
+          step: "jd",
+          field: "referenceDate",
+          message: "Ngày tham chiếu cần đúng định dạng YYYY-MM-DD.",
+        },
+      }),
+    ),
+  );
+  const openDetails = extractElementsByTag(openDetailsHtml, "details");
+  assert.equal(openDetails.length, 1);
+  assert.equal(
+    "open" in openDetails[0].attrs,
+    true,
+    "<details open> must render when advancedOpen=true",
+  );
+
+  // Partial creation recovery buttons (#2)
+  const partialCompanyHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        checkpoint: {
+          ...createQuickCreateCheckpoint(makeKeyGenerator("rec-co")),
+          companyId: "comp-partial",
+          companyName: "Công ty Tạm",
+        },
+        closeConfirmVisible: true,
+      }),
+    ),
+  );
+  assert.ok(partialCompanyHtml.includes("Mở công ty vừa tạo"));
+  assert.ok(partialCompanyHtml.includes("Bắt đầu lại từ đầu"));
+  assert.ok(partialCompanyHtml.includes("Vẫn đóng và giữ tiến trình"));
+
+  const partialPositionHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        checkpoint: {
+          ...createQuickCreateCheckpoint(makeKeyGenerator("rec-pos")),
+          companyId: "comp-partial",
+          companyName: "Công ty Tạm",
+          positionId: "pos-partial",
+          positionRevision: 1,
+        },
+      }),
+    ),
+  );
+  assert.ok(partialPositionHtml.includes("Mở vị trí vừa tạo"));
+  assert.ok(partialPositionHtml.includes("Bắt đầu lại từ đầu"));
+});
+
+test("SSR PositionWorkspace enforces canRead && canQuickCreate gating, bare <h2> for read-only users, and quick-position-contents in reference mode (New #5)", () => {
+  // Case A: position.write WITHOUT position.read -> denied notice only, ZERO "Tạo vị trí nhanh" (#11)
+  const writeOnly = makeSessionAndAccess(["position.write", "company.write"]);
+  const writeOnlyHtml = renderWithUi(
+    React.createElement(PositionWorkspace, {
+      session: writeOnly.session,
+      access: writeOnly.access,
+      companyId: "comp-1",
+      archived: false,
+      appearance: "authoring",
+    }),
+  );
+  assert.ok(writeOnlyHtml.includes("Chưa có quyền xem vị trí tuyển dụng"));
+  assert.equal(
+    writeOnlyHtml.includes("Tạo vị trí nhanh"),
+    false,
+    "must never render 'Tạo vị trí nhanh' inside denied StateNotice when position.read is missing",
+  );
+
+  // Case B: position.read WITHOUT position.write -> bare <h2> WITHOUT .quick-position-heading (New #5)
+  const readOnly = makeSessionAndAccess(["position.read"]);
+  const readOnlyAuthoringHtml = renderWithUi(
+    React.createElement(PositionWorkspace, {
+      session: readOnly.session,
+      access: readOnly.access,
+      companyId: "comp-1",
+      archived: false,
+      appearance: "authoring",
+    }),
+  );
+  assert.equal(readOnlyAuthoringHtml.includes("Tạo vị trí nhanh"), false);
+  assert.equal(
+    readOnlyAuthoringHtml.includes("quick-position-heading"),
+    false,
+    "read-only user must render bare <h2> without .quick-position-heading wrapper",
+  );
+  assert.ok(
+    readOnlyAuthoringHtml.includes("<h2>Vị trí và tiêu chí đánh giá</h2>"),
+    "read-only authoring view must preserve exact bare <h2> heading",
+  );
+
+  const readOnlyReferenceHtml = renderWithUi(
+    React.createElement(PositionWorkspace, {
+      session: readOnly.session,
+      access: readOnly.access,
+      companyId: "comp-1",
+      archived: false,
+      appearance: "reference",
+    }),
+  );
+  assert.equal(readOnlyReferenceHtml.includes("Tạo vị trí nhanh"), false);
+  assert.equal(readOnlyReferenceHtml.includes("quick-position-heading"), false);
+  assert.ok(
+    readOnlyReferenceHtml.includes('class="quick-position-contents"'),
+    "reference mode must wrap root in .quick-position-contents (display: contents) to preserve grid gap",
+  );
+
+  // Case C: non-admin recruiter with position.read + position.write -> renders .quick-position-heading + "Tạo vị trí nhanh"
+  const recruiter = makeSessionAndAccess(
+    ["position.read", "position.write"],
+    "recruiter",
+  );
+  const recruiterAuthoringHtml = renderWithUi(
+    React.createElement(PositionWorkspace, {
+      session: recruiter.session,
+      access: recruiter.access,
+      companyId: "comp-1",
+      archived: false,
+      appearance: "authoring",
+    }),
+  );
+  assert.ok(
+    recruiterAuthoringHtml.includes("quick-position-heading"),
+    "recruiter with position.write must render .quick-position-heading wrapper",
+  );
+  assert.ok(
+    recruiterAuthoringHtml.includes("Tạo vị trí nhanh"),
+    "non-admin recruiter with position.read + position.write must see 'Tạo vị trí nhanh'",
+  );
+
+  const recruiterReferenceHtml = renderWithUi(
+    React.createElement(PositionWorkspace, {
+      session: recruiter.session,
+      access: recruiter.access,
+      companyId: "comp-1",
+      archived: false,
+      appearance: "reference",
+    }),
+  );
+  assert.ok(
+    recruiterReferenceHtml.includes('class="quick-position-contents"'),
+    "recruiter reference mode must use .quick-position-contents wrapper",
+  );
+  assert.ok(
+    recruiterReferenceHtml.includes("Tạo vị trí nhanh"),
+    "reference mode empty state must show 'Tạo vị trí nhanh' when canRead && canQuickCreate",
+  );
+});

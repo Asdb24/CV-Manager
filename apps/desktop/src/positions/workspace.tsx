@@ -32,6 +32,19 @@ import { ScreeningEntry } from "../screening/entry";
 import { formatDate, formatTimestamp, recommendationLabel } from "../format";
 import { describeRestore } from "../restore-summary";
 import { RestoreDialog } from "../companies/dialog";
+import {
+  canOpenQuickPosition,
+  clearQuickPositionHandoff,
+  consumeQuickPositionHandoff,
+  createQuickCreateCheckpoint,
+  saveQuickPositionHandoff,
+  type QuickCreateCheckpoint,
+} from "./quick-create-flow";
+import {
+  QuickPositionDialog,
+  type QuickPositionCreated,
+  type QuickPositionDraft,
+} from "./quick-create";
 
 class RequestFailure extends Error {
   constructor(
@@ -157,11 +170,17 @@ function draftStore(session: MemorySessionState): Map<string, DraftSnapshot> {
     store = new Map();
     drafts.set(session, store);
     const captured = store;
+    let lastAuthority = staffAuthorityKey(session);
     session.subscribe(() => {
+      const currentAuthority = staffAuthorityKey(session);
+      if (currentAuthority === null || currentAuthority !== lastAuthority) {
+        clearQuickPositionHandoff();
+        lastAuthority = currentAuthority;
+      }
       for (const [key, draft] of captured)
         if (
           !session.isCurrent(draft.ticket) ||
-          draft.authority !== staffAuthorityKey(session)
+          draft.authority !== currentAuthority
         )
           captured.delete(key);
       const pending = commands.get(session);
@@ -169,7 +188,7 @@ function draftStore(session: MemorySessionState): Map<string, DraftSnapshot> {
         for (const [key, command] of pending)
           if (
             !session.isCurrent(command.ticket) ||
-            command.authority !== staffAuthorityKey(session)
+            command.authority !== currentAuthority
           )
             pending.delete(key);
     });
@@ -191,10 +210,12 @@ export function PositionWorkspace({
   appearance?: "authoring" | "reference";
 }) {
   const authority = staffAuthorityKey(session);
+  const authorityMatches = staffAccessMatches(session, access);
   const canRead =
-    staffAccessMatches(session, access) &&
-    access.permissions.includes("position.read");
-  const canWrite = canRead && access.permissions.includes("position.write");
+    authorityMatches && access.permissions.includes("position.read");
+  const canQuickCreate =
+    authorityMatches && canOpenQuickPosition(access.permissions);
+  const canWrite = canRead && canQuickCreate;
   const scopeKey = JSON.stringify([authority, companyId]);
   const map = commands.get(session) ?? new Map<string, Pending>();
   commands.set(session, map);
@@ -264,6 +285,15 @@ export function PositionWorkspace({
   const [restoreAsked, setRestoreAsked] = useState(false);
   const [jdAsked, setJdAsked] = useState<"draft" | "approved" | null>(null);
   const [restoreConflict, setRestoreConflict] = useState(false);
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickCreateCheckpoint, setQuickCreateCheckpoint] =
+    useState<QuickCreateCheckpoint>(() => createQuickCreateCheckpoint());
+  const [quickCreateDraft, setQuickCreateDraft] =
+    useState<QuickPositionDraft | null>(null);
+  const [deferredQuickNotice, setDeferredQuickNotice] = useState<{
+    message: string;
+    positionId: string;
+  } | null>(null);
   const alive = useRef(true);
   const operation = useRef<Pending | null>(null);
   const currentSelected = useRef(selected);
@@ -272,6 +302,9 @@ export function PositionWorkspace({
   writeAllowed.current = canWrite;
   const creationFormRef = useRef<HTMLFormElement>(null);
   const focusCreation = useRef(false);
+  const workspaceRootRef = useRef<HTMLDivElement>(null);
+  const authoringPositionHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusSelectedHeadingRef = useRef(false);
   const view = useRef(0);
   const detailParams = { company_id: companyId, position_id: selected ?? "" };
   const equalContent = (left: unknown, right: unknown): boolean => {
@@ -317,6 +350,33 @@ export function PositionWorkspace({
     (jdEntered && !jdSaved) ||
     (sourceEntered && !sourceSaved) ||
     (rubricEditor && (!rubricSaved || reviewed.length > 0));
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const aiDraftRef = useRef(aiDraft);
+  aiDraftRef.current = aiDraft;
+
+  const resetEditorState = useCallback(() => {
+    setPosition(null);
+    setTitle("");
+    setRubricEditor(false);
+    setAiDraft(null);
+    setDefinition(blankDefinition());
+    setDefinitionBase(null);
+    setReport(null);
+    setReviewed([]);
+    setSourceDraft(blankSource);
+    setSourceBase(null);
+    setJdContent("");
+    setJdSource("");
+    setReferenceDate("");
+    setRestoredResult(null);
+    setConflict(false);
+    setArchiveAsked(false);
+    setRestoreAsked(false);
+    setJdAsked(null);
+    setRestoreConflict(false);
+    restored.current = undefined;
+  }, []);
 
   useEffect(() => {
     store.set(scopeKey, {
@@ -710,29 +770,95 @@ export function PositionWorkspace({
     )
       return false;
     setSelected(id);
-    setPosition(null);
-    setTitle("");
-
-    setRubricEditor(false);
-    setAiDraft(null);
-    setDefinition(blankDefinition());
-    setDefinitionBase(null);
-    setReport(null);
-    setReviewed([]);
-    setSourceDraft(blankSource);
-    setSourceBase(null);
-    setJdContent("");
-    setJdSource("");
-    setReferenceDate("");
+    resetEditorState();
     setSuccess("");
-    setRestoredResult(null);
-    setConflict(false);
-    setArchiveAsked(false);
-    setRestoreAsked(false);
-    setJdAsked(null);
-    setRestoreConflict(false);
+    setDeferredQuickNotice(null);
     return true;
   }
+
+  function handleOpenDeferredPosition() {
+    if (!deferredQuickNotice) return;
+    const { positionId, message: noticeMessage } = deferredQuickNotice;
+    if (choose(positionId)) {
+      setDeferredQuickNotice(null);
+      setSuccess(noticeMessage);
+      focusSelectedHeadingRef.current = true;
+    }
+  }
+
+  useEffect(() => {
+    const handoff = consumeQuickPositionHandoff(authority, companyId);
+    if (!handoff) return;
+    const restoredSnapshot = restored.current;
+    const hasRestoredDirty = restoredSnapshot
+      ? restoredSnapshot.dirty
+      : dirtyRef.current || aiDraftRef.current !== null;
+    if (hasRestoredDirty) {
+      setMessage("");
+      setRestoredResult(null);
+      setSuccess("");
+      setDeferredQuickNotice({
+        message: handoff.message,
+        positionId: handoff.positionId,
+      });
+      return;
+    }
+    resetEditorState();
+    setDeferredQuickNotice(null);
+    setSelected(handoff.positionId);
+    setMessage("");
+    setSuccess(handoff.message);
+    focusSelectedHeadingRef.current = true;
+  }, [authority, companyId, resetEditorState]);
+
+  useEffect(() => {
+    return () => {
+      if (!authority || staffAuthorityKey(session) !== authority) {
+        clearQuickPositionHandoff();
+      }
+    };
+  }, [session, authority]);
+
+  useEffect(() => {
+    if (!focusSelectedHeadingRef.current || selected === null) return;
+    if (appearance === "reference") {
+      const frame = requestAnimationFrame(() => {
+        const root = workspaceRootRef.current;
+        if (!root) return;
+        if (!loading && position?.id === selected) {
+          const heading = root.querySelector<HTMLElement>(
+            ".staff-position-detail .staff-position-header h2, .staff-position-detail h2",
+          );
+          if (heading) {
+            heading.tabIndex = -1;
+            heading.focus();
+            focusSelectedHeadingRef.current = false;
+          }
+          return;
+        }
+        const loadingHeading = root.querySelector<HTMLElement>(
+          ".staff-position-detail h2",
+        );
+        if (loadingHeading) {
+          loadingHeading.tabIndex = -1;
+          loadingHeading.focus();
+        }
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+      };
+    }
+    if (loading || position?.id !== selected) return;
+    const frame = requestAnimationFrame(() => {
+      if (authoringPositionHeadingRef.current) {
+        authoringPositionHeadingRef.current.focus();
+        focusSelectedHeadingRef.current = false;
+      }
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [appearance, selected, position, loading]);
 
   useEffect(() => {
     if (selected || loading || !focusCreation.current) return;
@@ -832,6 +958,81 @@ export function PositionWorkspace({
     }
   }
 
+  function handleQuickPartialClose(nextCheckpoint: QuickCreateCheckpoint) {
+    setQuickCreateCheckpoint(nextCheckpoint);
+    setQuickCreateOpen(false);
+    if (
+      nextCheckpoint.companyId !== null ||
+      nextCheckpoint.positionId !== null
+    ) {
+      setSerial((value) => value + 1);
+    }
+  }
+
+  function handleQuickOpenCreatedCompany(targetCompanyId: string) {
+    setQuickCreateOpen(false);
+    setQuickCreateCheckpoint(createQuickCreateCheckpoint());
+    setQuickCreateDraft(null);
+    if (targetCompanyId === companyId) {
+      setSerial((value) => value + 1);
+      return;
+    }
+    if (typeof window !== "undefined") {
+      const section = appearance === "reference" ? "positions" : "companies";
+      window.location.hash = `#${section}/${encodeURIComponent(targetCompanyId)}`;
+    }
+  }
+
+  function handleQuickCreated(created: QuickPositionCreated) {
+    setQuickCreateOpen(false);
+    setQuickCreateCheckpoint(createQuickCreateCheckpoint());
+    setQuickCreateDraft(null);
+    const createdMessage = created.hasJd
+      ? created.jdStatus === "approved"
+        ? "Đã tạo vị trí và duyệt mô tả công việc."
+        : "Đã tạo vị trí và lưu nháp mô tả công việc."
+      : "Đã tạo vị trí mới.";
+    if (created.companyId === companyId) {
+      if (
+        (dirty || aiDraft !== null) &&
+        (typeof window === "undefined" ||
+          !window.confirm(
+            "Nội dung đang soạn chưa lưu sẽ bị bỏ qua nếu mở vị trí vừa tạo. Bạn có muốn tiếp tục?",
+          ))
+      ) {
+        setMessage("");
+        setRestoredResult(null);
+        setSuccess("");
+        setDeferredQuickNotice({
+          message: createdMessage,
+          positionId: created.positionId,
+        });
+        setSerial((value) => value + 1);
+        return;
+      }
+      resetEditorState();
+      setDeferredQuickNotice(null);
+      setMessage("");
+      setSuccess(createdMessage);
+      setSelected(created.positionId);
+      focusSelectedHeadingRef.current = true;
+      setSerial((value) => value + 1);
+      return;
+    }
+    if (authority) {
+      saveQuickPositionHandoff({
+        authority,
+        companyId: created.companyId,
+        positionId: created.positionId,
+        message: createdMessage,
+      });
+    }
+    if (typeof window !== "undefined") {
+      const section = appearance === "reference" ? "positions" : "companies";
+      window.location.hash = `#${section}/${encodeURIComponent(created.companyId)}`;
+    }
+  }
+
   function saveJd(status: "draft" | "approved") {
     if (!position) return;
     const payload = {
@@ -912,16 +1113,54 @@ export function PositionWorkspace({
       className="position-workspace"
       aria-label="Vị trí và tiêu chí đánh giá"
     >
-      <h2>
-        {appearance === "reference" && !selected
-          ? "Tạo vị trí mới"
-          : "Vị trí và tiêu chí đánh giá"}
-      </h2>
+      {canRead &&
+      canQuickCreate &&
+      (appearance === "authoring" || !selected) ? (
+        <div className="quick-position-heading">
+          <h2>
+            {appearance === "reference" && !selected
+              ? "Tạo vị trí mới"
+              : "Vị trí và tiêu chí đánh giá"}
+          </h2>
+          <Button
+            type="button"
+            appearance="primary"
+            disabledFocusable={busy || uncertain}
+            onClick={() => {
+              if (busy || uncertain) return;
+              setQuickCreateOpen(true);
+            }}
+          >
+            Tạo vị trí nhanh
+          </Button>
+        </div>
+      ) : (
+        <h2>
+          {appearance === "reference" && !selected
+            ? "Tạo vị trí mới"
+            : "Vị trí và tiêu chí đánh giá"}
+        </h2>
+      )}
       {message && appearance === "authoring" && (
         <StateNotice kind="error" title={message} />
       )}
       {successMessage && appearance === "authoring" && (
         <StateNotice kind="success" title={successMessage} />
+      )}
+      {deferredQuickNotice && appearance === "authoring" && (
+        <StateNotice kind="success" title={deferredQuickNotice.message}>
+          <div className="quick-position-inline-actions">
+            <Button
+              type="button"
+              disabled={busy || uncertain}
+              onClick={() => {
+                handleOpenDeferredPosition();
+              }}
+            >
+              Mở vị trí vừa tạo
+            </Button>
+          </div>
+        </StateNotice>
       )}
       {uncertain && appearance === "authoring" && (
         <Button
@@ -1075,7 +1314,13 @@ export function PositionWorkspace({
           </Button>
           {position && (
             <>
-              <h3>{position.title}</h3>
+              <h3
+                ref={authoringPositionHeadingRef}
+                tabIndex={-1}
+                className="quick-position-focus-heading"
+              >
+                {position.title}
+              </h3>
               <p>
                 Phiên bản {position.revision}.{" "}
                 {position.readiness.rubric_id
@@ -1844,14 +2089,62 @@ export function PositionWorkspace({
       )}
     </section>
   );
+  const quickCreateDialog =
+    canRead && canQuickCreate ? (
+      <QuickPositionDialog
+        open={quickCreateOpen}
+        session={session}
+        permissions={access.permissions}
+        defaultCompanyId={archived ? null : companyId}
+        constraints={page?.constraints ?? null}
+        checkpoint={quickCreateCheckpoint}
+        onCheckpointChange={setQuickCreateCheckpoint}
+        draft={quickCreateDraft}
+        onDraftChange={setQuickCreateDraft}
+        onOpenChange={setQuickCreateOpen}
+        onPartialClose={handleQuickPartialClose}
+        onOpenCreatedCompany={handleQuickOpenCreatedCompany}
+        onCreated={handleQuickCreated}
+      />
+    ) : null;
   if (!canRead)
     return (
       <StateNotice kind="denied" title="Chưa có quyền xem vị trí tuyển dụng" />
     );
   return appearance === "reference" ? (
-    <>
+    <div ref={workspaceRootRef} className="quick-position-contents">
+      {canQuickCreate && selected !== null && (
+        <div className="quick-position-trigger-bar">
+          <Button
+            type="button"
+            appearance="primary"
+            disabledFocusable={busy || uncertain}
+            onClick={() => {
+              if (busy || uncertain) return;
+              setQuickCreateOpen(true);
+            }}
+          >
+            Tạo vị trí nhanh
+          </Button>
+        </div>
+      )}
       {message && <StateNotice kind="error" title={message} />}
       {successMessage && <StateNotice kind="success" title={successMessage} />}
+      {deferredQuickNotice && (
+        <StateNotice kind="success" title={deferredQuickNotice.message}>
+          <div className="quick-position-inline-actions">
+            <Button
+              type="button"
+              disabled={busy || uncertain}
+              onClick={() => {
+                handleOpenDeferredPosition();
+              }}
+            >
+              Mở vị trí vừa tạo
+            </Button>
+          </div>
+        </StateNotice>
+      )}
       {uncertain && (
         <StateNotice kind="info" title="Thao tác đang chờ xác nhận">
           <p>Kiểm tra lại bằng đúng nội dung và khóa đã gửi.</p>
@@ -1971,8 +2264,12 @@ export function PositionWorkspace({
           setSerial((value) => value + 1);
         }}
       />
-    </>
+      {quickCreateDialog}
+    </div>
   ) : (
-    authoring
+    <>
+      {authoring}
+      {quickCreateDialog}
+    </>
   );
 }
