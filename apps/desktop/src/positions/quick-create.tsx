@@ -12,6 +12,8 @@ import {
   canCreateCompanyInQuickPosition,
   canOpenQuickPosition,
   createQuickCreateCheckpoint,
+  isQuickCreateStaleFailure,
+  QuickCreateStaleError,
   readQuickCreateErrorMessage,
   runQuickCreateFlow,
   type PermissionCollection,
@@ -88,6 +90,11 @@ export type QuickPositionDialogProps = {
   onPartialClose?: ((checkpoint: QuickCreateCheckpoint) => void) | undefined;
   onOpenCreatedCompany?: ((companyId: string) => void) | undefined;
   onCreated: (result: QuickPositionCreated) => void;
+  /**
+   * Where focus goes on close when the control that opened the dialog has left
+   * the page (for example a notice that the dialog's own reset removed).
+   */
+  returnFocusFallback?: (() => HTMLElement | null) | undefined;
 };
 
 export type QuickPositionFormContentProps = {
@@ -118,6 +125,7 @@ export type QuickPositionFormContentProps = {
     step: QuickCreateStep;
     field?: QuickCreateField | undefined;
     message: string;
+    stale?: boolean | undefined;
   } | null;
   advancedOpen?: boolean;
   closeConfirmVisible?: boolean;
@@ -245,6 +253,9 @@ export function QuickPositionFormContent({
   const positionPartialFailure =
     companyLocked && !positionLocked && error?.step === "position";
   const jdPartialFailure = positionLocked && !jdLocked && error?.step === "jd";
+  // The created position was archived, removed or changed elsewhere: the same
+  // JD request keeps failing, so only opening it or starting over helps.
+  const jdStale = jdPartialFailure && error.stale === true;
 
   const companySelectError =
     !companyLocked &&
@@ -287,11 +298,14 @@ export function QuickPositionFormContent({
     checkpoint.companyId !== null &&
     checkpoint.positionId !== null;
 
-  // Once the company step is locked the list is no longer used, so its loading
-  // or failure must not hold back the remaining steps.
+  // Only choosing an existing company uses the list: a new company or a locked
+  // company step must not wait on its loading or failure.
+  const companyListNeeded =
+    !companyLocked && effectiveCompanyMode === "existing";
   const submitDisabled =
     pending ||
-    (!companyLocked && (companiesLoading || companiesError !== null)) ||
+    jdStale ||
+    (companyListNeeded && (companiesLoading || companiesError !== null)) ||
     effectiveSearchHasNoMatches ||
     (effectiveCompanyMode === "existing" &&
       !companyLocked &&
@@ -322,7 +336,7 @@ export function QuickPositionFormContent({
           ? "Đang tải danh sách công ty..."
           : loadingMoreCompanies
             ? "Đang tải thêm danh sách công ty..."
-            : "");
+            : (companiesError ?? ""));
 
   return (
     <>
@@ -444,14 +458,16 @@ export function QuickPositionFormContent({
                 )}
               </div>
 
-              {companiesLoading ? null : companiesError !== null ? (
-                <StateNotice kind="error" title={companiesError}>
+              {companiesError !== null ? (
+                // Stays while a retry loads, so its focused retry is not
+                // removed; the status line reads the loading and the outcome.
+                <StateNotice kind="error" live={false} title={companiesError}>
                   <div className="quick-position-inline-actions">
                     <Button
                       type="button"
-                      disabledFocusable={pending}
+                      disabledFocusable={pending || companiesLoading}
                       onClick={() => {
-                        if (pending) return;
+                        if (pending || companiesLoading) return;
                         onRetryCompanies?.();
                       }}
                     >
@@ -567,7 +583,7 @@ export function QuickPositionFormContent({
                     )}
                   </div>
                 </StateNotice>
-              ) : existingCompanyId !== "" ? (
+              ) : companiesLoading ? null : existingCompanyId !== "" ? (
                 <div className="quick-position-locked">
                   <p className="quick-position-hint">
                     Đang dùng công ty hiện tại trong không gian làm việc.
@@ -627,6 +643,30 @@ export function QuickPositionFormContent({
                   </Button>
                 )}
               </div>
+              {companiesError !== null && (
+                <StateNotice
+                  kind="info"
+                  live={false}
+                  title="Chưa tải được danh sách công ty có sẵn"
+                >
+                  <p className="quick-position-hint">
+                    Bạn vẫn tạo được công ty mới. Tải lại danh sách nếu muốn
+                    chọn công ty có sẵn.
+                  </p>
+                  <div className="quick-position-inline-actions">
+                    <Button
+                      type="button"
+                      disabledFocusable={pending || companiesLoading}
+                      onClick={() => {
+                        if (pending || companiesLoading) return;
+                        onRetryCompanies?.();
+                      }}
+                    >
+                      Thử lại tải công ty
+                    </Button>
+                  </div>
+                </StateNotice>
+              )}
               <div className="quick-position-grid">
                 <Field
                   label="Tên công ty"
@@ -926,8 +966,9 @@ export function QuickPositionFormContent({
               title="Đã tạo vị trí, nhưng chưa lưu được mô tả công việc"
             >
               <p className="quick-position-hint">
-                Bấm “Thử lại lưu JD” để lưu tiếp mô tả công việc bằng cùng khóa
-                thao tác mà không tạo trùng vị trí.
+                {jdStale
+                  ? "Vị trí vừa tạo đã được lưu trữ, đã thay đổi hoặc không còn, nên thử lại cũng không lưu được mô tả công việc này. Chọn “Mở vị trí vừa tạo” để kiểm tra, hoặc “Bắt đầu lại từ đầu” để tạo vị trí mới."
+                  : "Bấm “Thử lại lưu JD” để lưu tiếp mô tả công việc bằng cùng khóa thao tác mà không tạo trùng vị trí."}
               </p>
               {!jdFieldError &&
                 error.message !==
@@ -1100,6 +1141,7 @@ function QuickPositionDialogPanel({
   onPartialClose,
   onOpenCreatedCompany,
   onCreated,
+  returnFocusFallback,
 }: Omit<QuickPositionDialogProps, "open">) {
   const idPrefix = useId();
   const titleId = `${idPrefix}-dialog-title`;
@@ -1119,6 +1161,8 @@ function QuickPositionDialogPanel({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const loadMoreControllerRef = useRef<AbortController | null>(null);
   const skipRestoreFocusRef = useRef(false);
+  const returnFocusFallbackRef = useRef(returnFocusFallback);
+  returnFocusFallbackRef.current = returnFocusFallback;
   const selectedCompanyRef = useRef<Company | null>(null);
 
   const canCreateCompany = canCreateCompanyInQuickPosition(permissions);
@@ -1188,6 +1232,7 @@ function QuickPositionDialogPanel({
     step: QuickCreateStep;
     field?: QuickCreateField | undefined;
     message: string;
+    stale?: boolean | undefined;
   } | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [closeConfirmVisible, setCloseConfirmVisible] = useState(false);
@@ -1251,15 +1296,42 @@ function QuickPositionDialogPanel({
       if (dialog?.open) {
         dialog.close();
       }
-      if (
-        !skipRestoreFocusRef.current &&
+      if (skipRestoreFocusRef.current) return;
+      // The opener may have left with the dialog's own changes (a notice
+      // about kept progress, after a reset): focus then goes to the fallback.
+      const target =
         invoker instanceof HTMLElement &&
+        invoker !== document.body &&
         invoker.isConnected
-      ) {
-        invoker.focus();
-      }
+          ? invoker
+          : (returnFocusFallbackRef.current?.() ?? null);
+      target?.focus();
     };
   }, []);
+
+  // A control that held focus can leave with the company list's state (a
+  // failure notice once the list loads, a mode switch): focus then stays in the
+  // dialog on the control that took its place instead of falling to the page.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog?.open) return;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && dialog.contains(active))
+      return;
+    const target = companyStepLocked
+      ? positionTitleRef.current
+      : effectiveCompanyMode === "new"
+        ? newCompanyNameRef.current
+        : (companySelectRef.current ??
+          dialog.querySelector<HTMLInputElement>('input[type="search"]'));
+    target?.focus();
+    if (!dialog.contains(document.activeElement)) titleRef.current?.focus();
+  }, [
+    companiesError,
+    companiesLoading,
+    effectiveCompanyMode,
+    companyStepLocked,
+  ]);
 
   // Debounce company search input before querying the backend.
   useEffect(() => {
@@ -1296,8 +1368,8 @@ function QuickPositionDialogPanel({
     const isStale = () =>
       controller.signal.aborted || !session.isCurrent(ticket);
 
+    // A failure stays reported (with its focused retry) until the outcome.
     setCompaniesLoading(true);
-    setCompaniesError(null);
     setLoadMoreError(null);
     setLoadingMoreCompanies(false);
 
@@ -1336,6 +1408,7 @@ function QuickPositionDialogPanel({
           items = deduplicateActiveCompanies([pickedCompany, ...items]);
         }
         setCompanies(items);
+        setCompaniesError(null);
         setCompaniesNextAfter(list.next_after ?? null);
         setCompanyConstraints(list.constraints);
 
@@ -1618,12 +1691,13 @@ function QuickPositionDialogPanel({
             },
           );
         if (!result.response.ok || !result.data) {
-          throw new Error(
-            readQuickCreateErrorMessage(
-              result.error,
-              "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc.",
-            ),
+          const message = readQuickCreateErrorMessage(
+            result.error,
+            "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc.",
           );
+          throw isQuickCreateStaleFailure(result.response.status, result.error)
+            ? new QuickCreateStaleError(message)
+            : new Error(message);
         }
         return result.data;
       },
@@ -1667,6 +1741,7 @@ function QuickPositionDialogPanel({
           step: outcome.step,
           field: outcome.field,
           message: outcome.message,
+          stale: outcome.stale,
         });
         if (outcome.field === "referenceDate" || outcome.field === "jdSource") {
           setAdvancedOpen(true);
@@ -1766,7 +1841,7 @@ function QuickPositionDialogPanel({
           ? "Đang tải danh sách công ty..."
           : loadingMoreCompanies
             ? "Đang tải thêm danh sách công ty..."
-            : "";
+            : (companiesError ?? "");
 
   return (
     <dialog
@@ -1874,7 +1949,7 @@ function QuickPositionDialogPanel({
           setExistingCompanyId(defaultCompanyId ?? "");
         }}
         onCompanyModeChange={(mode) => {
-          setCompaniesError(null);
+          // A failed list stays reported in both modes, each with its retry.
           setCompanyMode(mode);
           if (mode === "existing" && !existingCompanyId && companies[0]) {
             setExistingCompanyId(companies[0].id);
@@ -1959,6 +2034,7 @@ export function QuickPositionDialog({
   onPartialClose,
   onOpenCreatedCompany,
   onCreated,
+  returnFocusFallback,
 }: QuickPositionDialogProps) {
   if (!open || !canOpenQuickPosition(permissions)) {
     return null;
@@ -1977,6 +2053,7 @@ export function QuickPositionDialog({
       onPartialClose={onPartialClose}
       onOpenCreatedCompany={onOpenCreatedCompany}
       onCreated={onCreated}
+      returnFocusFallback={returnFocusFallback}
     />
   );
 }

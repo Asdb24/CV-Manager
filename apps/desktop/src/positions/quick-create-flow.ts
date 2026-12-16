@@ -105,8 +105,41 @@ export type QuickCreateOutcome =
       step: QuickCreateStep;
       field?: QuickCreateField | undefined;
       message: string;
+      /** The created position can no longer take this step: retrying cannot succeed. */
+      stale?: boolean | undefined;
       checkpoint: QuickCreateCheckpoint;
     };
+
+/**
+ * Thrown by a transport when the step's target was archived, removed or changed
+ * since it was created, so the same request with the same key keeps failing.
+ */
+export class QuickCreateStaleError extends Error {}
+
+const STALE_CONFLICT_CODES = new Set([
+  "POSITION_REVISION_CONFLICT",
+  "JD_LINEAGE_CONFLICT",
+  "POSITION_ARCHIVED",
+  "POSITION_PARENT_ARCHIVED",
+]);
+
+/** A 404, or a 409 that names an archived or changed position, cannot be retried as is. */
+export function isQuickCreateStaleFailure(
+  status: number,
+  error: unknown,
+): boolean {
+  if (status === 404 || status === 410) return true;
+  if (status !== 409 || typeof error !== "object" || error === null)
+    return false;
+  const record =
+    "record" in error &&
+    typeof (error as { record?: unknown }).record === "object" &&
+    (error as { record?: unknown }).record !== null
+      ? (error as { record: object }).record
+      : error;
+  const code = (record as { code?: unknown }).code;
+  return typeof code === "string" && STALE_CONFLICT_CODES.has(code);
+}
 
 export type QuickPositionHandoff = {
   authority: string;
@@ -700,6 +733,7 @@ export async function runQuickCreateFlow(
           error,
           "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc.",
         ),
+        ...(error instanceof QuickCreateStaleError ? { stale: true } : {}),
         checkpoint: next,
       };
     }

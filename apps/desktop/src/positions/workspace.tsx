@@ -164,6 +164,79 @@ type DraftSnapshot = {
 // this exact in-memory session/scope; logout/expiry removes all cached drafts.
 const drafts = new WeakMap<MemorySessionState, Map<string, DraftSnapshot>>();
 
+export type QuickPositionProgress = {
+  checkpoint: QuickCreateCheckpoint;
+  draft: QuickPositionDraft | null;
+};
+type KeptQuickPositionProgress = QuickPositionProgress & {
+  authority: string;
+  ticket: SessionTicket;
+};
+// The quick position dialog's progress (step keys, created ids, typed text)
+// outlives the workspace like the drafts above: leaving the company keeps it for
+// "Vẫn đóng và giữ tiến trình", and the same session cleanup drops it.
+const quickProgress = new WeakMap<
+  MemorySessionState,
+  Map<string, KeptQuickPositionProgress>
+>();
+
+function hasQuickPositionProgress(progress: QuickPositionProgress): boolean {
+  return (
+    progress.draft !== null ||
+    progress.checkpoint.companyId !== null ||
+    progress.checkpoint.positionId !== null
+  );
+}
+
+/**
+ * Keeps (or, with null or an untouched form, forgets) the quick position
+ * progress of one company workspace, only while `authority` is still the
+ * session's current account and tenant. Memory only, never browser storage.
+ */
+export function keepQuickPositionProgress(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  progress: QuickPositionProgress | null,
+): void {
+  if (authority === null || staffAuthorityKey(session) !== authority) return;
+  draftStore(session);
+  let store = quickProgress.get(session);
+  if (!store) {
+    store = new Map();
+    quickProgress.set(session, store);
+  }
+  const key = JSON.stringify([authority, companyId]);
+  if (progress === null || !hasQuickPositionProgress(progress)) {
+    store.delete(key);
+    return;
+  }
+  store.set(key, {
+    authority,
+    ticket: session.ticket(),
+    checkpoint: progress.checkpoint,
+    draft: progress.draft,
+  });
+}
+
+/** The progress kept for this company by the session's current account, if any. */
+export function keptQuickPositionProgress(
+  session: MemorySessionState,
+  companyId: string,
+): QuickPositionProgress | null {
+  const authority = staffAuthorityKey(session);
+  if (authority === null) return null;
+  const store = quickProgress.get(session);
+  const key = JSON.stringify([authority, companyId]);
+  const kept = store?.get(key);
+  if (!kept) return null;
+  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
+    store?.delete(key);
+    return null;
+  }
+  return { checkpoint: kept.checkpoint, draft: kept.draft };
+}
+
 function draftStore(session: MemorySessionState): Map<string, DraftSnapshot> {
   let store = drafts.get(session);
   if (!store) {
@@ -183,6 +256,14 @@ function draftStore(session: MemorySessionState): Map<string, DraftSnapshot> {
           draft.authority !== currentAuthority
         )
           captured.delete(key);
+      const kept = quickProgress.get(session);
+      if (kept)
+        for (const [key, progress] of kept)
+          if (
+            !session.isCurrent(progress.ticket) ||
+            progress.authority !== currentAuthority
+          )
+            kept.delete(key);
       const pending = commands.get(session);
       if (pending)
         for (const [key, command] of pending)
@@ -286,14 +367,27 @@ export function PositionWorkspace({
   const [jdAsked, setJdAsked] = useState<"draft" | "approved" | null>(null);
   const [restoreConflict, setRestoreConflict] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  // Progress kept when this company's workspace was left with the dialog's
+  // work unfinished: same step keys, created ids and typed text.
+  const [keptQuick] = useState(() =>
+    keptQuickPositionProgress(session, companyId),
+  );
   const [quickCreateCheckpoint, setQuickCreateCheckpoint] =
-    useState<QuickCreateCheckpoint>(() => createQuickCreateCheckpoint());
+    useState<QuickCreateCheckpoint>(
+      () => keptQuick?.checkpoint ?? createQuickCreateCheckpoint(),
+    );
   const [quickCreateDraft, setQuickCreateDraft] =
-    useState<QuickPositionDraft | null>(null);
+    useState<QuickPositionDraft | null>(() => keptQuick?.draft ?? null);
+  // Why kept progress was dropped: its position was archived or got a JD.
+  const [droppedQuickProgress, setDroppedQuickProgress] = useState<
+    string | null
+  >(null);
   const [deferredQuickNotice, setDeferredQuickNotice] = useState<{
     message: string;
     positionId: string;
   } | null>(null);
+  // Holds the "Tạo vị trí nhanh" trigger: the dialog's focus fallback.
+  const quickTriggerRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
   const operation = useRef<Pending | null>(null);
   const currentSelected = useRef(selected);
@@ -423,6 +517,44 @@ export function PositionWorkspace({
     reviewed,
     rubricEditor,
     conflict,
+  ]);
+
+  useEffect(() => {
+    keepQuickPositionProgress(session, authority, companyId, {
+      checkpoint: quickCreateCheckpoint,
+      draft: quickCreateDraft,
+    });
+  }, [session, authority, companyId, quickCreateCheckpoint, quickCreateDraft]);
+
+  // Kept progress goes stale once its position is archived or gets a JD (here,
+  // through the editor, or anywhere else as the list or detail now shows):
+  // resuming could only fail, so it is dropped and the reason is shown.
+  useEffect(() => {
+    const positionId = quickCreateCheckpoint.positionId;
+    if (quickCreateOpen || positionId === null || quickCreateCheckpoint.jdSaved)
+      return;
+    const records = [
+      ...(position?.id === positionId ? [position] : []),
+      ...(page?.items.filter((item) => item.id === positionId) ?? []),
+    ];
+    const reason = records.some((item) => item.archived_at !== null)
+      ? "Vị trí vừa tạo đã được lưu trữ."
+      : records.some((item) => item.current_jd_id !== null)
+        ? "Vị trí vừa tạo đã có mô tả công việc."
+        : null;
+    if (reason === null) return;
+    keepQuickPositionProgress(session, authority, companyId, null);
+    setQuickCreateCheckpoint(createQuickCreateCheckpoint());
+    setQuickCreateDraft(null);
+    setDroppedQuickProgress(reason);
+  }, [
+    session,
+    authority,
+    companyId,
+    quickCreateOpen,
+    quickCreateCheckpoint,
+    position,
+    page,
   ]);
 
   useEffect(() => {
@@ -963,7 +1095,13 @@ export function PositionWorkspace({
     }
   }
 
+  // Each end of the dialog writes the kept progress before React commits, so a
+  // navigation that follows at once neither loses it nor restores a stale one.
   function handleQuickPartialClose(nextCheckpoint: QuickCreateCheckpoint) {
+    keepQuickPositionProgress(session, authority, companyId, {
+      checkpoint: nextCheckpoint,
+      draft: quickCreateDraft,
+    });
     setQuickCreateCheckpoint(nextCheckpoint);
     setQuickCreateOpen(false);
     if (
@@ -975,6 +1113,7 @@ export function PositionWorkspace({
   }
 
   function handleQuickOpenCreatedCompany(targetCompanyId: string) {
+    keepQuickPositionProgress(session, authority, companyId, null);
     setQuickCreateOpen(false);
     setQuickCreateCheckpoint(createQuickCreateCheckpoint());
     setQuickCreateDraft(null);
@@ -989,6 +1128,7 @@ export function PositionWorkspace({
   }
 
   function handleQuickCreated(created: QuickPositionCreated) {
+    keepQuickPositionProgress(session, authority, companyId, null);
     setQuickCreateOpen(false);
     setQuickCreateCheckpoint(createQuickCreateCheckpoint());
     setQuickCreateDraft(null);
@@ -1137,6 +1277,42 @@ export function PositionWorkspace({
       </div>
     </StateNotice>
   ) : null;
+  // Stays mounted while the dialog is open (the modal makes it inert), so the
+  // dialog can give focus back to its button when it was opened from here.
+  const quickProgressNotice =
+    canRead &&
+    canQuickCreate &&
+    (quickCreateCheckpoint.companyId !== null ||
+      quickCreateCheckpoint.positionId !== null) ? (
+      <StateNotice
+        kind="info"
+        live={false}
+        title="Đang giữ tiến trình tạo vị trí nhanh"
+      >
+        <p>
+          {quickCreateCheckpoint.positionId !== null
+            ? "Vị trí đã được tạo nhưng mô tả công việc chưa lưu."
+            : "Công ty đã được tạo nhưng vị trí chưa được tạo."}{" "}
+          Tiếp tục để hoàn tất mà không tạo trùng.
+        </p>
+        <div className="quick-position-inline-actions">
+          <Button
+            type="button"
+            disabledFocusable={busy || uncertain}
+            onClick={() => {
+              if (busy || uncertain) return;
+              setQuickCreateOpen(true);
+            }}
+          >
+            Tiếp tục tạo vị trí nhanh
+          </Button>
+        </div>
+      </StateNotice>
+    ) : droppedQuickProgress !== null && canRead && canQuickCreate ? (
+      <StateNotice kind="info" title="Đã bỏ tiến trình tạo vị trí nhanh">
+        <p>{droppedQuickProgress}</p>
+      </StateNotice>
+    ) : null;
   const authoring = (
     <section
       className="position-workspace"
@@ -1145,7 +1321,7 @@ export function PositionWorkspace({
       {canRead &&
       canQuickCreate &&
       (appearance === "authoring" || !selected) ? (
-        <div className="quick-position-heading">
+        <div ref={quickTriggerRef} className="quick-position-heading">
           <h2>
             {appearance === "reference" && !selected
               ? "Tạo vị trí mới"
@@ -1157,6 +1333,7 @@ export function PositionWorkspace({
             disabledFocusable={busy || uncertain}
             onClick={() => {
               if (busy || uncertain) return;
+              setDroppedQuickProgress(null);
               setQuickCreateOpen(true);
             }}
           >
@@ -1177,6 +1354,7 @@ export function PositionWorkspace({
         <StateNotice kind="success" title={successMessage} />
       )}
       {appearance === "authoring" && deferredQuickNoticeView}
+      {appearance === "authoring" && quickProgressNotice}
       {uncertain && appearance === "authoring" && (
         <Button
           disabled={busy}
@@ -2120,6 +2298,9 @@ export function PositionWorkspace({
         onPartialClose={handleQuickPartialClose}
         onOpenCreatedCompany={handleQuickOpenCreatedCompany}
         onCreated={handleQuickCreated}
+        returnFocusFallback={() =>
+          quickTriggerRef.current?.querySelector("button") ?? null
+        }
       />
     ) : null;
   if (!canRead)
@@ -2129,13 +2310,14 @@ export function PositionWorkspace({
   return appearance === "reference" ? (
     <div ref={workspaceRootRef} className="quick-position-contents">
       {canQuickCreate && selected !== null && (
-        <div className="quick-position-trigger-bar">
+        <div ref={quickTriggerRef} className="quick-position-trigger-bar">
           <Button
             type="button"
             appearance="primary"
             disabledFocusable={busy || uncertain}
             onClick={() => {
               if (busy || uncertain) return;
+              setDroppedQuickProgress(null);
               setQuickCreateOpen(true);
             }}
           >
@@ -2146,6 +2328,7 @@ export function PositionWorkspace({
       {message && <StateNotice kind="error" title={message} />}
       {successMessage && <StateNotice kind="success" title={successMessage} />}
       {deferredQuickNoticeView}
+      {quickProgressNotice}
       {uncertain && (
         <StateNotice kind="info" title="Thao tác đang chờ xác nhận">
           <p>Kiểm tra lại bằng đúng nội dung và khóa đã gửi.</p>

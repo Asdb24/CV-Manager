@@ -68,7 +68,9 @@ const {
   clearQuickPositionHandoff,
   consumeQuickPositionHandoff,
   createQuickCreateCheckpoint,
+  isQuickCreateStaleFailure,
   prepareStepIdempotencyKey,
+  QuickCreateStaleError,
   readQuickCreateErrorMessage,
   runQuickCreateFlow,
   saveQuickPositionHandoff,
@@ -99,8 +101,12 @@ if (typeof globalThis.__CLIENT_CONFIGURATION__ === "undefined") {
   };
 }
 
-const { PositionWorkspace } =
-  await import("../apps/desktop/src/positions/workspace.tsx");
+const {
+  PositionWorkspace,
+  keepQuickPositionProgress,
+  keptQuickPositionProgress,
+} = await import("../apps/desktop/src/positions/workspace.tsx");
+const { staffAuthorityKey } = await import("@cv/api-client/company");
 
 const { UIProvider } = await import("@cv/ui");
 const { MemorySessionState } = await import("@cv/api-client/session");
@@ -2023,4 +2029,451 @@ test("SSR PositionWorkspace enforces canRead && canQuickCreate gating, bare <h2>
     recruiterReferenceHtml.includes("Tạo vị trí nhanh"),
     "reference mode empty state must show 'Tạo vị trí nhanh' when canRead && canQuickCreate",
   );
+});
+
+// ---------------------------------------------------------------------------
+// Kept quick position progress (Codex #69: "Vẫn đóng và giữ tiến trình")
+// ---------------------------------------------------------------------------
+
+function partialJdCheckpoint(prefix) {
+  return {
+    ...createQuickCreateCheckpoint(makeKeyGenerator(prefix)),
+    companyId: "comp-1",
+    companyName: "Công ty Mẫu Alpha",
+    positionId: "pos-kept",
+    positionRevision: 1,
+    submittedFingerprints: { position: "fp-position", jd: "fp-jd" },
+  };
+}
+
+function keptDraft(jdContent) {
+  return {
+    companyMode: "existing",
+    existingCompanyId: "comp-1",
+    newCompanyName: "",
+    newCompanyLocation: "",
+    title: "Kỹ sư dữ liệu",
+    jdContent,
+    jdSource: "",
+    referenceDate: "",
+    jdStatus: "approved",
+  };
+}
+
+function acceptIdentity(session, overrides = {}) {
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000004",
+    login_name: "synthetic-recruiter",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+    ...overrides,
+  };
+  assert.equal(
+    session.accept(session.ticket(), {
+      token: "synthetic-ssr-token",
+      identity,
+    }),
+    true,
+  );
+  return identity;
+}
+
+test("kept quick position progress survives the workspace, only for the same account, tenant and company", () => {
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+  const authority = staffAuthorityKey(session);
+  const checkpoint = partialJdCheckpoint("kept");
+  const draft = keptDraft("JD chưa lưu được.");
+
+  keepQuickPositionProgress(session, authority, "comp-1", {
+    checkpoint,
+    draft,
+  });
+  const kept = keptQuickPositionProgress(session, "comp-1");
+  assert.ok(kept, "the partial progress is kept for the same company");
+  assert.deepEqual(kept.checkpoint.keys, checkpoint.keys);
+  assert.equal(kept.checkpoint.positionId, "pos-kept");
+  assert.deepEqual(kept.checkpoint.submittedFingerprints, {
+    position: "fp-position",
+    jd: "fp-jd",
+  });
+  assert.equal(kept.draft?.jdContent, "JD chưa lưu được.");
+  assert.equal(keptQuickPositionProgress(session, "comp-2"), null);
+
+  // A write from a workspace of another (stale) authority is ignored.
+  keepQuickPositionProgress(session, "stale-authority", "comp-2", {
+    checkpoint,
+    draft,
+  });
+  assert.equal(keptQuickPositionProgress(session, "comp-2"), null);
+
+  // An untouched form, or the dialog finishing, forgets the progress.
+  keepQuickPositionProgress(session, authority, "comp-1", {
+    checkpoint: createQuickCreateCheckpoint(makeKeyGenerator("fresh")),
+    draft: null,
+  });
+  assert.equal(keptQuickPositionProgress(session, "comp-1"), null);
+  keepQuickPositionProgress(session, authority, "comp-1", {
+    checkpoint,
+    draft,
+  });
+  keepQuickPositionProgress(session, authority, "comp-1", null);
+  assert.equal(keptQuickPositionProgress(session, "comp-1"), null);
+
+  // Another account (or tenant) on the same session never sees it.
+  keepQuickPositionProgress(session, authority, "comp-1", {
+    checkpoint,
+    draft,
+  });
+  acceptIdentity(session, {
+    user_id: "00000000-0000-4000-8000-000000000009",
+    session_id: "00000000-0000-4000-8000-000000000010",
+  });
+  assert.equal(keptQuickPositionProgress(session, "comp-1"), null);
+  acceptIdentity(session);
+  assert.equal(
+    keptQuickPositionProgress(session, "comp-1"),
+    null,
+    "an account change drops the progress for good, not only hides it",
+  );
+
+  keepQuickPositionProgress(session, staffAuthorityKey(session), "comp-1", {
+    checkpoint,
+    draft,
+  });
+  acceptIdentity(session, {
+    tenant_id: "00000000-0000-4000-8000-000000000020",
+  });
+  assert.equal(keptQuickPositionProgress(session, "comp-1"), null);
+
+  // Signing out clears it as well.
+  acceptIdentity(session);
+  keepQuickPositionProgress(session, staffAuthorityKey(session), "comp-1", {
+    checkpoint,
+    draft,
+  });
+  assert.ok(keptQuickPositionProgress(session, "comp-1"));
+  session.clear();
+  assert.equal(keptQuickPositionProgress(session, "comp-1"), null);
+  assert.equal(
+    keepQuickPositionProgress(session, authority, "comp-1", {
+      checkpoint,
+      draft,
+    }),
+    undefined,
+  );
+  assert.equal(keptQuickPositionProgress(session, "comp-1"), null);
+});
+
+test("SSR PositionWorkspace mounted again offers the kept quick position progress and reopens it with the same keys and JD", () => {
+  const permissions = ["position.read", "position.write"];
+  const { session, access } = makeSessionAndAccess(permissions);
+  const authority = staffAuthorityKey(session);
+  const checkpoint = partialJdCheckpoint("remount");
+  keepQuickPositionProgress(session, authority, "comp-1", {
+    checkpoint,
+    draft: keptDraft("JD giữ lại sau khi rời màn hình."),
+  });
+
+  for (const appearance of ["authoring", "reference"]) {
+    const html = renderWithUi(
+      React.createElement(PositionWorkspace, {
+        session,
+        access,
+        companyId: "comp-1",
+        archived: false,
+        appearance,
+      }),
+    );
+    assert.ok(
+      html.includes("Đang giữ tiến trình tạo vị trí nhanh"),
+      `${appearance}: the kept progress is announced on the workspace`,
+    );
+    assert.ok(
+      html.includes("Vị trí đã được tạo nhưng mô tả công việc chưa lưu."),
+    );
+    assert.ok(html.includes("Tiếp tục tạo vị trí nhanh"));
+  }
+
+  // Another company's workspace shows nothing kept.
+  const otherHtml = renderWithUi(
+    React.createElement(PositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-2",
+      archived: false,
+      appearance: "authoring",
+    }),
+  );
+  assert.equal(
+    otherHtml.includes("Đang giữ tiến trình tạo vị trí nhanh"),
+    false,
+  );
+
+  // The dialog reopened from what was kept resumes the JD step with its text.
+  const kept = keptQuickPositionProgress(session, "comp-1");
+  assert.ok(kept);
+  const dialogHtml = renderWithUi(
+    React.createElement(QuickPositionDialog, {
+      open: true,
+      session,
+      permissions,
+      defaultCompanyId: "comp-1",
+      checkpoint: kept.checkpoint,
+      draft: kept.draft,
+      onOpenChange: () => {},
+      onCreated: () => {},
+    }),
+  );
+  assert.ok(dialogHtml.includes("Tiếp tục lưu JD"));
+  assert.ok(dialogHtml.includes("JD giữ lại sau khi rời màn hình."));
+  assert.ok(dialogHtml.includes("Kỹ sư dữ liệu"));
+});
+
+test("SSR quick position: a failed company list holds back only the existing-company mode, with its retry in both modes", () => {
+  const submitOf = (html) =>
+    extractElementsByTag(html, "button").find(
+      (el) => el.attrs.type === "submit",
+    );
+  const listError = "Danh sách công ty tạm thời không tải được.";
+
+  // New company mode: submit stays available while the list is loading or failed.
+  for (const listState of [
+    { companiesLoading: true, companiesError: null },
+    { companiesLoading: false, companiesError: listError },
+  ]) {
+    const html = renderWithUi(
+      React.createElement(
+        QuickPositionFormContent,
+        baseFormProps({
+          companies: [],
+          companyMode: "new",
+          existingCompanyId: "",
+          newCompanyName: "Công ty Mới",
+          ...listState,
+        }),
+      ),
+    );
+    const submit = submitOf(html);
+    assert.ok(submit);
+    assert.equal(
+      submit.attrs["aria-disabled"] === "true",
+      false,
+      `a new company must not wait on the company list (${JSON.stringify(listState)})`,
+    );
+  }
+
+  const newModeHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        companies: [],
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "Công ty Mới",
+        companiesError: listError,
+      }),
+    ),
+  );
+  assert.ok(newModeHtml.includes("Chưa tải được danh sách công ty có sẵn"));
+  assert.ok(newModeHtml.includes("Bạn vẫn tạo được công ty mới."));
+  assert.ok(newModeHtml.includes("Thử lại tải công ty"));
+
+  // Existing company mode: the failure disables submit and shows its error and retry.
+  const existingHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({
+        companies: [],
+        existingCompanyId: "",
+        companiesError: listError,
+      }),
+    ),
+  );
+  assert.equal(submitOf(existingHtml)?.attrs["aria-disabled"], "true");
+  assert.ok(existingHtml.includes(listError));
+  assert.ok(existingHtml.includes("Thử lại tải công ty"));
+  assert.ok(existingHtml.includes("Tạo công ty mới"));
+});
+
+// ---------------------------------------------------------------------------
+// Stale kept progress and the company list retry (review of #69 fixes)
+// ---------------------------------------------------------------------------
+
+test("a JD step whose position was archived, removed or changed is reported as stale", async () => {
+  for (const [status, error] of [
+    [404, { code: "POSITION_NOT_FOUND" }],
+    [410, null],
+    [409, { code: "POSITION_ARCHIVED" }],
+    [409, { code: "POSITION_PARENT_ARCHIVED" }],
+    [409, { code: "POSITION_REVISION_CONFLICT" }],
+    [409, { record: { code: "JD_LINEAGE_CONFLICT" } }],
+  ]) {
+    assert.equal(
+      isQuickCreateStaleFailure(status, error),
+      true,
+      `${String(status)} ${JSON.stringify(error)} cannot be retried as is`,
+    );
+  }
+  for (const [status, error] of [
+    [409, { code: "IDEMPOTENCY_CONFLICT" }],
+    [409, { code: "ROLE_COMMAND_RECONCILIATION_REQUIRED" }],
+    [409, null],
+    [503, { code: "POSITION_ARCHIVED" }],
+    [422, { code: "POSITION_INPUT_INVALID" }],
+  ]) {
+    assert.equal(
+      isQuickCreateStaleFailure(status, error),
+      false,
+      `${String(status)} ${JSON.stringify(error)} stays retryable`,
+    );
+  }
+
+  const checkpoint = {
+    ...createQuickCreateCheckpoint(makeKeyGenerator("stale")),
+    companyId: "comp-1",
+    companyName: "Công ty Mẫu Alpha",
+    positionId: "pos-stale",
+    positionRevision: 1,
+  };
+  const transport = (failure) => ({
+    async createCompany() {
+      throw new Error("unexpected company step");
+    },
+    async createPosition() {
+      throw new Error("unexpected position step");
+    },
+    async createJd() {
+      throw failure;
+    },
+  });
+  const stale = await runQuickCreateFlow(
+    baseInput(),
+    checkpoint,
+    transport(
+      new QuickCreateStaleError(
+        "Vị trí hoặc công ty đã được lưu trữ; không thể tạo việc mới.",
+      ),
+    ),
+    new Set(["position.write"]),
+  );
+  assert.equal(stale.ok, false);
+  assert.equal(stale.step, "jd");
+  assert.equal(stale.stale, true);
+  assert.equal(
+    stale.message,
+    "Vị trí hoặc công ty đã được lưu trữ; không thể tạo việc mới.",
+  );
+  assert.equal(stale.checkpoint.positionId, "pos-stale");
+
+  const transient = await runQuickCreateFlow(
+    baseInput(),
+    checkpoint,
+    transport(new Error("Máy chủ tạm thời quá tải.")),
+    new Set(["position.write"]),
+  );
+  assert.equal(transient.ok, false);
+  assert.equal(transient.stale, undefined);
+  assert.equal(
+    transient.checkpoint.keys.jd,
+    stale.checkpoint.keys.jd,
+    "both failures keep the same JD key",
+  );
+});
+
+test("SSR quick position: a stale JD step offers opening the position or starting over, never the doomed retry", () => {
+  const checkpoint = {
+    ...createQuickCreateCheckpoint(makeKeyGenerator("stale-ssr")),
+    companyId: "comp-1",
+    companyName: "Công ty Mẫu Alpha",
+    positionId: "pos-stale",
+    positionRevision: 1,
+  };
+  const render = (stale) =>
+    renderWithUi(
+      React.createElement(
+        QuickPositionFormContent,
+        baseFormProps({
+          checkpoint,
+          error: {
+            step: "jd",
+            message:
+              "Vị trí hoặc công ty đã được lưu trữ; không thể tạo việc mới.",
+            stale,
+          },
+        }),
+      ),
+    );
+  const submitOf = (html) =>
+    extractElementsByTag(html, "button").find(
+      (el) => el.attrs.type === "submit",
+    );
+
+  const staleHtml = render(true);
+  assert.equal(submitOf(staleHtml)?.attrs["aria-disabled"], "true");
+  assert.ok(staleHtml.includes("thử lại cũng không lưu được mô tả công việc"));
+  assert.ok(staleHtml.includes("Bắt đầu lại từ đầu"));
+  assert.ok(staleHtml.includes("Mở vị trí vừa tạo"));
+  assert.ok(
+    staleHtml.includes(
+      "Vị trí hoặc công ty đã được lưu trữ; không thể tạo việc mới.",
+    ),
+  );
+
+  const retryableHtml = render(undefined);
+  assert.notEqual(submitOf(retryableHtml)?.attrs["aria-disabled"], "true");
+  assert.ok(retryableHtml.includes("Thử lại lưu JD"));
+  assert.equal(
+    retryableHtml.includes("thử lại cũng không lưu được mô tả công việc"),
+    false,
+  );
+});
+
+test("SSR quick position: a failed company list keeps its retry mounted while it reloads and the status line reads the outcome", () => {
+  const listError = "Danh sách công ty tạm thời không tải được.";
+  const statusOf = (html) =>
+    /<div class="sr-only" role="status" aria-live="polite">([^<]*)<\/div>/u.exec(
+      html,
+    )?.[1];
+  const retryOf = (html) =>
+    extractElementsByTag(html, "button").find((el) =>
+      html
+        .slice(html.indexOf(el.raw))
+        .startsWith(el.raw + "Thử lại tải công ty"),
+    );
+
+  for (const mode of ["existing", "new"]) {
+    const props = {
+      companies: [],
+      companyMode: mode,
+      existingCompanyId: "",
+      newCompanyName: mode === "new" ? "Công ty Mới" : "",
+      companiesError: listError,
+    };
+    const failed = renderWithUi(
+      React.createElement(QuickPositionFormContent, baseFormProps(props)),
+    );
+    assert.equal(statusOf(failed), listError, `${mode}: the failure is read`);
+    assert.equal(
+      countRole(failed, "alert"),
+      0,
+      `${mode}: the notice does not repeat the status line`,
+    );
+    const idleRetry = retryOf(failed);
+    assert.ok(idleRetry, `${mode}: the retry is offered`);
+    assert.notEqual(idleRetry.attrs["aria-disabled"], "true");
+
+    const reloading = renderWithUi(
+      React.createElement(
+        QuickPositionFormContent,
+        baseFormProps({ ...props, companiesLoading: true }),
+      ),
+    );
+    const busyRetry = retryOf(reloading);
+    assert.ok(busyRetry, `${mode}: the retry stays mounted while it reloads`);
+    assert.equal(busyRetry.attrs["aria-disabled"], "true");
+    assert.equal(statusOf(reloading), "Đang tải danh sách công ty...");
+  }
 });
