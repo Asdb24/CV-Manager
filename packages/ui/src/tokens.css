@@ -657,7 +657,19 @@ html[data-ui="v2"].dark.high-contrast .live-workspace {
 }
 
 /* Zero-specificity 3px focus ring fallback (scoped strictly to v2 so default
-   main screens see zero focus-ring change; never overrides Fluent wrapper rings). */
+   main screens see zero focus-ring change; never overrides Fluent wrapper rings).
+
+   This rule and the two high-contrast copies below (`.high-contrast` and
+   `prefers-contrast: more`) skip the redesign primitives marked
+   `data-cv-primitive` (packages/ui/src/components/ui). `:where()` adds no
+   specificity, so every unmarked element matches them exactly as before. The
+   marked primitives draw their own 3px `outline-ring` focus outline, which
+   reads the same v2 `--ring` token. These rules are unlayered and would beat
+   it, and their `outline-offset: 2px` would move the inset (-3px) outline of
+   SelectItem and DropdownMenuItem outside the item, where the scrolling menu
+   clips it, and would recolour the destructive menu item's outline. The
+   forced-colors rule further down still reaches the primitives on purpose: it
+   sets only a 3px Highlight outline and keeps their offset. */
 html[data-ui="v2"]
   :where(
     button,
@@ -666,7 +678,7 @@ html[data-ui="v2"]
     select,
     textarea:not(.fui-Textarea__textarea),
     [tabindex]
-  ):focus-visible {
+  ):where(:not([data-cv-primitive])):focus-visible {
   outline: var(--focus-ring-width) solid var(--ring);
   outline-offset: 2px;
 }
@@ -976,7 +988,7 @@ html[data-ui="v2"].high-contrast
     select,
     textarea:not(.fui-Textarea__textarea),
     [tabindex]
-  ):focus-visible {
+  ):where(:not([data-cv-primitive])):focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 2px;
 }
@@ -1192,7 +1204,7 @@ html[data-ui="v2"].high-contrast
       select,
       textarea:not(.fui-Textarea__textarea),
       [tabindex]
-    ):focus-visible {
+    ):where(:not([data-cv-primitive])):focus-visible {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
   }
@@ -1258,7 +1270,10 @@ html[data-ui="v2"].high-contrast
 /* Reduced Motion (both explicit display preference and OS media query), opt-in
    v2 only: reference/styles/base.css and design.css already stop animations for
    the OS prefers-reduced-motion setting on current screens; the explicit
-   data-reduced-motion preference has no effect there yet (see Known limits). */
+   data-reduced-motion preference has no effect there yet (see Known limits).
+   These rules reach the data-cv-primitive primitives on purpose: they only stop
+   animations, transitions and the Button press transform, and change no size,
+   outline or wrapping. */
 @media (prefers-reduced-motion: reduce) {
   html[data-ui="v2"] *,
   html[data-ui="v2"] *::before,

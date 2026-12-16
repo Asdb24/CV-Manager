@@ -1817,24 +1817,27 @@ test("built desktop CSS (when dist is present) emits scanned Tailwind component 
  * packages/ui/src/styles.css are written as tag:where(:not([data-cv-primitive])).
  * :where() adds no specificity, so for every element without data-cv-primitive the rule
  * matches exactly as before, with the same specificity and in the same order. The tests
- * below prove each rule equals the branch-base copy in tests/fixtures/ui-baseline/ once the
- * wrapper is removed (the fixtures are byte copies of the files on the branch base, 131261d0,
- * not of today's origin/main).
+ * below prove each rule equals the copy of main in tests/fixtures/ui-baseline/ once the
+ * wrapper is removed (the fixtures are byte copies of the files on main 720c7bf8).
+ *
+ * packages/ui/src/tokens.css (PR #67) has no bare tag rule. Its v2 focus rules
+ * (html[data-ui="v2"] :where(button, a, ...):focus-visible and the two high-contrast
+ * copies) end the tag list with the same :where(:not([data-cv-primitive])), so marked
+ * primitives keep their own focus outline: the unlayered outline-offset: 2px would move the
+ * inset outline of SelectItem and DropdownMenuItem outside the item, where the scrolling
+ * menu clips it. Every other tokens.css selector that names a global tag is allow-listed
+ * below with its reason, and a new one fails the test.
  *
  * Known limit, for the AppShell step: class-scoped descendant rules (".sidebar button",
  * ".empty-content p", ".public-main h1" in styles.css, and the ".new-workspace ..." rules in
  * reference/styles/{workspace,screens,details}.css) still reach a primitive rendered
  * inside those containers, and they are unlayered, so they beat Tailwind's
  * @layer utilities. The AppShell step must keep primitives out of those containers or
- * scope those rules first. Selectors that do not start with a tag (class-scoped rules,
- * :where(...) lists) are not wrapped and are not checked by these tests.
+ * scope those rules first. In base.css and styles.css, selectors that do not start with a
+ * tag (class-scoped rules, :where(...) lists) are not wrapped and are not checked.
  *
- * When this branch is rebased, refresh the fixtures from the new origin/main
- * (git show origin/main:<path>), update the hashes, and keep the comparison green. origin/main
- * (720c7bf8) adds @import "./tokens.css" to styles.css; tokens.css has
- * html[data-ui="v2"] :where(button, a, select, ...):focus-visible outline rules. Those do not
- * start with a tag, so the "no unwrapped tag rule" check below does not see them, and they
- * reach marked primitives under data-ui="v2". Review them by hand at the rebase.
+ * When this branch is rebased again, refresh the fixtures from the new origin/main
+ * (git show origin/main:<path>), update the hashes, and keep the comparisons green.
  */
 
 const CV_PRIMITIVE_WHERE = ":where(:not([data-cv-primitive]))";
@@ -1860,7 +1863,7 @@ const BASELINE_FIXTURES = [
   {
     current: "packages/ui/src/styles.css",
     fixture: "tests/fixtures/ui-baseline/styles.main.css",
-    sha256: "e8dfe0211e342eb35300d15eaae8f0832c76d38978ce4cbc93700134ec74db6a",
+    sha256: "9078130522d9d31c8707e930e8d4664f8f676c85c29c9e87c24a6114fa231963",
   },
 ];
 
@@ -1977,13 +1980,13 @@ function matchesWrappedTagSelector(selector, element) {
   return false;
 }
 
-test("base.css and styles.css rules are identical to the branch-base fixtures once the :where(:not([data-cv-primitive])) wrapper is removed", () => {
+test("base.css and styles.css rules are identical to the main 720c7bf8 fixtures once the :where(:not([data-cv-primitive])) wrapper is removed", () => {
   for (const { current, fixture, sha256 } of BASELINE_FIXTURES) {
     const fixtureBytes = readFileSync(repoPath(fixture));
     assert.equal(
       createHash("sha256").update(fixtureBytes).digest("hex"),
       sha256,
-      `${fixture} must stay a byte copy of the file on the branch base (131261d0)`,
+      `${fixture} must stay a byte copy of the file on main 720c7bf8`,
     );
 
     const currentCss = readRepoFile(current);
@@ -1996,13 +1999,13 @@ test("base.css and styles.css rules are identical to the branch-base fixtures on
     assert.equal(
       currentRules.length,
       baselineRules.length,
-      `${current} must keep the same number of rules as the branch base`,
+      `${current} must keep the same number of rules as main 720c7bf8`,
     );
     baselineRules.forEach((baselineRule, position) => {
       assert.deepEqual(
         currentRules[position],
         baselineRule,
-        `${current} rule #${String(position + 1)} must equal the branch base after removing the wrapper`,
+        `${current} rule #${String(position + 1)} must equal main 720c7bf8 after removing the wrapper`,
       );
     });
 
@@ -2051,6 +2054,395 @@ test("base.css and styles.css rules are identical to the branch-base fixtures on
     ),
   );
   assert.notDeepEqual(tampered, baselineRules);
+});
+
+const TOKENS_CSS = "packages/ui/src/tokens.css";
+const TOKENS_FIXTURE = {
+  fixture: "tests/fixtures/ui-baseline/tokens.main.css",
+  sha256: "89f74e7dd2eefc1014dcd384248f33d01a0bb1d4c7b06efd20ddcd1c68245315",
+};
+const V2_FOCUS_LIST =
+  ":where( button, a, input:not(.fui-Input__input), select, textarea:not(.fui-Textarea__textarea), [tabindex] )";
+const V2_FOCUS_IS_LIST =
+  ":is( button, a, input:not(.fui-Input__input), select, textarea:not(.fui-Textarea__textarea), [tabindex] )";
+/** The tokens.css rules that skip marked primitives, keyed by at-rule context. */
+const TOKENS_WRAPPED_FOCUS_SELECTORS = [
+  {
+    context: "",
+    selector: `html[data-ui="v2"] ${V2_FOCUS_LIST}${CV_PRIMITIVE_WHERE}:focus-visible`,
+  },
+  {
+    context: "",
+    selector: `html[data-ui="v2"].high-contrast ${V2_FOCUS_IS_LIST}${CV_PRIMITIVE_WHERE}:focus-visible`,
+  },
+  {
+    context: "@media (prefers-contrast: more)",
+    selector: `html[data-ui="v2"] ${V2_FOCUS_IS_LIST}${CV_PRIMITIVE_WHERE}:focus-visible`,
+  },
+];
+/**
+ * tokens.css selectors that name a global tag and still reach marked primitives on purpose.
+ * Each entry must still exist, so the list cannot go stale.
+ */
+const TOKENS_TAG_ALLOWLIST = [
+  {
+    context: "@media (forced-colors: active)",
+    selector: `html[data-ui="v2"] ${V2_FOCUS_LIST}:focus-visible`,
+    reason:
+      "sets only a 3px Highlight outline; it keeps the primitive's own outline-offset, so the inset menu outline stays inside",
+  },
+  {
+    context: "@media (prefers-reduced-motion: reduce)",
+    selector: 'html[data-ui="v2"] button:active',
+    reason:
+      "reduced motion: removes the Button press transform and transition only; no size, outline or wrapping change",
+  },
+  {
+    context: "",
+    selector: 'html[data-ui="v2"][data-reduced-motion="true"] button:active',
+    reason:
+      "explicit reduced-motion preference: same as the media-query rule above",
+  },
+  {
+    context: "",
+    selector:
+      '.cv-selected-25d:is(button, a, [role="tab"], [role="option"]):not( :disabled ):not([aria-disabled="true"]):hover',
+    reason:
+      "needs the bare .cv-selected-25d class, which primitives never carry (they use the Tailwind data-[state=active]:cv-selected-25d variant); sets only box-shadow",
+  },
+];
+
+/** Splits a selector into compounds at top-level descendant/child/sibling combinators. */
+function splitSelectorCompounds(selector) {
+  const compounds = [];
+  let depth = 0;
+  let current = "";
+  for (const ch of selector) {
+    if (ch === "(" || ch === "[") {
+      depth += 1;
+    } else if (ch === ")" || ch === "]") {
+      depth -= 1;
+    } else if (depth === 0 && /[\s>+~]/u.test(ch)) {
+      if (current) {
+        compounds.push(current);
+      }
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (current) {
+    compounds.push(current);
+  }
+  return compounds;
+}
+
+/** True when a compound selects one of the global tags, directly or inside :is()/:where(). */
+function compoundNamesGlobalTag(compound) {
+  const withoutAttributes = compound.replace(/\[[^\]]*\]/gu, "[]");
+  return [
+    ...withoutAttributes.matchAll(/(?<![\w.#:-])([a-z][a-z0-9]*)(?![\w-])/gu),
+  ].some((match) => GLOBAL_TAG_NAMES.includes(match[1]));
+}
+
+/** Selectors in a tokens.css text that name a global tag without the primitive wrapper. */
+function unwrappedTokensTagSelectors(css) {
+  const found = [];
+  for (const rule of flattenCssRules(parseCssRules(css))) {
+    for (const selector of rule.selectors ?? []) {
+      const reaches = splitSelectorCompounds(selector).some(
+        (compound) =>
+          compoundNamesGlobalTag(compound) &&
+          !compound.includes(CV_PRIMITIVE_WHERE),
+      );
+      if (reaches) {
+        found.push({ context: rule.context.join(" "), selector });
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Mirrors the browser for the v2 focus compounds: one :where()/:is() list of simple items
+ * (tag, tag:not(.class), [attr]), optionally followed by the primitive wrapper.
+ */
+function parseFocusListCompound(compound) {
+  const match =
+    /^:(where|is)\((.*?)\)((?::where\(:not\(\[data-cv-primitive\]\)\))?)$/u.exec(
+      compound.replace(/:focus-visible$/u, ""),
+    );
+  assert(match, `Unexpected focus compound "${compound}"`);
+  const items = splitCssTopLevel(match[2], ",").map((item) => {
+    const tagItem = /^([a-z][a-z0-9]*)(?::not\(\.([\w-]+)\))?$/u.exec(item);
+    if (tagItem) {
+      return { tag: tagItem[1], notClass: tagItem[2] ?? null };
+    }
+    const attrItem = /^\[([\w-]+)\]$/u.exec(item);
+    assert(attrItem, `Unexpected focus list item "${item}"`);
+    return { attr: attrItem[1] };
+  });
+  return { kind: match[1], items, wrapped: match[3] !== "" };
+}
+
+function focusItemMatches(item, element) {
+  if (item.attr) {
+    return Object.hasOwn(element.attrs, item.attr);
+  }
+  return (
+    item.tag === element.tag &&
+    !(item.notClass && element.classes.includes(item.notClass))
+  );
+}
+
+function focusCompoundMatches(parsed, element) {
+  return (
+    parsed.items.some((item) => focusItemMatches(item, element)) &&
+    !(parsed.wrapped && Object.hasOwn(element.attrs, "data-cv-primitive"))
+  );
+}
+
+/** [ids, classes and pseudo-classes, types] of the compound; :where() and the wrapper add 0. */
+function focusCompoundSpecificity(parsed) {
+  const itemSpecificity = (item) =>
+    item.attr ? [0, 1, 0] : [0, item.notClass ? 1 : 0, 1];
+  let list = [0, 0, 0];
+  if (parsed.kind === "is") {
+    for (const item of parsed.items) {
+      const value = itemSpecificity(item);
+      if (
+        value[0] > list[0] ||
+        (value[0] === list[0] && value[1] > list[1]) ||
+        (value[0] === list[0] && value[1] === list[1] && value[2] > list[2])
+      ) {
+        list = value;
+      }
+    }
+  }
+  // :focus-visible
+  return [list[0], list[1] + 1, list[2]];
+}
+
+test("tokens.css rules are identical to main 720c7bf8 once the wrapper is removed, and its v2 focus rules skip marked primitives", () => {
+  const fixtureBytes = readFileSync(repoPath(TOKENS_FIXTURE.fixture));
+  assert.equal(
+    createHash("sha256").update(fixtureBytes).digest("hex"),
+    TOKENS_FIXTURE.sha256,
+    `${TOKENS_FIXTURE.fixture} must stay a byte copy of tokens.css on main 720c7bf8`,
+  );
+  const currentCss = readRepoFile(TOKENS_CSS);
+  const baselineRules = flattenCssRules(
+    parseCssRules(fixtureBytes.toString("utf8")),
+  );
+  const strippedRules = flattenCssRules(
+    parseCssRules(currentCss.split(CV_PRIMITIVE_WHERE).join("")),
+  );
+  assert(baselineRules.length > 50, "tokens.main.css must parse into rules");
+  assert.equal(strippedRules.length, baselineRules.length);
+  baselineRules.forEach((baselineRule, position) => {
+    assert.deepEqual(
+      strippedRules[position],
+      baselineRule,
+      `${TOKENS_CSS} rule #${String(position + 1)} must equal main 720c7bf8 after removing the wrapper`,
+    );
+  });
+
+  // The wrapper appears exactly on the three v2 focus rules, right after the tag list.
+  const cssWithoutComments = currentCss.replace(/\/\*[\s\S]*?\*\//gu, "");
+  assert.equal(
+    cssWithoutComments.split(CV_PRIMITIVE_WHERE).length - 1,
+    TOKENS_WRAPPED_FOCUS_SELECTORS.length,
+    "tokens.css must use the wrapper only on the three v2 focus rules",
+  );
+  const currentRules = flattenCssRules(parseCssRules(currentCss));
+  for (const { context, selector } of TOKENS_WRAPPED_FOCUS_SELECTORS) {
+    const rule = currentRules.find(
+      (candidate) =>
+        candidate.context.join(" ") === context &&
+        candidate.selectors?.includes(selector),
+    );
+    assert(rule, `tokens.css must contain "${selector}" (${context || "top"})`);
+    assert(rule.declarations.includes("outline-offset: 2px"));
+  }
+
+  // Same elements and same specificity for every unmarked element; marked primitives skipped.
+  const elements = [
+    { tag: "button", attrs: {}, classes: [] },
+    { tag: "a", attrs: {}, classes: [] },
+    { tag: "input", attrs: {}, classes: [] },
+    { tag: "input", attrs: {}, classes: ["fui-Input__input"] },
+    { tag: "select", attrs: {}, classes: [] },
+    { tag: "textarea", attrs: {}, classes: [] },
+    { tag: "textarea", attrs: {}, classes: ["fui-Textarea__textarea"] },
+    { tag: "div", attrs: { tabindex: "-1" }, classes: [] },
+    { tag: "div", attrs: {}, classes: [] },
+  ];
+  const markedElements = [
+    { tag: "button", attrs: { "data-cv-primitive": "" }, classes: [] },
+    { tag: "input", attrs: { "data-cv-primitive": "" }, classes: [] },
+    {
+      tag: "div",
+      attrs: { tabindex: "-1", "data-cv-primitive": "" },
+      classes: [],
+    },
+  ];
+  for (const { selector } of TOKENS_WRAPPED_FOCUS_SELECTORS) {
+    const compound = splitSelectorCompounds(selector).at(-1);
+    const wrapped = parseFocusListCompound(compound);
+    const original = parseFocusListCompound(
+      compound.replace(CV_PRIMITIVE_WHERE, ""),
+    );
+    assert(wrapped.wrapped && !original.wrapped);
+    assert.deepEqual(
+      focusCompoundSpecificity(wrapped),
+      focusCompoundSpecificity(original),
+      `"${selector}" must keep its specificity`,
+    );
+    for (const element of elements) {
+      assert.equal(
+        focusCompoundMatches(wrapped, element),
+        focusCompoundMatches(original, element),
+        `"${selector}" must match an unmarked <${element.tag}> as on main`,
+      );
+    }
+    for (const element of markedElements) {
+      assert(focusCompoundMatches(original, element));
+      assert(
+        !focusCompoundMatches(wrapped, element),
+        `"${selector}" must skip a marked <${element.tag}>`,
+      );
+    }
+  }
+});
+
+test("no tokens.css selector names a global tag without the primitive wrapper, except the allow-listed ones", () => {
+  const key = ({ context, selector }) => `${context} | ${selector}`;
+  const allowed = new Map(
+    TOKENS_TAG_ALLOWLIST.map((entry) => [key(entry), entry.reason]),
+  );
+  const found = unwrappedTokensTagSelectors(readRepoFile(TOKENS_CSS));
+  for (const entry of found) {
+    assert(
+      allowed.has(key(entry)),
+      `tokens.css selector "${entry.selector}" (${entry.context || "top"}) reaches data-cv-primitive elements: add ${CV_PRIMITIVE_WHERE} to the compound that names the tag, or allow-list it with a reason`,
+    );
+  }
+  for (const entry of TOKENS_TAG_ALLOWLIST) {
+    assert(entry.reason.length > 20, `${entry.selector} needs a reason`);
+    assert(
+      found.some((candidate) => key(candidate) === key(entry)),
+      `Allow-listed tokens.css selector "${entry.selector}" no longer exists; remove it from the list`,
+    );
+  }
+
+  // The check catches new unwrapped tag rules, bare or inside a list.
+  const tampered = unwrappedTokensTagSelectors(
+    `${readRepoFile(TOKENS_CSS)}
+html[data-ui="v2"] p { margin: 0; }
+html[data-ui="v2"] :is(select, [tabindex]):hover { outline: none; }
+@media (min-width: 1px) { html[data-ui="v2"] .x > h2 { font-size: 30px; } }`,
+  ).filter((entry) => !allowed.has(key(entry)));
+  assert.deepEqual(
+    tampered.map((entry) => entry.selector),
+    [
+      'html[data-ui="v2"] p',
+      'html[data-ui="v2"] :is(select, [tabindex]):hover',
+      'html[data-ui="v2"] .x > h2',
+    ],
+  );
+  // The wrapper lets a compound through, the main copy of the focus rule does not.
+  assert.deepEqual(
+    unwrappedTokensTagSelectors(
+      `html[data-ui="v2"] :where(button, a)${CV_PRIMITIVE_WHERE}:focus-visible { outline: 0; }`,
+    ),
+    [],
+  );
+  assert(
+    unwrappedTokensTagSelectors(readRepoFile(TOKENS_FIXTURE.fixture)).length >
+      TOKENS_TAG_ALLOWLIST.length,
+    "main's tokens.css, without the wrapper, must fail the check",
+  );
+});
+
+test("In a browser, the v2 focus rules no longer move a marked primitive's inset outline, and unmarked elements keep the v2 ring", async (t) => {
+  const { chromium } = createRequire(import.meta.url)("@playwright/test");
+  let browser;
+  try {
+    browser = await chromium.launch();
+  } catch (error) {
+    t.skip(
+      `Playwright Chromium is not available: ${String(error.message).split("\n")[0]}`,
+    );
+    return;
+  }
+  try {
+    // A marked primitive styled like SelectItem/DropdownMenuItem: its focus outline lives in
+    // Tailwind's @layer utilities, which an unlayered rule beats.
+    const primitiveCss = `@layer utilities {
+  .inset-focus:focus-visible { outline: 3px solid rgb(200, 0, 0); outline-offset: -3px; }
+}`;
+    const render = async (tokensCss, htmlClass, media) => {
+      const page = await browser.newPage();
+      if (media) {
+        await page.emulateMedia(media);
+      }
+      await page.setContent(
+        `<!doctype html><html data-ui="v2" class="${htmlClass}"><head><style>${tokensCss}</style><style>${primitiveCss}</style></head>
+<body><button id="plain">Lưu</button><div id="marked" tabindex="0" role="option" data-cv-primitive="" class="inset-focus">Mục</div></body></html>`,
+      );
+      const read = async () =>
+        page.evaluate(() => {
+          const style = getComputedStyle(document.activeElement);
+          return {
+            id: document.activeElement.id,
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+            color: style.outlineColor,
+          };
+        });
+      await page.keyboard.press("Tab");
+      const plain = await read();
+      await page.keyboard.press("Tab");
+      const marked = await read();
+      await page.close();
+      return { plain, marked };
+    };
+    const current = readRepoFile(TOKENS_CSS);
+    const onMain = readRepoFile(TOKENS_FIXTURE.fixture);
+    const cases = [
+      ["v2", "", null],
+      ["v2 high contrast", "high-contrast", null],
+      ["v2 prefers-contrast: more", "", { contrast: "more" }],
+    ];
+    for (const [label, htmlClass, media] of cases) {
+      const before = await render(onMain, htmlClass, media);
+      const after = await render(current, htmlClass, media);
+      assert.equal(after.plain.id, "plain");
+      assert.equal(after.marked.id, "marked");
+      // Unmarked elements: same v2 ring as on main.
+      assert.deepEqual(after.plain, before.plain, `${label}: unmarked button`);
+      assert.equal(after.plain.width, "3px");
+      assert.equal(after.plain.offset, "2px");
+      // Marked primitive: on main the v2 rule pushed the outline 2px outside the item.
+      assert.equal(before.marked.offset, "2px", `${label}: main moves it`);
+      assert.deepEqual(
+        after.marked,
+        {
+          id: "marked",
+          width: "3px",
+          offset: "-3px",
+          color: "rgb(200, 0, 0)",
+        },
+        `${label}: marked primitive keeps its own focus outline`,
+      );
+    }
+    // Forced colours: the allow-listed rule sets a 3px Highlight outline but keeps the offset.
+    const forced = await render(current, "", { forcedColors: "active" });
+    assert.equal(forced.marked.width, "3px");
+    assert.equal(forced.marked.offset, "-3px");
+  } finally {
+    await browser.close();
+  }
 });
 
 test("Dialog, AlertDialog, Sheet and Card descriptions are marked, so the global p rules no longer add margin, colour or a 65ch width", () => {
@@ -2238,6 +2630,7 @@ test("every primitive that puts data-cv-primitive on an interactive element brin
     Select,
     SelectTrigger,
     SelectValue,
+    SelectItem,
     SelectScrollUpButton,
     SelectScrollDownButton,
   } = loadTsModule("packages/ui/src/components/ui/select.tsx");
@@ -2359,6 +2752,11 @@ test("every primitive that puts data-cv-primitive on an interactive element brin
       interactive: true,
       elements: () => [AlertDialogCancel({ children: "Hủy" })],
     },
+    // Radix renders SelectItem as <div role="option" tabindex="-1">.
+    "cv-select-item": {
+      interactive: true,
+      elements: () => [SelectItem({ value: "hn", children: "Hà Nội" })],
+    },
     "cv-dropdown-menu-item": {
       interactive: true,
       elements: () => [
@@ -2473,6 +2871,391 @@ test("every primitive that puts data-cv-primitive on an interactive element brin
         assert.equal(element.props.role, undefined, `${slot} role`);
       }
     }
+  }
+});
+
+// The v2 focus rules in tokens.css are unlayered, so they beat any focus outline a primitive
+// draws with Tailwind (@layer utilities). They skip only elements marked data-cv-primitive.
+// An element that draws its own focus outline must therefore be marked, or be listed here
+// with the reason the v2 rule does not change it.
+const OWN_OUTLINE_UNMARKED_ALLOWLIST = {
+  // The scroll region's own outline is the v2 ring itself (3px, offset 2px, --ring), so the
+  // v2 rule changes nothing. It is not a pointer target, so the 44px floor that every
+  // marked interactive element must meet does not fit it.
+  "cv-table-container": [
+    "focus-visible:outline-[3px]",
+    "focus-visible:outline-offset-2",
+    "focus-visible:outline-ring",
+  ],
+};
+
+function ownOutlineTokens(className) {
+  return String(className ?? "")
+    .split(/\s+/u)
+    .filter((token) => token.startsWith("focus-visible:outline-"));
+}
+
+function renderedElements(html) {
+  return [...html.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/gu)].map((match) => {
+    const attrs = parseAttributes(match[2]);
+    return {
+      tag: match[1],
+      slot: attrs["data-slot"],
+      marked: Object.hasOwn(attrs, "data-cv-primitive"),
+      className: attrs.class,
+      focusable: isInteractiveElement(match[1], attrs),
+    };
+  });
+}
+
+test("every element that draws its own focus-visible outline carries data-cv-primitive, so the v2 focus rules skip it", () => {
+  const h = React.createElement;
+  const ui = (name) =>
+    loadTsModule(`packages/ui/src/components/ui/${name}.tsx`);
+  const { Accordion, AccordionItem, AccordionTrigger } = ui("accordion");
+  const { Button } = ui("button");
+  const { Checkbox } = ui("checkbox");
+  const { DonutChart } = ui("donut-chart");
+  const { DropdownMenuItem } = ui("dropdown-menu");
+  const { InfoHint } = ui("info-hint");
+  const { Input } = ui("input");
+  const { Select, SelectTrigger, SelectValue, SelectItem } = ui("select");
+  const { Switch } = ui("switch");
+  const { Table, TableBody, TableRow, TableCell } = ui("table");
+  const { Tabs, TabsList, TabsTrigger } = ui("tabs");
+  const { Textarea } = ui("textarea");
+  const { ToggleGroup, ToggleGroupItem } = ui("toggle-group");
+
+  // Rendered on the server, keyed by the file they come from.
+  const rendered = {
+    accordion: () =>
+      h(
+        Accordion,
+        { type: "single", collapsible: true },
+        h(AccordionItem, { value: "a" }, h(AccordionTrigger, null, "Tiêu chí")),
+      ),
+    button: () => h(Button, null, "Lưu"),
+    checkbox: () => h(Checkbox, { "aria-label": "Chọn" }),
+    "donut-chart": () =>
+      h(DonutChart, {
+        ariaLabel: "Phân bổ",
+        totalLabel: "hồ sơ",
+        segments: [{ key: "a", label: "Đạt", value: 3, color: "#0f5e3d" }],
+      }),
+    "info-hint": () => h(InfoHint, { label: "Trợ giúp" }, "Chi tiết"),
+    input: () => h(Input, { "aria-label": "Tên" }),
+    select: () =>
+      h(
+        Select,
+        null,
+        h(
+          SelectTrigger,
+          { "aria-label": "Khu vực" },
+          h(SelectValue, { placeholder: "Chọn" }),
+        ),
+      ),
+    switch: () => h(Switch, { "aria-label": "Bật" }),
+    table: () =>
+      h(
+        Table,
+        { scrollable: true, containerLabel: "Danh sách hồ sơ" },
+        h(TableBody, null, h(TableRow, null, h(TableCell, null, "A"))),
+      ),
+    tabs: () =>
+      h(
+        Tabs,
+        { defaultValue: "a" },
+        h(TabsList, null, h(TabsTrigger, { value: "a" }, "Mục A")),
+      ),
+    textarea: () => h(Textarea, { "aria-label": "Ghi chú" }),
+    "toggle-group": () =>
+      h(
+        ToggleGroup,
+        { type: "single" },
+        h(ToggleGroupItem, { value: "a" }, "A"),
+      ),
+  };
+  // Radix list and menu items only render inside an open portal, so the element the
+  // wrapper returns is checked. Radix gives it tabindex="-1", so the [tabindex] item of
+  // the v2 focus rules matches it.
+  const itemElements = {
+    select: () => [SelectItem({ value: "hn", children: "Hà Nội" })],
+    "dropdown-menu": () => [
+      DropdownMenuItem({ children: "Xem" }),
+      DropdownMenuItem({ children: "Xóa", variant: "destructive" }),
+    ],
+  };
+
+  const uiDir = repoPath("packages/ui/src/components/ui");
+  const filesWithOwnOutline = readdirSync(uiDir)
+    .filter((name) => name.endsWith(".tsx"))
+    .filter((name) =>
+      readFileSync(path.join(uiDir, name), "utf8").includes(
+        "focus-visible:outline-",
+      ),
+    )
+    .map((name) => name.replace(/\.tsx$/u, ""));
+  assert.deepEqual(
+    [
+      ...new Set([...Object.keys(rendered), ...Object.keys(itemElements)]),
+    ].sort(),
+    filesWithOwnOutline.sort(),
+    "Every primitive file with a focus-visible:outline-* class must be rendered here",
+  );
+
+  const byFile = new Map();
+  const add = (file, element) => {
+    byFile.set(file, [...(byFile.get(file) ?? []), element]);
+  };
+  for (const [file, render] of Object.entries(rendered)) {
+    for (const element of renderedElements(renderToStaticMarkup(render()))) {
+      add(file, element);
+    }
+  }
+  for (const [file, elements] of Object.entries(itemElements)) {
+    for (const element of elements()) {
+      add(file, {
+        tag: "div",
+        slot: element.props["data-slot"],
+        marked: Object.hasOwn(element.props, "data-cv-primitive"),
+        className: element.props.className,
+        focusable: true,
+      });
+    }
+  }
+
+  const insetItems = [];
+  for (const file of filesWithOwnOutline) {
+    const withOwnOutline = (byFile.get(file) ?? []).filter(
+      (element) => ownOutlineTokens(element.className).length > 0,
+    );
+    assert(
+      withOwnOutline.length > 0,
+      `${file}.tsx: the render must include the element with the focus-visible outline`,
+    );
+    for (const element of withOwnOutline) {
+      const label = `${file}.tsx ${String(element.slot)} <${element.tag}>`;
+      assert(
+        element.focusable,
+        `${label} has a focus outline, so it must be focusable`,
+      );
+      const tokens = ownOutlineTokens(element.className);
+      if (Object.hasOwn(OWN_OUTLINE_UNMARKED_ALLOWLIST, element.slot)) {
+        assert(!element.marked, `${label} is allow-listed as unmarked`);
+        assert.deepEqual(
+          tokens.sort(),
+          [...OWN_OUTLINE_UNMARKED_ALLOWLIST[element.slot]].sort(),
+          `${label}: its outline must stay the v2 ring, or it must be marked`,
+        );
+        continue;
+      }
+      assert(
+        element.marked,
+        `${label} draws its own focus outline (${tokens.join(" ")}) and must carry data-cv-primitive, or the unlayered v2 focus rules in tokens.css override it`,
+      );
+      if (tokens.includes("focus-visible:outline-offset-[-3px]")) {
+        insetItems.push(element.slot);
+      }
+    }
+  }
+  assert.deepEqual(
+    insetItems.sort(),
+    ["cv-dropdown-menu-item", "cv-dropdown-menu-item", "cv-select-item"],
+    "SelectItem and both DropdownMenuItem variants draw an inset outline and are marked",
+  );
+});
+
+test("In a browser, the real SelectItem and DropdownMenuItem classes keep their inset 3px outline under every v2 focus rule", async (t) => {
+  const { chromium } = createRequire(import.meta.url)("@playwright/test");
+  let browser;
+  try {
+    browser = await chromium.launch();
+  } catch (error) {
+    t.skip(
+      `Playwright Chromium is not available: ${String(error.message).split("\n")[0]}`,
+    );
+    return;
+  }
+  try {
+    const h = React.createElement;
+    const { SelectItem } = loadTsModule(
+      "packages/ui/src/components/ui/select.tsx",
+    );
+    const { DropdownMenuItem } = loadTsModule(
+      "packages/ui/src/components/ui/dropdown-menu.tsx",
+    );
+    // The props the wrappers hand to Radix, rendered as the <div role tabindex="-1"> Radix
+    // makes of them (the items only mount inside an open portal).
+    const asRadixItem = (element, id, role) => {
+      const { children: _children, ...props } = element.props;
+      return h("div", { ...props, id, role, tabIndex: -1 }, id);
+    };
+    const markup = renderToStaticMarkup(
+      h(
+        "main",
+        null,
+        h("button", { id: "plain", type: "button" }, "Lưu"),
+        h(
+          "div",
+          {
+            role: "listbox",
+            style: { overflow: "hidden auto", padding: "2px" },
+          },
+          asRadixItem(
+            SelectItem({ value: "hn", children: "Hà Nội" }),
+            "select-item",
+            "option",
+          ),
+        ),
+        h(
+          "div",
+          { role: "menu", style: { overflow: "hidden auto", padding: "2px" } },
+          asRadixItem(
+            DropdownMenuItem({ children: "Xem" }),
+            "menu-item",
+            "menuitem",
+          ),
+          asRadixItem(
+            DropdownMenuItem({ children: "Xóa", variant: "destructive" }),
+            "menu-item-destructive",
+            "menuitem",
+          ),
+        ),
+        h("div", { id: "probe-ring", className: "outline-solid outline-ring" }),
+        h("div", {
+          id: "probe-destructive",
+          className: "outline-solid outline-destructive",
+        }),
+      ),
+    );
+    assert.equal(
+      (markup.match(/data-cv-primitive=""/gu) ?? []).length,
+      3,
+      "the three items render marked",
+    );
+    const candidates = [
+      ...new Set(
+        [...markup.matchAll(/\sclass="([^"]*)"/gu)].flatMap((match) =>
+          match[1]
+            .replaceAll("&amp;", "&")
+            .replaceAll("&#x27;", "'")
+            .split(/\s+/u)
+            .filter(Boolean),
+        ),
+      ),
+    ];
+    const indexCssPath = repoPath("packages/ui/src/reference/index.css");
+    const compiler = await compileTailwindCss(
+      readFileSync(indexCssPath, "utf8"),
+      {
+        base: path.dirname(indexCssPath),
+        from: indexCssPath,
+        async loadStylesheet(id, base) {
+          const filePath = resolveTailwindStylesheet(id, base);
+          return {
+            path: filePath,
+            base: path.dirname(filePath),
+            content: readFileSync(filePath, "utf8"),
+          };
+        },
+      },
+    );
+    const tailwindCss = compiler.build(candidates);
+    const render = async (tokensCss, htmlClass, media) => {
+      const page = await browser.newPage();
+      if (media) {
+        await page.emulateMedia(media);
+      }
+      await page.setContent(
+        `<!doctype html><html lang="vi" data-ui="v2" class="${htmlClass}"><head><style>${tailwindCss}</style><style>${tokensCss}</style></head><body>${markup}</body></html>`,
+      );
+      // A Tab press first, so the programmatic focus below counts as keyboard focus.
+      await page.keyboard.press("Tab");
+      const result = await page.evaluate(async () => {
+        const outlineOf = (el) => {
+          const style = getComputedStyle(el);
+          return {
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+            color: style.outlineColor,
+          };
+        };
+        const focused = {};
+        for (const id of [
+          "select-item",
+          "menu-item",
+          "menu-item-destructive",
+        ]) {
+          const el = document.getElementById(id);
+          el.focus();
+          // DropdownMenuItem has transition-colors: read the colour once it settles.
+          await Promise.all(
+            el.getAnimations().map((animation) => animation.finished),
+          );
+          focused[id] = {
+            focusVisible: el.matches(":focus-visible"),
+            ...outlineOf(el),
+          };
+        }
+        return {
+          focused,
+          ring: getComputedStyle(document.getElementById("probe-ring"))
+            .outlineColor,
+          destructive: getComputedStyle(
+            document.getElementById("probe-destructive"),
+          ).outlineColor,
+        };
+      });
+      await page.close();
+      return result;
+    };
+    const current = readRepoFile(TOKENS_CSS);
+    const onMain = readRepoFile(TOKENS_FIXTURE.fixture);
+    const cases = [
+      ["v2", "", null],
+      ["v2 high contrast", "high-contrast", null],
+      ["v2 prefers-contrast: more", "", { contrast: "more" }],
+    ];
+    for (const [label, htmlClass, media] of cases) {
+      const before = await render(onMain, htmlClass, media);
+      const after = await render(current, htmlClass, media);
+      for (const [id, colorKey] of [
+        ["select-item", "ring"],
+        ["menu-item", "ring"],
+        ["menu-item-destructive", "destructive"],
+      ]) {
+        // On main the unlayered v2 rule pushed the outline 2px outside the item, where the
+        // scrolling list clips it, and gave the destructive item the --ring colour.
+        assert.equal(before.focused[id].focusVisible, true, `${label}: ${id}`);
+        assert.equal(
+          before.focused[id].offset,
+          "2px",
+          `${label}: ${id} on main`,
+        );
+        assert.equal(
+          before.focused[id].color,
+          before.ring,
+          `${label}: ${id} on main`,
+        );
+        assert.deepEqual(
+          after.focused[id],
+          {
+            focusVisible: true,
+            width: "3px",
+            offset: "-3px",
+            color: after[colorKey],
+          },
+          `${label}: ${id} keeps its own inset outline`,
+        );
+      }
+      assert.notEqual(
+        after.destructive,
+        after.ring,
+        `${label}: colours differ`,
+      );
+    }
+  } finally {
+    await browser.close();
   }
 });
 

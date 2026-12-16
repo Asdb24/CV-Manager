@@ -599,6 +599,20 @@ test("opt-in [data-ui='v2'] scoping, cascade hygiene, focus-visible, and prefers
       );
     }
   }
+  // The rules that set outline-offset skip the redesign primitives marked data-cv-primitive,
+  // which draw their own 3px --ring outline (some of them inset); tests/ui-components.mjs
+  // proves unmarked elements match them as before. The forced-colors rule sets only the
+  // colour and width, so it still reaches them.
+  for (const rule of focusVisibleRules) {
+    const setsOffset = /outline-offset\s*:/u.test(rule.body);
+    for (const sel of rule.selectors) {
+      assert.equal(
+        sel.includes(":where(:not([data-cv-primitive])):focus-visible"),
+        setsOffset,
+        `Focus-visible selector "${sel}" must skip data-cv-primitive exactly when it sets outline-offset`,
+      );
+    }
+  }
 
   // @media (prefers-contrast: more) under html[data-ui="v2"] must define full Light & Dark HC palettes.
   const prefersContrastRules = tokenRules.filter((rule) =>

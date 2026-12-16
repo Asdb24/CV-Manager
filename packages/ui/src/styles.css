@@ -3,7 +3,8 @@
 /* Bare tag rules are written tag:where(:not([data-cv-primitive])): same specificity and
    same effect on every current element, while the redesign primitives (marked with
    data-cv-primitive) keep their own Tailwind styles. tests/ui-components.mjs proves the
-   rules equal the branch-base copy once the wrapper is removed. Class-scoped rules below
+   rules equal the copy of main 720c7bf8 once the wrapper is removed. tokens.css excludes
+   the primitives from its v2 focus rules the same way. Class-scoped rules below
    (.sidebar button, .empty-content p, .public-main h1) still reach primitives placed
    inside those containers; the AppShell step must handle that. */
 /* Shared shell tokens extend the official Fluent theme, without replacing its controls. */

@@ -137,6 +137,7 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       data-slot="cv-select-item"
+      data-cv-primitive=""
       className={cn(
         "relative flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius,0.5rem)] py-2 pr-8 pl-3 text-sm font-medium text-popover-foreground select-none focus:bg-accent focus:text-accent-foreground focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring data-[highlighted]:ring-2 data-[highlighted]:ring-inset data-[highlighted]:ring-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
