@@ -9,7 +9,10 @@
     "./presentation": "./src/presentation.ts",
     "./styles.css": "./src/styles.css",
     "./reference/*.css": "./src/reference/*.css",
-    "./reference/*": "./src/reference/*.tsx"
+    "./reference/*": "./src/reference/*.tsx",
+    "./lib/*": "./src/lib/*.ts",
+    "./components/*": "./src/components/*.tsx",
+    "./components/ui/*": "./src/components/ui/*.tsx"
   },
   "dependencies": {
     "@fluentui/react-button": "9.11.1",

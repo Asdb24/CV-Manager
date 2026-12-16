@@ -13,11 +13,11 @@
   "iconLibrary": "tabler",
   "rtl": false,
   "aliases": {
-    "components": "@cv/ui/reference/components",
-    "ui": "@cv/ui/reference/components/ui",
-    "utils": "@cv/ui/reference/lib/utils",
-    "lib": "@cv/ui/reference/lib",
-    "hooks": "@cv/ui/reference/hooks"
+    "components": "@cv/ui/components",
+    "ui": "@cv/ui/components/ui",
+    "utils": "@cv/ui/lib/utils",
+    "lib": "@cv/ui/lib",
+    "hooks": "@cv/ui/hooks"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

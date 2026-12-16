@@ -1,0 +1,148 @@
+/* Base: global element rules and the skip link, shared by every surface. */
+* {
+  box-sizing: border-box;
+}
+body {
+  font-size: 16px;
+  line-height: 1.6;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+button,
+[data-slot="button"],
+select,
+input {
+  min-height: 44px;
+}
+button {
+  white-space: normal;
+}
+p {
+  margin: 8px 0 16px;
+}
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.35;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-size: 30px;
+  font-weight: 650;
+  margin: 8px 0;
+}
+h2 {
+  font-size: 20px;
+  font-weight: 650;
+}
+h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+small {
+  font-size: 14px;
+}
+svg {
+  flex-shrink: 0;
+}
+main,
+section,
+aside,
+div {
+  min-width: 0;
+}
+select {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-2xl);
+  padding: 8px 8px;
+}
+.criterion p {
+  font-size: 15px;
+}
+.criterion {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  padding: 12px;
+  border-radius: var(--radius-2xl);
+  margin: 12px 0;
+}
+.criterion.selected {
+  background: var(--accent);
+  border-color: var(--primary);
+}
+.criterion small {
+  margin-left: 8px;
+}
+.feedback {
+  position: fixed;
+  bottom: 20px;
+  left: 5%;
+  width: 90%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-radius: var(--radius-2xl);
+  box-shadow: 0 8px 30px #0003;
+}
+.feedback button {
+  margin-left: auto;
+}
+.field-label {
+  display: block;
+  font-weight: 600;
+  margin: 12px 0 8px;
+}
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 20px;
+  z-index: 100;
+  padding: 12px;
+  background: var(--card);
+}
+.skip-link:focus {
+  top: 12px;
+}
+button:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.received {
+  color: var(--foreground);
+}

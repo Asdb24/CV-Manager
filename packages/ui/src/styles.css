@@ -1,5 +1,12 @@
 @import "./design.css";
 @import "./tokens.css";
+/* Bare tag rules are written tag:where(:not([data-cv-primitive])): same specificity and
+   same effect on every current element, while the redesign primitives (marked with
+   data-cv-primitive) keep their own Tailwind styles. tests/ui-components.mjs proves the
+   rules equal the copy of main 720c7bf8 once the wrapper is removed. tokens.css excludes
+   the primitives from its v2 focus rules the same way. Class-scoped rules below
+   (.sidebar button, .empty-content p, .public-main h1) still reach primitives placed
+   inside those containers; the AppShell step must handle that. */
 /* Shared shell tokens extend the official Fluent theme, without replacing its controls. */
 * {
   box-sizing: border-box;
@@ -15,35 +22,35 @@ body {
   color: var(--colorNeutralForeground1);
   background: var(--colorNeutralBackground1);
 }
-button,
-a {
+button:where(:not([data-cv-primitive])),
+a:where(:not([data-cv-primitive])) {
   -webkit-tap-highlight-color: transparent;
 }
-button:focus-visible,
-a:focus-visible {
+button:where(:not([data-cv-primitive])):focus-visible,
+a:where(:not([data-cv-primitive])):focus-visible {
   outline: 3px solid var(--colorBrandStroke1);
   outline-offset: 4px;
 }
-button:active {
+button:where(:not([data-cv-primitive])):active {
   transform: translateY(1px);
 }
-h1,
-h2,
-p {
+h1:where(:not([data-cv-primitive])),
+h2:where(:not([data-cv-primitive])),
+p:where(:not([data-cv-primitive])) {
   margin-top: 0;
 }
-h1 {
+h1:where(:not([data-cv-primitive])) {
   font-size: clamp(28px, 3vw, 40px);
   line-height: 1.3;
   font-weight: 600;
   letter-spacing: -0.035em;
 }
-h2 {
+h2:where(:not([data-cv-primitive])) {
   font-size: 22px;
   line-height: 1.4;
   font-weight: 600;
 }
-p {
+p:where(:not([data-cv-primitive])) {
   line-height: var(--cv-body-line);
   color: var(--colorNeutralForeground2);
   max-width: 65ch;
@@ -191,7 +198,7 @@ p {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  button:active {
+  button:where(:not([data-cv-primitive])):active {
     transform: none;
   }
 }
