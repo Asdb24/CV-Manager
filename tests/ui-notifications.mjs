@@ -80,6 +80,7 @@ const {
   handleToastKeyDown,
   resolveAnnouncedToast,
   resolveNextToastFocusTarget,
+  shouldResumeToastTimer,
 } = await import("../apps/desktop/src/notifications/toast-stack.tsx");
 
 const {
@@ -2287,4 +2288,44 @@ test("hard invariants & CSS hygiene: zero audio files, zero OS notifications, ze
     false,
     "style.css must not contain dead .dark selectors",
   );
+});
+
+test("a hovered card stays paused when focus leaves it, and a focused one when the pointer leaves", () => {
+  // Hover, focus the close button, then Tab out without moving the pointer.
+  assert.equal(
+    shouldResumeToastTimer({ hovered: true, focusInside: false }),
+    false,
+  );
+  // Focus inside, pointer leaves.
+  assert.equal(
+    shouldResumeToastTimer({ hovered: false, focusInside: true }),
+    false,
+  );
+  assert.equal(
+    shouldResumeToastTimer({ hovered: true, focusInside: true }),
+    false,
+  );
+  assert.equal(
+    shouldResumeToastTimer({ hovered: false, focusInside: false }),
+    true,
+  );
+  // Both handlers go through the one rule; blur reads the pointer state.
+  const source = readFileSync(
+    new URL(
+      "../apps/desktop/src/notifications/toast-stack.tsx",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const blur = source.slice(
+    source.indexOf("onBlur={"),
+    source.indexOf("onBlur={") + 600,
+  );
+  assert.match(blur, /matches\(":hover"\)/u);
+  assert.match(blur, /shouldResumeToastTimer\(/u);
+  const leave = source.slice(
+    source.indexOf("onMouseLeave={"),
+    source.indexOf("onFocus={"),
+  );
+  assert.match(leave, /shouldResumeToastTimer\(/u);
 });

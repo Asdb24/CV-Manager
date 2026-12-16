@@ -101,6 +101,15 @@ export function handleToastKeyDown(
   return "ignored";
 }
 
+// A card's auto-close timer runs again only when the pointer is off the card and
+// focus is outside it: leaving one while still in the other keeps it paused.
+export function shouldResumeToastTimer(state: {
+  hovered: boolean;
+  focusInside: boolean;
+}): boolean {
+  return !state.hovered && !state.focusInside;
+}
+
 // The toast to focus once `removedId` has left the stack: the next one still
 // shown after it, else the one before it, else null (focus goes back outside).
 export function resolveNextToastFocusTarget(
@@ -365,26 +374,24 @@ export function ToastStack({
                     typeof document !== "undefined"
                       ? document.activeElement
                       : null;
-                  if (
-                    activeEl !== null &&
-                    event.currentTarget.contains(activeEl)
-                  ) {
-                    return;
+                  const focusInside =
+                    activeEl !== null && event.currentTarget.contains(activeEl);
+                  if (shouldResumeToastTimer({ hovered: false, focusInside })) {
+                    onResume?.(item.id);
                   }
-                  onResume?.(item.id);
                 }}
                 onFocus={() => {
                   onPause?.(item.id);
                 }}
                 onBlur={(event) => {
                   const related = event.relatedTarget;
-                  if (
+                  const focusInside =
                     related instanceof Node &&
-                    event.currentTarget.contains(related)
-                  ) {
-                    return;
+                    event.currentTarget.contains(related);
+                  const hovered = event.currentTarget.matches(":hover");
+                  if (shouldResumeToastTimer({ hovered, focusInside })) {
+                    onResume?.(item.id);
                   }
-                  onResume?.(item.id);
                 }}
               >
                 <div className="cv-toast-header">
