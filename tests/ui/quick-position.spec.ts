@@ -1,4 +1,10 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Route,
+} from "@playwright/test";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
@@ -109,6 +115,11 @@ type RecordedRequest = {
 
 type BackendHooks = {
   onListCompanies?: (
+    route: Route,
+    request: RecordedRequest,
+    proceed: () => Promise<void>,
+  ) => Promise<void>;
+  onGetCompany?: (
     route: Route,
     request: RecordedRequest,
     proceed: () => Promise<void>,
@@ -261,14 +272,24 @@ function createSyntheticBackend(hooks: BackendHooks = {}) {
       entry.pathname,
     );
     if (entry.method === "GET" && companyDetailMatch?.[1]) {
-      const target = allCompanies().find(
-        (item) => item.id === companyDetailMatch[1],
-      );
-      if (target) {
-        await json(route, 200, target);
+      const proceed = async () => {
+        const target = allCompanies().find(
+          (item) => item.id === companyDetailMatch[1],
+        );
+        if (target) {
+          await json(route, 200, target);
+          return;
+        }
+        await json(route, 404, {
+          code: "NOT_FOUND",
+          message: "Không tìm thấy.",
+        });
+      };
+      if (hooks.onGetCompany) {
+        await hooks.onGetCompany(route, entry, proceed);
         return;
       }
-      await json(route, 404, { code: "NOT_FOUND", message: "Không tìm thấy." });
+      await proceed();
       return;
     }
 
@@ -2103,5 +2124,481 @@ test("kept progress after only the company step resumes without a second company
     positionPosts[0]?.idempotencyKey,
   );
   expect(positionPosts[1]?.pathname).toBe(positionPosts[0]?.pathname);
+  expect(errors).toEqual([]);
+});
+
+// Reopening with a kept draft starts the company list from page one: a company
+// chosen through search stays chosen, or is reported gone, never swapped.
+async function chooseGammaAndClose(
+  page: Page,
+  beforeClose?: (dialog: Locator) => Promise<void>,
+) {
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await expect(dialog).toBeVisible();
+  const companySelect = dialog.getByRole("combobox", {
+    name: "Công ty khách hàng",
+    exact: true,
+  });
+  await expect(companySelect).toHaveValue("comp-alpha");
+  await expect(companySelect.locator('option[value="comp-gamma"]')).toHaveCount(
+    0,
+  );
+  await dialog
+    .getByRole("searchbox", { name: "Tìm công ty", exact: true })
+    .fill("Gamma");
+  await expect(companySelect).toHaveValue("comp-gamma");
+  await companySelect.selectOption("comp-gamma");
+  await dialog
+    .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
+    .fill("Kế toán Gamma");
+  await beforeClose?.(dialog);
+  await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  return dialog;
+}
+
+test("a reopened draft keeps the company chosen through search beyond page one", async ({
+  page,
+}) => {
+  const { backend, errors } = await mountWorkspace(page, {
+    companyId: "comp-alpha",
+    permissions: ["position.read", "position.write"],
+    appearance: "reference",
+    role: "recruiter",
+  });
+  const dialog = await chooseGammaAndClose(page);
+  const gammaReads = () =>
+    backend.seen.filter(
+      (req) =>
+        req.method === "GET" &&
+        req.pathname === "/staff/v1/companies/comp-gamma",
+    ).length;
+  const readsBefore = gammaReads();
+
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  await expect(dialog).toBeVisible();
+  const companySelect = dialog.getByRole("combobox", {
+    name: "Công ty khách hàng",
+    exact: true,
+  });
+  await expect(companySelect).toHaveValue("comp-gamma");
+  await expect(companySelect.locator('option[value="comp-gamma"]')).toHaveText(
+    "Công ty Gamma Phân Trang",
+  );
+  await expect(
+    dialog.getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true }),
+  ).toHaveValue("Kế toán Gamma");
+  expect(gammaReads() - readsBefore).toBe(1);
+  await expect(
+    dialog.getByText("Công ty đã chọn trước đó không còn khả dụng"),
+  ).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const posts = backend.seen.filter(
+    (req) => req.method === "POST" && req.pathname.endsWith("/positions"),
+  );
+  expect(posts).toHaveLength(1);
+  expect(posts[0]?.pathname).toBe("/staff/v1/companies/comp-gamma/positions");
+  expect(posts[0]?.body).toEqual({ title: "Kế toán Gamma" });
+  expect(gammaReads() - readsBefore).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+for (const gone of ["not-found", "archived"] as const) {
+  test(`a reopened draft whose company is ${gone} asks to choose again instead of switching`, async ({
+    page,
+  }) => {
+    let gammaGone = false;
+    const { backend, errors } = await mountWorkspace(
+      page,
+      {
+        companyId: "comp-alpha",
+        permissions: ["position.read", "position.write"],
+        appearance: "reference",
+        role: "recruiter",
+      },
+      {
+        onGetCompany: async (route, request, proceed) => {
+          if (
+            !gammaGone ||
+            request.pathname !== "/staff/v1/companies/comp-gamma"
+          ) {
+            await proceed();
+            return;
+          }
+          if (gone === "not-found") {
+            await json(route, 404, {
+              code: "NOT_FOUND",
+              message: "Không tìm thấy.",
+            });
+            return;
+          }
+          await json(route, 200, {
+            ...makeCompany("comp-gamma", "Công ty Gamma Phân Trang", "Đà Nẵng"),
+            archived_at: "2026-12-16T00:00:00Z",
+            revision: 2,
+          });
+        },
+      },
+    );
+    const dialog = await chooseGammaAndClose(page);
+    gammaGone = true;
+
+    await page
+      .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+      .click();
+    await expect(dialog).toBeVisible();
+    const companySelect = dialog.getByRole("combobox", {
+      name: "Công ty khách hàng",
+      exact: true,
+    });
+    await expect(
+      dialog.getByText("Công ty đã chọn trước đó không còn khả dụng", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(companySelect).toHaveValue("");
+    await expect(
+      dialog.getByRole("textbox", {
+        name: "Tên vị trí tuyển dụng",
+        exact: true,
+      }),
+    ).toHaveValue("Kế toán Gamma");
+    await expect(dialog.getByRole("status")).toHaveText(
+      "Công ty đã chọn trước đó không còn khả dụng. Hãy chọn lại công ty khách hàng.",
+    );
+    const submit = dialog.getByRole("button", {
+      name: "Tạo vị trí",
+      exact: true,
+    });
+    await expect(submit).toHaveAttribute("aria-disabled", "true");
+    await submit.click({ force: true });
+    await expect(dialog).toBeVisible();
+    expect(
+      backend.seen.filter(
+        (req) => req.method === "POST" && req.pathname.endsWith("/positions"),
+      ),
+    ).toHaveLength(0);
+    // Focus stays in the dialog; nothing was moved for the user.
+    expect(
+      await dialog.evaluate((node) => node.contains(document.activeElement)),
+    ).toBe(true);
+
+    // A search does not pick a company in its place either.
+    const searchInput = dialog.getByRole("searchbox", {
+      name: "Tìm công ty",
+      exact: true,
+    });
+    await searchInput.fill("Beta");
+    await expect(
+      companySelect.locator('option[value="comp-beta"]'),
+    ).toHaveCount(1);
+    await expect(companySelect).toHaveValue("");
+    // The status line read it once; a search does not read it again.
+    await expect(dialog.getByRole("status")).toHaveText("");
+    await dialog
+      .getByRole("button", { name: "Xóa từ khóa", exact: true })
+      .click();
+    await expect(
+      companySelect.locator('option[value="comp-alpha"]'),
+    ).toHaveCount(1);
+    await expect(companySelect).toHaveValue("");
+    await expect(submit).toHaveAttribute("aria-disabled", "true");
+
+    // Choosing again clears the notice and creates under that company.
+    await companySelect.selectOption("comp-beta");
+    await expect(
+      dialog.getByText("Công ty đã chọn trước đó không còn khả dụng", {
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(submit).not.toHaveAttribute("aria-disabled", "true");
+    await submit.click();
+    await expect(dialog).toHaveCount(0);
+    const posts = backend.seen.filter(
+      (req) => req.method === "POST" && req.pathname.endsWith("/positions"),
+    );
+    expect(posts).toHaveLength(1);
+    expect(posts[0]?.pathname).toBe("/staff/v1/companies/comp-beta/positions");
+    expect(errors).toEqual([]);
+  });
+}
+
+const GAMMA_PATH = "/staff/v1/companies/comp-gamma";
+const GONE_TITLE = "Công ty đã chọn trước đó không còn khả dụng";
+
+test("a gone company stays to be chosen again on every later reopen", async ({
+  page,
+}) => {
+  let gammaGone = false;
+  const { backend, errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onGetCompany: async (route, request, proceed) => {
+        if (gammaGone && request.pathname === GAMMA_PATH) {
+          await json(route, 404, {
+            code: "NOT_FOUND",
+            message: "Không tìm thấy.",
+          });
+          return;
+        }
+        await proceed();
+      },
+    },
+  );
+  const dialog = await chooseGammaAndClose(page);
+  gammaGone = true;
+  const gammaReads = () =>
+    backend.seen.filter(
+      (req) => req.method === "GET" && req.pathname === GAMMA_PATH,
+    ).length;
+  const trigger = page.getByRole("button", {
+    name: "Tạo vị trí nhanh",
+    exact: true,
+  });
+  const companySelect = dialog.getByRole("combobox", {
+    name: "Công ty khách hàng",
+    exact: true,
+  });
+  const submit = dialog.getByRole("button", {
+    name: "Tạo vị trí",
+    exact: true,
+  });
+
+  // Closing with the notice up keeps the gone company in the draft, so each
+  // reopen reads it again and says so again; none picks a company in its place.
+  for (let round = 0; round < 3; round += 1) {
+    const readsBefore = gammaReads();
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(GONE_TITLE, { exact: true })).toBeVisible();
+    await expect(companySelect).toHaveValue("");
+    await expect(
+      dialog.getByRole("textbox", {
+        name: "Tên vị trí tuyển dụng",
+        exact: true,
+      }),
+    ).toHaveValue("Kế toán Gamma");
+    await expect(submit).toHaveAttribute("aria-disabled", "true");
+    expect(gammaReads() - readsBefore).toBe(1);
+    await submit.click({ force: true });
+    await expect(dialog).toBeVisible();
+    expect(
+      backend.seen.filter(
+        (req) => req.method === "POST" && req.pathname.endsWith("/positions"),
+      ),
+    ).toHaveLength(0);
+    await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("a saved company that fails to load offers a retry, then is kept", async ({
+  page,
+}) => {
+  let gammaFailures = 0;
+  const { backend, errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onGetCompany: async (route, request, proceed) => {
+        if (gammaFailures > 0 && request.pathname === GAMMA_PATH) {
+          gammaFailures -= 1;
+          await json(route, 500, {
+            code: "INTERNAL_ERROR",
+            message: "Máy chủ tạm thời lỗi.",
+          });
+          return;
+        }
+        await proceed();
+      },
+    },
+  );
+  const dialog = await chooseGammaAndClose(page);
+  gammaFailures = 1;
+
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  await expect(dialog).toBeVisible();
+  const retry = dialog.getByRole("button", {
+    name: "Thử lại tải công ty",
+    exact: true,
+  });
+  const submit = dialog.getByRole("button", {
+    name: "Tạo vị trí",
+    exact: true,
+  });
+  const companySelect = dialog.getByRole("combobox", {
+    name: "Công ty khách hàng",
+    exact: true,
+  });
+  await expect(retry).toBeVisible();
+  await expect(dialog.getByText(GONE_TITLE, { exact: true })).toHaveCount(0);
+  await expect(submit).toHaveAttribute("aria-disabled", "true");
+  await expect(companySelect).toHaveCount(0);
+
+  await retry.click();
+  await expect(companySelect).toHaveValue("comp-gamma");
+  await expect(dialog.getByText(GONE_TITLE, { exact: true })).toHaveCount(0);
+  await expect(submit).not.toHaveAttribute("aria-disabled", "true");
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  const posts = backend.seen.filter(
+    (req) => req.method === "POST" && req.pathname.endsWith("/positions"),
+  );
+  expect(posts).toHaveLength(1);
+  expect(posts[0]?.pathname).toBe("/staff/v1/companies/comp-gamma/positions");
+  expect(errors).toEqual([]);
+});
+
+for (const outcome of ["found", "gone"] as const) {
+  test(`a company chosen while the saved one is read again is not overridden (${outcome})`, async ({
+    page,
+  }) => {
+    let gammaStep: "pass" | "fail" | "hold" = "pass";
+    const gate: { release: (() => void) | null } = { release: null };
+    const { backend, errors } = await mountWorkspace(
+      page,
+      {
+        companyId: "comp-alpha",
+        permissions: ["position.read", "position.write"],
+        appearance: "reference",
+        role: "recruiter",
+      },
+      {
+        onGetCompany: async (route, request, proceed) => {
+          if (request.pathname !== GAMMA_PATH || gammaStep === "pass") {
+            await proceed();
+            return;
+          }
+          if (gammaStep === "fail") {
+            gammaStep = "hold";
+            await json(route, 500, {
+              code: "INTERNAL_ERROR",
+              message: "Máy chủ tạm thời lỗi.",
+            });
+            return;
+          }
+          await new Promise<void>((resolve) => {
+            gate.release = resolve;
+          });
+          if (outcome === "gone") {
+            await json(route, 404, {
+              code: "NOT_FOUND",
+              message: "Không tìm thấy.",
+            });
+            return;
+          }
+          await proceed();
+        },
+      },
+    );
+    const dialog = await chooseGammaAndClose(page);
+    gammaStep = "fail";
+
+    await page
+      .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+      .click();
+    const retry = dialog.getByRole("button", {
+      name: "Thử lại tải công ty",
+      exact: true,
+    });
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await expect.poll(() => gate.release !== null).toBe(true);
+
+    // While the saved company is still being read, the user takes the
+    // current company; the late answer must not undo that choice.
+    await dialog
+      .getByRole("button", { name: "Dùng công ty hiện tại", exact: true })
+      .click();
+    gate.release?.();
+
+    const companySelect = dialog.getByRole("combobox", {
+      name: "Công ty khách hàng",
+      exact: true,
+    });
+    await expect(companySelect).toHaveValue("comp-alpha");
+    await expect(dialog.getByText(GONE_TITLE, { exact: true })).toHaveCount(0);
+    const submit = dialog.getByRole("button", {
+      name: "Tạo vị trí",
+      exact: true,
+    });
+    await expect(submit).not.toHaveAttribute("aria-disabled", "true");
+    await submit.click();
+    await expect(dialog).toHaveCount(0);
+    const posts = backend.seen.filter(
+      (req) => req.method === "POST" && req.pathname.endsWith("/positions"),
+    );
+    expect(posts).toHaveLength(1);
+    expect(posts[0]?.pathname).toBe("/staff/v1/companies/comp-alpha/positions");
+    expect(errors).toEqual([]);
+  });
+}
+
+test("a draft left on a new company still returns to the company chosen through search", async ({
+  page,
+}) => {
+  const { backend, errors } = await mountWorkspace(page, {
+    companyId: "comp-alpha",
+    permissions: ["position.read", "position.write", "company.write"],
+    appearance: "reference",
+    role: "recruiter",
+  });
+  const dialog = await chooseGammaAndClose(page, async (open) => {
+    await open
+      .getByRole("button", { name: "Tạo công ty mới", exact: true })
+      .click();
+    await expect(
+      open.getByRole("textbox", { name: "Tên công ty", exact: true }),
+    ).toBeVisible();
+  });
+  const gammaReads = () =>
+    backend.seen.filter(
+      (req) => req.method === "GET" && req.pathname === GAMMA_PATH,
+    ).length;
+  const readsBefore = gammaReads();
+
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  await expect(
+    dialog.getByRole("textbox", { name: "Tên công ty", exact: true }),
+  ).toBeVisible();
+  await expect.poll(() => gammaReads() - readsBefore).toBe(1);
+  await dialog
+    .getByRole("button", { name: "Chọn công ty có sẵn", exact: true })
+    .click();
+  const companySelect = dialog.getByRole("combobox", {
+    name: "Công ty khách hàng",
+    exact: true,
+  });
+  await expect(companySelect).toHaveValue("comp-gamma");
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const posts = backend.seen.filter(
+    (req) => req.method === "POST" && req.pathname.endsWith("/positions"),
+  );
+  expect(posts).toHaveLength(1);
+  expect(posts[0]?.pathname).toBe("/staff/v1/companies/comp-gamma/positions");
   expect(errors).toEqual([]);
 });

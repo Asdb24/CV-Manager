@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import {
   CompanyRepository,
+  CompanyRequestError,
   type Company,
   type CompanyPage,
 } from "@cv/api-client/company";
@@ -25,6 +26,28 @@ import {
 } from "./quick-create-flow";
 
 const COMPANY_SEARCH_DEBOUNCE_MS = 250;
+
+const SAVED_COMPANY_UNAVAILABLE_TITLE =
+  "Công ty đã chọn trước đó không còn khả dụng";
+// What to do next depends on the mode: choose again, or go on with the new
+// company (the dialog switches to it when no active company is left).
+const SAVED_COMPANY_UNAVAILABLE_HINT = {
+  existing:
+    "Công ty này đã được lưu trữ hoặc không còn truy cập được. Hãy chọn lại công ty khách hàng trước khi tạo vị trí.",
+  new: "Công ty này đã được lưu trữ hoặc không còn truy cập được. Vị trí sẽ thuộc công ty mới bạn nhập bên dưới.",
+} as const;
+const SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT = {
+  existing: `${SAVED_COMPANY_UNAVAILABLE_TITLE}. Hãy chọn lại công ty khách hàng.`,
+  new: `${SAVED_COMPANY_UNAVAILABLE_TITLE}. Vị trí sẽ thuộc công ty mới bạn nhập.`,
+} as const;
+
+/** The company itself is gone for this user, not the connection. */
+function isCompanyUnavailable(error: unknown): boolean {
+  return (
+    error instanceof CompanyRequestError &&
+    (error.status === 403 || error.status === 404 || error.status === 410)
+  );
+}
 
 const JD_STATUS_OPTIONS: readonly {
   value: "approved" | "draft";
@@ -109,6 +132,11 @@ export type QuickPositionFormContentProps = {
   companiesNextAfter?: string | null;
   loadingMoreCompanies?: boolean;
   loadMoreError?: string | null;
+  /**
+   * The company a kept draft had chosen is archived or no longer readable: it
+   * is not swapped for another, the user chooses again.
+   */
+  savedCompanyUnavailable?: boolean;
   defaultCompanyId?: string | null;
   companyMode: "existing" | "new";
   existingCompanyId: string;
@@ -179,6 +207,7 @@ export function QuickPositionFormContent({
   companiesNextAfter = null,
   loadingMoreCompanies = false,
   loadMoreError = null,
+  savedCompanyUnavailable = false,
   defaultCompanyId = null,
   companyMode,
   existingCompanyId,
@@ -302,10 +331,12 @@ export function QuickPositionFormContent({
   // company step must not wait on its loading or failure.
   const companyListNeeded =
     !companyLocked && effectiveCompanyMode === "existing";
+  const savedCompanyNoticeVisible = !companyLocked && savedCompanyUnavailable;
   const submitDisabled =
     pending ||
     jdStale ||
     (companyListNeeded && (companiesLoading || companiesError !== null)) ||
+    (companyListNeeded && savedCompanyUnavailable) ||
     effectiveSearchHasNoMatches ||
     (effectiveCompanyMode === "existing" &&
       !companyLocked &&
@@ -336,7 +367,10 @@ export function QuickPositionFormContent({
           ? "Đang tải danh sách công ty..."
           : loadingMoreCompanies
             ? "Đang tải thêm danh sách công ty..."
-            : (companiesError ?? ""));
+            : (companiesError ??
+              (savedCompanyNoticeVisible
+                ? SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[effectiveCompanyMode]
+                : "")));
 
   return (
     <>
@@ -378,6 +412,19 @@ export function QuickPositionFormContent({
       >
         <fieldset className="quick-position-section">
           <legend>Công ty khách hàng</legend>
+          {savedCompanyNoticeVisible && (
+            // The dialog's status line reads it when the reopened list finds
+            // the company gone; it stays on screen until a company is chosen.
+            <StateNotice
+              kind="conflict"
+              live={false}
+              title={SAVED_COMPANY_UNAVAILABLE_TITLE}
+            >
+              <p className="quick-position-hint">
+                {SAVED_COMPANY_UNAVAILABLE_HINT[effectiveCompanyMode]}
+              </p>
+            </StateNotice>
+          )}
           {companyLocked ? (
             <div className="quick-position-locked">
               <div>
@@ -1211,6 +1258,35 @@ function QuickPositionDialogPanel({
   } | null>(null);
   const selectedCompanyOptionRef = useRef(selectedCompanyOption);
   selectedCompanyOptionRef.current = selectedCompanyOption;
+  // The company a kept draft had chosen. The reopened list starts from page
+  // one, so this company is read on its own until it is shown or found gone;
+  // it is never swapped for another company in silence. It is kept in either
+  // mode: a draft left on a new company still returns to it.
+  const savedCompanyIdRef = useRef<string | null>(
+    draft !== null && draft.existingCompanyId !== ""
+      ? draft.existingCompanyId
+      : null,
+  );
+  // The saved company that was found gone, until the user chooses a company.
+  // The kept draft holds this id, not "", so the next reopen reads it again
+  // and says so again rather than picking a company in its place.
+  const [unavailableCompanyId, setUnavailableCompanyId] = useState<
+    string | null
+  >(null);
+  // Read by the list load, which must not pick a company for the user.
+  const unavailableCompanyIdRef = useRef<string | null>(null);
+  // The status line reads the notice once, when the load finds the company
+  // gone; later loads (a search, a retry) leave it to the notice on screen.
+  const [announceUnavailableCompany, setAnnounceUnavailableCompany] =
+    useState(false);
+  const savedCompanyUnavailable = unavailableCompanyId !== null;
+  // A company the user chose settles the saved one, found or gone.
+  const settleSavedCompany = () => {
+    savedCompanyIdRef.current = null;
+    unavailableCompanyIdRef.current = null;
+    setUnavailableCompanyId(null);
+    setAnnounceUnavailableCompany(false);
+  };
   const [newCompanyName, setNewCompanyName] = useState(
     draft?.newCompanyName ?? "",
   );
@@ -1260,7 +1336,8 @@ function QuickPositionDialogPanel({
     if (!onDraftChange) return;
     onDraftChange({
       companyMode,
-      existingCompanyId,
+      // A gone company stays in the draft until another is chosen.
+      existingCompanyId: unavailableCompanyId ?? existingCompanyId,
       newCompanyName,
       newCompanyLocation,
       title,
@@ -1273,6 +1350,7 @@ function QuickPositionDialogPanel({
     onDraftChange,
     companyMode,
     existingCompanyId,
+    unavailableCompanyId,
     newCompanyName,
     newCompanyLocation,
     title,
@@ -1372,6 +1450,7 @@ function QuickPositionDialogPanel({
     setCompaniesLoading(true);
     setLoadMoreError(null);
     setLoadingMoreCompanies(false);
+    setAnnounceUnavailableCompany(false);
 
     void (async () => {
       try {
@@ -1383,9 +1462,45 @@ function QuickPositionDialogPanel({
         );
         if (isStale()) return;
         let items = deduplicateActiveCompanies(list.items);
+        // Only the unfiltered list settles the saved company: a search shows
+        // what matches, and the saved company waits for the list to return.
+        const savedCompanyId =
+          debouncedCompanySearch === "" ? savedCompanyIdRef.current : null;
+        // A company the user chooses while this load waits settles the saved
+        // one: the outcome read for it is then not applied over that choice.
+        const savedCompanyPending = () =>
+          savedCompanyId !== null &&
+          savedCompanyIdRef.current === savedCompanyId;
+        let savedCompany: Company | null = null;
+        let savedCompanyGone = false;
+        if (savedCompanyId !== null) {
+          savedCompany =
+            items.find((item) => item.id === savedCompanyId) ?? null;
+          if (savedCompany === null) {
+            try {
+              const saved = await repo.get(savedCompanyId, controller.signal);
+              if (isStale()) return;
+              if (saved.archived_at === null) {
+                savedCompany = saved;
+                items = deduplicateActiveCompanies([saved, ...items]);
+              } else {
+                savedCompanyGone = true;
+              }
+            } catch (savedError: unknown) {
+              if (isStale()) return;
+              // A lost connection is a failed list with its retry, not a
+              // company that is gone; once settled, neither matters.
+              if (savedCompanyPending()) {
+                if (!isCompanyUnavailable(savedError)) throw savedError;
+                savedCompanyGone = true;
+              }
+            }
+          }
+        }
         if (
           debouncedCompanySearch === "" &&
           defaultCompanyId &&
+          !(savedCompanyGone && savedCompanyId === defaultCompanyId) &&
           !items.some((item) => item.id === defaultCompanyId)
         ) {
           try {
@@ -1412,8 +1527,36 @@ function QuickPositionDialogPanel({
         setCompaniesNextAfter(list.next_after ?? null);
         setCompanyConstraints(list.constraints);
 
+        if (!savedCompanyPending()) {
+          // Settled by the user meanwhile: the usual choice below keeps it.
+          savedCompany = null;
+          savedCompanyGone = false;
+        }
+        if (savedCompany !== null) {
+          // Held like a company picked from search, so later lists keep it.
+          savedCompanyIdRef.current = null;
+          selectedCompanyRef.current = savedCompany;
+          setSelectedCompanyOption({
+            id: savedCompany.id,
+            name: savedCompany.name,
+          });
+        } else if (savedCompanyGone && savedCompanyId !== null) {
+          savedCompanyIdRef.current = null;
+          unavailableCompanyIdRef.current = savedCompanyId;
+          setUnavailableCompanyId(savedCompanyId);
+          setAnnounceUnavailableCompany(true);
+        }
+        const restoredCompanyId = savedCompany?.id ?? null;
+        // Until the user chooses again, no company is picked for them.
+        const keepUnchosen = unavailableCompanyIdRef.current !== null;
+
         if (debouncedCompanySearch === "") {
-          if (items.length > 0) {
+          if (restoredCompanyId !== null) {
+            setExistingCompanyId(restoredCompanyId);
+          } else if (keepUnchosen) {
+            setExistingCompanyId("");
+            if (items.length === 0 && canCreateCompany) setCompanyMode("new");
+          } else if (items.length > 0) {
             setExistingCompanyId((current) => {
               const preferredId = selectedCompanyOptionRef.current?.id;
               if (
@@ -1449,9 +1592,10 @@ function QuickPositionDialogPanel({
             if (preferredId && items.some((item) => item.id === preferredId)) {
               return preferredId;
             }
-            return current && items.some((item) => item.id === current)
-              ? current
-              : (items[0]?.id ?? "");
+            if (current && items.some((item) => item.id === current)) {
+              return current;
+            }
+            return keepUnchosen ? "" : (items[0]?.id ?? "");
           });
         }
         setCompaniesLoading(false);
@@ -1798,6 +1942,7 @@ function QuickPositionDialogPanel({
     setAdvancedOpen(false);
     setSelectedCompanyOption(null);
     selectedCompanyRef.current = null;
+    settleSavedCompany();
     // The reset reopens the company step, so its list is read afresh; the load
     // then picks the company, or switches to a new company when none is active.
     setCompanyMode("existing");
@@ -1841,7 +1986,10 @@ function QuickPositionDialogPanel({
           ? "Đang tải danh sách công ty..."
           : loadingMoreCompanies
             ? "Đang tải thêm danh sách công ty..."
-            : (companiesError ?? "");
+            : (companiesError ??
+              (savedCompanyUnavailable && announceUnavailableCompany
+                ? SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[effectiveCompanyMode]
+                : ""));
 
   return (
     <dialog
@@ -1883,6 +2031,7 @@ function QuickPositionDialogPanel({
         companiesNextAfter={companiesNextAfter}
         loadingMoreCompanies={loadingMoreCompanies}
         loadMoreError={loadMoreError}
+        savedCompanyUnavailable={savedCompanyUnavailable}
         defaultCompanyId={defaultCompanyId}
         companyMode={effectiveCompanyMode}
         existingCompanyId={existingCompanyId}
@@ -1946,12 +2095,20 @@ function QuickPositionDialogPanel({
           setCompanyMode("existing");
           setSelectedCompanyOption(null);
           selectedCompanyRef.current = null;
+          settleSavedCompany();
           setExistingCompanyId(defaultCompanyId ?? "");
         }}
         onCompanyModeChange={(mode) => {
           // A failed list stays reported in both modes, each with its retry.
           setCompanyMode(mode);
-          if (mode === "existing" && !existingCompanyId && companies[0]) {
+          // The notice on screen follows the mode; the line is not reread.
+          setAnnounceUnavailableCompany(false);
+          if (
+            mode === "existing" &&
+            !existingCompanyId &&
+            !savedCompanyUnavailable &&
+            companies[0]
+          ) {
             setExistingCompanyId(companies[0].id);
           }
           if (error?.step === "company") setError(null);
@@ -1962,6 +2119,7 @@ function QuickPositionDialogPanel({
             setSelectedCompanyOption(null);
             selectedCompanyRef.current = null;
           } else {
+            settleSavedCompany();
             const picked =
               companies.find((item) => item.id === value) ??
               (selectedCompanyRef.current?.id === value

@@ -2477,3 +2477,100 @@ test("SSR quick position: a failed company list keeps its retry mounted while it
     assert.equal(statusOf(reloading), "Đang tải danh sách công ty...");
   }
 });
+
+test("SSR quick position: a kept company that is gone is not replaced; the user is told and chooses again", () => {
+  const title = "Công ty đã chọn trước đó không còn khả dụng";
+  const announcement = `${title}. Hãy chọn lại công ty khách hàng.`;
+  const statusOf = (html) =>
+    /<div class="sr-only" role="status" aria-live="polite">([^<]*)<\/div>/u.exec(
+      html,
+    )?.[1];
+  const submitOf = (html) =>
+    extractElementsByTag(html, "button").find(
+      (el) => el.attrs.type === "submit",
+    );
+  const render = (overrides) =>
+    renderWithUi(
+      React.createElement(
+        QuickPositionFormContent,
+        baseFormProps({
+          existingCompanyId: "",
+          savedCompanyUnavailable: true,
+          ...overrides,
+        }),
+      ),
+    );
+
+  const gone = render({});
+  assert.ok(gone.includes(title), "the notice names what happened");
+  assert.ok(gone.includes("Hãy chọn lại công ty khách hàng"));
+  assert.equal(statusOf(gone), announcement, "the status line reads it once");
+  assert.equal(
+    countRole(gone, "alert"),
+    0,
+    "the notice does not repeat the status line",
+  );
+  assert.equal(
+    submitOf(gone)?.attrs["aria-disabled"],
+    "true",
+    "no position is created until a company is chosen",
+  );
+  const select = extractElementsByTag(gone, "select")[0];
+  assert.ok(select, "the active companies stay on offer");
+  assert.ok(
+    /<option value="" selected="">Chọn công ty khách hàng<\/option>/u.test(
+      gone,
+    ),
+    "no other company is selected in its place",
+  );
+
+  // Choosing a company again clears the notice and the block.
+  const chosen = render({
+    existingCompanyId: "comp-2",
+    savedCompanyUnavailable: false,
+  });
+  assert.equal(chosen.includes(title), false);
+  assert.notEqual(submitOf(chosen)?.attrs["aria-disabled"], "true");
+  assert.equal(statusOf(chosen), "");
+
+  // A new company does not depend on the gone one.
+  const newMode = render({
+    companyMode: "new",
+    newCompanyName: "Công ty Mới",
+  });
+  assert.ok(newMode.includes(title));
+  assert.notEqual(submitOf(newMode)?.attrs["aria-disabled"], "true");
+  // The hint matches the screen: there is nothing to choose again here.
+  assert.equal(newMode.includes("Hãy chọn lại công ty khách hàng"), false);
+  assert.ok(newMode.includes("Vị trí sẽ thuộc công ty mới bạn nhập bên dưới."));
+  assert.equal(
+    statusOf(newMode),
+    `${title}. Vị trí sẽ thuộc công ty mới bạn nhập.`,
+  );
+  // Switched to a new company because no active company is left.
+  const noneLeft = render({
+    companies: [],
+    companyMode: "new",
+  });
+  assert.ok(noneLeft.includes(title));
+  assert.equal(noneLeft.includes("Hãy chọn lại công ty khách hàng"), false);
+
+  // A locked company step has its company already; nothing is said.
+  const locked = render({
+    checkpoint: {
+      ...createQuickCreateCheckpoint(makeKeyGenerator("gone")),
+      companyId: "comp-created",
+      companyName: "Công ty Đã Tạo",
+    },
+  });
+  assert.equal(locked.includes(title), false);
+  assert.equal(statusOf(locked), "");
+
+  // A list failure is read before it; the retry still blocks submit.
+  const failed = render({
+    companies: [],
+    companiesError: "Danh sách công ty tạm thời không tải được.",
+  });
+  assert.equal(statusOf(failed), "Danh sách công ty tạm thời không tải được.");
+  assert.equal(submitOf(failed)?.attrs["aria-disabled"], "true");
+});
