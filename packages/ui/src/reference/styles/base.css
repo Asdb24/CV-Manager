@@ -1,4 +1,8 @@
 /* Base: global element rules and the skip link, shared by every surface. */
+/* Tag rules are written tag:where(:not([data-cv-primitive])): :where() adds no
+   specificity, so every unmarked element gets exactly the origin/main result, and the
+   redesign primitives (data-cv-primitive) keep their own Tailwind styles.
+   tests/ui-components.mjs compares each rule with tests/fixtures/ui-baseline/base.main.css. */
 * {
   box-sizing: border-box;
 }
@@ -6,60 +10,60 @@ body {
   font-size: 16px;
   line-height: 1.6;
 }
-button,
-input,
-select,
-textarea {
+button:where(:not([data-cv-primitive])),
+input:where(:not([data-cv-primitive])),
+select:where(:not([data-cv-primitive])),
+textarea:where(:not([data-cv-primitive])) {
   font: inherit;
 }
-button {
+button:where(:not([data-cv-primitive])) {
   cursor: pointer;
 }
-button:disabled {
+button:where(:not([data-cv-primitive])):disabled {
   cursor: default;
 }
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+button:where(:not([data-cv-primitive])):focus-visible,
+a:where(:not([data-cv-primitive])):focus-visible,
+input:where(:not([data-cv-primitive])):focus-visible,
+select:where(:not([data-cv-primitive])):focus-visible,
+textarea:where(:not([data-cv-primitive])):focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 3px;
 }
-button,
+button:where(:not([data-cv-primitive])),
 [data-slot="button"],
-select,
-input {
+select:where(:not([data-cv-primitive])),
+input:where(:not([data-cv-primitive])) {
   min-height: 44px;
 }
-button {
+button:where(:not([data-cv-primitive])) {
   white-space: normal;
 }
-p {
+p:where(:not([data-cv-primitive])) {
   margin: 8px 0 16px;
 }
-h1,
-h2,
-h3,
-h4 {
+h1:where(:not([data-cv-primitive])),
+h2:where(:not([data-cv-primitive])),
+h3:where(:not([data-cv-primitive])),
+h4:where(:not([data-cv-primitive])) {
   line-height: 1.35;
   letter-spacing: 0;
   overflow-wrap: anywhere;
 }
-h1 {
+h1:where(:not([data-cv-primitive])) {
   font-size: 30px;
   font-weight: 650;
   margin: 8px 0;
 }
-h2 {
+h2:where(:not([data-cv-primitive])) {
   font-size: 20px;
   font-weight: 650;
 }
-h3 {
+h3:where(:not([data-cv-primitive])) {
   font-size: 17px;
   font-weight: 650;
 }
-small {
+small:where(:not([data-cv-primitive])) {
   font-size: 14px;
 }
 svg {
@@ -71,7 +75,7 @@ aside,
 div {
   min-width: 0;
 }
-select {
+select:where(:not([data-cv-primitive])) {
   background: var(--card);
   color: var(--foreground);
   border: 1px solid var(--input);
@@ -131,7 +135,7 @@ select {
 .skip-link:focus {
   top: 12px;
 }
-button:hover:not(:disabled) {
+button:where(:not([data-cv-primitive])):hover:not(:disabled) {
   filter: brightness(0.94);
 }
 @media (prefers-reduced-motion: reduce) {

@@ -36,6 +36,149 @@ import {
 export { Button, Text };
 export * from "./controls";
 export * from "./presentation";
+/*
+ * Redesign primitives (./components/ui/*). How they stay apart from the current screens:
+ * - every data-slot starts with "cv-", so selectors for the old [data-slot="..."] names
+ *   never match them;
+ * - the parts that render a globally styled tag (button, input, select, textarea, a,
+ *   h1-h4, p, small) with their own focus, size and type classes carry data-cv-primitive
+ *   (Button, inputs, triggers with their own styles, the accordion header, titles and
+ *   descriptions), and the global tag rules in reference/styles/base.css and styles.css are
+ *   written as tag:where(:not([data-cv-primitive])), which keeps their specificity and their
+ *   effect on every unmarked element;
+ * - parts with no focus or size classes of their own are deliberately left unmarked and keep
+ *   the global rules (44px floor, 3px outline): PopoverTrigger, Badge, and the Radix triggers
+ *   and closes re-exported as-is (DialogTrigger/Close, SheetTrigger/Close, AlertDialogTrigger,
+ *   DropdownMenuTrigger, TooltipTrigger). Use them with asChild around a Button, which brings
+ *   its own marker. The close buttons inside DialogContent, DialogFooter and SheetContent are
+ *   Buttons, so they are marked.
+ * Known limit, for the AppShell step: class-scoped descendant rules still reach a primitive
+ * placed inside them, e.g. ".sidebar button", ".empty-content p", ".public-main h1" in
+ * styles.css and the ".new-workspace ..." rules in reference/styles/{workspace,screens,details}.css.
+ * They are unlayered, so they beat Tailwind's @layer utilities. The AppShell step must
+ * render primitives outside those containers or scope those rules before using them there.
+ */
+export { cn } from "./lib/utils";
+export { BrandLogo, type BrandLogoProps } from "./components/BrandLogo";
+export {
+  StateNotice as UiStateNotice,
+  type StateNoticeKind,
+  type StateNoticeProps,
+} from "./components/StateNotice";
+export {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "./components/ui/accordion";
+export {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "./components/ui/alert-dialog";
+export { Badge, badgeVariants, type BadgeProps } from "./components/ui/badge";
+export {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "./components/ui/breadcrumb";
+export { buttonVariants, type ButtonProps } from "./components/ui/button";
+export {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "./components/ui/card";
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+} from "./components/ui/dialog";
+export {
+  DonutChart,
+  computeDonutArcs,
+  type DonutArcGeometry,
+  type DonutChartProps,
+  type DonutSegment,
+} from "./components/ui/donut-chart";
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./components/ui/dropdown-menu";
+export { InfoHint, type InfoHintProps } from "./components/ui/info-hint";
+export { Label } from "./components/ui/label";
+export {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
+} from "./components/ui/popover";
+export { Progress } from "./components/ui/progress";
+export {
+  Select as SelectRoot,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectScrollDownButton,
+  SelectScrollUpButton,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "./components/ui/select";
+export { Separator } from "./components/ui/separator";
+export {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "./components/ui/sheet";
+export { Switch } from "./components/ui/switch";
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./components/ui/table";
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
+export {
+  ToggleGroup,
+  ToggleGroupItem,
+  toggleGroupItemVariants,
+} from "./components/ui/toggle-group";
+export {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./components/ui/tooltip";
 
 const DARK_COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)";
 
