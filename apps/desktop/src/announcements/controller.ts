@@ -395,6 +395,7 @@ export class AnnouncementsController {
   private async loadFirstPage(options: {
     background: boolean;
     preserveItems: boolean;
+    rerun?: boolean;
   }): Promise<void> {
     if (
       this.disposed ||
@@ -408,7 +409,7 @@ export class AnnouncementsController {
       this.backgroundRerun = true;
       return;
     }
-    if (!options.background) {
+    if (!options.background && !options.rerun) {
       this.abortListRequests();
     }
 
@@ -431,6 +432,7 @@ export class AnnouncementsController {
     }
 
     let shouldRerun = false;
+    let rerunForeground = false;
     try {
       const page = await this.deps.client.list(
         { includeArchived: archived },
@@ -439,8 +441,12 @@ export class AnnouncementsController {
       if (this.isRunStale(ctrl.signal, authority, gen, this.listGen)) {
         return;
       }
-      if (options.background && this.hasMutationSince(startMutationGen)) {
-        this.backgroundRerun = true;
+      if (this.hasMutationSince(startMutationGen)) {
+        // A publish, mark-read or archive landed after this page was read:
+        // drop the page and read again. A user refresh reads again in the
+        // foreground so a failure is still shown.
+        if (options.background) this.backgroundRerun = true;
+        else rerunForeground = true;
       } else {
         if (options.background && this.usedLoadMore) {
           this.items = reconcileFirstAnnouncementPage(
@@ -488,7 +494,13 @@ export class AnnouncementsController {
       shouldRerun = this.takeBackgroundRerun(gen, authority);
     }
 
-    if (shouldRerun) {
+    if (rerunForeground) {
+      await this.loadFirstPage({
+        background: false,
+        preserveItems: this.items.length > 0,
+        rerun: true,
+      });
+    } else if (shouldRerun) {
       await this.refreshBackground();
     }
   }

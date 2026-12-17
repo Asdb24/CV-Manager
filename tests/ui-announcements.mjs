@@ -1078,3 +1078,76 @@ test("createAnnouncementsController guards background refresh against concurrent
   });
   ctrl.dispose();
 });
+
+test("a foreground refresh that started before a mutation drops its stale page, reloads, and still shows a failed reload", async () => {
+  let listCount = 0;
+  const pending = [];
+  const a1 = makeAnnouncement({ id: "a-1", title: "Tin 1" });
+  const client = {
+    async list() {
+      listCount += 1;
+      if (listCount === 1) {
+        return { items: [a1], has_more: false, next_before: null };
+      }
+      return new Promise((resolve, reject) => {
+        pending.push({ resolve, reject });
+      });
+    },
+    async create(payload) {
+      return {
+        announcement: makeAnnouncement({
+          id: "a-pub",
+          title: payload.title,
+          body: payload.body,
+        }),
+      };
+    },
+  };
+  const states = [];
+  const ctrl = createAnnouncementsController({
+    client,
+    onStateChange: (s) => states.push(s),
+  });
+  ctrl.syncContext({
+    authority: "auth-fg",
+    accessState: "ready",
+    canRead: true,
+    canManage: true,
+    blocked: false,
+    unreadAnnouncementsCount: 0,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    states.at(-1).items.map((x) => x.id),
+    ["a-1"],
+  );
+
+  // "Tải lại" starts, then a publish lands before the old page returns.
+  ctrl.refresh();
+  ctrl.setTitle("Mới đăng");
+  ctrl.setBody("Nội dung mới");
+  await ctrl.publish();
+  const afterPublish = states.length;
+  assert.equal(states.at(-1).items[0].id, "a-pub");
+
+  pending.shift().resolve({ items: [a1], has_more: false, next_before: null });
+  await new Promise((r) => setTimeout(r, 20));
+  for (const s of states.slice(afterPublish)) {
+    assert.equal(
+      s.items.some((x) => x.id === "a-pub"),
+      true,
+      "the stale page must never hide the item just published",
+    );
+  }
+  assert.equal(listCount, 3, "the refresh reloads once after the mutation");
+
+  // The reload is still the user's refresh: a failure is shown, not hidden.
+  pending.shift().reject(new Error("mạng lỗi"));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    states.at(-1).listError,
+    "Chưa tải được danh sách thông báo chung.",
+  );
+  assert.equal(states.at(-1).refreshing, false);
+  ctrl.dispose();
+});
