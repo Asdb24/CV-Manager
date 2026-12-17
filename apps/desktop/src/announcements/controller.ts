@@ -448,13 +448,22 @@ export class AnnouncementsController {
         if (options.background) this.backgroundRerun = true;
         else rerunForeground = true;
       } else {
-        if (options.background && this.usedLoadMore) {
+        if (options.background && (this.usedLoadMore || this.loadingMore)) {
+          // Older pages are shown or one is in flight from the current
+          // cursor: keep the items past the fresh page so that page still
+          // joins the list without a gap.
           this.items = reconcileFirstAnnouncementPage(
             page.items,
             this.items,
             page.has_more,
           );
           if (!page.has_more) {
+            // The whole list fits on the first page: an older page still in
+            // flight is stale and is dropped.
+            this.loadMoreCtrl?.abort();
+            this.loadMoreCtrl = null;
+            this.loadMoreGen += 1;
+            this.loadingMore = false;
             this.hasMore = false;
             this.nextBefore = null;
             this.usedLoadMore = false;

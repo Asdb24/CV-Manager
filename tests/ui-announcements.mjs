@@ -1151,3 +1151,97 @@ test("a foreground refresh that started before a mutation drops its stale page, 
   assert.equal(states.at(-1).refreshing, false);
   ctrl.dispose();
 });
+
+test("a background refresh during the first load-more keeps the page boundary and drops a stale older page", async () => {
+  const at = (n) => `2026-12-15T0${n}:00:00Z`;
+  const ann = (n) =>
+    makeAnnouncement({ id: `a-${n}`, title: `Tin ${n}`, created_at: at(n) });
+  const pendingOlder = [];
+  const firstPages = [
+    {
+      items: [ann(6), ann(5)],
+      has_more: true,
+      next_before: { at: at(5), id: "a-5" },
+    },
+    // A new announcement moved the first-page boundary from a-5 to a-6.
+    {
+      items: [ann(7), ann(6)],
+      has_more: true,
+      next_before: { at: at(6), id: "a-6" },
+    },
+    // Older items were deleted elsewhere: everything now fits on one page.
+    { items: [ann(7), ann(6)], has_more: false, next_before: null },
+  ];
+  const client = {
+    async list(options) {
+      if (options.before) {
+        return new Promise((resolve) => pendingOlder.push(resolve));
+      }
+      return firstPages.shift();
+    },
+  };
+  let state = null;
+  const ctrl = createAnnouncementsController({
+    client,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-boundary",
+    accessState: "ready",
+    canRead: true,
+    canManage: false,
+    blocked: false,
+    unreadAnnouncementsCount: 0,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-6", "a-5"],
+  );
+
+  const more = ctrl.loadMore(false);
+  await ctrl.refreshBackground();
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-7", "a-6", "a-5"],
+    "the boundary item stays while the older page loads",
+  );
+  assert.equal(state.loadingMore, true);
+  pendingOlder.shift()({
+    items: [ann(4), ann(3)],
+    has_more: true,
+    next_before: { at: at(3), id: "a-3" },
+  });
+  await more;
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-7", "a-6", "a-5", "a-4", "a-3"],
+    "no announcement is lost at the old boundary",
+  );
+  assert.equal(state.hasMore, true);
+
+  // Second round: the refresh says the first page is the whole list, so an
+  // older page read from the old cursor must not bring removed items back.
+  const stale = ctrl.loadMore(false);
+  await ctrl.refreshBackground();
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-7", "a-6"],
+  );
+  assert.equal(state.loadingMore, false);
+  assert.equal(state.hasMore, false);
+  pendingOlder.shift()({
+    items: [ann(2), ann(1)],
+    has_more: false,
+    next_before: null,
+  });
+  await stale;
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-7", "a-6"],
+  );
+  assert.equal(state.hasMore, false);
+  ctrl.dispose();
+});
