@@ -29,6 +29,7 @@ import { DesktopAccess } from "./companies/access";
 import { CandidateArea } from "./candidates";
 import { candidateAdapter } from "./candidate-adapter";
 import { StaffAccounts } from "./accounts";
+import { staffLabel } from "./accounts/view";
 import { ReviewStart } from "./unavailable-views";
 import { ComparePage } from "./compare/page";
 import { parseCompareTarget, type CompareTarget } from "./compare/model";
@@ -251,7 +252,7 @@ function Shell() {
     <StaffFrame
       route={page}
       navigate={navigate}
-      account={snapshot.identity?.login_name ?? null}
+      account={snapshot.identity ? staffLabel(snapshot.identity) : null}
       role={role}
       connection={connection}
       notice={
@@ -307,7 +308,7 @@ function Shell() {
             <OverviewDesk
               session={access.session}
               navigate={navigate}
-              account={snapshot.identity?.login_name ?? ""}
+              account={snapshot.identity ? staffLabel(snapshot.identity) : ""}
               role={role}
               connection={connection}
             />
@@ -323,6 +324,12 @@ function Shell() {
                 <dl>
                   <dt>Tài khoản</dt>
                   <dd>{snapshot.identity?.login_name}</dd>
+                  {snapshot.identity?.display_name && (
+                    <>
+                      <dt>Tên hiển thị</dt>
+                      <dd>{snapshot.identity.display_name}</dd>
+                    </>
+                  )}
                   <dt>Vai trò</dt>
                   <dd>{role}</dd>
                   <dt>Dữ liệu</dt>

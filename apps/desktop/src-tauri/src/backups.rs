@@ -45,8 +45,10 @@ static HISTORY_LOCK: Mutex<()> = Mutex::new(());
 
 const RESTORE_CONFIRM: &str = "Khôi phục dữ liệu từ bản sao lưu này?\n\n{folder}\n\n\
 Toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) sẽ bị thay bằng dữ liệu lúc \
-sao lưu. Mọi việc làm sau thời điểm đó sẽ mất, kể cả tài khoản mới, mật khẩu đã đổi hay tài \
-khoản đã khóa; hãy làm lại sau khi khôi phục. Những lần xóa ứng viên, rút đồng ý, thu hồi \
+sao lưu. Mọi việc làm sau thời điểm đó sẽ mất, kể cả tài khoản mới, mật khẩu đã đặt lại hay \
+tài khoản đã khóa; hãy làm lại sau khi khôi phục. Mật khẩu đã đặt lại vì bị lộ sẽ dùng được \
+trở lại: trước khi khôi phục, ghi lại những tài khoản đã đặt lại mật khẩu sau thời điểm sao \
+lưu để đặt lại lần nữa. Những lần xóa ứng viên, rút đồng ý, thu hồi \
 chính sách, và những tin nhắn, thông báo quản trị viên đã xóa sau thời điểm đó thì không mất: \
 ứng dụng làm lại chúng, nên tin nhắn và thông báo đã xóa không quay lại.\n\n\
 Ứng dụng sẽ đóng ngay. Lần mở sau, ứng dụng khôi phục rồi mọi người đăng nhập lại. Ứng dụng \
@@ -54,8 +56,9 @@ không có nút hoàn tác việc này.";
 const RESTORE_CLOSING: &str = "Đã ghi yêu cầu khôi phục. Ứng dụng sẽ đóng bây giờ.\n\n\
 Hãy mở lại ứng dụng để khôi phục. Việc này có thể mất vài phút; đừng tắt máy trong lúc đó.";
 const RESTORED: &str = "Đã khôi phục dữ liệu như lúc sao lưu. Mọi người cần đăng nhập lại.\n\n\
-Những thay đổi tài khoản sau thời điểm sao lưu (tài khoản mới, mật khẩu đã đổi, tài khoản đã \
-khóa) cần làm lại.";
+Những thay đổi tài khoản sau thời điểm sao lưu (tài khoản mới, mật khẩu đã đặt lại, tài khoản \
+đã khóa) cần làm lại. Hãy đặt lại lần nữa mật khẩu của những tài khoản đã đặt lại sau thời điểm \
+sao lưu, nhất là mật khẩu từng bị lộ.";
 
 /// A folder typed in the panel, as the runtime gets it: a full path on a drive or a network
 /// share. A relative path would be read against the installation folder, a device path

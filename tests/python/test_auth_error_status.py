@@ -48,6 +48,11 @@ from cv_foundation.database import PersistenceError
         (PersistenceError("COMPANY_CONFIGURATION_INVALID"), (500, "INTERNAL_ERROR")),
         (PersistenceError("DATABASE_MIGRATIONS_REQUIRED"), (503, "DATABASE_MIGRATIONS_REQUIRED")),
         (PersistenceError("REVISION_CONFLICT"), (409, "REVISION_CONFLICT")),
+        # 0062: staff password reset and sessions.
+        (PersistenceError("STAFF_INPUT_INVALID"), (422, "STAFF_INPUT_INVALID")),
+        (PersistenceError("STAFF_NOT_FOUND"), (404, "STAFF_NOT_FOUND")),
+        (PersistenceError("STAFF_SELF_ACCESS_DENIED"), (403, "STAFF_SELF_ACCESS_DENIED")),
+        (AuthenticationError("STAFF_SELF_ACCESS_DENIED"), (403, "STAFF_SELF_ACCESS_DENIED")),
     ],
 )
 def test_failure_status(error: Exception, expected: tuple[int, str]) -> None:
@@ -64,6 +69,9 @@ def test_failure_status(error: Exception, expected: tuple[int, str]) -> None:
         (PersistenceError("ACCESS_DENIED"), False),
         (PersistenceError("COMPANY_ACCESS_DENIED"), False),
         (PersistenceError("DATABASE_UNAVAILABLE"), False),
+        # Refusing an administrator's action on their own account keeps them signed in.
+        (PersistenceError("STAFF_SELF_ACCESS_DENIED"), False),
+        (AuthenticationError("STAFF_SELF_ACCESS_DENIED"), False),
     ],
 )
 def test_session_lost(error: Exception, lost: bool) -> None:
@@ -102,3 +110,21 @@ def test_unclassified_sqlstate_is_retryable_only_when_availability_failed(
     assert _unclassified(sqlstate) == code
     expected = (503, code) if code == "DATABASE_UNAVAILABLE" else (500, "INTERNAL_ERROR")
     assert classify(PersistenceError(code)) == expected
+
+
+def test_staff_codes_come_from_their_sqlstates() -> None:
+    from types import SimpleNamespace
+
+    from cv_api.errors import message
+    from cv_foundation.database import _safe_error
+
+    for sqlstate, code in (
+        ("P1981", "STAFF_INPUT_INVALID"),
+        ("P1982", "STAFF_NOT_FOUND"),
+        ("P1983", "STAFF_SELF_ACCESS_DENIED"),
+    ):
+        error = SimpleNamespace(sqlstate=sqlstate, diag=SimpleNamespace(message_primary=code))
+        assert str(_safe_error(error)) == code  # type: ignore[arg-type]
+    assert message(403, "STAFF_SELF_ACCESS_DENIED") == (
+        "Không thể làm thao tác này với chính tài khoản của bạn."
+    )
