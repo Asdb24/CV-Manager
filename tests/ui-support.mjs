@@ -1388,3 +1388,91 @@ test("createSupportController guards read_seq when gap before sent seq exists (R
   );
   ctrl.dispose();
 });
+
+test("an older-history page requested before a poll reset the cursor is never merged across the gap", async () => {
+  let nearBottom = false;
+  let latestCalls = 0;
+  const olderCalls = [];
+  const pendingOlder = [];
+  const msgs = (...seqs) =>
+    seqs.map((seq) => makeMsg({ id: `m-${seq}`, seq, body: `Tin ${seq}` }));
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 41 })] };
+    },
+    async listMessages(_staffUserId, options) {
+      if (options.before != null) {
+        olderCalls.push(options.before);
+        if (olderCalls.length === 1) {
+          return { items: msgs(20, 21), has_more: true, next_before: 20 };
+        }
+        return new Promise((resolve) => pendingOlder.push(resolve));
+      }
+      latestCalls += 1;
+      return latestCalls === 1
+        ? { items: msgs(30, 31), has_more: true, next_before: 30 }
+        : { items: msgs(40, 41), has_more: true, next_before: 40 };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  let state = null;
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "hidden",
+    getIsNearBottom: () => nearBottom,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-gap",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  nearBottom = false;
+  await ctrl.loadOlder(false);
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [20, 21, 30, 31],
+  );
+  assert.equal(state.nextBefore, 20);
+
+  // The user asks for more history, then returns to the bottom; a poll trims
+  // the history to the latest page and resets the cursor before it answers.
+  const older = ctrl.loadOlder(false);
+  nearBottom = true;
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [40, 41],
+  );
+  assert.equal(state.nextBefore, 40);
+
+  pendingOlder.shift()({
+    items: msgs(10, 11),
+    has_more: true,
+    next_before: 10,
+  });
+  await older;
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [40, 41],
+    "the old page must not be merged across the hidden gap",
+  );
+  assert.equal(state.nextBefore, 40);
+  assert.equal(state.messages.loadingMore, false);
+
+  // The next request for history continues from the new cursor.
+  void ctrl.loadOlder(false);
+  assert.equal(olderCalls.at(-1), 40);
+  ctrl.dispose();
+});

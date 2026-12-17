@@ -626,6 +626,11 @@ export class SupportController {
         announcementNonce: nextAnnouncementNonce,
       };
       if (arrival.resetCursor) {
+        // The history cursor starts over: an older page still in flight was
+        // read from the old cursor and would leave a hidden gap if merged.
+        this.olderCtrl?.abort();
+        this.olderCtrl = null;
+        this.olderGen += 1;
         this.nextBefore = page.next_before;
       }
       this.emit();
