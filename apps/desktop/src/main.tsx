@@ -1,4 +1,5 @@
 import {
+  useCallback,
   StrictMode,
   Suspense,
   lazy,
@@ -9,6 +10,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  readStaffAccess,
+  staffAuthorityKey,
+  StaffAccessUnavailable,
+  type StaffAccess,
+} from "@cv/api-client/company";
 import { UIProvider } from "@cv/ui";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import {
@@ -39,6 +46,16 @@ import "./reference-live.css";
 import { OverviewDesk } from "./overview";
 import { PdfUploads } from "./documents/uploads";
 import { ScreeningBoardPage } from "./screening/board";
+import { SupportWorkspace } from "./support/workspace";
+import {
+  hasUnreadPermissions,
+  useSupportUnread,
+} from "./support/unread-poller";
+import {
+  createShellAccessRetryController,
+  type ShellAccessRetryController,
+} from "./support/shell-access-retry";
+import { AnnouncementsWorkspace } from "./announcements/workspace";
 import { formatTimestamp, staffRoleLabel } from "./format";
 import { dataRefreshMs, developmentProfile } from "./refresh";
 import { clientConfiguration } from "./client-configuration";
@@ -65,6 +82,7 @@ type Navigation = {
   /** `#compare/<positionId>/<a,b,c>`; a bare `#compare` lists applications to pick. */
   compare: CompareTarget;
   runId: string | null;
+  supportThreadId: string | null;
 };
 /** The hash is the single source of route truth; state is always parsed from it. */
 function parseRoute(hash: string): Navigation {
@@ -93,6 +111,7 @@ function parseRoute(hash: string): Navigation {
         ? parseCompareTarget(encoded, rest)
         : { positionId: null, applicationIds: [] },
     runId: named === "screening" ? id : null,
+    supportThreadId: named === "support" ? id : null,
   };
 }
 function readRoute(): Navigation {
@@ -238,6 +257,172 @@ function Shell() {
   function selectCandidate(id: string | null) {
     go(candidateHash(id));
   }
+  function selectSupportThread(
+    id: string | null,
+    options?: { replace?: boolean },
+  ) {
+    const hash = id ? `support/${encodeURIComponent(id)}` : "support";
+    if (options?.replace) {
+      if (window.location.hash !== `#${hash}`) {
+        window.history.replaceState(null, "", `#${hash}`);
+      }
+      setNavigation(parseRoute(hash));
+      return;
+    }
+    go(hash);
+  }
+  const authorityKey =
+    snapshot.identity && access.session
+      ? staffAuthorityKey(access.session)
+      : null;
+  const [shellAccess, setShellAccess] = useState<{
+    authority: string | null;
+    state: "loading" | "ready" | "error";
+    value: StaffAccess | null;
+    errorMessage: string;
+  }>({
+    authority: null,
+    state: "loading",
+    value: null,
+    errorMessage: "",
+  });
+  const refreshShellAccess = useCallback(
+    async (signal?: AbortSignal): Promise<StaffAccess | null> => {
+      const currentSession = access.session;
+      const key = currentSession ? staffAuthorityKey(currentSession) : null;
+      if (!currentSession || !key) {
+        setShellAccess({
+          authority: null,
+          state: "loading",
+          value: null,
+          errorMessage: "",
+        });
+        return null;
+      }
+      const ownController = signal ? null : new AbortController();
+      const effectiveSignal =
+        signal ?? ownController?.signal ?? new AbortController().signal;
+      try {
+        const value = await readStaffAccess(currentSession, effectiveSignal);
+        setShellAccess({
+          authority: key,
+          state: "ready",
+          value,
+          errorMessage: "",
+        });
+        return value;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return null;
+        }
+        if (err instanceof StaffAccessUnavailable && err.status === 401) {
+          void access.recheck();
+        }
+        setShellAccess((prev) =>
+          prev.authority === key && prev.value
+            ? prev
+            : {
+                authority: key,
+                state: "error",
+                value: null,
+                errorMessage: "Chưa kiểm tra được quyền truy cập.",
+              },
+        );
+        return null;
+      }
+    },
+    [],
+  );
+  const recheckAccess = useCallback(async () => {
+    const sessionValid = await access.recheck();
+    if (!sessionValid) return false;
+    return (await refreshShellAccess()) !== null;
+  }, [refreshShellAccess]);
+  useEffect(() => {
+    if (!authorityKey) {
+      setShellAccess({
+        authority: null,
+        state: "loading",
+        value: null,
+        errorMessage: "",
+      });
+      return;
+    }
+    setShellAccess({
+      authority: authorityKey,
+      state: "loading",
+      value: null,
+      errorMessage: "",
+    });
+    const controller = new AbortController();
+    void refreshShellAccess(controller.signal);
+    const onFocus = () => {
+      void refreshShellAccess();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [authorityKey, refreshShellAccess]);
+  const activeShellAccess =
+    authorityKey && shellAccess.authority === authorityKey
+      ? shellAccess
+      : {
+          authority: authorityKey,
+          state: "loading" as const,
+          value: null,
+          errorMessage: "",
+        };
+  const shellRetryBlocked = Boolean(snapshot.message);
+  const shellRetryRef = useRef<ShellAccessRetryController | null>(null);
+  useEffect(() => {
+    const ctrl = createShellAccessRetryController({
+      retry: (signal) => refreshShellAccess(signal),
+    });
+    shellRetryRef.current = ctrl;
+    return () => {
+      ctrl.dispose();
+      if (shellRetryRef.current === ctrl) {
+        shellRetryRef.current = null;
+      }
+    };
+  }, [refreshShellAccess]);
+  useEffect(() => {
+    shellRetryRef.current?.sync({
+      authorityKey,
+      blocked: shellRetryBlocked,
+      accessState: activeShellAccess.state,
+      hasValue: Boolean(activeShellAccess.value),
+    });
+  }, [
+    refreshShellAccess,
+    authorityKey,
+    shellRetryBlocked,
+    activeShellAccess.state,
+    activeShellAccess.value,
+  ]);
+  const { unread, livePollTick, refreshNow } = useSupportUnread({
+    session: access.session ?? null,
+    permissions: activeShellAccess.value?.permissions ?? null,
+    authorityKey,
+    route: page,
+    blocked: !!snapshot.message,
+    onAccessRejected: async (status) => {
+      if (status === 403) {
+        const hasSession = () => Boolean(access.session);
+        const sessionValid = await access.recheck();
+        if (!hasSession()) return "stop";
+        if (!sessionValid) return "backoff";
+        const fresh = await refreshShellAccess();
+        if (!hasSession()) return "stop";
+        if (fresh && !hasUnreadPermissions(fresh.permissions)) return "stop";
+        return "backoff";
+      }
+      void recheckAccess();
+      return "stop";
+    },
+  });
   const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";
   // A message here is an outage: the access layer keeps rechecking on schedule.
   // Only a signed-in screen's message is an outage; setup and sign-in messages are answers.
@@ -262,6 +447,11 @@ function Shell() {
       }
       // The review screen puts the CV beside the assessment and needs the width.
       compactNavigation={page === "review" && !!navigation.applicationId}
+      permissions={activeShellAccess.value?.permissions ?? null}
+      unreadBadges={{
+        support: unread.messages,
+        announcements: unread.announcements,
+      }}
       logout={() => {
         void access.logout();
       }}
@@ -413,6 +603,48 @@ function Shell() {
                 <ReportsPage
                   session={access.session}
                   blocked={!!snapshot.message}
+                />
+              )}
+            </>
+          )}
+          {page === "support" && (
+            <>
+              <Heading
+                route={page}
+                description="Trao đổi trực tiếp giữa nhân viên tuyển dụng và quản trị viên trung tâm."
+              />
+              {access.session && (
+                <SupportWorkspace
+                  session={access.session}
+                  accessSnapshot={activeShellAccess.value}
+                  accessState={activeShellAccess.state}
+                  accessErrorMessage={activeShellAccess.errorMessage}
+                  selectedThreadId={navigation.supportThreadId}
+                  onSelectThread={selectSupportThread}
+                  blocked={!!snapshot.message}
+                  onAccessRecheck={recheckAccess}
+                  onUnreadChanged={refreshNow}
+                  livePollTick={livePollTick}
+                />
+              )}
+            </>
+          )}
+          {page === "announcements" && (
+            <>
+              <Heading
+                route={page}
+                description="Thông báo chính thức của trung tâm gửi tới các tài khoản nhân viên."
+              />
+              {access.session && (
+                <AnnouncementsWorkspace
+                  session={access.session}
+                  accessSnapshot={activeShellAccess.value}
+                  accessState={activeShellAccess.state}
+                  accessErrorMessage={activeShellAccess.errorMessage}
+                  blocked={!!snapshot.message}
+                  onAccessRecheck={recheckAccess}
+                  onUnreadChanged={refreshNow}
+                  unreadAnnouncementsCount={unread.announcements}
                 />
               )}
             </>
