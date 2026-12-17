@@ -195,6 +195,7 @@ export class SupportController {
   private threadsCtrl: AbortController | null = null;
   private threadsGen = 0;
   private threadsRerun = false;
+  private threadsMutationGen = 0;
 
   private messagesCtrl: AbortController | null = null;
   private messagesGen = 0;
@@ -466,6 +467,7 @@ export class SupportController {
     }
 
     const authority = this.ctx.authority;
+    const startMutationGen = this.threadsMutationGen;
     const gen = ++this.threadsGen;
     const ctrl = new AbortController();
     this.threadsCtrl = ctrl;
@@ -482,29 +484,35 @@ export class SupportController {
         return;
       }
 
-      this.threads = { status: "ready", items: res.items };
-      for (const item of res.items) {
-        this.lastReadByThread[item.staff_user_id] = Math.max(
-          this.lastReadByThread[item.staff_user_id] ?? 0,
-          item.read_seq,
-        );
-      }
-
-      const firstId = res.items[0]?.staff_user_id ?? null;
-      const shouldAutoLatch =
-        this.ctx.selectedThreadId === null &&
-        this.autoSelectedThreadId === null &&
-        firstId !== null;
-
-      if (shouldAutoLatch) {
-        this.autoSelectedThreadId = firstId;
-        this.emit();
-        this.deps.onSelectThread?.(firstId, { replace: true });
-        if (this.messages.status === "idle") {
-          void this.loadLatestMessages(firstId, true);
-        }
+      if (this.threadsMutationGen !== startMutationGen) {
+        // A mark-read landed after this list was read: its unread counts
+        // are older than the ones shown. Read the list again.
+        this.threadsRerun = true;
       } else {
-        this.emit();
+        this.threads = { status: "ready", items: res.items };
+        for (const item of res.items) {
+          this.lastReadByThread[item.staff_user_id] = Math.max(
+            this.lastReadByThread[item.staff_user_id] ?? 0,
+            item.read_seq,
+          );
+        }
+
+        const firstId = res.items[0]?.staff_user_id ?? null;
+        const shouldAutoLatch =
+          this.ctx.selectedThreadId === null &&
+          this.autoSelectedThreadId === null &&
+          firstId !== null;
+
+        if (shouldAutoLatch) {
+          this.autoSelectedThreadId = firstId;
+          this.emit();
+          this.deps.onSelectThread?.(firstId, { replace: true });
+          if (this.messages.status === "idle") {
+            void this.loadLatestMessages(firstId, true);
+          }
+        } else {
+          this.emit();
+        }
       }
     } catch (err) {
       if (
@@ -899,6 +907,7 @@ export class SupportController {
         this.lastReadByThread[staffUserId] ?? 0,
         res.read_seq,
       );
+      this.threadsMutationGen += 1;
       this.threads = {
         ...this.threads,
         items: this.threads.items.map((t) =>

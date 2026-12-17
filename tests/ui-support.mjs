@@ -1668,3 +1668,73 @@ test("a latest-message poll read before a send or delete never undoes it", async
   assert.deepEqual(seqs(), [1, 3]);
   ctrl.dispose();
 });
+
+test("a thread-list poll read before a mark-read never brings the unread count back", async () => {
+  const pendingThreads = [];
+  const pendingRead = [];
+  let threadCalls = 0;
+  let serverUnread = 1;
+  const thread = () =>
+    makeThread({
+      staff_user_id: "T1",
+      last_seq: 2,
+      read_seq: serverUnread ? 1 : 2,
+      unread: serverUnread,
+    });
+  const client = {
+    async listThreads() {
+      threadCalls += 1;
+      if (threadCalls === 1) return { items: [thread()] };
+      return new Promise((resolve) => pendingThreads.push(resolve));
+    },
+    async listMessages() {
+      return {
+        items: [makeMsg({ id: "m-1", seq: 1 }), makeMsg({ id: "m-2", seq: 2 })],
+        has_more: false,
+        next_before: null,
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return new Promise((resolve) =>
+        pendingRead.push(() => {
+          serverUnread = 0;
+          resolve({
+            staff_user_id: staffUserId,
+            read_seq: throughSeq,
+            unread: 0,
+          });
+        }),
+      );
+    },
+  };
+  const states = [];
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => true,
+    onStateChange: (s) => states.push(s),
+  });
+  ctrl.syncContext(supportCtx("auth-read"));
+  await new Promise((r) => setTimeout(r, 20));
+  const unread = () => states.at(-1).threads.items[0].unread;
+  assert.equal(unread(), 1);
+  assert.equal(pendingRead.length, 1, "opening the thread marks it read");
+
+  // A thread poll reads the list, then the mark-read commits first.
+  const staleList = { items: [thread()] };
+  ctrl.pollTick();
+  pendingRead.shift()();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(unread(), 0);
+  const mark = states.length;
+  pendingThreads.shift()(staleList);
+  await new Promise((r) => setTimeout(r, 20));
+  for (const s of states.slice(mark)) {
+    assert.equal(s.threads.items[0].unread, 0);
+  }
+  assert.equal(pendingThreads.length, 1, "the list is read again");
+  pendingThreads.shift()({ items: [thread()] });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(unread(), 0);
+  ctrl.dispose();
+});
