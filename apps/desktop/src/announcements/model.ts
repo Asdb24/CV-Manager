@@ -91,6 +91,17 @@ export function isStrictlyOlderAnnouncement(
   return item.id.toLowerCase() < cutoff.id.toLowerCase();
 }
 
+// True when the fresh first page shares an item with the list shown, so
+// the items past it join on without a gap. A page that shares none may have
+// left newer items unread between itself and the shown history.
+export function announcementPageOverlaps(
+  freshPage: readonly AnnouncementRecord[],
+  existing: readonly AnnouncementRecord[],
+): boolean {
+  const shown = new Set(existing.map((item) => item.id));
+  return freshPage.some((item) => shown.has(item.id));
+}
+
 export function reconcileFirstAnnouncementPage(
   freshPage: readonly AnnouncementRecord[],
   existing: readonly AnnouncementRecord[],

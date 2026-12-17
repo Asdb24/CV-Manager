@@ -1,5 +1,6 @@
 import { newIdempotencyKey as defaultNewIdempotencyKey } from "../support/model";
 import {
+  announcementPageOverlaps,
   classifyAnnouncementError,
   nextFocusTargetAfterAnnouncementRemoval,
   prependFreshAnnouncements,
@@ -448,7 +449,11 @@ export class AnnouncementsController {
         if (options.background) this.backgroundRerun = true;
         else rerunForeground = true;
       } else {
-        if (options.background && (this.usedLoadMore || this.loadingMore)) {
+        if (
+          options.background &&
+          (this.usedLoadMore || this.loadingMore) &&
+          (!page.has_more || announcementPageOverlaps(page.items, this.items))
+        ) {
           // Older pages are shown or one is in flight from the current
           // cursor: keep the items past the fresh page so that page still
           // joins the list without a gap.
@@ -470,7 +475,8 @@ export class AnnouncementsController {
           }
         } else {
           if (this.loadingMore) {
-            // A user refresh starts the list over from this page. An older
+            // A user refresh, or a background page that shares no item with
+            // the list shown, starts the list over from this page. An older
             // page asked for while it loaded uses the cursor of the list it
             // replaces and would join below a different last item, so it is
             // dropped; "Xem thêm" then reads on from the fresh cursor.

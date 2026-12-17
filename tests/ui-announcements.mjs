@@ -1246,6 +1246,84 @@ test("a background refresh during the first load-more keeps the page boundary an
   ctrl.dispose();
 });
 
+test("a background first page that shares no item with the shown history restarts pagination", async () => {
+  const at = (n) => `2026-12-15T${String(n).padStart(2, "0")}:00:00Z`;
+  const ann = (n) =>
+    makeAnnouncement({ id: `a-${n}`, title: `Tin ${n}`, created_at: at(n) });
+  const firstPages = [
+    {
+      items: [ann(4), ann(3)],
+      has_more: true,
+      next_before: { at: at(3), id: "a-3" },
+    },
+    // Five announcements arrived while the app was hidden: the fresh page
+    // no longer reaches a-4, and a-7 sits between it and the shown history.
+    {
+      items: [ann(9), ann(8)],
+      has_more: true,
+      next_before: { at: at(8), id: "a-8" },
+    },
+  ];
+  const olderCalls = [];
+  const client = {
+    async list(options) {
+      if (options.before) {
+        olderCalls.push(options.before.id);
+        if (options.before.id === "a-3") {
+          return {
+            items: [ann(2), ann(1)],
+            has_more: false,
+            next_before: null,
+          };
+        }
+        return {
+          items: [ann(7), ann(6)],
+          has_more: true,
+          next_before: { at: at(6), id: "a-6" },
+        };
+      }
+      return firstPages.shift();
+    },
+  };
+  let state = null;
+  const ctrl = createAnnouncementsController({
+    client,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-boundary",
+    accessState: "ready",
+    canRead: true,
+    canManage: false,
+    blocked: false,
+    unreadAnnouncementsCount: 0,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  await ctrl.loadMore(false);
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-4", "a-3", "a-2", "a-1"],
+  );
+  assert.equal(state.hasMore, false);
+
+  await ctrl.refreshBackground();
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-9", "a-8"],
+    "a page with no shared item is not joined to the old history across a gap",
+  );
+  assert.equal(state.hasMore, true, "the items in the gap stay reachable");
+  await ctrl.loadMore(false);
+  assert.deepEqual(olderCalls, ["a-3", "a-8"]);
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-9", "a-8", "a-7", "a-6"],
+  );
+  ctrl.dispose();
+});
+
 test("an older page asked for during a user refresh is dropped when the fresh first page lands", async () => {
   const at = (n) => `2026-12-15T0${n}:00:00Z`;
   const ann = (n) =>
