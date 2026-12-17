@@ -469,6 +469,16 @@ export class AnnouncementsController {
             this.usedLoadMore = false;
           }
         } else {
+          if (this.loadingMore) {
+            // A user refresh starts the list over from this page. An older
+            // page asked for while it loaded uses the cursor of the list it
+            // replaces and would join below a different last item, so it is
+            // dropped; "Xem thêm" then reads on from the fresh cursor.
+            this.loadMoreCtrl?.abort();
+            this.loadMoreCtrl = null;
+            this.loadMoreGen += 1;
+            this.loadingMore = false;
+          }
           this.items = [...page.items];
           this.hasMore = page.has_more;
           this.nextBefore = page.next_before;

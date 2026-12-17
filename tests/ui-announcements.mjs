@@ -1245,3 +1245,101 @@ test("a background refresh during the first load-more keeps the page boundary an
   assert.equal(state.hasMore, false);
   ctrl.dispose();
 });
+
+test("an older page asked for during a user refresh is dropped when the fresh first page lands", async () => {
+  const at = (n) => `2026-12-15T0${n}:00:00Z`;
+  const ann = (n) =>
+    makeAnnouncement({ id: `a-${n}`, title: `Tin ${n}`, created_at: at(n) });
+  const pendingFirst = [];
+  const pendingOlder = [];
+  let firstCalls = 0;
+  const olderCursors = [];
+  const client = {
+    async list(options) {
+      if (options.before) {
+        olderCursors.push(options.before.id);
+        return new Promise((resolve) => pendingOlder.push(resolve));
+      }
+      firstCalls += 1;
+      if (firstCalls === 1) {
+        return {
+          items: [ann(6), ann(5)],
+          has_more: true,
+          next_before: { at: at(5), id: "a-5" },
+        };
+      }
+      return new Promise((resolve) => pendingFirst.push(resolve));
+    },
+  };
+  let state = null;
+  const ctrl = createAnnouncementsController({
+    client,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-user-refresh",
+    accessState: "ready",
+    canRead: true,
+    canManage: false,
+    blocked: false,
+    unreadAnnouncementsCount: 0,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-6", "a-5"],
+  );
+
+  // "Tải lại", then "Xem thông báo cũ hơn" while the refresh still loads.
+  ctrl.refresh();
+  assert.equal(state.refreshing, true);
+  const stale = ctrl.loadMore(false);
+  assert.equal(state.loadingMore, true);
+  assert.deepEqual(olderCursors, ["a-5"]);
+
+  // A new announcement moved the first-page boundary from a-5 to a-6.
+  pendingFirst.shift()({
+    items: [ann(7), ann(6)],
+    has_more: true,
+    next_before: { at: at(6), id: "a-6" },
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-7", "a-6"],
+  );
+  assert.equal(state.loadingMore, false, "the stale older page is dropped");
+  assert.equal(state.hasMore, true);
+
+  // The older page read from the old cursor lands late and is ignored.
+  pendingOlder.shift()({
+    items: [ann(4), ann(3)],
+    has_more: false,
+    next_before: null,
+  });
+  await stale;
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-7", "a-6"],
+  );
+  assert.equal(state.hasMore, true, "the list still offers older items");
+  assert.equal(state.loadingMore, false);
+
+  // "Xem thêm" now reads on from the fresh cursor, so a-5 is not lost.
+  const next = ctrl.loadMore(false);
+  assert.deepEqual(olderCursors, ["a-5", "a-6"]);
+  pendingOlder.shift()({
+    items: [ann(5), ann(4), ann(3)],
+    has_more: false,
+    next_before: null,
+  });
+  await next;
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-7", "a-6", "a-5", "a-4", "a-3"],
+  );
+  assert.equal(state.hasMore, false);
+  ctrl.dispose();
+});
