@@ -1555,3 +1555,116 @@ test("a poll that keeps the history cursor leaves an older page in flight loadin
   assert.equal(state.messages.loadingMore, false);
   ctrl.dispose();
 });
+
+function supportCtx(authority) {
+  return {
+    authority,
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  };
+}
+
+test("a latest-message poll read before a send or delete never undoes it", async () => {
+  const msgs = (...seqs) =>
+    seqs.map((seq) => makeMsg({ id: `m-${seq}`, seq, body: `Tin ${seq}` }));
+  const pendingLatest = [];
+  let latestCalls = 0;
+  let server = msgs(1, 2);
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 2 })] };
+    },
+    async listMessages() {
+      latestCalls += 1;
+      if (latestCalls === 1) {
+        return { items: server, has_more: false, next_before: null };
+      }
+      return new Promise((resolve) => pendingLatest.push(resolve));
+    },
+    async sendMessage(_staffUserId, body) {
+      const sent = makeMsg({
+        id: "m-3",
+        seq: 3,
+        author_id: "u-admin",
+        author_login_name: "admin",
+        author_side: "admin",
+        body,
+      });
+      server = [...server, sent];
+      return { message: sent };
+    },
+    async deleteMessage(messageId) {
+      server = server.filter((m) => m.id !== messageId);
+      return { message_id: messageId, deleted: true };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  const states = [];
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "hidden",
+    getIsNearBottom: () => true,
+    onStateChange: (s) => states.push(s),
+  });
+  ctrl.syncContext(supportCtx("auth-mut"));
+  await new Promise((r) => setTimeout(r, 20));
+  const seqs = () => states.at(-1).messages.items.map((m) => m.seq);
+  assert.deepEqual(seqs(), [1, 2]);
+
+  // A poll reads the thread, then the send commits before the poll returns.
+  ctrl.pollTick();
+  ctrl.setDraft("Tin mới");
+  await ctrl.send();
+  assert.deepEqual(seqs(), [1, 2, 3]);
+  assert.equal(states.at(-1).composer.draft, "");
+  let mark = states.length;
+  pendingLatest.shift()({
+    items: msgs(1, 2),
+    has_more: false,
+    next_before: null,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  for (const s of states.slice(mark)) {
+    assert.equal(
+      s.messages.items.some((m) => m.id === "m-3"),
+      true,
+      "the stale poll must never hide the message just sent",
+    );
+  }
+  assert.equal(pendingLatest.length, 1, "the poll reads the thread again");
+  pendingLatest.shift()({ items: server, has_more: false, next_before: null });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(seqs(), [1, 2, 3]);
+
+  // Same for a delete: a page read before it must not bring the message back.
+  ctrl.pollTick();
+  const result = await ctrl.deleteMessage("T1", "m-2");
+  assert.equal(result.ok, true);
+  assert.deepEqual(seqs(), [1, 3]);
+  mark = states.length;
+  pendingLatest.shift()({
+    items: msgs(1, 2, 3),
+    has_more: false,
+    next_before: null,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  for (const s of states.slice(mark)) {
+    assert.equal(
+      s.messages.items.some((m) => m.id === "m-2"),
+      false,
+      "the stale poll must never restore the deleted message",
+    );
+  }
+  assert.equal(pendingLatest.length, 1);
+  pendingLatest.shift()({ items: server, has_more: false, next_before: null });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(seqs(), [1, 3]);
+  ctrl.dispose();
+});

@@ -200,6 +200,7 @@ export class SupportController {
   private messagesGen = 0;
   private messagesInFlightThreadId: string | null = null;
   private messagesRerun = false;
+  private messageMutationGen = 0;
 
   private olderCtrl: AbortController | null = null;
   private olderGen = 0;
@@ -559,6 +560,7 @@ export class SupportController {
     }
 
     const authority = this.ctx.authority;
+    const startMutationGen = this.messageMutationGen;
     const gen = ++this.messagesGen;
     const ctrl = new AbortController();
     this.messagesCtrl = ctrl;
@@ -574,6 +576,7 @@ export class SupportController {
     }
 
     let shouldRerun = false;
+    let rerunAfterMutation = false;
     try {
       const page = await this.deps.client.listMessages(
         staffUserId,
@@ -592,55 +595,61 @@ export class SupportController {
         return;
       }
 
-      const arrival = applyMessagePageArrival({
-        previousItems: initial ? [] : this.messages.items,
-        previousMaxSeq: initial
-          ? undefined
-          : this.prevMaxSeqByThread[staffUserId],
-        page,
-        initial,
-        viewerUserId: this.ctx.viewerUserId,
-        isNearBottom: this.getIsNearBottom(),
-        visibilityState: this.getVisibilityState(),
-        prevHasNewBelow: initial ? false : this.messages.hasNewBelow,
-      });
-      this.prevMaxSeqByThread[staffUserId] = arrival.nextMaxSeq;
-
-      if (arrival.shouldAutoScroll) {
-        this.nearBottom = true;
-      }
-
-      const nextAnnouncementNonce =
-        arrival.announcement.length > 0
-          ? this.messages.announcementNonce + 1
-          : this.messages.announcementNonce;
-
-      this.messages = {
-        status: "ready",
-        error: "",
-        items: arrival.items,
-        hasMore: arrival.resetCursor ? page.has_more : this.messages.hasMore,
-        loadingMore: arrival.resetCursor ? false : this.messages.loadingMore,
-        hasNewBelow: arrival.hasNewBelow,
-        announcement: arrival.announcement,
-        announcementNonce: nextAnnouncementNonce,
-      };
-      if (arrival.resetCursor) {
-        // The history cursor starts over: an older page still in flight was
-        // read from the old cursor and would leave a hidden gap if merged.
-        this.olderCtrl?.abort();
-        this.olderCtrl = null;
-        this.olderGen += 1;
-        this.nextBefore = page.next_before;
-      }
-      this.emit();
-
-      if (arrival.shouldAutoScroll) {
-        this.deps.onScrollPlan?.({
-          kind: "bottom",
-          focusNewestMessage: false,
+      if (this.messageMutationGen !== startMutationGen) {
+        // A send or delete landed after this page was read: the page may
+        // miss the sent message or still hold the deleted one. Read again.
+        rerunAfterMutation = true;
+      } else {
+        const arrival = applyMessagePageArrival({
+          previousItems: initial ? [] : this.messages.items,
+          previousMaxSeq: initial
+            ? undefined
+            : this.prevMaxSeqByThread[staffUserId],
+          page,
+          initial,
+          viewerUserId: this.ctx.viewerUserId,
+          isNearBottom: this.getIsNearBottom(),
+          visibilityState: this.getVisibilityState(),
+          prevHasNewBelow: initial ? false : this.messages.hasNewBelow,
         });
-        await this.markReadIfBottomAndVisible(staffUserId, arrival.items);
+        this.prevMaxSeqByThread[staffUserId] = arrival.nextMaxSeq;
+
+        if (arrival.shouldAutoScroll) {
+          this.nearBottom = true;
+        }
+
+        const nextAnnouncementNonce =
+          arrival.announcement.length > 0
+            ? this.messages.announcementNonce + 1
+            : this.messages.announcementNonce;
+
+        this.messages = {
+          status: "ready",
+          error: "",
+          items: arrival.items,
+          hasMore: arrival.resetCursor ? page.has_more : this.messages.hasMore,
+          loadingMore: arrival.resetCursor ? false : this.messages.loadingMore,
+          hasNewBelow: arrival.hasNewBelow,
+          announcement: arrival.announcement,
+          announcementNonce: nextAnnouncementNonce,
+        };
+        if (arrival.resetCursor) {
+          // The history cursor starts over: an older page still in flight was
+          // read from the old cursor and would leave a hidden gap if merged.
+          this.olderCtrl?.abort();
+          this.olderCtrl = null;
+          this.olderGen += 1;
+          this.nextBefore = page.next_before;
+        }
+        this.emit();
+
+        if (arrival.shouldAutoScroll) {
+          this.deps.onScrollPlan?.({
+            kind: "bottom",
+            focusNewestMessage: false,
+          });
+          await this.markReadIfBottomAndVisible(staffUserId, arrival.items);
+        }
       }
     } catch (err) {
       if (
@@ -687,7 +696,9 @@ export class SupportController {
       shouldRerun = this.takeMessagesRerun(gen, authority, staffUserId);
     }
 
-    if (shouldRerun) {
+    if (rerunAfterMutation) {
+      await this.loadLatestMessages(staffUserId, initial);
+    } else if (shouldRerun) {
       await this.loadLatestMessages(staffUserId, false);
     }
   }
@@ -1019,6 +1030,7 @@ export class SupportController {
             : [...currentItems, sent.message],
         );
         nextItemsForRead = currentItems;
+        this.messageMutationGen += 1;
         this.prevMaxSeqByThread[targetThreadId] = hasUnloadedBeforeSent
           ? prevDisplayedMax
           : Math.max(
@@ -1153,6 +1165,7 @@ export class SupportController {
       resolveActiveThreadId(this.ctx, this.autoSelectedThreadId) ===
       targetThreadId
     ) {
+      this.messageMutationGen += 1;
       this.messages = {
         ...this.messages,
         items: this.messages.items.filter((m) => m.id !== deletedId),
