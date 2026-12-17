@@ -620,7 +620,7 @@ export class SupportController {
         error: "",
         items: arrival.items,
         hasMore: arrival.resetCursor ? page.has_more : this.messages.hasMore,
-        loadingMore: false,
+        loadingMore: arrival.resetCursor ? false : this.messages.loadingMore,
         hasNewBelow: arrival.hasNewBelow,
         announcement: arrival.announcement,
         announcementNonce: nextAnnouncementNonce,

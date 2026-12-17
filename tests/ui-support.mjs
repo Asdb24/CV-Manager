@@ -1476,3 +1476,82 @@ test("an older-history page requested before a poll reset the cursor is never me
   assert.equal(olderCalls.at(-1), 40);
   ctrl.dispose();
 });
+
+test("a poll that keeps the history cursor leaves an older page in flight loading", async () => {
+  let latestCalls = 0;
+  const olderCalls = [];
+  const pendingOlder = [];
+  const msgs = (...seqs) =>
+    seqs.map((seq) => makeMsg({ id: `m-${seq}`, seq, body: `Tin ${seq}` }));
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 32 })] };
+    },
+    async listMessages(_staffUserId, options) {
+      if (options.before != null) {
+        olderCalls.push(options.before);
+        return new Promise((resolve) => pendingOlder.push(resolve));
+      }
+      latestCalls += 1;
+      return latestCalls === 1
+        ? { items: msgs(30, 31), has_more: true, next_before: 30 }
+        : { items: msgs(30, 31, 32), has_more: true, next_before: 30 };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  let state = null;
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "hidden",
+    getIsNearBottom: () => false,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-keep",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+
+  const older = ctrl.loadOlder(false);
+  assert.equal(state.messages.loadingMore, true);
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [30, 31, 32],
+  );
+  assert.equal(state.nextBefore, 30, "the poll kept the history cursor");
+  assert.equal(
+    state.messages.loadingMore,
+    true,
+    "the older page is still in flight",
+  );
+
+  // Asking again while it loads neither cancels nor repeats the request.
+  void ctrl.loadOlder(false);
+  assert.deepEqual(olderCalls, [30]);
+
+  pendingOlder.shift()({
+    items: msgs(20, 21),
+    has_more: true,
+    next_before: 20,
+  });
+  await older;
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [20, 21, 30, 31, 32],
+  );
+  assert.equal(state.nextBefore, 20);
+  assert.equal(state.messages.loadingMore, false);
+  ctrl.dispose();
+});
