@@ -1738,3 +1738,73 @@ test("a thread-list poll read before a mark-read never brings the unread count b
   assert.equal(unread(), 0);
   ctrl.dispose();
 });
+
+test("a foreground thread-list read dropped for a mark-read reads again in the foreground and shows a failure", async () => {
+  const pendingThreads = [];
+  const pendingRead = [];
+  let threadCalls = 0;
+  let serverUnread = 1;
+  const thread = () =>
+    makeThread({
+      staff_user_id: "T1",
+      last_seq: 2,
+      read_seq: serverUnread ? 1 : 2,
+      unread: serverUnread,
+    });
+  const client = {
+    async listThreads() {
+      threadCalls += 1;
+      if (threadCalls === 1) return { items: [thread()] };
+      return new Promise((resolve, reject) =>
+        pendingThreads.push({ resolve, reject }),
+      );
+    },
+    async listMessages() {
+      return {
+        items: [makeMsg({ id: "m-1", seq: 1 }), makeMsg({ id: "m-2", seq: 2 })],
+        has_more: false,
+        next_before: null,
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return new Promise((resolve) =>
+        pendingRead.push(() => {
+          serverUnread = 0;
+          resolve({
+            staff_user_id: staffUserId,
+            read_seq: throughSeq,
+            unread: 0,
+          });
+        }),
+      );
+    },
+  };
+  const states = [];
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => true,
+    onStateChange: (s) => states.push(s),
+  });
+  ctrl.syncContext(supportCtx("auth-fg-threads"));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(states.at(-1).threads.items.length, 1);
+  assert.equal(pendingRead.length, 1, "opening the thread marks it read");
+
+  // A foreground list read starts, then the mark-read commits first.
+  const staleList = { items: [thread()] };
+  const load = ctrl.loadThreads(false);
+  pendingRead.shift()();
+  await new Promise((r) => setTimeout(r, 20));
+  pendingThreads.shift().resolve(staleList);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(states.at(-1).threads.items[0].unread, 0);
+  assert.equal(pendingThreads.length, 1, "the list is read again");
+
+  // The second read is still the foreground one: its failure is shown even
+  // though the list already has items.
+  pendingThreads.shift().reject(new Error("mạng lỗi"));
+  await load;
+  assert.equal(states.at(-1).threads.status, "error");
+  ctrl.dispose();
+});

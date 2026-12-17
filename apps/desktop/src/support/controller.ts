@@ -478,6 +478,7 @@ export class SupportController {
     }
 
     let shouldRerun = false;
+    let rerunForeground = false;
     try {
       const res = await this.deps.client.listThreads(ctrl.signal);
       if (this.isRunStale(ctrl.signal, authority, gen, this.threadsGen)) {
@@ -486,8 +487,10 @@ export class SupportController {
 
       if (this.threadsMutationGen !== startMutationGen) {
         // A mark-read landed after this list was read: its unread counts
-        // are older than the ones shown. Read the list again.
-        this.threadsRerun = true;
+        // are older than the ones shown. Read the list again the same way,
+        // so a foreground read that fails still shows its error.
+        if (background) this.threadsRerun = true;
+        else rerunForeground = true;
       } else {
         this.threads = { status: "ready", items: res.items };
         for (const item of res.items) {
@@ -536,7 +539,9 @@ export class SupportController {
       shouldRerun = this.takeThreadsRerun(gen, authority);
     }
 
-    if (shouldRerun) {
+    if (rerunForeground) {
+      await this.loadThreads(false);
+    } else if (shouldRerun) {
       await this.loadThreads(true);
     }
   }
