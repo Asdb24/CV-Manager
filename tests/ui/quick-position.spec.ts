@@ -2602,3 +2602,521 @@ test("a draft left on a new company still returns to the company chosen through 
   expect(posts[0]?.pathname).toBe("/staff/v1/companies/comp-gamma/positions");
   expect(errors).toEqual([]);
 });
+
+// Answers a step's POST once released, and like the real API refuses a key sent
+// again with another payload (409 IDEMPOTENCY_CONFLICT).
+function heldIdempotentStep() {
+  let release: () => void = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const payloads = new Map<string, string>();
+  async function guard(
+    route: Route,
+    request: RecordedRequest,
+    proceed: () => Promise<void>,
+  ): Promise<boolean> {
+    const payload = JSON.stringify(request.body);
+    const earlier = payloads.get(request.idempotencyKey);
+    if (earlier !== undefined && earlier !== payload) {
+      await json(route, 409, {
+        code: "IDEMPOTENCY_CONFLICT",
+        message: "Khóa đã dùng cho nội dung khác.",
+      });
+      return false;
+    }
+    payloads.set(request.idempotencyKey, payload);
+    await proceed();
+    return true;
+  }
+  return { release, released, guard };
+}
+
+// The workspace starts at comp-alpha with comp-beta behind it in the history,
+// so the browser's Back leaves comp-alpha while the dialog waits.
+async function openAlphaAfterBeta(page: Page) {
+  await page.evaluate(() => {
+    window.quickPositionProbe.navigate("#positions/comp-beta");
+  });
+  await expect(
+    page.getByText("Vị trí hiện có Công ty Beta").first(),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    window.quickPositionProbe.navigate("#positions/comp-alpha");
+  });
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await expect(
+    dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
+  ).toHaveValue("comp-alpha");
+  return dialog;
+}
+
+test("leaving by Back while the position is sent keeps the finished step, and coming back sends only the rest with the same keys", async ({
+  page,
+}) => {
+  const position = heldIdempotentStep();
+  const jd = heldIdempotentStep();
+  jd.release();
+  let jdAttempts = 0;
+  const statuses: number[] = [];
+  page.on("response", (response) => {
+    if (response.request().method() === "POST")
+      statuses.push(response.status());
+  });
+  const { backend, errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onCreatePosition: async (route, request, proceed) => {
+        await position.released;
+        await position.guard(route, request, proceed);
+      },
+      onCreateJd: async (route, request, proceed) => {
+        jdAttempts += 1;
+        if (jdAttempts === 1) {
+          await json(route, 503, {
+            code: "TEMPORARY_FAILURE",
+            message: "Máy chủ tạm thời quá tải khi lưu JD.",
+          });
+          return;
+        }
+        await jd.guard(route, request, proceed);
+      },
+    },
+  );
+  const positionPosts = () =>
+    backend.seen.filter(
+      (req) =>
+        req.method === "POST" &&
+        /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
+    );
+  const jdPosts = () =>
+    backend.seen.filter(
+      (req) => req.method === "POST" && /\/jd-versions$/u.test(req.pathname),
+    );
+  const jdText = "JD gửi khi đã rời màn hình.";
+  const dialog = await openAlphaAfterBeta(page);
+  const title = dialog.getByRole("textbox", {
+    name: "Tên vị trí tuyển dụng",
+    exact: true,
+  });
+  await title.fill("Vị trí gửi khi rời đi");
+  await dialog
+    .getByRole("textbox", {
+      name: "Nội dung mô tả công việc (JD)",
+      exact: true,
+    })
+    .fill(jdText);
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect.poll(() => positionPosts().length).toBe(1);
+
+  // The Close button waits, but the browser's Back still leaves.
+  await page.evaluate(() => {
+    window.history.back();
+  });
+  await expect(
+    page.getByText("Vị trí hiện có Công ty Beta").first(),
+  ).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  position.release();
+  await expect.poll(() => jdPosts().length).toBe(1);
+  await expect.poll(() => statuses.includes(503)).toBe(true);
+
+  await page.evaluate(() => {
+    window.quickPositionProbe.navigate("#positions/comp-alpha");
+  });
+  // The JD step failed while away: the reason is shown with what was kept.
+  await expect(
+    page.getByText("Lần tạo vị trí nhanh trước chưa xong", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Máy chủ tạm thời quá tải khi lưu JD.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Vị trí đã được tạo nhưng mô tả công việc chưa lưu.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Thử lại tạo vị trí nhanh", exact: true })
+    .click();
+  await expect(dialog).toBeVisible();
+  // The created position is locked: its title cannot be edited and resent.
+  await expect(title).toHaveValue("Vị trí gửi khi rời đi");
+  await expect(title).toBeDisabled();
+  await expect(
+    dialog.getByText("Đã tạo vị trí thành công.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("textbox", {
+      name: "Nội dung mô tả công việc (JD)",
+      exact: true,
+    }),
+  ).toHaveValue(jdText);
+  await dialog
+    .getByRole("button", { name: "Tiếp tục lưu JD", exact: true })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByText("Đang giữ tiến trình tạo vị trí nhanh", { exact: true }),
+  ).toHaveCount(0);
+
+  expect(positionPosts()).toHaveLength(1);
+  const jds = jdPosts();
+  expect(jds).toHaveLength(2);
+  expect(jds[0]?.pathname).toBe(
+    "/staff/v1/companies/comp-alpha/positions/pos-new-1/jd-versions",
+  );
+  expect(jds[1]?.idempotencyKey).toBe(jds[0]?.idempotencyKey);
+  expect(jds[1]?.body).toEqual(jds[0]?.body);
+  expect(statuses).not.toContain(409);
+  expect(errors).toEqual([]);
+});
+
+test("coming back while the run still waits shows it in flight, then the created position without a second request", async ({
+  page,
+}) => {
+  const position = heldIdempotentStep();
+  const { backend, errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onCreatePosition: async (route, request, proceed) => {
+        await position.released;
+        await position.guard(route, request, proceed);
+      },
+    },
+  );
+  const positionPosts = () =>
+    backend.seen.filter(
+      (req) =>
+        req.method === "POST" &&
+        /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
+    );
+  const dialog = await openAlphaAfterBeta(page);
+  await dialog
+    .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
+    .fill("Vị trí chờ khi quay lại");
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect.poll(() => positionPosts().length).toBe(1);
+  await page.evaluate(() => {
+    window.history.back();
+  });
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByText("Vị trí hiện có Công ty Beta").first(),
+  ).toBeVisible();
+
+  await page.evaluate(() => {
+    window.quickPositionProbe.navigate("#positions/comp-alpha");
+  });
+  const inFlight = page.getByText(
+    "Lần tạo vị trí nhanh trước vẫn đang chờ máy chủ trả lời",
+    { exact: true },
+  );
+  await expect(inFlight).toBeVisible();
+  const trigger = page.getByRole("button", {
+    name: "Tạo vị trí nhanh",
+    exact: true,
+  });
+  await expect(trigger).toHaveAttribute("aria-disabled", "true");
+  await trigger.click({ force: true });
+  await expect(dialog).toHaveCount(0);
+
+  position.release();
+  await expect(inFlight).toHaveCount(0);
+  await expect(
+    page.getByText("Đã tạo vị trí mới.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Vị trí chờ khi quay lại", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Đang giữ tiến trình tạo vị trí nhanh", { exact: true }),
+  ).toHaveCount(0);
+  await expect(trigger).not.toHaveAttribute("aria-disabled", "true");
+  expect(await page.evaluate(() => window.location.hash)).toBe(
+    "#positions/comp-alpha",
+  );
+  expect(positionPosts()).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test("a run that fails after Back is shown on return, and retrying the same text reuses the step's key", async ({
+  page,
+}) => {
+  const position = heldIdempotentStep();
+  let positionAttempts = 0;
+  const statuses: number[] = [];
+  page.on("response", (response) => {
+    if (response.request().method() === "POST")
+      statuses.push(response.status());
+  });
+  const { backend, errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onCreatePosition: async (route, request, proceed) => {
+        positionAttempts += 1;
+        if (positionAttempts === 1) {
+          await position.released;
+          await json(route, 503, {
+            code: "TEMPORARY_FAILURE",
+            message: "Máy chủ tạm thời quá tải khi tạo vị trí.",
+          });
+          return;
+        }
+        await position.guard(route, request, proceed);
+      },
+    },
+  );
+  const positionPosts = () =>
+    backend.seen.filter(
+      (req) =>
+        req.method === "POST" &&
+        /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
+    );
+  const dialog = await openAlphaAfterBeta(page);
+  const title = dialog.getByRole("textbox", {
+    name: "Tên vị trí tuyển dụng",
+    exact: true,
+  });
+  await title.fill("Vị trí lỗi khi rời đi");
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect.poll(() => positionPosts().length).toBe(1);
+  await page.evaluate(() => {
+    window.history.back();
+  });
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByText("Vị trí hiện có Công ty Beta").first(),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    window.quickPositionProbe.navigate("#positions/comp-alpha");
+  });
+  await expect(
+    page.getByText("Lần tạo vị trí nhanh trước vẫn đang chờ máy chủ trả lời", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Kết quả sẽ hiện ở đây khi có. Nút Tạo vị trí nhanh tạm khóa đến lúc đó để không tạo trùng.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+
+  position.release();
+  await expect(
+    page.getByText("Lần tạo vị trí nhanh trước chưa xong", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Máy chủ tạm thời quá tải khi tạo vị trí.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Nội dung đã gửi vẫn được giữ.", { exact: false }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Thử lại tạo vị trí nhanh", exact: true })
+    .click();
+  await expect(dialog).toBeVisible();
+  await expect(title).toHaveValue("Vị trí lỗi khi rời đi");
+  await expect(
+    page.getByText("Lần tạo vị trí nhanh trước chưa xong", { exact: true }),
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByText("Đã tạo vị trí mới.", { exact: true }),
+  ).toBeVisible();
+
+  const posts = positionPosts();
+  expect(posts).toHaveLength(2);
+  expect(posts[1]?.idempotencyKey).toBe(posts[0]?.idempotencyKey);
+  expect(posts[1]?.body).toEqual(posts[0]?.body);
+  expect(statuses).not.toContain(409);
+  expect(errors).toEqual([]);
+});
+
+test("a dialog removed mid-run while the workspace stays (rights rechecked) is followed by the workspace, never resent with its older keys", async ({
+  page,
+}) => {
+  // The server took the first request but its answer was lost (503): the same
+  // key with another title would be refused.
+  const position = heldIdempotentStep();
+  let positionAttempts = 0;
+  const statuses: number[] = [];
+  page.on("response", (response) => {
+    if (response.request().method() === "POST")
+      statuses.push(response.status());
+  });
+  const { backend, errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onCreatePosition: async (route, request, proceed) => {
+        positionAttempts += 1;
+        if (positionAttempts === 1) {
+          await position.released;
+          await position.guard(route, request, () =>
+            json(route, 503, {
+              code: "TEMPORARY_FAILURE",
+              message: "Máy chủ không trả lời kịp.",
+            }),
+          );
+          return;
+        }
+        await position.guard(route, request, proceed);
+      },
+    },
+  );
+  const positionPosts = () =>
+    backend.seen.filter(
+      (req) =>
+        req.method === "POST" &&
+        /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
+    );
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  const title = dialog.getByRole("textbox", {
+    name: "Tên vị trí tuyển dụng",
+    exact: true,
+  });
+  await title.fill("Vị trí khi quyền đổi");
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect.poll(() => positionPosts().length).toBe(1);
+
+  await page.evaluate(() => {
+    window.quickPositionProbe.setPermissions(["position.read"]);
+  });
+  await expect(dialog).toHaveCount(0);
+  await page.evaluate(() => {
+    window.quickPositionProbe.setPermissions([
+      "position.read",
+      "position.write",
+    ]);
+  });
+  const trigger = page.getByRole("button", {
+    name: "Tạo vị trí nhanh",
+    exact: true,
+  });
+  await expect(
+    page.getByText("Lần tạo vị trí nhanh trước vẫn đang chờ máy chủ trả lời", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(trigger).toHaveAttribute("aria-disabled", "true");
+  await expect(dialog).toHaveCount(0);
+
+  position.release();
+  await expect(
+    page.getByText("Lần tạo vị trí nhanh trước chưa xong", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Máy chủ không trả lời kịp.", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Thử lại tạo vị trí nhanh", exact: true })
+    .click();
+  await expect(title).toHaveValue("Vị trí khi quyền đổi");
+  // Another title is another request: a new key, never the used one.
+  await title.fill("Vị trí khi quyền đổi (sửa)");
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByText("Đã tạo vị trí mới.", { exact: true }),
+  ).toBeVisible();
+
+  const posts = positionPosts();
+  expect(posts).toHaveLength(2);
+  expect(posts[1]?.idempotencyKey).not.toBe(posts[0]?.idempotencyKey);
+  expect(statuses).not.toContain(409);
+  expect(errors).toEqual([]);
+});
+
+test("a dialog removed mid-run while the workspace stays shows the created position when the run ends", async ({
+  page,
+}) => {
+  const position = heldIdempotentStep();
+  const { backend, errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onCreatePosition: async (route, request, proceed) => {
+        await position.released;
+        await position.guard(route, request, proceed);
+      },
+    },
+  );
+  const positionPosts = () =>
+    backend.seen.filter(
+      (req) =>
+        req.method === "POST" &&
+        /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
+    );
+  await page
+    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await dialog
+    .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
+    .fill("Vị trí tạo khi quyền đổi");
+  await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  await expect.poll(() => positionPosts().length).toBe(1);
+  await page.evaluate(() => {
+    window.quickPositionProbe.setPermissions(["position.read"]);
+  });
+  await expect(dialog).toHaveCount(0);
+  await page.evaluate(() => {
+    window.quickPositionProbe.setPermissions([
+      "position.read",
+      "position.write",
+    ]);
+  });
+  position.release();
+  await expect(
+    page.getByText("Đã tạo vị trí mới.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "Vị trí tạo khi quyền đổi",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Đang giữ tiến trình tạo vị trí nhanh", { exact: true }),
+  ).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  expect(positionPosts()).toHaveLength(1);
+  expect(errors).toEqual([]);
+});

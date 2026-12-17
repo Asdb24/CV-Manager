@@ -104,7 +104,11 @@ if (typeof globalThis.__CLIENT_CONFIGURATION__ === "undefined") {
 const {
   PositionWorkspace,
   keepQuickPositionProgress,
+  keepQuickPositionFailure,
   keptQuickPositionProgress,
+  pendingQuickPositionRun,
+  quickPositionFailure,
+  trackQuickPositionRun,
 } = await import("../apps/desktop/src/positions/workspace.tsx");
 const { staffAuthorityKey } = await import("@cv/api-client/company");
 
@@ -2573,4 +2577,327 @@ test("SSR quick position: a kept company that is gone is not replaced; the user 
   });
   assert.equal(statusOf(failed), "Danh sách công ty tạm thời không tải được.");
   assert.equal(submitOf(failed)?.attrs["aria-disabled"], "true");
+});
+
+function deferred() {
+  let resolve = () => {};
+  let reject = () => {};
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+test("onCheckpoint hands over a copy of the checkpoint as each step finishes, never for a failed step", async () => {
+  const seen = [];
+  const outcome = await runQuickCreateFlow(
+    baseInput({
+      companyMode: "new",
+      existingCompanyId: "",
+      newCompanyName: "Công ty Mới",
+      newCompanyLocation: "Huế",
+    }),
+    createQuickCreateCheckpoint(makeKeyGenerator("steps")),
+    {
+      async createCompany() {
+        return { id: "comp-new", name: "Công ty Mới" };
+      },
+      async createPosition() {
+        return { id: "pos-new", revision: 1 };
+      },
+      async createJd() {
+        return { jd: { id: "jd-new" }, position: { revision: 2 } };
+      },
+    },
+    ["position.read", "position.write", "company.write"],
+    undefined,
+    undefined,
+    (checkpoint) => {
+      seen.push(checkpoint);
+    },
+  );
+  assert.equal(outcome.ok, true);
+  assert.equal(seen.length, 3, "one checkpoint per finished step");
+  assert.deepEqual(
+    seen.map((checkpoint) => [
+      checkpoint.companyId,
+      checkpoint.positionId,
+      checkpoint.jdSaved,
+      Object.keys(checkpoint.submittedFingerprints).sort(),
+    ]),
+    [
+      ["comp-new", null, false, ["company"]],
+      ["comp-new", "pos-new", false, ["company", "position"]],
+      ["comp-new", "pos-new", true, ["company", "jd", "position"]],
+    ],
+  );
+  for (const checkpoint of seen) {
+    assert.deepEqual(checkpoint.keys, {
+      company: "steps-1",
+      position: "steps-2",
+      jd: "steps-3",
+    });
+    assert.notEqual(checkpoint, outcome.checkpoint, "a copy, not the live one");
+  }
+  seen[0].keys.position = "tampered";
+  seen[0].submittedFingerprints.position = "tampered";
+  assert.equal(outcome.checkpoint.keys.position, "steps-2");
+  assert.notEqual(
+    outcome.checkpoint.submittedFingerprints.position,
+    "tampered",
+  );
+
+  const failedSteps = [];
+  const failed = await runQuickCreateFlow(
+    baseInput(),
+    createQuickCreateCheckpoint(makeKeyGenerator("fail")),
+    {
+      async createCompany() {
+        throw new Error("unexpected");
+      },
+      async createPosition() {
+        throw new Error("Máy chủ tạm thời quá tải.");
+      },
+      async createJd() {
+        throw new Error("unexpected");
+      },
+    },
+    ["position.read", "position.write"],
+    undefined,
+    undefined,
+    (checkpoint) => {
+      failedSteps.push(checkpoint);
+    },
+  );
+  assert.equal(failed.ok, false);
+  assert.equal(failed.step, "position");
+  assert.deepEqual(failedSteps, [], "a failed step hands nothing over");
+});
+
+test("a step that finishes after its screen left is kept for the session, so coming back never resends it with another payload", async () => {
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+  const authority = staffAuthorityKey(session);
+  const draft = keptDraft("JD gửi khi màn hình đã đóng.");
+  // Writes through the session store only: nothing here depends on a mounted screen.
+  const keepStep = (checkpoint) => {
+    keepQuickPositionProgress(session, authority, "comp-1", {
+      checkpoint,
+      draft,
+    });
+  };
+  const heldPosition = deferred();
+  const calls = [];
+  let jdAttempts = 0;
+  const transport = {
+    async createCompany() {
+      throw new Error("unexpected");
+    },
+    async createPosition(companyId, body, key) {
+      calls.push({ op: "createPosition", companyId, body, key });
+      return heldPosition.promise;
+    },
+    async createJd(companyId, positionId, body, key) {
+      calls.push({ op: "createJd", positionId, body, key });
+      jdAttempts += 1;
+      if (jdAttempts === 1) throw new Error("Máy chủ tạm thời quá tải.");
+      return { jd: { id: "jd-away" }, position: { revision: 2 } };
+    },
+  };
+  const input = baseInput({
+    title: "Kỹ sư dữ liệu",
+    jdContent: "JD gửi khi màn hình đã đóng.",
+  });
+  const start = createQuickCreateCheckpoint(makeKeyGenerator("away"));
+  const run = runQuickCreateFlow(
+    input,
+    start,
+    transport,
+    ["position.read", "position.write"],
+    undefined,
+    undefined,
+    keepStep,
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(
+    keptQuickPositionProgress(session, "comp-1"),
+    null,
+    "nothing is kept for a step still waiting",
+  );
+
+  heldPosition.resolve({ id: "pos-away", revision: 1 });
+  const outcome = await run;
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.step, "jd");
+
+  const kept = keptQuickPositionProgress(session, "comp-1");
+  assert.ok(kept, "the finished position step is kept at once");
+  assert.equal(kept.checkpoint.positionId, "pos-away");
+  assert.equal(kept.checkpoint.companyId, "comp-1");
+  assert.equal(kept.checkpoint.keys.position, "away-2");
+  assert.ok(kept.checkpoint.submittedFingerprints.position);
+  assert.equal(kept.draft?.title, "Kỹ sư dữ liệu");
+
+  // Coming back and editing the title: the position step is locked, so only
+  // the JD is sent, with the key of the step it continues.
+  const resumed = await runQuickCreateFlow(
+    { ...input, title: "Tên khác sau khi quay lại" },
+    outcome.checkpoint,
+    transport,
+    ["position.read", "position.write"],
+    undefined,
+    undefined,
+    keepStep,
+  );
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.positionId, "pos-away");
+  const positionCalls = calls.filter((call) => call.op === "createPosition");
+  const jdCalls = calls.filter((call) => call.op === "createJd");
+  assert.equal(positionCalls.length, 1, "the position is never sent again");
+  assert.equal(jdCalls.length, 2);
+  assert.equal(jdCalls[1].key, jdCalls[0].key);
+  assert.equal(jdCalls[1].key, "away-3");
+
+  // A step that finishes after the account changed is not kept for anyone.
+  keepQuickPositionProgress(session, authority, "comp-1", null);
+  const heldAgain = deferred();
+  const late = runQuickCreateFlow(
+    baseInput({ jdContent: "" }),
+    createQuickCreateCheckpoint(makeKeyGenerator("late")),
+    { ...transport, createPosition: () => heldAgain.promise },
+    ["position.read", "position.write"],
+    undefined,
+    undefined,
+    keepStep,
+  );
+  acceptIdentity(session, {
+    user_id: "00000000-0000-4000-8000-000000000009",
+    session_id: "00000000-0000-4000-8000-000000000010",
+  });
+  heldAgain.resolve({ id: "pos-late", revision: 1 });
+  assert.equal((await late).ok, true);
+  assert.equal(keptQuickPositionProgress(session, "comp-1"), null);
+});
+
+test("a run in flight is tracked for the same account and company until it settles, and the workspace waits for it", async () => {
+  const permissions = ["position.read", "position.write"];
+  const { session, access } = makeSessionAndAccess(permissions);
+  const authority = staffAuthorityKey(session);
+  keepQuickPositionProgress(session, authority, "comp-1", {
+    checkpoint: createQuickCreateCheckpoint(makeKeyGenerator("inflight")),
+    draft: keptDraft("JD đang gửi."),
+  });
+  const held = deferred();
+  trackQuickPositionRun(session, authority, "comp-1", held.promise);
+  assert.equal(pendingQuickPositionRun(session, "comp-1"), held.promise);
+  assert.equal(pendingQuickPositionRun(session, "comp-2"), null);
+  trackQuickPositionRun(session, "stale-authority", "comp-2", held.promise);
+  assert.equal(pendingQuickPositionRun(session, "comp-2"), null);
+
+  const render = (companyId) =>
+    renderWithUi(
+      React.createElement(PositionWorkspace, {
+        session,
+        access,
+        companyId,
+        archived: false,
+        appearance: "authoring",
+      }),
+    );
+  const html = render("comp-1");
+  assert.ok(
+    html.includes("Lần tạo vị trí nhanh trước vẫn đang chờ máy chủ trả lời"),
+  );
+  assert.equal(
+    html.includes("Tiếp tục tạo vị trí nhanh"),
+    false,
+    "what was kept is not offered while the run may still change it",
+  );
+  const trigger = [
+    ...html.matchAll(
+      /<button\b([^>]*)>((?:(?!<\/button>)[\s\S])*)<\/button>/gu,
+    ),
+  ].find((match) => match[2] === "Tạo vị trí nhanh");
+  assert.ok(trigger, "the quick position trigger is rendered");
+  assert.match(trigger[1], /aria-disabled="true"/u);
+  assert.equal(
+    render("comp-2").includes("vẫn đang chờ máy chủ trả lời"),
+    false,
+  );
+
+  held.resolve(null);
+  await held.promise;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(pendingQuickPositionRun(session, "comp-1"), null);
+  assert.equal(
+    render("comp-1").includes("vẫn đang chờ máy chủ trả lời"),
+    false,
+  );
+
+  // An account change drops a run still in flight.
+  const again = deferred();
+  trackQuickPositionRun(session, authority, "comp-1", again.promise);
+  acceptIdentity(session, {
+    user_id: "00000000-0000-4000-8000-000000000009",
+    session_id: "00000000-0000-4000-8000-000000000010",
+  });
+  assert.equal(pendingQuickPositionRun(session, "comp-1"), null);
+  acceptIdentity(session);
+  assert.equal(pendingQuickPositionRun(session, "comp-1"), null);
+});
+
+test("a run that stopped away from its dialog leaves its reason for the workspace, until a new run or the dialog opens", async () => {
+  const permissions = ["position.read", "position.write"];
+  const { session, access } = makeSessionAndAccess(permissions);
+  const authority = staffAuthorityKey(session);
+  keepQuickPositionProgress(session, authority, "comp-1", {
+    checkpoint: createQuickCreateCheckpoint(makeKeyGenerator("failed")),
+    draft: keptDraft("JD đã gửi."),
+  });
+  keepQuickPositionFailure(
+    session,
+    authority,
+    "comp-1",
+    "Máy chủ tạm thời không phản hồi.",
+  );
+  keepQuickPositionFailure(session, "stale-authority", "comp-2", "Khác.");
+  assert.equal(
+    quickPositionFailure(session, "comp-1"),
+    "Máy chủ tạm thời không phản hồi.",
+  );
+  assert.equal(quickPositionFailure(session, "comp-2"), null);
+
+  const render = (companyId) =>
+    renderWithUi(
+      React.createElement(PositionWorkspace, {
+        session,
+        access,
+        companyId,
+        archived: false,
+        appearance: "authoring",
+      }),
+    );
+  const html = render("comp-1");
+  assert.ok(html.includes("Lần tạo vị trí nhanh trước chưa xong"));
+  assert.ok(html.includes("Máy chủ tạm thời không phản hồi."));
+  assert.ok(html.includes("Nội dung đã gửi vẫn được giữ."));
+  assert.ok(html.includes("Thử lại tạo vị trí nhanh"));
+  assert.equal(render("comp-2").includes("chưa xong"), false);
+
+  // A new run replaces what the last one left.
+  const held = deferred();
+  trackQuickPositionRun(session, authority, "comp-1", held.promise);
+  assert.equal(quickPositionFailure(session, "comp-1"), null);
+  held.resolve(null);
+  await held.promise;
+
+  // An account change drops the reason with the rest of the progress.
+  keepQuickPositionFailure(session, authority, "comp-1", "Lỗi cũ.");
+  acceptIdentity(session, {
+    user_id: "00000000-0000-4000-8000-000000000009",
+    session_id: "00000000-0000-4000-8000-000000000010",
+  });
+  assert.equal(quickPositionFailure(session, "comp-1"), null);
+  acceptIdentity(session);
+  assert.equal(quickPositionFailure(session, "comp-1"), null);
 });

@@ -575,6 +575,21 @@ export function validateQuickCreateInput(
   return null;
 }
 
+function copyCheckpoint(
+  checkpoint: QuickCreateCheckpoint,
+): QuickCreateCheckpoint {
+  return {
+    ...checkpoint,
+    keys: { ...checkpoint.keys },
+    submittedFingerprints: { ...checkpoint.submittedFingerprints },
+  };
+}
+
+/**
+ * Runs the steps still open. `onCheckpoint` receives a copy of the checkpoint
+ * as soon as each step completes (its key, submitted payload and created id),
+ * so a caller can keep it even when the run outlives the screen that started it.
+ */
 export async function runQuickCreateFlow(
   input: QuickCreateInput,
   checkpoint: QuickCreateCheckpoint,
@@ -582,11 +597,11 @@ export async function runQuickCreateFlow(
   permissions?: PermissionCollection,
   constraints?: QuickCreateConstraints,
   generateKey?: () => string,
+  onCheckpoint?: (checkpoint: QuickCreateCheckpoint) => void,
 ): Promise<QuickCreateOutcome> {
-  let next: QuickCreateCheckpoint = {
-    ...checkpoint,
-    keys: { ...checkpoint.keys },
-    submittedFingerprints: { ...checkpoint.submittedFingerprints },
+  let next: QuickCreateCheckpoint = copyCheckpoint(checkpoint);
+  const reportStep = () => {
+    onCheckpoint?.(copyCheckpoint(next));
   };
 
   const invalid = validateQuickCreateInput(
@@ -645,6 +660,7 @@ export async function runQuickCreateFlow(
         checkpoint: next,
       };
     }
+    reportStep();
   }
 
   let positionId: string;
@@ -689,6 +705,7 @@ export async function runQuickCreateFlow(
         checkpoint: next,
       };
     }
+    reportStep();
   }
 
   const trimmedJd = input.jdContent.trim();
@@ -737,6 +754,7 @@ export async function runQuickCreateFlow(
         checkpoint: next,
       };
     }
+    reportStep();
   }
 
   const resolvedCompanyName =

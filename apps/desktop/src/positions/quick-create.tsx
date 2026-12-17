@@ -98,6 +98,34 @@ export type QuickPositionDraft = {
   jdStatus: "approved" | "draft";
 };
 
+/** The dialog's progress: step keys, created ids and the typed text. */
+export type QuickPositionProgress = {
+  checkpoint: QuickCreateCheckpoint;
+  draft: QuickPositionDraft | null;
+};
+
+/**
+ * Where a run's progress outlives the dialog. A run keeps going when the
+ * dialog leaves while it waits (the browser's Back, a link): each finished step
+ * and the end are written here rather than into the closed dialog, so coming
+ * back never sends a finished step again with another payload.
+ */
+export type QuickPositionProgressStore = {
+  /** Keeps the progress (null forgets it: the position exists). */
+  keep: (progress: QuickPositionProgress | null) => void;
+  /** Marks a run in flight until it settles, with what it created if anything. */
+  track: (settled: Promise<QuickPositionCreated | null>) => void;
+  /** The run created the position after its dialog had left. */
+  createdAway: (created: QuickPositionCreated) => void;
+  /** The run stopped on an error after its dialog had left: the reason. */
+  failedAway: (message: string) => void;
+  /**
+   * The dialog left while its run still waited for the server (the screen
+   * stayed: rights rechecked, the dialog removed from outside).
+   */
+  leftRunning: () => void;
+};
+
 export type QuickPositionDialogProps = {
   open: boolean;
   session: MemorySessionState;
@@ -113,6 +141,7 @@ export type QuickPositionDialogProps = {
   onPartialClose?: ((checkpoint: QuickCreateCheckpoint) => void) | undefined;
   onOpenCreatedCompany?: ((companyId: string) => void) | undefined;
   onCreated: (result: QuickPositionCreated) => void;
+  progressStore?: QuickPositionProgressStore | undefined;
   /**
    * Where focus goes on close when the control that opened the dialog has left
    * the page (for example a notice that the dialog's own reset removed).
@@ -1188,6 +1217,7 @@ function QuickPositionDialogPanel({
   onPartialClose,
   onOpenCreatedCompany,
   onCreated,
+  progressStore,
   returnFocusFallback,
 }: Omit<QuickPositionDialogProps, "open">) {
   const idPrefix = useId();
@@ -1210,6 +1240,8 @@ function QuickPositionDialogPanel({
   const skipRestoreFocusRef = useRef(false);
   const returnFocusFallbackRef = useRef(returnFocusFallback);
   returnFocusFallbackRef.current = returnFocusFallback;
+  const progressStoreRef = useRef(progressStore);
+  progressStoreRef.current = progressStore;
   const selectedCompanyRef = useRef<Company | null>(null);
 
   const canCreateCompany = canCreateCompanyInQuickPosition(permissions);
@@ -1370,6 +1402,8 @@ function QuickPositionDialogPanel({
     }
     return () => {
       mountedRef.current = false;
+      // A run still waiting goes on without the dialog; whoever stays follows it.
+      if (submittingRef.current) progressStoreRef.current?.leftRunning();
       loadMoreControllerRef.current?.abort();
       if (dialog?.open) {
         dialog.close();
@@ -1847,6 +1881,32 @@ function QuickPositionDialogPanel({
       },
     };
 
+    // The text this run sends, kept with each finished step. The fields are
+    // read-only until the run ends, so it cannot drift from what was sent.
+    const submittedDraft: QuickPositionDraft = {
+      companyMode,
+      existingCompanyId: unavailableCompanyId ?? existingCompanyId,
+      newCompanyName,
+      newCompanyLocation,
+      title,
+      jdContent,
+      jdSource,
+      referenceDate,
+      jdStatus,
+    };
+    // Written whether or not the dialog is still open: only a change of
+    // session (sign-out, another account) stops it, like everything else here.
+    const keepProgress = (next: QuickCreateCheckpoint) => {
+      if (!session.isCurrent(ticket)) return;
+      progressStore?.keep({ checkpoint: next, draft: submittedDraft });
+    };
+    let settleRun: (created: QuickPositionCreated | null) => void = () => {};
+    progressStore?.track(
+      new Promise<QuickPositionCreated | null>((resolve) => {
+        settleRun = resolve;
+      }),
+    );
+
     try {
       const outcome = await runQuickCreateFlow(
         {
@@ -1865,22 +1925,42 @@ function QuickPositionDialogPanel({
         transport,
         permissions,
         mergedConstraints,
+        undefined,
+        keepProgress,
       );
-      if (!mountedRef.current || !session.isCurrent(ticket)) return;
+      if (!session.isCurrent(ticket)) return;
+      const created: QuickPositionCreated | null = outcome.ok
+        ? {
+            companyId: outcome.companyId,
+            companyName: outcome.companyName,
+            positionId: outcome.positionId,
+            jdId: outcome.jdId,
+            hasJd: outcome.hasJd,
+            jdStatus: outcome.jdStatus,
+          }
+        : null;
+      // The end is kept before anything else, as each step was.
+      if (created !== null) {
+        progressStore?.keep(null);
+      } else {
+        keepProgress(outcome.checkpoint);
+      }
+      if (!mountedRef.current) {
+        // Nothing opens or moves after the dialog has left: the position is
+        // pointed to where the user goes next.
+        if (created !== null) progressStore?.createdAway(created);
+        else if (!outcome.ok) progressStore?.failedAway(outcome.message);
+        settleRun(created);
+        return;
+      }
+      settleRun(created);
       updateCheckpoint(outcome.checkpoint);
-      if (outcome.ok) {
+      if (created !== null) {
         setSuccessAnnouncement("Đã tạo vị trí thành công.");
         skipRestoreFocusRef.current = true;
         onDraftChange?.(null);
-        onCreated({
-          companyId: outcome.companyId,
-          companyName: outcome.companyName,
-          positionId: outcome.positionId,
-          jdId: outcome.jdId,
-          hasJd: outcome.hasJd,
-          jdStatus: outcome.jdStatus,
-        });
-      } else {
+        onCreated(created);
+      } else if (!outcome.ok) {
         setError({
           step: outcome.step,
           field: outcome.field,
@@ -1896,6 +1976,7 @@ function QuickPositionDialogPanel({
         focusErrorTarget(outcome.field, outcome.checkpoint);
       }
     } finally {
+      settleRun(null);
       submittingRef.current = false;
       if (mountedRef.current && session.isCurrent(ticket)) {
         setPending(false);
@@ -2192,6 +2273,7 @@ export function QuickPositionDialog({
   onPartialClose,
   onOpenCreatedCompany,
   onCreated,
+  progressStore,
   returnFocusFallback,
 }: QuickPositionDialogProps) {
   if (!open || !canOpenQuickPosition(permissions)) {
@@ -2211,6 +2293,7 @@ export function QuickPositionDialog({
       onPartialClose={onPartialClose}
       onOpenCreatedCompany={onOpenCreatedCompany}
       onCreated={onCreated}
+      progressStore={progressStore}
       returnFocusFallback={returnFocusFallback}
     />
   );
