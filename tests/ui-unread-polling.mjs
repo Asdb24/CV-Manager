@@ -96,6 +96,7 @@ const {
   nextUnreadRejectionStep,
   pollIntervalMsForRoute,
   resolveUnreadPollerMode,
+  resolveUnreadRejection,
 } = await import("../apps/desktop/src/support/unread-poller.ts");
 const { createShellAccessRetryController } =
   await import("../apps/desktop/src/support/shell-access-retry.ts");
@@ -775,4 +776,92 @@ test("a rejected unread poll rechecks the session, then the access, and stops or
     "stop",
     "the session ended while the access was read",
   );
+});
+
+function fakeRejectionDeps({
+  recheckSession = async () => true,
+  refreshPermissions = async () => ["support.read", "announcement.read"],
+} = {}) {
+  const calls = [];
+  const state = { identity: { login_name: "nv.1" } };
+  const deps = {
+    identity: () => state.identity,
+    recheckSession: async () => {
+      calls.push("recheckSession");
+      return recheckSession(state);
+    },
+    refreshPermissions: async () => {
+      calls.push("refreshPermissions");
+      return refreshPermissions(state);
+    },
+    recheckAccess: () => {
+      calls.push("recheckAccess");
+    },
+  };
+  return { calls, state, deps };
+}
+
+test("a session that ends while it is rechecked stops the poller", async () => {
+  for (const answer of [true, false]) {
+    const { calls, deps } = fakeRejectionDeps({
+      recheckSession: async (state) => {
+        state.identity = undefined;
+        return answer;
+      },
+    });
+    assert.equal(await resolveUnreadRejection(403, deps), "stop");
+    assert.deepEqual(calls, ["recheckSession"]);
+  }
+});
+
+test("a session that ends while the access is read stops the poller", async () => {
+  const { calls, deps } = fakeRejectionDeps({
+    refreshPermissions: async (state) => {
+      state.identity = undefined;
+      return ["support.read", "announcement.read"];
+    },
+  });
+  assert.equal(await resolveUnreadRejection(403, deps), "stop");
+  assert.deepEqual(calls, ["recheckSession", "refreshPermissions"]);
+});
+
+test("a rejection that is not a 403 goes to the access layer and stops", async () => {
+  const { calls, deps } = fakeRejectionDeps();
+  assert.equal(await resolveUnreadRejection(401, deps), "stop");
+  assert.deepEqual(calls, ["recheckAccess"]);
+});
+
+test("unread permissions taken away stop the poller", async () => {
+  const { calls, deps } = fakeRejectionDeps({
+    refreshPermissions: async () => ["support.read"],
+  });
+  assert.equal(await resolveUnreadRejection(403, deps), "stop");
+  assert.deepEqual(calls, ["recheckSession", "refreshPermissions"]);
+});
+
+test("an access read that fails backs off, and so does a full access", async () => {
+  for (const refreshPermissions of [
+    async () => null,
+    async () => {
+      throw new Error("network");
+    },
+    async () => ["support.read", "announcement.read"],
+  ]) {
+    const { calls, deps } = fakeRejectionDeps({ refreshPermissions });
+    assert.equal(await resolveUnreadRejection(403, deps), "backoff");
+    assert.deepEqual(calls, ["recheckSession", "refreshPermissions"]);
+  }
+});
+
+test("a session recheck that cannot confirm the session backs off", async () => {
+  for (const recheckSession of [
+    async () => false,
+    async () => {
+      throw new Error("network");
+    },
+  ]) {
+    const { calls, deps } = fakeRejectionDeps({ recheckSession });
+    assert.equal(await resolveUnreadRejection(403, deps), "backoff");
+    assert.deepEqual(calls, ["recheckSession"]);
+  }
 });

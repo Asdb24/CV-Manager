@@ -48,7 +48,7 @@ import { PdfUploads } from "./documents/uploads";
 import { ScreeningBoardPage } from "./screening/board";
 import { SupportWorkspace } from "./support/workspace";
 import {
-  nextUnreadRejectionStep,
+  resolveUnreadRejection,
   useSupportUnread,
 } from "./support/unread-poller";
 import {
@@ -408,31 +408,16 @@ function Shell() {
     authorityKey,
     route: page,
     blocked: !!snapshot.message,
-    onAccessRejected: async (status) => {
-      // Each answer adds one fact until the step says how the poller goes on.
-      const facts: {
-        sessionValid?: boolean;
-        permissions?: readonly string[] | null;
-      } = {};
-      for (;;) {
-        const step = nextUnreadRejectionStep({
-          status,
-          identity: access.session?.identity(),
-          ...facts,
-        });
-        if (step === "recheck_access") {
+    onAccessRejected: (status) =>
+      resolveUnreadRejection(status, {
+        identity: () => access.session?.identity(),
+        recheckSession: () => access.recheck(),
+        refreshPermissions: async () =>
+          (await refreshShellAccess())?.permissions ?? null,
+        recheckAccess: () => {
           void recheckAccess();
-          return "stop";
-        }
-        if (step === "recheck_session") {
-          facts.sessionValid = await access.recheck();
-        } else if (step === "refresh_access") {
-          facts.permissions = (await refreshShellAccess())?.permissions ?? null;
-        } else {
-          return step;
-        }
-      }
-    },
+        },
+      }),
   });
   const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";
   // A message here is an outage: the access layer keeps rechecking on schedule.

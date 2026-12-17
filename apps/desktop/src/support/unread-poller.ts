@@ -86,6 +86,51 @@ export function nextUnreadRejectionStep(args: {
   return "backoff";
 }
 
+export type UnreadRejectionDeps = Readonly<{
+  /** The session's identity now; undefined once the session ended. */
+  identity: () => unknown;
+  /** Confirms the session with the server; false when it could not. */
+  recheckSession: () => Promise<boolean>;
+  /** Reads the access again; null when that read failed. */
+  refreshPermissions: () => Promise<readonly string[] | null>;
+  /** Hands a rejection that is not a 403 to the access layer. */
+  recheckAccess: () => void;
+}>;
+
+/**
+ * Walks `nextUnreadRejectionStep` until it says how the poller goes on. The
+ * identity is read again before every step, so a session that ends while it is
+ * rechecked or while the access is read stops the poller. A recheck or a read
+ * that throws counts as one that could not be done.
+ */
+export async function resolveUnreadRejection(
+  status: number,
+  deps: UnreadRejectionDeps,
+): Promise<AccessRejectionResult> {
+  const facts: {
+    sessionValid?: boolean;
+    permissions?: readonly string[] | null;
+  } = {};
+  for (;;) {
+    const step = nextUnreadRejectionStep({
+      status,
+      identity: deps.identity(),
+      ...facts,
+    });
+    if (step === "recheck_access") {
+      deps.recheckAccess();
+      return "stop";
+    }
+    if (step === "recheck_session") {
+      facts.sessionValid = await deps.recheckSession().catch(() => false);
+    } else if (step === "refresh_access") {
+      facts.permissions = await deps.refreshPermissions().catch(() => null);
+    } else {
+      return step;
+    }
+  }
+}
+
 export type UnreadPollingDeps = Readonly<{
   fetchUnread: (signal: AbortSignal) => Promise<SupportUnread>;
   initialRoute: StaffRoute;
