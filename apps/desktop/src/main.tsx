@@ -48,7 +48,7 @@ import { PdfUploads } from "./documents/uploads";
 import { ScreeningBoardPage } from "./screening/board";
 import { SupportWorkspace } from "./support/workspace";
 import {
-  hasUnreadPermissions,
+  nextUnreadRejectionStep,
   useSupportUnread,
 } from "./support/unread-poller";
 import {
@@ -409,18 +409,29 @@ function Shell() {
     route: page,
     blocked: !!snapshot.message,
     onAccessRejected: async (status) => {
-      if (status === 403) {
-        const hasSession = () => Boolean(access.session);
-        const sessionValid = await access.recheck();
-        if (!hasSession()) return "stop";
-        if (!sessionValid) return "backoff";
-        const fresh = await refreshShellAccess();
-        if (!hasSession()) return "stop";
-        if (fresh && !hasUnreadPermissions(fresh.permissions)) return "stop";
-        return "backoff";
+      // Each answer adds one fact until the step says how the poller goes on.
+      const facts: {
+        sessionValid?: boolean;
+        permissions?: readonly string[] | null;
+      } = {};
+      for (;;) {
+        const step = nextUnreadRejectionStep({
+          status,
+          identity: access.session?.identity(),
+          ...facts,
+        });
+        if (step === "recheck_access") {
+          void recheckAccess();
+          return "stop";
+        }
+        if (step === "recheck_session") {
+          facts.sessionValid = await access.recheck();
+        } else if (step === "refresh_access") {
+          facts.permissions = (await refreshShellAccess())?.permissions ?? null;
+        } else {
+          return step;
+        }
       }
-      void recheckAccess();
-      return "stop";
     },
   });
   const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";

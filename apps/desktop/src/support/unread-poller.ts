@@ -54,6 +54,38 @@ type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
 
 export type AccessRejectionResult = "stop" | "backoff";
 
+/** What the shell learns next about a rejected unread poll, or how it ends. */
+export type UnreadRejectionStep =
+  | AccessRejectionResult
+  | "recheck_access"
+  | "recheck_session"
+  | "refresh_access";
+
+/**
+ * A 403 first rechecks the session, then reads the access again; any other
+ * status goes to the access layer and stops the poller. `identity` is the
+ * session's identity now (`access.session?.identity()`), undefined once the
+ * session ended. `sessionValid` is undefined until the session was rechecked;
+ * `permissions` is undefined until the access was read again, null when that
+ * read failed.
+ */
+export function nextUnreadRejectionStep(args: {
+  status: number;
+  identity: unknown;
+  sessionValid?: boolean;
+  permissions?: readonly string[] | null;
+}): UnreadRejectionStep {
+  if (args.status !== 403) return "recheck_access";
+  if (args.sessionValid === undefined) return "recheck_session";
+  if (!args.identity) return "stop";
+  if (!args.sessionValid) return "backoff";
+  if (args.permissions === undefined) return "refresh_access";
+  if (args.permissions && !hasUnreadPermissions(args.permissions)) {
+    return "stop";
+  }
+  return "backoff";
+}
+
 export type UnreadPollingDeps = Readonly<{
   fetchUnread: (signal: AbortSignal) => Promise<SupportUnread>;
   initialRoute: StaffRoute;

@@ -93,6 +93,7 @@ const {
   canPollUnread,
   createUnreadPollingController,
   nextBackoffDelayMs,
+  nextUnreadRejectionStep,
   pollIntervalMsForRoute,
   resolveUnreadPollerMode,
 } = await import("../apps/desktop/src/support/unread-poller.ts");
@@ -684,4 +685,94 @@ test("StaffFrame SSR renders permissions-filtered nav and unread badges with 99+
   );
   assert.match(withBadgesHtml, /<span class="sr-only">, 4 chưa đọc<\/span>/u);
   assert.match(withBadgesHtml, /<span class="sr-only">, 120 chưa đọc<\/span>/u);
+});
+
+test("a rejected unread poll rechecks the session, then the access, and stops or backs off", () => {
+  const identity = { login_name: "nv.1" };
+  const full = ["support.read", "announcement.read"];
+
+  // Not a 403: the access layer rechecks and the poller stops.
+  assert.equal(
+    nextUnreadRejectionStep({ status: 401, identity }),
+    "recheck_access",
+  );
+
+  // A 403 always rechecks the session first.
+  assert.equal(
+    nextUnreadRejectionStep({ status: 403, identity }),
+    "recheck_session",
+  );
+  assert.equal(
+    nextUnreadRejectionStep({ status: 403, identity: undefined }),
+    "recheck_session",
+  );
+
+  // The recheck ended the session: stop, whatever the recheck answered.
+  assert.equal(
+    nextUnreadRejectionStep({
+      status: 403,
+      identity: undefined,
+      sessionValid: true,
+    }),
+    "stop",
+  );
+  assert.equal(
+    nextUnreadRejectionStep({
+      status: 403,
+      identity: undefined,
+      sessionValid: false,
+    }),
+    "stop",
+  );
+  // The session is still held but could not be confirmed (an outage): back off.
+  assert.equal(
+    nextUnreadRejectionStep({ status: 403, identity, sessionValid: false }),
+    "backoff",
+  );
+  // A confirmed session: read the access again.
+  assert.equal(
+    nextUnreadRejectionStep({ status: 403, identity, sessionValid: true }),
+    "refresh_access",
+  );
+
+  // After the access refresh.
+  assert.equal(
+    nextUnreadRejectionStep({
+      status: 403,
+      identity,
+      sessionValid: true,
+      permissions: ["support.read"],
+    }),
+    "stop",
+    "the unread permissions were taken away",
+  );
+  assert.equal(
+    nextUnreadRejectionStep({
+      status: 403,
+      identity,
+      sessionValid: true,
+      permissions: full,
+    }),
+    "backoff",
+  );
+  assert.equal(
+    nextUnreadRejectionStep({
+      status: 403,
+      identity,
+      sessionValid: true,
+      permissions: null,
+    }),
+    "backoff",
+    "the access could not be read: try again later",
+  );
+  assert.equal(
+    nextUnreadRejectionStep({
+      status: 403,
+      identity: undefined,
+      sessionValid: true,
+      permissions: full,
+    }),
+    "stop",
+    "the session ended while the access was read",
+  );
 });
