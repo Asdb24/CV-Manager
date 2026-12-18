@@ -60,6 +60,11 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
   người gửi, nên gửi lại yêu cầu cũ cũng bị từ chối. Lần xóa như vậy đầu tiên sau một lần nâng cấp
   cũng làm bản sao trước nâng cấp hết hạn, như một lần xóa ứng viên: phiên bản trước 0061 không
   đọc được hai loại này nên không khôi phục được bản sao đó nữa (mục 3.6).
+- **Tên hiển thị và lý do kết thúc phiên (migration 0062, mục 1.4b):** bản sao lưu mang theo tên
+  hiển thị và mã băm mật khẩu của nhân viên. Khôi phục bản cũ hơn đưa mật khẩu và tên hiển thị về
+  như lúc sao lưu (như mọi thay đổi tài khoản khác), nên mật khẩu đã đặt lại sau thời điểm sao lưu
+  phải đặt lại lần nữa. Khôi phục đóng mọi phiên đang mở với lý do `restore`. Hàng rào riêng tư
+  không đổi.
 
 ---
 
@@ -93,7 +98,7 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 | A file that fails its check on read is quarantined: `storage_invalidated_at` is set and the intent stays `finalized`. `storage_removed_at` (staff removal) is reversible and keeps the file. | `documents.py:417-425,455-467,499-510,545-570`; `0043…sql:25-47,727` |
 | `file_intent` rows without a storage instance are allowed (legacy shape). | `0043…sql:25-31` |
 | `cv.digest` is 64 lowercase hex. `object_key` is `gen_random_uuid()`. | `0001_core.sql:8`; `0043…sql:529` |
-| `SCHEMA_REVISION = "0061_staff_chat"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
+| `SCHEMA_REVISION = "0062_staff_sessions"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
 | `release.json` holds exactly `{manifest_version, release_kind, owner}`; `ReleaseManifest` is a closed model (`extra="forbid"`) and is part of the API settings. | `infra/config/release-installed.json`; `packages/foundation/src/cv_foundation/settings.py:24-26,356-366`; `standalone/runtime.py:167` |
 | `realm_key` is the template constant `"local-workspace"`; only `instance_id` and the storage binding tell installations apart. | `infra/config/standalone.json:3` |
 | `windows_privacy.private(dir)` says whether the access list names this account only; it returns False when there is no list at all. | `packages/foundation/src/cv_foundation/windows_privacy.py:120,176-200` |
@@ -443,6 +448,36 @@ administrator's delete (the owner's decision of 15/12/2026):
   reference. A message that names a candidate in its text without pointing at the application
   is not removed by that candidate's erasure; the administrator deletes it by hand.
 
+### 1.4b Migration `0062_staff_sessions`: display names, session end reasons, password reset
+
+Migration 0062 adds `cv.staff_user.display_name` (optional; NULL shows the login name) and
+`cv.staff_session.end_reason` (`logout`, `revoked`, `password_reset`, `account_changed`,
+`replaced`, `restore`; NULL while a session is live or merely expired), and lets an administrator
+reset another account's password, list its sessions and end them. Nothing about backups changes
+in the code:
+
+- `pg_dump` carries both columns and `restore` loads them. The fingerprint comparison in
+  `tests/standalone/backup_workspace.py` covers the replaced and new functions without a change.
+- Receipts of the new operations (`staff-password-reset`, `staff-sessions-revoke`) are rows of
+  `cv.auth_command`, excluded from backups with the rest (`backup.COMMAND_RECEIPTS`). Their audit
+  rows (`cv.auth_audit`) hold the actor, the action and the account id, never the password.
+- **Restore brings back the old hashes and names.** A copy made before a password reset holds the
+  earlier password hash; restoring it makes the earlier password valid again, as it already
+  undoes every account change made after the backup. Redo any reset made after the backup
+  date. This is not fenced: the privacy fence and the journal are unchanged (the owner's
+  decision of 15/12/2026). The `staff-password-reset` audit rows are replaced by the backup's
+  own, so after a restore the application cannot list the accounts reset after the backup; the
+  admin notes them before restoring. The restore panel, the native confirmation
+  (`RESTORE_CONFIRM` in `src-tauri/src/backups.rs`) and the message after a restore say that a
+  password reset because it leaked becomes valid again. Listing those accounts in the
+  confirmation (audit rows newer than the backup's `created`, read from the live database) is
+  left for later.
+- Step 3 of section 3.4 now records `end_reason='restore'` on every session it ends. The column
+  exists by then: `_prove` opens the database through `startup.open_database`, which migrates to
+  the head, and a backup newer than the application is refused.
+- **Not encrypted.** A backup holds display names and password hashes (Argon2id), like the rest
+  of the account data.
+
 ### 1.5 CLI (`python -m cv_api.standalone …`)
 
 | Command | Arguments | Locks | Output |
@@ -611,8 +646,12 @@ Mounted next to `ModelsPanel` under the same conditions: admin, `standalone`, sh
   phục." (`changesAfterText` in `backup.ts`; with none: "Sau thời điểm này chưa có lần xóa ứng
   viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn hay xóa thông báo nào."). "Khôi phục…" opens a dialog with a required checkbox: "Tôi hiểu toàn bộ dữ liệu hiện tại
   (hồ sơ, tài khoản, phiên đăng nhập) sẽ trở về như lúc sao lưu; ứng dụng sẽ đóng và cần mở lại."
-  and the line: "Những thay đổi tài khoản sau thời điểm sao lưu (khóa tài khoản, đổi mật khẩu,
-  thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập lại."
+  and the line: "Những thay đổi tài khoản sau thời điểm sao lưu (khóa tài khoản, đặt lại mật khẩu,
+  tên hiển thị, thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập
+  lại." (0062 names the password reset and the display name.) A second line (0062): "Mật khẩu
+  đã đặt lại vì bị lộ sẽ dùng được trở lại. Ứng dụng không nhắc lại được sau khi khôi phục, nên
+  trước khi khôi phục hãy ghi lại những tài khoản đã đặt lại mật khẩu sau thời điểm sao lưu để
+  đặt lại lần nữa."
 - The pre-upgrade copy is not offered here (section 3.6).
 - Disclosure, always visible (DAT-007 requires residual limits to be disclosed): "Bản sao lưu cũ
   vẫn chứa dữ liệu của người đã bị xóa sau thời điểm sao lưu, cùng tin nhắn và thông báo quản trị
@@ -828,8 +867,8 @@ through `.new` and a rename. `restore --pending` and `restore --from` run every 
     2. **Replay.** `journal.replay` with the live journal **plus the in-memory backup records**,
        database part only (no file is touched). Every record gets its fence row here, so from now
        on the restored database alone knows the full set (step 17.1 needs no in-memory state).
-    3. **Sessions.** As superuser, `UPDATE cv.staff_session SET revoked_at=clock_timestamp()
-       WHERE revoked_at IS NULL`: a session signed out after the backup must not become valid
+    3. **Sessions.** As superuser, `UPDATE cv.staff_session SET revoked_at=clock_timestamp(),
+       end_reason='restore' WHERE revoked_at IS NULL` (the reason from 0062): a session signed out after the backup must not become valid
        again, and every user signs in again anyway. `[UNVERIFIED]` that no trigger refuses this
        update (none is declared on `staff_session` in the migrations).
     4. **Documents.** The required set of the restored database: the step-5 query of section 2,
@@ -1194,7 +1233,8 @@ PostgreSQL 18.
       orphan in the store. Before the `prepare`, `data\restore\documents\` holds no key of a
       scope erased after the backup (the copy happens after the replay, step 14.4).
     - After any completed restore: every `staff_session` row of the restored database has
-      `revoked_at` set, and the admin signs in again.
+      `revoked_at` set (from 0062 those it ended have `end_reason='restore'`), a display name
+      made before the backup is back, and the admin signs in again.
     - D1: the rename transaction is atomic (the `[UNVERIFIED]` of step 13).
   - T5 **pre-upgrade copy.** Payload with a test-only `0060` → `prepare` (copy made at 0059→0060);
     add a sentinel staff user; switch to the payload without `0060` (the reinstalled version);

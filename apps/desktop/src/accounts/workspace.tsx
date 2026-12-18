@@ -19,8 +19,30 @@ import {
   type StaffRecord,
 } from "./commands";
 import { AccountDialog } from "./dialog";
+import { ResetDialog } from "./reset-dialog";
+import { SessionsDialog } from "./sessions-dialog";
+import {
+  displayNameDraft,
+  resetDoneText,
+  revokedText,
+  staffLabel,
+  staffRefusalText,
+} from "./view";
 import { staffRoleLabel } from "../format";
 import "./style.css";
+
+type FormEditor = Extract<Editor, { kind: "create" | "edit" }>;
+
+/** The sentence for a refusal no specific rule words. */
+function generalRefusal(status: number): string {
+  return status === 401
+    ? "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại để tiếp tục."
+    : status === 403
+      ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
+      : status === 429
+        ? "Tạm thời chưa thể lưu. Chờ một lúc rồi thử lại."
+        : "Chưa lưu được thay đổi. Tải lại danh sách rồi thử lại.";
+}
 
 function validAccess(value: StaffAccess): boolean {
   const c = value.constraints;
@@ -67,7 +89,22 @@ export function StaffAccounts({
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [editor, setEditor] = useState<Editor | null>(null);
+  const [editor, setEditor] = useState<FormEditor | null>(null);
+  const [nameProblem, setNameProblem] = useState("");
+  const [resetFor, setResetFor] = useState<StaffRecord | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetRepeat, setResetRepeat] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [sessionsFor, setSessionsFor] = useState<StaffRecord | null>(null);
+  const [sessionsNotice, setSessionsNotice] = useState<{
+    text: string;
+    alert: boolean;
+  } | null>(null);
+  const [sessionsReload, setSessionsReload] = useState(0);
+  // Read by the outcome effect: a committed revoke-all is reported in the dialog when it is
+  // open, else on the page.
+  const sessionsForRef = useRef<StaffRecord | null>(null);
+  sessionsForRef.current = sessionsFor;
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [formError, setFormError] = useState("");
@@ -96,6 +133,10 @@ export function StaffAccounts({
     setEditor(null);
     setPassword("");
     setVisible(false);
+    setResetFor(null);
+    setResetPassword("");
+    setResetRepeat("");
+    setSessionsFor(null);
     accessGeneration.current += 1;
     listGeneration.current += 1;
     accessAbort.current?.abort();
@@ -220,6 +261,10 @@ export function StaffAccounts({
           setMore(false);
           setEditor(null);
           setPassword("");
+          setResetFor(null);
+          setResetPassword("");
+          setResetRepeat("");
+          setSessionsFor(null);
           setState("denied");
           return;
         }
@@ -295,37 +340,77 @@ export function StaffAccounts({
     if (outcome.kind === "uncertain") return;
     setPassword("");
     setVisible(false);
+    const done = command.editor;
+    if (done.kind === "reset" || done.kind === "revoke-all") {
+      const label = staffLabel(done.base);
+      setResetPassword("");
+      setResetRepeat("");
+      if (outcome.kind === "committed") {
+        if (done.kind === "reset") {
+          setResetFor(null);
+          setResetError("");
+          setSuccess(resetDoneText(label));
+        } else {
+          const text = revokedText(outcome.revoked ?? 0, label);
+          if (sessionsForRef.current) {
+            setSessionsNotice({ text, alert: false });
+            setSessionsReload((value) => value + 1);
+          } else setSuccess(text);
+        }
+        commands.acknowledge(command);
+        void loadUsers(access);
+        return;
+      }
+      const text =
+        staffRefusalText(
+          outcome.status,
+          outcome.code,
+          done.kind === "reset" ? "reset" : "revoke",
+        ) ?? generalRefusal(outcome.status);
+      if (done.kind === "reset") {
+        setResetFor(done.base);
+        setResetError(text);
+      } else {
+        setSessionsFor(done.base);
+        setSessionsNotice({ text, alert: true });
+      }
+      commands.acknowledge(command);
+      return;
+    }
     if (outcome.kind === "committed") {
       setEditor(null);
+      setNameProblem("");
       setSuccess(
-        command.editor.kind === "create"
+        done.kind === "create"
           ? "Đã tạo tài khoản."
-          : "Đã cập nhật tài khoản.",
+          : done.base.user_id === access.identity.user_id
+            ? "Đã cập nhật tài khoản. Tên mới hiện trên nút tài khoản từ lần đăng nhập sau."
+            : "Đã cập nhật tài khoản.",
       );
       commands.acknowledge(command);
       void loadUsers(access);
     } else {
-      setEditor(command.editor);
+      setEditor(done);
       setConflict(outcome.code === "REVISION_CONFLICT");
       setFormError(
-        outcome.code === "REVISION_CONFLICT"
-          ? command.editor.kind === "edit"
-            ? "Tài khoản đã thay đổi. Tải lại danh sách và chọn “Dùng phiên bản hiện tại” trước khi lưu."
-            : "Chưa tạo được tài khoản do dữ liệu đã thay đổi. Đóng biểu mẫu, tải lại danh sách rồi thử thêm lại."
-          : outcome.status === 401
-            ? "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại trước khi lưu tài khoản."
-            : outcome.status === 403
-              ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
-              : outcome.code === "STAFF_LIMIT"
-                ? "Đã đạt số tài khoản tối đa của cơ quan. Ngừng kích hoạt tài khoản không dùng trước khi thêm mới."
-                : outcome.code === "CONFLICT" &&
-                    command.editor.kind === "create"
-                  ? "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác."
-                  : outcome.status === 409
-                    ? "Chưa lưu được tài khoản. Tải lại danh sách rồi kiểm tra vai trò và trạng thái trước khi thử lại."
-                    : outcome.status === 429
-                      ? "Tạm thời chưa thể lưu tài khoản. Chờ một lúc rồi thử lại."
-                      : "Chưa lưu được tài khoản. Kiểm tra các trường trong biểu mẫu rồi thử lại.",
+        staffRefusalText(outcome.status, outcome.code, "save") ??
+          (outcome.code === "REVISION_CONFLICT"
+            ? done.kind === "edit"
+              ? "Tài khoản đã thay đổi. Tải lại danh sách và chọn “Dùng phiên bản hiện tại” trước khi lưu."
+              : "Chưa tạo được tài khoản do dữ liệu đã thay đổi. Đóng biểu mẫu, tải lại danh sách rồi thử thêm lại."
+            : outcome.status === 401
+              ? "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại trước khi lưu tài khoản."
+              : outcome.status === 403
+                ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
+                : outcome.code === "STAFF_LIMIT"
+                  ? "Đã đạt số tài khoản tối đa của cơ quan. Ngừng kích hoạt tài khoản không dùng trước khi thêm mới."
+                  : outcome.code === "CONFLICT" && done.kind === "create"
+                    ? "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác."
+                    : outcome.status === 409
+                      ? "Chưa lưu được tài khoản. Tải lại danh sách rồi kiểm tra vai trò và trạng thái trước khi thử lại."
+                      : outcome.status === 429
+                        ? "Tạm thời chưa thể lưu tài khoản. Chờ một lúc rồi thử lại."
+                        : "Chưa lưu được tài khoản. Kiểm tra các trường trong biểu mẫu rồi thử lại."),
       );
       commands.acknowledge(command);
     }
@@ -337,11 +422,46 @@ export function StaffAccounts({
     state === "ready" &&
     access?.permissions.includes("staff.manage") === true;
   const locked = !!command;
+  const ownId = access?.identity.user_id ?? null;
   function closeEditor() {
     setEditor(null);
     setPassword("");
     setVisible(false);
     setFormError("");
+    setNameProblem("");
+  }
+  function closeReset() {
+    setResetFor(null);
+    setResetPassword("");
+    setResetRepeat("");
+    setResetError("");
+  }
+  function submitReset() {
+    if (!allowed || !resetFor || locked || resetFor.user_id === ownId) return;
+    const pending = commands.begin(
+      { kind: "reset", base: resetFor },
+      resetPassword,
+    );
+    if (pending) {
+      setResetPassword("");
+      setResetRepeat("");
+      setResetError("");
+      setSuccess("");
+      void commands.send(pending);
+    }
+  }
+  function revokeAll() {
+    if (!allowed || !sessionsFor || locked || sessionsFor.user_id === ownId)
+      return;
+    const pending = commands.begin(
+      { kind: "revoke-all", base: sessionsFor },
+      "",
+    );
+    if (pending) {
+      setSessionsNotice(null);
+      setSuccess("");
+      void commands.send(pending);
+    }
   }
   function submit() {
     if (!allowed || !editor || locked || conflict) return;
@@ -350,6 +470,12 @@ export function StaffAccounts({
       !access.assignable_roles.some((choice) => choice.value === editor.role)
     ) {
       setFormError("Chọn một vai trò trong danh sách.");
+      return;
+    }
+    const name = displayNameDraft(editor.displayName);
+    if (name.problem) {
+      setNameProblem(name.problem);
+      setFormError(name.problem);
       return;
     }
     if (editor.kind === "create") {
@@ -401,6 +527,7 @@ export function StaffAccounts({
       ? rows.find((row) => row.user_id === editor.base.user_id)
       : undefined;
   const roleLabel = (role: StaffRecord["role"]) => staffRoleLabel(role);
+  const own = editor?.kind === "edit" && editor.base.user_id === ownId;
 
   if (blocked || !intervalValid || state === "error")
     return (
@@ -449,7 +576,8 @@ export function StaffAccounts({
         <Button
           disabled={locked || !access.assignable_roles.length}
           onClick={() => {
-            setEditor({ kind: "create", login: "", role: "" });
+            setEditor({ kind: "create", login: "", role: "", displayName: "" });
+            setNameProblem("");
             setPassword("");
             setFormError("");
             setConflict(false);
@@ -461,7 +589,7 @@ export function StaffAccounts({
       </div>
       {success && <p role="status">{success}</p>}
       {error && <p role="alert">{error}</p>}
-      {command && !editor && (
+      {command && !editor && !resetFor && !sessionsFor && (
         <div className="staff-account-notice" role="status">
           <strong>
             {command.active
@@ -471,9 +599,9 @@ export function StaffAccounts({
           <p>Chọn “Thử lại thao tác” để tiếp tục lần lưu đang chờ xác nhận.</p>
           <Button
             variant="outline"
-            disabled={command.active}
+            aria-disabled={command.active}
             onClick={() => {
-              void commands.send(command);
+              if (!command.active) void commands.send(command);
             }}
           >
             {command.active ? "Đang lưu…" : "Thử lại thao tác"}
@@ -493,6 +621,7 @@ export function StaffAccounts({
           <thead>
             <tr>
               <th scope="col">Tên đăng nhập</th>
+              <th scope="col">Tên hiển thị</th>
               <th scope="col">Vai trò</th>
               <th scope="col">Trạng thái</th>
               <th scope="col">Thao tác</th>
@@ -505,32 +634,63 @@ export function StaffAccounts({
                   <strong>{row.login_name}</strong>
                   <small>Phiên bản {row.revision}</small>
                 </td>
+                <td>{row.display_name ?? "Chưa đặt"}</td>
                 <td>{roleLabel(row.role)}</td>
                 <td>{row.active ? "Đang hoạt động" : "Đã vô hiệu hóa"}</td>
                 <td>
-                  <Button
-                    variant="ghost"
-                    aria-label={`Chỉnh sửa tài khoản ${row.login_name}`}
-                    disabled={locked}
-                    onClick={() => {
-                      setEditor({
-                        kind: "edit",
-                        base: row,
-                        role: access.assignable_roles.some(
-                          (choice) => choice.value === row.role,
-                        )
-                          ? row.role
-                          : "",
-                        active: row.active,
-                      });
-                      setPassword("");
-                      setFormError("");
-                      setConflict(false);
-                      setConfirmedDisable(false);
-                    }}
-                  >
-                    Chỉnh sửa
-                  </Button>
+                  <div className="staff-account-row-actions">
+                    <Button
+                      variant="ghost"
+                      aria-label={`Chỉnh sửa tài khoản ${row.login_name}`}
+                      disabled={locked}
+                      onClick={() => {
+                        setEditor({
+                          kind: "edit",
+                          base: row,
+                          role: access.assignable_roles.some(
+                            (choice) => choice.value === row.role,
+                          )
+                            ? row.role
+                            : "",
+                          active: row.active,
+                          displayName: row.display_name ?? "",
+                        });
+                        setPassword("");
+                        setFormError("");
+                        setNameProblem("");
+                        setConflict(false);
+                        setConfirmedDisable(false);
+                      }}
+                    >
+                      Chỉnh sửa
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      aria-label={`Xem phiên đăng nhập của ${staffLabel(row)}`}
+                      disabled={locked}
+                      onClick={() => {
+                        setSessionsNotice(null);
+                        setSessionsFor(row);
+                      }}
+                    >
+                      Phiên đăng nhập
+                    </Button>
+                    {row.user_id !== ownId && (
+                      <Button
+                        variant="ghost"
+                        aria-label={`Đặt lại mật khẩu cho ${staffLabel(row)}`}
+                        disabled={locked}
+                        onClick={() => {
+                          setResetPassword("");
+                          setResetRepeat("");
+                          setResetError("");
+                          setResetFor(row);
+                        }}
+                      >
+                        Đặt lại mật khẩu
+                      </Button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -617,13 +777,49 @@ export function StaffAccounts({
               </p>
             </div>
             <div>
+              <label htmlFor={`${id}-display`}>
+                Tên hiển thị (không bắt buộc)
+              </label>
+              <Input
+                id={`${id}-display`}
+                autoComplete="off"
+                value={editor.displayName}
+                disabled={locked}
+                aria-invalid={nameProblem !== ""}
+                aria-describedby={`${id}-display-help ${id}-display-error`}
+                onChange={(event) => {
+                  setEditor({ ...editor, displayName: event.target.value });
+                  if (
+                    nameProblem &&
+                    !displayNameDraft(event.target.value).problem
+                  )
+                    setNameProblem("");
+                }}
+                onBlur={() => {
+                  setNameProblem(
+                    displayNameDraft(editor.displayName).problem ?? "",
+                  );
+                }}
+              />
+              <p id={`${id}-display-help`}>
+                Tên mọi người thấy trên màn hình, tối đa 80 ký tự. Để trống thì
+                hiện tên đăng nhập.
+              </p>
+              {/* Always in the page: the problem is announced when the field is left,
+                  never while typing. */}
+              <p id={`${id}-display-error`} aria-live="polite">
+                {nameProblem}
+              </p>
+            </div>
+            <div>
               <label htmlFor={`${id}-role`}>Vai trò</label>
               {/* ai-design-check-ignore-next-line use-shared-components -- a native select keeps the platform list, keyboard and form behaviour; the shared Select is a popover listbox */}
               <select
                 id={`${id}-role`}
                 required
                 value={editor.role}
-                disabled={locked}
+                disabled={locked || own}
+                aria-describedby={own ? `${id}-own-help` : undefined}
                 onChange={(event) => {
                   const role = access.assignable_roles.find(
                     (choice) => choice.value === event.target.value,
@@ -678,7 +874,7 @@ export function StaffAccounts({
                   <Checkbox
                     id={`${id}-active`}
                     checked={editor.active}
-                    disabled={locked}
+                    disabled={locked || own}
                     onCheckedChange={(checked) => {
                       setEditor({ ...editor, active: checked === true });
                       setConfirmedDisable(false);
@@ -702,6 +898,15 @@ export function StaffAccounts({
                     Xác nhận vô hiệu hóa tài khoản này
                   </label>
                 )}
+                {own && (
+                  <p id={`${id}-own-help`}>
+                    Bạn chỉ đổi được tên hiển thị của chính mình.
+                  </p>
+                )}
+                <p>
+                  Đổi vai trò hoặc trạng thái sẽ đóng mọi phiên của người này;
+                  đổi tên hiển thị thì không.
+                </p>
                 <p>
                   Đang sửa phiên bản {editor.base.revision}. Quyền quản lý được
                   kiểm tra lại khi lưu.
@@ -722,9 +927,9 @@ export function StaffAccounts({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={command.active}
+                  aria-disabled={command.active}
                   onClick={() => {
-                    void commands.send(command);
+                    if (!command.active) void commands.send(command);
                   }}
                 >
                   {command.active ? "Đang lưu…" : "Thử lại thao tác"}
@@ -800,13 +1005,50 @@ export function StaffAccounts({
               </Button>
               <Button
                 type="submit"
-                disabled={locked || conflict || !editor.role}
+                disabled={conflict || !editor.role}
+                aria-disabled={locked}
               >
                 {command?.active ? "Đang lưu…" : "Lưu tài khoản"}
               </Button>
             </div>
           </form>
         </AccountDialog>
+      )}
+      {resetFor && (
+        <ResetDialog
+          base={resetFor}
+          limits={access.constraints}
+          password={resetPassword}
+          repeat={resetRepeat}
+          onPassword={setResetPassword}
+          onRepeat={setResetRepeat}
+          error={resetError}
+          command={command?.editor.kind === "reset" ? command : null}
+          locked={locked}
+          onSubmit={submitReset}
+          onRetry={() => {
+            if (command) void commands.send(command);
+          }}
+          onClose={closeReset}
+        />
+      )}
+      {sessionsFor && (
+        <SessionsDialog
+          session={session}
+          base={sessionsFor}
+          own={sessionsFor.user_id === ownId}
+          command={command?.editor.kind === "revoke-all" ? command : null}
+          reloadToken={sessionsReload}
+          notice={sessionsNotice}
+          onRevokeAll={revokeAll}
+          onRetry={() => {
+            if (command) void commands.send(command);
+          }}
+          onClose={() => {
+            setSessionsFor(null);
+            setSessionsNotice(null);
+          }}
+        />
       )}
     </section>
   );

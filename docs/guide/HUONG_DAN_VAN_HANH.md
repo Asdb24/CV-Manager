@@ -179,29 +179,47 @@ Không sửa tệp nào trong thư mục cài. Mỗi lần nâng cấp, bộ cà
    [Hướng dẫn sử dụng, mục 2](HUONG_DAN_SU_DUNG.md#2-thiết-lập-lần-đầu).
 3. Bấm **Tạo và đăng nhập**. Màn này chỉ hiện một lần cho mỗi thư mục dữ liệu.
 
-> **Cảnh báo: mật khẩu quản trị viên không đặt lại được.** Màn hình ghi: "Hãy ghi nhớ mật khẩu:
-> hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Ứng dụng không có chức năng đổi hay
-> đặt lại mật khẩu cho bất kỳ tài khoản nào. Màn **Thiết lập lần đầu** không hiện lại khi đã có
-> quản trị viên. Nếu quên mật khẩu của quản trị viên duy nhất, phiên bản này không có cách nào lấy
-> lại quyền quản trị: không thêm được tài khoản, không gia hạn được chính sách riêng tư, không xóa
-> được dữ liệu ứng viên.
+> **Cảnh báo: mật khẩu của quản trị viên duy nhất không đặt lại được.** Màn hình ghi: "Hãy ghi
+> nhớ mật khẩu: hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Một quản trị viên đặt
+> lại được mật khẩu của tài khoản khác, kể cả quản trị viên khác (nút **Đặt lại mật khẩu**; mọi
+> phiên của người đó đóng ngay), nhưng không ai tự đặt lại hay tự đổi được mật khẩu của chính mình.
+> Màn **Thiết lập lần đầu** không hiện lại khi đã có quản trị viên. Nếu quên mật khẩu của quản trị
+> viên duy nhất, phiên bản này không có cách nào lấy lại quyền quản trị: không thêm được tài
+> khoản, không gia hạn được chính sách riêng tư, không xóa được dữ liệu ứng viên.
 >
 > Hãy làm cả hai việc sau ngay khi thiết lập xong:
 >
 > - Cất mật khẩu ở nơi an toàn, ví dụ trình quản lý mật khẩu của đơn vị.
 > - Tạo thêm một tài khoản có vai trò **Quản trị viên** cho người thứ hai (xem
 >   [Hướng dẫn sử dụng, mục 5](HUONG_DAN_SU_DUNG.md#5-tài-khoản-nhân-viên-quản-trị-viên)), để
->   còn người quản trị khi một mật khẩu bị quên.
+>   còn người quản trị khi một mật khẩu bị quên: người thứ hai đặt lại mật khẩu cho người quên.
 >
 > Nếu đã quên mật khẩu và không còn quản trị viên nào khác, cách duy nhất có trong phiên bản này để
 > có lại màn **Thiết lập lần đầu** là gỡ cài đặt có chọn ô xóa dữ liệu ứng dụng, rồi cài lại. Làm
 > vậy là **mất vĩnh viễn toàn bộ dữ liệu** (xem phần Gỡ cài đặt bên dưới).
 >
-> Nếu mật khẩu của một quản trị viên bị lộ: vì không đổi được mật khẩu, quản trị viên thứ hai vô
-> hiệu hóa tài khoản đó
-> ([Hướng dẫn sử dụng, mục 5](HUONG_DAN_SU_DUNG.md#5-tài-khoản-nhân-viên-quản-trị-viên)) rồi tạo
-> một tài khoản quản trị viên mới. Một quản trị viên không tự sửa hay vô hiệu hóa được tài khoản
-> của chính mình.
+> Nếu mật khẩu của một quản trị viên bị lộ: quản trị viên thứ hai bấm **Đặt lại mật khẩu** ở
+> dòng của tài khoản đó
+> ([Hướng dẫn sử dụng, mục 5](HUONG_DAN_SU_DUNG.md#5-tài-khoản-nhân-viên-quản-trị-viên)); mọi
+> phiên đang mở của tài khoản đó đóng ngay, kể cả phiên của người đã lấy được mật khẩu. Quản trị
+> viên thứ hai cũng có thể xem **Phiên đăng nhập** và **Thu hồi mọi phiên**. Một quản trị viên
+> không tự đặt lại mật khẩu, tự đổi vai trò hay tự vô hiệu hóa được tài khoản của chính mình (chỉ
+> tự đổi được tên hiển thị).
+>
+> Rủi ro cần biết: ứng dụng chưa có chức năng tự đổi mật khẩu, cũng chưa bắt đổi mật khẩu ở lần
+> đăng nhập sau. Người đặt lại vẫn biết mật khẩu mới, và mọi lần đăng nhập bằng mật khẩu đó được
+> ghi là của người được đặt lại; chỉ nhật ký "đặt lại mật khẩu" (ai, cho ai, lúc nào) phân biệt
+> được hai người. Vì quản trị viên đặt lại được mật khẩu của quản trị viên khác, ai lấy được mật
+> khẩu của một quản trị viên có thể chiếm mọi tài khoản quản trị viên khác. Ứng dụng không hỏi lại
+> mật khẩu của người đang đặt lại. Vì vậy: chỉ đặt lại khi người đó không đăng nhập được hoặc mật
+> khẩu đã lộ, báo cho họ biết, và không để máy đang đăng nhập bằng tài khoản quản trị viên mà
+> không có người.
+>
+> Sau khi khôi phục một bản sao lưu cũ, mật khẩu của các tài khoản trở về như lúc sao lưu: **mật
+> khẩu đã đặt lại vì bị lộ sẽ dùng được trở lại**. Nhật ký đặt lại mật khẩu cũng trở về như lúc sao
+> lưu, nên ứng dụng không nhắc được những tài khoản nào đã đặt lại sau đó. Trước khi khôi phục,
+> ghi lại các tài khoản đã đặt lại mật khẩu kể từ ngày của bản sao lưu; khôi phục xong, đặt lại
+> lần nữa cho từng tài khoản đó.
 
 Không có tài khoản hay mật khẩu mặc định nào.
 
@@ -749,8 +767,11 @@ quên một bản khi ổ của nó đang cắm mà thư mục đã bị xóa. B
 ### Khôi phục
 
 Khôi phục **thay toàn bộ dữ liệu hiện tại** bằng dữ liệu lúc sao lưu: hồ sơ, CV, tài khoản. Những
-gì làm sau thời điểm sao lưu sẽ mất, kể cả tài khoản mới, mật khẩu đã đổi hay tài khoản đã khóa;
-hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập lại.
+gì làm sau thời điểm sao lưu sẽ mất, kể cả tài khoản mới, mật khẩu đã đặt lại hay tài khoản đã
+khóa; hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập lại. **Mật khẩu đã đặt lại vì bị lộ
+sẽ dùng được trở lại**, và nhật ký đặt lại mật khẩu cũng trở về như lúc sao lưu: trước khi khôi
+phục, ghi lại những tài khoản đã đặt lại mật khẩu sau thời điểm sao lưu, khôi phục xong thì đặt
+lại lần nữa cho từng tài khoản.
 
 Những lần **xóa ứng viên, rút đồng ý, thu hồi chính sách, và những tin nhắn, thông báo quản trị
 viên đã xóa** sau thời điểm sao lưu thì **không** mất: ứng dụng làm lại chúng trước khi mở dữ liệu,

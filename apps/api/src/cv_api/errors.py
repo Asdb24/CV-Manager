@@ -67,6 +67,7 @@ STATUS_MESSAGES = {
 CODE_MESSAGES = {
     "AUTH_SESSION_LIMIT": "Tài khoản đã mở đủ số phiên cho phép. Đăng xuất ở thiết bị khác "
     "hoặc chờ phiên cũ hết hạn rồi đăng nhập lại.",
+    "STAFF_SELF_ACCESS_DENIED": "Không thể làm thao tác này với chính tài khoản của bạn.",
 }
 
 

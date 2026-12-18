@@ -122,9 +122,15 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
                 (store.root_binding(),),
             )
         # A staff account made through the API leaves a retry receipt keyed by command_secret.
+        # Its display name (0062) travels in the backup like the rest of the account.
         admin.post(
             "/staff/v1/users",
-            {"login_name": "tuyendung", "role": "recruiter", "password": "synthetic-password-1"},
+            {
+                "login_name": "tuyendung",
+                "role": "recruiter",
+                "password": "synthetic-password-1",
+                "display_name": "Nhân viên tổng hợp",
+            },
         )
         with superuser(installation) as db:
             command_secret = db.execute(
@@ -225,7 +231,16 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
         sessions = db.execute(
             "SELECT count(*) FROM cv.staff_session WHERE revoked_at IS NULL"
         ).fetchone()
+        ended = db.execute(
+            "SELECT count(*) FILTER (WHERE end_reason='restore') FROM cv.staff_session"
+        ).fetchone()
+        named = db.execute(
+            "SELECT display_name FROM cv.staff_user WHERE login_name='tuyendung'"
+        ).fetchone()
     assert replayed == (1,)
+    # The restore ended the sessions it found open and says why; the name came back.
+    assert ended is not None and ended[0] >= 1
+    assert named == ("Nhân viên tổng hợp",)
     assert intents == []
     assert revoked == (withdrawn_at,)
     assert sessions == (0,)
@@ -543,6 +558,90 @@ def test_a_newer_backup_is_refused_and_the_copy_before_an_upgrade_restores(
     shutil.rmtree(layout.backups)
     refused = installation.run("restore", "--pre-upgrade")
     assert (refused.code, refused.error) == (3, "PRE_UPGRADE_COPY_MISSING")
+
+
+def test_a_backup_from_before_0062_restores_with_no_names_and_its_sessions_ended(
+    installation: Installation,
+) -> None:
+    """A backup made at 0061 by the version before 0062, restored by this one.
+
+    The API of this repository runs only at the head, so the accounts and open sessions are
+    made there; then 0062's own down script, run by the migration owner as Alembic would,
+    takes the database back to 0061 (Alembic itself refuses a populated database). The payload
+    without 0062 and what came after it is the older version, which makes the backup; putting
+    the migrations back is the newer version, which restores it.
+    """
+    versions = installation.payload / "app" / "migrations" / "versions"
+    later = sorted(path for path in versions.iterdir() if path.name >= "0062_staff_sessions")
+    assert later and later[0].stem == "0062_staff_sessions"
+    down = (versions / "0062_staff_sessions_down.sql").read_text("utf-8")
+    run = Supervised(installation)
+    try:
+        prepared = run.expect("prepared")
+        run.expect("ready")
+        admin = Admin(prepared["api_origin"], run)
+        admin.post(
+            "/staff/v1/users",
+            {"login_name": "tuyendung", "role": "recruiter", "password": "synthetic-password-1"},
+        )
+        admin.login(prepared["api_origin"])  # a second open session
+        stop(run)
+    finally:
+        if run.process.poll() is None:
+            run.process.kill()
+        run.process.wait(timeout=60)
+
+    held = installation.data.parent / "held-0062"
+    held.mkdir()
+    for path in later:
+        shutil.move(path, held / path.name)
+    # Refused (the database is newer than this payload), but the database server runs.
+    installation.run("prepare")
+    owner = sealed.owner(installation.data / "secrets")
+    with (
+        cluster.connect(port_of(installation), "cv_migrator", owner.migrator) as db,
+        db.transaction(),
+    ):
+        db.execute(down)
+        db.execute("UPDATE alembic_version SET version_num='0061_staff_chat'")
+    with superuser(installation) as db:
+        open_at_backup = {
+            row[0]
+            for row in db.execute(
+                "SELECT id FROM cv.staff_session WHERE revoked_at IS NULL"
+            ).fetchall()
+        }
+        dropped = db.execute(
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='cv' "
+            "AND (table_name,column_name) IN "
+            "(('staff_user','display_name'),('staff_session','end_reason'))"
+        ).fetchone()
+    assert len(open_at_backup) >= 2 and dropped == (0,)
+    older = installation.done("prepare")["schema"]
+    assert older == "0061_staff_chat"
+    folder = make_backup(installation)
+    assert backup.read_manifest(folder).schema == older
+
+    # The newer version is installed and restores the older backup.
+    for path in later:
+        shutil.move(held / path.name, path)
+    [listed] = installation.done("backup-inspect", "--from", str(folder))["backups"]
+    assert listed["compatible"] == "older"
+    restored = installation.done("restore", "--from", str(folder))["restored"]
+    head = sorted(path.stem for path in later if path.suffix == ".py")[-1]
+    assert (restored["schema_from"], restored["schema_to"]) == (older, head)
+    assert installation.done("prepare")["schema"] == head
+    with superuser(installation) as db:
+        names = db.execute("SELECT display_name FROM cv.staff_user").fetchall()
+        sessions = db.execute(
+            "SELECT id,revoked_at IS NOT NULL,end_reason FROM cv.staff_session"
+        ).fetchall()
+    # No display name is backfilled.
+    assert len(names) == 2 and all(name == (None,) for name in names)
+    ended = {row[0]: (row[1], row[2]) for row in sessions}
+    # Every session open in the backup was ended by the restore, which says why.
+    assert open_at_backup <= ended.keys()
+    assert all(ended[session] == (True, "restore") for session in open_at_backup)
 
 
 def flip(path: Path) -> None:

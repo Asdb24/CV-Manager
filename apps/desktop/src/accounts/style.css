@@ -27,7 +27,7 @@
 }
 .live-workspace .staff-accounts table {
   width: 100%;
-  min-width: 580px;
+  min-width: 760px;
   border-collapse: separate;
   border-spacing: 0 4px;
   text-align: start;
@@ -57,6 +57,23 @@
   display: block;
   font-size: 0.8125rem;
   margin-top: 4px;
+}
+.live-workspace .staff-account-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.live-workspace .staff-sessions {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.live-workspace .staff-sessions > p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.live-workspace .staff-sessions table {
+  min-width: 520px;
 }
 .live-workspace .staff-account-actions {
   display: flex;
