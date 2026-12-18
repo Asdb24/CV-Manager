@@ -406,12 +406,20 @@ class CompanyUIPolicy(ClosedModel):
     session_recheck_ms: int = Field(ge=100, le=120000, strict=True)
 
 
+# Order in which a screening run's queued AI jobs reach the local model: "arrival" as queued;
+# "keyword" by keyword match with the run's rubric and JD within each cohort of waiting jobs
+# (cv_api.ai_queue_order). Never stored or shown; not part of the AI input or the prompt digest.
+AiQueueOrder = Literal["arrival", "keyword"]
+
+
 class ScreeningSettings(ClosedModel):
-    """Batch screening: how many CVs one drop accepts (also the size cap of one run) and how
-    often the board rereads while files and AI jobs are still in progress."""
+    """Batch screening: how many CVs one drop accepts (also the size cap of one run), how
+    often the board rereads while files and AI jobs are still in progress, and the order in
+    which waiting AI jobs run (every job runs either way; the board order does not change)."""
 
     max_files_per_batch: int = Field(ge=1, le=200, strict=True)
     board_poll_ms: int = Field(ge=1000, le=60000, strict=True)
+    ai_queue_order: AiQueueOrder
 
 
 class Settings(ClosedModel):

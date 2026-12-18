@@ -113,6 +113,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             manifest_digest=manifest_digest(settings),
             batch_max_jobs=settings.local_ai.batch_max_jobs,
             task_ttl_s=settings.rubric_assistant.result_ttl_s,
+            queue_order=settings.screening.ai_queue_order,
         )
 
     assist_readiness = RubricAssistReadiness(settings, ai_manifest)

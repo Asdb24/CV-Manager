@@ -97,10 +97,13 @@ export function IntakeProgress({
   session,
   runId,
   snapshot,
+  note,
 }: {
   session: MemorySessionState;
   runId: string;
   snapshot: QueueSnapshot;
+  /** The AI queue order line (queue-note.ts), above the table; null when off. */
+  note: string | null;
 }) {
   const rows = snapshot.rows;
   const finished = rows.filter((row) => row.step === "done").length;
@@ -123,6 +126,7 @@ export function IntakeProgress({
             ? `${String(failed)} CV chưa nạp xong. Sửa nếu cần rồi bấm Thử lại.`
             : "Hàng nạp đang dừng."}
       </p>
+      {note && <p className="screening-muted">{note}</p>}
       {!snapshot.active && stopped > 0 && (
         <Button
           variant="outline"

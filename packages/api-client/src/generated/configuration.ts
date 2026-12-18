@@ -71,10 +71,16 @@ export interface components {
         Profile: "development" | "test" | "standalone" | "server" | "connected";
         /**
          * ScreeningSettings
-         * @description Batch screening: how many CVs one drop accepts (also the size cap of one run) and how
-         *     often the board rereads while files and AI jobs are still in progress.
+         * @description Batch screening: how many CVs one drop accepts (also the size cap of one run), how
+         *     often the board rereads while files and AI jobs are still in progress, and the order in
+         *     which waiting AI jobs run (every job runs either way; the board order does not change).
          */
         ScreeningSettings: {
+            /**
+             * Ai Queue Order
+             * @enum {string}
+             */
+            ai_queue_order: "arrival" | "keyword";
             /** Board Poll Ms */
             board_poll_ms: number;
             /** Max Files Per Batch */

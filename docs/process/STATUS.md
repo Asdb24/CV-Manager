@@ -39,8 +39,29 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 15/12/2026.
+đâu. Cập nhật lần cuối: 18/12/2026.
 
+- **Đang làm: G5, thứ tự hàng đợi AI theo từ khóa** (nhánh `claude/keyword-rank` từ `main`
+  `d624e732`, không migration, không đổi SQL; quyết định của chủ dự án 17/12/2026 đưa G5 vào
+  `main`; module gốc và bảng từ đồng nghĩa của Gemini, viết lại thành `kr-v2`):
+  - xong ở máy: module `keyword_rank` (khớp có dấu, bỏ cụm từ tự do và khớp gần đúng, danh sách
+    từ đại diện nơi ở, trường, gia đình, tuổi), bảng từ đồng nghĩa đã dọn,
+    `cv_api/ai_queue_order.py`, runner niêm phong từng lứa (`AiJobRunner._take`), cấu hình
+    `screening.ai_queue_order` (`keyword` ở standalone và development, `arrival` ở test), OpenAPI
+    và TS sinh lại, một dòng ghi chú trên khung nạp CV và khung xếp hàng AI, tài liệu
+    (`M2_LOCAL_AI.md` mục 24, `DEFERRED_SCOPE.md`, `OWN-5`); đo: 100 CV tổng hợp xếp trong
+    khoảng 0,31 s (ngưỡng 1 s);
+  - đã sửa 10 góp ý rà soát (18/12): từ đệm so theo dấu, tiêu chí gõ không dấu khớp CV có dấu,
+    tiêu chí nêu trường hoặc nơi ở chỉ giữ nhóm từ đồng nghĩa, tên người trong CV không dấu
+    không nâng điểm, CV dài đọc tối đa 40.000 ký tự, việc lẻ giữ đúng chỗ theo thứ tự đến,
+    dòng ghi chú không nêu quy tắc và hiện suốt lúc máy chủ còn đọc;
+  - đã kiểm ở máy (18/12): format, build desktop, lint, tsc bốn dự án, mypy, ruff, OpenAPI/TS
+    không lệch, `tests/python` (2386 đạt), 28 test client của CI, traceability;
+  - trên PostgreSQL (18/12): `tests/database` 94 đạt; `tests/auth` phần AI và sàng lọc
+    (`test_ai_assessments`, `test_screening`, `test_screening_rescore`, `test_fairness_check`) 73
+    đạt; bộ `tests/auth` đầy đủ chạy trên CI của PR;
+  - chủ dự án xác nhận 17/12: đưa G5 vào main, bật sẵn `keyword` trong bản cài (D1); D2–D6 theo
+    đề xuất của thiết kế (`M2_LOCAL_AI.md` mục 24).
 - **Đã merge (14–15/12/2026):**
   - PR #60 (`f53ca037`): log không chứa chữ CV hay bí mật; `pg_dump`/`pg_restore` chạy bằng tiếng
     Anh và chỉ giữ dòng của chính chương trình.
