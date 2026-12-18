@@ -464,3 +464,17 @@ export function classifySendError(
       "Chưa gửi được tin nhắn do mất kết nối tạm thời. Nội dung được giữ nguyên để bạn gửi lại.",
   };
 }
+
+// Where the stream scrolls after older messages are prepended: the offset
+// the reader had just before the page merged, moved down by the height the
+// page added, so the message they were reading stays where it was.
+export function scrollTopAfterPrepend(
+  beforeScrollTop: number | null,
+  beforeScrollHeight: number,
+  afterScrollHeight: number,
+): number {
+  return Math.max(
+    0,
+    (beforeScrollTop ?? 0) + afterScrollHeight - beforeScrollHeight,
+  );
+}

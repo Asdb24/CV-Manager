@@ -52,6 +52,7 @@ import {
   filterRecruitersForNewChat,
   formatReferenceDisplay,
   nextFocusTargetAfterDelete,
+  scrollTopAfterPrepend,
   senderDisplayName,
   validateChatBody,
   type DeleteFocusTarget,
@@ -692,6 +693,7 @@ export function SupportWorkspace({
         typeof document !== "undefined" ? document.visibilityState : "visible",
       getIsNearBottom: () => isNearBottomRef.current,
       captureStreamScrollHeight: () => streamRef.current?.scrollHeight ?? null,
+      captureStreamScrollTop: () => streamRef.current?.scrollTop ?? null,
       onStateChange: (nextState) => {
         setCtrlState(nextState);
       },
@@ -790,9 +792,10 @@ export function SupportWorkspace({
       return;
     }
     if (entry.plan.beforeScrollHeight !== null) {
-      el.scrollTop = Math.max(
-        0,
-        el.scrollHeight - entry.plan.beforeScrollHeight,
+      el.scrollTop = scrollTopAfterPrepend(
+        entry.plan.beforeScrollTop,
+        entry.plan.beforeScrollHeight,
+        el.scrollHeight,
       );
     }
     if (entry.plan.focusMessageId) {

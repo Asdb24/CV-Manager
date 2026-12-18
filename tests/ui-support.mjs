@@ -21,6 +21,7 @@ import {
   nextFocusTargetAfterDelete,
   reconcileLatestMessages,
   resolveSendOperation,
+  scrollTopAfterPrepend,
   senderDisplayName,
   shouldAutoScrollOnArrival,
   validateChatBody,
@@ -835,6 +836,7 @@ test("createSupportController pins auto-selected thread across reorders, marks r
     getVisibilityState: () => visibility,
     getIsNearBottom: () => nearBottom,
     captureStreamScrollHeight: () => scrollHeight,
+    captureStreamScrollTop: () => 200,
     onStateChange: (s) => {
       latestState = s;
     },
@@ -886,6 +888,11 @@ test("createSupportController pins auto-selected thread across reorders, marks r
   await ctrl.loadOlder(true);
   const olderPlan = scrollPlans.find((p) => p.kind === "restore_older");
   assert.equal(olderPlan?.beforeScrollHeight, 820);
+  assert.equal(
+    olderPlan?.beforeScrollTop,
+    200,
+    "the offset is captured with the height, just before the page merges",
+  );
   assert.equal(olderPlan?.focusMessageId, "m-old-1");
   ctrl.dispose();
 });
@@ -1893,6 +1900,17 @@ test("a foreground thread-list read dropped for a mark-read reads again in the f
   await load;
   assert.equal(states.at(-1).threads.status, "error");
   ctrl.dispose();
+});
+
+test("prepending older messages keeps the reader's offset plus the added height", () => {
+  assert.equal(
+    scrollTopAfterPrepend(200, 800, 1800),
+    1200,
+    "200 px into the stream, 1,000 px prepended: 1,200 px",
+  );
+  assert.equal(scrollTopAfterPrepend(0, 800, 1800), 1000);
+  assert.equal(scrollTopAfterPrepend(null, 800, 1800), 1000);
+  assert.equal(scrollTopAfterPrepend(50, 900, 800), 0);
 });
 
 test("a message sent past unloaded history acknowledges only the history read without a break", async () => {

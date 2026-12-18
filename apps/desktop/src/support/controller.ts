@@ -106,6 +106,7 @@ export type SupportScrollPlan =
   | Readonly<{
       kind: "restore_older";
       beforeScrollHeight: number | null;
+      beforeScrollTop: number | null;
       focusMessageId: string | null;
     }>;
 
@@ -115,6 +116,7 @@ export interface SupportControllerDeps {
   readonly getVisibilityState?: () => string;
   readonly getIsNearBottom?: () => boolean;
   readonly captureStreamScrollHeight?: () => number | null;
+  readonly captureStreamScrollTop?: () => number | null;
   readonly onStateChange: (state: SupportControllerState) => void;
   readonly onSelectThread?: (
     staffUserId: string | null,
@@ -774,6 +776,7 @@ export class SupportController {
 
       const beforeScrollHeight =
         this.deps.captureStreamScrollHeight?.() ?? null;
+      const beforeScrollTop = this.deps.captureStreamScrollTop?.() ?? null;
       const previousIds = new Set(this.messages.items.map((m) => m.id));
       const merged = mergeOlderMessages(this.messages.items, page.items);
       const newlyPrepended = merged.find((m) => !previousIds.has(m.id));
@@ -793,6 +796,7 @@ export class SupportController {
       this.deps.onScrollPlan?.({
         kind: "restore_older",
         beforeScrollHeight,
+        beforeScrollTop,
         focusMessageId,
       });
     } catch (err) {
