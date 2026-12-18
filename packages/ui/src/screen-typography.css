@@ -1,0 +1,90 @@
+/* Base typography for migrated screens ([data-cv-screen]).
+   Loaded inside @layer components from packages/ui/src/styles.css so Tailwind @layer utilities
+   always win while typography applies without touching main.tsx and survives #26b-#28.
+   - Scoped with :where([data-cv-screen]) so specificity stays (0,0,1).
+   - Excludes [data-cv-primitive] and nested unmigrated screens ([data-cv-legacy]).
+   - Uses rem units only and dual-condition CSS variables (color vars exist in BOTH :root and .dark). */
+
+:where([data-cv-screen])
+  :is(h1, h2, h3, h4, h5, h6):where(
+    :not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)
+  ) {
+  font-family: var(--font-sans);
+  color: var(--foreground);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+:where([data-cv-screen])
+  h1:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)) {
+  font-size: 1.875rem;
+  line-height: 1.25;
+  font-weight: 700;
+  margin: 0.5rem 0 0.75rem;
+}
+
+:where([data-cv-screen])
+  h1:where(
+    :not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)
+  ):focus {
+  /* ai-design-check-ignore-next-line focus-ring-removed -- h1 takes focus only from code after navigation (tabindex -1); it is not interactive */
+  outline: none;
+}
+
+:where([data-cv-screen])
+  h2:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)) {
+  font-size: 1.3125rem;
+  line-height: 1.35;
+}
+
+:where([data-cv-screen])
+  h3:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)) {
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+:where([data-cv-screen])
+  h4:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)) {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+:where([data-cv-screen])
+  h5:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)) {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+:where([data-cv-screen])
+  h6:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)) {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+:where([data-cv-screen])
+  p:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)) {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--foreground);
+  margin: 0.5rem 0 1rem;
+}
+
+:where([data-cv-screen])
+  label:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)) {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+
+:where([data-cv-screen])
+  small:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)) {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
