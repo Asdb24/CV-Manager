@@ -1324,6 +1324,86 @@ test("a background first page that shares no item with the shown history restart
   ctrl.dispose();
 });
 
+test("an item published here does not join a fresh page to history it skipped", async () => {
+  const at = (n) => `2026-12-15T${String(n).padStart(2, "0")}:00:00Z`;
+  const ann = (n) =>
+    makeAnnouncement({ id: `a-${n}`, title: `Tin ${n}`, created_at: at(n) });
+  const firstPages = [
+    {
+      items: [ann(4), ann(3)],
+      has_more: true,
+      next_before: { at: at(3), id: "a-3" },
+    },
+    // Others published 5-8 while this page was not refreshed; this admin then
+    // published 9. The fresh page reaches a-9 and a-8 only: 5-7 are unread.
+    {
+      items: [ann(9), ann(8)],
+      has_more: true,
+      next_before: { at: at(8), id: "a-8" },
+    },
+  ];
+  const olderCalls = [];
+  const client = {
+    async list(options) {
+      if (options.before) {
+        olderCalls.push(options.before.id);
+        if (options.before.id === "a-3") {
+          return {
+            items: [ann(2), ann(1)],
+            has_more: false,
+            next_before: null,
+          };
+        }
+        return {
+          items: [ann(7), ann(6)],
+          has_more: true,
+          next_before: { at: at(6), id: "a-6" },
+        };
+      }
+      return firstPages.shift();
+    },
+    async create() {
+      return { announcement: ann(9) };
+    },
+  };
+  let state = null;
+  const ctrl = createAnnouncementsController({
+    client,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-boundary",
+    accessState: "ready",
+    canRead: true,
+    canManage: true,
+    blocked: false,
+    unreadAnnouncementsCount: 0,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  await ctrl.loadMore(false);
+  ctrl.setTitle("Tin 9");
+  ctrl.setBody("Nội dung 9");
+  await ctrl.publish();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-9", "a-4", "a-3", "a-2", "a-1"],
+  );
+
+  await ctrl.refreshBackground();
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-9", "a-8"],
+    "the item published here is not proof the fresh page joins the old history",
+  );
+  assert.equal(state.hasMore, true, "the skipped announcements stay reachable");
+  await ctrl.loadMore(false);
+  assert.deepEqual(olderCalls, ["a-3", "a-8"]);
+  ctrl.dispose();
+});
+
 test("an older page asked for during a user refresh is dropped when the fresh first page lands", async () => {
   const at = (n) => `2026-12-15T0${n}:00:00Z`;
   const ann = (n) =>

@@ -146,6 +146,9 @@ export class AnnouncementsController {
   private hasMore = false;
   private nextBefore: AnnouncementCursor | null = null;
   private usedLoadMore = false;
+  // Items this controller published and prepended itself, not yet seen in
+  // a server page. They do not prove the shown history joins a fresh page.
+  private publishedLocally = new Set<string>();
   private loadingMore = false;
   private markingId: string | null = null;
   private notice = "";
@@ -275,6 +278,7 @@ export class AnnouncementsController {
     this.refreshing = false;
     this.listError = "";
     this.items = [];
+    this.publishedLocally.clear();
     this.hasMore = false;
     this.nextBefore = null;
     this.usedLoadMore = false;
@@ -307,6 +311,7 @@ export class AnnouncementsController {
       this.includeArchived = false;
       this.abortListRequests();
       this.items = [];
+      this.publishedLocally.clear();
       this.hasMore = false;
       this.nextBefore = null;
       this.usedLoadMore = false;
@@ -360,6 +365,7 @@ export class AnnouncementsController {
     this.includeArchived = effective;
     this.abortListRequests();
     this.items = [];
+    this.publishedLocally.clear();
     this.hasMore = false;
     this.nextBefore = null;
     this.usedLoadMore = false;
@@ -452,7 +458,11 @@ export class AnnouncementsController {
         if (
           options.background &&
           (this.usedLoadMore || this.loadingMore) &&
-          (!page.has_more || announcementPageOverlaps(page.items, this.items))
+          (!page.has_more ||
+            announcementPageOverlaps(
+              page.items,
+              this.items.filter((x) => !this.publishedLocally.has(x.id)),
+            ))
         ) {
           // Older pages are shown or one is in flight from the current
           // cursor: keep the items past the fresh page so that page still
@@ -486,10 +496,12 @@ export class AnnouncementsController {
             this.loadingMore = false;
           }
           this.items = [...page.items];
+          this.publishedLocally.clear();
           this.hasMore = page.has_more;
           this.nextBefore = page.next_before;
           this.usedLoadMore = false;
         }
+        for (const item of page.items) this.publishedLocally.delete(item.id);
         this.listState = "ready";
         this.listError = "";
         this.refreshing = false;
@@ -660,6 +672,7 @@ export class AnnouncementsController {
           [created.announcement],
           this.items,
         );
+        this.publishedLocally.add(created.announcement.id);
       }
       this.publishStatus = "Đã đăng thông báo.";
       this.publishStatusNonce += 1;
