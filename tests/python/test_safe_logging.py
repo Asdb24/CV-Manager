@@ -337,6 +337,26 @@ def test_a_crashed_ai_runner_thread_logs_types_only(caplog: pytest.LogCaptureFix
     assert any(r.getMessage().startswith("AI_RUNNER_CRASHED\n") for r in caplog.records)
 
 
+def test_a_keyword_queue_seal_logs_counts_only(caplog: pytest.LogCaptureFixture) -> None:
+    """Ordering a cohort (screening.ai_queue_order = "keyword") logs counts and a duration;
+    never a CV text, a keyword, a group key or a score."""
+    from test_ai_queue_order import MARKER, MIDDLE, STRONG, WEAK, runner, submit
+
+    caplog.set_level(logging.DEBUG)
+    made, run = runner(batch=2), uuid4()
+    submit(made, [f"{MARKER} {STRONG}", WEAK, MIDDLE], run)
+    submit(made, [STRONG], None)
+    made._next()
+    sealed = [r.getMessage() for r in caplog.records if r.getMessage().startswith("AI_QUEUE")]
+    assert len(sealed) == 1
+    head, _, ms = sealed[0].rpartition(" ms=")
+    assert head == "AI_QUEUE_ORDERED jobs=4 groups=2 ranked=3" and ms.isdigit()
+    for record in caplog.records:
+        text = record.getMessage()
+        for leaked in ("7F3A", "MISA", "thuế", "BCTC", "tax_accounting", "score"):
+            assert leaked not in text
+
+
 def test_standalone_error_log_holds_types_codes_and_frames(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

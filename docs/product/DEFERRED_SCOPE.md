@@ -58,3 +58,20 @@ The owner reopened free-form local generation for one place only: the rubric ass
   is no automatic purge.
 - **Licence (2026-12-08).** Project source code is MIT licensed; the two AI models keep their
   own licences (Apache-2.0 and LFM Open License v1.0).
+
+## Keyword queue order (2026-12-17)
+
+The owner brought Gemini's keyword ranking module (G5) into the product for one use only: the
+order in which a screening run's queued AI jobs reach the local model
+(`screening.ai_queue_order`, [M2 local AI design](../design/M2_LOCAL_AI.md) item 24). Every
+queued CV is still read; nothing is stored or shown.
+
+- **Prohibited (never built).** A keyword score, rank, matched or missing list shown to staff,
+  in a report, CSV or the printed report, or in any staff API response; reordering the board by
+  keyword; running the AI only for the top K CVs by keyword ("chỉ chạy AI cho K hồ sơ đầu"); a
+  "few keywords, review manually" label ("Ít từ khóa khớp, nên xem tay"). The first shows a
+  deficiency score, the second and third filter or rank CVs by keyword.
+- **Dropped from G5.** Free phrases of criterion descriptions and the JD as keywords, and fuzzy
+  matching: they let place, school, family-status and student proxies into the profile and
+  caused most false matches. Keywords come from the curated synonym table and criterion titles
+  only.

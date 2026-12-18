@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import re
 from datetime import UTC, datetime
 from fractions import Fraction
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -27,11 +30,19 @@ from cv_foundation.screening_contracts import (
     ai_reading,
     board,
 )
-from cv_foundation.settings import ScreeningSettings
+from cv_foundation.settings import (
+    ClientConfiguration,
+    Component,
+    Profile,
+    ScreeningSettings,
+    client_projection,
+    load_settings,
+)
 from cv_worker.pdf_normalization import Assertion
 from pydantic import ValidationError
 
 AT = datetime(2026, 12, 4, 8, 0, tzinfo=UTC)
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def criterion(
@@ -304,15 +315,61 @@ def test_preview_contacts_are_distinct_and_capped() -> None:
 
 
 def test_screening_settings_bounds() -> None:
-    ScreeningSettings(max_files_per_batch=50, board_poll_ms=5000)
+    good = {"max_files_per_batch": 50, "board_poll_ms": 5000, "ai_queue_order": "arrival"}
+    ScreeningSettings.model_validate(good)
+    ScreeningSettings.model_validate({**good, "ai_queue_order": "keyword"})
+    without_order = {key: value for key, value in good.items() if key != "ai_queue_order"}
     for bad in [
-        {"max_files_per_batch": 0, "board_poll_ms": 5000},
-        {"max_files_per_batch": 201, "board_poll_ms": 5000},
-        {"max_files_per_batch": 50, "board_poll_ms": 999},
-        {"max_files_per_batch": "50", "board_poll_ms": 5000},
+        {**good, "max_files_per_batch": 0},
+        {**good, "max_files_per_batch": 201},
+        {**good, "board_poll_ms": 999},
+        {**good, "max_files_per_batch": "50"},
+        # The queue order is required (no hidden default) and closed.
+        without_order,
+        {**good, "ai_queue_order": "by_score"},
+        {**good, "ai_queue_order": None},
     ]:
         with pytest.raises(ValidationError):
             ScreeningSettings.model_validate(bad)
+
+
+@pytest.mark.parametrize(
+    ("profile", "expected"),
+    [("standalone", "keyword"), ("development", "keyword"), ("test", "arrival")],
+)
+def test_ai_queue_order_per_profile(profile: str, expected: str) -> None:
+    raw = json.loads((ROOT / f"infra/config/{profile}.json").read_text(encoding="utf-8"))
+    assert raw["screening"]["ai_queue_order"] == expected
+
+
+def test_the_desktop_learns_the_ai_queue_order_from_its_configuration() -> None:
+    settings = load_settings(ROOT / "infra/config/test.json", Profile.TEST, Component.API)
+    projected = client_projection(settings)
+    assert isinstance(projected, ClientConfiguration)
+    assert projected.screening.ai_queue_order == "arrival"
+
+
+def test_no_staff_schema_carries_a_keyword_score_or_rank() -> None:
+    # The keyword queue order is never stored or shown: no response or request schema gains a
+    # keyword, kr_ or rank_score property. jd_keywords is AI 1's own output (the JD's words it
+    # names in a criterion card), older than the queue order and not made by it.
+    schema = json.loads((ROOT / "contracts/generated/full.openapi.json").read_text("utf-8"))
+    found: set[str] = set()
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            properties = node.get("properties")
+            if isinstance(properties, dict):
+                found.update(properties)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(schema)
+    flagged = {name for name in found if re.search("keyword|kr_|rank_score", name)}
+    assert flagged == {"jd_keywords"}
 
 
 @pytest.mark.parametrize(

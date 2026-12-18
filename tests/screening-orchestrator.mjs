@@ -61,6 +61,12 @@ import {
   partialRuleText,
 } from "../apps/desktop/src/screening/estimate.ts";
 import { focusLost, neighbourAfterRemoval } from "../apps/desktop/src/focus.ts";
+import {
+  AI_QUEUE_NOTE,
+  aiQueueNote,
+  rescoreQueueNote,
+} from "../apps/desktop/src/screening/queue-note.ts";
+import { readFileSync } from "node:fs";
 
 // Synthetic fakes of the server ports: order, keys and recovery only.
 function fakePorts(overrides = {}) {
@@ -1689,4 +1695,54 @@ test("a removed row hands focus to the row after it, else the one before", () =>
   assert.equal(focusLost(body, body), true);
   assert.equal(focusLost({ isConnected: false }, body), true);
   assert.equal(focusLost({ isConnected: true }, body), false);
+});
+
+test("the AI queue note shows only in keyword order, beside the queues, never in a row", () => {
+  assert.equal(aiQueueNote("arrival"), null);
+  assert.equal(aiQueueNote("keyword"), AI_QUEUE_NOTE);
+  // It says every CV is read and the board keeps its order; it names no score or rank,
+  // and not the rule: told it, the rows with an AI proposal mid-run read as a keyword rank.
+  assert.match(AI_QUEUE_NOTE, /^Thứ tự AI đọc hồ sơ có thể khác thứ tự nạp; /u);
+  assert.match(
+    AI_QUEUE_NOTE,
+    /mọi hồ sơ đều được đọc và thứ tự trên bảng không đổi\.$/u,
+  );
+  assert.doesNotMatch(
+    AI_QUEUE_NOTE,
+    /điểm|hạng|từ khóa|tiêu chí|trước|thiếu|xem tay/u,
+  );
+  // On a rescore run: while CVs are still to send or the run's AI jobs still wait or run
+  // on the server (the sends end long before the server has read them all).
+  const queue = { active: true, waiting: 0, serverJobs: 0 };
+  assert.equal(rescoreQueueNote("keyword", queue), null);
+  assert.equal(
+    rescoreQueueNote("keyword", { ...queue, serverJobs: 7 }),
+    AI_QUEUE_NOTE,
+  );
+  assert.equal(
+    rescoreQueueNote("keyword", { ...queue, waiting: 3 }),
+    AI_QUEUE_NOTE,
+  );
+  assert.equal(rescoreQueueNote("arrival", { ...queue, serverJobs: 7 }), null);
+  assert.equal(
+    rescoreQueueNote("keyword", { ...queue, active: false, serverJobs: 7 }),
+    null,
+  );
+  const source = (file) =>
+    readFileSync(
+      new URL(`../apps/desktop/src/screening/${file}`, import.meta.url),
+      "utf8",
+    );
+  const board = source("board.tsx");
+  const page = board.indexOf("export function ScreeningBoardPage");
+  const uses = [...board.matchAll(/(?:aiQueueNote|rescoreQueueNote)\(/gu)].map(
+    (m) => m.index,
+  );
+  assert.ok(uses.length >= 2 && uses.every((index) => index > page));
+  const progress = source("progress.tsx");
+  const line = progress.indexOf("{note && ");
+  assert.ok(line > 0 && line < progress.indexOf("<Table "));
+  for (const text of [board, progress])
+    for (const rows of text.matchAll(/<TableBody[\s\S]*?<\/TableBody>/gu))
+      assert.doesNotMatch(rows[0], /QueueNote|rescoreNote|\{note\}/u);
 });

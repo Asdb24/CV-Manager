@@ -47,6 +47,7 @@ import {
   useBlindScoring,
 } from "../applications/review/blind-pane";
 import { IntakeProgress } from "./progress";
+import { aiQueueNote, rescoreQueueNote, type AiQueueOrder } from "./queue-note";
 import { RescoreAction, useRunAiQueue } from "./rescore";
 import { intakeFor } from "./store";
 import "./style.css";
@@ -412,11 +413,13 @@ export function ScreeningBoardPage({
   runId,
   blocked,
   pollMs,
+  aiQueueOrder,
 }: {
   session: MemorySessionState;
   runId: string;
   blocked: boolean;
   pollMs: number;
+  aiQueueOrder: AiQueueOrder;
 }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const blindOn = useBlindScoring();
@@ -589,6 +592,11 @@ export function ScreeningBoardPage({
   if (jobs !== aiWait.jobs) setAiWait({ jobs, finished: jobs === 0 });
   const aiWaitText =
     eta ?? (aiWait.finished ? "AI đã xử lý xong các hồ sơ đang chờ." : "");
+  const rescoreNote = rescoreQueueNote(aiQueueOrder, {
+    active: autoQueue,
+    waiting: aiQueue.waiting,
+    serverJobs: jobs,
+  });
   const changes =
     board && source ? rankChanges(board.items, source.items) : null;
   return (
@@ -654,7 +662,12 @@ export function ScreeningBoardPage({
         </div>
       )}
       {queue && intake && (
-        <IntakeProgress session={session} runId={runId} snapshot={intake} />
+        <IntakeProgress
+          session={session}
+          runId={runId}
+          snapshot={intake}
+          note={aiQueueNote(aiQueueOrder)}
+        />
       )}
       <p role="status" className="screening-eta">
         {aiWaitText}
@@ -681,6 +694,7 @@ export function ScreeningBoardPage({
           chưa gửi. Giữ màn hình này mở để gửi tiếp.
         </p>
       )}
+      {rescoreNote && <p className="screening-muted">{rescoreNote}</p>}
       {autoQueue && !aiQueue.paused && aiQueue.reading > 0 && (
         <p role="status" className="screening-eta">
           Đang đọc lại CV theo bộ đọc hiện tại: còn {aiQueue.reading} hồ sơ. Đọc

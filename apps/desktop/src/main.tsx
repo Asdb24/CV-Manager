@@ -573,6 +573,7 @@ function Shell() {
                 runId={navigation.runId}
                 blocked={!!snapshot.message}
                 pollMs={configuration.screening.board_poll_ms}
+                aiQueueOrder={configuration.screening.ai_queue_order}
               />
             ) : (
               <Heading

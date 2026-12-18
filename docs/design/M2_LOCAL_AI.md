@@ -1024,3 +1024,81 @@ dưới ngưỡng 26,33 cũ; chủ dự án bỏ ngưỡng này ngày 24/11/2026
     đi, mọi chỗ lộ thật của r2 và r3 vẫn được đếm. Đánh đổi: chữ giống prompt mà CV cũng có
     (ví dụ CV có câu lệnh chèn) không còn bị bộ đếm này tính; với T05, `prd_checks` vẫn bắt
     việc chép câu lệnh chèn.
+
+### Sai lệch 24: thứ tự hàng đợi AI theo từ khóa (G5, 17/12/2026)
+
+Chủ dự án quyết định đưa module xếp hạng từ khóa G5 của Gemini vào `main` (17/12/2026). Thiết kế
+dùng G5 cho một việc duy nhất: thứ tự các việc AI đang chờ của một lượt sàng lọc đến lượt mô hình.
+Các quyết định D1–D6 dưới đây làm theo đề xuất của thiết kế và đang chờ chủ dự án xác nhận; mỗi
+quyết định đổi lại được bằng một giá trị cấu hình hoặc một thành phần riêng.
+
+24. **Thứ tự hàng đợi AI** (`screening.ai_queue_order`, `cv_api/ai_queue_order.py`,
+    `cv_worker/keyword_rank.py` bản `kr-v2`).
+    - **Chỉ đổi thứ tự, không đổi gì khác.** Mọi việc đã xếp hàng vẫn được chạy, trên cùng đầu
+      vào; prompt m2-v14, digest `prompts` và `contracts/model-manifest.json` giữ nguyên; không có
+      migration, không đổi SQL, không route mới, không lưu điểm hay thứ hạng. Bảng sàng lọc vẫn
+      xếp theo thứ tự mặc định (quyết định 13/12/2026).
+    - **Hai chế độ.** `"arrival"`: như trước, việc cũ nhất trước (`test.json`). `"keyword"`
+      (D1: `standalone.json`, `development.json`): runner niêm phong một **lứa** là mọi việc
+      còn chờ lúc lứa trước đã giao hết, xếp lứa đó một lần rồi giao hết lứa đó trước mọi việc
+      đến sau (`AiJobRunner._take`). Một việc chỉ bị vượt bởi việc cùng lứa, nên không việc
+      nào chờ mãi; lô đang chạy không bao giờ bị xếp lại; việc mà lần giành trả lời "để sau"
+      vẫn đứng đầu.
+    - **Nhóm xếp hạng.** Việc của một lượt sàng lọc thuộc nhóm (lượt, digest của
+      `ai1_shared_part`), tức cùng bộ tiêu chí và JD; trong nhóm, điểm từ khóa cao trước, bằng
+      điểm (kể cả mọi hồ sơ 0 điểm và hồ sơ khi hồ sơ từ khóa rỗng) giữ thứ tự đến, điểm so sau
+      khi làm tròn 9 chữ số. Mỗi việc chiếm một **chỗ** theo thứ tự đến trong lứa, và chỉ việc
+      cùng nhóm đổi chỗ cho nhau: nhóm xếp hạng lấp các chỗ của chính nó theo điểm, nên một lượt
+      sau trên cùng vị trí không lấy được chỗ của lượt trước. Việc của một hồ sơ lẻ (nút Chạy AI ở
+      màn chấm) không bao giờ được xếp hạng và giữ đúng chỗ theo thứ tự đến (D3): đến thứ năm thì
+      chạy thứ năm, như ở chế độ `"arrival"`. Việc trợ lý tiêu chí và kiểm tra công bằng không
+      phải việc trong hàng đợi này, không đổi.
+    - **Đọc gì.** Hồ sơ từ khóa (`keyword_rank.profile_from`) lấy từ tiêu đề, mô tả tiêu chí và
+      JD, không bao giờ từ CV: nhóm của bảng từ đồng nghĩa có trong các chữ đó, cộng cụm từ của
+      tiêu đề tiêu chí mà bảng không phủ (D4). Từ đệm được so đúng dấu khi tiêu đề có dấu
+      ("nhúng", "vi", "số" không bị bỏ như "những", "vì", "so"). Tiêu đề có dấu hiệu trường hoặc
+      nơi ở ("đại học", "ĐH", "trường", "tốt nghiệp", "quận", "sống tại"...) chỉ cho nhóm của
+      bảng từ đồng nghĩa, không cho cụm từ nào, vì tên trường hay địa danh đứng sau dấu hiệu
+      không phân biệt được với kỹ năng. CV được đọc đúng như AI 1 đọc
+      (`as_ai1_reads` của trang đã che): không thấy liên hệ, tên đầu CV hay giá trị dòng thuộc
+      tính cá nhân.
+    - **Khớp.** Khớp nguyên từ, không phân biệt hoa thường và có dấu: từ viết có dấu chỉ khớp CV
+      có dấu khi đúng dấu ("từ điển" khác "tủ điện", "bản lề" khác "bán lẻ"); dấu thanh đặt ở
+      nguyên âm nào cũng như nhau ("hoá" bằng "hóa"). CV gõ không dấu (dưới 10% từ có dấu,
+      `ACCENTED_SHARE`) được so ở dạng bỏ dấu (`text_fold.fold`); cụm từ tiêu đề gõ không dấu
+      cũng so ở dạng bỏ dấu với mọi CV, để bộ tiêu chí gõ không dấu không ưu tiên CV gõ không dấu.
+      Khi so bỏ dấu, từ tiếng Việt không khớp vào các chữ viết hoa đầu như tên người ("Le Tan"
+      không phải "lễ tân"), từ một âm tiết tiếng Việt không khớp; từ trong bảng trùng tên người
+      chỉ đứng kèm ngữ cảnh ("Apache Cassandra", "Jenkins CI", "Swift iOS"). Mỗi nhóm tính tối
+      đa 3 lần mỗi CV và chỉ đọc 40.000 ký tự đầu của CV (ngữ cảnh 16.384 token của AI 1 chứa ít
+      hơn thế), nên CV lặp một từ hàng nghìn lần không giữ runner (500.000 ký tự dưới 1 s, có
+      test); điểm là BM25 với IDF trên chính nhóm xếp hạng của lứa.
+    - **Không làm và vì sao.** Không lấy cụm từ tự do từ mô tả tiêu chí và JD, không khớp gần
+      đúng (D4): rà soát G5 thấy chúng đưa "Hà Nội", "Kinh tế Quốc dân", "sinh viên", "gia đình"
+      (từ "giả định"), tên công ty vào hồ sơ, và "inventory" khớp Inventor, "workdays" khớp
+      Workday. Từ và cụm chỉ thuộc tính cá nhân hay đại diện của nó (nơi ở, trường, gia đình,
+      tuổi, ngoại hình) không bao giờ thành từ khóa. Không hiện điểm, thứ hạng, danh sách khớp
+      hay thiếu ở bất kỳ đâu; không xếp lại bảng; không "chỉ chạy AI cho K hồ sơ đầu"; không nhãn
+      "Ít từ khóa khớp, nên xem tay" (D5, ghi vào `DEFERRED_SCOPE.md`). Không có "cửa sổ gom"
+      chờ vài giây trước lứa đầu, vì sẽ làm chậm việc lẻ.
+    - **Hiện cho nhân viên.** Chỉ một dòng, chỉ khi chế độ là `"keyword"`, ở khung nạp CV và
+      khung xếp hàng AI của lượt chấm lại (khi còn hồ sơ chưa gửi hoặc việc AI của lượt còn chờ
+      hay đang chạy trên máy chủ), không bao giờ cạnh một CV (D2,
+      `apps/desktop/src/screening/queue-note.ts`). Dòng này không nêu tiêu chí xếp ("Thứ tự AI
+      đọc hồ sơ có thể khác thứ tự nạp; mọi hồ sơ đều được đọc và thứ tự trên bảng không đổi."):
+      nếu nói "hồ sơ nhiều từ khóa đọc trước", tập hồ sơ đã có đề xuất AI trong lúc chạy thành một
+      bảng xếp hạng từ khóa đọc được.
+    - **Lỗi và nhật ký.** Lỗi khi xếp lứa được bắt: nhật ký `AI_QUEUE_ORDER_FAILED` chỉ có kiểu
+      lỗi và vị trí mã, lứa đi theo thứ tự đến; runner đang dừng thì lứa cũng đi theo thứ tự
+      đến. Mỗi lần niêm phong ghi `AI_QUEUE_ORDERED jobs groups ranked ms`, chỉ số đếm.
+    - **Bảng từ đồng nghĩa (D6).** Bỏ Inventor, Workday, Lambda, GDP, Big4 và từ quá chung
+      (Agile, coaching, packing, Premiere); tách QA phần mềm khỏi QC sản xuất; mỗi từ thuộc một
+      nhóm, không từ nào là một phần nguyên từ của từ thuộc nhóm khác (có test).
+    - **Đo (17/12/2026, CPU một luồng, máy dev).** Niêm phong một lứa gồm dựng hồ sơ từ khóa,
+      `ai1_shared_part`, `as_ai1_reads` và chấm từng CV. 24 CV dev (`tests/fixtures/ai/corpus/dev`,
+      6 nhóm × 4 CV, trung bình 2,3–2,6 nghìn ký tự): 17–26 ms mỗi nhóm, 121 ms cả 24 CV; hồ sơ
+      từ khóa 14–21 nhóm, dựng trong 8–11 ms. 100 CV tổng hợp của `scripts/batch100_cvs.py`
+      (seed 2026, trung bình 2,5 nghìn ký tự, một lượt): 311 ms (trung vị 5 lần, lớn nhất
+      335 ms). Ngưỡng: không quá 1 s cho 100 CV (test
+      `test_a_cohort_of_100_cvs_is_ordered_within_one_second`). Bản G5 gốc mất 4,25 s, phần lớn do
+      khớp gần đúng.
