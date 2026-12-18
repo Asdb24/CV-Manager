@@ -111,6 +111,8 @@ function AiBatchProgressBar({ rows }: { rows: readonly BoardRow[] }) {
         value={progress.done}
         max={progress.total}
         aria-labelledby={id}
+        // Radix rounds its own label; this one says what the text says.
+        getValueLabel={() => aiBatchProgressText(progress)}
       />
     </div>
   );

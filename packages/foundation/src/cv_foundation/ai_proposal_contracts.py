@@ -12,6 +12,11 @@ from cv_foundation.rubric_contracts import Key, LevelNumber
 from cv_foundation.settings import ClosedModel
 
 AiJobState = Literal["queued", "running", "completed", "failed"]
+# Where a running job is in its batch, as the local AI pipeline tells it: "quotes" while AI 1
+# looks for verbatim quotes in its CV, "quotes_done" once that turn kept a quote and the job
+# waits for AI 2, "levels" while AI 2 proposes its levels, "levels_done" once that turn ended
+# and the job waits for the batch's outcomes to be recorded. Memory only, never stored.
+AiJobStep = Literal["quotes", "quotes_done", "levels", "levels_done"]
 # scored: AI 2 chose a level; no_quotes: no validated quote, AI 2 was not asked;
 # low_confidence: AI 2 answered below the configured probability or margin; declared_only:
 # AI 2 chose a level above DECLARED_LEVEL_CAP while every validated quote only lists the skill,

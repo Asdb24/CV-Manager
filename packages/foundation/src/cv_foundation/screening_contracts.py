@@ -24,7 +24,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, Field, StrictBool, StrictInt, StrictStr
 
-from cv_foundation.ai_proposal_contracts import AiJobState
+from cv_foundation.ai_proposal_contracts import AiJobState, AiJobStep
 from cv_foundation.application_contracts import ApplicationStage
 from cv_foundation.integrity_contracts import IntegritySummary
 from cv_foundation.report_contracts import Recommendation
@@ -149,13 +149,6 @@ class ScreeningDocument(ClosedModel):
     extraction_error: str | None
 
 
-# Where a running job is in its batch, as the local AI runner reports it from memory:
-# "quotes" while AI 1 looks for verbatim quotes in its CV, "quotes_done" once that turn ended
-# and it waits for AI 2, "levels" while AI 2 proposes its levels. Null before its first turn,
-# when the runner knows nothing of it, and for any job not running.
-AiJobStep = Literal["quotes", "quotes_done", "levels"]
-
-
 class ScreeningAiJob(ClosedModel):
     id: UUID
     state: AiJobState
@@ -166,7 +159,8 @@ class ScreeningAiJob(ClosedModel):
     source_document_id: UUID | None
     started_at: datetime | None
     finished_at: datetime | None
-    # Never stored: added to a running job when the board is read (AiJobStep). No CV text.
+    # Never stored: added to a running job when the board is read (AiJobStep). Null before
+    # its first turn, between turns it did not end normally, and for any job not running.
     step: AiJobStep | None = None
     step_started_at: datetime | None = None
 

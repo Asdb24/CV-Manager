@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from cv_foundation.ai_proposal_contracts import AiProposalDraft
+from cv_foundation.ai_proposal_contracts import AiJobStep, AiProposalDraft
 from cv_foundation.settings import LocalAISettings
 from cv_worker.local_ai import pipeline, prompts
 from cv_worker.local_ai.ai1 import (
@@ -445,45 +445,100 @@ def leases_of(inputs: list[EvaluationInput]) -> list[pipeline.Lease]:
     return [pipeline._fixed(inp) for inp in inputs]
 
 
-def test_every_model_turn_is_told_as_it_starts_with_its_step() -> None:
-    supervisor = StubSupervisor({ModelRole.AI1: StubClient(quoting()), ModelRole.AI2: scorer()})
-    inputs = [candidate(1), candidate(2, jd="Cần 5 năm kinh nghiệm Go."), candidate(3)]
-    turns: list[tuple[int, str, list[str]]] = []
+Told = list[tuple[int, str | None]]
 
-    def turn(index: int, step: pipeline.TurnStep) -> None:
-        turns.append((index, step, list(supervisor.events)))
 
+def stepped(
+    supervisor: StubSupervisor, inputs: list[EvaluationInput]
+) -> tuple[Told, list[pipeline.Outcome]]:
+    """Every step told for the batch, as (lease index, step), and the outcomes."""
+    told: Told = []
     outcomes = evaluate_leased(
         supervisor,
         leases_of(inputs),
         batch_settings(),
-        on_turn=turn,
+        on_step=lambda index, step: told.append((index, step)),
     )
-    assert codes(outcomes) == [1, 2, 3]
-    # Lease indexes, in the order the turns run (one position's CVs back to back), each told
-    # while its model is up.
-    assert [(index, step) for index, step, _ in turns] == [
-        (0, "quotes"),
-        (2, "quotes"),
-        (1, "quotes"),
-        (0, "levels"),
-        (2, "levels"),
-        (1, "levels"),
-    ]
-    assert all(events[-1] == "start ai1" for _, step, events in turns if step == "quotes")
-    assert all(events[-1] == "start ai2" for _, step, events in turns if step == "levels")
+    return told, outcomes
 
 
-def test_a_cv_that_fails_ai1_gets_no_levels_turn() -> None:
+def test_every_turn_is_told_as_it_starts_and_ends_with_its_step() -> None:
     supervisor = StubSupervisor({ModelRole.AI1: StubClient(quoting()), ModelRole.AI2: scorer()})
-    turns: list[tuple[int, str]] = []
-    evaluate_leased(
-        supervisor,
-        leases_of([candidate(1), candidate(2, BAD)]),
-        batch_settings(),
-        on_turn=lambda index, step: turns.append((index, step)),
-    )
-    assert turns == [(0, "quotes"), (1, "quotes"), (0, "levels")]
+    inputs = [candidate(1), candidate(2, jd="Cần 5 năm kinh nghiệm Go."), candidate(3)]
+    seen: list[tuple[int, str | None, str]] = []
+
+    def tell(index: int, step: AiJobStep | None) -> None:
+        seen.append((index, step, supervisor.events[-1]))
+
+    outcomes = evaluate_leased(supervisor, leases_of(inputs), batch_settings(), on_step=tell)
+    assert codes(outcomes) == [1, 2, 3]
+    # Lease indexes, in the order the turns run (one position's CVs back to back).
+    assert [(index, step) for index, step, _ in seen] == [
+        (0, "quotes"),
+        (0, "quotes_done"),
+        (2, "quotes"),
+        (2, "quotes_done"),
+        (1, "quotes"),
+        (1, "quotes_done"),
+        (0, "levels"),
+        (0, "levels_done"),
+        (2, "levels"),
+        (2, "levels_done"),
+        (1, "levels"),
+        (1, "levels_done"),
+    ]
+    # Each told while its model is up.
+    assert all(event == "start ai1" for _, step, event in seen if str(step).startswith("quotes"))
+    assert all(event == "start ai2" for _, step, event in seen if str(step).startswith("levels"))
+
+
+NO_QUOTE = "KHÔNG-TRÍCH-GIẢ-LẬP"
+
+
+def no_quote_on(marker: str) -> Responder:
+    """AI 1 answering with a quote the CV does not have, so nothing is kept."""
+
+    def respond(_path: str, body: dict[str, object]) -> dict[str, object]:
+        if marker in cv_turn(body):
+            return chat_body(output(python=[(1, "Câu này không có trong CV")]))
+        return {}
+
+    return respond
+
+
+def test_a_turn_without_a_quote_or_with_a_failure_clears_the_step() -> None:
+    writer = StubClient(quoting(no_quote_on(NO_QUOTE)))
+    supervisor = StubSupervisor({ModelRole.AI1: writer, ModelRole.AI2: scorer()})
+    told, outcomes = stepped(supervisor, [candidate(1), candidate(2, BAD), candidate(3, NO_QUOTE)])
+    assert codes(outcomes[:2]) == [1, "AI_OUTPUT_INVALID"]
+    no_quote = outcomes[2]
+    assert isinstance(no_quote, AiProposalDraft) and no_quote.criteria[0].reason == "no_quotes"
+    # Neither the invalid answer nor the CV without a quote is said to wait for AI 2.
+    assert told == [
+        (0, "quotes"),
+        (0, "quotes_done"),
+        (1, "quotes"),
+        (1, None),
+        (2, "quotes"),
+        (2, None),
+        (0, "levels"),
+        (0, "levels_done"),
+    ]
+
+
+def test_a_turn_that_took_the_model_down_clears_the_step_and_starts_again() -> None:
+    writer = StubClient(quoting(crash_on(CRASH, "AI_CRASHED")))
+    supervisor = StubSupervisor({ModelRole.AI1: writer, ModelRole.AI2: scorer()})
+    told, outcomes = stepped(supervisor, [candidate(1, CRASH), candidate(2)])
+    assert codes(outcomes) == ["AI_CRASHED", 2]
+    assert told == [
+        (0, "quotes"),
+        (0, None),
+        (1, "quotes"),
+        (1, "quotes_done"),
+        (1, "levels"),
+        (1, "levels_done"),
+    ]
 
 
 def crash_on(marker: str, code: str) -> Responder:

@@ -9424,7 +9424,8 @@
                 "enum": [
                   "quotes",
                   "quotes_done",
-                  "levels"
+                  "levels",
+                  "levels_done"
                 ],
                 "type": "string"
               },

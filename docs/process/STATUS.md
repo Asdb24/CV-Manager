@@ -48,6 +48,10 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     chờ bước 2", "AI bước 2/2: đề xuất mức cho từng tiêu chí", kèm số phút đã chạy;
   - bước lấy từ bộ nhớ của bộ chạy AI (`AiJobRunner.steps`), không lưu, không có chữ CV; không có
     phần trăm trong một CV và không hiện tên mô hình.
+  - đã sửa 5 lỗi rà soát (18/12): CV xong bước 2 ghi "AI xong bước 2/2, đang chờ lưu kết quả"
+    thay vì vẫn đếm giờ; CV hỏng ở bước 1 hoặc không có câu trích không ghi "chờ bước 2"; thanh
+    tiến độ không lùi khi có CV mới vào giữa đợt; trình đọc màn hình đọc đúng số trên màn hình;
+    CV chạy theo bộ tiêu chí của hồ sơ cũng hiện bước;
 - **Đã merge (18/12/2026):** PR #69 khung tạo vị trí nhanh, #71 màu thanh bên ở chế độ tối, #72
   đặt lại mật khẩu, phiên đăng nhập và tên hiển thị (0062), #73 màn tin nhắn hỗ trợ và thông báo
   chung, #74 thứ tự hàng đợi AI theo từ khóa (G5), #75 CSS tách quy tắc cũ cho giao diện mới.

@@ -719,8 +719,9 @@ Khi AI đang chạy, trên bảng có thanh "AI đã xong {x}/{y} hồ sơ ({p}%
 hiện tại của lượt. Ứng dụng ước tính thời gian còn lại theo các lượt AI gần đây, ví dụ "{n} hồ sơ
 đang chờ AI, còn khoảng {m} phút". AI đọc mỗi lần một nhóm vài hồ sơ: bước 1 tìm câu trích trong
 CV cho cả nhóm, bước 2 đề xuất mức cho từng tiêu chí. Dòng của hồ sơ đang chạy ghi bước hiện tại,
-ví dụ "AI bước 1/2: tìm câu trích trong CV · đã 1 phút", "AI xong bước 1/2, chờ bước 2" hoặc "AI
-bước 2/2: đề xuất mức cho từng tiêu chí". Trong một hồ sơ, ứng dụng không hiện phần trăm, vì mô
+ví dụ "AI bước 1/2: tìm câu trích trong CV · đã 1 phút", "AI xong bước 1/2, chờ bước 2", "AI bước
+2/2: đề xuất mức cho từng tiêu chí" hoặc "AI xong bước 2/2, đang chờ lưu kết quả" (kết quả của cả
+nhóm được lưu cùng lúc). Trong một hồ sơ, ứng dụng không hiện phần trăm, vì mô
 hình không biết trước sẽ trả lời dài bao nhiêu. Dòng có huy hiệu "Cần xem lại CV ({n})" có gợi ý kiểm tra CV (xem
 [mục 14](#14-kiểm-tra-cv-dòng-thời-gian-chấm-ẩn-danh-kiểm-tra-công-bằng)).
 

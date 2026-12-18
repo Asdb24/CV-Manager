@@ -4814,7 +4814,7 @@ export interface components {
              */
             state: "queued" | "running" | "completed" | "failed";
             /** Step */
-            step?: ("quotes" | "quotes_done" | "levels") | null;
+            step?: ("quotes" | "quotes_done" | "levels" | "levels_done") | null;
             /** Step Started At */
             step_started_at?: string | null;
         };

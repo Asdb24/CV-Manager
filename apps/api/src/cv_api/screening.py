@@ -15,9 +15,9 @@ from hashlib import sha256
 from typing import Any, Protocol
 from uuid import UUID
 
+from cv_foundation.ai_proposal_contracts import AiJobStep
 from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
 from cv_foundation.screening_contracts import (
-    AiJobStep,
     IntakeContact,
     IntakePreview,
     ScreeningBoard,

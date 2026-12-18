@@ -39,10 +39,14 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from time import monotonic
-from typing import Literal
 from uuid import UUID
 
-from cv_foundation.ai_proposal_contracts import AiCriterionProposal, AiProposalDraft, AiStatus
+from cv_foundation.ai_proposal_contracts import (
+    AiCriterionProposal,
+    AiJobStep,
+    AiProposalDraft,
+    AiStatus,
+)
 from cv_foundation.settings import LocalAISettings
 
 from cv_worker.local_ai.ai1 import (
@@ -84,11 +88,12 @@ Done = Callable[[int, Outcome], None]
 # its budget (its requests plus its shares of loads and stops), once, right before
 # Done hears its outcome; nothing is charged to it after that.
 Spent = Callable[[int, float], None]
-# Told the lease index of a batch item and the step it starts, right before each of its
-# model turns: "quotes" (AI 1 looks for verbatim quotes) or "levels" (AI 2 proposes levels).
-# A turn may start again for the same step on a new model process. It carries no input.
-TurnStep = Literal["quotes", "levels"]
-Turn = Callable[[int, TurnStep], None]
+# Told the lease index of a batch item and the step it is on (AiJobStep): "quotes" or
+# "levels" right before each of its model turns, "quotes_done" when an AI 1 turn returned
+# with a validated quote, "levels_done" when an AI 2 turn returned, and None when a turn
+# returned without a quote or raised. A turn may start again on a new model process. Only
+# the step is told, never the input.
+StepTold = Callable[[int, AiJobStep | None], None]
 
 
 def _bare(error: LocalAIError) -> LocalAIError:
@@ -470,15 +475,16 @@ def evaluate_leased(
     settings: LocalAISettings,
     on_done: Done | None = None,
     on_spent: Spent | None = None,
-    on_turn: Turn | None = None,
+    on_step: StepTold | None = None,
 ) -> list[Outcome]:
     """One outcome per lease, in lease order: its proposal or the error it failed with.
 
     AI 1 is started once for all inputs and AI 2 once for those with a validated quote; more
     often only after a failure that took the process down. At most settings.batch_max_jobs
     leases. `on_done` hears every outcome once, as soon as it is final (module docstring),
-    before this returns, and `on_spent` that item's charged time right before. `on_turn` hears
-    each model turn of an item as it starts. Nothing of the inputs is kept once this returns."""
+    before this returns, and `on_spent` that item's charged time right before. `on_step` hears
+    where each item is as its model turns start and end (StepTold). Nothing of the inputs is
+    kept once this returns."""
     if len(leases) > settings.batch_max_jobs:
         raise ValueError(BATCH_TOO_LARGE)
     items = [_item(lease, settings) for lease in leases]
@@ -496,17 +502,27 @@ def evaluate_leased(
 
     position = {id(item): index for index, item in enumerate(items)}
 
-    def turn(item: _Item, step: TurnStep) -> None:
-        if on_turn is not None:
-            on_turn(position[id(item)], step)
+    def tell(item: _Item, step: AiJobStep | None) -> None:
+        if on_step is not None:
+            on_step(position[id(item)], step)
 
     def write(client: ModelClient, item: _Item) -> None:
-        turn(item, "quotes")
-        _write(client, item, settings)
+        tell(item, "quotes")
+        try:
+            _write(client, item, settings)
+        except BaseException:
+            tell(item, None)
+            raise
+        tell(item, "quotes_done" if any(item.quotes.values()) else None)
 
     def score(client: ModelClient, item: _Item) -> None:
-        turn(item, "levels")
-        _score(client, item, settings)
+        tell(item, "levels")
+        try:
+            _score(client, item, settings)
+        except BaseException:
+            tell(item, None)
+            raise
+        tell(item, "levels_done")
 
     ordered = _grouped(items)
     _stage(supervisor, ModelRole.AI1, ordered, write)

@@ -8,33 +8,54 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from cv_foundation.screening_contracts import AiJobStep, board, running_job_ids, with_steps
-from cv_worker.local_ai.pipeline import Done, Lease, Outcome, Turn
+from cv_foundation.ai_proposal_contracts import AiJobStep
+from cv_foundation.screening_contracts import board, running_job_ids, with_steps
+from cv_worker.local_ai.pipeline import Done, Lease, Outcome, StepTold
 from cv_worker.local_ai.supervisor import LocalAIError, ModelClient, ModelRole
 from test_ai_queue_order import NONE, STRONG, WAIT_S, runner, submit
 from test_screening_contracts import item, source
 
+# What the pipeline tells in a batch of two, in order (pipeline.StepTold), then the outcome of
+# lease 0 alone, as a pipeline reports an item final before the batch ends.
+TOLD: list[tuple[int, AiJobStep | None]] = [
+    (0, "quotes"),
+    (0, "quotes_done"),
+    (1, "quotes"),
+    (1, None),
+    (0, "levels"),
+    (0, "levels_done"),
+]
+
 
 class Stepping:
-    """An evaluator that walks a batch of two through its turns and, after each one, records
-    what the runner reports for the batch's jobs."""
+    """An evaluator that tells the runner TOLD and, after each step and after lease 0's
+    outcome, records what the runner reports for the batch's jobs."""
 
     def __init__(self) -> None:
-        self.turn: Turn | None = None
+        self.tell: StepTold | None = None
         self.seen: list[dict[int, AiJobStep]] = []
         self.jobs: list[UUID] = []
         self.report: Callable[[], dict[UUID, tuple[AiJobStep, datetime]]] | None = None
         self.finished = threading.Event()
 
-    def listen(self, on_turn: Turn) -> None:
-        self.turn = on_turn
+    def listen(self, on_step: StepTold) -> None:
+        self.tell = on_step
+
+    def _look(self) -> None:
+        assert self.report is not None
+        steps = self.report()
+        self.seen.append({i: steps[job][0] for i, job in enumerate(self.jobs) if job in steps})
 
     def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
-        assert self.turn is not None and self.report is not None
-        for index, step in [(0, "quotes"), (1, "quotes"), (0, "levels"), (1, "levels")]:
-            self.turn(index, step)  # type: ignore[arg-type]
-            steps = self.report()
-            self.seen.append({i: steps[job][0] for i, job in enumerate(self.jobs) if job in steps})
+        assert self.tell is not None
+        for index, step in TOLD:
+            self.tell(index, step)
+            self._look()
+        on_done(0, LocalAIError("AI_TEST_DONE"))
+        self._look()
+        # Told after its outcome: not kept.
+        self.tell(0, "levels")
+        self._look()
         self.finished.set()
         return [LocalAIError("AI_TEST_DONE") for _ in leases]
 
@@ -45,7 +66,7 @@ class Stepping:
         self.finished.set()
 
 
-def test_the_runner_reports_each_jobs_step_while_its_batch_runs() -> None:
+def test_the_runner_keeps_each_jobs_step_while_its_batch_runs() -> None:
     evaluator = Stepping()
     made = runner("arrival", batch=2, evaluator=evaluator)
     jobs = submit(made, [STRONG, NONE], None)
@@ -58,26 +79,37 @@ def test_the_runner_reports_each_jobs_step_while_its_batch_runs() -> None:
         made.stop()
     assert evaluator.seen == [
         {0: "quotes"},
-        # The first job's AI 1 turn ended when the next one started.
+        {0: "quotes_done"},
         {0: "quotes_done", 1: "quotes"},
-        {0: "levels", 1: "quotes_done"},
-        {0: "levels", 1: "levels"},
+        # A turn that kept no quote, or failed, clears the step: the job is not said to wait.
+        {0: "quotes_done"},
+        {0: "levels"},
+        {0: "levels_done"},
+        # A final outcome takes the job's step away at once.
+        {},
+        {},
     ]
     # Nothing is kept once the batch is over.
     assert made.steps(jobs) == {}
     assert made._batch == [] and made._steps == {}
 
 
-def test_a_turn_outside_a_job_batch_is_not_kept() -> None:
+def test_a_step_outside_a_job_batch_is_not_kept() -> None:
     made = runner("arrival", batch=2)
     # A model task's batch (fairness twins) has no job of the board.
-    made._turn(0, "quotes")
+    made._step(0, "quotes")
     assert made._steps == {}
     job = uuid4()
     made._batch = [job]
     # A job whose outcome is already final has left the running batch.
-    made._turn(0, "quotes")
+    made._step(0, "quotes")
     assert made._steps == {}
+    made._running[job] = object()  # type: ignore[assignment]
+    made._step(0, "quotes")
+    [(step, since)] = made.steps([job, uuid4()]).values()
+    assert step == "quotes" and since.tzinfo is UTC
+    made._step(0, None)
+    assert made.steps([job]) == {}
 
 
 def _running_item(rubric_id: Any) -> dict[str, Any]:
