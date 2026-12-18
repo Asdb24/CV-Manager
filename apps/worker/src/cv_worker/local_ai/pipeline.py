@@ -39,6 +39,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from time import monotonic
+from typing import Literal
 from uuid import UUID
 
 from cv_foundation.ai_proposal_contracts import AiCriterionProposal, AiProposalDraft, AiStatus
@@ -83,6 +84,11 @@ Done = Callable[[int, Outcome], None]
 # its budget (its requests plus its shares of loads and stops), once, right before
 # Done hears its outcome; nothing is charged to it after that.
 Spent = Callable[[int, float], None]
+# Told the lease index of a batch item and the step it starts, right before each of its
+# model turns: "quotes" (AI 1 looks for verbatim quotes) or "levels" (AI 2 proposes levels).
+# A turn may start again for the same step on a new model process. It carries no input.
+TurnStep = Literal["quotes", "levels"]
+Turn = Callable[[int, TurnStep], None]
 
 
 def _bare(error: LocalAIError) -> LocalAIError:
@@ -464,14 +470,15 @@ def evaluate_leased(
     settings: LocalAISettings,
     on_done: Done | None = None,
     on_spent: Spent | None = None,
+    on_turn: Turn | None = None,
 ) -> list[Outcome]:
     """One outcome per lease, in lease order: its proposal or the error it failed with.
 
     AI 1 is started once for all inputs and AI 2 once for those with a validated quote; more
     often only after a failure that took the process down. At most settings.batch_max_jobs
     leases. `on_done` hears every outcome once, as soon as it is final (module docstring),
-    before this returns, and `on_spent` that item's charged time right before. Nothing of the
-    inputs is kept once this returns."""
+    before this returns, and `on_spent` that item's charged time right before. `on_turn` hears
+    each model turn of an item as it starts. Nothing of the inputs is kept once this returns."""
     if len(leases) > settings.batch_max_jobs:
         raise ValueError(BATCH_TOO_LARGE)
     items = [_item(lease, settings) for lease in leases]
@@ -487,12 +494,26 @@ def evaluate_leased(
             if on_done is not None:
                 on_done(index, item.result())
 
+    position = {id(item): index for index, item in enumerate(items)}
+
+    def turn(item: _Item, step: TurnStep) -> None:
+        if on_turn is not None:
+            on_turn(position[id(item)], step)
+
+    def write(client: ModelClient, item: _Item) -> None:
+        turn(item, "quotes")
+        _write(client, item, settings)
+
+    def score(client: ModelClient, item: _Item) -> None:
+        turn(item, "levels")
+        _score(client, item, settings)
+
     ordered = _grouped(items)
-    _stage(supervisor, ModelRole.AI1, ordered, lambda client, item: _write(client, item, settings))
+    _stage(supervisor, ModelRole.AI1, ordered, write)
     quoted = [item for item in ordered if item.failure is None and any(item.quotes.values())]
     # The AI 1 process is gone: an item without an AI 2 turn is final now.
     report(lambda item: item not in quoted)
-    _stage(supervisor, ModelRole.AI2, quoted, lambda client, item: _score(client, item, settings))
+    _stage(supervisor, ModelRole.AI2, quoted, score)
     report(lambda _item: True)
     return [item.result() for item in items]
 

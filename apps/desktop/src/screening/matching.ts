@@ -515,7 +515,64 @@ export function rankDetailText(change: RankChange | undefined): string | null {
 // --- Board status ------------------------------------------------------------------
 
 /** What the row is waiting for, in the order the intake fills it in. */
-export function progressText(row: BoardRow): string {
+// How long a step has run, in whole minutes: the board is read every few seconds, so a
+// seconds count would jump.
+function elapsedText(since: string | null | undefined, now: number): string {
+  if (!since) return "";
+  const ms = now - Date.parse(since);
+  if (!Number.isFinite(ms)) return "";
+  const minutes = Math.floor(Math.max(ms, 0) / 60_000);
+  return minutes < 1 ? " · chưa đến 1 phút" : ` · đã ${String(minutes)} phút`;
+}
+
+// A running job's step, as the local AI runner reports it (AiJobStep). A job before its first
+// turn, or one the runner does not report, reads as running only.
+function runningText(
+  job: NonNullable<BoardRow["ai_job"]>,
+  now?: number,
+): string {
+  const elapsed =
+    now === undefined ? "" : elapsedText(job.step_started_at, now);
+  if (job.step === "quotes")
+    return `AI bước 1/2: tìm câu trích trong CV${elapsed}`;
+  if (job.step === "quotes_done") return "AI xong bước 1/2, chờ bước 2";
+  if (job.step === "levels")
+    return `AI bước 2/2: đề xuất mức cho từng tiêu chí${elapsed}`;
+  return "AI đang đọc";
+}
+
+export interface AiBatchProgress {
+  done: number;
+  total: number;
+  percent: number;
+}
+
+/** The AI jobs of the run waiting now and those finished since the first of them was queued:
+ * one wave of work, so jobs that ended before it are not counted. Null when none waits. */
+export function aiBatchProgress(
+  rows: readonly BoardRow[],
+): AiBatchProgress | null {
+  const jobs = rows.flatMap((row) => (row.ai_job ? [row.ai_job] : []));
+  const waiting = jobs.filter(
+    (job) => job.state === "queued" || job.state === "running",
+  );
+  if (waiting.length === 0) return null;
+  const start = Math.min(...waiting.map((job) => Date.parse(job.created_at)));
+  const done = jobs.filter(
+    (job) =>
+      (job.state === "completed" || job.state === "failed") &&
+      job.finished_at !== null &&
+      Date.parse(job.finished_at) >= start,
+  ).length;
+  const total = done + waiting.length;
+  return { done, total, percent: Math.floor((done * 100) / total) };
+}
+
+export function aiBatchProgressText(progress: AiBatchProgress): string {
+  return `AI đã xong ${String(progress.done)}/${String(progress.total)} hồ sơ (${String(progress.percent)}%)`;
+}
+
+export function progressText(row: BoardRow, now?: number): string {
   const { document, ai_job: job } = row;
   if (document.upload === "none") return "Chưa có CV";
   if (document.upload === "receiving") return "Đang tải CV lên";
@@ -537,7 +594,7 @@ export function progressText(row: BoardRow): string {
     return "Chưa yêu cầu AI";
   }
   if (job.state === "queued") return "Chờ AI đọc";
-  if (job.state === "running") return "AI đang đọc";
+  if (job.state === "running") return runningText(job, now);
   if (job.state === "failed")
     return job.error_code === "AI_INTERRUPTED"
       ? "AI bị gián đoạn khi ứng dụng đóng"

@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Badge } from "@cv/ui/reference/components/ui/badge";
 import { Button } from "@cv/ui/reference/components/ui/button";
+import { Progress } from "@cv/ui/reference/components/ui/progress";
 import {
   Table,
   TableBody,
@@ -32,6 +39,8 @@ import {
   needsRunAi,
   nextPollMs,
   pendingRows,
+  aiBatchProgress,
+  aiBatchProgressText,
   progressText,
   queueWorking,
   rankChanges,
@@ -88,6 +97,23 @@ function etaText(board: ScreeningBoard, now: number): string | null {
     return `${String(jobs)} hồ sơ đang chờ AI. Chưa có lượt AI nào trước đây để ước tính thời gian.`;
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
   return `${String(jobs)} hồ sơ đang chờ AI, còn khoảng ${String(minutes)} phút (theo thời gian chạy trung vị gần đây).`;
+}
+
+/** The run's AI work done so far in the current wave (aiBatchProgress). */
+function AiBatchProgressBar({ rows }: { rows: readonly BoardRow[] }) {
+  const id = useId();
+  const progress = aiBatchProgress(rows);
+  if (!progress) return null;
+  return (
+    <div className="screening-ai-progress">
+      <span id={id}>{aiBatchProgressText(progress)}</span>
+      <Progress
+        value={progress.done}
+        max={progress.total}
+        aria-labelledby={id}
+      />
+    </div>
+  );
 }
 
 function OpenReview({ row }: { row: BoardRow }) {
@@ -261,6 +287,7 @@ function PendingTable({
   failures,
   changes,
   sourceTitle,
+  now,
 }: {
   rows: BoardRow[];
   runVersion: number;
@@ -273,6 +300,8 @@ function PendingTable({
   autoQueue: boolean;
   failures: ReadonlyMap<string, string>;
   changes: Map<string, RankChange> | null;
+  /** When the board was last read: a running step's elapsed time counts to it. */
+  now: number;
   sourceTitle: string | null;
 }) {
   const blindOn = useBlindScoring();
@@ -343,7 +372,7 @@ function PendingTable({
                   <RubricNotes row={row} />
                 </TableCell>
                 <TableCell>
-                  {progressText(row)}
+                  {progressText(row, now)}
                   {failure && <small>Chưa gửi được cho AI: {failure}</small>}
                 </TableCell>
                 <TableCell>
@@ -669,6 +698,7 @@ export function ScreeningBoardPage({
           note={aiQueueNote(aiQueueOrder)}
         />
       )}
+      {board && <AiBatchProgressBar rows={board.items} />}
       <p role="status" className="screening-eta">
         {aiWaitText}
       </p>
@@ -745,6 +775,7 @@ export function ScreeningBoardPage({
                 autoQueue={autoQueue}
                 failures={aiQueue.failures}
                 changes={changes}
+                now={now}
                 sourceTitle={board.run.source?.title ?? null}
               />
             )}

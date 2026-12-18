@@ -149,6 +149,13 @@ class ScreeningDocument(ClosedModel):
     extraction_error: str | None
 
 
+# Where a running job is in its batch, as the local AI runner reports it from memory:
+# "quotes" while AI 1 looks for verbatim quotes in its CV, "quotes_done" once that turn ended
+# and it waits for AI 2, "levels" while AI 2 proposes its levels. Null before its first turn,
+# when the runner knows nothing of it, and for any job not running.
+AiJobStep = Literal["quotes", "quotes_done", "levels"]
+
+
 class ScreeningAiJob(ClosedModel):
     id: UUID
     state: AiJobState
@@ -159,6 +166,9 @@ class ScreeningAiJob(ClosedModel):
     source_document_id: UUID | None
     started_at: datetime | None
     finished_at: datetime | None
+    # Never stored: added to a running job when the board is read (AiJobStep). No CV text.
+    step: AiJobStep | None = None
+    step_started_at: datetime | None = None
 
 
 class ScreeningProposalSource(ClosedModel):
@@ -589,3 +599,30 @@ def board(
         partial_rule=partial_rule(),
         newer_rubric=source.newer_rubric,
     )
+
+
+def running_job_ids(board_: ScreeningBoard) -> list[UUID]:
+    """The running AI jobs of a board's rows, the run's and the pinned rubric's."""
+    jobs = (job for row in board_.items for job in (row.ai_job, row.pinned_job))
+    return [job.id for job in jobs if job is not None and job.state == "running"]
+
+
+def with_steps(
+    board_: ScreeningBoard, steps: Mapping[UUID, tuple[AiJobStep, datetime]]
+) -> ScreeningBoard:
+    """The board with each running job's step added (AiJobStep). Nothing else of a row, and
+    no row's place, changes."""
+
+    def step(job: ScreeningAiJob | None) -> ScreeningAiJob | None:
+        if job is None or job.state != "running" or job.id not in steps:
+            return job
+        name, since = steps[job.id]
+        return job.model_copy(update={"step": name, "step_started_at": since})
+
+    if not steps:
+        return board_
+    items = [
+        row.model_copy(update={"ai_job": step(row.ai_job), "pinned_job": step(row.pinned_job)})
+        for row in board_.items
+    ]
+    return board_.model_copy(update={"items": items})

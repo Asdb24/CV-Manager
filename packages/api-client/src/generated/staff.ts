@@ -4813,6 +4813,10 @@ export interface components {
              * @enum {string}
              */
             state: "queued" | "running" | "completed" | "failed";
+            /** Step */
+            step?: ("quotes" | "quotes_done" | "levels") | null;
+            /** Step Started At */
+            step_started_at?: string | null;
         };
         /** ScreeningBoard */
         ScreeningBoard: {

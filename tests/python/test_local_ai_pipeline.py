@@ -441,6 +441,51 @@ def test_a_cv_with_an_answered_failure_keeps_the_model_for_the_others() -> None:
     assert supervisor.events == ["start ai1", "stop ai1", "start ai2", "stop ai2"]
 
 
+def leases_of(inputs: list[EvaluationInput]) -> list[pipeline.Lease]:
+    return [pipeline._fixed(inp) for inp in inputs]
+
+
+def test_every_model_turn_is_told_as_it_starts_with_its_step() -> None:
+    supervisor = StubSupervisor({ModelRole.AI1: StubClient(quoting()), ModelRole.AI2: scorer()})
+    inputs = [candidate(1), candidate(2, jd="Cần 5 năm kinh nghiệm Go."), candidate(3)]
+    turns: list[tuple[int, str, list[str]]] = []
+
+    def turn(index: int, step: pipeline.TurnStep) -> None:
+        turns.append((index, step, list(supervisor.events)))
+
+    outcomes = evaluate_leased(
+        supervisor,
+        leases_of(inputs),
+        batch_settings(),
+        on_turn=turn,
+    )
+    assert codes(outcomes) == [1, 2, 3]
+    # Lease indexes, in the order the turns run (one position's CVs back to back), each told
+    # while its model is up.
+    assert [(index, step) for index, step, _ in turns] == [
+        (0, "quotes"),
+        (2, "quotes"),
+        (1, "quotes"),
+        (0, "levels"),
+        (2, "levels"),
+        (1, "levels"),
+    ]
+    assert all(events[-1] == "start ai1" for _, step, events in turns if step == "quotes")
+    assert all(events[-1] == "start ai2" for _, step, events in turns if step == "levels")
+
+
+def test_a_cv_that_fails_ai1_gets_no_levels_turn() -> None:
+    supervisor = StubSupervisor({ModelRole.AI1: StubClient(quoting()), ModelRole.AI2: scorer()})
+    turns: list[tuple[int, str]] = []
+    evaluate_leased(
+        supervisor,
+        leases_of([candidate(1), candidate(2, BAD)]),
+        batch_settings(),
+        on_turn=lambda index, step: turns.append((index, step)),
+    )
+    assert turns == [(0, "quotes"), (1, "quotes"), (0, "levels")]
+
+
 def crash_on(marker: str, code: str) -> Responder:
     def respond(_path: str, body: dict[str, object]) -> dict[str, object]:
         if marker in cv_turn(body):
