@@ -77,14 +77,26 @@ export function prependFreshAnnouncements(
   return [...byId.values()];
 }
 
+// An ISO time split into whole seconds since the epoch and its fraction
+// written to nanoseconds, so two times in the same millisecond still order
+// by their microseconds as the server orders them. Null when unreadable.
+function timeKey(value: string): readonly [number, string] | null {
+  const match = /^(.*?:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})$/i.exec(value);
+  if (!match) return null;
+  const seconds = Date.parse(`${match[1]}${match[3]}`);
+  if (!Number.isFinite(seconds)) return null;
+  return [seconds, (match[2] ?? "").padEnd(9, "0").slice(0, 9)];
+}
+
 export function isStrictlyOlderAnnouncement(
   item: AnnouncementRecord,
   cutoff: AnnouncementRecord,
 ): boolean {
-  const itemMs = Date.parse(item.created_at);
-  const cutoffMs = Date.parse(cutoff.created_at);
-  if (Number.isFinite(itemMs) && Number.isFinite(cutoffMs)) {
-    if (itemMs !== cutoffMs) return itemMs < cutoffMs;
+  const itemKey = timeKey(item.created_at);
+  const cutoffKey = timeKey(cutoff.created_at);
+  if (itemKey && cutoffKey) {
+    if (itemKey[0] !== cutoffKey[0]) return itemKey[0] < cutoffKey[0];
+    if (itemKey[1] !== cutoffKey[1]) return itemKey[1] < cutoffKey[1];
   } else if (item.created_at !== cutoff.created_at) {
     return item.created_at < cutoff.created_at;
   }

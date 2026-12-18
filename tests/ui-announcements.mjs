@@ -88,6 +88,7 @@ const {
   ANNOUNCEMENT_BODY_MAX_CHARS,
   ANNOUNCEMENT_TITLE_MAX_CHARS,
   classifyAnnouncementError,
+  isStrictlyOlderAnnouncement,
   mergeAnnouncements,
   nextFocusTargetAfterAnnouncementRemoval,
   prependFreshAnnouncements,
@@ -1322,6 +1323,38 @@ test("a background first page that shares no item with the shown history restart
     ["a-9", "a-8", "a-7", "a-6"],
   );
   ctrl.dispose();
+});
+
+test("announcement boundaries compare times to the microsecond before the id", () => {
+  const older = makeAnnouncement({
+    id: "ffffffff-0000-4000-8000-000000000000",
+    created_at: "2026-12-15T08:00:00.123100Z",
+  });
+  const tail = makeAnnouncement({
+    id: "00000000-0000-4000-8000-000000000000",
+    created_at: "2026-12-15T08:00:00.123900Z",
+  });
+  assert.equal(
+    isStrictlyOlderAnnouncement(older, tail),
+    true,
+    "older within the same millisecond, despite a larger id",
+  );
+  assert.equal(isStrictlyOlderAnnouncement(tail, older), false);
+  const sameTimeSmallId = makeAnnouncement({
+    id: "00000000-0000-4000-8000-000000000001",
+    created_at: "2026-12-15T15:00:00.1239+07:00",
+  });
+  assert.equal(
+    isStrictlyOlderAnnouncement(tail, sameTimeSmallId),
+    true,
+    "equal instants in other zones fall back to the id",
+  );
+  const kept = reconcileFirstAnnouncementPage([tail], [tail, older], true);
+  assert.deepEqual(
+    kept.map((x) => x.id),
+    [tail.id, older.id],
+    "an older item in the same millisecond is kept past the fresh page",
+  );
 });
 
 test("an item published here does not join a fresh page to history it skipped", async () => {
