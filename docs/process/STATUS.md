@@ -39,7 +39,7 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 15/12/2026.
+đâu. Cập nhật lần cuối: 17/12/2026.
 
 - **Đã merge (14–15/12/2026):**
   - PR #60 (`f53ca037`): log không chứa chữ CV hay bí mật; `pg_dump`/`pg_restore` chạy bằng tiếng
@@ -64,8 +64,30 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     `.local/batch100-keep`), mỗi phần một nhánh `gemini/*` từ `main`: giao diện mới, hộp thoại
     tạo vị trí nhanh, âm báo và thông báo nổi, giao diện chat. Claude làm phần cơ sở dữ liệu và
     bảo mật (PR-A1, PR-A4), rà soát nhánh của Gemini, mở PR và hỏi chủ dự án trước khi merge.
-- **Đang làm: PR-A1, hộp thư nội bộ và thông báo chung, phần cơ sở dữ liệu và API** (nhánh
-  `claude/staff-chat`, migration `0061_staff_chat`, chưa có giao diện):
+- **Đang làm: PR-A4, đặt lại mật khẩu, phiên đăng nhập và tên hiển thị** (nhánh
+  `claude/account-admin` từ `main` 720c7bf8, migration `0062_staff_sessions`; quyết định của chủ
+  dự án 15/12/2026):
+  - quản trị viên (`staff.manage`) đặt lại mật khẩu tài khoản khác, không tự đặt lại cho mình
+    (`STAFF_SELF_ACCESS_DENIED`); mật khẩu mới theo chính sách, băm như lúc tạo tài khoản, ngoài
+    khóa ghi; mọi phiên của người đó đóng; nhật ký không có mật khẩu; không hiện lại gì;
+  - xem phiên của một tài khoản (bắt đầu, hết hạn, trạng thái, lý do kết thúc; không IP, không tên
+    máy, không "lần cuối dùng"), thu hồi một phiên hoặc mọi phiên; phiên ghi lý do kết thúc
+    (`logout`, `revoked`, `password_reset`, `account_changed`, `replaced`, `restore`);
+  - tên hiển thị không bắt buộc (NULL thì hiện tên đăng nhập), quản trị viên đặt khi tạo và sửa,
+    kể cả tên của chính mình; lưu tài khoản chỉ đóng phiên khi đổi vai trò hoặc trạng thái;
+  - đã xong: migration, API, giao diện (màn Tài khoản nhân viên, nút tài khoản, Cài đặt), test
+    (`tests/auth/test_staff_sessions.py`, `tests/python/test_staff_account_contracts.py`,
+    `tests/staff-accounts-view.mjs`), tài liệu;
+  - 17/12/2026: đã sửa theo lần rà soát (đặt lại mật khẩu xóa bộ đếm đăng nhập của tên đó; so cả
+    hai cờ hoạt động; đổi tên ghi nhật ký `staff-rename`; ràng buộc tên hiển thị chặn đủ Cf; thu
+    hồi mọi phiên khi chưa rõ kết quả vẫn có nút thử lại; tiêu điểm giữ khi đang chờ; test thêm),
+    và ghi rõ rủi ro: chưa có tự đổi mật khẩu hay bắt đổi ở lần đăng nhập sau, người đặt lại vẫn
+    biết mật khẩu; khôi phục bản cũ làm mật khẩu đã đặt lại dùng được trở lại;
+  - việc tiếp: mở PR (lớn, CI trên GitHub), chờ Codex, hỏi chủ dự án trước khi merge.
+    Để sau: tự đổi mật khẩu và bắt đổi ở lần đăng nhập sau (cột mới, migration sau), hỏi lại mật
+    khẩu trước khi đặt lại cho quản trị viên, liệt kê tài khoản đã đặt lại khi khôi phục; tên hiển
+    thị trong chat, lịch sử và chủ công ty; làm mới nút tài khoản ngay khi tự đổi tên.
+- **Trước đó: PR-A1, hộp thư nội bộ và thông báo chung** (đã merge, PR #66, `0061_staff_chat`):
   - mỗi nhân viên có một hộp thư với quản trị viên, tạo khi gửi tin đầu tiên; nhân viên chỉ thấy
     hộp thư của mình, quản trị viên thấy và trả lời mọi hộp thư; tin 1–2000 ký tự, không sửa;
   - tin có thể gắn một hồ sơ ứng tuyển người gửi đang mở được; tin gắn hồ sơ nằm trong phạm vi
@@ -79,8 +101,7 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     15/12/2026): khôi phục bản sao lưu cũ hơn sẽ xóa lại chúng và giữ khóa gửi của người gửi;
     lần xóa như vậy cũng làm bản sao trước nâng cấp hết hạn như xóa ứng viên (bản trước 0061
     không đọc được hai loại mới); hộp xác nhận khôi phục, `README.txt` và hướng dẫn đã nói rõ;
-  - việc tiếp: chạy `tests/database` và `tests/auth` trên PostgreSQL, mở PR (lớn, CI trên GitHub),
-    chờ Codex, hỏi chủ dự án; sau đó PR-A4 (đặt lại mật khẩu, thu hồi phiên, tên hiển thị, `0062`).
+  - đã merge 16/12/2026 (PR #66, `131261d0`); PR-A4 nối tiếp ở trên.
 - **Chờ chủ dự án:**
   - merge PR #63 (file giao việc Gemini `docs/process/GIAO_VIEC_GEMINI.md`; Codex không góp ý);
   - thử sao lưu, xóa, khôi phục trên bản cài thật; chạy `release.yml`; giữ hay bỏ bản portable

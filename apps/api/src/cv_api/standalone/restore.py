@@ -1131,7 +1131,8 @@ def _prove(work: _Run) -> None:
         report("check")
         # A session signed out after the backup must not become valid again.
         connection.execute(
-            "UPDATE cv.staff_session SET revoked_at=clock_timestamp() WHERE revoked_at IS NULL"
+            "UPDATE cv.staff_session SET revoked_at=clock_timestamp(), end_reason='restore' "
+            "WHERE revoked_at IS NULL"
         )
         # The key of staff command receipts travels in the backup, which leaves the locked data
         # folder; the receipts themselves do not (backup.COMMAND_RECEIPTS). The restored data

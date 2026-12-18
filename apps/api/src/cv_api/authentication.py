@@ -26,7 +26,10 @@ from cv_foundation.auth_contracts import (
     PolicyRevoke,
     StaffCreate,
     StaffIdentity,
+    StaffPasswordReset,
     StaffRecord,
+    StaffSessionList,
+    StaffSessionsRevoked,
     StaffUpdate,
 )
 from cv_foundation.database import Database, PersistenceError, Transaction
@@ -330,6 +333,10 @@ class Authentication:
             # A keyed digest makes password-containing retry payloads non-dictionary-searchable.
             secret = self.configuration(tx)
             payload = body.model_dump(mode="json")
+            # A request without a display name keeps the command identity it had before 0062,
+            # and an update without one keeps the stored name.
+            if "display_name" not in body.model_fields_set:
+                payload.pop("display_name")
             if isinstance(body, StaffCreate):
                 value = body.password.get_secret_value()
                 self.passwords.validate(value)
@@ -352,6 +359,66 @@ class Authentication:
             ).fetchone()
             if row is None:
                 raise PersistenceError("DATABASE_UNAVAILABLE")
+            result = StaffRecord.model_validate(row[0])
+        return result
+
+    def _fingerprint(self, tx: Transaction, payload: dict[str, Any]) -> str:
+        """Keyed digest of a command payload: a payload holding a password is not a
+        dictionary oracle for whoever reads the receipt."""
+        return hmac.new(
+            self.configuration(tx),
+            json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+
+    def list_sessions(self, proof: str, user_id: UUID) -> StaffSessionList:
+        with self.staff(proof) as tx:
+            row = tx.execute("SELECT cv.staff_sessions_v1(%s)", (user_id,)).fetchone()
+            if row is None or not isinstance(row[0], dict):
+                raise AuthenticationError("ACCESS_DENIED")
+            result = StaffSessionList.model_validate(row[0])
+        return result
+
+    def revoke_sessions(self, proof: str, key: UUID, user_id: UUID) -> StaffSessionsRevoked:
+        with self.staff(proof, administration=True) as tx:
+            fingerprint = self._fingerprint(tx, {"user_id": str(user_id)})
+            row = tx.execute(
+                "SELECT cv.staff_sessions_revoke_v1(%s,%s,%s)", (user_id, key, fingerprint)
+            ).fetchone()
+            if row is None or not isinstance(row[0], dict):
+                raise AuthenticationError("ACCESS_DENIED")
+            result = StaffSessionsRevoked.model_validate(row[0])
+        return result
+
+    def reset_password(
+        self, proof: str, key: UUID, user_id: UUID, body: StaffPasswordReset
+    ) -> StaffRecord:
+        # The database decides again; this only spares a refused caller the Argon2 cost.
+        access = self.access(proof)
+        if "staff.manage" not in access.permissions:
+            raise AuthenticationError("ACCESS_DENIED")
+        if access.identity.user_id == user_id:
+            raise AuthenticationError("STAFF_SELF_ACCESS_DENIED")
+        value = body.password.get_secret_value()
+        self.passwords.validate(value)
+        # Hashed with no transaction open, so the installation write lock is not held
+        # during Argon2; the hash is made exactly as account creation makes it.
+        credential = self.passwords.hash(value)
+        with self.staff(proof, administration=True) as tx:
+            fingerprint = self._fingerprint(
+                tx,
+                {
+                    "user_id": str(user_id),
+                    "expected_revision": body.expected_revision,
+                    "password": value,
+                },
+            )
+            row = tx.execute(
+                "SELECT cv.staff_password_reset_v1(%s,%s,%s,%s,%s)",
+                (user_id, key, fingerprint, body.expected_revision, credential),
+            ).fetchone()
+            if row is None or not isinstance(row[0], dict):
+                raise AuthenticationError("ACCESS_DENIED")
             result = StaffRecord.model_validate(row[0])
         return result
 
