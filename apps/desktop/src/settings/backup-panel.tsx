@@ -316,9 +316,14 @@ export function BackupPanel() {
       <p>
         Khôi phục thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên
         đăng nhập) bằng dữ liệu lúc sao lưu. Những thay đổi tài khoản sau thời
-        điểm đó (khóa tài khoản, đổi mật khẩu, thêm người dùng) sẽ mất; hãy làm
-        lại sau khi khôi phục. Ứng dụng sẽ đóng, lần mở sau khôi phục rồi mọi
-        người phải đăng nhập lại.
+        điểm đó (khóa tài khoản, đặt lại mật khẩu, tên hiển thị, thêm người
+        dùng) sẽ mất; hãy làm lại sau khi khôi phục. Ứng dụng sẽ đóng, lần mở
+        sau khôi phục rồi mọi người phải đăng nhập lại.
+      </p>
+      <p>
+        Mật khẩu đã đặt lại vì bị lộ sẽ dùng được trở lại. Ứng dụng không nhắc
+        lại được sau khi khôi phục, nên trước khi khôi phục hãy ghi lại những
+        tài khoản đã đặt lại mật khẩu sau thời điểm sao lưu để đặt lại lần nữa.
       </p>
       <div className="signin-field">
         <label htmlFor={`${id}-source`}>Thư mục chứa bản sao lưu</label>
