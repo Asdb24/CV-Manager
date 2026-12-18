@@ -670,8 +670,12 @@ export class SupportController {
             kind: "bottom",
             focusNewestMessage: false,
           });
-          await this.markReadIfBottomAndVisible(staffUserId, arrival.items);
         }
+        // Every page read retries an acknowledgement still owed, not only one
+        // that scrolls: a mark-read that failed while the newest message was
+        // in view would otherwise wait for the next message or scroll. The
+        // call itself checks visibility, the bottom and what was acknowledged.
+        await this.markReadIfBottomAndVisible(staffUserId, arrival.items);
       }
     } catch (err) {
       if (

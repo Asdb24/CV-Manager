@@ -1076,6 +1076,92 @@ test("createSupportController handles StrictMode abort recovery, non-overlapping
   ctrl2.dispose();
 });
 
+test("a failed read acknowledgement is retried on the next unchanged message poll", async () => {
+  const pageItems = [
+    makeMsg({
+      id: "m-1",
+      seq: 1,
+      author_id: "u-staff",
+      author_login_name: "nv.1",
+      author_side: "staff",
+      body: "Tin 1",
+    }),
+    makeMsg({
+      id: "m-2",
+      seq: 2,
+      author_id: "u-staff",
+      author_login_name: "nv.1",
+      author_side: "staff",
+      body: "Tin 2",
+    }),
+  ];
+  const markReadCalls = [];
+  let failNext = true;
+  let state = null;
+  const client = {
+    async listThreads() {
+      return {
+        items: [
+          makeThread({ staff_user_id: "T1", login_name: "nv.1", unread: 2 }),
+        ],
+      };
+    },
+    async listMessages() {
+      return { items: pageItems, has_more: false, next_before: null };
+    },
+    async sendMessage() {
+      throw new Error("unused");
+    },
+    async markRead(staffUserId, throughSeq) {
+      markReadCalls.push({ staffUserId, throughSeq });
+      if (failNext) {
+        failNext = false;
+        throw Object.assign(new Error("down"), { status: 503, code: null });
+      }
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+    async deleteMessage() {
+      throw new Error("unused");
+    },
+  };
+  const ctrl = createSupportController({
+    client,
+    newIdempotencyKey: () => "k",
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => true,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "a1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(markReadCalls.length, 1, "the first acknowledgement is sent");
+
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    markReadCalls.length,
+    2,
+    "an unchanged poll retries the acknowledgement that failed",
+  );
+  assert.equal(markReadCalls[1].throughSeq, 2);
+  assert.equal(state.threads.items[0].unread, 0);
+
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(markReadCalls.length, 2, "nothing is sent once acknowledged");
+  ctrl.dispose();
+});
+
 test("createSupportController handles pollTick arrival bottom/scrolled-up (#4), single in-flight markRead (#7), and deleteMessage flows", async () => {
   let visibility = "visible";
   let nearBottom = false;
