@@ -1808,3 +1808,122 @@ test("a foreground thread-list read dropped for a mark-read reads again in the f
   assert.equal(states.at(-1).threads.status, "error");
   ctrl.dispose();
 });
+
+test("a message sent past unloaded history never hides that history once the user scrolls up", async () => {
+  let nearBottom = true;
+  let latestCalls = 0;
+  let releaseRefresh = null;
+  const msgs = (from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      makeMsg({ id: `m-${from + i}`, seq: from + i, body: `Tin ${from + i}` }),
+    );
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 50 })] };
+    },
+    async listMessages(_staffUserId, options) {
+      if (options.before != null) {
+        return { items: [], has_more: false, next_before: null };
+      }
+      latestCalls += 1;
+      if (latestCalls === 1) {
+        return { items: msgs(1, 50), has_more: false, next_before: null };
+      }
+      return new Promise((resolve) => {
+        releaseRefresh = resolve;
+      });
+    },
+    async sendMessage() {
+      return {
+        message: makeMsg({ id: "m-151", seq: 151, body: "Tin vừa gửi" }),
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  let state = null;
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => nearBottom,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-sent-gap",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(state.messages.items.length, 50);
+  assert.equal(state.messages.hasMore, false);
+
+  // Messages 51-150 arrive unseen; sending 151 shows 1-50 plus 151 and asks
+  // for the latest page. The user scrolls up before that page answers.
+  ctrl.setDraft("Tin vừa gửi");
+  await ctrl.send();
+  assert.deepEqual(state.messages.items.map((m) => m.seq).slice(-2), [50, 151]);
+  assert.ok(releaseRefresh, "sending past a gap asks for the latest page");
+  nearBottom = false;
+  releaseRefresh({ items: msgs(102, 151), has_more: true, next_before: 102 });
+  await new Promise((r) => setTimeout(r, 20));
+
+  const seqs = state.messages.items.map((m) => m.seq);
+  assert.ok(
+    !seqs.includes(50),
+    "1-50 must not be joined to 102-151 as if 51-101 did not exist",
+  );
+  assert.deepEqual(
+    seqs,
+    msgs(102, 151).map((m) => m.seq),
+  );
+  assert.equal(state.messages.hasMore, true);
+  assert.equal(state.nextBefore, 102);
+  ctrl.dispose();
+});
+
+test("gap detection measures the history read without a break, not a sent message appended past it", () => {
+  const range = (from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      makeMsg({ id: `m-${from + i}`, seq: from + i }),
+    );
+  const shown = [...range(1, 50), makeMsg({ id: "m-151", seq: 151 })];
+  const page = { has_more: true, items: range(102, 151) };
+  assert.equal(hasNonContiguousLatestGap(shown, page.items, true, 50), true);
+  assert.deepEqual(
+    reconcileLatestMessages(shown, page, { historyMaxSeq: 50 }).map(
+      (m) => m.seq,
+    ),
+    range(102, 151).map((m) => m.seq),
+  );
+  const arrival = applyMessagePageArrival({
+    previousItems: shown,
+    previousMaxSeq: 50,
+    page,
+    initial: false,
+    viewerUserId: "u-admin",
+    isNearBottom: false,
+    visibilityState: "visible",
+    prevHasNewBelow: false,
+    historyMaxSeq: 50,
+  });
+  assert.equal(arrival.resetCursor, true);
+  assert.equal(arrival.items[0].seq, 102);
+
+  // A thread shown empty before the send has no history to join either:
+  // the page's cursor must take over so older messages stay reachable.
+  const sentIntoEmpty = [makeMsg({ id: "m-101", seq: 101 })];
+  const emptyPage = { has_more: true, items: range(52, 101) };
+  assert.equal(
+    hasNonContiguousLatestGap(sentIntoEmpty, emptyPage.items, true, 0),
+    true,
+  );
+  assert.equal(hasNonContiguousLatestGap([], emptyPage.items, true), true);
+});

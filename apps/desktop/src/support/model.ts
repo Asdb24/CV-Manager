@@ -157,15 +157,21 @@ export function mergeOlderMessages(
   return sortAndDedupeMessages([...older, ...current]);
 }
 
+/**
+ * `historyMaxSeq` is the highest seq of the history read without a break. A
+ * sent message appended past unloaded messages sits above that break, so
+ * the caller passes the seq shown before the send instead of letting the
+ * appended message stand for continuous history.
+ */
 export function hasNonContiguousLatestGap(
   current: readonly SupportMessageRecord[],
   latestSorted: readonly SupportMessageRecord[],
   hasMore: boolean,
+  historyMaxSeq: number = highestSeq(current),
 ): boolean {
   const firstLatest = latestSorted[0];
   if (!hasMore || !firstLatest) return false;
-  const currentMax = highestSeq(current);
-  return currentMax > 0 && firstLatest.seq > currentMax + 1;
+  return firstLatest.seq > historyMaxSeq + 1;
 }
 
 export function reconcileLatestMessages(
@@ -174,14 +180,24 @@ export function reconcileLatestMessages(
     items: readonly SupportMessageRecord[];
     has_more: boolean;
   }>,
-  options?: Readonly<{ trimOlderHead?: boolean }>,
+  options?: Readonly<{
+    trimOlderHead?: boolean;
+    historyMaxSeq?: number | undefined;
+  }>,
 ): SupportMessageRecord[] {
   const latestSorted = sortAndDedupeMessages(latestPage.items);
   const firstLatest = latestSorted[0];
   if (!latestPage.has_more || !firstLatest || options?.trimOlderHead) {
     return latestSorted;
   }
-  if (hasNonContiguousLatestGap(current, latestSorted, latestPage.has_more)) {
+  if (
+    hasNonContiguousLatestGap(
+      current,
+      latestSorted,
+      latestPage.has_more,
+      options?.historyMaxSeq,
+    )
+  ) {
     return latestSorted;
   }
   const olderHead = current.filter((m) => m.seq < firstLatest.seq);
@@ -327,11 +343,14 @@ export function applyMessagePageArrival(args: {
   isNearBottom: boolean;
   visibilityState: string;
   prevHasNewBelow: boolean;
+  /** Seq shown before a send that skipped unloaded messages, if any. */
+  historyMaxSeq?: number | undefined;
 }): ArrivalTransition {
   const items: SupportMessageRecord[] = args.initial
     ? sortAndDedupeMessages(args.page.items)
     : reconcileLatestMessages(args.previousItems, args.page, {
         trimOlderHead: args.isNearBottom,
+        historyMaxSeq: args.historyMaxSeq,
       });
   const nextMaxSeq = highestSeq(items);
   if (args.initial || args.previousMaxSeq === undefined) {
@@ -352,6 +371,7 @@ export function applyMessagePageArrival(args: {
       args.previousItems,
       latestSorted,
       args.page.has_more,
+      args.historyMaxSeq,
     );
   if (nextMaxSeq > args.previousMaxSeq) {
     const announcement = liveAnnouncementForArrival(

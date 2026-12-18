@@ -182,6 +182,10 @@ export class SupportController {
   private sendErrorByThread: Record<string, string> = {};
   private pendingSendByThread: Record<string, PendingSendOperation | null> = {};
   private prevMaxSeqByThread: Record<string, number | undefined> = {};
+  // Highest seq shown before a send that skipped unloaded messages, kept
+  // until the next latest page is applied: the appended sent message must
+  // not pass for continuous history when that page is joined.
+  private historyMaxSeqByThread: Record<string, number | undefined> = {};
   private lastReadByThread: Record<string, number> = {};
   private inFlightReadByThread = new Map<
     string,
@@ -356,6 +360,7 @@ export class SupportController {
     this.sendErrorByThread = {};
     this.pendingSendByThread = {};
     this.prevMaxSeqByThread = {};
+    this.historyMaxSeqByThread = {};
     this.lastReadByThread = {};
     this.deleteKey = null;
     this.actionNotice = "";
@@ -624,8 +629,12 @@ export class SupportController {
           isNearBottom: this.getIsNearBottom(),
           visibilityState: this.getVisibilityState(),
           prevHasNewBelow: initial ? false : this.messages.hasNewBelow,
+          historyMaxSeq: initial
+            ? undefined
+            : this.historyMaxSeqByThread[staffUserId],
         });
         this.prevMaxSeqByThread[staffUserId] = arrival.nextMaxSeq;
+        this.historyMaxSeqByThread[staffUserId] = undefined;
 
         if (arrival.shouldAutoScroll) {
           this.nearBottom = true;
@@ -1038,6 +1047,9 @@ export class SupportController {
         const currentItems = this.messages.items;
         const prevDisplayedMax = highestSeq(currentItems);
         hasUnloadedBeforeSent = sent.message.seq > prevDisplayedMax + 1;
+        if (hasUnloadedBeforeSent) {
+          this.historyMaxSeqByThread[targetThreadId] ??= prevDisplayedMax;
+        }
         const nextItems = sortAndDedupeMessages(
           currentItems.some((m) => m.id === sent.message.id)
             ? currentItems
