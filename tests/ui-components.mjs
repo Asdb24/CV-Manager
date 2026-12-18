@@ -7,6 +7,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { transform as transformLightningCss } from "lightningcss";
 import { compile as compileTailwindCss } from "tailwindcss";
 import ts from "typescript";
 
@@ -1695,14 +1696,15 @@ test("UI primitives use ZERO trailing ! suffixes, use cv-* data-slot and data-cv
     /@layer\s+base\b/u,
     "packages/ui/src/reference/styles/base.css must NOT wrap rules in @layer base so existing main portals and overlays stay pixel-identical",
   );
+  const normalizedBaseCss = canonicalizeCssSelector(baseCss);
   for (const requiredBaseRule of [
     "button:where(:not([data-cv-primitive]))",
     "input:where(:not([data-cv-primitive]))",
     "select:where(:not([data-cv-primitive]))",
     "textarea:where(:not([data-cv-primitive]))",
     "a:where(:not([data-cv-primitive])):focus-visible",
-    "h2:where(:not([data-cv-primitive]))",
-    "p:where(:not([data-cv-primitive]))",
+    `h2${CV_LEGACY_WHERE}`,
+    `p${CV_LEGACY_WHERE}`,
     '[data-slot="button"],',
     "font: inherit;",
     "min-height: 44px;",
@@ -1710,7 +1712,7 @@ test("UI primitives use ZERO trailing ! suffixes, use cv-* data-slot and data-cv
     "outline: 3px solid var(--ring);",
   ]) {
     assert(
-      baseCss.includes(requiredBaseRule),
+      normalizedBaseCss.includes(requiredBaseRule),
       `Unlayered base.css must contain "${requiredBaseRule}"`,
     );
   }
@@ -1994,6 +1996,24 @@ test("built desktop CSS (when dist is present) emits scanned Tailwind component 
  */
 
 const CV_PRIMITIVE_WHERE = ":where(:not([data-cv-primitive]))";
+const CV_LEGACY_WHERE =
+  ":where(:not([data-cv-primitive], [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)))";
+const CV_LEGACY_WHERE_RE =
+  /:where\(\s*:not\(\s*\[data-cv-primitive\]\s*,\s*\[data-cv-screen\]\s+:not\(\s*\[data-cv-legacy\]\s*,\s*\[data-cv-legacy\]\s+\*\s*\)\s*\)\s*\)/gu;
+const CV_PRIMITIVE_WHERE_RE =
+  /:where\(\s*:not\(\s*\[data-cv-primitive\]\s*\)\s*\)/gu;
+
+function canonicalizeCssSelector(selector) {
+  return collapseCssWhitespace(selector)
+    .replace(/\(\s+/gu, "(")
+    .replace(/\s+\)/gu, ")")
+    .replace(/\s+,/gu, ",");
+}
+
+function stripLegacyWrappers(css) {
+  return css.replace(CV_LEGACY_WHERE_RE, "").replace(CV_PRIMITIVE_WHERE_RE, "");
+}
+
 const GLOBAL_TAG_NAMES = [
   "button",
   "input",
@@ -2017,8 +2037,241 @@ const BASELINE_FIXTURES = [
     current: "packages/ui/src/styles.css",
     fixture: "tests/fixtures/ui-baseline/styles.main.css",
     sha256: "9078130522d9d31c8707e930e8d4664f8f676c85c29c9e87c24a6114fa231963",
+    extraBeforeImports: ["@layer theme, base, components, utilities"],
+    extraAfterImports: ['@import "./screen-typography.css" layer(components)'],
+  },
+  {
+    current: "packages/ui/src/reference/styles/workspace.css",
+    fixture: "tests/fixtures/ui-baseline/workspace.main.css",
+    sha256: "194a53f1dc32362d0800ff51dabb39de7f66f2c7fdfd91ee23b7bef7392aa8c1",
+  },
+  {
+    current: "packages/ui/src/reference/styles/details.css",
+    fixture: "tests/fixtures/ui-baseline/details.main.css",
+    sha256: "99de0477c6b2b61368ce46f39d3cd041be7b215236c580b1e20a2c66a968a145",
   },
 ];
+
+const LIGHTNING_D1_WRAPPER_JSON = JSON.stringify({
+  type: "pseudo-class",
+  kind: "where",
+  selectors: [
+    [
+      {
+        type: "pseudo-class",
+        kind: "not",
+        selectors: [
+          [
+            {
+              type: "attribute",
+              namespace: null,
+              name: "data-cv-primitive",
+              operation: null,
+            },
+          ],
+          [
+            {
+              type: "attribute",
+              namespace: null,
+              name: "data-cv-screen",
+              operation: null,
+            },
+            { type: "combinator", value: "descendant" },
+            {
+              type: "pseudo-class",
+              kind: "not",
+              selectors: [
+                [
+                  {
+                    type: "attribute",
+                    namespace: null,
+                    name: "data-cv-legacy",
+                    operation: null,
+                  },
+                ],
+                [
+                  {
+                    type: "attribute",
+                    namespace: null,
+                    name: "data-cv-legacy",
+                    operation: null,
+                  },
+                  { type: "combinator", value: "descendant" },
+                  { type: "universal" },
+                ],
+              ],
+            },
+          ],
+        ],
+      },
+    ],
+  ],
+});
+
+const LIGHTNING_PRIM_WRAPPER_JSON = JSON.stringify({
+  type: "pseudo-class",
+  kind: "where",
+  selectors: [
+    [
+      {
+        type: "pseudo-class",
+        kind: "not",
+        selectors: [
+          [
+            {
+              type: "attribute",
+              namespace: null,
+              name: "data-cv-primitive",
+              operation: null,
+            },
+          ],
+        ],
+      },
+    ],
+  ],
+});
+
+function formatLightningSelector(selector) {
+  const res = transformLightningCss({
+    filename: "selector.css",
+    code: Buffer.from("a{display:block}"),
+    visitor: {
+      Rule: {
+        style(rule) {
+          rule.value.selectors = [selector];
+          return rule;
+        },
+      },
+    },
+  });
+  return res.code
+    .toString("utf8")
+    .replace(/\s*\{[\s\S]*$/u, "")
+    .trim();
+}
+
+function formatLightningMediaQuery(query) {
+  const res = transformLightningCss({
+    filename: "media.css",
+    code: Buffer.from("@media screen{a{display:block}}"),
+    visitor: {
+      Rule: {
+        media(rule) {
+          rule.value.query = query;
+          return rule;
+        },
+      },
+    },
+  });
+  return res.code.toString("utf8").split("{")[0].trim();
+}
+
+function getLightningSubjectCompound(selector) {
+  let lastCombinator = -1;
+  for (let i = 0; i < selector.length; i += 1) {
+    if (selector[i].type === "combinator") {
+      lastCombinator = i;
+    }
+  }
+  return selector.slice(lastCombinator + 1);
+}
+
+/** Criterion (Item 6): subject compound is a bare tag (or :is/:where of bare tags), no class/attr/id. */
+function isBareTagSubjectAst(selector) {
+  const subject = getLightningSubjectCompound(selector);
+  let hasTag = false;
+  let hasClassAttrId = false;
+  for (const part of subject) {
+    if (part.type === "type") {
+      hasTag = true;
+    } else if (
+      part.type === "class" ||
+      part.type === "attribute" ||
+      part.type === "id"
+    ) {
+      hasClassAttrId = true;
+    } else if (
+      part.type === "pseudo-class" &&
+      (part.kind === "is" || part.kind === "where")
+    ) {
+      if (part.selectors.every((sub) => isBareTagSubjectAst(sub))) {
+        hasTag = true;
+      } else if (
+        part.selectors.some((sub) =>
+          sub.some(
+            (p) =>
+              p.type === "class" || p.type === "attribute" || p.type === "id",
+          ),
+        )
+      ) {
+        hasClassAttrId = true;
+      }
+    }
+  }
+  return hasTag && !hasClassAttrId;
+}
+
+/** Parses CSS via lightningcss into ordered selector entries with wrapper kind & AST metadata. */
+function extractLightningSelectorEntries(relPath) {
+  const entries = [];
+  const absPath = repoPath(relPath);
+  const walk = (rules, ctx) => {
+    for (const rule of rules) {
+      if (rule.type === "style") {
+        for (const selector of rule.value.selectors) {
+          let wrap = "none";
+          let wrapperAfterPseudoElement = false;
+          let seenPseudoElement = false;
+          const stripped = [];
+          for (const comp of selector) {
+            const serialized = JSON.stringify(comp);
+            if (serialized === LIGHTNING_D1_WRAPPER_JSON) {
+              wrap = "d1";
+              if (seenPseudoElement) {
+                wrapperAfterPseudoElement = true;
+              }
+              continue;
+            }
+            if (serialized === LIGHTNING_PRIM_WRAPPER_JSON) {
+              wrap = "prim";
+              if (seenPseudoElement) {
+                wrapperAfterPseudoElement = true;
+              }
+              continue;
+            }
+            if (comp.type === "pseudo-element") {
+              seenPseudoElement = true;
+            }
+            stripped.push(comp);
+          }
+          const formatted = formatLightningSelector(stripped);
+          const key = ctx ? `${ctx} | ${formatted}` : formatted;
+          entries.push({
+            ctx,
+            selector: formatted,
+            key,
+            wrap,
+            wrapperAfterPseudoElement,
+            bareTag: isBareTagSubjectAst(stripped),
+          });
+        }
+      } else if (rule.type === "media") {
+        const mq = formatLightningMediaQuery(rule.value.query);
+        walk(rule.value.rules, ctx ? `${ctx} > ${mq}` : mq);
+      }
+    }
+  };
+  transformLightningCss({
+    filename: absPath,
+    code: readFileSync(absPath),
+    visitor: {
+      StyleSheet(sheet) {
+        walk(sheet.rules, "");
+      },
+    },
+  });
+  return entries;
+}
 
 function collapseCssWhitespace(text) {
   return text.replace(/\s+/gu, " ").trim();
@@ -2117,9 +2370,10 @@ function flattenCssRules(rules, context = []) {
   );
 }
 
-/** Mirrors the browser for the only selector shapes the isolation uses: tag and tag:where(...). */
+/** Mirrors the browser for the selector shapes the isolation uses: tag and tag:where(...). */
 function matchesWrappedTagSelector(selector, element) {
-  const match = /^([a-z][a-z0-9]*)(.*)$/u.exec(selector);
+  const canonical = canonicalizeCssSelector(selector);
+  const match = /^([a-z][a-z0-9]*)(.*)$/u.exec(canonical);
   if (!match || match[1] !== element.tag) {
     return false;
   }
@@ -2130,68 +2384,395 @@ function matchesWrappedTagSelector(selector, element) {
   if (rest === CV_PRIMITIVE_WHERE) {
     return !Object.hasOwn(element.attrs, "data-cv-primitive");
   }
+  if (rest === CV_PRIMITIVE_WHERE || rest === CV_LEGACY_WHERE) {
+    return !Object.hasOwn(element.attrs, "data-cv-primitive");
+  }
   return false;
 }
 
-test("base.css and styles.css rules are identical to the main 720c7bf8 fixtures once the :where(:not([data-cv-primitive])) wrapper is removed", () => {
-  for (const { current, fixture, sha256 } of BASELINE_FIXTURES) {
+test("base.css, styles.css, workspace.css, and details.css rules are identical to the baseline fixtures once the D1/primitive wrappers are removed, and lightningcss AST locks every wrapped selector", () => {
+  for (const {
+    current,
+    fixture,
+    sha256,
+    extraBeforeImports = [],
+    extraAfterImports = [],
+  } of BASELINE_FIXTURES) {
     const fixtureBytes = readFileSync(repoPath(fixture));
     assert.equal(
       createHash("sha256").update(fixtureBytes).digest("hex"),
       sha256,
-      `${fixture} must stay a byte copy of the file on main 720c7bf8`,
+      `${fixture} must stay a byte copy of the baseline file on origin/main`,
     );
 
     const currentCss = readRepoFile(current);
-    const stripped = currentCss.split(CV_PRIMITIVE_WHERE).join("");
-    const currentRules = flattenCssRules(parseCssRules(stripped));
+    assert.match(
+      currentCss,
+      /\/\*\s*Scope criterion:/u,
+      `${current} must declare the 1-line Scope criterion header comment`,
+    );
+
+    const stripped = stripLegacyWrappers(currentCss);
+    let currentRules = flattenCssRules(parseCssRules(stripped));
     const baselineRules = flattenCssRules(
       parseCssRules(fixtureBytes.toString("utf8")),
     );
     assert(baselineRules.length > 10, `${fixture} must parse into rules`);
+
+    if (extraBeforeImports.length > 0) {
+      for (let i = 0; i < extraBeforeImports.length; i += 1) {
+        assert.deepEqual(
+          currentRules[i],
+          { statement: extraBeforeImports[i], context: [] },
+          `${current} must place ${extraBeforeImports[i]} before all @import statements`,
+        );
+      }
+      currentRules = currentRules.slice(extraBeforeImports.length);
+    }
+
+    if (extraAfterImports.length > 0) {
+      const importCountBefore = baselineRules.filter((rule) =>
+        rule.statement?.startsWith("@import "),
+      ).length;
+      for (let i = 0; i < extraAfterImports.length; i += 1) {
+        assert.deepEqual(
+          currentRules[importCountBefore + i],
+          { statement: extraAfterImports[i], context: [] },
+          `${current} must include ${extraAfterImports[i]} immediately after existing @import statements`,
+        );
+      }
+      currentRules = [
+        ...currentRules.slice(0, importCountBefore),
+        ...currentRules.slice(importCountBefore + extraAfterImports.length),
+      ];
+    }
+
     assert.equal(
       currentRules.length,
       baselineRules.length,
-      `${current} must keep the same number of rules as main 720c7bf8`,
+      `${current} must keep the same number of rules as baseline fixture`,
     );
     baselineRules.forEach((baselineRule, position) => {
       assert.deepEqual(
         currentRules[position],
         baselineRule,
-        `${current} rule #${String(position + 1)} must equal main 720c7bf8 after removing the wrapper`,
+        `${current} rule #${String(position + 1)} must equal baseline fixture after removing wrappers`,
       );
     });
+  }
 
-    // The wrapper only ever sits directly on a type selector, so the compound keeps the
-    // type selector's specificity (:where() counts zero) and only drops marked elements.
-    const cssWithoutComments = currentCss.replace(/\/\*[\s\S]*?\*\//gu, "");
-    const wrapperCount =
-      cssWithoutComments.split(CV_PRIMITIVE_WHERE).length - 1;
-    const onTagCount = [
-      ...cssWithoutComments.matchAll(
-        /(?<![\w.#-])([a-z][a-z0-9]*):where\(:not\(\[data-cv-primitive\]\)\)/gu,
-      ),
-    ].filter((match) => GLOBAL_TAG_NAMES.includes(match[1])).length;
-    assert(wrapperCount > 0, `${current} must use the wrapper`);
-    assert.equal(
-      onTagCount,
-      wrapperCount,
-      `${current}: every wrapper must sit directly on a global tag selector`,
+  // LightningCSS AST lock across all 4 files (Item 2 & Item 6 per A1/A2):
+  // removing ANY single D1 or primitive wrapper in ANY of the 4 files fails assert.deepEqual.
+  const digestLines = (list) =>
+    createHash("sha256").update(list.join("\n")).digest("hex");
+
+  // 1. base.css: 100% of bare-tag-subject selectors wrapped, minus D3 globals and D3 safety rules.
+  const baseCur = extractLightningSelectorEntries(
+    "packages/ui/src/reference/styles/base.css",
+  );
+  const baseMain = extractLightningSelectorEntries(
+    "tests/fixtures/ui-baseline/base.main.css",
+  );
+  assert.deepEqual(
+    baseCur.map((e) => e.key),
+    baseMain.map((e) => e.key),
+    "base.css stripped selectors must match base.main.css via lightningcss",
+  );
+  assert.equal(
+    baseCur.filter((e) => e.wrapperAfterPseudoElement).length,
+    0,
+    "base.css must never place a wrapper after a pseudo-element",
+  );
+  const baseRules = flattenCssRules(
+    parseCssRules(readRepoFile("packages/ui/src/reference/styles/base.css")),
+  );
+  const findBaseRule = (decl) =>
+    baseRules.find((rule) => rule.declarations?.includes(decl));
+  const baseSafetyDecls = [
+    "font: inherit",
+    "cursor: pointer",
+    "cursor: default",
+    "outline: 3px solid var(--ring)",
+    "min-height: 44px",
+    "white-space: normal",
+  ];
+  const baseMainRules = flattenCssRules(
+    parseCssRules(readRepoFile("tests/fixtures/ui-baseline/base.main.css")),
+  );
+  const baseD3PrimExpected = baseMainRules
+    .filter((rule) =>
+      baseSafetyDecls.some((decl) => rule.declarations?.includes(decl)),
+    )
+    .flatMap((rule) => rule.selectors)
+    .filter((sel) => sel !== '[data-slot="button"]');
+  const baseD3Unwrapped = new Set([
+    "body",
+    "svg",
+    "main",
+    "section",
+    "aside",
+    "div",
+  ]);
+  const baseRemainingPrim = [...baseD3PrimExpected];
+  const baseExpectedD1 = baseMain
+    .filter((e) => {
+      if (!e.bareTag || baseD3Unwrapped.has(e.key)) {
+        return false;
+      }
+      const primIdx = baseRemainingPrim.indexOf(e.key);
+      if (primIdx !== -1) {
+        baseRemainingPrim.splice(primIdx, 1);
+        return false;
+      }
+      return true;
+    })
+    .map((e) => e.key);
+  const baseActualD1 = baseCur.filter((e) => e.wrap === "d1").map((e) => e.key);
+  const baseActualPrim = baseCur
+    .filter((e) => e.wrap === "prim")
+    .map((e) => e.key);
+  assert.deepEqual(
+    baseActualD1,
+    baseExpectedD1,
+    "base.css D1-wrapped selectors must match 100% of non-D3 bare-tag-subject selectors",
+  );
+  assert.deepEqual(
+    baseActualPrim,
+    baseD3PrimExpected,
+    "base.css D3 safety selectors must keep :where(:not([data-cv-primitive])) ONLY",
+  );
+  assert.equal(baseActualD1.length, 14);
+  assert.equal(baseActualPrim.length, 15);
+
+  // 2. styles.css: 100% of bare-tag-subject selectors wrapped, minus D3 globals/safety (Item 4 & Item 6).
+  const stylesCur = extractLightningSelectorEntries(
+    "packages/ui/src/styles.css",
+  );
+  const stylesMain = extractLightningSelectorEntries(
+    "tests/fixtures/ui-baseline/styles.main.css",
+  );
+  assert.deepEqual(
+    stylesCur.map((e) => e.key),
+    stylesMain.map((e) => e.key),
+    "styles.css stripped selectors must match styles.main.css via lightningcss",
+  );
+  assert.equal(
+    stylesCur.filter((e) => e.wrapperAfterPseudoElement).length,
+    0,
+    "styles.css must never place a wrapper after a pseudo-element",
+  );
+  const stylesD3Unwrapped = new Set([
+    "body",
+    "@media (prefers-reduced-motion: reduce) | button:active",
+  ]);
+  const stylesD3PrimExpected = ["button:focus-visible", "a:focus-visible"];
+  const stylesExpectedD1 = stylesMain
+    .filter(
+      (e) =>
+        e.bareTag &&
+        !stylesD3Unwrapped.has(e.key) &&
+        !stylesD3PrimExpected.includes(e.key),
+    )
+    .map((e) => e.key);
+  const stylesActualD1 = stylesCur
+    .filter((e) => e.wrap === "d1")
+    .map((e) => e.key);
+  const stylesActualPrim = stylesCur
+    .filter((e) => e.wrap === "prim")
+    .map((e) => e.key);
+  assert.deepEqual(
+    stylesActualD1,
+    stylesExpectedD1,
+    "styles.css D1-wrapped selectors must match 100% of non-D3 bare-tag-subject selectors (including .sidebar nav x2 and .status-message svg)",
+  );
+  assert.deepEqual(
+    stylesActualPrim,
+    stylesD3PrimExpected,
+    "styles.css button:focus-visible and a:focus-visible must use :where(:not([data-cv-primitive])) ONLY (Item 4)",
+  );
+  assert.equal(stylesActualD1.length, 15);
+  assert.equal(stylesActualPrim.length, 2);
+
+  // 3. workspace.css: AST deepEqual + count + SHA-256 lock + A2 .new-workspace * exception + #0b split accounting.
+  const wsCur = extractLightningSelectorEntries(
+    "packages/ui/src/reference/styles/workspace.css",
+  );
+  const wsMain = extractLightningSelectorEntries(
+    "tests/fixtures/ui-baseline/workspace.main.css",
+  );
+  assert.deepEqual(
+    wsCur.map((e) => e.key),
+    wsMain.map((e) => e.key),
+    "workspace.css stripped selectors must match workspace.main.css via lightningcss",
+  );
+  assert.equal(
+    wsCur.filter((e) => e.wrapperAfterPseudoElement).length,
+    0,
+    "workspace.css must never place a wrapper after a pseudo-element",
+  );
+  const wsScopePredicate = (sel) =>
+    /^(?:input|select|textarea|button)$/u.test(sel) ||
+    /^\.new-workspace (?!\.|\[data-slot=|:is\(\.)/u.test(sel) ||
+    /^(?:\.work-heading p|\.profile-banner (?:h2|p)|\.paper-panel (?:h2|dl|dt|dd)|\.settings-form label)$/u.test(
+      sel,
+    ) ||
+    /^\[data-slot="dialog-content"\] (?::is\(input, textarea, select\)|button:not\()/u.test(
+      sel,
     );
+  const wsExpectedD1 = wsMain
+    .filter((e) => wsScopePredicate(e.selector))
+    .map((e) => e.key);
+  const wsActualD1 = wsCur.filter((e) => e.wrap === "d1").map((e) => e.key);
+  const wsActualPrim = wsCur.filter((e) => e.wrap === "prim").map((e) => e.key);
+  assert.deepEqual(
+    wsActualD1,
+    wsExpectedD1,
+    "workspace.css D1-wrapped selectors must match the exact #0 AST lock",
+  );
+  assert.deepEqual(wsActualPrim, []);
+  assert.equal(wsActualD1.length, 64);
+  assert.equal(
+    digestLines(wsActualD1),
+    "a5b884a933011bf900665a3090034d33299aca994bc5d259dc2122818739d6d1",
+    "workspace.css D1-wrapped selector list SHA-256 lock",
+  );
+  // Decision A2: documented .new-workspace * / *::before / *::after exception stays D1-wrapped.
+  for (const a2Selector of [
+    ".new-workspace *",
+    ".new-workspace :before",
+    ".new-workspace :after",
+  ]) {
+    assert(
+      wsActualD1.includes(a2Selector),
+      `workspace.css must keep Decision A2 exception "${a2Selector}" D1-wrapped`,
+    );
+  }
+  // Decision A1: remaining 83 bare-tag-subject selectors (plus global body) move to #0b.
+  assert.equal(
+    wsCur.filter((e) => e.bareTag && e.wrap === "none" && e.key !== "body")
+      .length,
+    83,
+    "workspace.css must leave exactly 83 bare-tag-subject selectors for #0b",
+  );
 
-    // No global tag rule is left unwrapped, so none of them reaches a marked primitive.
-    for (const rule of flattenCssRules(parseCssRules(currentCss))) {
-      for (const selector of rule.selectors ?? []) {
-        const tag = /^([a-z][a-z0-9]*)(?![\w-])/u.exec(selector)?.[1];
-        if (tag && GLOBAL_TAG_NAMES.includes(tag)) {
-          assert(
-            selector.startsWith(`${tag}${CV_PRIMITIVE_WHERE}`),
-            `${current}: global tag selector "${selector}" must be written ${tag}${CV_PRIMITIVE_WHERE}`,
-          );
-        }
+  // 4. details.css: AST deepEqual + count + SHA-256 lock + #0b split accounting.
+  const dtCur = extractLightningSelectorEntries(
+    "packages/ui/src/reference/styles/details.css",
+  );
+  const dtMain = extractLightningSelectorEntries(
+    "tests/fixtures/ui-baseline/details.main.css",
+  );
+  assert.deepEqual(
+    dtCur.map((e) => e.key),
+    dtMain.map((e) => e.key),
+    "details.css stripped selectors must match details.main.css via lightningcss",
+  );
+  assert.equal(
+    dtCur.filter((e) => e.wrapperAfterPseudoElement).length,
+    0,
+    "details.css must never place a wrapper after a pseudo-element",
+  );
+  const dtScopePredicate = (sel) =>
+    /^\.new-workspace \.(?:detail-section-heading|detail-empty|position-master|staff-position-header|position-facts|staff-job-section|position-detail-footer) (?:> )?(?:h2|h3|p|dt|dd|:is\(dt, dd\))/u.test(
+      sel,
+    ) ||
+    /^\.new-workspace \.comparison-table (?:th|:is\(th, td\)|thead th|tbody th|\.matrix-(?:total|actions) )/u.test(
+      sel,
+    ) ||
+    /^\.new-workspace \.position-search (?:> )?input/u.test(sel);
+  const dtExpectedD1 = dtMain
+    .filter((e) => dtScopePredicate(e.selector))
+    .map((e) => e.key);
+  const dtActualD1 = dtCur.filter((e) => e.wrap === "d1").map((e) => e.key);
+  const dtActualPrim = dtCur.filter((e) => e.wrap === "prim").map((e) => e.key);
+  assert.deepEqual(
+    dtActualD1,
+    dtExpectedD1,
+    "details.css D1-wrapped selectors must match the exact #0 AST lock",
+  );
+  assert.deepEqual(dtActualPrim, []);
+  assert.equal(dtActualD1.length, 28);
+  assert.equal(
+    digestLines(dtActualD1),
+    "7094cc9b7a6bd9cfd8c969233d9a796cb7692656a5ed574b6343d389d676867c",
+    "details.css D1-wrapped selector list SHA-256 lock",
+  );
+  assert.equal(
+    dtCur.filter((e) => e.bareTag && e.wrap === "none").length,
+    48,
+    "details.css must leave exactly 48 bare-tag-subject selectors for #0b",
+  );
+
+  // D3 verification on base.css:
+  // 1) L13-41 safety rules keep ONLY :where(:not([data-cv-primitive])) (not D1 screen exclusion).
+  // 2) *, body, svg, main/section/aside/div, and prefers-reduced-motion remain unwrapped.
+  for (const [label, decl] of [
+    ["font: inherit", "font: inherit"],
+    ["cursor: pointer", "cursor: pointer"],
+    ["cursor: default", "cursor: default"],
+    ["3px focus ring", "outline: 3px solid var(--ring)"],
+    ["min-height: 44px", "min-height: 44px"],
+    ["white-space: normal", "white-space: normal"],
+  ]) {
+    const rule = findBaseRule(decl);
+    assert(rule, `base.css must keep D3 safety rule (${label})`);
+    for (const selector of rule.selectors) {
+      const canonical = canonicalizeCssSelector(selector);
+      assert(
+        !canonical.includes("[data-cv-screen]"),
+        `base.css D3 safety rule (${label}) must NOT exclude [data-cv-screen]: "${canonical}"`,
+      );
+      if (canonical !== '[data-slot="button"]') {
+        assert(
+          canonical.includes(CV_PRIMITIVE_WHERE),
+          `base.css D3 safety rule (${label}) must still exclude [data-cv-primitive]: "${canonical}"`,
+        );
       }
     }
   }
+  assert.deepEqual(
+    findBaseRule("box-sizing: border-box")?.selectors,
+    ["*"],
+    "base.css * rule must remain unwrapped (D3)",
+  );
+  assert.deepEqual(
+    findBaseRule("font-size: 16px")?.selectors,
+    ["body"],
+    "base.css body rule must remain unwrapped (D3)",
+  );
+  assert.deepEqual(
+    findBaseRule("flex-shrink: 0")?.selectors,
+    ["svg"],
+    "base.css svg rule must remain unwrapped (D3)",
+  );
+  assert.deepEqual(
+    findBaseRule("min-width: 0")?.selectors,
+    ["main", "section", "aside", "div"],
+    "base.css main/section/aside/div rule must remain unwrapped (D3)",
+  );
+  const reducedMotionRule = baseRules.find(
+    (rule) =>
+      rule.context.join(" ") === "@media (prefers-reduced-motion: reduce)",
+  );
+  assert.deepEqual(
+    reducedMotionRule?.selectors,
+    ["*", "*::before", "*::after"],
+    "base.css prefers-reduced-motion rule must remain unwrapped (D3)",
+  );
+
+  // D3 verification on styles.css (Item 4): reduced-motion is unwrapped; focus-visible is PRIM-only.
+  const stylesRules = flattenCssRules(
+    parseCssRules(readRepoFile("packages/ui/src/styles.css")),
+  );
+  const stylesReducedMotion = stylesRules.find(
+    (rule) =>
+      rule.context.join(" ") === "@media (prefers-reduced-motion: reduce)",
+  );
+  assert.deepEqual(
+    stylesReducedMotion?.selectors,
+    ["button:active"],
+    "styles.css prefers-reduced-motion button:active must remain unwrapped (Item 4 / D3)",
+  );
 
   // The comparison sees a real difference: a changed declaration fails it.
   const [base] = BASELINE_FIXTURES;
@@ -2200,10 +2781,10 @@ test("base.css and styles.css rules are identical to the main 720c7bf8 fixtures 
   );
   const tampered = flattenCssRules(
     parseCssRules(
-      readRepoFile(base.current)
-        .split(CV_PRIMITIVE_WHERE)
-        .join("")
-        .replace("margin: 8px 0 16px;", "margin: 8px 0 12px;"),
+      stripLegacyWrappers(readRepoFile(base.current)).replace(
+        "margin: 8px 0 16px;",
+        "margin: 8px 0 12px;",
+      ),
     ),
   );
   assert.notDeepEqual(tampered, baselineRules);
@@ -2606,7 +3187,9 @@ test("Dialog, AlertDialog, Sheet and Card descriptions are marked, so the global
     rule.declarations?.includes("margin: 8px 0 16px"),
   );
   assert(marginRule, "base.css must keep the p margin rule");
-  assert.deepEqual(marginRule.selectors, [`p${CV_PRIMITIVE_WHERE}`]);
+  assert.deepEqual(marginRule.selectors.map(canonicalizeCssSelector), [
+    `p${CV_LEGACY_WHERE}`,
+  ]);
 
   const shellRules = flattenCssRules(
     parseCssRules(readRepoFile("packages/ui/src/styles.css")),
@@ -4423,6 +5006,720 @@ test("In a browser, long DropdownMenu, Popover and Select content stays inside a
       `select: 20rem tall when there is room (${String(roomy.bottom - roomy.top)})`,
     );
     await page.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+/** Extracts custom property names declared in a CSS text, optionally filtered by selector predicate. */
+function collectDeclaredCustomProperties(css, selectorPredicate = () => true) {
+  const names = new Set();
+  for (const rule of flattenCssRules(parseCssRules(css))) {
+    if (!rule.selectors || !rule.declarations) continue;
+    const contextStr = rule.context.join(" > ");
+    const matches = rule.selectors.some((sel) =>
+      selectorPredicate(canonicalizeCssSelector(sel), contextStr),
+    );
+    if (!matches) continue;
+    for (const decl of rule.declarations) {
+      const m = /^(--[a-zA-Z0-9_-]+)\s*:/u.exec(decl);
+      if (m) names.add(m[1]);
+    }
+  }
+  return names;
+}
+
+/** True when a CSS property paints a color and therefore requires BOTH :root and .dark tokens. */
+function isColorCssProperty(property) {
+  const prop = property.trim().toLowerCase();
+  return (
+    prop === "color" ||
+    prop === "background" ||
+    prop === "background-color" ||
+    prop === "border" ||
+    prop === "outline" ||
+    prop === "fill" ||
+    prop === "stroke" ||
+    prop === "box-shadow" ||
+    prop === "text-shadow" ||
+    prop.endsWith("-color")
+  );
+}
+
+/** Parses every top-level var(--name[, fallback]) invocation with its CSS property name. */
+function extractCssVarUsages(css) {
+  const usages = [];
+  for (const rule of flattenCssRules(parseCssRules(css))) {
+    for (const decl of rule.declarations ?? []) {
+      const colonIdx = decl.indexOf(":");
+      if (colonIdx === -1) continue;
+      const property = decl.slice(0, colonIdx).trim();
+      const value = decl.slice(colonIdx + 1);
+      let idx = 0;
+      while (idx < value.length) {
+        const start = value.indexOf("var(", idx);
+        if (start === -1) break;
+        let depth = 1;
+        let pos = start + 4;
+        while (pos < value.length && depth > 0) {
+          if (value[pos] === "(") depth += 1;
+          else if (value[pos] === ")") depth -= 1;
+          pos += 1;
+        }
+        const inner = value.slice(start + 4, pos - 1).trim();
+        const parts = splitCssTopLevel(inner, ",");
+        const name = parts[0]?.trim() ?? "";
+        const hasFallback =
+          parts.length > 1 && parts.slice(1).join(",").trim().length > 0;
+        if (name.startsWith("--")) {
+          usages.push({
+            property,
+            isColor: isColorCssProperty(property),
+            name,
+            hasFallback,
+            raw: value.slice(start, pos),
+          });
+        }
+        idx = start + 4;
+      }
+    }
+  }
+  return usages;
+}
+
+/**
+ * Validates D4 dual-condition CSS variable rule against tokens.css and :root / .dark when v2 is off.
+ * Color properties must be defined in BOTH :root and .dark (or provide an explicit fallback).
+ */
+function validateDualConditionCssVariables(
+  css,
+  v2Tokens,
+  rootWhenV2Off,
+  darkWhenV2Off,
+) {
+  const violations = [];
+  for (const usage of extractCssVarUsages(css)) {
+    if (!v2Tokens.has(usage.name)) {
+      violations.push(
+        `${usage.property}: ${usage.raw}: "${usage.name}" is not declared in packages/ui/src/tokens.css`,
+      );
+      continue;
+    }
+    if (usage.hasFallback) {
+      continue;
+    }
+    if (usage.isColor) {
+      if (!rootWhenV2Off.has(usage.name) || !darkWhenV2Off.has(usage.name)) {
+        violations.push(
+          `${usage.property}: ${usage.raw}: color variable "${usage.name}" must be declared in BOTH :root and .dark when v2 is off (or provide a fallback)`,
+        );
+      }
+    } else if (!rootWhenV2Off.has(usage.name)) {
+      violations.push(
+        `${usage.property}: ${usage.raw}: "${usage.name}" is v2-only (absent from :root when v2 is off) and must provide a fallback`,
+      );
+    }
+  }
+  return violations;
+}
+
+test("screen-typography.css covers h1-h6, h1:focus, p, label, small in rem, excludes primitives & data-cv-legacy, and passes hardened D4 color variable checks", () => {
+  const typographyCss = readRepoFile("packages/ui/src/screen-typography.css");
+  const rules = flattenCssRules(parseCssRules(typographyCss));
+  assert(
+    rules.length >= 11,
+    "screen-typography.css must declare heading, h1:focus, and text rules",
+  );
+
+  const coveredTags = new Set();
+  let hasH1FocusOutlineNone = false;
+  for (const rule of rules) {
+    assert(
+      rule.selectors?.length > 0,
+      "screen-typography.css must contain style rules",
+    );
+    for (const selector of rule.selectors) {
+      const canonical = canonicalizeCssSelector(selector);
+      assert(
+        canonical.startsWith(":where([data-cv-screen]) "),
+        `screen-typography.css selector must be scoped to [data-cv-screen]: "${canonical}"`,
+      );
+      assert(
+        canonical.includes(
+          ":where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *))",
+        ),
+        `screen-typography.css selector must exclude primitives and [data-cv-legacy] subtrees: "${canonical}"`,
+      );
+      if (
+        canonical ===
+          ":where([data-cv-screen]) h1:where(:not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)):focus" &&
+        rule.declarations?.includes("outline: none")
+      ) {
+        hasH1FocusOutlineNone = true;
+      }
+      for (const tag of [
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "p",
+        "label",
+        "small",
+      ]) {
+        const re = new RegExp(`(^|[(,\\s])${tag}(?![\\w-])`, "u");
+        if (re.test(canonical)) {
+          coveredTags.add(tag);
+        }
+      }
+    }
+    for (const decl of rule.declarations ?? []) {
+      assert(
+        !/\b\d+(?:\.\d+)?px\b/u.test(decl),
+        `screen-typography.css must use rem units rather than px: "${decl}"`,
+      );
+    }
+  }
+
+  assert(
+    hasH1FocusOutlineNone,
+    "screen-typography.css must include h1:focus { outline: none } for programmatic navigation focus (Item 5)",
+  );
+
+  for (const requiredTag of [
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "p",
+    "label",
+    "small",
+  ]) {
+    assert(
+      coveredTags.has(requiredTag),
+      `screen-typography.css must define base typography for <${requiredTag}>`,
+    );
+  }
+
+  // Hardened D4 dual-condition verification (Item 3): color variables must exist in BOTH :root AND .dark when v2 is off.
+  const v2Tokens = collectDeclaredCustomProperties(readRepoFile(TOKENS_CSS));
+  const isRoot = (sel, ctx) => !ctx.includes("@theme") && sel === ":root";
+  const isDark = (sel, ctx) => !ctx.includes("@theme") && sel === ".dark";
+  const refIndexCss = readRepoFile("packages/ui/src/reference/index.css");
+  const refTokensCss = readRepoFile(
+    "packages/ui/src/reference/styles/tokens.css",
+  );
+  const rootWhenV2Off = new Set([
+    ...collectDeclaredCustomProperties(refIndexCss, isRoot),
+    ...collectDeclaredCustomProperties(refTokensCss, isRoot),
+  ]);
+  const darkWhenV2Off = new Set([
+    ...collectDeclaredCustomProperties(refIndexCss, isDark),
+    ...collectDeclaredCustomProperties(refTokensCss, isDark),
+  ]);
+
+  assert(
+    extractCssVarUsages(typographyCss).length >= 3,
+    "screen-typography.css must use design token variables",
+  );
+  assert.deepEqual(
+    validateDualConditionCssVariables(
+      typographyCss,
+      v2Tokens,
+      rootWhenV2Off,
+      darkWhenV2Off,
+    ),
+    [],
+    "screen-typography.css must satisfy hardened D4 dual-condition variable rule",
+  );
+
+  // Self-tests (Item 3): --readable-muted fails (absent from .dark when v2 is off), --muted-foreground passes.
+  assert.equal(
+    validateDualConditionCssVariables(
+      ".x { color: var(--readable-muted); }",
+      v2Tokens,
+      rootWhenV2Off,
+      darkWhenV2Off,
+    ).length,
+    1,
+    "Color variable --readable-muted (missing in .dark when v2 is off) must FAIL hardened D4 check",
+  );
+  assert.deepEqual(
+    validateDualConditionCssVariables(
+      ".x { color: var(--muted-foreground); }",
+      v2Tokens,
+      rootWhenV2Off,
+      darkWhenV2Off,
+    ),
+    [],
+    "Color variable --muted-foreground (present in BOTH :root and .dark) must PASS hardened D4 check",
+  );
+  assert.deepEqual(
+    validateDualConditionCssVariables(
+      ".x { color: var(--readable-muted, #94a3b8); }",
+      v2Tokens,
+      rootWhenV2Off,
+      darkWhenV2Off,
+    ),
+    [],
+    "Color variable with explicit fallback must PASS hardened D4 check",
+  );
+  assert.equal(
+    validateDualConditionCssVariables(
+      ".x { outline-width: var(--focus-ring-width); }",
+      v2Tokens,
+      rootWhenV2Off,
+      darkWhenV2Off,
+    ).length,
+    1,
+    "Bare v2-only variable must fail D4 check",
+  );
+  assert.equal(
+    validateDualConditionCssVariables(
+      ".x { font-size: var(--type-base); }",
+      v2Tokens,
+      rootWhenV2Off,
+      darkWhenV2Off,
+    ).length,
+    1,
+    "Reference-only variable absent from tokens.css must fail D4 check",
+  );
+  assert.deepEqual(
+    validateDualConditionCssVariables(
+      ".x { background: var(--navigation-selection, var(--muted)); }",
+      v2Tokens,
+      rootWhenV2Off,
+      darkWhenV2Off,
+    ),
+    [],
+    "v2-only variable with explicit fallback must pass D4 check",
+  );
+});
+
+/** Resolves relative @import "..." [layer(...)]; directives in a CSS file for browser tests. */
+function inlineLocalCssImports(relPath, overrides = {}) {
+  const absPath = repoPath(relPath);
+  const baseDir = path.dirname(absPath);
+  const raw = overrides[relPath] ?? readFileSync(absPath, "utf8");
+  return raw.replace(
+    /@import\s+["'](\.[^"']+)["'](?:\s+layer\(([^)]+)\))?\s*;/gu,
+    (_full, specifier, layerName) => {
+      const targetAbs = path.resolve(baseDir, specifier);
+      const targetRel = path.relative(ROOT, targetAbs).replaceAll("\\", "/");
+      const inlined = inlineLocalCssImports(targetRel, overrides);
+      return layerName
+        ? `@layer ${layerName.trim()} {\n${inlined}\n}`
+        : inlined;
+    },
+  );
+}
+
+test("In a browser with real main.tsx CSS load order and compiled Tailwind, @layer components yields to @layer utilities, D1 isolates all 5 distinguishing properties across 3 zones (Light & Dark), h1:focus hides outline, and D3/primitives hold", async (t) => {
+  const browser = await launchChromiumOrSkip(t);
+  if (!browser) {
+    return;
+  }
+  try {
+    const h = React.createElement;
+    const { Label } = loadTsModule("packages/ui/src/components/ui/label.tsx");
+    const labelMarkup = renderToStaticMarkup(
+      h(
+        Label,
+        { id: "screen-prim-label", htmlFor: "screen-input" },
+        "Nhãn primitive",
+      ),
+    );
+    assert(
+      !labelMarkup.includes("data-cv-primitive"),
+      "Label primitive intentionally carries no data-cv-primitive (Item 1)",
+    );
+
+    const markup = `
+      <h1 id="bare-override-h1" class="text-[22px]">Tiêu đề ghi đè bằng lớp</h1>
+      <div class="new-workspace live-workspace">
+        <section id="unmarked">
+          <h1 id="unmarked-h1">Màn chưa chuyển</h1>
+          <h2 id="unmarked-h2">Mục cấp hai cũ</h2>
+          <h2 id="unmarked-h2-tw" class="text-sm">Mục cấp hai cũ có tiện ích</h2>
+          <h3 id="unmarked-h3">Mục cấp ba cũ</h3>
+          <h3 id="unmarked-h3-tw" class="text-sm">Mục cấp ba cũ có tiện ích</h3>
+          <p id="unmarked-p">Đoạn văn cũ có giới hạn độ rộng 65 ký tự từ styles.css</p>
+          <label id="unmarked-label">Nhãn trường cũ</label>
+          <small id="unmarked-small">Phụ chú cũ</small>
+          <input id="unmarked-input" type="text" value="abc" />
+          <div id="unmarked-prim" data-cv-primitive="" class="shadow-md p-3 text-sm">Thẻ primitive</div>
+        </section>
+        <section id="migrated" data-cv-screen="">
+          <h1 id="screen-h1" tabindex="-1">Màn đã chuyển</h1>
+          <h1 id="screen-override-h1" class="text-[22px]">Tiêu đề màn ghi đè bằng lớp</h1>
+          <h2 id="screen-h2">Mục cấp hai</h2>
+          <h2 id="screen-h2-tw" class="text-sm">Mục cấp hai có tiện ích</h2>
+          <h3 id="screen-h3">Mục cấp ba</h3>
+          <h3 id="screen-h3-tw" class="text-sm">Mục cấp ba có tiện ích</h3>
+          <h4 id="screen-h4">Mục cấp bốn</h4>
+          <h5 id="screen-h5">Chính sách khuyến nghị</h5>
+          <h6 id="screen-h6">Ghi chú nhỏ</h6>
+          <p id="screen-p">Đoạn văn mới</p>
+          <p id="screen-p-tw" class="mt-4 text-sm">Đoạn văn có tiện ích Tailwind</p>
+          <label id="screen-label">Nhãn trường mới</label>
+          ${labelMarkup}
+          <small id="screen-small">Phụ chú mới</small>
+          <input id="screen-input" type="text" value="def" />
+          <button id="screen-bare-btn" type="button">Nút trần trong màn</button>
+          <button id="screen-prim-btn" type="button" data-cv-primitive="" class="shadow-md p-3 text-sm focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:-outline-offset-[3px] focus-visible:outline-ring">Nút primitive</button>
+          <div id="nested-legacy" data-cv-legacy="">
+            <h1 id="legacy-h1">Màn cũ lồng bên trong</h1>
+            <h2 id="legacy-h2">Mục cấp hai cũ lồng</h2>
+            <h2 id="legacy-h2-tw" class="text-sm">Mục cấp hai cũ lồng có tiện ích</h2>
+            <h3 id="legacy-h3">Mục cấp ba cũ lồng</h3>
+            <h3 id="legacy-h3-tw" class="text-sm">Mục cấp ba cũ lồng có tiện ích</h3>
+            <p id="legacy-p">Đoạn văn cũ lồng bên trong giữ nguyên max-width 65ch</p>
+            <label id="legacy-label">Nhãn trường cũ lồng</label>
+            <small id="legacy-small">Phụ chú cũ lồng</small>
+            <input id="legacy-input" type="text" value="xyz" />
+            <div id="legacy-prim" data-cv-primitive="" class="shadow-md p-3 text-sm">Primitive trong màn cũ</div>
+          </div>
+        </section>
+      </div>`;
+
+    // Real Tailwind compilation from packages/ui/src/reference/index.css (Item 1 & Item 7).
+    const compiledTailwindCss = await compileReferenceCssFor(markup);
+
+    // Exact main.tsx load order:
+    // (1) @cv/ui/styles.css (with @layer theme, base, components, utilities; and @import "./screen-typography.css" layer(components);)
+    // (2) @cv/ui/reference/staff.css = compiled reference/index.css + reference/layers.css
+    const scopedStylesCss = inlineLocalCssImports("packages/ui/src/styles.css");
+    const scopedLayersCss = inlineLocalCssImports(
+      "packages/ui/src/reference/layers.css",
+    );
+
+    const baselineStylesCss = inlineLocalCssImports(
+      "packages/ui/src/styles.css",
+      {
+        "packages/ui/src/styles.css": readRepoFile(
+          "tests/fixtures/ui-baseline/styles.main.css",
+        ),
+      },
+    );
+    const baselineLayersCss = inlineLocalCssImports(
+      "packages/ui/src/reference/layers.css",
+      {
+        "packages/ui/src/reference/styles/base.css": readRepoFile(
+          "tests/fixtures/ui-baseline/base.main.css",
+        ),
+        "packages/ui/src/reference/styles/workspace.css": readRepoFile(
+          "tests/fixtures/ui-baseline/workspace.main.css",
+        ),
+        "packages/ui/src/reference/styles/details.css": readRepoFile(
+          "tests/fixtures/ui-baseline/details.main.css",
+        ),
+      },
+    );
+
+    const measurePage = async (stylesCss, layersCss, htmlClass = "") => {
+      const page = await browser.newPage();
+      await page.setContent(
+        `<!doctype html><html lang="vi" class="${htmlClass}"><head><style>${stylesCss}</style><style>${compiledTailwindCss}\n${layersCss}</style></head><body>${markup}</body></html>`,
+      );
+      const result = await page.evaluate(() => {
+        const read = (id) => {
+          const el = document.getElementById(id);
+          const s = getComputedStyle(el);
+          return {
+            display: s.display,
+            color: s.color,
+            fontSize: s.fontSize,
+            fontWeight: s.fontWeight,
+            marginTop: s.marginTop,
+            marginBottom: s.marginBottom,
+            maxWidth: s.maxWidth,
+            minHeight: s.minHeight,
+            boxShadow: s.boxShadow,
+            paddingTop: s.paddingTop,
+            paddingLeft: s.paddingLeft,
+          };
+        };
+        const ids = [
+          "bare-override-h1",
+          "unmarked-h1",
+          "unmarked-h2",
+          "unmarked-h2-tw",
+          "unmarked-h3",
+          "unmarked-h3-tw",
+          "unmarked-p",
+          "unmarked-label",
+          "unmarked-small",
+          "unmarked-input",
+          "unmarked-prim",
+          "screen-h1",
+          "screen-override-h1",
+          "screen-h2",
+          "screen-h2-tw",
+          "screen-h3",
+          "screen-h3-tw",
+          "screen-h4",
+          "screen-h5",
+          "screen-h6",
+          "screen-p",
+          "screen-p-tw",
+          "screen-label",
+          "screen-prim-label",
+          "screen-small",
+          "screen-input",
+          "screen-bare-btn",
+          "screen-prim-btn",
+          "legacy-h1",
+          "legacy-h2",
+          "legacy-h2-tw",
+          "legacy-h3",
+          "legacy-h3-tw",
+          "legacy-p",
+          "legacy-label",
+          "legacy-small",
+          "legacy-input",
+          "legacy-prim",
+        ];
+        const out = {};
+        for (const id of ids) {
+          out[id] = read(id);
+        }
+        // Item 5: programmatic h1.focus() inside [data-cv-screen] must have outline-style: none.
+        const screenH1 = document.getElementById("screen-h1");
+        screenH1.focus();
+        out.screenH1ProgrammaticFocus = {
+          activeId: document.activeElement?.id,
+          outlineStyle: getComputedStyle(screenH1).outlineStyle,
+        };
+        return out;
+      });
+
+      // D3 focus safety rule on bare button inside [data-cv-screen] vs inset primitive button.
+      await page.focus("#screen-bare-btn");
+      await page.keyboard.press("Tab");
+      const primFocus = await page.evaluate(() => {
+        const s = getComputedStyle(document.getElementById("screen-prim-btn"));
+        return { width: s.outlineWidth, offset: s.outlineOffset };
+      });
+      await page.keyboard.press("Shift+Tab");
+      const bareFocus = await page.evaluate(() => {
+        const s = getComputedStyle(document.getElementById("screen-bare-btn"));
+        return { width: s.outlineWidth, offset: s.outlineOffset };
+      });
+      await page.close();
+      return { ...result, primFocus, bareFocus };
+    };
+
+    const baselineLight = await measurePage(
+      baselineStylesCss,
+      baselineLayersCss,
+      "",
+    );
+    const scopedLight = await measurePage(scopedStylesCss, scopedLayersCss, "");
+    const scopedDark = await measurePage(
+      scopedStylesCss,
+      scopedLayersCss,
+      "dark",
+    );
+
+    // 1. Unmarked elements outside [data-cv-screen] keep exact baseline styles.
+    for (const id of [
+      "unmarked-h1",
+      "unmarked-h2",
+      "unmarked-h3",
+      "unmarked-p",
+      "unmarked-label",
+      "unmarked-small",
+      "unmarked-input",
+    ]) {
+      assert.deepEqual(
+        scopedLight[id],
+        baselineLight[id],
+        `Unmarked #${id} must match baseline origin/main styles`,
+      );
+    }
+    assert.equal(scopedLight["unmarked-h1"].fontSize, "34px");
+
+    // 2. Item 1: @layer utilities beats @layer components (screen-typography.css) in real main.tsx load order.
+    assert.equal(
+      scopedLight["screen-p-tw"].fontSize,
+      "14px",
+      '<p class="mt-4 text-sm"> in [data-cv-screen] must compute to 14px (Tailwind text-sm wins over @layer components)',
+    );
+    assert.equal(
+      scopedLight["screen-p-tw"].marginTop,
+      "16px",
+      '<p class="mt-4 text-sm"> in [data-cv-screen] must compute to 16px margin-top (Tailwind mt-4 wins over @layer components)',
+    );
+    assert.equal(scopedLight["screen-p-tw"].maxWidth, "none");
+
+    // Bare <p> in [data-cv-screen] receives screen-typography.css.
+    assert.equal(scopedLight["screen-p"].fontSize, "16px");
+    assert.equal(scopedLight["screen-p"].marginTop, "8px");
+    assert.equal(scopedLight["screen-p"].maxWidth, "none");
+
+    // Item 1: <Label> primitive (no data-cv-primitive) is NOT overridden by screen-typography.css or .new-workspace label.
+    assert.equal(
+      scopedLight["screen-prim-label"].display,
+      "inline-flex",
+      "<Label> in [data-cv-screen] must keep inline-flex from Tailwind @layer utilities",
+    );
+    assert.equal(
+      scopedLight["screen-prim-label"].fontSize,
+      "14px",
+      "<Label> in [data-cv-screen] must keep text-sm (14px), not screen-typography 15px",
+    );
+    assert.equal(
+      scopedLight["screen-prim-label"].fontWeight,
+      "600",
+      "<Label> in [data-cv-screen] must keep font-semibold (600)",
+    );
+
+    // 3. Item 5: programmatic h1.focus() inside [data-cv-screen] has outline-style: none.
+    assert.equal(scopedLight.screenH1ProgrammaticFocus.activeId, "screen-h1");
+    assert.equal(
+      scopedLight.screenH1ProgrammaticFocus.outlineStyle,
+      "none",
+      "Programmatic h1.focus() inside [data-cv-screen] must keep outline-style: none",
+    );
+
+    // 4. Item 2: ALL 5 distinguishing properties measured across ALL 3 zones:
+    //    (a) unmarked .new-workspace, (b) [data-cv-screen], (c) nested [data-cv-legacy] inside [data-cv-screen].
+
+    // (4.1) input: min-height & padding
+    assert.equal(scopedLight["unmarked-input"].minHeight, "46px");
+    assert.equal(scopedLight["unmarked-input"].paddingTop, "8px");
+    assert.equal(scopedLight["unmarked-input"].paddingLeft, "12px");
+    assert.equal(
+      scopedLight["screen-input"].minHeight,
+      "44px",
+      "Bare <input> in [data-cv-screen] drops .new-workspace 46px and keeps base.css D3 44px floor",
+    );
+    assert.equal(
+      scopedLight["screen-input"].paddingTop,
+      "0px",
+      "Bare <input> in [data-cv-screen] drops .new-workspace 8px top padding",
+    );
+    assert.equal(
+      scopedLight["screen-input"].paddingLeft,
+      "0px",
+      "Bare <input> in [data-cv-screen] drops .new-workspace 12px left padding",
+    );
+    assert.equal(scopedLight["legacy-input"].minHeight, "46px");
+    assert.equal(scopedLight["legacy-input"].paddingTop, "8px");
+    assert.equal(scopedLight["legacy-input"].paddingLeft, "12px");
+
+    // (4.2) label: display
+    assert.equal(scopedLight["unmarked-label"].display, "block");
+    assert.equal(
+      scopedLight["screen-label"].display,
+      "inline",
+      "Bare <label> in [data-cv-screen] drops .new-workspace label display: block",
+    );
+    assert.equal(scopedLight["legacy-label"].display, "block");
+
+    // (4.3) small: color (Light AND Dark!)
+    assert.equal(
+      scopedLight["unmarked-small"].color,
+      "rgb(69, 69, 91)",
+      "Light unmarked <small> uses legacy --readable-muted",
+    );
+    assert.equal(
+      scopedLight["screen-small"].color,
+      "rgb(98, 98, 122)",
+      "Light [data-cv-screen] <small> uses --muted-foreground",
+    );
+    assert.equal(
+      scopedLight["legacy-small"].color,
+      "rgb(69, 69, 91)",
+      "Light nested [data-cv-legacy] <small> restores legacy --readable-muted",
+    );
+    assert.equal(
+      scopedDark["unmarked-small"].color,
+      "rgb(69, 69, 91)",
+      "Dark unmarked <small> keeps legacy --readable-muted when v2 is off",
+    );
+    assert.equal(
+      scopedDark["screen-small"].color,
+      "rgb(161, 161, 181)",
+      "Dark [data-cv-screen] <small> switches cleanly to .dark --muted-foreground (Item 3)",
+    );
+    assert.equal(
+      scopedDark["legacy-small"].color,
+      "rgb(69, 69, 91)",
+      "Dark nested [data-cv-legacy] <small> restores legacy --readable-muted",
+    );
+
+    // (4.4) h2 & h3: font-size (bare + Tailwind text-sm override distinguishing unlayered legacy vs @layer components)
+    assert.equal(scopedLight["unmarked-h2"].fontSize, "21px");
+    assert.equal(scopedLight["unmarked-h3"].fontSize, "17px");
+    assert.equal(scopedLight["unmarked-h2-tw"].fontSize, "21px");
+    assert.equal(scopedLight["unmarked-h3-tw"].fontSize, "17px");
+    assert.equal(scopedLight["screen-h2"].fontSize, "21px");
+    assert.equal(scopedLight["screen-h3"].fontSize, "17px");
+    assert.equal(
+      scopedLight["screen-h2-tw"].fontSize,
+      "14px",
+      '<h2 class="text-sm"> in [data-cv-screen] must be 14px (proving .new-workspace h2 D1 isolation + @layer components)',
+    );
+    assert.equal(
+      scopedLight["screen-h3-tw"].fontSize,
+      "14px",
+      '<h3 class="text-sm"> in [data-cv-screen] must be 14px (proving .new-workspace h3 D1 isolation + @layer components)',
+    );
+    assert.equal(scopedLight["legacy-h2"].fontSize, "21px");
+    assert.equal(scopedLight["legacy-h3"].fontSize, "17px");
+    assert.equal(scopedLight["legacy-h2-tw"].fontSize, "21px");
+    assert.equal(scopedLight["legacy-h3-tw"].fontSize, "17px");
+
+    // (4.5) p: max-width (styles.css 65ch vs none)
+    assert.notEqual(
+      scopedLight["unmarked-p"].maxWidth,
+      "none",
+      "Unmarked <p> keeps styles.css max-width: 65ch",
+    );
+    assert.equal(
+      scopedLight["screen-p"].maxWidth,
+      "none",
+      "[data-cv-screen] <p> drops styles.css max-width: 65ch",
+    );
+    assert.equal(
+      scopedLight["legacy-p"].maxWidth,
+      scopedLight["unmarked-p"].maxWidth,
+      "Nested [data-cv-legacy] <p> restores styles.css max-width: 65ch",
+    );
+
+    // 5. All remaining screen-typography sizes, [data-cv-primitive] shadows & inset focus, and D3 safety rules.
+    assert.equal(scopedLight["screen-h1"].fontSize, "30px");
+    assert.equal(scopedLight["screen-h4"].fontSize, "15px");
+    assert.equal(scopedLight["screen-h5"].fontSize, "14px");
+    assert.equal(scopedLight["screen-h6"].fontSize, "13px");
+    assert.equal(scopedLight["screen-label"].fontSize, "15px");
+    assert.equal(scopedLight["screen-small"].fontSize, "14px");
+    assert.equal(scopedLight["legacy-h1"].fontSize, "34px");
+    assert.equal(scopedLight["screen-override-h1"].fontSize, "22px");
+
+    assert.notEqual(
+      scopedLight["unmarked-prim"].boxShadow,
+      "none",
+      "Primitive inside .new-workspace keeps Tailwind shadow (Decision A2)",
+    );
+    assert.notEqual(
+      scopedLight["screen-prim-btn"].boxShadow,
+      "none",
+      "Primitive inside [data-cv-screen] keeps Tailwind shadow (Decision A2)",
+    );
+    assert.notEqual(
+      scopedLight["legacy-prim"].boxShadow,
+      "none",
+      "Primitive inside [data-cv-legacy] keeps Tailwind shadow (Decision A2)",
+    );
+    assert.equal(scopedLight.primFocus.width, "3px");
+    assert.equal(scopedLight.primFocus.offset, "-3px");
+    assert.equal(scopedLight["screen-bare-btn"].minHeight, "44px");
+    assert.equal(scopedLight.bareFocus.width, "3px");
   } finally {
     await browser.close();
   }

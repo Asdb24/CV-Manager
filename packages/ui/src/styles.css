@@ -1,12 +1,8 @@
+@layer theme, base, components, utilities;
 @import "./design.css";
 @import "./tokens.css";
-/* Bare tag rules are written tag:where(:not([data-cv-primitive])): same specificity and
-   same effect on every current element, while the redesign primitives (marked with
-   data-cv-primitive) keep their own Tailwind styles. tests/ui-components.mjs proves the
-   rules equal the copy of main 720c7bf8 once the wrapper is removed. tokens.css excludes
-   the primitives from its v2 focus rules the same way. Class-scoped rules below
-   (.sidebar button, .empty-content p, .public-main h1) still reach primitives placed
-   inside those containers; the AppShell step must handle that. */
+@import "./screen-typography.css" layer(components);
+/* Scope criterion: wrap every bare-tag-subject selector (tag + optional pseudo, no class/attr/id on subject), excluding D3 safety/globals (and .new-workspace * exception in workspace.css). */
 /* Shared shell tokens extend the official Fluent theme, without replacing its controls. */
 * {
   box-sizing: border-box;
@@ -22,8 +18,18 @@ body {
   color: var(--colorNeutralForeground1);
   background: var(--colorNeutralBackground1);
 }
-button:where(:not([data-cv-primitive])),
-a:where(:not([data-cv-primitive])) {
+button:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+a:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   -webkit-tap-highlight-color: transparent;
 }
 button:where(:not([data-cv-primitive])):focus-visible,
@@ -31,26 +37,61 @@ a:where(:not([data-cv-primitive])):focus-visible {
   outline: 3px solid var(--colorBrandStroke1);
   outline-offset: 4px;
 }
-button:where(:not([data-cv-primitive])):active {
+button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):active {
   transform: translateY(1px);
 }
-h1:where(:not([data-cv-primitive])),
-h2:where(:not([data-cv-primitive])),
-p:where(:not([data-cv-primitive])) {
+h1:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+h2:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+p:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   margin-top: 0;
 }
-h1:where(:not([data-cv-primitive])) {
+h1:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: clamp(28px, 3vw, 40px);
   line-height: 1.3;
   font-weight: 600;
   letter-spacing: -0.035em;
 }
-h2:where(:not([data-cv-primitive])) {
+h2:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: 22px;
   line-height: 1.4;
   font-weight: 600;
 }
-p:where(:not([data-cv-primitive])) {
+p:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   line-height: var(--cv-body-line);
   color: var(--colorNeutralForeground2);
   max-width: 65ch;
@@ -80,13 +121,25 @@ p:where(:not([data-cv-primitive])) {
   flex-direction: column;
   gap: 32px;
 }
-.sidebar nav {
+.sidebar
+  nav:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   flex-direction: column;
   gap: 8px;
   align-items: stretch;
 }
-.sidebar button {
+.sidebar
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   justify-content: flex-start;
 }
 .workspace {
@@ -108,7 +161,13 @@ p:where(:not([data-cv-primitive])) {
   padding-top: 36px;
   max-width: 720px;
 }
-.empty-content p {
+.empty-content
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin-bottom: 24px;
 }
 .status-message {
@@ -121,7 +180,13 @@ p:where(:not([data-cv-primitive])) {
   color: var(--colorNeutralForeground2);
   line-height: 1.6;
 }
-.status-message svg {
+.status-message
+  svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
@@ -156,7 +221,13 @@ p:where(:not([data-cv-primitive])) {
   font-size: 13px;
   line-height: 1.6;
 }
-.public-main h1 {
+.public-main
+  h1:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   max-width: 18ch;
 }
 @media (max-width: 767px) {
@@ -169,7 +240,13 @@ p:where(:not([data-cv-primitive])) {
     border-bottom: 1px solid var(--colorNeutralStroke2);
     gap: 16px;
   }
-  .sidebar nav {
+  .sidebar
+    nav:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     flex-direction: row;
     flex-wrap: wrap;
   }
@@ -198,7 +275,7 @@ p:where(:not([data-cv-primitive])) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  button:where(:not([data-cv-primitive])):active {
+  button:active {
     transform: none;
   }
 }

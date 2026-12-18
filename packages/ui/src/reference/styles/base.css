@@ -1,7 +1,11 @@
+/* Scope criterion: wrap every bare-tag-subject selector (tag + optional pseudo, no class/attr/id on subject), excluding D3 safety/globals (and .new-workspace * exception in workspace.css). */
 /* Base: global element rules and the skip link, shared by every surface. */
-/* Tag rules are written tag:where(:not([data-cv-primitive])): :where() adds no
-   specificity, so every unmarked element gets exactly the origin/main result, and the
-   redesign primitives (data-cv-primitive) keep their own Tailwind styles.
+/* Safety rules (L13-41: font, cursor, 3px focus ring, 44px min-height, wrapping) only
+   exclude [data-cv-primitive] so bare interactive tags inside migrated screens keep them.
+   Typography and visual tag rules use the D1 wrapper
+   :where(:not([data-cv-primitive], [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)))
+   so unmarked elements and [data-cv-legacy] subtrees keep exact origin/main specificity and
+   behavior while migrated [data-cv-screen] content uses screen-typography.css.
    tests/ui-components.mjs compares each rule with tests/fixtures/ui-baseline/base.main.css. */
 * {
   box-sizing: border-box;
@@ -39,31 +43,76 @@ input:where(:not([data-cv-primitive])) {
 button:where(:not([data-cv-primitive])) {
   white-space: normal;
 }
-p:where(:not([data-cv-primitive])) {
+p:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   margin: 8px 0 16px;
 }
-h1:where(:not([data-cv-primitive])),
-h2:where(:not([data-cv-primitive])),
-h3:where(:not([data-cv-primitive])),
-h4:where(:not([data-cv-primitive])) {
+h1:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+h2:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+h3:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+h4:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   line-height: 1.35;
   letter-spacing: 0;
   overflow-wrap: anywhere;
 }
-h1:where(:not([data-cv-primitive])) {
+h1:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: 30px;
   font-weight: 650;
   margin: 8px 0;
 }
-h2:where(:not([data-cv-primitive])) {
+h2:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: 20px;
   font-weight: 650;
 }
-h3:where(:not([data-cv-primitive])) {
+h3:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: 17px;
   font-weight: 650;
 }
-small:where(:not([data-cv-primitive])) {
+small:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: 14px;
 }
 svg {
@@ -75,14 +124,25 @@ aside,
 div {
   min-width: 0;
 }
-select:where(:not([data-cv-primitive])) {
+select:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   background: var(--card);
   color: var(--foreground);
   border: 1px solid var(--input);
   border-radius: var(--radius-2xl);
   padding: 8px 8px;
 }
-.criterion p {
+.criterion
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 15px;
 }
 .criterion {
@@ -98,7 +158,13 @@ select:where(:not([data-cv-primitive])) {
   background: var(--accent);
   border-color: var(--primary);
 }
-.criterion small {
+.criterion
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin-left: 8px;
 }
 .feedback {
@@ -116,7 +182,13 @@ select:where(:not([data-cv-primitive])) {
   border-radius: var(--radius-2xl);
   box-shadow: 0 8px 30px #0003;
 }
-.feedback button {
+.feedback
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin-left: auto;
 }
 .field-label {
@@ -135,7 +207,12 @@ select:where(:not([data-cv-primitive])) {
 .skip-link:focus {
   top: 12px;
 }
-button:where(:not([data-cv-primitive])):hover:not(:disabled) {
+button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):hover:not(:disabled) {
   filter: brightness(0.94);
 }
 @media (prefers-reduced-motion: reduce) {

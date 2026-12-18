@@ -52,11 +52,12 @@ export * from "./presentation";
  *   DropdownMenuTrigger, TooltipTrigger). Use them with asChild around a Button, which brings
  *   its own marker. The close buttons inside DialogContent, DialogFooter and SheetContent are
  *   Buttons, so they are marked.
- * Known limit, for the AppShell step: class-scoped descendant rules still reach a primitive
- * placed inside them, e.g. ".sidebar button", ".empty-content p", ".public-main h1" in
- * styles.css and the ".new-workspace ..." rules in reference/styles/{workspace,screens,details}.css.
- * They are unlayered, so they beat Tailwind's @layer utilities. The AppShell step must
- * render primitives outside those containers or scope those rules before using them there.
+ * Known limit: after #0 (gemini/ui-legacy-scope), base.css and styles.css scope all
+ * bare-tag-subject rules (keeping D3 safety/global rules), and workspace.css/details.css
+ * scope core tag rules plus the .new-workspace * shadow exception. Only screens.css
+ * (waiting #5b), reference-live.css (waiting #5c), the remaining bare-tag-subject rules in
+ * workspace.css (83) and details.css (48) (split into #0b gemini/ui-legacy-scope-tags),
+ * and class/attribute-subject rules remain unlayered.
  */
 export { cn } from "./lib/utils";
 export { BrandLogo, type BrandLogoProps } from "./components/BrandLogo";
