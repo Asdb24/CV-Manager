@@ -65,13 +65,42 @@
   font-weight: 400;
 }
 .new-workspace .workspace-nav nav {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 8px;
 }
 .new-workspace .workspace-nav nav button {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
   font-size: 14px;
   border-radius: var(--radius-lg);
-  padding: 12px;
+  padding: 10px;
   gap: 8px;
+}
+.new-workspace .workspace-nav nav button .nav-label {
+  min-width: 0;
+  white-space: nowrap;
+}
+.new-workspace .workspace-nav nav button:has(.nav-unread-badge) .nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.new-workspace .nav-unread-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  background: var(--action-background);
+  color: var(--action-foreground, #ffffff);
 }
 .new-workspace .workspace-nav nav button[aria-current] {
   background: var(--accent);
@@ -2240,6 +2269,18 @@
   .new-workspace .nav-compact .nav-meta [data-slot="button"] {
     justify-content: center;
     padding: 12px;
+    overflow: visible;
+  }
+  .new-workspace .nav-compact .workspace-nav nav button .nav-unread-badge {
+    position: absolute;
+    top: -5px;
+    right: -4px;
+    margin-left: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    box-shadow: 0 0 0 2px var(--sidebar, var(--cv-surface, var(--card)));
   }
   .new-workspace .nav-compact .nav-meta {
     padding-top: 24px;

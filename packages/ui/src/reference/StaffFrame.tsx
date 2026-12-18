@@ -22,6 +22,8 @@ import {
   ReviewIcon,
   CompareIcon,
   ReportsIcon,
+  SupportIcon,
+  AnnouncementsIcon,
   SettingsIcon,
   LogoutIcon,
 } from "./BrandAssets";
@@ -34,6 +36,8 @@ export const staffLinks = [
   ["review", "Đánh giá hồ sơ", ReviewIcon],
   ["compare", "Đối chiếu", CompareIcon],
   ["reports", "Báo cáo", ReportsIcon],
+  ["support", "Tin nhắn", SupportIcon],
+  ["announcements", "Thông báo chung", AnnouncementsIcon],
 ] as const;
 /** "screening" is a position's batch board and highlights "positions". */
 export type StaffRoute =
@@ -50,11 +54,34 @@ export const staffLabels: Record<StaffRoute, string> = {
   review: "Đánh giá hồ sơ",
   compare: "Đối chiếu",
   reports: "Báo cáo",
+  support: "Tin nhắn",
+  announcements: "Thông báo chung",
   profile: "Hồ sơ ứng viên",
   screening: "Sàng lọc lô",
   settings: "Cài đặt",
   login: "Đăng nhập",
 };
+
+export function visibleStaffLinks(permissions?: readonly string[] | null) {
+  return staffLinks.filter(([id]) => {
+    if (id === "support") {
+      return (
+        !!permissions &&
+        (permissions.includes("support.read") ||
+          permissions.includes("support.manage"))
+      );
+    }
+    if (id === "announcements") {
+      return !!permissions && permissions.includes("announcement.read");
+    }
+    return true;
+  });
+}
+
+export function formatUnreadBadge(count: number | undefined): string | null {
+  if (!count || count <= 0) return null;
+  return count > 99 ? "99+" : String(count);
+}
 
 /** Presentation only: identity and commands are provided by the authenticated host. */
 export function StaffFrame({
@@ -66,6 +93,8 @@ export function StaffFrame({
   notice,
   logout,
   compactNavigation = false,
+  permissions,
+  unreadBadges,
   children,
 }: {
   route: StaffRoute;
@@ -78,6 +107,11 @@ export function StaffFrame({
   logout: () => void;
   /** Icons only in the side navigation, for a screen that needs the width. */
   compactNavigation?: boolean;
+  /** Granted permissions used to show or hide capability-gated sidebar links. */
+  permissions?: readonly string[] | null | undefined;
+  /** Unread message and announcement counts displayed next to chat and announcement links. */
+  unreadBadges?:
+    Partial<Record<"support" | "announcements", number>> | undefined;
   children: ReactNode;
 }) {
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -148,26 +182,43 @@ export function StaffFrame({
           <aside className="workspace-nav">
             <span className="nav-section-label">Hồ sơ tuyển dụng</span>
             <AnimatedNavigation route={route}>
-              {staffLinks.map(([id, label, Icon]) => (
-                // ai-design-check-ignore-next-line use-shared-components -- a navigation item with an icon and the current-page state, styled by the shared navigation
-                <button
-                  key={id}
-                  aria-current={
-                    route === id ||
-                    (route === "profile" && id === "candidates") ||
-                    (route === "screening" && id === "positions")
-                      ? "page"
-                      : undefined
-                  }
-                  title={compactNavigation ? label : undefined}
-                  onClick={() => {
-                    navigate(id);
-                  }}
-                >
-                  <Icon size={20} />
-                  <span className="nav-label">{label}</span>
-                </button>
-              ))}
+              {visibleStaffLinks(permissions).map(([id, label, Icon]) => {
+                const badgeCount =
+                  id === "support" || id === "announcements"
+                    ? unreadBadges?.[id]
+                    : undefined;
+                const badgeText = formatUnreadBadge(badgeCount);
+                return (
+                  // ai-design-check-ignore-next-line use-shared-components -- a navigation item with an icon and the current-page state, styled by the shared navigation
+                  <button
+                    key={id}
+                    aria-current={
+                      route === id ||
+                      (route === "profile" && id === "candidates") ||
+                      (route === "screening" && id === "positions")
+                        ? "page"
+                        : undefined
+                    }
+                    title={compactNavigation ? label : undefined}
+                    onClick={() => {
+                      navigate(id);
+                    }}
+                  >
+                    <Icon size={20} />
+                    <span className="nav-label">{label}</span>
+                    {badgeText && (
+                      <>
+                        <span className="nav-unread-badge" aria-hidden="true">
+                          {badgeText}
+                        </span>
+                        <span className="sr-only">
+                          {`, ${String(badgeCount ?? 0)} chưa đọc`}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                );
+              })}
             </AnimatedNavigation>
             <div className="nav-meta">
               <p>
