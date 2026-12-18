@@ -899,7 +899,13 @@ export class SupportController {
   ): Promise<void> {
     if (this.disposed || this.getVisibilityState() === "hidden") return;
     if (!this.getIsNearBottom()) return;
-    const maxSeq = highestSeq(list);
+    // While a sent message sits past history not yet read, only the history
+    // read without a break has been seen: acknowledge no further than that.
+    const gapCap = this.historyMaxSeqByThread[staffUserId];
+    const maxSeq =
+      gapCap === undefined
+        ? highestSeq(list)
+        : Math.min(highestSeq(list), gapCap);
     const acknowledgedOrInFlight = Math.max(
       this.lastReadByThread[staffUserId] ?? 0,
       this.inFlightReadByThread.get(staffUserId)?.seq ?? 0,

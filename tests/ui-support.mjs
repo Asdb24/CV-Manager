@@ -1895,6 +1895,90 @@ test("a foreground thread-list read dropped for a mark-read reads again in the f
   ctrl.dispose();
 });
 
+test("a message sent past unloaded history acknowledges only the history read without a break", async () => {
+  let latestCalls = 0;
+  let releaseRefresh = null;
+  const reads = [];
+  const msgs = (from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      makeMsg({
+        id: `m-${from + i}`,
+        seq: from + i,
+        author_id: "u-staff",
+        author_login_name: "nv.1",
+        author_side: "staff",
+        body: `Tin ${from + i}`,
+      }),
+    );
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 50 })] };
+    },
+    async listMessages(_staffUserId, options) {
+      if (options.before != null) {
+        return { items: [], has_more: false, next_before: null };
+      }
+      latestCalls += 1;
+      if (latestCalls === 1) {
+        return { items: msgs(1, 50), has_more: false, next_before: null };
+      }
+      return new Promise((resolve) => {
+        releaseRefresh = resolve;
+      });
+    },
+    async sendMessage() {
+      return {
+        message: makeMsg({ id: "m-151", seq: 151, body: "Tin vừa gửi" }),
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      reads.push(throughSeq);
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => true,
+    onStateChange: () => {},
+  });
+  ctrl.syncContext({
+    authority: "auth-sent-gap-read",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(reads, [50]);
+
+  // 51-150 arrive unseen; sending 151 asks for the latest page. Before it
+  // answers, the scroll after sending and a visible tab ask to mark read.
+  ctrl.setDraft("Tin vừa gửi");
+  await ctrl.send();
+  assert.ok(releaseRefresh, "sending past a gap asks for the latest page");
+  ctrl.handleStreamScroll(true);
+  ctrl.handleVisibilityVisible();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    reads,
+    [50],
+    "51-150 were never shown, so nothing past 50 is acknowledged",
+  );
+
+  releaseRefresh({ items: msgs(102, 151), has_more: true, next_before: 102 });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    reads,
+    [50, 151],
+    "the latest page, once shown at the bottom, is acknowledged",
+  );
+  ctrl.dispose();
+});
+
 test("a message sent past unloaded history never hides that history once the user scrolls up", async () => {
   let nearBottom = true;
   let latestCalls = 0;
