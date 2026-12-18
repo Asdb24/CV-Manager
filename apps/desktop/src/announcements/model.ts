@@ -82,10 +82,11 @@ export function prependFreshAnnouncements(
 // by their microseconds as the server orders them. Null when unreadable.
 function timeKey(value: string): readonly [number, string] | null {
   const match = /^(.*?:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})$/i.exec(value);
-  if (!match) return null;
-  const seconds = Date.parse(`${match[1]}${match[3]}`);
+  const [, whole, fraction, zone] = match ?? [];
+  if (whole === undefined || zone === undefined) return null;
+  const seconds = Date.parse(whole + zone);
   if (!Number.isFinite(seconds)) return null;
-  return [seconds, (match[2] ?? "").padEnd(9, "0").slice(0, 9)];
+  return [seconds, (fraction ?? "").padEnd(9, "0").slice(0, 9)];
 }
 
 export function isStrictlyOlderAnnouncement(
